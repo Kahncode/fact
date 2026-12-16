@@ -1,0 +1,119 @@
+# Artifacts and streams
+
+Where logs, transcripts and other files are kept, how a runner writes them without a storage credential, how a step's output is followed live, and how open pages hear about changes.
+
+Logs, transcripts and diffs stay out of Temporal payloads and the database: both carry artifact keys.
+
+## The artifact store
+
+The store is the local folder `<data_dir>/artifacts`, or an S3 bucket (Supabase Storage) when `artifact_store.s3` is set. Both sit behind one interface, `ArtifactStore`, in `core/src/fact/core/artifacts.py`.
+
+A local write goes to a temporary file first and replaces the target, and a streamed S3 upload becomes visible only once it is whole, so a reader never sees half a file.
+
+Keys are relative paths. An empty segment, one starting with a dot, an absolute path, a drive letter or a name Windows cannot hold is refused, on every system; the API answers 400.
+
+### What is stored
+
+| Key | File |
+| --- | --- |
+| `runs/<run>/<stage>/<attempt>/output.log` | The step's log. |
+| `.../events.jsonl` | An agent step's transcript as fact's own events, the same for every harness. |
+| `.../transcript.jsonl` | The harness's raw output, kept for debugging. |
+| `.../prompt.md` | The prompt an agent step was given, rendered. |
+| `.../input.json` | A Script step's input, only when it is over 64 KiB; a smaller one is in the step's row. |
+| `.../changes.json` | What a writing step's commits changed, each file with its diff. |
+| `runs/<run>/handoff.md` | The note a run leaves for the next run of its task. |
+| `runs/<run>/sessions/<session>.jsonl` | An agent session's file, saved while its run waits without a workspace. |
+
+Steps attach other files beside these, such as CI logs.
+
+### Retention
+
+The hosted factory keeps artifacts forever.
+
+On a machine running `fact dev` they are not kept: `fact cleanup` deletes the artifacts and step logs of every ended run, or only of those ended before `--older-than`. The rows stay, so cost history survives and a deleted file reads 404.
+
+## Presigned URLs
+
+Only the API holds the storage credentials. A runner asks `POST /api/v1/artifact-urls` for a URL that allows one method on one key of its own pool's runs, and sends the bytes straight there. Another pool's run answers 403.
+
+The URL is its own credential and lives `artifact_store.presign_seconds` (15 minutes). The request carries none of the API client's headers, so a pool token never reaches storage. It states its size up front, because S3 refuses a chunked body.
+
+The local store presigns too: its URLs are the API's own `/api/v1/presigned/<key>`, signed with HMAC under the API's secret. A runner therefore makes the same calls everywhere and holds no storage credential locally either.
+
+Outside dev, without `session_secret`, local URLs are signed with a key of the process and stop working when the API restarts.
+
+The factory's own writes, such as the control worker's handoff note, go through `PUT /api/v1/artifacts/{key}`.
+
+People read through `GET /api/v1/artifacts/{key}`, which streams from S3 when hosted. Reading through the API avoids cross-origin access to the storage domain and keeps the response headers fact sets.
+
+Artifacts are untrusted agent output: logs and transcripts are served as plain text and everything else as a download, never sniffed.
+
+## Live output
+
+While a step runs, its runner uploads `output.log`, `transcript.jsonl` and `events.jsonl` again, whole, each time they grew. S3 has no append, and a whole file replaces what an earlier try of a retried activity left without any listing, ordering or reset.
+
+The first upload goes at once, even empty, to clear that earlier try. Then a file goes at most every second, and no sooner than its size at 512 KiB/s after the previous upload, so a long transcript costs no more bandwidth than a short one.
+
+A live upload uses the same presigned URL for a minute before it asks for another.
+
+Live uploads are best effort: one that failed is tried again at the next tick. The upload at the step's end is the final one, and no live upload can land after it.
+
+An interactive turn is faster, because a person is reading it. Its runner reads the agent's events every 100 ms instead of every 2 s and uploads them after each read that added lines.
+
+It then calls `POST /api/v1/artifact-writes`, which stores nothing and wakes whoever is reading that file. On S3 the API never sees an upload, so without the call a reader would wait up to a second; sending the bytes through the API instead would put every transcript through it.
+
+What is uploaded is a scrubbed copy ([secrets](secrets.md)); the files the agent and the commands wrote stay on the runner's disk.
+
+`PATCH /api/v1/artifacts/{key}?offset=N` appends on the local store only, and answers 501 on S3. Bytes already written are skipped, and an offset past the end is 409 with the current size. Runners do not use it.
+
+Steps never depend on the API being up: a report that still fails after its retries is logged and dropped, and the step's log stays on disk.
+
+## Following a step's output
+
+`GET /api/v1/runs/{run}/stages/{stage}/attempts/{attempt}/output/{log|transcript|raw_transcript}/stream?offset=N` sends the file from a byte offset, then what is added to it. It is the one path the UI reads output through. `GET /api/v1/steps/{id}/output/{name}/stream` is the same by step id, for signed-in people only.
+
+| Event | Meaning |
+| --- | --- |
+| `output` | A piece of text and the offset to resume from. The offset is also the event's id, so a reconnecting browser resumes by itself. |
+| `reset` | The file was emptied for a retried attempt: start again at 0. |
+| `end` | The step has ended and the whole file was sent. The client closes the stream, or the browser would reconnect. |
+
+The stream reads the step's status before the file. A step ends after its final upload, so once it reads `finished` the file it reads next is complete.
+
+It reads the attempt's own key, never the reference stored on the row, and keeps characters whole across pieces.
+
+On the local store every write goes through the API and wakes the stream, so it does not poll. On S3 it also looks at the store every second.
+
+A visitor of a public project gets the same stored bytes as a member: nothing is scrubbed on read, because the runner scrubbed before uploading.
+
+## Change hints
+
+`GET /api/v1/stream?topic=...` tells open pages that something changed. Each event names a run, step, notification or project, with its project and run, and carries no data: the page reads it again through the route it already uses.
+
+Hints rather than payloads keep one source of truth, and a lost hint costs one refetch. There are no event ids and no replay: a client that reconnects reads again what it shows.
+
+| Topic | What it carries |
+| --- | --- |
+| `project:<name>` | Everything of that project. |
+| `run:<id>` | That run and its steps. |
+| `home` | Every hint, for the pages showing several projects. |
+| `notifications` | Notifications only, for the badge every page has. |
+
+No topic, or an unknown one, is refused (400). A page subscribes to its own topic plus `notifications`, so it does not receive every project's hints.
+
+A person hears only of the projects listed for them and the public ones they follow; a factory admin also gets hints about no project. A project or run they may not read is 404, and one they can read that is neither listed for them nor public is 403.
+
+Without signing in, a visitor follows exactly one public project. The stream ends at the next hint once the project stops being public, and `api.anonymous_stream_limit` (100) caps how many are open (429 past it).
+
+A subscriber 1000 hints behind is ended, so it reconnects and reads again. Both streams send a ping every 15 seconds to keep proxies from closing them.
+
+### How hints are made
+
+The API's session class collects the runs, steps, notifications and projects a transaction changed, and publishes them in the process after the commit. Hooking the session rather than each route means a new write path cannot forget, and a rolled-back write says nothing.
+
+A bulk `UPDATE` bypasses that tracking, so its caller names the rows with `events.changed`.
+
+The task sync is another process. Its sessions use a `Forwarder`, which posts each commit's changes to `POST /api/v1/stream/events` for the API to publish. A failed post is logged and dropped.
+
+Subscriptions live in the memory of the one API process. A restart loses only connections that reconnect anyway.

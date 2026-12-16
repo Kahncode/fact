@@ -6,8 +6,8 @@ session's files first and restores them in the fresh workspace, so the harness r
 (`fact.sdk.long_waits`). Which files hold a session is what the harness's result named, recorded in the workspace by
 the agent step (`fact.worker.harness_files`); they go to the store as one bundle and come back at the same paths. The
 bytes go through presigned URLs, as every artifact of a runner does, each file scrubbed whole first
-(`fact.core.artifacts.scrubbed`, with the secrets the runner holds; `19-cloud.md`, Secrets are scrubbed on write), so a
-resumed session has the scrubbed text. Both are idempotent: the key is the session's.
+(`fact.core.artifacts.scrubbed`, with the secrets the runner holds; `docs/spec/secrets.md`, Secrets are scrubbed on
+write), so a resumed session has the scrubbed text. Both are idempotent: the key is the session's.
 """
 
 import asyncio

@@ -1,5 +1,5 @@
 """
-A pool token reaches only its own pool's runs (`docs/spec/19-cloud.md`, Auth).
+A pool token reaches only its own pool's runs (`docs/spec/access.md`, Auth).
 
 A pool is keyed `<project>/<pool>` and serves its project alone (`fact.core.pools`). A `runner` route about a run calls
 `require_run_pool` once it has the run: a caller with pool tokens (`Caller.pools`, one per pool a runner serves) none of
@@ -44,7 +44,7 @@ def caller_pools(request: Request) -> frozenset[str]:
     Return the pools of a runner's pool tokens: the only pools it serves; 403 for any other credential.
 
     The factory's own credential (the local token, the service token) is never a runner credential and serves no pool
-    (`docs/spec/19-cloud.md`, A runner decides how it runs a pool).
+    (`docs/spec/runner-pools.md`, A runner decides how it runs a pool).
     """
     pools = pool_limit(request)
     if pools is None:

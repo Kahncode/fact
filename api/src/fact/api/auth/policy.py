@@ -1,5 +1,5 @@
 """
-Policies: what each route allows, declared as a reusable dependency that carries its data (`19-cloud.md`, Auth).
+Policies: what each route allows, declared as a reusable dependency that carries its data (`docs/spec/access.md`, Auth).
 
 A route declares one beside its class: `public()`, `webhook()`, `presigned()`, `runner()`, `service()`,
 `signed_in()` (a person's own session; `signed_in(stale=True)`, sign-out, also takes a session cookie of an
@@ -17,7 +17,7 @@ when the viewer may not read it, as for a project that does not exist, and 403 w
 allow the action (a `viewer`'s write, a `member`'s admin action). Nothing here decides access to a project but `can`.
 
 An anonymous visitor (no credential) passes only `project(read, resolver, anonymous=True)`, the reads a public
-project's pages make, and `stream()` for one public project's topic (`16-decisions.md`, Public projects); on every
+project's pages make, and `stream()` for one public project's topic (`docs/spec/access.md`, Public projects); on every
 other route it is 401. Every response about a public project is marked `no_store` on the request's state, which
 `fact.api.middleware.NoStoreMiddleware` turns into `Cache-Control: no-store`, so making it private takes effect at once.
 

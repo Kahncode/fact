@@ -1,10 +1,10 @@
 """
 Who a person is in what they say (the task's conversation, instructions for a run, a pool's pause): their GitHub login.
 
-A person is shown by their GitHub login, never by an email (`16-decisions.md`, Public projects): the login is the one
-`project_access` stores on their `users` row, read from their Supabase GitHub identity at sign-in, never from the JWT's
-`user_metadata`, which the person writes. A Supabase account with no GitHub identity is a factory admin's email sign-in,
-authored `factory admin`; the local sign-in (and `fact dev`'s token) names no one.
+A person is shown by their GitHub login, never by an email (`docs/spec/access.md`, Public projects): the login is the
+one `project_access` stores on their `users` row, read from their Supabase GitHub identity at sign-in, never from the
+JWT's `user_metadata`, which the person writes. A Supabase account with no GitHub identity is a factory admin's email
+sign-in, authored `factory admin`; the local sign-in (and `fact dev`'s token) names no one.
 """
 
 from fact.api.auth.authenticator import Caller

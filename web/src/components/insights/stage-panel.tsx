@@ -16,7 +16,7 @@ import { USAGE_HINTS } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 import type { VersionLine } from "@/lib/workflow-versions";
 
-// A workflow stage's panel (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stage panel), opened in the
+// A workflow stage's panel (docs/spec/ui-insights.md, Stage panel), opened in the
 // split view as the run page's step panel: the stage's time and cost per run day by day (median and band, with the
 // version lines, the cost's unknown days ringed), its runs by attempts (each row, and the runs that ran it more than
 // once, a link to those runs), its totals in four tiles (cost, machine time, attempts and its share of the workflow:

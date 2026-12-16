@@ -1,7 +1,7 @@
 """
 A scheduled start whose `route` hook gave no workflow holds its task.
 
-See `docs/spec/09-runners-and-harnesses.md`, When routing fails.
+See `docs/spec/workflow-routing.md`, When routing fails.
 
 `hold_routing_failed` makes no run: it adds `fact:needs-human` (keeping `fact:ready`) and comments the error through
 the task's source (`fact.core.tasks.events.hold`), writes the label through to the mirror and adds one run-less

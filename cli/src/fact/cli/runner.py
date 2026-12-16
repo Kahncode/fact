@@ -3,8 +3,9 @@
 
 A runner runs everything that touches a workspace for its pool's runs (`python -m fact.worker --role runner`), the
 control worker the workflows and the control activities (`--role control`, what the `control-worker` image runs),
-with this checkout's settings (`settings.api_url` and `temporal.address`) until Ctrl-C (`docs/spec/19-cloud.md`,
-Control and runners). `fact dev` starts both itself, so in development you never type them.
+with this checkout's settings (`settings.api_url` and `temporal.address`) until Ctrl-C
+(`docs/spec/project-isolation.md`, Control and runners). `fact dev` starts both itself, so in development you never type
+them.
 
 Both follow the API's version (`fact.cli.api_follow`): each version is its own worker generation, the API's version newest and each older one with open runs until Temporal reports it
 drained (`fact.cli.generations`); the control worker also stops the runs an older version keeps in a long wait, and

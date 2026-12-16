@@ -4,7 +4,7 @@ Step reporter: the one way an activity reports a step to the factory API.
 `StepReporter.step(...)` creates the step row, binds `run_id` and `step_id` to logs, keeps the step's output in a local
 log file, sends that file and the agent transcript next to it as they grow (`fact.worker.live_output`), and on exit
 uploads that file, patches the step with its outcome and usage, and returns a `StepResult`. Nothing leaves unscrubbed
-(`19-cloud.md`, Secrets are scrubbed on write): the log and transcripts go as their scrubbed copies
+(`docs/spec/secrets.md`, Secrets are scrubbed on write): the log and transcripts go as their scrubbed copies
 (`fact.worker.scrubbed_output`, whole lines), and every other artifact is scrubbed whole before its upload
 (`fact.core.artifacts.scrubbed`), each with the secrets the runner holds then (`held`); a scan that fails uploads
 nothing. What the GitHub client scrubbed from the step's posts (`fact.core.github.scrubbed_posts`), and what betterleaks

@@ -1,5 +1,5 @@
 """
-A runner's Temporal JWT (`docs/spec/19-cloud.md`, How a runner connects): asked of the API, refreshed before it expires.
+A runner's Temporal JWT (`connecting-a-runner.md`, How a runner connects): asked of the API, refreshed before it expires.
 
 With `temporal.jwt` on, the runner exchanges its credential for a short-lived `<namespace>:worker` JWT
 (`POST /api/v1/runner/temporal-token`), connects with it (`fact.worker.client.connect`), and `keep_fresh` asks for the

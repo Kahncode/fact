@@ -1,0 +1,191 @@
+# Writing issues
+
+How fact's own work is filed as GitHub issues on `Kahncode/fact`: what an issue holds, its labels, its size, its dependencies, and the commands.
+
+Plan with `/kahnclaude:plan` (its grilling is `/kahnclaude:grill`). Where its issue reference differs, this guide and [Planning](planning.md) win.
+
+The factory's scheduler starts open issues labeled `fact:ready` (`.fact/project.yaml` has `task_source: {type: github}`), so the body and labels you write are what a run reads. Use the `gh` CLI for every operation; it infers the repository from `git remote -v`. fact's own issues are implemented by the factory, not by an implementation skill.
+
+Pull requests are not a way to request work: they are opened by the factory (`fact[bot]`) or by you.
+
+## Writing an issue
+
+**The plan lives in the issue body**, always the latest one. Keep it current by editing the body, not by adding comments.
+
+Write these sections, in this order: `## Goal`, `## Read first` (exact files and spec sections), `## Do`, `## Out of scope`, `## Acceptance criteria`.
+
+The factory reads the acceptance criteria from the `- [ ]` checklist under the `Acceptance criteria` heading. Make each item checkable: an observable behaviour a reviewer can confirm by a test, a `file:line` or a command. Which criteria get a test is for the [testing rules](testing.md) to decide, not the issue.
+
+Create issues only after the person confirmed the breakdown in the conversation, and after the spec changes they rely on are on `main` ([Planning](planning.md)).
+
+The PR, not the issue, describes the code as built.
+
+## Approved mockups
+
+A design a person has looked at and approved is not described again in a task: the task gets the HTML. A description of it would be built differently.
+
+A mockup is one self-contained file, `docs/spec/mockups/<name>/index.html`, that opens from the disk; fonts from Google Fonts are its only outside load. It follows the design system it belongs to: [the web app's](../design/README.md) or [the site's](../spec/site.md). Figures in it are placeholders.
+
+An approved element carries `data-approved="<what is approved>"`: `layout`, `copy` (or "copy not final") or `behaviour`. Nothing else in the file is binding; it is a sketch, and the task may choose.
+
+The issue gets an `## Approved mockup` section after `## Do`: the file, the elements by their `data-approved` attribute (or selector) and, for each, the literal HTML (a fenced block, trimmed to what the task builds) or the exact path and line range.
+
+The task reproduces the markup, classes, styles and approved copy, translated into the project's components. A difference needs a reason in the PR.
+
+A revised mockup replaces the file; git keeps the old one.
+
+**A mockup is temporary.** It is committed with the spec so the tasks can carry its HTML, and the task that finishes building it deletes it, so it never goes stale beside the code. Write that deletion into the last task whenever you plan work from a mockup. From then on the built components and their design pages are the reference.
+
+## Labels
+
+Every issue that runs gets exactly one of each of the first three groups.
+
+| Group | Values | Notes |
+| --- | --- | --- |
+| `fact:*` | `fact:ready`, `fact:planned`, `fact:idea` | Below |
+| Work type | `type:feature`, `type:bug`, `type:chore`, `type:incident` | A parent with no work of its own has none |
+| `complexity:*` | `trivial`, `standard`, `complex` | `standard` unless the size says otherwise |
+| `priority:*` | `urgent`, `high`, `medium`, `low` | Optional; none means `medium` |
+| `type:epic` | | On parents that hold a plan |
+
+`priority:*` orders the scheduler's starts within the project, and raises the issues it waits on.
+
+The labels exist already (**Sync labels**, in the project's Settings tab, creates them): never create new ones. Committing a planning proposal drops any other `type:*` or `complexity:*`, and every `fact:*` or `priority:*` label the proposal names, and says so ([Task tracker](../spec/task-tracker.md)).
+
+### `fact:ready` or `fact:planned`
+
+Create a leaf issue, standalone or a sub-issue, `fact:ready`. Create a parent `fact:planned`, unless the person said `fact:ready`.
+
+The person approves a plan by setting its parent `fact:ready`; a sub-issue runs only once every ancestor is ready ([Scheduling](../spec/scheduling.md)). Never set a parent `fact:ready` yourself.
+
+An issue waiting on an answer from the person stays `fact:planned`, with a comment holding the open questions.
+
+### Work only a person can do
+
+`fact:needs-human` means fact will not touch the issue until a person answers. The factory sets it and only a person clears it.
+
+Add it yourself only to an issue a person must do, when the person you work with agreed: it holds the issue, which keeps `fact:ready`. Never remove it. The same work may instead be left without `fact:ready` and assigned to the person (`--add-assignee Kahncode`).
+
+fact never writes `fact:running`; a person may delete that label from the repository.
+
+### Status
+
+The status follows the `fact:*` label you set: **Backlog** with `fact:planned`, **Todo** with `fact:ready`. Set it when you create the issue and whenever you change its `fact:*` label.
+
+Set it only from Backlog, Todo or no status. Never move an issue back, and never touch In progress, In review, Done, Not planned or Duplicate: runs move it further ([Task tracker](../spec/task-tracker.md)).
+
+## Trivial work
+
+**Do trivial work now, don't file it.** A run costs about 30 minutes; a person in an interactive session makes a near-trivial change (a few files, obvious tests, no design question) in minutes.
+
+When planning turns up such a change and the session can work in a clean worktree, make it there on its own branch and open its PR. If an issue exists for it already, take it off `fact:ready` first, with a comment, so no run starts it.
+
+A planning session in the UI never changes code: there the change becomes a `complexity:trivial` task.
+
+## Sizing a leaf issue
+
+Size by the agent's effort, not by concern. The scarce thing is agent time and context, not the number of PRs: every task costs a run plus CI, and waits for its blockers, so each extra task adds queueing, re-reading of the same context and a merge to resolve. An agent's quality also drops once one session carries too much.
+
+Plan as few tasks as the work allows, as parallel as it allows, and none larger than one agent can hold.
+
+| Complexity | Size |
+| --- | --- |
+| `trivial` | Minutes, a few files |
+| `standard` | One concern, a run of about 30 minutes |
+| `complex` | One coherent area built end to end (a feature with its backend, UI and tests; a page and its components), an hour or two |
+
+Prefer one `complex` task to a chain of `standard` ones when the parts share context.
+
+**Pack** what shares context: the same spec sections, package or components, the same approved mockup, parts where a later one builds on an earlier one's code. A chain would serialize the runs and re-read the same context. Never split only for a cleaner history or "one concern per PR".
+
+**Split** when:
+
+- the parts are independent and each is worth at least a `standard` run, so they run in parallel;
+- they need different context: different packages or technologies, different spec sections;
+- one part waits on a person, an account or a risky decision, which keeps it off the critical path;
+- a small foundation others need at once (a scaffold) should go first and fast, so the rest can start;
+- the task passes the context budget.
+
+**Context budget.** A task is too large for one agent when `## Read first` has more than about eight files or sections, when it spans more than two unrelated packages or three spec sections, or when it has more than about twelve acceptance criteria.
+
+**A big task is ordered.** `## Do` is numbered steps in build order, the stable foundation first, each leaving the repository green. Each step's checkpoint then pushes, so a stopped or confused run loses nothing and the next run continues from the branch.
+
+**One PR a person can review in one sitting**, by following its steps. A diff that is mostly mechanical or generated (a scaffold, components built from an approved mockup) may be larger.
+
+The task ends green (lint, format, tests, CI) with its tests in the same PR, and can be done from its own body, `AGENTS.md` and `## Read first`.
+
+Count the longest chain in runs, not tasks, and aim for at most three runs in sequence. A chain of small tasks is a sign to pack them into one.
+
+## Parents and epics
+
+**Always ask before creating an epic or any parent issue, and ask how it goes out.** Never create a parent on your own judgment. Ask whether it is wanted at all, and whether it goes out `fact:planned` (the person approves the plan later) or `fact:ready`.
+
+No epic is the default: independent or chained work is standalone leaf issues with blocked-by links. A parent is never made only to group them.
+
+Work bigger than one leaf becomes a parent issue with sub-issues. A parent's open sub-issues are its dependencies.
+
+Once its sub-issues are closed, a parent with a work type runs as a normal task: an integration or verification pass, with its own acceptance criteria and `complexity:*`. A parent without one is closed without a run.
+
+`type:epic` is for people; fact ignores it. Give it to every parent that holds a plan, and always to a parent of epics. A parent with work of its own carries `type:epic` and its work type; a parent with no work carries `type:epic` alone and no `complexity:*`.
+
+## Dependencies
+
+**Depend only on what is truly needed.** A dependency serializes runs, so add one only when an issue cannot be done before the other has merged: it builds on code, an interface or a migration the other adds, or its tests could not pass without it.
+
+Touching the same files or area, a natural reading order, or "it would be tidier after" are not dependencies. Those issues run in parallel, and each run merges its base and resolves the conflicts itself. To keep conflicts rare, split work along file and package boundaries rather than ordering it.
+
+Keep the dependency graph wide and shallow, so most issues are ready at once. Give the first issue of the longest chain `priority:high`, so the chain starts first.
+
+An issue likely to wait on a person (an open design question, a review, a human action, a risky change) holds everything that depends on it. Nothing depends on it unless it truly must; split out the part that does not need its outcome.
+
+Link leaves with GitHub's blocked-by links. If you cannot add them, write a `Depends on #3, #4` line in the body. An issue runs only once everything it depends on is closed as completed.
+
+Never add a blocked-by link from a parent to its own sub-issues: being a sub-issue already makes it one.
+
+A blocker on a parent holds every issue under it. To make a whole plan wait on other work, block its parent rather than each leaf.
+
+## Ideas
+
+An idea not ready to plan is an open issue labeled `fact:idea`, with no other `fact:*` label. The mirror keeps it and the Tasks tab lists it; the scheduler never starts it. Planning it turns it into planned tasks.
+
+## Commands
+
+Write a body to a file in the scratchpad and pass it with `--body-file`.
+
+| Do | Command |
+| --- | --- |
+| Create | `gh issue create --title "..." --body-file <file> --label fact:ready --label type:feature --label complexity:standard` |
+| Read | `gh issue view <n> --json number,title,body,labels,comments,state,stateReason` |
+| List | `gh issue list --state open --label <label> --json number,title,labels` |
+| Comment | `gh issue comment <n> --body-file <file>` |
+| Change labels | `gh issue edit <n> --add-label ... --remove-label ...` |
+| Create a sub-issue | `gh issue create --parent <parent> ...` |
+| Make an issue a sub-issue | `gh issue edit <parent> --add-sub-issue <child>` |
+| Close without doing it | `gh issue close <n> --reason "not planned" --comment "..."` |
+
+A run's task key looks like `gh:Kahncode/fact#12`; the issue number is the part after `#`.
+
+Close as completed only work that is really done: the factory closes its own issues when their PRs merge, and a completed close satisfies dependencies.
+
+### Blocked-by links
+
+The link takes the blocker's database id, not its `#number`:
+
+```
+gh api repos/Kahncode/fact/issues/<blocker> --jq .id
+gh api --method POST repos/Kahncode/fact/issues/<n>/dependencies/blocked_by -F issue_id=<database id>
+```
+
+### Setting the status
+
+`gh` has no status flag, so use GraphQL. List the status ids (Backlog is `IS_kgAC`, Todo `IS_kgAD`):
+
+```
+gh api graphql -f query='{repository(owner:"Kahncode",name:"fact"){planningStatuses(first:20){nodes{id name}}}}'
+```
+
+Read an issue's own with `issue(number:<n>){id status{id name}}` in the same query. Set it with the issue's node id:
+
+```
+gh api graphql -f query='mutation($i:ID!,$s:ID!){setIssueStatus(input:{issueId:$i,statusId:$s}){issue{status{name}}}}' -f i=<issue node id> -f s=<status id>
+```

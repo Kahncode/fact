@@ -7,7 +7,7 @@ import { ExperimentsView } from "@/components/improve/experiments-view";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { projectRoute } from "@/project-routes";
 
-// A project's Improve tab (docs/spec/21-experiments-and-benchmarks.md, The Improve tab), its views picked in its
+// A project's Improve tab (docs/spec/experiments.md, The Improve tab), its views picked in its
 // sidebar: Benchmarks (`improve/benchmarks`, the tab's default, so `improve` opens it), a benchmark task
 // (`improve/benchmarks/<key>`, the key one encoded segment), Experiments (`improve/experiments`, an experiment at
 // `improve/experiments/<name>`) and Scorers (`improve/scorers`).

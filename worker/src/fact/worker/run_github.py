@@ -1,5 +1,5 @@
 """
-A runner's GitHub access, through the API (`docs/spec/19-cloud.md`, Credentials stay where they belong).
+A runner's GitHub access, through the API (`docs/spec/secrets.md`, Credentials stay where they belong).
 
 A runner holds no App key: each token its commands need comes from `POST /api/v1/runner/runs/{id}/github-token`,
 narrowed to the run's repositories, `read` for every command and `write` for the push alone, `control` and `merge` for a

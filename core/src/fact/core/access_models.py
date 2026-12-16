@@ -1,5 +1,5 @@
 """
-ORM models of access (`16-decisions.md`, Access comes from GitHub, one way): the people and their roles on projects.
+ORM models of access (`docs/spec/access.md`, Access comes from GitHub, one way): the people and their roles on projects.
 
 `users` is one row per Supabase account (and the local sign-in's `local`), with its GitHub identity when it signed in
 with GitHub; `project_access` is a person's role on a project, read from GitHub (`fact.api.project_access`). Every

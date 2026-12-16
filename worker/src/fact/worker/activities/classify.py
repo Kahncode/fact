@@ -11,7 +11,7 @@ The globs come with the input, from the workflow code the run runs (its version'
 task source from the project's registered checkout, so a change cannot loosen the rules it is judged by. The changed
 paths are each PR's files as GitHub lists them (a rename as its two paths), and an API file is read from GitHub at the
 PR's head and at its merge base with the base branch: this is the control zone, and nothing is read from the run's
-workspace, where the agent controls git itself (`docs/spec/14-dogfooding-and-safety.md`, Security strategy).
+workspace, where the agent controls git itself (`docs/spec/security.md`, Security strategy).
 """
 
 import asyncio

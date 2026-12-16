@@ -15,8 +15,8 @@ How: graphite darkens what it is drawn on (a multiply), which keeps a pixel's ch
 luminance), so chromaticity says how much accent lies under a stroke and luminance, against what lies under it, says
 how strong the stroke is. The background is measured on the image's border, the accent on its most chromatic pixels.
 
-`uv run scripts/pencil_masks.py` makes every mask from every source (`docs/spec/20-site.md`, Illustrations): each
-source `brand/pencil/<name>.png` (`.jpg` too) gives `<name>-line.webp` and `<name>-accent.webp` in both the app's
+`uv run scripts/pencil_masks.py` makes every mask from every source (`docs/design/pencil-images.md`, Pencil images):
+each source `brand/pencil/<name>.png` (`.jpg` too) gives `<name>-line.webp` and `<name>-accent.webp` in both the app's
 `web/public/brand/pencil/` and the site's `site/src/assets/pencil/`, so either can show any image. Every image gets the
 same treatment: its masks are framed, cut to the drawing plus a small margin, as the generated canvas carries wide
 empty margins of no reliable size, so a page lays each one out by what it draws; and its longest side is at most

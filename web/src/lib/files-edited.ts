@@ -5,7 +5,7 @@ import { artifactTextQuery } from "@/api/run-queries";
 import { readEdit } from "@/lib/tool-edits";
 import type { Agent, ToolCall } from "@/lib/transcript";
 
-// The files a writing step changed, from git (docs/spec/11-ui-and-notifications.md, Step output): its end checkpoint
+// The files a writing step changed, from git (docs/spec/ui-runs.md, Step output): its end checkpoint
 // records what the step's commits changed since its start as the artifact `changes.json` (`StepOut.changes_ref`,
 // `fact.worker.step_changes`), each file with its status, lines added and removed and diff, whatever tool or command
 // changed it, so a Claude Code, a Codex and a Pi step that made the same change show the same rows. A file an edit

@@ -10,7 +10,7 @@ import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useAllowed } from "@/lib/access";
 import type { IconName } from "@/lib/icons";
 
-// The Improve tab's calls to action (docs/spec/21-experiments-and-benchmarks.md, The Improve tab): each a `Button`
+// The Improve tab's calls to action (docs/spec/experiments.md, The Improve tab): each a `Button`
 // with `writes`, so a `read` viewer sees it disabled with its tooltip. What opens AI edit (New experiment, New scorer,
 // Ship, Stop) changes `.fact/` and is an admin's, as AI edit is: a member sees it disabled, saying so.
 

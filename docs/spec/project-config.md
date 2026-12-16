@@ -1,0 +1,127 @@
+# Project config
+
+What a project decides about how its tasks run, where it is written, how projects share it, and how it stays apart from the factory's own settings.
+
+## Configuration as code
+
+Everything that configures a project is code in its `.fact/` folder. The UI shows it and changes it only through a PR.
+
+Config lives in git in two sets that never share a file:
+
+- **Factory settings** (`fact.yaml`, overridden per deployment) hold what a deployment of fact decides: its machine and processes, its scheduler policy, the factory project's runner pool.
+- **Project config** (`.fact/`) holds how a project's tasks run.
+
+A project owns its config in its own source control. fact is a project of itself, so its own project config is its `.fact/` and never `fact.yaml`.
+
+The project registry is neither: registering a project is data in the factory's database, like creating a repository on GitHub.
+
+## Where projects live
+
+Each project has a home repository that holds its `.fact/`:
+
+| Path | Holds |
+| --- | --- |
+| `project.yaml` | Repositories and their merge order, task source, runner pools, sandbox, step limits, planning, experiments, classify paths |
+| `workflows/<name>.py` | The workflows, and the project's own step declarations |
+| `workflows/<name>.yaml` | A workflow's settings ([Workflow files](#workflow-files)) |
+| `hooks/<hook>.py` | Project hooks, `route` first ([workflow routing](workflow-routing.md)) |
+| `prompts/`, `templates/` | Prompts, and the PR's description template |
+| `schedules/<name>.yaml` | [Scheduled tasks](scheduled-tasks.md) |
+| `scorers/` | [Scorers](experiments.md) |
+| `sandboxes/` | [Sandbox images](sandboxes.md) |
+| `repo.yaml` | One repository's own commands |
+
+- A project with one repository has its home there.
+- A project with several has a small dedicated config repository by default, such as `<product>-fact`, so changing a workflow never needs a PR on product code. Its home may also be one of its repositories.
+
+### Each repository's commands
+
+`setup`, lint, test and build commands are in each repository's own `.fact/repo.yaml`, so they change together with its code.
+
+`setup` runs once per run, right after the workspace is prepared. It should install the repository's git hooks too, so commits in a workspace run them.
+
+### What `project.yaml` sets
+
+- `fact`: the range of fact versions the config works with ([workflow versions](workflow-versions.md)).
+- `workflows.plan`: the workflow that Plan and New task start, named as a scheduled task names its own. There are no categories of workflow.
+- `step_defaults`: step limits (timeout, turns, permission mode) per step executor, over the defaults in the SDK's code. It never sets a harness or a model, which only workflow code names.
+- `classify`: path globs added to those of every `ChangeSet` of the project. A shared workflow can then name no path ([change sets](change-sets.md)).
+- `planning.direct_paths`: the only paths a planning session's commit may change.
+- `pools` and `runner_pool`: the project's pools, any number, and the one its runs use ([runner pools](runner-pools.md)).
+
+How a change set merges is not here: each workflow sets it in its code, so two workflows of a project can differ.
+
+## Workflow files
+
+`.fact/workflows/<name>.yaml` configures the workflow its code calls `<name>`. Files starting with `_` are skipped, and every field is optional:
+
+```yaml
+stages:                        # by stage id, or a `Checks` step's name
+  implement: {prompt: implement}  # .fact/prompts/<name>.md, over the code's
+  checks: {max_fixes: 3}       # the loop's fix limit; `prompt` is its fix prompt
+  wait_for_ci: {max_fixes: 2}  # the ChangeSet's CI fix limit
+```
+
+A setting replaces what the workflow's code declares; without one the code's value holds.
+
+The [check](workflow-versions.md) refuses a file that does not load, names no workflow, sets a stage its workflow does not have, or names a prompt that does not exist.
+
+## Shared workflows
+
+A project may name a base in its `project.yaml` with `extends`: a `.fact/` tree its own is laid over. One change to the base reaches every project that extends it, with no PR per project. Why: [Projects extend a base](../adr/2026-12-13-projects-extend-a-base.md).
+
+| Form | The base | It moves when |
+| --- | --- | --- |
+| `extends: stock` | fact's own `.fact/`, at the factory's version | fact's version moves |
+| `extends: {repo: owner/name, ref: main, path: .fact}` | any repository of any account, at a branch, a tag or a commit | the ref moves |
+
+- The two forms are told apart by their shape, never by a reserved name.
+- `stock` always fits the SDK it runs on, since both are one commit. Each worker generation uses its own, so an upgrade drains with each run on its own base. Onboarding scaffolds `extends: stock`, and fact's own project is the stock and extends nothing.
+- A repository's owner is trusted as with a GitHub Action: the project's owner chooses it and trusts what its maintainers merge. fact never interprets the ref.
+- A private base is read only through the App installation of the home's own account, never another account's. A public one needs no token.
+- A ref is resolved once per base however many projects extend it, and a run never fetches it.
+
+### What a base gives
+
+- A base gives `workflows/` with their settings, `hooks/`, `prompts/`, `templates/` and `scorers/`.
+- `project.yaml`, `repo.yaml`, `schedules/` and `sandboxes/` are always the project's own. So are its experiments, which a base's code never reads.
+- A project's file replaces the base's file at the same path, whole. Nothing is appended, and no workflow of a base is subclassed.
+- A base that extends another is refused: there is one level.
+
+### Versions of a shared config
+
+The config version covers the base and the project's `.fact/` together. A base that moves gives every project that extends it a new version, checked and made current like a commit on the home, while the old one drains. A combination the check refuses leaves the project on its current version.
+
+A change for one project is a PR on its home. A change for all is a PR on the base's repository. fact can make both.
+
+## Trust
+
+Project workflow code runs on the project's own runner, never in a factory process, so any project may bring some ([project isolation](project-isolation.md)).
+
+A project's workflows load only once it is active, its config merged on its home. Until then its `.fact/` is only ever checked in a sandbox.
+
+## The factory project
+
+The work the factory does for itself, not for a product, is a project too: `_factory`.
+
+- Its workflows are `onboard` ([onboarding](onboarding.md)) and `edit` (AI edit, [chats](ui-chats.md)). Creating a repository from scratch comes later.
+- Its `.fact/` ships with fact, in `factory/.fact/`, and loads from the factory's pin, so it changes only with an upgrade. It is versioned like any project's.
+- Its runner pool is a factory setting, since nobody edits a `project.yaml` for it.
+- Its tasks are internal tasks whose subject is the project each works on, and the subject's repositories make the run's workspace.
+- It pays for its runs. AI edit is the exception: it runs on its subject's pool, and its cost counts toward that project.
+
+Being a project rather than an exception keeps one path: its runs have tasks, stages, gates, costs and a run page like any other, and their costs land on the factory, where they are billed.
+
+AI edit is a workflow of the factory project and not of the project it edits, because a project whose `.fact/` is refused must be fixable from fact. Editing by hand needs the SDK in your head; an agent with the SDK's reference does not.
+
+fact never merges an AI edit's PR. A person reviews it, and that review is the gate, so nothing checks its files on GitHub as a planning commit is checked, which merges by itself.
+
+## System names start with `_`
+
+A name a person chooses, such as a project's, never starts with `_`. The system's own names do.
+
+It is one check in name validation instead of a list of reserved names. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md).
+
+GitHub allows a leading `_` in a repository's name, so onboarding strips it from the project name it suggests.
+
+Project names share one namespace across organizations, for good. An organization never enters a project's URL, so adding organizations changes none.

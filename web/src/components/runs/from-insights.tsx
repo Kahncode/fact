@@ -5,7 +5,7 @@ import { FilterChip } from "@/components/ui/filter-chip";
 import { insightsChips, withoutChip } from "@/lib/insights-chips";
 import type { RunsSearch } from "@/lib/runs-search";
 
-// What an Insights link opened the Runs page with (docs/spec/11-ui-and-notifications.md, Insights navigation,
+// What an Insights link opened the Runs page with (docs/spec/ui-insights.md, Insights navigation,
 // drill-down and numbers): a "From Insights" row of the filters it set, each a pressed filter chip that a click removes,
 // and Clear filters at the right. The workflow, which every Insights link of a workflow carries, joins them.
 

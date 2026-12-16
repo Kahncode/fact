@@ -1,5 +1,5 @@
 """
-Change hints for open pages (`docs/spec/11-ui-and-notifications.md`, Frontend tech): an in-process broker.
+Change hints for open pages (`docs/spec/ui.md`, Frontend tech): an in-process broker.
 
 The API is one process in v0, so a write and the pages streaming from it meet here. Every session of the API's
 factory (`session_factory(engine, session_class(broker))`) collects the runs, steps, notifications and projects a transaction

@@ -5,8 +5,8 @@ import { refusal } from "@/api/refusal";
 import { useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
 
-// The planning view's reads and actions (docs/spec/08-planning.md, The planner): the interactive step's state and the
-// task's conversation, New task and Plan (Continue), and the person's actions in the session (Send, edit the
+// The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state and
+// the task's conversation, New task and Plan (Continue), and the person's actions in the session (Send, edit the
 // proposal, Commit plan, Pause) and Discard of a draft. Every key starts with `runs`, so a run or step hint on the stream refetches them; while a turn or an Apply
 // runs, which sends no hint until it records its reply, they also poll.
 

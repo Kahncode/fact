@@ -1,5 +1,5 @@
 """
-The demo (`docs/spec/20-site.md`, The demo): fact's UI on a static snapshot of one project, read only, its clock frozen.
+The demo (`docs/spec/demo.md`, The demo): fact's UI on a static snapshot of one project, read only, its clock frozen.
 
 A *bundle* (`fact.api.demo.bundle`) is what `scripts/demo_snapshot.py` writes: a data folder holding the scrubbed
 database and the kept runs' artifacts, the project's `.fact/` and a manifest naming the project and the moment. The

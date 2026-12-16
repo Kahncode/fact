@@ -3,7 +3,7 @@ import type { paths } from "@/api/schema";
 import { RANGES, rangeStart, type Range } from "@/lib/insights";
 import { now as clockNow } from "@/lib/clock";
 
-// The Runs page's filters and page, kept in the URL (docs/spec/11-ui-and-notifications.md, Pages, refined: Runs):
+// The Runs page's filters and page, kept in the URL (docs/spec/ui-runs.md, Runs: Runs):
 // `?status=running&outcome=failed&started_by=person&workflow=["standard"]&from=2026-11-01&to=2026-11-30&page=2`.
 // Insights links add what it counted (Insights navigation, drill-down and numbers): its range or a UTC day, the
 // workflow version, a stage reached and the attempts there, the failed stage, needed a person, how the change set

@@ -15,7 +15,7 @@ import { chatToOpen, rememberChat } from "@/lib/last-chat";
 import { cn } from "@/lib/utils";
 import { usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 
-// Chats (docs/spec/11-ui-and-notifications.md, Chats): one view in two scopes, a project's tab (`project`) and Home's
+// Chats (docs/spec/ui-chats.md, Chats): one view in two scopes, a project's tab (`project`) and Home's
 // across projects (no `project`: each row names its project, and New chat asks which). The list is the page's left sidebar
 // and the opened chat takes the rest of the window; opening one marks it read for this person, and so does a message arriving while it is open.
 

@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 // The tasks and runs opened last, kept in the browser (localStorage), newest first: what the header's
-// search-and-command box lists before any text (docs/spec/11-ui-and-notifications.md, Keyboard and search).
+// search-and-command box lists before any text (docs/spec/ui.md, Keyboard and search).
 
 export type Recent =
   | { itemType: "task"; project: string; key: string; title: string }

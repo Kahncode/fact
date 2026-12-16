@@ -27,7 +27,7 @@ import {
   type RunType,
 } from "@/lib/runners";
 
-// Connect a runner (docs/spec/11-ui-and-notifications.md, Connect a runner): one panel, the same in Settings and in
+// Connect a runner (docs/spec/ui-settings.md, Connect a runner): one panel, the same in Settings and in
 // onboarding (which has no Close), in four steps: Where, Requirements, the command with a new pool token (made when
 // the panel opens, shown once; the join line alone for a machine that already runs a fact runner) and the secrets the
 // project's harnesses reference, with the file they go in on that OS, then Waiting for your runner, which

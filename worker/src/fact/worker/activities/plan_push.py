@@ -1,14 +1,14 @@
 """
 The planning half of the push activities (`PushActivities` extends this class with the task branch's push).
 
-`checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/08-planning.md`, The planner): nothing reaches
-the default branch before the session's commit. A session limited to paths (`allowed_paths`, AI edit's `.fact/**`) is
-checked first, as any limited step's (`fact.worker.path_limit.refuse_outside`): a change outside restores the clones to
-their heads at the turn's start and pushes nothing. It commits what each clone holds, then pushes each work branch
-(`fact/<safe key>`, the run's task branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a rejection is
-a foreign head, as for any task branch), and records on its step what the work branch changes against the default
-branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A clone
-with the merge of a commit stopped on a conflict pushes nothing (`conflict`, until the agent commits the merge).
+`checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/planning-sessions.md`, The planner): nothing
+reaches the default branch before the session's commit. A session limited to paths (`allowed_paths`, AI edit's
+`.fact/**`) is checked first, as any limited step's (`fact.worker.path_limit.refuse_outside`): a change outside restores
+the clones to their heads at the turn's start and pushes nothing. It commits what each clone holds, then pushes each
+work branch (`fact/<safe key>`, the run's task branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a
+rejection is a foreign head, as for any task branch), and records on its step what the work branch changes against the
+default branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A
+clone with the merge of a commit stopped on a conflict pushes nothing (`conflict`, until the agent commits the merge).
 
 `land_plan`, the first part of a planning session's commit, is in `fact.worker.activities.land_plan`.
 

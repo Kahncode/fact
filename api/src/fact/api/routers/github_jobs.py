@@ -1,5 +1,5 @@
 """
-A GitHub runners job's credentials (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: Credentials).
+A GitHub runners job's credentials (`docs/spec/github-runners.md`, GitHub runners: Credentials).
 
 `POST /api/v1/runner/github-job/credentials` (`runner`, policy `github_job()`) takes the job's GitHub Actions OIDC
 token as its Bearer credential, verified against GitHub's JWKS with fact's audience (`fact.core.github.oidc`; 401

@@ -3,7 +3,7 @@ The project registry, as the worker reads it: `GET /api/v1/projects` (the worker
 
 A runner reads `GET /api/v1/runner/projects` instead, a `runner` route its pool token passes: the projects on its pool,
 whose workflows it serves. The control worker serves the factory project alone (`FactoryRegistry`): every other
-project's workflows run on its own runners (`docs/spec/16-decisions.md`, Project isolation).
+project's workflows run on its own runners (`docs/spec/project-isolation.md`, Project isolation).
 
 Read at start (the projects to serve), every config round (a project created meanwhile is loaded then) and by the
 activities that need a project's local checkout.

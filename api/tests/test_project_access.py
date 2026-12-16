@@ -1,5 +1,5 @@
 """
-Project access read from GitHub (`16-decisions.md`, Access comes from GitHub, one way).
+Project access read from GitHub (`docs/spec/access.md`, Access comes from GitHub, one way).
 
 Read at sign-in, by webhooks and by the task sync, stored in `project_access`; no role anywhere gets no session.
 

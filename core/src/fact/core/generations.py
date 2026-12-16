@@ -10,7 +10,7 @@ records the projects it refused as incompatible, which the API holds (`refused_i
 `.fact/` changes on its home's default branch, the worker loads the new config version and records it in place of the
 old one, which it keeps under `draining` (and serves at every later start) until no run is pinned to it. Ids are
 `<n>-<factory SHA[:12]>`, `n` counting up, so the newest generation is the one with the greatest `n`: only it makes
-its versions current (`docs/spec/14-dogfooding-and-safety.md`, Upgrading while it runs). A new record comes with
+its versions current (`docs/spec/upgrades.md`, Upgrading while it runs). A new record comes with
 `<id>.starting`, which its control worker removes once through its start (its runner starts serving only then): a
 newest generation whose worker exits while it is there failed to start, and `fact dev` deletes it so the one before
 stays current.

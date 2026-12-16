@@ -1,7 +1,7 @@
 import type { Range } from "@/lib/insights";
 import type { RunsSearch } from "@/lib/runs-search";
 
-// Where an Insights count leads (docs/spec/11-ui-and-notifications.md, Insights navigation, drill-down and numbers):
+// Where an Insights count leads (docs/spec/ui-insights.md, Insights navigation, drill-down and numbers):
 // the project's Runs page filtered to the runs it counted, so the Runs total is the number clicked.
 
 /** What a count filters on beside its workflow, version and range: the Runs filters an Insights link may set. */

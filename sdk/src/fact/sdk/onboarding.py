@@ -1,5 +1,5 @@
 """
-The step types of the factory's `onboard` workflow (`docs/spec/12-integrations.md`, Onboarding a project).
+The step types of the factory's `onboard` workflow (`docs/spec/onboarding.md`, Onboarding a project).
 
 ```python
 class Onboard(Workflow):
@@ -17,7 +17,7 @@ Both are control activities on the run's subject, the project being onboarded, a
 - `Detect` (`detect_home`) reads GitHub and the project registry and returns the home's `HomeState`; it never runs
   anything of the repository. Its step passes, or ends `needs_human` with the reason when the state ends the run.
 - `SetupChecklist` (`repository_setup`) reads the repository setup checklist of the home and its task repository
-  (`docs/spec/12-integrations.md`, Repository setup) and records it on its step for the onboarding view. It is
+  (`docs/spec/github.md`, Repository setup) and records it on its step for the onboarding view. It is
   advice only: its step always passes, and a failed activity is logged and the run goes on.
 - `Activate` (`activate_project`) asks the API to make the project `active` with the repositories its merged
   `.fact/project.yaml` names (and to create fact's labels on its task repository when its tasks are GitHub issues),

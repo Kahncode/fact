@@ -1,4 +1,4 @@
-// Cloudflare Workers with static assets: the Worker src/worker.ts answers the signup under /api/ (docs/spec/20-site.md)
+// Cloudflare Workers with static assets: the Worker src/worker.ts answers the signup under /api/ (docs/spec/site.md)
 // and serves the static build in dist/ for every other path. A person connects the Worker to the repository (Workers
 // Builds: build `pnpm build`, deploy `npx wrangler deploy`, site/README.md, Hosting); CI only builds.
 {

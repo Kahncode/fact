@@ -1,5 +1,5 @@
 """
-New project's onboarding over HTTP (`docs/spec/12-integrations.md`, Onboarding a project; `fact.api.onboarding`).
+New project's onboarding over HTTP (`docs/spec/onboarding.md`, Onboarding a project; `fact.api.onboarding`).
 
 `POST /projects` takes a name, a home and New project's choices (`OnboardingChoices`) and, once the person is `admin`
 on the home by GitHub (`fact.api.home_admin`; a factory admin skips it), in one request registers the project

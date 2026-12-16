@@ -1,5 +1,5 @@
 """
-The secrets a runner's pool supplies to harness commands (`docs/spec/09-runners-and-harnesses.md`, Harnesses: Secrets).
+The secrets a runner's pool supplies to harness commands (`docs/spec/harnesses.md`, Harnesses: Secrets).
 
 A harness value references each secret by name (`fact.sdk.secret`); the runner fills it when it starts that command,
 from the environment its pool supplies: on your own machine (`local`, `docker`) the pool's env file

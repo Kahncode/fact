@@ -57,7 +57,7 @@ class RunSort(StrEnum):
 
 
 class ProjectRunFilter(BaseModel):
-    """The Runs page's filters (`docs/spec/11-ui-and-notifications.md`, Pages, refined: Runs); all are ANDed."""
+    """The Runs page's filters (`docs/spec/ui-runs.md`, Runs: Runs); all are ANDed."""
 
     status: str | None = None  # a `RunStatus`
     outcome: RunOutcome | None = None

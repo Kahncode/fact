@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
 import { noteTooLong } from "@/lib/gate-note";
 
-// A gate's card, by what it needs (docs/spec/11-ui-and-notifications.md, Needs you card): an action gate shows the
+// A gate's card, by what it needs (docs/spec/ui-inbox.md, Needs you card): an action gate shows the
 // steps, Done (with optional instructions) and Stop; an instruction gate the question, Answer (the answer) and Stop.
 // Checks out of fixes show Try again (with optional instructions) and Stop. Done, Answer and Try again approve the gate with
 // the text as its note, which resumes the run; Stop is the run page's Stop. Onboarding's two gates have cards of their

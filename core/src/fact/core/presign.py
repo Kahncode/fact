@@ -1,5 +1,5 @@
 """
-Presigned artifact URLs of the local store: what an S3 presigned URL is, served by the API (`19-cloud.md`).
+Presigned artifact URLs of the local store: what an S3 presigned URL is, served by the API (`docs/spec/hosting.md`).
 
 A URL names the method, the key and an expiry, signed with HMAC-SHA256 under a key derived from the API's secret
 (locally `fact dev`'s token): `/api/v1/presigned/<key>?expires=<unix>&signature=<hex>`. Whoever holds it may do that

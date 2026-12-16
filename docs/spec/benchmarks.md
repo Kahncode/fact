@@ -1,0 +1,94 @@
+# Benchmarks
+
+How the same work is replayed over time to see whether a project's workflows get better. This page covers dry runs, the run mode that makes it possible, and benchmarks. Measures, scorers and experiments are in [Experiments](experiments.md).
+
+## Dry runs
+
+A *dry run* is a run mode, not a workflow: any workflow runs dry, so a benchmark measures the workflow itself. A dry run never touches GitHub, the tracker or a person.
+
+**Workspace.** Each repository is a clone from the runner's repository cache cut at the base SHA the run names, with no later refs and no remote. Nothing newer than the base is reachable from git.
+
+**Credentials are the guarantee.** The API issues no GitHub token for a dry run and refuses its task writes. Even a step that ignores dry mode cannot push, comment, label or merge.
+
+**The framework skips what reaches outside.** Every activity with an effect outside the run declares it as `external`: push, checkpoint, opening or updating a PR, reporting status, comments, notifications, writing a proposal, filing follow-ups, merging. A dry run never calls one.
+
+- A change set ends at a change ready to open as a PR.
+- A planning proposal and follow-ups are recorded on their steps, never written.
+- There is no handoff note and no notification.
+- A gate or an agent's question ends the run `needs_human`, which is its result.
+
+**Project steps declare theirs.** A `Script` with an effect outside its sandbox, such as a deploy or a message, declares `external=True` and how it runs dry:
+
+| `dry` | What happens |
+| --- | --- |
+| `"self"` | The script reads `dry: true` from `FACT_CONTEXT` and handles it |
+| An output | fact skips the script and returns that output |
+
+`fact.sdk.check` refuses `external=True` without one. A `Script` that is not external runs as usual, since its effects stay in the sandbox.
+
+**The result is kept.** A dry run pushes nothing, so at its end each repository's commits since the base are stored as a git bundle, which scorers start from.
+
+## Benchmarks
+
+### Benchmark tasks
+
+A *benchmark task* is an internal task, `fact:<project>/bench-<n>`, that is a copy of another. It keeps:
+
+- the title and body at the moment it was copied;
+- the base SHA;
+- the work type, complexity and labels, so routing sends it where the original went;
+- `copied_from`, the original's key.
+
+`copied_from` is shown for reference and readable by a scorer, for example one that runs the original PR's tests against the result. fact never follows it.
+
+Nothing else of the original comes along: no comments, branch, handoff notes, instructions or conversation.
+
+**Add to benchmarks**, on a task's page or a run's page, copies a task. Its base SHA is its first run's, else the default branch's head. A benchmark task can also be written by hand in the Benchmarks view.
+
+Benchmark tasks live in the factory database, as the other tasks fact creates. They change nothing fact does by themselves, so there is no PR to review. A database reset loses them with the runs that are their history.
+
+They never close, are never ready for the scheduler and are not in the Tasks tab.
+
+### Benchmark runs
+
+A *benchmark run* is a dry run of a benchmark task, routed like any task, with the trigger `benchmark`. It is fresh every time: a new workspace at the task's base SHA and none of the task's earlier runs' state.
+
+It is a [background run](experiments.md#background-runs-and-slots), behind every ready task of the project's pool.
+
+### Points
+
+A benchmark task's results are *points*. Each is keyed by the task, the config version and the fact version its runs ran, plus the variant when one was forced.
+
+A point is filled to the project's `repetitions` runs and aggregates their measures and scores as medians and spread.
+
+A full point is never run again: the same key gives the same setup.
+
+The [runtime versions](experiments.md#runtime-versions) are recorded and not keyed. A point that saw several shows them.
+
+### Triggers
+
+Triggers fill the missing points of every benchmark task of the project, and never more:
+
+- a new config version made current, that is a merged `.fact/` change;
+- a new fact version made current;
+- the `drift` cron, which runs the current key again to see what changed outside the code (a harness CLI, a served model): a point of the current key filled before the last drift run gets a new point;
+- **Run** in the Benchmarks view, for one task or all;
+- **Compare**, which runs the tasks with one experiment's variants forced, one point per variant. It is the only place a variant is forced.
+
+At most one fill per project runs at a time. A trigger during one joins it.
+
+The settings are in `.fact/project.yaml`:
+
+```yaml
+benchmarks:
+  repetitions: 3
+  scorers: [code_quality, tests_pass]
+  on_change: true        # fill on a new config or fact version
+  drift: "0 3 * * 0"     # UTC
+```
+
+### The Benchmarks view
+
+The [Improve tab](experiments.md#the-improve-tab)'s Benchmarks view lists the benchmark tasks: what each was copied from, its points, its latest cost and time with the change since the point before, and a line of its cost over time.
+
+A task's page shows its timeline: its points in order, with cost, time, outcome and each score. It is marked where the config version, the fact version, the harness version or the served model changed. A comparison's points show side by side.

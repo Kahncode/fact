@@ -9,7 +9,7 @@ import { formatShare } from "@/lib/insights";
 
 type ProjectInsights = Schemas["ProjectInsights"];
 
-// The project overview (docs/spec/11-ui-and-notifications.md, Insights): the headline numbers across the row, then PRs
+// The project overview (docs/spec/ui-insights.md, Insights): the headline numbers across the row, then PRs
 // merged per day and runs per day by outcome, then cost per day and human actions per day, then the tokens per harness
 // and model. Per-stage numbers are a workflow's (`WorkflowInsightsView`).
 

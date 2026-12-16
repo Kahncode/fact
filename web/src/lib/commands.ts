@@ -6,7 +6,7 @@ import { matches, pages } from "@/lib/command-pages";
 import { syncItem } from "@/lib/command-sync";
 import { API_STATE_STATUS, STATUS_LABELS } from "@/lib/task-states";
 
-// What the header's search-and-command box lists (docs/spec/11-ui-and-notifications.md, Keyboard and search): the
+// What the header's search-and-command box lists (docs/spec/ui.md, Keyboard and search): the
 // recent tasks and runs, the open page's actions, the pages to go to (project tabs and views, settings), and the
 // projects, tasks and runs `GET /api/v1/search` found.
 

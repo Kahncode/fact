@@ -1,11 +1,12 @@
 """
 Editing fact's labels on a task from its page: ready or planned, priority, work type and complexity.
 
-`11-ui-and-notifications.md`, Tasks; the labels are in `12-integrations.md`, Labels. `PATCH /projects/{project}/tasks/{key}/labels` sets each field it is given and leaves the others: `ready` swaps
-`fact:ready` and `fact:planned`; `priority`, `type` and `complexity` replace every label of their prefix with the one
-chosen (`type:epic` is not a work type and stays). One task source reads the issue and writes the labels in one call,
-then the issue is hydrated into the mirror (best effort), whose change fills the project's pool, as Mark ready does.
-An internal task keeps these fields in its schedule's file (422); a closed issue is 409.
+`docs/spec/ui-tasks.md`, Tasks; the labels are in `docs/spec/task-tracker.md`, Labels. `PATCH
+/projects/{project}/tasks/{key}/labels` sets each field it is given and leaves the others: `ready` swaps `fact:ready`
+and `fact:planned`; `priority`, `type` and `complexity` replace every label of their prefix with the one chosen
+(`type:epic` is not a work type and stays). One task source reads the issue and writes the labels in one call, then the
+issue is hydrated into the mirror (best effort), whose change fills the project's pool, as Mark ready does. An internal
+task keeps these fields in its schedule's file (422); a closed issue is 409.
 
 `POST /projects/{project}/tasks/{key}/planned` (Mark planned) turns a scheduled task off: `fact:planned` on its row,
 its pending fire dropped (`fact.api.schedule_switch`); Mark ready turns it on again. Mark planned is for a scheduled

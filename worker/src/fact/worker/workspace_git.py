@@ -8,7 +8,7 @@ here, so no activity opens a path of `WorkspaceHandle.repos` itself. The runner 
 The agent controls the sandbox, so every command here runs git as the runner's `fact_git` says
 (`fact.worker.runners.base.FactGit`): by its absolute path, never `PATH`, with the clone's hooks and the settings of
 `clone_overrides` turned off and, on the `docker` pool, the agent user's git config ignored
-(`docs/spec/09-runners-and-harnesses.md`, Execution zones).
+(`docs/spec/runners.md`, Execution zones).
 """
 
 from collections.abc import Callable, Mapping

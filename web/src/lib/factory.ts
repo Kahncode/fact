@@ -1,4 +1,4 @@
-// The factory project (docs/spec/06-workflow-authoring.md, The factory project): the project `_factory`, the work the
+// The factory project (docs/spec/project-config.md, The factory project): the project `_factory`, the work the
 // factory does for itself. System names start with `_`, which no name a person chooses may (the API refuses one).
 // Its `.fact/` ships with fact, so nothing of it is edited from the UI.
 

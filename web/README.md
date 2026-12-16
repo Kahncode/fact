@@ -1,10 +1,65 @@
 # web
 
-fact's UI: React, Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui, built with pnpm. Its design system is `docs/web/design/DESIGN.md` (read it before designing or changing any UI), rendered in `web/design/index.html`; the pages and flows are `docs/spec/11-ui-and-notifications.md`; the commands (dev server, lint, tests, Playwright, the seeded API) are in `docs/development.md`.
+fact's UI: a React single-page app in strict TypeScript, built with Vite and pnpm. This page says how to work on it and the rules a change follows.
 
-## Conventions
+- How it works: [web app](../docs/as-built/web-app.md) and [web pages](../docs/as-built/web-pages.md).
+- What it should be: [ui](../docs/spec/ui.md) and the pages beside it.
+- How a screen is built: [the design system](../docs/design/README.md), read before designing or changing any UI. `web/design/index.html` shows it rendered.
 
-- The UI reaches the API only through `openapi-fetch` (`web/src/api/client.ts`) over the types `openapi-typescript` generates from `api/openapi.json` into `web/src/api/schema.ts` (committed, never edited by hand); its middleware in `web/src/lib/error-reports.ts` reports a call that failed with a 5xx or a network error to Sentry (never a 4xx), which the UI starts at load only when `GET /api/v1/version`'s `telemetry.sentry_dsn` is set, and the `api` image's build uploads the UI's source maps with `SENTRY_AUTH_TOKEN` (none without it, none served). Component tests mock the API with MSW handlers typed from the same file (`openapi-msw`, `web/src/test/server.ts`; an unhandled request fails the test), and `/api/v1/stream` with MSW's `sse` (jsdom has no `EventSource`; `src/test/setup.ts` installs the `eventsource` polyfill); Playwright scenarios (`web/e2e/`) run against `scripts/seeded_api.py`, the real API on a temporary database, one per Playwright worker and put back to the seed before every scenario (`e2e/fixtures.ts`: a scenario never reads what another wrote, and none runs after another on purpose, the testing guide's Independent), through the Vite proxy, which routes each request to its worker's API by the header the worker sets on its browser context (`extraHTTPHeaders`, `/api/v1/stream` included), signed in as `fact dev` signs in (except `e2e/public.spec.ts`, which starts signed out): each worker gets a one-time code from its own API with that API's token and keeps the session cookie every scenario starts with, all in memory (`seededApi.session`); a scenario that writes as the worker does sends that token (`seededApi.service`), and `roles.spec.ts` takes `vault`'s cookies from `seededApi.roles`. `e2e/themes.spec.ts` and `e2e/themes-runs.spec.ts` render every page the scenarios visit in both themes. CI's `web` job runs lint, typecheck, `pnpm test`, `pnpm gen:api:check`, the build and `pnpm e2e`.
-- A refused API call throws `refusal(error, response)` (`web/src/api/refusal.ts`), the one helper that turns a refusal into the sentence its form or card shows: a string `detail` or a `{message}` as the API wrote it, FastAPI's validation list as each field and its problem (`note: at most 4000 characters`), else the status and its reason phrase; never raw JSON. No call reads `detail` itself.
-- The header's search-and-command box (`web/src/lib/commands.ts`, page actions in `web/src/lib/page-actions.ts`) never offers a dangerous action: nothing that starts work (Run now, Mark ready), stops a run (Stop) or answers a gate (Approve, Decline), even behind a form. Those stay on their buttons; the box navigates and lists safe page actions only, plus New task on the Tasks tab, which only opens the new chat (`/projects/<project>/chats/new`; nothing is created before its first Send) (`docs/spec/11-ui-and-notifications.md`, Keyboard and search).
-- A destructive action that deletes what cannot be got back (Discard a planning draft) asks to confirm through the one confirmation dialog (`docs/web/design/DESIGN.md`, `Button`, Destructive actions); nothing else adds a confirmation. Every call to action has its icon, one per meaning (`web/src/lib/icons.ts`; `DESIGN.md`, Icons).
+## Run and check
+
+In `web/`:
+
+| Task                                                                      | Command                                                  |
+| ------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Install                                                                   | `pnpm install --frozen-lockfile`                         |
+| Dev server, against the API on port 8000 (`FACT_API_URL` for another)     | `pnpm dev`                                               |
+| Lint, types, component tests, build                                       | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` |
+| Browser scenarios                                                         | `pnpm e2e`                                               |
+| Screenshots of every page in both themes                                  | `pnpm e2e:screens`                                       |
+| Regenerate the API types and text limits after `api/openapi.json` changed | `pnpm gen:api`                                           |
+
+`fact dev` starts the dev server by itself. To review the UI on made-up data, run `uv run python scripts/seeded_factory.py` from the repository root. The rest is in [commands](../docs/guides/commands.md).
+
+CI's `web` job runs all of these but the screenshots, plus `pnpm gen:api:check`, the file length check and `scripts/design_system.py --check`.
+
+## Rules
+
+### The API
+
+- Reach the API only through the typed client (`src/api/client.ts`).
+- Never edit `src/api/schema.ts` or `src/api/limits.ts`: `pnpm gen:api` writes both from `api/openapi.json`, and CI fails while either is stale.
+- A refused call throws `refusal(error, response)` (`src/api/refusal.ts`). No call reads the answer's `detail` itself, and raw JSON never shows.
+- A text field takes its limit from `LIMITS`, never a number typed here, and its form is off while the text is over it. `src/api/limits.test.ts` lists every limited request field with the file that uses it: add a new one there.
+
+### What a viewer may do
+
+- A component reads `useAllowed()` (or `useReadOnly()`) from `src/lib/access.ts`, never the role nor who is signed in. `src/lib/access.test.tsx` fails on a role check anywhere else.
+- A new call to action that changes the project, or opens the form that does, is a `Button` with `writes`. A switch, select or answer field sits inside `Writes` (`src/components/read-only.tsx`). A viewer who may only read then sees it disabled, with the tooltip saying why.
+
+### Actions
+
+- The command box never starts, stops or answers anything, even behind a form: no Run now, Mark ready, Stop, Approve or Decline. It navigates and lists safe page actions. New task is there because it only opens an empty chat.
+- An action that deletes what cannot be got back asks to confirm, through the one confirmation dialog. Nothing else adds a confirmation.
+- Every call to action has its icon, one per meaning (`src/lib/icons.ts`).
+- A shortcut is declared with `useShortcuts` (`src/lib/shortcuts.ts`), never with a listener of its own, so the `?` sheet lists it.
+
+### Addresses
+
+- A path level holds fixed words or one parameter, never both. `src/router.test.ts` checks it.
+
+### Time
+
+- What shows a time, a duration or a range from now reads `now()` (`src/lib/clock.ts`), never `new Date()`: the demo freezes it.
+
+### Analytics
+
+- The UI sends pageviews alone, by route template (`src/lib/analytics.ts`). Every other event is the API's.
+- Change the privacy notice (`src/routes/privacy.tsx`) together with what Sentry or PostHog receive.
+
+### Tests
+
+- Mock the API with handlers typed from its schema (`src/test/server.ts`). An unhandled request fails the test.
+- A page has at least one Playwright scenario, and the theme scenarios render it in light and dark.
+- A scenario never reads what another wrote and never depends on running after one: `e2e/fixtures.ts` puts the API back to the seed before each.
+- The rest is in [testing](../docs/guides/testing.md).

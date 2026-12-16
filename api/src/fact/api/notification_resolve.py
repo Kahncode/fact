@@ -1,5 +1,5 @@
 """
-Resolve notifications once what they asked for no longer applies (`docs/spec/05-domain-model.md`).
+Resolve notifications once what they asked for no longer applies (`docs/spec/glossary.md`).
 
 The API resolves them where it records the event, whoever caused it, so a workflow never has to:
 

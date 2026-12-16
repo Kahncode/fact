@@ -1,0 +1,105 @@
+# Insights
+
+What each number on the Insights pages counts, how a workflow's versions are numbered, and how a count links to the runs behind it. Scores, experiments and benchmarks have [their own page](experiments-and-benchmarks.md).
+
+## Windows
+
+`GET /projects/{project}/insights?from&to` counts a project's runs created in the window: the 30 days to now by default, at most 366. `GET /insights` counts every project's together, for a factory admin. Days are UTC, and empty ones are listed.
+
+The numbers are computed in Python over the window's runs, steps and outputs. A window is a few hundred runs, so loading them is cheap, and each definition stays one readable function. Python also keeps SQLite and Postgres identical, without percentile functions of their own.
+
+A project's numbers include the runs the factory ran for it, such as AI edits, with their cost; the factory project's leave them out. One workflow's numbers count the project's own runs alone.
+
+## What a run counts as
+
+The definitions are SQL expressions in `api/src/fact/api/run_predicates.py`.
+
+| Bucket | The run |
+| --- | --- |
+| `auto_merged` | its change set merged with no person's review |
+| `human_review` | its change set merged after a maintainer's approval, or a person merged it |
+| `failed` | ended `failed` or `needs_human` |
+| `other` | anything else, runs still going included |
+
+How it merged is what the change set's output recorded, never a classify step's route or a PR label. A merged one that records nothing counts as a human review: only what fact recorded merging alone is auto merged.
+
+**Needed a person**: a finished run where a gate was answered (on the task or in fact), someone gave an instruction or stopped it, it waited for a review, or its change set merged with a human review. Counting touches through the API alone would miss the main way fact asks: a question answered on the issue.
+
+**Failed at a stage**: the stage of the run's last step that did not pass, else of its last step.
+
+**Attempts at a stage**: the run's step rows there. A run reached a stage when it has one.
+
+**Task done**: one of its runs succeeded, and its change set, if it has one, merged.
+
+## Cost and time
+
+A cost no harness reported is unknown, counted apart and never as 0. Why: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+
+Cost per task done is the window's whole known cost over the tasks done. Cost per run averages only the finished runs whose every agent step reported one.
+
+Stages, tokens and the totals per harness and model count finished steps only.
+
+Total time is from start to end, machine time the run's steps, waiting time the time spent waiting on a person. A workflow's times and cost per day are the median with the 25th and 75th percentiles, interpolated between the two nearest values.
+
+A day's cost covers only the runs whose every agent step reported one; the others are counted beside it as unknown.
+
+The share of a workflow's runs that succeeded is of the finished ones, and counts `nothing_to_do` as a success.
+
+## Per day
+
+Each chart counts a day by what it is about, so a run can count on different days in different charts.
+
+| Chart | Counted on the day |
+| --- | --- |
+| Runs per day | the run was created |
+| Change sets merged | the change set merged |
+| Cost per day | each step ended |
+| Human actions | a notification that asks for something was opened, or resolved |
+| A workflow's time and cost per run | the run ended |
+
+- **Merged**: a change set counts once, however many PRs it holds. Its merge time is its output row's last write: the row is written last when it is recorded merged, so no merge time has to be stored. It splits by whether someone acted on the run before the merge: a touch, an answered gate or a wait for review.
+- **Cost**: a run can span days, so its own total would put it all on one. The chart can therefore differ from the window's total cost.
+- **Human actions**: open gates, PRs ready for review, held tasks and errors. Each day also counts those still open at its end. A task with several counts several times, though the Inbox shows one row.
+
+## One workflow
+
+`GET /projects/{project}/workflows/{workflow_type}/insights` gives the same for one workflow, with its headline numbers beside the previous window's. Each stage adds its first version, its runs by attempts (1, 2, 3, 4 or more), its time and cost day by day, and the previous window's.
+
+The headline and the stages count the runs created in the window; the days count those that ended in it, whenever they were created. The two can count different runs.
+
+### Versions
+
+A workflow version is the shape of a run's recorded stages: each stage's id, executor and the stage it loops to, in order, labels left out. A worker build would not do: it changes with every commit, which says nothing about the workflow.
+
+Versions are numbered from 1 by each shape's first run over the workflow's whole history, so a version keeps its number whatever the window. The history is read on every request. A run that recorded no stages has no version.
+
+The versions with a run in the window are listed, the newest first, each with its first and last run, the stages it added and removed, its success rate, its median time and its attempts per stage.
+
+`version=<n>` limits the headline and the stages to that version's runs, compared with the previous version's in the same window, not with the previous window. The days stay over every run. An unknown version is 404.
+
+## Project activity
+
+`GET /project-activity` answers, in one read, what Home's project cards and the Projects page show: runs going, tasks next up (the [scheduler's](scheduler.md#preview) own answer), PRs merged on each of the last 7 UTC days, the latest merge, and the failed runs and known cost of those days. Here each PR counts, not each change set.
+
+## From a count to its runs
+
+Every count links to the Runs list filtered the same way. `GET /runs` and `GET /projects/{project}/runs` filter with the SQL expressions Insights counts with, so a number and the list it opens cannot drift apart. SQL also lets the server page and count the list, whatever its size.
+
+The count of every match is in the `X-Total-Count` header, which leaves the answer a plain list.
+
+| Filter | Matches |
+| --- | --- |
+| `bucket`, `merge`, `failed_stage` | as defined above |
+| `needed_person` | finished runs a person acted on; `false` is finished runs no one did |
+| `stage`, with `attempts`, `min_attempts`, `max_attempts` | runs that reached the stage; the counts need a stage (422) |
+| `version` | one version; needs one workflow and a project (422) |
+| `since`, `until` | created in the window |
+| `merged_since`, `merged_until`, `merged_by` | change set merged in the window, with a person or without |
+| `ended_since`, `ended_until` | ended in the window |
+| `cost_since`, `cost_until` | has a step whose cost counts in the window |
+
+A chart needs the filter of its own day. A day of merges holds runs created on other days, and a run's costed steps can end on other days than the run, or before it ends at all.
+
+Active runs come first, then the newest. `sort=cost` and `sort=duration` put the largest first, runs not ended last by duration. A page holds 50 runs by default, at most 200.
+
+In the UI the window and the filters are in the URL, so a view can be linked. The windows offered are fixed, which keeps the charts' days readable without a date picker. Every figure a chart draws is also readable as text, in a legend, a tooltip or a table: the palette alone does not have enough contrast.

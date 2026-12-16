@@ -1,5 +1,0 @@
-# Generic skills come from the kahnclaude plugin
-
-**What:** The copies of KahnClaude's skills, agents and write hook are gone from the repository; the `kahnclaude` plugin, enabled in `.claude/settings.json`, gives them. `plan-tasks`, `github-issue`, `land`, `ui-session`, `land-ui-session` and `git-cleanup` are replaced by the plugin's, with fact's overrides in `docs/agents/issue-tracker.md`. fact's own skills, `fact-diagnose` and `next-in-backlog`, are committed in `.claude/skills/`. `.agents/`, the SessionStart hook `project_dot_agents.py`, its tests and the gitignored projections it made are removed. fact's own testing rules are `docs/guides/testing.md`.
-
-**Why:** Each generic skill existed twice and the copies drifted from the plugin's. With two skills left, and Claude Code reading only `.claude/skills/`, a link made at each session start was machinery with nothing to share. This replaces the projection recorded in `docs/decisions.md`. A run's sandbox does not have the plugin: its prompts carry what it must follow (`16-1930-shared-prompt-texts.md`).

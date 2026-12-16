@@ -1,5 +1,5 @@
 """
-Scorers (`docs/spec/21-experiments-and-benchmarks.md`, Scorers): project code that scores finished runs, a batch at a time.
+Scorers (`docs/spec/experiments.md`, Scorers): project code that scores finished runs, a batch at a time.
 
 A scorer is a small workflow in `.fact/scorers/<name>.py` (`fact.sdk.scorer`). Its *scorer task*, the internal task
 `fact:<project>/scorer-<name>`, is made when a worker first reports it (`ScorerSpec`, with each new config version's

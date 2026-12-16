@@ -26,7 +26,7 @@ Work through these steps in order, coming back to an earlier one whenever an ans
 Before your first question, read what the task touches, against today's code and context:
 
 - the task itself, and on an existing issue its comments and what changed in the repositories since it was written (`git log` on the paths it names);
-- each repository's `README.md`, `AGENTS.md` or `CLAUDE.md`, and the docs they point to: the design or spec (its index first, then only the sections the task touches), the glossary or domain model, the decision records, and the project's rules for planning and for writing tasks (where it has them, such as `docs/agents/`);
+- each repository's `README.md`, `AGENTS.md` or `CLAUDE.md`, and the docs they point to: the design or spec (its index first, then only the sections the task touches), the glossary or domain model, the decision records, and the project's rules for planning and for writing tasks (where it has them, such as `docs/guides/`);
 - the ideas and problems not yet planned (open issues labeled `fact:idea`) that the task may cover, overlap or contradict;
 - the code the task will change, enough to know its shape, its tests and what the change would cost.
 

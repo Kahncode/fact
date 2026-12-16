@@ -1,7 +1,0 @@
-# Deploy a commit by hand from a GitHub workflow
-
-**What:** the `Deploy` workflow (`.github/workflows/deploy.yaml`, `workflow_dispatch`: `environment`, `sha`, `allow_api_compat_change`) runs `scripts/manual_deploy.py`, which deploys a commit of `main` to the environment chosen, an older one included, through `railway_deploy.deploy`, the same code as CI's deploy and in its concurrency group. It refuses a commit off `main`, one whose CI on `main` was not green, one missing a migration the running version has, and one with a lower `API_COMPAT` unless told.
-
-**Why:** CI's deploy only moves forward, so going back meant running `railway redeploy` by hand for each service. A button on fact's admin page was rejected: it would put the Railway token, or a way to use it, on the public API, and would be gone when the API is down, which is when it is needed. GitHub's own page is enough.
-
-**Choices:** it never applies `.railway/`, so an old commit cannot revert the project's configuration. With the API down its version is unknown, so the migration and `API_COMPAT` checks are skipped; the pre-deploy migration still fails on a database newer than the code. The environment is a fixed list (`production` alone until staging exists), not GitHub's own `environment` input, which would also offer `railway-plan`; each environment's `RAILWAY_TOKEN` reaches it alone, so the token decides where a deploy goes.

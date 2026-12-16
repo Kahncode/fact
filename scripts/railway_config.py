@@ -9,7 +9,7 @@ packages on `PYTHONPATH` for it:
     uv run --group deploy python scripts/railway_config.py apply
 
 Everything after the script's name goes to `railway config` unchanged. The CLI must be logged in and linked to the
-`fact` project's `production` environment (`docs/deploy.md`, The Railway project).
+`fact` project's `production` environment (`docs/guides/deploy-railway.md`, The Railway project).
 
 The file holds configuration only: a plan or an apply from here deploys nothing, as no source names a branch or a
 commit. Only CI's `deploy` job deploys (`scripts/railway_deploy.py`). `deployed_sha` reads the commit the API runs.

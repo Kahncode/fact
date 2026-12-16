@@ -71,7 +71,7 @@ class Organization(Base):
     """
     The owner of projects: `_factory` (the factory's own) or `default` (every other), rows the API ensures at start.
 
-    No UI or API of its own yet (`docs/spec/16-decisions.md`, Organizations are rows, not a UI).
+    No UI or API of its own yet (`docs/spec/access.md`, Organizations are rows, not a UI).
     """
 
     __tablename__ = "organizations"
@@ -131,7 +131,7 @@ class Repository(Base):
     default_branch: Mapped[str] = mapped_column(String(200), default="main")
     merge_order: Mapped[int] = mapped_column(Integer, default=0)
     # who confirmed it (an admin of it on GitHub; None for the home of a project no person registered) and when: only a
-    # confirmed repository gets a run's tokens (`docs/spec/19-cloud.md`, A repository is confirmed once)
+    # confirmed repository gets a run's tokens (`docs/spec/project-isolation.md`, A repository is confirmed once)
     confirmed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

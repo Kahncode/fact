@@ -1,8 +1,8 @@
 """
 Terminate each open Temporal workflow no run row holds: the factory database was restored older than Temporal.
 
-The factory database is the record and Temporal is derived from it (`docs/spec/19-cloud.md`, Backup and recovery). Once
-per sync pass, Temporal's open workflows started over `GRACE` ago are listed (a visibility query on each registered
+The factory database is the record and Temporal is derived from it (`docs/spec/operations.md`, Backup and recovery).
+Once per sync pass, Temporal's open workflows started over `GRACE` ago are listed (a visibility query on each registered
 project's namespace and the factory's, `fact.core.temporal_namespaces`), and each whose workflow id is in no `runs` row is terminated with reason `ORPHAN`: no run of the factory
 would ever be recorded for it, and its task, if still ready, is the scheduler's again. A start reserves its run row
 before it reaches Temporal, so a workflow of a run always has its row; the grace covers visibility's lag. The factory's

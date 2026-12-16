@@ -1,5 +1,5 @@
 """
-A harness as a value: what an agent step runs its session with (`docs/spec/09-runners-and-harnesses.md`, Harnesses).
+A harness as a value: what an agent step runs its session with (`docs/spec/harnesses.md`, Harnesses).
 
 A project chooses each agent step's harness in its code (`fact.sdk.harness`, `fact.sdk.claude_code`): the command to
 run in the sandbox by the harness protocol (`fact.core.harness_protocol`), its environment, its arguments, its model,

@@ -1,5 +1,5 @@
 """
-A workflow's headline numbers and its time day by day (`docs/spec/11-ui-and-notifications.md`, Workflow dashboard).
+A workflow's headline numbers and its time day by day (`docs/spec/ui-insights.md`, Workflow dashboard).
 
 Total time is a run's `ended_at - started_at`, machine time its `machine_seconds`, waiting time its
 `human_wait_seconds`, cost its `cost_usd` when every agent step reported one (an unknown cost is never 0, only

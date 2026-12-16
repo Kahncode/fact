@@ -1,0 +1,162 @@
+# The web app
+
+How `web/` is built and behaves on every page: stack, routes, the API client, the shell, the command box, shortcuts, live updates, sign-in and access, theme, telemetry and tests. What each page shows is in [web pages](web-pages.md), the design system in [design](../design/README.md), and the rules a change follows in `web/README.md`.
+
+## Frontend tech
+
+The UI is a React single-page app in strict TypeScript, built with Vite and pnpm, using TanStack Router and Query, Tailwind CSS and shadcn/ui. There is one API and no page that needs server rendering, so there is no Next.js.
+
+TypeScript is held at 6.0 because typescript-eslint supports only versions below 6.1.
+
+The fonts are npm packages bundled into the build, so no request goes to a font service and no font file is committed.
+
+### Serving
+
+`fact dev` starts Vite's dev server on 5173, which proxies `/api` and `/auth` to the API. The proxy keeps the request's host, so the session cookie belongs to the UI's own origin.
+
+A pinned factory and the `api` image serve the built UI from `web/dist`, which is never committed. The API answers `index.html` for any path no route takes outside `/api`, so a reload or a shared link opens the app there. An unknown API path still answers 404 JSON.
+
+The UI speaks to the API only over HTTP.
+
+The bottom-right corner shows the fact version and commit the API runs, read every minute, since an API restart sends no change hint. The UI's own commit shows beside it only when it differs.
+
+## Routes
+
+Routes are declared in code, not generated from files, so a fresh clone type-checks with no code generation step first.
+
+A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes both a task key and `new`: a key always holds a `:`, so `new` is never one.
+
+Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/admin/pools`, `/admin/kill-switch`, `/login` and `/privacy`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
+
+A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
+
+## Calling the API
+
+Every call goes through one typed client over types generated from `api/openapi.json`.
+
+A refused call becomes one sentence, through one helper: the API's own message, each invalid field with its problem (`note: at most 4000 characters`), or the status and its reason phrase. Raw JSON never shows.
+
+### Text limits
+
+A text field takes its limit from `src/api/limits.ts`, generated from the same snapshot: the maximum length of every string of every request body. Before it, an answer over the API's limit was refused with an error the person could not read.
+
+The generated types drop these limits, and importing the whole snapshot into the bundle for a few numbers would cost about 420 KB. A small generated file keeps the UI on the API's numbers, with the same check against staleness.
+
+A field shows a counter from 90% of its limit, and past it an error, with its form's button off. The length counted is the text as typed. The API trims it first, so the UI never lets through a text the API refuses.
+
+## The shell
+
+The header holds the project switcher, the command box, the `?` button, the inbox badge with its unresolved count, and the user menu. Under them are a project's tabs, or Home's.
+
+Login and the privacy notice have no frame around them. An onboarding project shows no tabs, since it has one page.
+
+The switcher keeps the tab you are on when you pick another project.
+
+While the kill switch holds, a banner tops every page for anyone signed in. A project's most severe problem tops each of its pages ([project problems](project-problems.md)).
+
+## Command box
+
+The header's box finds projects, tasks and runs through `GET /api/v1/search`, and pages and page actions in the browser.
+
+With no text it lists the last 8 tasks and runs opened in this browser, the page's actions, then the pages. With text it lists the actions and pages that match, then what the search found. Results show only for the text they answer, sent 150 ms after typing stops.
+
+A page registers its actions with the function its own button calls, so the box has no path of its own. It never offers anything that starts work, stops a run or answers a gate, even behind a form: a stray Enter must do no harm. New task is allowed because it only opens an empty chat.
+
+**Sync from GitHub** is offered when the text names an issue, because a new issue is not in fact's copy until the next sync pass and search alone cannot find it. It reads the tracker and opens the task's page.
+
+A viewer who may only read gets no action, and Settings is listed only to those who may open it.
+
+## Shortcuts
+
+Every shortcut is declared in one registry by the component that owns it, while that component is mounted. One listener dispatches the keys, and the `?` sheet lists what is registered, so the sheet always shows exactly the keys that work on the page.
+
+A page's shortcuts come before the global ones. No plain key acts while typing in a field or while a dialog is open; a Ctrl or ⌘ combination still works in a field. There is no remapping, and the only sequences start with `g`, whose second key counts for 1.5 seconds.
+
+| Keys | Where | What |
+| --- | --- | --- |
+| `/`, Ctrl/⌘ K | Everywhere | Focus the command box |
+| `g h` | Everywhere | Home |
+| `g t`, `g r`, `g n`, `g s` | Everywhere | The project's Tasks, Runs, Insights, Settings. Outside a project, `g t` and `g r` open Projects, `g n` and `g s` Home. |
+| `g p` | Everywhere | The project switcher |
+| `?` | Everywhere | The list of shortcuts |
+| `j`, `k`, Enter | Lists | Move between rows, open one |
+| `c` | Tasks, Chats | New task, New chat |
+| `a`, `x` | Inbox | The open card's main action, its Stop (or a choice's second button) |
+
+A shortcut that did not act lets the key keep its default, so Enter on a focused button in the Inbox is the button's.
+
+## Live updates
+
+The app holds one stream on `/api/v1/stream`, which sends hints that a run, step, notification or project changed, never the change itself. The UI refetches what shows it ([artifacts and streams](artifacts-and-streams.md)).
+
+The stream names the page's topics and reopens when they change: the run on a run page, the project on a project's page, else `home`. Each also takes `notifications`, since the badge is about every project. An onboarding view adds the factory project's, whose run it follows. A visitor not signed in gets the project's topic alone.
+
+Hints are coalesced and narrowed. A query refetches at most once a second, at the end of that second, so the last hint is never lost. A step hint refetches only its run's own reads and the chats list; a run hint also refetches the lists, Insights, and the open task if the run may be its.
+
+Why: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active.
+
+There is no replay. When the stream comes back after a loss, every query refetches at once.
+
+What sends no hint is polled: a going run's status every 10 seconds, a project's problems every 30, the chats list every 15, an AI edit's run every 3.
+
+A step's output follows a stream of its own ([web pages](web-pages.md)).
+
+## Session and access
+
+The browser's session is the API's cookie ([auth](auth.md)). Hosted, the login page signs in with GitHub or an email link through Supabase, then exchanges the access token for the cookie once. Without Supabase's public settings in the build, it asks for the one-time link `fact dev` prints.
+
+A confirmed session is trusted for 30 seconds, so moving between pages does not wait for the API, and any 401 ends that trust. An API out of reach is not a sign-out: the page shows its own offline state.
+
+A signed-out browser goes to `/login` and back to the page it asked for, except for a page of a public project, which opens read only. A private project and an unknown one look the same to it.
+
+### Who may do what
+
+The API says what a viewer may do on a project (`read`, `write` or `admin`). The shell reads it once, with whether anyone is signed in, and one function turns the two into what a page offers. Components ask that function, never the role, so a signed-in viewer and an anonymous visitor differ only in its answer.
+
+Until the API answers, the viewer may only read, so nothing is offered that they may not do.
+
+`read` shows every page but Settings, AI edit and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read. `write` enables the actions and the onboarding view. `admin` adds Settings, the Danger zone, AI edit and the actions on a project's problems.
+
+Signed out, the switcher, the notifications and desktop notifications are gone too.
+
+An admin page shows "not found" to anyone who is not a factory admin, and the API refuses them its reads anyway.
+
+## Theme
+
+The user menu chooses Light (the default), Dark or System, saved in the browser, so it needs no account. An inline script in `index.html` applies the choice before the first paint: from the bundle, every load would flash the other theme.
+
+`scripts/design_system.py` generates the tokens of both themes from `web/design/tokens.json` into the app's CSS and the design preview. One source keeps the two from drifting, and CI fails while either is stale.
+
+The terminal colours and the run graph take their colours from CSS variables too, so a theme switch renders nothing again.
+
+## Telemetry
+
+Both services start only when `GET /api/v1/version` names their key, so dev and tests send nothing.
+
+Errors go to Sentry: uncaught ones, and API calls that failed with a 5xx or a network error. A 4xx is a refusal the page shows, and a call the page aborted is no bug. Such a report carries the method, the route template, the status and the request id that finds the API's logs; no replay, no tracing, nothing of the person.
+
+The image's build uploads source maps when it has `SENTRY_AUTH_TOKEN` and deletes them, so none is served. A failed upload only warns.
+
+PostHog gets pageviews alone, by route template, so no project, task or run name leaves the browser. Every other event is the API's ([observability](observability.md)). The person is fact's user id; a signed-out visitor is counted without cookies.
+
+`/privacy` says what both receive. It opens signed out.
+
+## Desktop notifications
+
+While the app is open, each new notification shows as a desktop notification, and clicking it opens the item. Permission is asked once, at the first click or key press, because browsers ignore a request no gesture made.
+
+The app reads the newest 20 on each hint and shows those whose id is above the newest it has seen; ids only grow, so nothing is stored. What was there when the app opened is not news. A burst is paged back, up to 50 pages, until it meets a known one.
+
+## Tests
+
+Component tests run in jsdom with the API mocked by handlers typed from the same OpenAPI snapshot, so a mocked path, parameter or answer the API does not have fails the type check. A request no handler answers fails the test.
+
+The mock server starts at the top of the setup file, not in a hook: the API client keeps the `fetch` it finds when its module loads.
+
+Playwright scenarios run against the seeded API ([demo and seeded data](demo-and-seeded-data.md)), at least one per page. Each worker has an API of its own, put back to the seed before every scenario, so scenarios run in any order and at any worker count.
+
+One server serves the built UI to every worker and forwards each request to the API its header names, so the UI stays same-origin. The build is used because the dev server, sending every module to each new browser context, slowed all workers to the pace of one.
+
+Every worker signs in once as `fact dev` does, with a one-time code, and its scenarios start with that session, but for those of the public view, which start signed out.
+
+The theme scenarios render every page the others visit, light and dark; `pnpm e2e:screens` keeps their screenshots in the git-ignored `web/e2e/.screens/`.

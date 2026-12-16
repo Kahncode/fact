@@ -1,4 +1,4 @@
-// The five statuses the design colours (docs/web/design/DESIGN.md, Colour): a run's, step's, task's or project's
+// The five statuses the design colours (docs/design/foundations.md, Colour): a run's, step's, task's or project's
 // state maps to one of them, and a component takes it typed, never a `bg-status-*` class string.
 
 export type Status = "queued" | "waiting" | "running" | "passed" | "failed";

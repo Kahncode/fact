@@ -1,7 +1,7 @@
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { formatCompact, formatCompactUsd, formatCount, formatUsd } from "@/lib/format";
 
-// A count or cost in its compact form (docs/spec/11-ui-and-notifications.md, Compact numbers): `1.2K`, `$3.4M`,
+// A count or cost in its compact form (docs/spec/ui-insights.md, Compact numbers): `1.2K`, `$3.4M`,
 // with the exact value in a tooltip that opens on hover and on keyboard focus. Below 1,000 (a cost below $1,000) the
 // figure is already exact: no tooltip and no tab stop. Every view showing token counts uses it, per-run ones included.
 

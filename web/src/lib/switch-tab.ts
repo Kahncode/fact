@@ -1,4 +1,4 @@
-// Where the project switcher sends you in another project: the same tab (docs/spec/11-ui-and-notifications.md, Pages
+// Where the project switcher sends you in another project: the same tab (docs/spec/ui.md, Pages
 // and URLs).
 
 const TABS = {

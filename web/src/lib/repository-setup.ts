@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import type { Status } from "@/lib/status";
 
-// The repository setup checklist (docs/spec/12-integrations.md, Repository setup): advice only. Each check's status
+// The repository setup checklist (docs/spec/github.md, Repository setup): advice only. Each check's status
 // drawn as one of the design's five: `advice` needs a person (waiting), `unknown` is not known (queued); none fails.
 
 export type RepositorySetup = Schemas["RepositorySetup"];

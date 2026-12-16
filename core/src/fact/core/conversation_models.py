@@ -51,7 +51,7 @@ class PendingInstruction(Base):
 
 class ChatRead(Base):
     """
-    When a person last opened a chat (`docs/spec/11-ui-and-notifications.md`, Chats): its task, read by them alone.
+    When a person last opened a chat (`docs/spec/ui-chats.md`, Chats): its task, read by them alone.
 
     A chat is unread while its last message is newer than this (`fact.api.chats`); opening it sets `read_at` to now.
     """

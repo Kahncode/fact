@@ -1,0 +1,136 @@
+# Pushes
+
+How a run's commits leave its workspace: the push and its token, the secret check before every push, the checkpoint at the end of each step that writes, path limits, and the commits a run owns. What a push becomes on GitHub is in [Change sets](change-sets.md); a planning session's landing is in [Planning](planning.md).
+
+## Where a push runs
+
+Every git command on a run's clone, the push included, runs through `Runner.exec`: on the host with the `local` runner, in the run's container with `docker`. Nothing of the clone is read on the host with `docker`, and no control activity opens a clone. Why: [The worker never runs where the agent runs](../adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md).
+
+The PR is opened by another activity, which reads the pushed branch's head from GitHub, never from the clone.
+
+Git runs by its absolute path, with the clone's hooks off and, on `docker`, the agent user's and the system's git config too ([Runners](runners.md), Git in a clone), so a `git`, a hook or a credential helper the agent installed never sees the write token.
+
+## What a push refuses
+
+The workflow's input names the branch to push, never the clone's `HEAD`. An agent can switch branches in its clone, so reading the branch there would let it choose what a write token pushes.
+
+`push_branch` refuses, without a retry:
+
+- the repository's default branch, and a branch name that is blank or starts with `-`;
+- a clone on another branch, or on a detached `HEAD`;
+- a clone whose `remote.origin.url` is not exactly the URL fact cloned from, with no normalising;
+- a clone whose own git config sets something that could start a program, redirect the transport or weaken TLS while git holds the token: any `http.*`, `url.*`, `credential.*`, `include.*`, `includeIf.*` or `gpg.*`, any `lfs.*` but the keys git-lfs writes itself, proxies, push URLs, and the programs of a remote (`UNSAFE_KEYS` and its neighbours in `fact.worker.git_push`).
+
+The config check exists because `-c` on the command line cannot take back every setting of the clone's `.git/config`.
+
+fact never force-pushes. A push the remote rejects as not a fast-forward means someone else pushed to the branch, so it is never retried.
+
+## The URL
+
+Every command that gets the write token names the repository's URL, never a remote. Once pushed, fact sets `origin/<branch>` to the commit itself, since a push to a URL updates no remote-tracking ref.
+
+An agent can repoint `origin` at another repository the token covers, at a local path, or at an ssh URL whose transport starts a program of its choice. Naming the URL decides where the token goes. The check on `origin` is still needed, because later steps read `refs/remotes/origin/*`, which means the run's own repository only if `origin` is that repository.
+
+## The write token
+
+Only a push, and a planning commit's fetch and branch delete, get a write token: `contents: write` and `workflows: write`, for the run's repositories alone. GitHub refuses an App's push that touches `.github/workflows/` without `workflows`.
+
+A token is minted for each push and never cached or shared. It is revoked as soon as the step's pushes end, pushed or not, so one caught in the sandbox is worth nothing afterwards. A revocation GitHub does not confirm is a warning on the step, and the token then lasts until it expires, an hour at most.
+
+The token reaches git through that command's environment alone: as `GITHUB_TOKEN`, and as an HTTP header for `https://github.com/` set with `GIT_CONFIG_COUNT`. It is redacted from every output line. It is never in the URL or in argv, which process lists and error output show, nor in a git config file, which stays on disk where the agent can read it.
+
+The same environment empties `credential.helper`, `core.askPass` and `GIT_ASKPASS`. A rejected token then fails the push instead of prompting, or pushing as the user of a VS Code terminal.
+
+Without a GitHub App the push gets no token. A token the API refuses for good (another pool's run, a repository outside the project, an ended run) fails the push without a retry.
+
+## LFS and hooks
+
+`git lfs push` runs first, then `git push --no-verify`. LFS objects upload explicitly, so the repository's pre-push hooks never run. A project's checks belong in `pre-commit` hooks or in check steps.
+
+`git lfs push` is skipped where git-lfs is not installed: nothing was cleaned into LFS there.
+
+## The secret check
+
+Every push first checks the commits it would send, which are those of the branch that no `origin` remote-tracking branch has. That range covers a new branch and a resumed one alike. A check that cannot run fails the push: nothing is pushed unchecked. Its duration is in the step's log.
+
+**betterleaks** scans the range in git mode over the clone's git directory, with fact's own config and every way a repository has of changing findings turned off. It never scans the worktree, because it obeys a `.betterleaksignore` in the folder it scans, and the agent writes that file. A finding by a rule alone is pushed, with `outputs.warning` on the step and one `secret_scrubbed` notification.
+
+**Exact values**: the secrets the runner holds, the read tokens it gave the run and the push's own token are searched, in their encoded forms, in the lines the commits add and in their messages. A match refuses the push. The commits stay in the clone, and the error names the commit, the file and line, and the secret by name, never its value. fact searches these itself because only fact knows them.
+
+A merge is read as its combined diff, so only a line new to every parent counts, such as one written while resolving a conflict. What the parents brought was checked in their own commits.
+
+A push refused for a held secret ends the run `needs_human`.
+
+On `docker`, the betterleaks binary is the pinned Linux one, in a Docker volume mounted read-only in each run's container. A volume and not a bind mount, because a container gets no host path and the daemon may be remote; read-only, so the agent cannot replace it. The volume is filled once per version and platform. `fact cleanup` removes those of versions no factory pin uses any more, and `fact reset` removes them all. On `local` it is the host's pinned binary.
+
+What fact counts as a secret is in [Secrets](secrets.md).
+
+## Checkpoints
+
+Every `Agent` and `Script` step that writes (the default) ends with a checkpoint: it pushes each clone's task branch that has commits the run has not pushed. It runs whatever the step's outcome. A stop waits for it, since it is shielded from the cancellation, so a stopped run or a lost workspace loses no commit.
+
+A checkpoint is only a push. It records no output and touches no PR. It is recorded as a `checkpoint` step only when there was something to push.
+
+A clone has new commits when its branch's head is not one the run pushed, not `origin/<branch>` as git last saw it, and not already on `origin/<default branch>`. The pushed heads alone would not do: a resumed branch nobody committed to would be pushed again after every step, and each would record a checkpoint. A retry drops the `origin/<branch>` test, so a clone an earlier attempt pushed is reported too.
+
+| What happens | Result |
+| --- | --- |
+| A push is not a fast-forward | the branch was taken over: the run ends `needs_human` |
+| A held secret is in the commits | the run ends `needs_human` |
+| The clone is refused (`origin`, config) | a warning on the checkpoint step at once; the run goes on |
+| Any other failure | retried; on the last attempt a warning, and the run goes on |
+
+Each checkpoint also reports the clones with uncommitted changes, and a clone whose status git cannot read counts as one. A long wait keeps such a workspace instead of tearing it down ([Run lifecycle](run-lifecycle.md)).
+
+A step declared `writes=False` never checkpoints. If it moved a branch's head, its step gets `outputs.warning`.
+
+A dry run pushes nothing ([Experiments and benchmarks](experiments-and-benchmarks.md)).
+
+### WIP commits
+
+The end checkpoint first commits what each clone holds uncommitted: tracked changes, and untracked files `.gitignore` does not exclude. It is one commit, made without hooks and pushed like any other, secret check included. No step inherits another's uncommitted work, and a session that a crash, a timeout or a usage limit ends loses no edit.
+
+- `wip: <stage> #<attempt> ended <outcome>, uncommitted work`: the step did not pass. The [handoff note](run-lifecycle.md) names the commit as unfinished work for the next run, until a later push to that repository.
+- `wip: <stage> #<attempt> passed with uncommitted work`: the step passed, and gets `outputs.warning`, since its prompt asked it to commit.
+
+A clone with a merge or a rebase in progress, or off its task branch, is left as it is: a commit there would record conflict markers, or be one no push takes. A commit that fails is logged and leaves the clone dirty.
+
+Under a path limit no WIP commit is made: the limit's refusal and reset win.
+
+### Planning checkpoints
+
+A planning session's checkpoint commits what each clone holds (`docs: planning checkpoint`) and pushes the session's work branch, fast-forward only ([Planning](planning.md)).
+
+## Files edited
+
+A step that writes reads each clone's head as it starts. Its end checkpoint, after any WIP commit, lists what the step's commits changed since: each file with its status, added and removed lines, and diff. It comes from git and not from the transcript, because agents make most edits through shell commands and each harness edits through different tools, while git sees every change.
+
+The list is the artifact `runs/<run>/<stage>/<attempt>/changes.json`, scrubbed like any other. A file's diff is cut with a notice past 50 kB, and all of them together past 200 kB. The step's row holds only the counts (`files_changed`, `lines_added`, `lines_removed`) and the key (`changes_ref`).
+
+A step that changed nothing, or whose clone git cannot read, records nothing. Neither does a long wait's checkpoint or a planning one.
+
+## Path limits
+
+`Agent(paths=[globs])` limits what a step may change. The step's checkpoints list the paths its commits touch since its start (each commit's and the net change, a rename as both its paths) and the uncommitted and untracked ones.
+
+A path outside the globs resets every clone to its head at the step's start and cleans it. Nothing is pushed, the checkpoint step ends `failed_error`, and so does the agent step, with `outputs.outside_paths`. Only the step's local commits go: a clone that a long wait's checkpoint pushed during the step is reset to that pushed commit instead.
+
+The start heads are read by an activity, not taken from what the run pushed, so a reset never drops the commits of an earlier step whose checkpoint failed. The limit is checked by the checkpoint and not by the agent activity, because a worker stop skips the activity's end while the checkpoint still pushes.
+
+`Interactive(paths=...)` limits each turn of a session the same way.
+
+### Read-only sessions
+
+A session that answers people (`converse`: a review reply, an answer on the task) runs under a limit that allows no path. Any commit or file change is refused and undone the same way; it posts none of its replies and returns no answer.
+
+Such a session also records the tree of each clone's files at its start, uncommitted ones included. Only what it changed since counts, and a reset puts those files back unstaged, so it never takes away work another step left uncommitted before it.
+
+Limits nest: a read-only session that answers a limited step's question gives the outer limit back when it ends.
+
+## Heads a run owns
+
+A run owns the commits it pushed and each task branch's remote head when it first prepared its workspace. The latter makes a resumed branch's earlier commits its starting point. `Run.pushed_heads` holds what `push_branch` returned, never the head GitHub reads back, so a push landing in between is foreign.
+
+Any other head means someone else pushed to the branch. The run ends `needs_human`, naming the repository, the branch, the commit and its author. fact never builds on, overwrites or merges a commit it did not push.
+
+fact checks the head wherever it reads one: on a fresh workspace after a long wait, before any step runs; at each poll for CI, green or red; at each round of the review wait; before it acts on a review; and at a checkpoint whose push is not a fast-forward.

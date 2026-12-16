@@ -4,7 +4,7 @@ import { StatusDot } from "@/components/ui/status-dot";
 import type { Status } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
-// The UI's two small labels (docs/web/design/DESIGN.md, Components): a status chip says where something stands (a
+// The UI's two small labels (docs/design/components.md, Components): a status chip says where something stands (a
 // run, a task, a project), a tag names a label. Both are square, as everything is: no pills.
 
 /** Where something stands: its status dot and its words, in a square chip. */

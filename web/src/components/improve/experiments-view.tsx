@@ -13,7 +13,7 @@ import { Empty, LiveQuery } from "@/components/states";
 import { NEW_EXPERIMENT_PROMPT } from "@/lib/improve";
 import type { Column } from "@/lib/table";
 
-// Improve's Experiments view (docs/spec/21-experiments-and-benchmarks.md, Experiments): the project's experiments,
+// Improve's Experiments view (docs/spec/experiments.md, Experiments): the project's experiments,
 // active (declared in `.fact/project.yaml`) then ended (only in their runs), each with its arms, its exposed runs per
 // arm, how the variant's median cost and machine time compare with the default's, and its latest report. New
 // experiment opens AI edit with the experiment's prompt. A row opens the experiment.

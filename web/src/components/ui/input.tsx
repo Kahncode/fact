@@ -4,7 +4,7 @@ import { FieldState, fieldVariants } from "@/components/ui/field";
 import { nearLimit, overLimit, type Limit } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 
-// A text field (docs/web/design/DESIGN.md, Components): the field recipe at 36 px (`sm` 32 px for filters and
+// A text field (docs/design/components.md, Components): the field recipe at 36 px (`sm` 32 px for filters and
 // toolbars), `mono` for ids, `invalid` with its `FieldHelp` error line (or inside a `Field` with an error or past its
 // `limit`). `icon` sits inside at the left (a search).
 

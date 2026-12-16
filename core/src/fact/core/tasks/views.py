@@ -1,5 +1,5 @@
 """
-A task as the Tasks page shows it (`11-ui-and-notifications.md`, Tasks): the task, its state and its relations.
+A task as the Tasks page shows it (`docs/spec/ui-tasks.md`, Tasks): the task, its state and its relations.
 
 `open_state` is the one rule that decides a task's state, whatever its source: closed, then held for a person (the
 `fact:needs-human` label), then running (a run of fact's is queued, running or waiting: the caller passes those keys

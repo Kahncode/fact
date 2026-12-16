@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client";
 
-// Fix with AI's first message (docs/spec/11-ui-and-notifications.md, Refusals): what the agent of AI edit needs to fix a
+// Fix with AI's first message (docs/spec/project-problems.md, Refusals): what the agent of AI edit needs to fix a
 // refused `.fact/`, prefilled in its composer and editable before Send. The error goes in whole, never cut.
 
 /** The first message of the AI edit that fixes `refusal` of `home`, refused with `error`, on fact `factVersion`. */

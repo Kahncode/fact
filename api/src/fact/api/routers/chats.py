@@ -1,5 +1,5 @@
 """
-Chats (`docs/spec/11-ui-and-notifications.md`, Chats; `fact.api.chats`): the list of a person's unsettled chats.
+Chats (`docs/spec/ui-chats.md`, Chats; `fact.api.chats`): the list of a person's unsettled chats.
 
 `GET /projects/{project}/chats` lists a project's (an AI edit counts for its subject; anyone's on a public project, none
 unread for a visitor), `GET /chats` those of every project the person's pages list (`access.listed`), newest message

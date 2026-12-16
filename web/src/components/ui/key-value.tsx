@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-// Facts as key and value (docs/web/design/DESIGN.md, Components: KeyValue, the task sidebar): rows of a muted key on
+// Facts as key and value (docs/design/components.md, Components: KeyValue, the task sidebar): rows of a muted key on
 // the left and its value on the right (mono for a number or an id, `mono={false}` for words and links).
 
 export interface KeyValueRow {

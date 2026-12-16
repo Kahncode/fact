@@ -9,7 +9,7 @@ import { NUMBER, tokenColumns } from "@/components/insights/token-columns";
 type TokenTotals = Schemas["TokenTotals"];
 type ModelUsage = Schemas["ModelUsage"];
 
-// Tokens over the window (docs/spec/11-ui-and-notifications.md, Insights): one row per harness and model with its
+// Tokens over the window (docs/spec/ui-insights.md, Insights): one row per harness and model with its
 // steps, its tokens in the four parts billed at different rates, its known cost and how many steps reported none, and
 // the window's total last. Finished steps only, as the stages' cost; only what a harness reported counts.
 

@@ -1,5 +1,5 @@
 """
-Run tokens: a session credential for one run (`docs/spec/19-cloud.md`, A project's control activities use ...).
+Run tokens: a session credential for one run (`docs/spec/project-isolation.md`, A project's control activities use ...).
 
 A GitHub runners job gets one in exchange for its OIDC token (`fact.api.routers.github_jobs`), and a project run's
 control activities one from `POST /api/v1/runner/runs/{id}/run-token` (`fact.api.routers.runner_runs`). It is a

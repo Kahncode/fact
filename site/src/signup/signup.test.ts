@@ -1,4 +1,4 @@
-// The signup's rules (docs/spec/20-site.md, Signup; the task's acceptance criteria): a link adds its address once and
+// The signup's rules (docs/spec/site.md, Signup; the task's acceptance criteria): a link adds its address once and
 // is refused when changed, expired or used; a malformed address or a filled honeypot mails nothing; the same address
 // twice in an hour mails once; no secret leaves in a response. The mail and the list are in-memory fakes.
 import { describe, expect, it } from "vitest";

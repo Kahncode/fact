@@ -8,7 +8,7 @@ import { formatDecimal, formatShare } from "@/lib/insights";
 import type { Column } from "@/lib/table";
 import { cn } from "@/lib/utils";
 
-// The workflow versions that ran in the window (docs/spec/11-ui-and-notifications.md, Workflow dashboard): one row per
+// The workflow versions that ran in the window (docs/spec/ui-insights.md, Workflow dashboard): one row per
 // shape of the stage graph, newest first, the current one marked, with when it first ran, what changed from the
 // version before (stages added and removed, by label), its runs in the window, the share that succeeded, its median
 // total time and attempts per stage. A click on a row (or Enter, Space) picks the version.

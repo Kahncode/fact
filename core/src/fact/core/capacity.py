@@ -1,5 +1,5 @@
 """
-A runner pool's live capacity: the free slots its connected runners advertise (`docs/spec/19-cloud.md`).
+A runner pool's live capacity: the free slots its connected runners advertise (`docs/spec/hosting.md`).
 
 Every `HEARTBEAT_S` a runner sends `PUT /api/v1/runner/heartbeat` (`fact.worker.capacity`): its machine id, and for
 each pool it serves how it runs it (`type`), its slots and how many are free, and `hold` while it holds its slots (Docker unavailable on a

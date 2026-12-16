@@ -255,7 +255,7 @@ export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">):
   return task.state !== "closed" && !marked(task) && !isIdea(task);
 }
 
-/** The states Drop is offered in (docs/spec/11-ui-and-notifications.md, Drop): a hold is a ready task's detail. */
+/** The states Drop is offered in (docs/spec/ui-tasks.md, Drop): a hold is a ready task's detail. */
 const DROPPABLE = new Set(["idea", "planned", "ready"]);
 
 /**

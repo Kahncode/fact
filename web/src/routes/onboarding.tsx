@@ -18,7 +18,7 @@ import { CONNECT_STAGE, wizardStages } from "@/lib/onboarding";
 import { setupOfOutputs } from "@/lib/repository-setup";
 import { runState } from "@/lib/run-status";
 
-// `/projects/<project>/onboarding` (docs/spec/11-ui-and-notifications.md, Projects and New project): the onboarding
+// `/projects/<project>/onboarding` (docs/spec/ui-home.md, Projects and New project): the onboarding
 // run laid out as a wizard, which every page of the project opens until it is active. Its stages down the side, the
 // current one in the main pane (with Connect a runner beside it while that is open), its cost (the factory's), the
 // links to the run's page under `_factory` and to the onboarding PR, and its actions. Leaving and coming back finds the run where it is: Temporal keeps it.

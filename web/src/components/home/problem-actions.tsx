@@ -6,7 +6,7 @@ import { refusal } from "@/api/refusal";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
-// The actions of a project problem (docs/spec/11-ui-and-notifications.md, Project problems), an admin's, shared by its
+// The actions of a project problem (docs/spec/project-problems.md, Project problems), an admin's, shared by its
 // banner and its Inbox item's card.
 
 /** What a Resume resumes: the project, or its pool paused by its usage reserve or by a person. */

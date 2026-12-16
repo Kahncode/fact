@@ -13,7 +13,7 @@ import { NEW_SCORER_PROMPT, shortVersion } from "@/lib/improve";
 import type { Column } from "@/lib/table";
 import { now } from "@/lib/clock";
 
-// Improve's Scorers view (docs/spec/21-experiments-and-benchmarks.md, Scorers): the project's scorers (`.fact/scorers/`,
+// Improve's Scorers view (docs/spec/experiments.md, Scorers): the project's scorers (`.fact/scorers/`,
 // its own or its base's), each with the scores it writes, what its scoring runs run as, what asks for it (experiments,
 // the benchmarks), its sample rate, the runs it scored and its cost over 30 days; Score past runs asks it to score the
 // runs of a recent range, New scorer opens AI edit with the scorer's prompt.

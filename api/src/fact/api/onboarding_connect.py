@@ -1,5 +1,5 @@
 """
-Onboarding's `connect` stage, the API's side (`docs/spec/12-integrations.md`, A runner is connected during onboarding).
+Onboarding's `connect` stage, the API's side (`docs/spec/onboarding.md`, A runner is connected during onboarding).
 
 The `onboard` workflow opens a gate at stage `connect` beside its other stages and waits on it only before `activate`.
 Before any config of the project is merged, the pool tokens route accepts the pool onboarding connects (`connect_pool`:

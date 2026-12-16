@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { nodeStatus, stageRows, type NodeStatus } from "@/lib/run-graph";
 
-// The onboarding run as a wizard (docs/spec/11-ui-and-notifications.md, Projects and New project): its stages in order,
+// The onboarding run as a wizard (docs/spec/ui-home.md, Projects and New project): its stages in order,
 // each done, current or to come, from the run's manifest and steps.
 
 type Run = Pick<Schemas["RunDetail"], "manifest" | "steps" | "status">;

@@ -1,7 +1,7 @@
 """
 The inputs of `dispatch_github_runner` and `cancel_github_runner`: a run's GitHub Actions job on a `github` pool.
 
-`docs/spec/09-runners-and-harnesses.md`, GitHub runners: the control zone dispatches the project's runner workflow in
+`docs/spec/github-runners.md`, GitHub runners: the control zone dispatches the project's runner workflow in
 the run's home repository, on its default branch, once per run, and cancels the Actions run at the run's end. Nothing
 here is a secret: dispatch inputs are public on a public repository.
 """

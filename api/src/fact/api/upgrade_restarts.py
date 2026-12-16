@@ -1,5 +1,5 @@
 """
-What a cloud upgrade reads and records (`docs/spec/19-cloud.md`, Upgrades, items 4 and 5; `fact.cli.cloud_upgrade`).
+What a cloud upgrade reads and records (`docs/spec/upgrades.md`, Upgrades, items 4 and 5; `fact.cli.cloud_upgrade`).
 
 `upgrade_runs` lists every open run pinned to a version other than the API's, with when its version stopped being
 current (the drain limit counts from it) and whether it is in a long wait (it holds no slot and asks for none: a gate,

@@ -1,6 +1,6 @@
 # site
 
-The public website, `sofact.dev` (`docs/spec/20-site.md`): Astro (static output), Tailwind, pnpm. Not the app (`web/`).
+The public website, `sofact.dev` (`docs/spec/site.md`): Astro (static output), Tailwind, pnpm. Not the app (`web/`).
 
 ## Run it locally
 
@@ -34,7 +34,7 @@ CI's `site` job runs lint, typecheck, the tests, the token check and the build o
 
 ## The signup
 
-"Keep me posted" (`docs/spec/20-site.md`, Signup): double opt-in, no database.
+"Keep me posted" (`docs/spec/site.md`, Signup): double opt-in, no database. A signed link needs none, so the Worker stays stateless and Resend holds the only copy of the list.
 
 - `POST /api/subscribe`: checks the address, signs a token (HMAC-SHA-256 of the address and an expiry 48 hours on, `src/signup/token.ts`) and mails one confirmation link `/api/confirm?token=...` through Resend from `no-reply@sofact.dev`. It answers JSON to the page's form and a redirect to `/?subscribe=<sent|invalid|failed>#community` to a plain post. A filled honeypot (`website`) is answered as sent and mails nothing; the same address twice within an hour gets one mail (a mark in the Cache API, set before the send and cleared if it fails; it is kept per Cloudflare location and does nothing on `*.workers.dev` preview hosts, so it is a brake on repeats, not a guarantee).
 - `GET /api/confirm`: verifies the signature and the expiry, adds the address as a contact of the audience and redirects to `/?subscribe=confirmed#community`. An address that left the list (a contact Resend keeps as unsubscribed) is put back on it. A changed, expired or used link (the address already subscribed in the audience) gets its page from `/subscribe/<state>` with a 4xx.

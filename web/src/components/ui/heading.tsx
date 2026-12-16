@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-// Headings by level (docs/web/design/DESIGN.md, Typography): the only place type sizes for headings live. `page` is
+// Headings by level (docs/design/foundations.md, Typography): the only place type sizes for headings live. `page` is
 // the page's h1 (once, in `Page`), `section` an h2 (a page's sections, a panel's or a dialog's title), `subsection`
 // an h3, `label` a group title in the Label style (a sidebar group, a menu group). `as` changes the element, not the
 // look, where the outline needs another level.

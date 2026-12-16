@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fact.core.settings import REPO_ROOT
 
-FACTORY_SHA_VAR = "FACT_FACTORY_SHA"  # the SHA an image was built from, which has no `.git` (`docs/deploy.md`)
+FACTORY_SHA_VAR = "FACT_FACTORY_SHA"  # the SHA an image was built from, which has no `.git` (`docs/guides/deploy.md`)
 UNKNOWN = "unknown"
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 

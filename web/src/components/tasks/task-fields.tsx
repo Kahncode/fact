@@ -11,9 +11,9 @@ import { isScheduleOff } from "@/lib/task-status";
 
 type Detail = Schemas["TaskDetail"];
 
-// fact's labels on a task page's sidebar (`12-integrations.md`, Labels): Ready, Priority, Type and Complexity, each
-// edited in place on an open issue (`useSetTaskLabels`), then the labels these do not show. A scheduled task keeps them
-// in its schedule, so its are read-only but for Ready, its switch (Mark ready and Mark planned).
+// fact's labels on a task page's sidebar (`docs/spec/task-tracker.md`, Labels): Ready, Priority, Type and Complexity,
+// each edited in place on an open issue (`useSetTaskLabels`), then the labels these do not show. A scheduled task keeps
+// them in its schedule, so its are read-only but for Ready, its switch (Mark ready and Mark planned).
 
 const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 const TYPES = ["feature", "bug", "chore"] as const;

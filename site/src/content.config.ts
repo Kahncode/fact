@@ -3,7 +3,7 @@ import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 
 // Page copy, apart from layout: one Markdown or MDX file per block of copy (a landing page section, a page), so a
-// rewrite of the copy touches these files only (docs/spec/20-site.md, Content apart from layout). Every file has a
+// rewrite of the copy touches these files only (docs/spec/site.md, Content apart from layout). Every file has a
 // title; the fields a section reads beyond it (eyebrow, calls to action, notes) are checked by its component's schema
 // (src/lib/copy.ts).
 const copy = defineCollection({

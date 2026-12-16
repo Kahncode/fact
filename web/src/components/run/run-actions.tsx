@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 
-// The run's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): Stop, which asks why;
+// The run's actions (docs/spec/ui-runs.md, Actions: Run detail): Stop, which asks why;
 // Add instruction, text for the run's agent: the running agent step gets it where its harness can, else the next one;
 // each is shown queued until a step takes it (`lib/steering.ts`), then in that step's Instructions tab.
 

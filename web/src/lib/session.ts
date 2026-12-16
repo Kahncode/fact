@@ -1,7 +1,7 @@
 import { api } from "@/api/client";
 import { supabase } from "@/lib/supabase";
 
-// The UI's session is the API's cookie (`docs/spec/19-cloud.md`, Auth). Signed in through Supabase, the UI exchanges
+// The UI's session is the API's cookie (`docs/spec/access.md`, Auth). Signed in through Supabase, the UI exchanges
 // its access token for it once; every later call and stream sends the cookie alone.
 
 export const LOGIN_PATH = "/login";
@@ -51,7 +51,7 @@ export function projectOfPath(pathname: string): string | undefined {
 }
 
 /**
- * Whether a signed-out browser may open `pathname` (docs/spec/11-ui-and-notifications.md, Public view): a page of a
+ * Whether a signed-out browser may open `pathname` (docs/spec/ui.md, Public view): a page of a
  * project the API lets it read, a public one; a private or unknown one answers 404, and every other page is signed in.
  * An API out of reach lets the page show its own offline state, as `signedIn` does.
  */

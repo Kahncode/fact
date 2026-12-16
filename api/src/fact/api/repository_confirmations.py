@@ -1,5 +1,5 @@
 """
-A repository is confirmed once (`docs/spec/19-cloud.md`): only a confirmed repository gets a run's tokens.
+A repository is confirmed once (`docs/spec/hosting.md`): only a confirmed repository gets a run's tokens.
 
 Registering a project checks `admin` on its home (`fact.api.home_admin`), but its `.fact/project.yaml` may name other
 repositories, which the App may reach though someone else owns them. So every repository a project names is recorded

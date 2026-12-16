@@ -1,6 +1,6 @@
 // Writes src/api/limits.ts from api/openapi.json: the `maxLength` of every string field of every request body, the
 // longest text the API takes there (longer is refused with a 422). openapi-typescript drops `maxLength`, so the UI's
-// fields take their limits from here, never from a number typed again (docs/web/design/DESIGN.md, Components: Field).
+// fields take their limits from here, never from a number typed again (docs/design/components.md, Components: Field).
 // `pnpm gen:api` runs it; `--check` (in `pnpm gen:api:check`) fails while the file is stale.
 
 import { readFileSync, writeFileSync } from "node:fs";

@@ -1,0 +1,96 @@
+# Workflow versions
+
+What identifies the code a run executes, how runs stay pinned to it, how a project's config is checked before it runs, and what fact promises not to break.
+
+## Versions
+
+Three things carry a version:
+
+- **fact and its SDK** share one semver version. Before 1.0 a breaking change moves the minor version and a compatible one the patch.
+- **A project's config version** is the git tree hash of its `.fact/` (its base's included): workflows, prompts and config, nothing else. A commit outside `.fact/` keeps it.
+- **A run's version** is `<fact version>+<config version>`, and the run also records the home commit it loaded from. Benchmarks compare versions by it.
+
+A change that affects projects moves fact's version: the public `fact.sdk` API, the step protocol, the schema of `.fact/project.yaml`, prompt variables. A committed snapshot of them makes a forgotten bump fail a test.
+
+A project declares the range it works with in `.fact/project.yaml` (`fact: "~0.1"`). Before 1.0 that range and the check below are the only compatibility machinery: nothing is kept for old versions, and there are no git tags.
+
+## How pinning is built
+
+A run finishes on the version it started on. Why: [Runs never move to another version](../adr/2026-11-29-runs-never-move-to-another-version.md) and [Pinned runs with Worker Deployment Versioning](../adr/2026-11-25-pinned-runs-worker-versioning.md).
+
+- A run's activities run on workers of the same fact build as its workflow.
+- Versions run side by side. An older one keeps its workers until its last run has ended, within the limits the hosted factory sets ([upgrades](upgrades.md)), and the UI lists versions with their run counts.
+- A new config version loads in the running worker, beside the old one, and new runs go to it. A new fact version needs a new worker generation ([upgrades](upgrades.md)).
+- To move a run to newer code, a person stops it and starts its task again: the new run resumes from its branches, PRs and handoff note ([runs](runs.md)).
+
+A gate can stay open for weeks. Its only cost is that its run's version keeps its workers meanwhile. So the hosted factory, when it upgrades, stops its waiting runs and starts their tasks again on the new version.
+
+## Noticing a config change
+
+- With webhooks, a push to a home's or a base's branch records its new head, and workers read that record. Asking git stays as a fallback every few minutes.
+- Without webhooks, in local development, workers ask each home and base every 30 s.
+
+## Changing a workflow
+
+1. Open a task on the project; fact can do the work.
+2. The PR's CI checks the workflows, and the run that made the change has checked them in its workspace. fact's own CI also replays recorded run histories through the workflow code, so code that is not deterministic fails a test.
+3. Once it merges, the new config version is made current and new runs use it.
+4. Runs in flight finish on the old one.
+
+## Checking a project's workflows
+
+`python -m fact.sdk.check .fact` checks that:
+
+- the workflows import, and import only what they may;
+- the declared range includes this fact version;
+- the stage manifest can be derived;
+- every prompt and script they name exists;
+- the step declarations, workflow files and hooks are valid.
+
+It runs in three places:
+
+- **In the project's CI**, through a reusable GitHub Action or the same `uvx` command, against fact's `main` until 1.0 and a release from then on.
+- **In a run whose change touches `.fact/`**, as one of its checks, against the fact version that change targets. In fact's own repository that is the workspace's own SDK, so one run can break the SDK and fix the workflows that use it.
+- **When a worker loads a config version.**
+
+## A refused version
+
+A version that fails the check is refused, never fatal. Its runs do not start, its tasks are held, a notification says why, and every other project and version keeps running.
+
+A project whose newest version is refused keeps its current one. How a refusal is classed and shown is in [project problems](project-problems.md).
+
+## Workflow versions
+
+A workflow version is the shape of a workflow type's stage graph: its stages' ids, executors and loops, labels aside. Versions are numbered v1, v2 and so on, per workflow type, in the order their first runs started.
+
+Runs of one shape are one version whatever their prompts, settings, home commit or fact release, which are parameters of it. Splitting on every commit or release would leave no history to read.
+
+A stage is the same stage in every version where its id is.
+
+## Committed surfaces and deprecation
+
+From 1.0, what a project or another machine relies on is committed, which means held in a snapshot a test checks. Nothing outside a snapshot is promised.
+
+The committed surfaces:
+
+- the public names of `fact.sdk`;
+- the step protocol and the harness protocol;
+- the `.fact/` files: `project.yaml`, `schedules/*.yaml`, `workflows/<name>.yaml`, `repo.yaml`;
+- prompt variables, the shared answer's schema, and the variables of `templates/pr_body.md`;
+- the API routes another machine calls on another version: those for runners and pools, the public ones, and a GitHub job's exchange of its token.
+
+Routes only the UI and the factory's own processes call are not committed. They change when a task asks for it.
+
+### Removing something committed
+
+- It is removed, or changed incompatibly, only after at least 30 days marked deprecated (`DEPRECATION_DAYS`, one constant), with its replacement beside it meanwhile. A changed signature or field is the removal of the old one.
+- The mark is in its snapshot, with the date and the replacement. In code it is PEP 702's `@deprecated`, and in the OpenAPI schema `deprecated` with `x-deprecated-since`. The snapshot's test refuses a removal that `main` did not mark long enough ago.
+- The removal is a major version of fact. Breaking changes will be frequent with agents writing the code, and the declared range must keep its meaning.
+
+### Telling projects
+
+- The check warns on each deprecated use and names its replacement.
+- A worker that loads a version with such uses sends one notice per project and fact version, with each use, its replacement and its removal date, emailed to the project's admins once notification email exists. It resolves once a loaded version has none.
+- The project's settings show a banner, "out of date: update with AI", which opens AI edit with the list as its first message.
+
+Updating is one AI edit, so a month is enough. Before 1.0 none of this exists, because it would slow fact down before its features are complete: the snapshots already catch a break, and what 1.0 adds is time for projects to move.

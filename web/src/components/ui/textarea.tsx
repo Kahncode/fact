@@ -3,7 +3,7 @@ import { useContext, type ComponentProps } from "react";
 import { FieldState, fieldVariants } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
-// A multi-line field (docs/web/design/DESIGN.md, Components): the field recipe, its height its rows, resized
+// A multi-line field (docs/design/components.md, Components): the field recipe, its height its rows, resized
 // vertically; invalid by `invalid` or by its `Field` (an error, past its limit).
 
 export function Textarea({

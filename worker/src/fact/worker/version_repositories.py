@@ -5,8 +5,8 @@ A new config version's repositories, recorded by the API before the runner serve
 `PUT /api/v1/runner/projects/{project}/repositories` (a runner: its pool tokens pass it for its pools' projects only,
 `fact.api.routers.runner_projects`), or the service's `PUT /api/v1/projects/{project}/repositories`
 (`fact.api.routers.project_repositories`), which record them, with the repository base it names: one the version adds waits for an admin of it to confirm
-it in the project's Settings, and no run gets a token for it until then (`docs/spec/19-cloud.md`, A repository is
-confirmed once), so the version is served all the same. The body names the version's scorers too, with its config
+it in the project's Settings, and no run gets a token for it until then (`docs/spec/project-isolation.md`, A repository
+is confirmed once), so the version is served all the same. The body names the version's scorers too, with its config
 version: the API makes each new one's scorer task and closes a deleted one's (`fact.api.scorer_tasks`). A call that fails (the API restarting) decides nothing: a
 `machine` failure, the version tried again next round.
 """

@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { useCreatePoolToken, useRevokePoolToken } from "@/api/pool-queries";
 
-// Connect a runner's token (docs/spec/19-cloud.md, Connecting a runner): made once when the panel opens, named
-// "Runner <n>" by default, and shown once. Renaming it before a runner used it makes a new one under the new name and
-// revokes the first, since a token's name never changes.
+// Connect a runner's token (docs/spec/connecting-a-runner.md, Connecting a runner): made once when the panel opens,
+// named "Runner <n>" by default, and shown once. Renaming it before a runner used it makes a new one under the new name
+// and revokes the first, since a token's name never changes.
 
 type Created = Schemas["PoolTokenCreated"];
 

@@ -1,5 +1,5 @@
 """
-Dry runs, a component of the run (`docs/spec/21-experiments-and-benchmarks.md`, Dry runs; `fact.core.dry_run`).
+Dry runs, a component of the run (`docs/spec/benchmarks.md`, Dry runs; `fact.core.dry_run`).
 
 A dry run (`RunInput.dry`) runs any workflow touching nothing outside it. The framework does its part here and in the
 places that reach outside:

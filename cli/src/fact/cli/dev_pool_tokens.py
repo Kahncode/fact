@@ -1,7 +1,7 @@
 """
 `fact dev`'s pool tokens: the runner it starts serves the factory's own pools with tokens `fact dev` made (dev only).
 
-The factory's own credential is never a runner credential (`docs/spec/19-cloud.md`, A runner decides how it runs a
+The factory's own credential is never a runner credential (`docs/spec/runner-pools.md`, A runner decides how it runs a
 pool), so at each start of its runner `fact dev` gives it a pool token of each of the factory's pools (`pools` in
 `fact.yaml`, keyed `_factory/<name>`; a `github` one has no runner), with `fact.yaml`'s `runner.pools` entry for each
 (else a default one, `docker`), which replaces any token that entry had. The runner serves those and the project pools

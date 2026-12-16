@@ -1,16 +1,16 @@
 """
 `python -m fact.worker --role runner` (`fact runner`): everything that touches a workspace, on one machine.
 
-A runner hosts its pools' projects (`docs/spec/16-decisions.md`, Project isolation): for each project of the pools it
-serves (`GET /api/v1/runner/projects`) but the factory's, it loads the project from its home at a pinned SHA, checks it
-with `fact.sdk.check` and serves its workflows on `wf-<project>` and its control activities on the project's `control`
-queue, in the project's namespace, on the credentials of the run each acts for (`run_scoped`, `fact.worker.run_scope`:
-run tokens asked with its pool tokens, GitHub tokens through the API). The newest generation's runner makes those
-versions current (releasing the routing holds an older version answered), records them in its generation, and follows
-each project's `.fact/` changes with the config rounds (`config_versions.py`), loading the new version beside the old
-and draining the old one; a project served by several runners has them all poll, and Temporal gives each task to one.
-It holds no GitHub App key and no service token: its settings and environment are checked at its start
-(`fact.core.runner_auth.factory_secrets_held`), and it refuses to start with any.
+A runner hosts its pools' projects (`docs/spec/project-isolation.md`, Project isolation): for each project of the pools
+it serves (`GET /api/v1/runner/projects`) but the factory's, it loads the project from its home at a pinned SHA, checks
+it with `fact.sdk.check` and serves its workflows on `wf-<project>` and its control activities on the project's
+`control` queue, in the project's namespace, on the credentials of the run each acts for (`run_scoped`,
+`fact.worker.run_scope`: run tokens asked with its pool tokens, GitHub tokens through the API). The newest generation's
+runner makes those versions current (releasing the routing holds an older version answered), records them in its
+generation, and follows each project's `.fact/` changes with the config rounds (`config_versions.py`), loading the new
+version beside the old and draining the old one; a project served by several runners has them all poll, and Temporal
+gives each task to one. It holds no GitHub App key and no service token: its settings and environment are checked at its
+start (`fact.core.runner_auth.factory_secrets_held`), and it refuses to start with any.
 
 A runner serves one or more runner pools, each keyed `<project>/<pool>` with its own pool token and its own slots:
 exactly those of `runner.pools` and `--pool`, each run as its entry says (`runner_pools.py`); with none it says so and

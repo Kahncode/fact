@@ -1,5 +1,5 @@
 """
-A project run's control activities on that run's credentials (`docs/spec/19-cloud.md`, Control and runners).
+A project run's control activities on that run's credentials (`docs/spec/project-isolation.md`, Control and runners).
 
 The control activities of a project's version never hold the GitHub App key nor send the service token. Each attempt
 runs for one run, its *acting run* (`acting_run()`): `RunScopeInterceptor`, on every activity worker of the version,

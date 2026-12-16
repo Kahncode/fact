@@ -1,5 +1,5 @@
 """
-The workers' errors to Sentry (`docs/spec/10-observability.md`, Errors, monitors and alerts).
+The workers' errors to Sentry (`docs/spec/telemetry.md`, Errors, monitors and alerts).
 
 `ErrorReportInterceptor`, beside `HeartbeatInterceptor` on every activity worker, makes each activity a span and
 reports an exception escaping it, tagged with its `run_id`, project, workflow and activity. An `ApplicationError` is

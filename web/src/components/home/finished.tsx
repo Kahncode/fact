@@ -7,7 +7,7 @@ import { ErrorState, Loading } from "@/components/states";
 import { FinishedTable, type Finished } from "@/components/tasks/finished-tasks";
 import { apiDate } from "@/lib/format";
 
-// Home's Finished (docs/spec/11-ui-and-notifications.md, Home): the few tasks closed last (`HOME_SHOWN`), of one
+// Home's Finished (docs/spec/ui-home.md, Home): the few tasks closed last (`HOME_SHOWN`), of one
 // project or every one, in the Tasks page's Finished table. A project's heading opens its Finished view; there is no
 // such page across projects.
 

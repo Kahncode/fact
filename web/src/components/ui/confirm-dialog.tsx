@@ -4,7 +4,7 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 
-// The one confirmation (docs/web/design/DESIGN.md, `Button`, Destructive actions): only an action that deletes what
+// The one confirmation (docs/design/components.md, `Button`, Destructive actions): only an action that deletes what
 // cannot be got back asks first (Discard a planning draft), and nothing else. It holds the question, what the action
 // deletes and what stays, a secondary Cancel and a destructive button naming the action (with its icon), never OK.
 

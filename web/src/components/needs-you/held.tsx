@@ -13,7 +13,7 @@ import { overLimit } from "@/lib/limits";
 import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
-// A held task's card (it carries `fact:needs-human`), by its need (docs/spec/11-ui-and-notifications.md, Needs you
+// A held task's card (it carries `fact:needs-human`), by its need (docs/spec/ui-inbox.md, Needs you
 // card): held with no run (a person's task, a hold set by hand, untrusted text), it needs a person's action and is Done
 // once they did it; held by a run's end (failed, needs_human, out of fixes, the failure cap), it needs an instruction:
 // Reschedule, with the last run to open. Neither has Stop: no run is open. Both release the hold (`POST .../release`), with the

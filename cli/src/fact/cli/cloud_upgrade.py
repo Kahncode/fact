@@ -1,7 +1,8 @@
 """
 The cloud upgrade: older versions keep no waiting run alive, and drain within a time limit.
 
-`docs/spec/19-cloud.md`, Upgrades, items 4 and 5; run by `fact control` only (local `fact dev --follow` never does this).
+`docs/spec/upgrades.md`, Upgrades, items 4 and 5; run by `fact control` only (local `fact dev --follow` never does
+this).
 
 `CloudUpgrade`, a restarter polled by the control worker's supervisor after its `ApiFollower`, checks every
 `upgrade.poll_seconds` once the API's version is current here (the newest generation, through its start), reading

@@ -8,7 +8,7 @@ import { Empty } from "@/components/states";
 import { Section } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 
-// An experiment's latest report (docs/spec/21-experiments-and-benchmarks.md, Experiments: Analysis is an agent): what
+// An experiment's latest report (docs/spec/experiments.md, Experiments: Analysis is an agent): what
 // its analysis recommends and how sure it is, its summary and the whole report, the analysis run that wrote it, and the
 // earlier reports folded under it.
 

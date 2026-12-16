@@ -1,7 +1,7 @@
 """
 Each project's activity, in one read rather than one per project.
 
-For its card on the user home and its row on the Projects page (`11-ui-and-notifications.md`, Home, and Projects and
+For its card on the user home and its row on the Projects page (`docs/spec/ui-home.md`, Home, and Projects and
 New project).
 
 - `running` and `next_up` are the scheduler's own answer (`fact.api.scheduler.preview`): its active runs, and the ready

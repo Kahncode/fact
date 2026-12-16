@@ -12,7 +12,7 @@ import { overLimit } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 import { useSessionCopy } from "@/lib/session-variant";
 
-// The planning view's docked composer (docs/spec/11-ui-and-notifications.md, Planning view; DESIGN.md, Components:
+// The planning view's docked composer (docs/spec/ui-chats.md, Planning view; DESIGN.md, Components:
 // `Composer`): the guide callout saying where the session stands, the message field, and every action on one bar
 // beside Send: what comes before it (Discard, Pause) at its left, what comes after it (Commit plan) at its right. Enter
 // sends, Shift+Enter starts a new line. The field grows with its text up to 40% of the window, then scrolls. Docked at

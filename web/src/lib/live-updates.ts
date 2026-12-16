@@ -11,12 +11,12 @@ import type { Schemas } from "@/api/client";
 import { FACTORY_PROJECT } from "@/lib/factory";
 import { isOnboardingPath } from "@/lib/onboarding";
 
-// The app's one `EventSource` (docs/spec/11-ui-and-notifications.md, Frontend tech): `/api/v1/stream` sends a hint
+// The app's one `EventSource` (docs/spec/ui.md, Frontend tech): `/api/v1/stream` sends a hint
 // `{type, id, project, run}` for each changed run, step, notification or project; the client refetches what shows it.
 // A run writes its rows many times a second while an agent works, so the hints are coalesced (at most one refetch of a
 // query key per `COALESCE_MS`, after the window, so the last hint is never lost) and narrowed (a step hint refetches its
 // run's own reads, not every list of runs). There is no replay, so after the stream was lost every query refetches at
-// once when it is back. The stream sends only the hints of the topics it names (docs/spec/19-cloud.md, Auth): the
+// once when it is back. The stream sends only the hints of the topics it names (docs/spec/access.md, Auth): the
 // page's, so it moves when the page changes.
 
 const STREAM_PATH = "/api/v1/stream";

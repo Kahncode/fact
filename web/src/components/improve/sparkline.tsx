@@ -1,4 +1,4 @@
-// A line of a few values in a table cell (docs/web/design/DESIGN.md, Charts): a benchmark task's cost over its points,
+// A line of a few values in a table cell (docs/design/patterns.md, Charts): a benchmark task's cost over its points,
 // one 1.5 px `sage-ink` stroke as Insights draws a cost, scaled to its own range, no axis; `label` names its values.
 
 const WIDTH = 96;

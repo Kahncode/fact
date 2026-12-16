@@ -11,7 +11,7 @@ import { StatusChip } from "@/components/ui/chip";
 import type { Column } from "@/lib/table";
 import { runnerState, runTypeLabel, type Pool, type Runner } from "@/lib/runners";
 
-// A pool card's runners (docs/spec/11-ui-and-notifications.md, Runners): one row per runner, which is one connection
+// A pool card's runners (docs/spec/ui-settings.md, Runners): one row per runner, which is one connection
 // and its token (its name, machine id, how it runs the pool, slots, the runs it holds, last seen, fact version, its
 // state and Remove), then one per token made and never joined, "Waiting to connect", with Cancel.
 

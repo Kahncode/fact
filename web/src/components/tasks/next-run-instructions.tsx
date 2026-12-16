@@ -4,7 +4,7 @@ import { Writes } from "@/components/read-only";
 import { Field } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-// Instructions for the next run (docs/spec/05-domain-model.md, Instructions): what a person did, found or wants, given
+// Instructions for the next run (docs/spec/asking-a-person.md, Instructions): what a person did, found or wants, given
 // on Done, Reschedule (the held card) and Run now. Every agent session of the task's next run gets them, then no later
 // run. Optional: left empty, the action does what it did without it.
 

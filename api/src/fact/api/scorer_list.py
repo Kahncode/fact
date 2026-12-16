@@ -1,5 +1,5 @@
 """
-A project's scorers for Improve's Scorers view (`docs/spec/21-experiments-and-benchmarks.md`, Scorers).
+A project's scorers for Improve's Scorers view (`docs/spec/experiments.md`, Scorers).
 
 Each scorer still defined (`fact.core.scorers.ScorerRow`, as its worker last reported it), by name, with what it does
 read from state: the score names it wrote (`run_scores`), how many runs it scored, what its last scoring run ran as

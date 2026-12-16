@@ -1,0 +1,173 @@
+# Scheduling
+
+How fact decides which task runs next: which tasks may start, in what order, what holds one back, and how many run at once. What a run does once started is in [Runs](runs.md).
+
+The scheduler is not a switch people use: the factory's point is that it runs. A project can be paused, which stops new runs of that project.
+
+In development, `fact scheduler on|off` is a convenience for the person at the machine, kept in the database so a restart keeps it. Off starts nothing new, while runs already going still get their slots back. `fact scheduler run-next` starts the next work once, ignoring only the switch.
+
+## Starting work
+
+Nothing ticks. Work starts when capacity or a task becomes available, through one function in the API, `start_next(pool)`, for one pool at a time:
+
+1. It gives a free slot to the pool's oldest run asking for one.
+2. It queries the [task mirror](task-mirror.md) for the pool's top 10 candidates, in [order](#order).
+3. It re-reads each candidate from its source in turn, writes what it learned to the mirror, and starts the first one still valid.
+
+A candidate is a ready task: an issue labeled `fact:ready` without `fact:needs-human`, or a [due scheduled task](scheduled-tasks.md) not held. Every ancestor is ready, every dependency is done, no run of it is in progress, and it has not reached the failure cap.
+
+Every start, by `start_next` or by hand, re-reads its task and is refused once the task is closed. A stale mirror never starts wrong work.
+
+`start_next` runs on events:
+
+- a mirror change: a webhook, a sync pass or a write-back;
+- a run ending, releasing its slot or asking for one;
+- a pool's capacity coming back: a runner's heartbeat advertising free slots again, or a person clearing the pool's pause;
+- a person's action.
+
+Each task sync pass ends by calling it for every pool. That is the safety net for anything time-based.
+
+Calls are serialized per pool by a database lock, a Postgres advisory lock when hosted, so two never grant the same slot, even with several API replicas. Nothing is kept in process memory.
+
+### No timers in the API
+
+The API never schedules work on an in-process timer, neither a sleep until a due time nor a periodic loop. Time-based work is started from outside it: by a cron (the task sync's) or by Temporal.
+
+Why: the API runs as several instances, so each would fire, and long-lived tasks in its event loop starve its requests.
+
+## Order
+
+Each project's ready tasks are ordered by effective priority, then issue number (an internal task after every issue), then id.
+
+A task's priority is `urgent`, `high`, `medium` or `low`. One without a priority is `medium`, and no work type has a default of its own.
+
+A task's *effective priority* is the highest of its own and of every ready task of the same project it blocks, directly or through others. A blocker then never waits behind work less urgent than what it holds up. A task not ready yet raises nothing.
+
+Effective priority and what a task waits on are stored in the mirror and recomputed when a task or one it depends on changes, so the pick is one ordered query.
+
+Priority comes only from the tracker. There is no manual reordering.
+
+Priority only orders which ready task starts next. It never preempts a run and never bypasses a cap or a pool's pause. **Run now** starts anything by hand.
+
+Projects are ordered independently. A [runner pool](runner-pools.md) belongs to one project and serves no other, so projects never compete. The factory's own pool serves only the factory project.
+
+## Dependencies
+
+An issue runs only when every issue it depends on is done. A dependency is done when its issue is closed as completed, or when it is a merged PR. What counts as a dependency in each tracker is in [Task tracker](task-tracker.md#dependencies).
+
+**Blocked-by links stay strict.** A blocker closed for any other reason (not planned, duplicate) does not unblock its dependent: fact adds `fact:needs-human` to the dependent, comments which blocker it was, and never starts it on its own.
+
+**A blocker fact cannot read holds its dependent.** A dependency or parent in a repository no project syncs cannot be known done, so fact adds `fact:needs-human` to the dependent and comments which reference it is.
+
+## Parent issues and sub-issues
+
+A *parent* is an issue that has ever had sub-issues, closed ones included.
+
+**The parent's label is the gate, transitively.** A sub-issue runs only when it and every ancestor are `fact:ready`. A ready sub-issue under a `fact:planned` parent waits, so approving a plan is one label change on the parent.
+
+**An ancestor's dependencies hold its sub-issues.** A sub-issue also waits on every ancestor's own dependencies: its blocked-by links and `Depends on` lines, not its sub-issues. One blocker on a parent holds its whole plan, which can be `fact:ready` meanwhile and starts by itself once the blocker closes as completed.
+
+That wait shows on the sub-issue as a dependency naming the blocker. Run now is off for it as for any dependency, unless the person overrides dependencies, and the strict handling above applies to it unchanged.
+
+**Sub-issues are dependencies of their parent.** Only open ones count: a closed one, whatever its close reason, is out of the parent's way.
+
+**The work type decides whether a parent runs.** Once no sub-issue is open and the parent is `fact:ready`:
+
+- a parent with a work type (`type:feature`, `type:bug`, `type:chore`, `type:incident`) runs as a normal task, for example an integration or verification pass;
+- a parent with none is closed as completed without a run, with a comment.
+
+A leaf without a work type still runs, as a `feature`.
+
+**Epics are for people.** `type:epic` says the issue holds a plan, and fact never reads it. A parent of epics is an epic.
+
+A parent with work of its own carries both `type:epic` and its work type, plus a `complexity:*` and acceptance criteria. A parent without work carries `type:epic` alone.
+
+Why two labels may sit together: with one `type:*` per issue, a parent would have to choose between showing as an epic and having its final pass run, and labeling it an epic would close it without running its work.
+
+## The label is the hold
+
+An issue the scheduler will not start for a reason only a person can lift always carries `fact:needs-human`. So `fact:ready` without it means the scheduler starts the issue once its ancestors, dependencies and caps allow.
+
+Why: a hold kept only in fact's tables tells no one. The issue still reads ready while nothing will ever start it.
+
+Only a person clears the hold: by answering the gate, removing the label by hand, or starting the task with Run now, which removes it first. A run's end never releases a held task. It removes the label only when it closes the task.
+
+A run end that the scheduler does not retry adds the label, keeps `fact:ready`, comments why and how to release it, and sends `task_held`.
+
+| Run end | Its task |
+| --- | --- |
+| `stopped` | Held |
+| `needs_human` | Held |
+| `succeeded`, its change set still open (`pr_opened`) | Held |
+| `succeeded`, its PR closed without merging (`closed`) | Held |
+| `failed`, below the cap | Retried, and holds nothing |
+| `failed`, reaching `concurrency.max_failed_runs` (default 3) in a row | Held, once |
+| `succeeded`, its change set merged | Closed as completed |
+| `succeeded`, no change set but a `tasks` output | Closed as completed, with a comment naming the keys it filed |
+| `nothing_to_do` | Closed as completed with its reason. Its `run_finished` notification is a `warning`, so a person can inspect it |
+| A planning run's `stopped` or `nothing_to_do` | Nothing reported: a session left idle or paused keeps its [draft](planning-sessions.md#drafts) |
+
+Failures in a row are counted back to the latest run a person started. Run history counts nothing else.
+
+A person restarts a held task with Run now, which starts it at once whatever the mirror says.
+
+An internal task carries the label on its mirror row and is held the same way.
+
+## Run queue
+
+The queue is a query, not a table: a pool's runs asking for a slot, oldest first, then its ready tasks.
+
+Why not a stored table: it would be a second copy of readiness to keep in step with the tasks.
+
+Why not a broker or pgmq: a message can be neither re-ranked nor retracted once its task stops being ready, and every message would be checked again anyway. Temporal's task queue priority is coarse and leaves the queue invisible.
+
+### A slot covers compute, not the whole run
+
+The cap regulates runners and spend, which a run waiting on a person does not use.
+
+A run holds a slot from its grant until it enters a long wait: a gate, a question or a review. It releases the slot before the wait. When the wait ends with work to do, it marks itself `wants_slot` on its row and waits for the grant.
+
+Waiting for CI is not a long wait. It takes minutes, and a red CI needs the workspace at once, so the run keeps its slot and its workspace through it.
+
+Work that needs no compute, such as a merge once CI is green, takes no slot. A run started by hand takes a slot like any other.
+
+A run in a long wait keeps no workspace and stays one run and one Temporal workflow, which costs nothing while it waits, however long ([Runs](runs.md)). What the run waits on decides this, not a setting.
+
+A run already under way always goes before new work.
+
+A slot held by a run that ended, or that Temporal no longer shows running, is freed by the task sync pass.
+
+### Caps
+
+A pool has one cap, `max_concurrent_runs` (default 2), declared with the pool in its project's `.fact/project.yaml`. It counts the runs holding a slot, on every machine of the pool. There is no factory-wide cap and no separate project cap.
+
+Grants also stay within the pool's live capacity: the free slots its connected runners advertise. Extra work shows as Queued.
+
+A paused pool is unavailable, and an unavailable pool starts no new task. Who pauses one, and when, is in [Runner pools](runner-pools.md). How a pause holds the steps of runs already going is to be designed.
+
+A budget per project is in the [backlog](backlog.md).
+
+A person's start never waits: it ignores the cap, the pool's capacity and its pause.
+
+A run a person waits on (planning, onboarding: a light workspace) also resumes past the cap, so it gets its slot at once after every wait.
+
+### Background runs
+
+Scoring and benchmark runs take a slot like any run, but start only when no ready task and no run asking for its slot back waits in the pool ([Experiments](experiments.md#background-runs-and-slots)).
+
+### Usage limits are not a wait
+
+A step that the harness account refuses is a failed step, and follows the normal failure path, the failure cap included. No run waits for a usage window.
+
+Why: nothing in a run should worry about usage. The pool's pause reacts before the limit is reached, which makes a refusal rare.
+
+## Seeing what the scheduler will do
+
+The preview shows what `start_next` would do, from the task mirror and the runners' heartbeats, without starting anything. The UI's queue and `fact scheduler status` read the same one.
+
+It shows, for each pool:
+
+- its slots held and its connected runners: machine id, slots, free slots, last seen, paused until;
+- why it takes no new run: none connected, or paused;
+- the runs asking for a slot, served first, oldest first;
+- the ready tasks in start order, and why each one waits: a dependency, the cap, the failure cap, `needs_human`, or no runner capacity.

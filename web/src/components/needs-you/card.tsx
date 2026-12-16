@@ -7,7 +7,7 @@ import { LinkifiedText } from "@/components/linkified-text";
 import { MESSAGE_IN_CARD, NeedContext } from "@/components/needs-you/need";
 import { Callout } from "@/components/ui/callout";
 
-// The Needs you card (docs/spec/11-ui-and-notifications.md, Inbox): what a task or a run needs from a person, in one
+// The Needs you card (docs/spec/ui-inbox.md, Inbox): what a task or a run needs from a person, in one
 // line, what was sent about it, and, on a line of their own at the left, the actions that do it. The same card in the inbox's opened item, on the task's page, on the run's page
 // and in the step's panel, in the attention Callout's frame. What waits on a person opens with its need, Needs human
 // action (a hand) or Needs instruction (a question); anything else with "Needs you." and its notification type's icon.

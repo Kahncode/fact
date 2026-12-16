@@ -11,7 +11,7 @@ import type { Agent } from "@/lib/transcript";
 import { matchPosition, stepMatch } from "@/lib/search";
 import { searchTranscript, transcriptErrors, type Place } from "@/lib/transcript-places";
 
-// An agent step's transcript (docs/spec/11-ui-and-notifications.md, Step output), from fact's transcript events, with
+// An agent step's transcript (docs/spec/ui-runs.md, Step output), from fact's transcript events, with
 // the usage they reported last in its bar beside its Download menu (the events, the raw transcript). A subagent is one line in its
 // parent's transcript; opening it shows its own transcript in a pane beside its parent's when the step panel is wide
 // enough (56rem, a container query), else in its parent's place, with a breadcrumb back up, so which agent started

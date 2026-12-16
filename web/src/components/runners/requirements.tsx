@@ -4,7 +4,7 @@ import { Icon } from "@/components/icons";
 import { ContentTabs } from "@/components/ui/content-tabs";
 import type { MachineOs, RunType } from "@/lib/runners";
 
-// Connect a runner's step 2 (docs/spec/11-ui-and-notifications.md, Connect a runner): what the machine needs, per OS:
+// Connect a runner's step 2 (docs/spec/ui-settings.md, Connect a runner): what the machine needs, per OS:
 // uv with its official one-line install, git, and Docker running for a machine that runs each task in a container. One
 // that already runs a fact runner has uv and git, so it lists Docker alone. The OS picked also decides the paths step 3
 // names.

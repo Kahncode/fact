@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-// The actions of what is open (docs/spec/11-ui-and-notifications.md, Keyboard and search): a page registers the
+// The actions of what is open (docs/spec/ui.md, Keyboard and search): a page registers the
 // actions it offers while they apply (Add instruction on a run's page), each with the very function its own button
 // calls, and the header's search-and-command box lists them. One path: the box never acts on its own.
 //

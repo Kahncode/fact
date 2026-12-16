@@ -1,7 +1,7 @@
 """
 The heads a run owns, a component of the run: a task branch holding a commit fact did not push ends the run.
 
-fact never builds on, overwrites or merges a commit it did not push (`docs/spec/14-dogfooding-and-safety.md`). The run's
+fact never builds on, overwrites or merges a commit it did not push (`docs/spec/security.md`). The run's
 own commits are everything it pushed (`Run.pushed_heads`: PR pushes, checkpoints, a planning commit's land) and the head
 of each task branch when the run first prepared its workspace (`start`): a resumed branch's earlier work, a previous
 run's or a person's between runs, is where the run starts. A head outside them means someone else pushed to the branch

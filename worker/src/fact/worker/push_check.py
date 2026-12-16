@@ -1,5 +1,5 @@
 """
-The check before every push (`docs/spec/19-cloud.md`, Pushes): no commit leaves the runner holding a secret fact holds.
+The check before every push (`docs/spec/secrets.md`, Pushes): no commit leaves the runner holding a secret fact holds.
 
 `check_push(git, branch, held)` reads the commits a push of `branch` would send, those no remote-tracking branch of
 `origin` has (`<branch> --not --remotes=origin`: past the remote branch's last known head, or every commit not on the

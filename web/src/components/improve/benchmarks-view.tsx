@@ -22,7 +22,7 @@ import { Callout } from "@/components/ui/callout";
 import { Tag } from "@/components/ui/chip";
 import type { Column } from "@/lib/table";
 
-// Improve's Benchmarks view (docs/spec/21-experiments-and-benchmarks.md, Benchmarks), the tab's default: the project's
+// Improve's Benchmarks view (docs/spec/benchmarks.md, Benchmarks), the tab's default: the project's
 // benchmark tasks, each with what it was copied from, its points, its latest cost and machine time with the change
 // since the point before, how its latest point went and a line of its cost; Add task, Compare (an experiment's
 // variants, one point each) and Run (every task's current point). A row opens the task's timeline.

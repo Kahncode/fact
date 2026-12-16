@@ -4,7 +4,7 @@ import { StatusChip, Tag } from "@/components/ui/chip";
 import { armShares, change, comparedArms, TOO_FEW } from "@/lib/improve";
 import type { Status } from "@/lib/status";
 
-// The pieces the Experiments view and an experiment's page share (docs/spec/21-experiments-and-benchmarks.md,
+// The pieces the Experiments view and an experiment's page share (docs/spec/experiments.md,
 // Experiments): its arms with their shares, a measure's change from the default arm to a variant, and its latest
 // report's recommendation.
 

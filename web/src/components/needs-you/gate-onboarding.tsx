@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
 import { noteTooLong } from "@/lib/gate-note";
 
-// Onboarding's two gates (docs/spec/12-integrations.md, Onboarding a project), told apart by the `card` their details
+// Onboarding's two gates (docs/spec/onboarding.md, Onboarding a project), told apart by the `card` their details
 // record, never by their stage or summary. `review`: Open PR (or Activate project, the name the workflow gave approving
 // when nothing changed) approves; Request changes rejects with the note it needs, which sends the run back to `write`;
 // Stop is the run page's Stop. `connect`: Connect a runner opens the project's onboarding view; Connect later approves.

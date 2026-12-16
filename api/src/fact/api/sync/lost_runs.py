@@ -1,7 +1,7 @@
 """
 Record a run whose workflow Temporal no longer has as `stopped`, reason `lost`, and start its task again once.
 
-The factory database is the record and Temporal is derived from it (`docs/spec/19-cloud.md`, Backup and recovery): a
+The factory database is the record and Temporal is derived from it (`docs/spec/operations.md`, Backup and recovery): a
 run still open in the database whose workflow Temporal answers *not found* for (Temporal lost or restored older, or a
 workflow past retention) will never end by itself. `fact.api.sync.closed_runs` calls `record_lost` for it, once it is
 over `GRACE` old: the run is recorded `stopped` at the pass's time (its slot freed, its running steps closed), and a

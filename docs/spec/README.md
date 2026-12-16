@@ -1,28 +1,107 @@
-# fact v0 spec
+# fact's spec
 
-This folder is the source of truth for fact's design. It was moved here from the "Software Factory — v0 Spec" Claude Doc on 24 Nov 2026. Agents keep it current: when a change alters a decision described here, the same commit updates the section.
+What fact should be: the target design, including what is not built. It records no progress. What the code does is in [`docs/as-built/`](../as-built/README.md), and decisions that are hard to reverse are in `docs/adr/`.
 
-Read only the sections a task points you to.
+## How to read it
 
-| File | Covers |
+Start with the [overview](overview.md) and read only the pages your task points to. Use the words of the [glossary](glossary.md).
+
+Where the spec and the code differ, the code is the truth for what exists and the spec for what it should become. Build what your task asks for, never more of the spec than that.
+
+Where a task and the spec disagree, follow the spec for the design and the task for what to build: the task may be older than the spec.
+
+## How to change it
+
+- A change to the design changes its page in the same commit. Never change the spec to match the code.
+- A page states the design in the present tense, with no dates, progress or issue numbers. Open work is in the issue tracker and the [backlog](backlog.md).
+- One page owns each fact; other pages link to it.
+- A reason sits in its own short paragraph under what it explains, and a changed design rewrites its reason. A decision that is hard to reverse, surprising and the result of a real trade-off gets a file in `docs/adr/` instead, linked from the page.
+- Code comments cite pages by heading: search the code for a heading before renaming it.
+- A planning session writes here by the procedure in the [planning guide](../guides/planning.md).
+
+## Start here
+
+| Page | Covers |
 | --- | --- |
-| [01-summary.md](01-summary.md) | What fact is, goals and non-goals for v0 |
-| [02-requirements.md](02-requirements.md) | Samuel's requirements R1–R13 and where each is answered |
-| [03-temporal.md](03-temporal.md) | Why Temporal, its trade-offs, gates as updates, steering as signals, typed step outcomes |
-| [04-architecture.md](04-architecture.md) | The three processes and how they talk |
-| [05-domain-model.md](05-domain-model.md) | Project, repository, workflow type, run, step, workspace, change set, runner pool, harness |
-| [06-workflow-authoring.md](06-workflow-authoring.md) | Config, step library and workflow code layers; `.fact/`; pinning; the Standard workflow code; review evidence |
-| [07-reference-workflow.md](07-reference-workflow.md) | Diagram of the standard workflow |
-| [08-planning.md](08-planning.md) | Planning phase: refresh, grill, triage, plan, break down, approve; MCP tools |
-| [09-runners-and-harnesses.md](09-runners-and-harnesses.md) | Runner interface, local runner, harness contract, model routing, execution zones |
-| [10-observability.md](10-observability.md) | How step data flows, artifact layout, what is measured, caps and monitors |
-| [11-ui-and-notifications.md](11-ui-and-notifications.md) | Views, run graph, notifications |
-| [12-integrations.md](12-integrations.md) | Task source interface, GitHub Issues, Linear, labels, GitHub App setup |
-| [13-storage-and-stack.md](13-storage-and-stack.md) | The tech for each component |
-| [14-dogfooding-and-safety.md](14-dogfooding-and-safety.md) | Pinned checkout, upgrading while it runs, shutdown, cleanup, guardrails |
-| [16-decisions.md](16-decisions.md) | Decisions and open questions |
-| [17-future-ideas.md](17-future-ideas.md) | Ideas not in v0 |
-| [18-sources.md](18-sources.md) | Links |
-| [19-cloud.md](19-cloud.md) | M5: hosted control plane on Railway and Supabase, runner connectivity and credentials, auth on every route, webhooks |
-| [20-site.md](20-site.md) | The site on sofact.dev: hosting, `site/`, the landing page's sections, the look, illustrations, signup and privacy, the docs plan, the self-updating page, approved mockups |
-| [21-experiments-and-benchmarks.md](21-experiments-and-benchmarks.md) | Measures and scores, scorers as project code, experiments (exposure, analysis agent, ship through AI edit), dry runs, benchmark tasks and their timeline |
+| [overview](overview.md) | What fact is, its goals, its parts, what 1.0 is |
+| [glossary](glossary.md) | Every term, one or two sentences each |
+| [backlog](backlog.md) | What is not planned yet, and the road to 1.0 |
+
+## Workflows and runs
+
+| Page | Covers |
+| --- | --- |
+| [workflow-sdk](workflow-sdk.md) | How a project writes a workflow: stages, step types, slots, project steps and their protocol |
+| [project-config](project-config.md) | The `.fact/` folder, shared bases, factory settings, the factory project |
+| [workflow-versions](workflow-versions.md) | What a version is, pinning, the check, committed surfaces |
+| [workflow-routing](workflow-routing.md) | How a task gets its workflow: the `route` hook |
+| [runs](runs.md) | A run's life: gates and signals, checkpoints, long waits, stop, outcomes, outputs |
+| [standard-workflow](standard-workflow.md) | From a task to merged PRs: the stock workflow |
+| [change-sets](change-sets.md) | Checks, CI, classify, merging, merge queues, the PR's text |
+| [reviews](reviews.md) | How a PR's review drives the run |
+| [asking-a-person](asking-a-person.md) | Questions, actions, instructions, notes, the task's conversation |
+
+## Tasks
+
+| Page | Covers |
+| --- | --- |
+| [planning](planning.md) | How an idea becomes specs and tasks, and the follow-ups of a run |
+| [planning-sessions](planning-sessions.md) | The conversation, its draft, its proposal and its one commit |
+| [scheduling](scheduling.md) | Which task starts next: dependencies, parents, holds, slots, the run queue |
+| [task-tracker](task-tracker.md) | Task sources, labels, issue status, GitHub Issues and Linear |
+| [task-mirror](task-mirror.md) | fact's copy of the tasks and how it stays current |
+| [scheduled-tasks](scheduled-tasks.md) | Tasks a project runs on a schedule |
+| [onboarding](onboarding.md) | How a project joins fact |
+| [github](github.md) | The GitHub App, webhooks, repository setup |
+
+## Compute
+
+| Page | Covers |
+| --- | --- |
+| [runners](runners.md) | The runner interface, its shapes, execution zones |
+| [sandboxes](sandboxes.md) | Where a run's work happens, its image, its workspace and clones |
+| [github-runners](github-runners.md) | Runs on GitHub Actions |
+| [runner-pools](runner-pools.md) | Pools, their caps and pauses, who decides how a pool runs |
+| [connecting-a-runner](connecting-a-runner.md) | Adding a machine to a pool |
+| [harnesses](harnesses.md) | Agent programs, their protocol and their inputs |
+
+## Operating
+
+| Page | Covers |
+| --- | --- |
+| [hosting](hosting.md) | What runs where when fact is hosted, environments and releases, routing work between factories |
+| [upgrades](upgrades.md) | Moving a running factory to a new version |
+| [operations](operations.md) | Backup, recovery, the kill switch |
+| [project-isolation](project-isolation.md) | What keeps one project's code away from the factory and other projects |
+| [access](access.md) | Sign-in, roles, public projects, organizations |
+| [secrets](secrets.md) | Where credentials live, scrubbing, push tokens |
+| [security](security.md) | The threat model, trust, the layers, known gaps |
+| [observability](observability.md) | Step data, measures, monitors, retention |
+| [telemetry](telemetry.md) | Errors, alerts and product analytics |
+
+## Interface
+
+| Page | Covers |
+| --- | --- |
+| [ui](ui.md) | Pages, URLs, navigation, keyboard and search |
+| [ui-home](ui-home.md) | Home, the project list, New project |
+| [ui-inbox](ui-inbox.md) | The inbox and the Needs you card |
+| [notifications](notifications.md) | What notifies, whom, and when it resolves |
+| [ui-tasks](ui-tasks.md) | The task list, a task's page, its state |
+| [ui-runs](ui-runs.md) | The run page, the graph, step output |
+| [ui-chats](ui-chats.md) | Planning sessions and AI edit in the UI |
+| [ui-settings](ui-settings.md) | Project settings, runners, admin, deleting a project |
+| [project-problems](project-problems.md) | What stops a project, refusals, factory problems |
+| [ui-insights](ui-insights.md) | Charts and numbers about a project's runs |
+
+How screens look is in [`docs/design/`](../design/README.md).
+
+## Improving, and the site
+
+| Page | Covers |
+| --- | --- |
+| [experiments](experiments.md) | Experiments, measures, scorers, the Improve tab |
+| [benchmarks](benchmarks.md) | Dry runs and benchmark tasks |
+| [site](site.md) | `sofact.dev`: hosting, content, signup, docs |
+| [landing-page](landing-page.md) | The landing page's sections and honesty rules |
+| [demo](demo.md) | `demo.sofact.dev`, the read-only snapshot |

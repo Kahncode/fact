@@ -13,9 +13,8 @@ import { isFactory } from "@/lib/factory";
 import { apiDate, formatDateTime, formatExact } from "@/lib/format";
 import { LOGIN_PATH } from "@/lib/session";
 
-// The banners at the top of every page of a project (docs/spec/11-ui-and-notifications.md, Project problems and Public
-// view): its most severe problem's, and a project seen read only: by an anonymous visitor of a public project, or by a
-// signed-in viewer.
+// The banners at the top of every page of a project (docs/spec/project-problems.md, Project problems): its most severe
+// problem's, and a project seen read only: by an anonymous visitor of a public project, or by a signed-in viewer.
 
 type Problem = Schemas["ProjectProblem"];
 
@@ -85,7 +84,7 @@ function ProblemAction({ project, problem }: { project: string; problem: Problem
 }
 
 /**
- * The top of every page of a project with a problem (docs/spec/11-ui-and-notifications.md, Project problems): its most
+ * The top of every page of a project with a problem (docs/spec/project-problems.md, Project problems): its most
  * severe one alone, styled by its severity, gone once its cause is; its action for an admin only. The project's Inbox
  * lists them all. A paused project's is its case 8.
  */
@@ -150,7 +149,7 @@ export function PublicViewBanner() {
 export const DEMO_SITE = "https://sofact.dev";
 
 /**
- * The public view's banner in the demo (docs/spec/20-site.md, The demo): what the visitor looks at, and no sign-in, as
+ * The public view's banner in the demo (docs/spec/demo.md, The demo): what the visitor looks at, and no sign-in, as
  * the demo has none; its link goes back to the site.
  */
 export function DemoBanner() {

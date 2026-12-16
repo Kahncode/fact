@@ -13,7 +13,7 @@ import { VersionMark } from "@/components/insights/version-mark";
 import { DURATION, type SpreadFormat } from "@/components/insights/spread-format";
 import type { VersionLine } from "@/lib/workflow-versions";
 
-// A time per day (docs/spec/11-ui-and-notifications.md, Workflow dashboard): the daily median as the line to read, over
+// A time per day (docs/spec/ui-insights.md, Workflow dashboard): the daily median as the line to read, over
 // a soft band where half of the day's runs fall (25th to 75th percentile); a day without a run leaves a gap (a lone day
 // is a dot over a short band). A dashed line labeled `v<n>` marks the day each version first ran, a click on it picks
 // that version. With a version picked, its days keep full color and are marked under the axis, the others fade. What

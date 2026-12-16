@@ -34,7 +34,7 @@ def check_token(api: str, pool: str, token: str) -> None:
     """
     Raise `HomeError` unless the API takes `token` as a pool token of `pool`'s project (`GET /api/v1/runner/projects`).
 
-    The API gives a runner nothing of its pools (`docs/spec/19-cloud.md`, A runner decides how it runs a pool): the
+    The API gives a runner nothing of its pools (`docs/spec/runner-pools.md`, A runner decides how it runs a pool): the
     projects its token reaches say the token is a pool token, of that project's. The factory project is listed for
     every pool token, so a token of a factory pool is one that reaches no other project. Which pool of its project
     the token is of, the API does not say: a token of another pool of the same project passes here, and the runner's

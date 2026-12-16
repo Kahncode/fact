@@ -1,4 +1,4 @@
-// The picked workflow version's days under a per-day chart's axis (docs/spec/11-ui-and-notifications.md, Workflow
+// The picked workflow version's days under a per-day chart's axis (docs/spec/ui-insights.md, Workflow
 // dashboard): a short bar under each of its days, in full color, while the chart fades the other days.
 
 /** Whether a day is one of the picked version's; undefined with every version shown. */

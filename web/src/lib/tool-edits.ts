@@ -1,7 +1,7 @@
 import type { DiffRow } from "@/lib/plan-changes";
 import type { ToolCall } from "@/lib/transcript";
 
-// A file edit read from a tool call, whichever harness made it (docs/spec/11-ui-and-notifications.md, Step output): the
+// A file edit read from a tool call, whichever harness made it (docs/spec/ui-runs.md, Step output): the
 // transcript shows it as a diff, Files edited counts its lines, a folded line counts it as an edited file. Each
 // harness's edit tool names its arguments its own way:
 // - Claude Code: `Edit` (`file_path`, `old_string`, `new_string`), `MultiEdit` (`file_path`, `edits` of those),

@@ -1,5 +1,5 @@
 """
-Exposures (`docs/spec/21-experiments-and-benchmarks.md`, Experiments): that a run reached an experiment's branch.
+Exposures (`docs/spec/experiments.md`, Experiments): that a run reached an experiment's branch.
 
 Workflow code asks for an experiment with `self.experiment(name)` where it branches; the first call per experiment
 records the run's exposure through the `record_exposure` control activity (`PUT /runs/{id}/exposures/{experiment}`):

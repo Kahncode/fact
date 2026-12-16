@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import type { FileChange } from "@/lib/plan-changes";
 import type { Proposal } from "@/lib/proposal";
 
-// What the session page reads of its run, by variant (docs/spec/11-ui-and-notifications.md, Planning view; AI edit):
+// What the session page reads of its run, by variant (docs/spec/ui-chats.md, Planning view; AI edit):
 // an output's data, planning's plan in a few words, and why AI edit's Open PR is off.
 
 type Run = Schemas["RunDetail"];

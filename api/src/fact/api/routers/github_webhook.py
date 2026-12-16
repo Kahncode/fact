@@ -1,5 +1,5 @@
 """
-`POST /api/v1/github/webhook`: the GitHub App's webhook, once hosted (`19-cloud.md`, Webhooks).
+`POST /api/v1/github/webhook`: the GitHub App's webhook, once hosted (`docs/spec/github.md`, Webhooks).
 
 The `webhook` class: a delivery whose HMAC signature does not match its body is refused (401, `fact.api.auth.webhook`).
 A signed one is stored by its `X-GitHub-Delivery` id first, so a repeated delivery does nothing; then it is answered at

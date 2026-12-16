@@ -4,7 +4,7 @@ import { Icon } from "@/components/icons";
 import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
-// The one banner, note and error box (docs/web/design/DESIGN.md, Components): a tone's tint at 10–15% over its
+// The one banner, note and error box (docs/design/components.md, Components): a tone's tint at 10–15% over its
 // surface with its border at 40–50%, an icon, a line, optional actions at the right. `banner` is the page-level one
 // (the paused project): full width, no radius, only a bottom border.
 

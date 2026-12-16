@@ -1,7 +1,7 @@
 """
 New project's choices on the onboarding task, fact's labels at activation, and who acts on the onboarding run.
 
-The run belongs to the factory project, but takes its access from its subject (`12-integrations.md`, Onboarding a
+The run belongs to the factory project, but takes its access from its subject (`docs/spec/onboarding.md`, Onboarding a
 project, Who acts on it): the registrant, the subject's admin with no role on `_factory`, answers its gates, stops and
 restarts it; the subject's viewers read it; anyone else does not see it.
 """

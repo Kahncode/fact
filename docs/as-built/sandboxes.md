@@ -1,0 +1,152 @@
+# Sandboxes
+
+How the `docker` runner isolates a run, what its containers mount, and where their images come from. The interface both runners share, git in a clone and slots are in [runners](runners.md).
+
+## One container per run
+
+A run on a pool that its machine runs `docker` gets one container, `fact-run-<run id>`, and one volume, `fact-ws-<run id>`, mounted at `/workspace`. Both are labelled with the run.
+
+Each project version has its own `DockerRunner`, with the images of its sandboxes (`worker/src/fact/worker/runners/docker.py`).
+
+No command of a run touches the host's disk. The worker drives the container through the `docker` CLI, every repository is cloned inside it at `/workspace/<repository name>`, and handle paths are container paths.
+
+`prepare` follows the same rules as on `local`: the run lock, `WORKSPACE.md` written last, a finished container returned, and anything half-made removed and made again. It fails when the image lacks `/usr/bin/git` or `/usr/bin/env`.
+
+`exec` starts a stopped container first, such as after a reboot.
+
+`teardown` removes the container, its cache container and the volume; each may already be gone.
+
+## Hardening
+
+The container starts with these arguments, in this order:
+
+1. fact's hardening: `--cap-drop ALL`, `--security-opt no-new-privileges`, and the pool entry's `--memory` (`8g`), `--cpus` (4) and `--pids-limit` (4096).
+2. fact's own: its name and label, `--init`, the user `fact`, the mounts and `/workspace` as the working folder.
+3. The `run_args` of the runner's pool entry.
+4. The `sandbox_args` of the workflow.
+
+fact itself adds no bind mount and no Docker socket.
+
+Nothing refuses what a workflow puts in `sandbox_args`. They come last, after fact's hardening and the runner's arguments, so a project's workflow can weaken the isolation, with `--privileged` or a host mount for example.
+
+A GitHub runners job runs its container with fact's default limits.
+
+## Commands and tokens
+
+Each command gets a GitHub token that reads the contents of the run's repositories, as `GITHUB_TOKEN`. The API mints it for the run and the runner reuses it while fresh. The caller's environment wins: a push brings its own write token, and then no read token is asked for.
+
+A dry run's commands get no token.
+
+A value reaches `docker exec` as `--env NAME`, read from the client's own environment, and never in the arguments.
+
+Why: `--env NAME=value` would show the token in the host's process list, and `docker run --env` would keep it in the container's configuration.
+
+The agent's git reads the token through a credential helper in the container user's git config, which holds the helper and never the token. fact's own git ignores that config and gets the same helper with `-c`.
+
+A command runs under a small `/bin/sh` wrapper that records its process group. When it ends, a second `docker exec` kills that group, because killing the `docker` client stops nothing inside. This happens on a timeout or a cancellation, and after a normal exit too, so background children end with their command.
+
+## Fact's own tools in a container
+
+Two volumes hold what fact runs in every container. They are mounted read-only, so the agent can neither replace nor change what a later run executes.
+
+Each volume is filled before a container is made, once, under an OS file lock on the host.
+
+### The betterleaks volume
+
+The check before a push runs the pinned Linux betterleaks from `fact-tools-betterleaks-<version>-<platform>`, at `/opt/fact-runner/tools`, never one of the project's image. An image that ships none therefore still has it ([pushes](pushes.md)).
+
+### The harness volume
+
+`fact-harness` at the factory SHA is installed in `fact-tools-harness-<sha>`, at `/opt/fact-runner/harness`, with the Python it runs on. It starts in any glibc image, without the network and without the image's own Python.
+
+Why: containers are made fresh, so `uvx` would resolve and build `fact-harness` from git before each run's first turn. Measured: 7.4 s cold with `uvx`, 0.2 s from the volume. The fill takes about 12 s, once per runner and SHA.
+
+Why not a shared uv cache: `uvx` writes to its cache, so it could not be mounted read-only.
+
+A fill that fails (no network, a SHA not pushed, an image without uv) is logged, and the container is made without the volume: the agent step then falls back to `uvx`. The failure is remembered until the worker restarts, so later prepares do not wait for the same fill, which may take up to 15 minutes.
+
+fact's own repository runs the harness of its clone, whatever is mounted ([harnesses](harnesses.md)).
+
+## Images
+
+A sandbox is a folder `.fact/sandboxes/<name>/` with its `Dockerfile`. A workflow names one, else the project's `default_sandbox` is used, and a version whose workflow has neither is refused.
+
+Images are built when a runner loads a version, from that version's own checkout, never by a run. They therefore always match the workflows loaded.
+
+Only runners build images. The control worker has no Docker and only checks that the folders exist. A version can thus be made current on one runner while its image does not build on another; that runner notifies it.
+
+An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` shares.
+
+The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log.
+
+### The stock light image
+
+A light workspace whose workflow names no sandbox runs in fact's stock light image, built from `core/src/fact/core/stock_sandboxes/light/` and shared by every project. It has uv and the three harnesses: Claude Code, Codex and Pi.
+
+## Without Docker
+
+A runner without Docker stays up. It runs `docker info` at its start and at each config round, when it serves a `docker` pool.
+
+While that fails, it holds those pools: 0 free slots in its heartbeat, with the reason, and no poll for a run. It sends one `machine` refusal for itself, however many projects it cannot load.
+
+Once Docker answers, it lifts the hold and resolves the refusal, and the round loads the projects it could not load before.
+
+## The repository cache
+
+A light workspace is a local clone of the runner's repository cache, made after a fetch. A person waits for it, and cloning from GitHub at each resume would be too slow.
+
+On `local` the cache is `<data_dir>/repos/cache/<owner>.<repo>.git`. On `docker` it is a volume, `fact-repos-<project>.<pool>-<hash>`, one per pool and set of repositories, mounted at `/repos`.
+
+Why one volume per set of repositories: a run then cannot read one it has no token for.
+
+### The repository cache is read-only to sandboxes
+
+Only fact writes the cache, in a step of its own with no agent session. A run's container mounts it read-only.
+
+Why: every light run shares it, so a hook, a remote URL or any config key a sandbox could write there would reach later runs and their tokens.
+
+A refresh trusts nothing it finds. It deletes the cache's `config` and alternates, empties `hooks/`, runs `git init --bare` again, sets `origin` from the registered repository, and fetches with hooks off.
+
+Why delete the config: editing known keys one by one would keep any key fact did not list.
+
+On `docker` the refresh runs in a short-lived container, `fact-run-<run id>-cache`: the run's image and hardening and the runner's `run_args`, but never the workflow's `sandbox_args`. The cache is its only mount, and only its fetch gets the read token. It is removed once the fetch is done.
+
+Each refresh and each clone of one cache take turns on an OS file lock on the host. A refresh deletes the config that both read, and the lock has to hold across worker processes and outlive the container.
+
+A cache first filled without file contents (a workflow's `shallow_clone`) stays so. The choice is recorded in a file the reset keeps, so a refresh cut short never turns it into a full one.
+
+### The clone
+
+The run's clone borrows the cache's objects (`git clone --shared`) and writes nothing there. `origin` points at GitHub, LFS files stay pointers, and the branch and commit identity are the clone's own, so the session commits and pushes from it as usual.
+
+Why a clone and not a worktree of the cache: light runs of one project share the cache and the same path in their own containers. One run's `git worktree prune` deleted the registration of another it could not see, and commits landed on the wrong branch.
+
+git prunes an unreachable object only after two weeks, far longer than a light workspace lives, so a clone never loses the objects it borrows.
+
+## Chats share a container
+
+A chat is a run of a workflow that is both light and planning: planning and AI edit, not onboarding. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
+
+Onboarding keeps a container of its own, as its pool serves every subject.
+
+On `local` the session folder is the run's workspace folder, holding the marker `.fact-session`.
+
+On `docker` it is `/workspace/<run id>` in the pool's shared light container, `fact-light-<project>.<pool>-<hash>`, with a volume of the same name. It has the same hardening and read-only mounts as a light run's container.
+
+The hash covers the image, the repository cache volume, the harness SHA and the workflow's `sandbox_args`, so a session that needs another container gets one. Projects never share a container, as a pool is its project's.
+
+Every command of the chat runs in its own folder, and a `cwd` outside it is refused.
+
+A chat's `teardown` ends the processes whose working folder is in the session folder, then deletes the folder. The container stays.
+
+The container starts at the first session's use. Once it holds no session folder and nothing used it for `interactive.idle_stop` (30 minutes), the runner stops it, looking every minute, and the next session starts it again. A lock makes the start and the stop take turns, so a session prepared meanwhile is never stopped under it.
+
+Each session's start logs `light_session_ready`, with whether the container was already running and how long the folder took.
+
+### What a crash leaves
+
+A runner that starts removes the session folders of chats whose run ended, on its disk and in its pools' shared containers, starting a stopped one to reach it. Their live processes are ended first.
+
+A run counts as open only while a slot file of this machine holds it and Temporal says its workflow runs. A run claims its slot before it makes its folder and frees it after its teardown, so a live chat is never swept.
+
+`fact cleanup` removes what is still left ([the factory CLI](factory-cli.md)).

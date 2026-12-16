@@ -14,7 +14,7 @@ import {
   type TasksSearch,
 } from "@/lib/tasks-search";
 
-// The Tasks tab's All tasks view (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): every task of fact's
+// The Tasks tab's All tasks view (docs/spec/ui-tasks.md, All tasks: Tasks): every task of fact's
 // copy (the task mirror), open or closed, in the same table as the Queue view (its columns, plus each task's other
 // labels), under a toolbar of search, Open / Closed toggle and filters, all in the URL. A whole row opens fact's page
 // of the task.

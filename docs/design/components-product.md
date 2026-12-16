@@ -1,0 +1,292 @@
+# Product components
+
+The look of the components that show one thing of fact's. Paths are under `web/src/components/`. What each screen does is in the spec, starting at [ui.md](../spec/ui.md); the generic parts these are built from are in [components](components.md).
+
+Every action named here is a `Button` with its icon and, when it changes the project, `writes`.
+
+## Navigation and banners
+
+### ProjectTabs and HandCircle
+
+`shell/project-tabs`, `hand-drawn`. The active tab is circled by hand, the one place the pencil touches navigation, and its icon is `sage-ink`. Settings sits apart, on the right.
+
+The Chats tab, after Inbox, carries the `ai` icon, as does Chats in Home's own two tabs (Overview, Chats). The Your turn count sits beside its label: a small square `sage-soft` mark, mono bold 12 px in `sage-ink`.
+
+Home has no tabs before there is a project of your own.
+
+What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings shows only to an admin. The other tabs are every reader's, their actions disabled without write access. An anonymous visitor gets no project switcher and no notifications. The roles are in [access](../spec/access.md).
+
+### User menu
+
+`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Privacy (icon `privacy`), opening the notice the login page links too; Sign out.
+
+### Page banners
+
+`home/banners`, `shell/halt-banner`. A page-level banner is a `Callout` with `banner`: full width, no radius.
+
+| Banner | Tone | Action |
+| --- | --- | --- |
+| `ProblemBanner`: the project's most severe problem, a paused project included | By severity: error `error`, warning `attention`, info `neutral` | The problem's own (Fix with AI, Connect a runner, Open Runners, Resume), for an admin only |
+| `HaltBanner`: the factory is halted; who, since when, why | `error`, icon `held` | **Release** (secondary, small, `start`) for a factory admin, its reason form opening under it |
+| Public view: "Public view, read only. Sign in to interact." | `neutral` | Sign in |
+| `DemoBanner`, replacing the public view's in the demo: "Demo: a static snapshot of fact building fact, edited to show every state. Read only." | `neutral` | A link to `sofact.dev`, no sign-in |
+| A signed-in viewer: "Read only. You can view this project. Your access comes from GitHub: write access to its repository lets you act here." | `neutral`, icon `user` | None |
+
+## What needs a person
+
+### NeedsYouCard
+
+`needs-you/`. One card for what a task or run needs from a person, the same wherever it shows. Its frame is the `Callout`'s `attention` tone, with the icon of its need or notification type.
+
+Its line opens with the need in words, "Needs human action." or "Needs instruction.", or with "Needs you." for anything else. What was sent about it (an error, a project problem) is inside the card.
+
+Its buttons are always on a line of their own, at its left, and the action it asks for leads. The Inbox shows their keys on them (`a`, `x`).
+
+| Card | Buttons |
+| --- | --- |
+| An action gate | **Done** (primary, `done`), **Stop** (destructive, `stop`) |
+| A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop** |
+| Checks out of fixes | **Try again** (primary, `retry`), **Stop** |
+| A gate that is a choice | **Approve** (primary, `approve`), **Decline** (secondary, `decline`), or the names its workflow gave them |
+| Onboarding's review | **Open PR** (primary, `pr`; or **Activate project**, `start`, when the home's `.fact/` needed no change), **Request changes** (secondary, `edit`, off until **What should change?** has text), **Stop** |
+| Onboarding's connect | **Connect a runner** (primary, `add`, a link to the onboarding view), **Connect later** (secondary, `time`); no note |
+| A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
+| A task held by a run's end | **Reschedule** (primary, `retry`), **Open the last run** (secondary, `runs`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
+| A red default branch | **Plan** (secondary, `ai`) |
+| A refused project version | **Fix with AI** (destructive, `ai`), **Open** the file (secondary, `external`) |
+
+Stop opens the run's Stop form inside the card. Request changes has no key. On onboarding's connect, `a` opens the onboarding view and `x` does nothing.
+
+When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
+
+### FiledCard
+
+`inbox/filed-card`. A filed idea's card: the same layout in a `Callout` `success`, opening with "Idea.", with **Plan** (secondary, `ai`) and **Drop** (`drop`). The tone differs because it is news and no request. Any other news item's message is in a `neutral` `Callout`.
+
+## Tasks and runs
+
+### TaskLink and PullRequestLink
+
+`links`. A task always links to fact's page, with a small tracker badge that opens it in the tracker. A PR is a small state-coloured icon (`pr-open`, `pr-merged`, `pr-closed`) and its number.
+
+### StepTasks
+
+`run/step-tasks`. The tasks a step filed, in its panel: a Subsection heading with the count, then a group for Created and one for Edited (a Label-style title over a card of rows).
+
+A row is the task's title linking to its page, its short key (mono, muted) and the tracker badge, or a `TaskLink` when the mirror has no title.
+
+### Run graph
+
+`run/graph-*`. Nodes and edges on `paper-raised` with soft `graph-dot` dots. It follows the theme and takes no hand-drawn touch.
+
+- A node's 2 px border is its status, dashed when not started.
+- An edge the run took is solid `graph-taken`; one it did not take is dashed `graph-untaken`.
+- A loop back to an earlier row runs up the left margin, and overlapping loops stack.
+- Every graph canvas, the stage graph's included, uses the same dots.
+- The zoom and follow controls float over the canvas, so they take a border and a shadow.
+
+### InstructionCard
+
+`run/instruction-card`. One instruction a person gave a run: a `card` with a border, 6 px, `px-3 py-2`. First a muted 12 px line: the author in `ink` (medium), the time, and what the place adds, such as a step's source and delivery. Then the text as written.
+
+The text wraps only at its own line breaks, and a longer line scrolls sideways inside the card (`whitespace-pre`, `overflow-x-auto`). Never `break-all` or `wrap-anywhere`, so paths, logs and stack traces read as written.
+
+Its border is dashed while queued, in the run page's main column: one card each, full width, no `reading` cap. It is solid in a step's Instructions tab.
+
+## Step output
+
+### Log and transcript
+
+`output/log-view`, `output/transcript-*`. Both are mono 12 px, with the ANSI tokens. A log sits on the sunken paper at 60%, a transcript on `card`. Each numbers its rows in a gutter.
+
+- The log's gutter is 56 px, at 12 px.
+- A transcript pane's gutter is 28 px, mono 11, muted, right-aligned. Each pane numbers its own rows from 1, with no number for what a subagent returned or for the step's end.
+
+A subagent's pane sits beside its parent's when the step panel is at least 56rem wide. Below that it takes the parent's place.
+
+**Errors are never hidden.**
+
+- A failed call's line is on the `status-failed` tint (12%) in `status-failed`: `Bash: uv run pytest · failed`.
+- A folded line adds `· ● N failed`, semibold, in `status-failed`.
+- A subagent's line adds `● N errors`.
+- A failed step ends its transcript with a `Step failed · <outcome>` row, as an error notice.
+
+### VirtualList
+
+`output/virtual-list`. The scrolling rows of a log or a transcript pane. It follows while the view is at the bottom. Scrolling up or a jump (a search match, an error, a file's call) stops it, and reaching the bottom follows again. There is no Follow toggle.
+
+While it does not follow and there is more below, a `default` `Button` floats centred 12 px above the list's bottom: 28 px high, 6 px radius, 12 px text, the `latest` icon, `shadow-popover`. It reads `N new` (the rows arrived since following stopped), or `Latest` once the step ended or before any arrived. A click goes to the last row and follows again.
+
+### SearchBox
+
+`output/search-box`. The one search of a step's output, in the output's bar: a small `Input` with the search icon, then the position in mono 12 muted (`2 of 7`, `No match`). Enter and Shift+Enter go to the next and previous match, wrapping.
+
+A match is marked on `status-waiting` at 40%. The transcript also opens the folded line or subagent holding the current match, and rings it in `status-waiting`.
+
+### ErrorStepper
+
+`output/transcript-view`. `N errors ‹ ›` in the transcript's bar, only when it holds errors: failed tool calls, `error` notices, the step's own failure, its subagents' included.
+
+It is 28 px high with a 6 px radius, a `status-failed`/40 border and 12 px semibold `status-failed` text, the arrows after a `status-failed`/30 rule.
+
+‹ and › move to the previous and next error, wrapping. A move opens the subagent and the folded line, opens the call, brings it to the middle, rings it in `status-failed` on its 10% tint for 2.5 s, and stops following.
+
+### NoticeRow
+
+`output/notice-row`. Something that happened to an agent session rather than in its conversation: a compaction, a rate limit, a retry, a background task. It is the one notice row, in the transcript (in its agent's pane) and in planning's live turn.
+
+It is one mono 12 px line with its glyph:
+
+| Notice | Look |
+| --- | --- |
+| Information | `paper-sunken`, muted |
+| Warning | `status-waiting` tint (15%), in `ink` |
+| Error | `status-failed` tint (10%), in `status-failed` |
+| `unknown`: a native line the harness does not translate | No fill, dashed border, naming its native type |
+
+### DiffBlock
+
+`plan/spec-changes`. A file's diff in a `Surface` with no padding. A sunken header row holds the path in mono and a muted `Tag` (`+14 −2`). The lines follow in mono 12/18, without git's headers.
+
+- An added line is on `status-passed` at 14%.
+- A removed line is struck through, muted, on `status-failed` at 12%.
+- A hunk header is muted.
+
+A transcript's opened edit call shows its diff in it too, whole, on `paper-sunken` under the call's label, which ends in `+N −M` (`status-passed`, `status-failed`). A `⋯` hunk row parts two replacements of one call.
+
+## Chats and planning
+
+### ChatRow and ChatList
+
+`chats/`. The list has a heading with New chat (`ai`, primary, `sm`; on Home a `Menu` asking **Which project?** among those the person may write), then a `Segmented` All / Your turn with mono counts, the rows with the newest message first, and a `Kbd` footer (`j` `k` move, `c` new chat).
+
+A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan` or `AI edit`), with the project's `Tag` beside it on Home.
+
+| State | Tone |
+| --- | --- |
+| Answering | `running`, pulsing |
+| Your turn | `waiting` |
+| Ready to commit | `passed` |
+| Draft | `queued` |
+
+Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is in [chats](../spec/ui-chats.md).
+
+### Composer
+
+`plan/composer`. The session page's docked composer. Planning and AI edit are one page in two variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). From the top:
+
+1. A top rule.
+2. The guide `Callout`: `neutral` while the planner asks, `success` once its plan is complete, `error` for a failed commit.
+3. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line.
+4. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the key hint in `Kbd`s, Send (`send`), then Commit plan (`done`).
+
+There is one primary: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`). An action that is off for a reason says why in its tooltip.
+
+AI edit's commit is **Open PR** (`pr`), off until the last `fact-check` passed, and its panel shows the `.fact/` changes with no Tasks.
+
+Once a session ended, a draft keeps the composer, with Discard draft before Send; Send resumes it with the message. Otherwise a `Callout` takes the composer's place, with what comes next:
+
+- after a commit, Continue and New task;
+- after a discard, Plan;
+- in AI edit, the open PR's link with Continue, or AI edit.
+
+### Turn work
+
+`plan/turn-work`. A chat's turn folds all it did in one [Disclosure](components.md#disclosure) line above the reply, its failed calls counted in semibold `status-failed`.
+
+### BackgroundList
+
+`plan/background-list`. The work a chat's turn started in the background, in a card with a row per task: an 8 px `StatusDot`, pulsing while it runs; a muted `Tag` (`agent`, `command` or `monitor`); its title; its status word once ended, and its time in mono 12.
+
+A row opens in place on `paper-sunken`. A failed one is on the `status-failed` tint (10%).
+
+### ProposalCard
+
+`plan/proposal-cards`, `plan/edit-card`. A proposed task in the plan's Tasks: a `compact` card, indented 1.5rem per level under its parent.
+
+- Its top row is a small `StatusChip` (new `passed`, edited `waiting`, created `passed` with its link), the title (an edit's old title struck through) and the planned/ready `Segmented`.
+- Its labels, priority and dependencies are muted `Tag`s.
+- Details opens its body and criteria, with Edit, Ask the planner about this, and Remove (secondary, small).
+
+## Settings and Admin
+
+### SetupChecklist
+
+`repository-setup/setup-checklist`. One repository's setup checks, advice only, in a card. A row per check holds a small `StatusChip` (Passed `passed`, Advice `waiting`, Unknown `queued`; never failed), its title, its message and the GitHub page to change it on.
+
+The only action a row carries is fact's own **Sync labels** (secondary, small), on the labels row. Settings shows one section per repository; the onboarding view shows it under the current stage.
+
+### RepositoryConfirmations
+
+`settings/repository-confirmations`. Settings' **Repositories to confirm**, above Repository setup and only while one waits: a `Section` with one row per repository, its name in mono, whom it waits for, and **Confirm** (secondary, small, `confirm`).
+
+For a viewer who is not an admin of that repository on GitHub, Confirm is disabled, with the API's reason both under the name and in its tooltip.
+
+### PoolCard
+
+`runners/pool-card`, `runners/runners-section`. Settings' **Runners** is a `Section` with the pencil to `.fact/project.yaml`, then one card per pool. Admin's **Pools** shows the factory's own pools in the same cards, under a `Section` with a one-line description; **Open Pools** (secondary, icon `pools`) leads there.
+
+A card holds:
+
+- its name, a mono subsection;
+- its status line in small `StatusChip`s: runners connected `passed`, or No runner connected `failed`; slots free; a pause `waiting`, with who set it;
+- **Pause** (`held`, opening an inline reason) or **Resume** (`start`), secondary and small; **Connect a runner** (primary, small, `add`);
+- a `DataTable` of its runners, or the `factory` sketch's empty state with Connect a runner when there is none at all.
+
+The table has a row per runner: its machine id over its token's name, Runs as (Docker or Local), slots, the runs it holds as links, last seen, version, its state chip, and **Remove** (destructive, `delete`). A token still waiting has its own row, with **Cancel** (secondary, `close`).
+
+### ConnectRunner
+
+`runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and in onboarding's Connect step (without). It has four numbered steps, each a mono number in a bordered square and a subsection title:
+
+1. Where: `RadioCards`.
+2. Requirements: `ContentTabs` for Windows, macOS and Linux; Docker alone for a machine that already runs a runner.
+3. The command, in a sunken `CopyBox`; the join line alone for such a machine.
+4. The secrets, in a sunken `CopyBox`, with the file they go in on that system.
+
+Below, a spinner line turns into a `success` `Callout` once the runner connects. What each step asks is in [connecting a runner](../spec/connecting-a-runner.md).
+
+### AdminKillSwitch
+
+`admin/admin-kill-switch`. Laid out as Pools, in two `Section`s, each with a one-line description.
+
+- **Kill switch** shows the halt's state in a `Callout`: `neutral` with `start` ("Running."), or `error` with `held` (who halted it, since when, why). **Halt** (destructive, small, `held`) or **Release** (primary, small, `start`) sits at the heading's right.
+- **Stop all open runs** has the destructive button (`stop`), its answer a `success` `Callout` naming how many runs were asked.
+
+Each button opens its reason form under the heading, as Stop run's: a required reason with its limit, the action and a secondary Cancel. There is no `ConfirmDialog`, as nothing is deleted.
+
+## Improve
+
+`improve/`. What the views show is in [benchmarks](../spec/benchmarks.md) and [experiments](../spec/experiments.md).
+
+### ImproveNav
+
+The tab's `SideNav`: Benchmarks, Experiments and Scorers with their counts. On a task's or an experiment's page, its view's item holds it as the current sub-item.
+
+Each view is one `DataTable` with its own empty state: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, `clock` for a task with no point, `coffee` for an experiment not analysed.
+
+### Change
+
+A change since the point before, or of a variant against the default: mono, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For a score, higher is better, so the colours swap. Under five runs an arm it reads `too few`, muted.
+
+### Sparkline
+
+A row's cost line: 96 × 24 px, one `sage-ink` 1.5 px stroke, no axis, its values in its `aria-label`.
+
+### PointsChart
+
+A benchmark task's cost and machine time over its points: a `sage-ink` median line with dots, and the spread from the lowest to the highest run as a `sage/40` band, as Insights' spread charts draw theirs.
+
+A dashed `muted-foreground` mark, its label above, shows where the config, fact, harness version or served model changed. Each point has the `ChartTooltip`.
+
+### ChoiceButton
+
+A secondary `Button` opening a `Menu` of choices: Compare's experiments, Score past runs' ranges, Ship's variants.
+
+### Recommendation
+
+A report's `StatusChip` (Continue `running`, Ship `passed`, Stop `failed`) with its confidence.
+
+### AdminOnly
+
+New experiment, New scorer, Ship and Stop need an admin. For anyone else they are disabled, with a tooltip saying so.

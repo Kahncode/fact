@@ -1,5 +1,5 @@
 """
-Scrub what fact posts to GitHub (`docs/spec/19-cloud.md`, Secrets are scrubbed on write: Posts to GitHub).
+Scrub what fact posts to GitHub (`docs/spec/secrets.md`, Secrets are scrubbed on write: Posts to GitHub).
 
 `github_client` scrubs every string in the JSON body of a write (POST, PATCH, PUT) before the request is built, with
 `fact.core.secrets` (betterleaks and the exact values the process holds, plus the client's own token), all of a body's

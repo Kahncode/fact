@@ -1,5 +1,5 @@
 """
-A project run's control activities on run-scoped credentials (`docs/spec/19-cloud.md`, Control and runners).
+A project run's control activities on run-scoped credentials (`docs/spec/project-isolation.md`, Control and runners).
 
 The run token the worker gets for one run reaches that run's routes and GitHub tokens for its project's repositories,
 and nothing of another run or project.

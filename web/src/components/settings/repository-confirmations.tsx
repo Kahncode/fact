@@ -9,7 +9,7 @@ import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 
-// The repositories a project's config names that no admin of them has confirmed yet (docs/spec/19-cloud.md, A
+// The repositories a project's config names that no admin of them has confirmed yet (docs/spec/project-isolation.md, A
 // repository is confirmed once): no run gets a token for one until a project admin who is admin on it on GitHub
 // confirms it here. Confirm is on only for such a person, as GitHub says now; anyone else sees why it is off.
 

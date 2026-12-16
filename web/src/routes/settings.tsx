@@ -34,7 +34,7 @@ function FactoryNote() {
 }
 
 /**
- * A project's Settings tab (docs/spec/11-ui-and-notifications.md, Project settings): its config is code in its
+ * A project's Settings tab (docs/spec/ui-settings.md, Project settings): its config is code in its
  * home's `.fact/`, shown read-only. The header edits `.fact/project.yaml` on GitHub or opens AI edit (an admin's);
  * each section's pencil shows its file on GitHub at the section's lines. Sections: General, Repositories, Repositories
  * to confirm (only while one waits), Repository setup (one per repository, advice only), Workflows, Runners (its

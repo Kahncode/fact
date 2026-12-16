@@ -21,9 +21,9 @@ class PoolToken(Base):
     """
     A runner pool's token (`fact.api.auth.pool_tokens`): the long-lived key its runners join with, stored hashed.
 
-    Each is one runner (`docs/spec/19-cloud.md`, Connecting a runner): its first heartbeat binds it to that machine
-    (`machine_id`), and from then on a call with it from another machine is refused. A revoked one stays, refused.
-    `name` is a label for people.
+    Each is one runner (`docs/spec/connecting-a-runner.md`, Connecting a runner): its first heartbeat binds it to that
+    machine (`machine_id`), and from then on a call with it from another machine is refused. A revoked one stays,
+    refused. `name` is a label for people.
     """
 
     __tablename__ = "pool_tokens"

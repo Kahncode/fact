@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { hasDraft, planLabel } from "@/lib/planning-draft";
 import { taskStatus } from "@/lib/task-status";
 
-// A filed task's inbox item (`task_filed`, docs/spec/11-ui-and-notifications.md, Notifications) has two actions while
+// A filed task's inbox item (`task_filed`, docs/spec/notifications.md, Notifications) has two actions while
 // its task is an idea or a planned task: Plan, which starts planning it and opens its planning view (Resume planning
 // while it holds a draft, as on its page), and Drop. A filed task is mostly an idea nobody asked for: the person turns
 // it into work or clears it there without opening the task. Either resolves the item (a run of the task, or its

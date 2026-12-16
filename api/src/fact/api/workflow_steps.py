@@ -2,7 +2,7 @@
 What a project's workflow code declares for its `ChangeSet` steps, read from the source for the Settings page.
 
 How a change set merges is arguments of the workflow's `ChangeSet` step (`merge_method`, `auto_merge`;
-`docs/spec/06-workflow-authoring.md`); how its workflow decides to ask for a review (`classify`) is the project's own
+`docs/spec/workflow-sdk.md`); how its workflow decides to ask for a review (`classify`) is the project's own
 code, not shown. The API never imports a project's
 code, so this reads each `.fact/workflows/*.py` file's syntax tree: a class decorated `@workflow("<name>")` and each of
 its class attributes assigned a `ChangeSet(...)` call, those it inherits from a class of these files included. An argument left out is the step's default; one whose value is

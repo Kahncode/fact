@@ -1,5 +1,5 @@
 """
-Discard a planning draft (`08-planning.md`, Drafts): `POST /projects/{project}/tasks/{key}/draft/discard`.
+Discard a planning draft (`planning-sessions.md`, Drafts): `POST /projects/{project}/tasks/{key}/draft/discard`.
 
 A draft is what an uncommitted planning session keeps between runs: the proposal, the conversation, the work branch
 and the agent's saved session (`fact.api.planning_sessions.latest_draft`). Discard deletes it: it cancels the planning

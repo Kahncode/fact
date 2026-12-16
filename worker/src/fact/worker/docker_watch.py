@@ -1,5 +1,5 @@
 """
-A runner on a `docker` pool without Docker stays up and holds (`docs/spec/09-runners-and-harnesses.md`, Refused versions).
+A runner on a `docker` pool without Docker stays up and holds (`docs/spec/sandboxes.md`, Refused versions).
 
 At start and each config round (`VersionOps.before_round`) the runner runs `docker info` when it serves a `docker`
 pool. While it fails, the runner holds those pools: it advertises 0 free slots with the reason in its heartbeat

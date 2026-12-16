@@ -1,0 +1,89 @@
+# Connect a runner
+
+How to connect a machine to the hosted factory: your PC, or a server. A runner runs its projects' workflows and every command, check and agent session of their runs. While none of a project's runners is connected, its tasks wait. How it works is in [Runners](../as-built/runners.md).
+
+A runner opens outbound connections only: the API over HTTPS, and Temporal over TLS. One runner serves any number of pools, the factory's included.
+
+## Once for the factory
+
+1. Open Temporal's public frontend. Set `TEMPORAL_PUBLIC = True` in `.railway/railway.py` and [apply it](deploy-railway.md#changing-the-project): `temporal` gets a TCP proxy to port `7233`. Commit the change, so the next plan stays up to date.
+2. Point the `temporal` CNAME at the proxy's host ([DNS](deploy-accounts.md#dns)), and note its port: the service's **Settings > Networking** shows it.
+3. Give the address to the runners. In `fact.production.yaml`, set `temporal.public`:
+
+   | Field | Value |
+   | --- | --- |
+   | `address` | `temporal.sofact.dev:<the TCP proxy's port>` |
+   | `server_name` | `temporal.sofact.dev` |
+   | `ca_cert` | The whole PEM of fact's CA certificate, `ca.pem` |
+
+4. Deploy. `GET /api/v1/version` then answers them as `temporal`, and every installed runner connects with them.
+
+The frontend serves TLS and refuses a call without a valid JWT; [`deploy/temporal/README.md`](../../deploy/temporal/README.md) says how to check it.
+
+All three values are public. `ca.key` never goes there, nor on any server.
+
+Change them there when the proxy's port or the CA changes.
+
+## On each machine
+
+1. Install uv and git, and Docker for `docker` pools; a `local` pool needs git LFS instead. On a Linux server, let the runner's user run Docker: `sudo usermod -aG docker <user>`, then sign in again. Run the rest as that user, never as root.
+2. Install fact at the SHA the API runs, `factory_sha` in `https://api.sofact.dev/api/v1/version`:
+
+   ```
+   uv tool install "fact-cli @ git+https://github.com/Kahncode/fact@<SHA>#subdirectory=cli"
+   ```
+
+3. Join each pool with its token, from [The first pool tokens](deploy.md#the-first-pool-tokens) or the command the UI's **Connect a runner** shows:
+
+   ```
+   fact runner join --api https://api.sofact.dev --pool _factory/docker --token <its token>
+   fact runner join --api https://api.sofact.dev --pool fact/docker --token <its token>
+   ```
+
+4. Add the secrets its projects' harnesses reference to `.env` in the runner home, each under the name its `secret("NAME")` gives. Claude Code's is `CLAUDE_CODE_OAUTH_TOKEN`, made with `claude setup-token`.
+5. Check it with `fact runner status`: the service, each pool (connected or not), and the secrets each still lacks.
+
+`join` checks the token and that the machine reaches Temporal, writes the runner home, then installs and starts the runner's user service. The service starts again at each sign-in and whenever it exits; its output is in `<runner home>/run/runner-service.log`.
+
+| System | Runner home |
+| --- | --- |
+| Linux | `~/.local/share/fact` |
+| macOS | `~/Library/Application Support/fact` |
+| Windows | `%LOCALAPPDATA%\fact` |
+
+A running runner serves a pool joined later within a minute, without a restart. Joining `_factory` is the exception: run `fact runner stop` and `fact runner start` after it.
+
+Options of `join`: `--type local` runs the pool on the machine itself instead of in containers, `--slots <n>` sets how many runs go at once (default 1), and `--env-file <path>` gives a file of secrets to that pool alone. A pool's own secrets win over `.env`. `--no-service` runs it in the foreground instead.
+
+To try it, press **Run now** on a task of the project: its run page shows the steps the runner runs.
+
+## Afterwards
+
+**Never upgrade a runner by hand.** Within a minute of the API running a new version, the runner starts it next to the one it runs, and stops the old one once its runs have drained.
+
+**A missing secret refuses the version.** A version whose harnesses reference a secret the runner lacks is refused on it, with a `machine` refusal in the Inbox naming the secret. Add it, and the next round loads the version.
+
+**Pool tokens are its only credentials.** It refuses to start while its `.env` or environment holds `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_PRIVATE_KEY` or `FACT_GITHUB_APP_PRIVATE_KEY_PATH`.
+
+**A revoked token stops its pool.** The API refuses each of the runner's calls for it (401). Make another and join again.
+
+**To leave**, use `fact runner leave <project>/<pool>` for one pool, or `fact runner uninstall` for the whole runner, then `uv tool uninstall fact-cli`. Both refuse while a pool has runs going on, unless `--force`, which fails them.
+
+**Error reports.** The runner reports fact's own bugs to the factory's Sentry, never anything of a project's code, commands or agents. Turn it off with `sentry.report_errors: false` in the runner home's `fact.yaml` (or `FACT_SENTRY__REPORT_ERRORS=false` in its `.env`); `fact runner status` says whether it is on.
+
+## From a clone of fact
+
+`uv run fact runner` in a clone (the VS Code launch configuration **fact runner (cloud)**) also works, each version from a pin of the clone. It takes nothing of Temporal from the API, so its `.env` names everything:
+
+| Variable | Value |
+| --- | --- |
+| `FACT_API__URL` | `https://api.sofact.dev` |
+| `FACT_TEMPORAL__ADDRESS` | `temporal.sofact.dev:<port>` |
+| `FACT_TEMPORAL__TLS`, `FACT_TEMPORAL__JWT` | `true` |
+| `FACT_TEMPORAL__CA_CERT` | The path of `ca.pem` |
+| `FACT_TEMPORAL__SERVER_NAME` | `temporal.sofact.dev` |
+| `FACT_RUNNER__POOLS` | `[{"pool": "_factory/docker", "token_env": "FACT_POOL_TOKEN_1"}]` |
+| `FACT_POOL_TOKEN_<n>` | Each pool's token |
+| `FACT_DATA_DIR` | A data folder of its own |
+
+Add the harnesses' secrets there too.

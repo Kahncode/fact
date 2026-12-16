@@ -1,0 +1,127 @@
+# Development
+
+How to set up fact for development, its repository layout, its stack and its version number. The rules every change follows are in [`AGENTS.md`](../../AGENTS.md), every command is in [Commands](commands.md), and running fact on its own tasks is in [Dogfooding](dogfooding.md).
+
+## Prerequisites
+
+| Tool | For |
+| --- | --- |
+| Python 3.15 and uv | Everything |
+| git LFS | The assets are in LFS: `fact use` and the control worker's clone need it; an installed runner does not |
+| Node.js 22 or later and pnpm | `fact dev` always runs the UI and `fact use` builds it |
+| The Temporal CLI (`temporal`) on PATH | `fact dev` |
+| Docker Desktop (Linux containers), running | `fact dev`'s runner runs the factory's pool `_factory/docker` in containers |
+
+`corepack enable` installs the pnpm version `web/package.json` pins. Node.js 25 and later no longer bundle corepack: run `npm install -g corepack` first.
+
+Without Docker the runner holds its `docker` pools (no free slot, one `machine` refusal in the Inbox) until Docker answers.
+
+## Set up
+
+```
+uv run python scripts/setup.py
+```
+
+It runs `uv sync`, installs the git hooks and the web UI's dependencies, and puts the pinned betterleaks and Temporal CLI the tests use in `.tools/`. Each step is also a command of its own ([Commands](commands.md#install)).
+
+Copy `.env.example` to `.env` for local secrets. `.env` is git-ignored: secrets live only there.
+
+Set `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`. It is the secret `claude_code()` references, which the runner gives to the agent sessions alone. A runner missing a secret a project's harness references refuses that version, with a `machine` refusal.
+
+`fact dev` runs the factory's own pool by itself. To run fact's own project too, give its runner fact's `docker` pool (declared under `pools` in `.fact/project.yaml`, key `fact/docker`), which a runner serves only with a pool token:
+
+1. Make a token of `fact/docker` in fact's Settings, Runners.
+2. Put it in `.env` as `FACT_POOL_TOKEN_1`.
+3. Add the pool to `runner.pools` in `fact.yaml`: `{pool: fact/docker, type: docker, token_env: FACT_POOL_TOKEN_1}`.
+
+## GitHub App for development
+
+fact reaches GitHub through a GitHub App, a local factory too. Create one under **Settings > Developer settings > GitHub Apps**; what fact needs and why is in [GitHub](../spec/github.md).
+
+| Setting | Value |
+| --- | --- |
+| Homepage URL | `https://github.com/Kahncode/fact` |
+| Callback URL | `http://localhost:8000/github/callback`, a placeholder GitHub requires and fact does not use |
+| OAuth during installation, device flow | Off |
+| Webhook | Off: a local factory polls the same events. To receive deliveries, forward them through a smee.io channel |
+| Contents, Pull requests, Issues | Read and write |
+| Workflows | Read and write: agents may change any file, `.github/workflows/` included |
+| Checks, Commit statuses | Read-only |
+| Actions | Read-only; read and write when a project uses a `github` pool ([GitHub runner setup](github-runner-setup.md)) |
+| Metadata | Read-only (mandatory) |
+| Every other permission, `Administration` included | No access |
+| Installable by | Only this account |
+
+Subscribe it to: Issues, Issue comment, Label, Sub issues, Issue dependencies, Pull request, Pull request review, Pull request review comment, Pull request review thread, Check run, Check suite, Status, Workflow run, Push. They are delivered once the webhook is on.
+
+Then generate a private key, keep it outside any repository, and install the App on selected repositories only.
+
+Set `FACT_GITHUB_APP_ID` (the App ID or the Client ID; GitHub accepts either) and `FACT_GITHUB_APP_PRIVATE_KEY_PATH` in `.env`. A relative path resolves from the folder holding `fact.yaml`.
+
+Check the result in a project's Settings tab, **Repository setup**. The hosted App needs more: [Deploy accounts](deploy-accounts.md#the-github-app).
+
+## Versions
+
+fact has one semver version, in the root `pyproject.toml`. Every workspace package takes it, and the code reads it as `fact.core.version.VERSION`. There are no git tags.
+
+Before 1.0 a breaking change moves the minor and a compatible one moves the patch.
+
+Move the version with any change that affects projects. `sdk/api-snapshot.json` holds the public `fact.sdk` names and signatures and the JSON schemas of `.fact/project.yaml` and `.fact/schedules/<name>.yaml`. `sdk/tests/test_api_snapshot.py` fails when it changes and the version does not.
+
+A removed, changed or newly required name is breaking, and the test fails when only the patch moved. A keyword-only parameter with a default added to a function or class member is compatible.
+
+The test also compares with the snapshot on `origin/main` (skipped without it), so a hand-edited snapshot does not pass.
+
+Each `.fact/project.yaml` declares the range of fact it works with (`fact: "~0.1"`, npm syntax, required). A project whose range excludes this version is refused, and the others go on: see [Workflow versions](../as-built/workflow-versions.md).
+
+## Repository layout
+
+Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`.
+
+| Path | What |
+| --- | --- |
+| `AGENTS.md`, `CLAUDE.md` | Instructions for agents; `CLAUDE.md` only imports `AGENTS.md` |
+| `fact.yaml` | The factory settings of `fact dev`. Its `projects` list is deprecated: imported once into the registry, in dev only |
+| `fact.production.yaml` | The hosted factory's overlay (`FACT_ENV=production`) |
+| `pyproject.toml` | The uv workspace, fact's version, and the ruff, import-linter and pytest settings |
+| `core/` | `fact.core`: settings, logging, database models, migrations, artifact store, shared types |
+| `api/` | `fact.api`: the FastAPI app |
+| `worker/` | `fact.worker`: the Temporal workers and activities |
+| `sdk/` | `fact.sdk`: the step library and workflow base class project workflows import |
+| `harness/` | `fact.harness`: the `fact-harness <name>` command run in the sandbox (`claude-code`, `codex`, `pi`) |
+| `cli/` | `fact.cli`: the `fact` command |
+| `web/` | The React UI; `web/design/` holds the design tokens and their rendered page |
+| `site/` | The public website `sofact.dev` |
+| `brand/pencil/` | Sources of the generated pencil images, in LFS and never shipped; `scripts/pencil_masks.py` makes the masks the UI and the site show |
+| `scripts/` | Development, CI and deploy scripts, all Python, with their tests in `scripts/tests/` |
+| `testing/` | Test helpers every package's tests import by name: the one way to start a Temporal environment, the pinned Temporal CLI, CI's test shards and their durations |
+| `docker/` | The images: `api`, `control-worker`, `temporal`, `temporal-ui`, `cloudflared` and `demo` |
+| `deploy/temporal/` | The `temporal` image's config, entrypoint and server with fact's authorizer |
+| `.railway/railway.py` | The hosted factory as Infrastructure as Code |
+| `.github/workflows/` | CI (which deploys version bumps), the `Deploy` and `Railway plan` workflows, and the daily tare dashboard |
+| `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
+| `factory/.fact/` | The factory project's (`_factory`) config and workflows, loaded from the factory's pin |
+| `docs/` | The docs, indexed in [`docs/README.md`](../README.md) |
+| `.claude/` | Claude Code's settings and fact's own skills |
+
+The tare dashboard is published on GitHub Pages through the composite action of [tare's own repository](https://github.com/Kahncode/tare); its data is on the orphan branch `tare-data`.
+
+fact's own skills are in `.claude/skills/`. Every other skill comes from the `kahnclaude` plugin, enabled in `.claude/settings.json`: a copy in the repository drifts from the plugin's.
+
+## Tech stack
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| Language | Python 3.15, uv workspace | One lockfile, namespace packages `fact.*` |
+| Orchestration | Temporal | Durable workflows. Why: [Temporal as the engine](../adr/2026-11-24-temporal-as-the-engine.md) |
+| API | FastAPI, Pydantic v2 | Plain routers, typed models |
+| Database | SQLAlchemy 2 async ORM; SQLite locally, Postgres hosted | A plain ORM, no extra abstraction layers |
+| CLI | Typer | The `fact` command |
+| Settings | pydantic-settings and `fact.yaml` | Layered config, overridden by `FACT_*` variables |
+| Web UI | Vite, React, TypeScript, TanStack Router and Query, Tailwind CSS, pnpm | A typed client generated from the API's OpenAPI snapshot |
+| Site | Astro (static), Tailwind CSS, pnpm | |
+| Lint and format | ruff check (`select = ALL`), ruff format (120 columns) | Enforced by pre-commit |
+| Package boundaries | import-linter | Checked by pre-commit and CI |
+| Tests | pytest with pytest-asyncio (auto mode), pytest-timeout (60 s), pytest-randomly and pytest-xdist | A deadlocked test fails with its stack; the order is shuffled on each run |
+
+The API started from [Kahncode/py-fastapi-template](https://github.com/Kahncode/py-fastapi-template).

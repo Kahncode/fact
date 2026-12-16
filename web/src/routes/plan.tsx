@@ -24,7 +24,7 @@ import { SessionVariantContext } from "@/lib/session-variant";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
-// The planning chat (docs/spec/11-ui-and-notifications.md, Planning view), the session page's planning variant
+// The planning chat (docs/spec/ui-chats.md, Planning view), the session page's planning variant
 // (`SessionView`, shared with AI edit's), opened beside the Chats list: its panel is the plan, Spec and Tasks, and its
 // commit Commit plan, through its dialog. `/projects/<project>/chats/<key>` is a task's latest planning run (a session
 // task's page opens on it); once that run ended, a draft keeps its composer, Send resuming it (`PlanEnded`).

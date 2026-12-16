@@ -4,7 +4,7 @@ import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
 
-// The one dialog (docs/web/design/DESIGN.md, Components: Dialog): modal, on the modal layer (z 50) over a backdrop,
+// The one dialog (docs/design/components.md, Components: Dialog): modal, on the modal layer (z 50) over a backdrop,
 // the popover surface with `shadow-modal` and the dialog padding (`p-6`). Its title is a section heading with the close
 // button at its right; Escape, the close button or a click beside it closes it. It focuses `initialFocus` (else the
 // close button) on opening and gives the focus back to what had it on closing.

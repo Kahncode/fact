@@ -1,5 +1,5 @@
 """
-Temporal JWTs for runners (`docs/spec/19-cloud.md`, How a runner connects): signed here, verified by Temporal.
+Temporal JWTs for runners (`connecting-a-runner.md`, How a runner connects): signed here, verified by Temporal.
 
 The API signs each JWT with `temporal_jwt_key` (RS256) and publishes its public half as a JWKS
 (`GET /api/v1/temporal/jwks`), which Temporal's JWT claim mapper reads from `TEMPORAL_JWKS_URL`. A JWT carries

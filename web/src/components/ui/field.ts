@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority";
 import { createContext } from "react";
 
-// The one field recipe (docs/web/design/DESIGN.md, Components: Input, Textarea): filled with `field` (the sunken
+// The one field recipe (docs/design/components.md, Components: Input, Textarea): filled with `field` (the sunken
 // paper) so it reads as an inset well on the page, a card, a dialog or a side panel; hover darkens the border, focus
 // lifts the fill to the card with the ring. `Input`, `Textarea` and `Select` share it.
 

@@ -12,7 +12,7 @@ import { drillTo, type DrillScope } from "@/lib/drill";
 import { BUCKETS, MERGE_BUCKETS, axisTop, dayTotal, type Day } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 
-// Per-day charts (docs/spec/11-ui-and-notifications.md, Insights): runs per day by how they ended, and change sets
+// Per-day charts (docs/spec/ui-insights.md, Insights): runs per day by how they ended, and change sets
 // merged per day by whether a person acted first. Stacked bars, one per UTC day (`day-bars.tsx`),
 // following the dataviz rules: the buckets' colors differ in lightness (`--chart-*`), a legend naming every bucket with
 // its total, and a tooltip with each day's numbers. With a scope, each segment opens that day's runs of its bucket and each

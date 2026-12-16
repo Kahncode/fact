@@ -21,7 +21,7 @@ type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 type Stage = Schemas["ManifestStage"];
 
-// The run graph (docs/spec/11-ui-and-notifications.md, Run graph) on a pan and zoom canvas, like a map: drag to pan,
+// The run graph (docs/spec/ui-runs.md, Run graph) on a pan and zoom canvas, like a map: drag to pan,
 // wheel to zoom, no scrollbars. It opens at zoom 1 centered on the run's cursor (the stage running or waiting, else the
 // one that ran last) and, while following (the follow button pressed), pans (never zooms) to keep the cursor centered
 // as the run moves. Panning or zooming by hand stops following, and while the pointer is over the canvas the view stays

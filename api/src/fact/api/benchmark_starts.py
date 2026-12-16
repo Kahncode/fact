@@ -1,5 +1,5 @@
 """
-Benchmark runs' starts (`docs/spec/21-experiments-and-benchmarks.md`, Benchmarks; Background runs and slots).
+Benchmark runs' starts (`docs/spec/benchmarks.md`, Benchmarks; Background runs and slots).
 
 A benchmark run is a dry run of a benchmark task through `start_task` (trigger `benchmark`), from the task's base
 SHAs, fresh: no branch it shares, no handoff note, no instructions, no conversation, and the variant its point forces

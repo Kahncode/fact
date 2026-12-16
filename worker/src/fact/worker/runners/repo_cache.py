@@ -2,13 +2,13 @@
 The runner's repository cache: a light workspace's repositories are clones of it, after a fetch, never fresh clones.
 
 A light workspace (`WorkspaceSpec.light`: planning, onboarding) is prepared while a person waits, so its cost is a
-fetch and a local clone (`docs/spec/16-decisions.md`, Interactive sessions resume fast). The cache holds one bare
+fetch and a local clone (`docs/spec/planning-sessions.md`, Interactive sessions resume fast). The cache holds one bare
 repository per GitHub repository, `<owner>.<repo>.git` (on the local runner under `<data_dir>/repos/cache/`; on
 `docker` in a volume, one per pool and set of repositories, so a run sees only the repositories it may read).
 
 The cache is shared by every light run, so only fact writes it, in a step of its own with no agent session
 (`refresh`: on the host for `local`, in a short-lived container of its own for `docker`, `docker_cache`); a run's
-sandbox mounts it read-only (`docs/spec/09-runners-and-harnesses.md`, The repository cache is read-only to
+sandbox mounts it read-only (`docs/spec/sandboxes.md`, The repository cache is read-only to
 sandboxes). Each refresh trusts nothing it finds there: it deletes the cache's `config` and alternates and empties
 its `hooks/` (`CacheHost.reset`), makes the repository again (`git init --bare`, which writes a fresh config, or
 makes it the first time), sets `origin`'s URL and refspec from the registered repository (blobless as before when the

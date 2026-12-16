@@ -9,7 +9,7 @@ import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 // A held task's card offers Chat beside Done: a person who would rather discuss the task than do what it asks starts a
-// session on it and lands in its chat (docs/spec/11-ui-and-notifications.md, Needs you card).
+// session on it and lands in its chat (docs/spec/ui-inbox.md, Needs you card).
 
 const KEY = "gh:Kahncode/fact#512";
 

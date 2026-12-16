@@ -1,7 +1,8 @@
 """
 Check a Temporal frontend's TLS and JWT authorizer the way a runner meets it.
 
-The design is `docs/spec/19-cloud.md` (How a runner connects, Temporal on Railway); the server is `deploy/temporal/`.
+The design is `docs/spec/connecting-a-runner.md` (How a runner connects, Temporal on Railway); the server is
+`deploy/temporal/`.
 
 The script signs its own test JWTs with a local RSA key, so it needs nothing from fact's API:
 

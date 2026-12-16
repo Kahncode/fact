@@ -1,9 +1,9 @@
 """
-The pools a runner serves, each with its own slots (`docs/spec/19-cloud.md`, Pools and runners).
+The pools a runner serves, each with its own slots (`docs/spec/runner-pools.md`, Pools and runners).
 
 A pool is keyed `<project>/<pool>` (`fact.core.pools`). The runner serves exactly the pools its settings name
 (`runner.pools`, each with its pool token and slots: `fact runner --pool ... --token ...`, `FACT_RUNNER__POOLS`) and
-those the worker's `--pool` names, and reads nothing of a pool from the factory (`docs/spec/19-cloud.md`, A runner
+those the worker's `--pool` names, and reads nothing of a pool from the factory (`docs/spec/runner-pools.md`, A runner
 decides how it runs a pool): each runs as its entry says (`type`, `docker` or `local`, and for `docker` its sandbox
 limits; a bare `--pool` without an entry as a default entry, `docker`), with at most the entry's `slots`, else
 `--slots`, else 1. A runner with no pool to serve says so and exits. The pools never share slots: each has its own,

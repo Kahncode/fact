@@ -6,7 +6,7 @@ import { notification } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Onboarding's two gates in the Inbox (docs/spec/12-integrations.md, Onboarding a project), told apart by their
+// Onboarding's two gates in the Inbox (docs/spec/onboarding.md, Onboarding a project), told apart by their
 // `card`: review is Open PR, Request changes (a note needed) and Stop; connect is Connect a runner and Connect later.
 
 const REVIEW = notification({

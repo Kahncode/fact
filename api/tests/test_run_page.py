@@ -82,7 +82,7 @@ async def test_an_internal_task_has_no_tracker_link(client: AsyncClient) -> None
 async def test_only_a_factory_admin_gets_the_temporal_link(
     app: FastAPI, settings: Settings, client: AsyncClient, viewer: str
 ) -> None:
-    """Temporal's UI is behind Cloudflare Access, which only factory admins pass (`11-ui-and-notifications.md`)."""
+    """Temporal's UI is behind Cloudflare Access, which only factory admins pass (`docs/spec/ui.md`)."""
     _with_temporal_ui(app, settings)
     run = await _make_run(client)
     async with app.state.sessions() as session, session.begin():  # public, so a signed-out visitor reads it

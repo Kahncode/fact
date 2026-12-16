@@ -1,0 +1,158 @@
+# Gates and notifications
+
+How a run stops to ask a person, how the API reaches a running workflow, and how the inbox's notifications are sent and resolved. How an agent's question is asked on the task, and how an instruction reaches a session, is in [Agent sessions](agent-sessions.md). How notifications show in the UI is in [Web pages](web-pages.md).
+
+## Handlers
+
+`fact.core.gates` holds the names and models of every handler of a running workflow, so the API calls them by name and never imports `fact.sdk`. Why: [The activity contract is by name](../adr/2026-11-25-activity-contract-by-name.md).
+
+| Handler | Temporal primitive | What it does |
+| --- | --- | --- |
+| `answer_gate` | update | answers an open gate (`GateAnswer`) |
+| `send_message` | update | a person's action in an [interactive session](interactive-sessions.md) |
+| `status` | query | the workflow's own view (`WorkflowStatus`) |
+| `instruct` | signal | an instruction with its author and time |
+| `steer` | signal | the instruction's text alone, sent to a run whose fact version is before `INSTRUCT_SINCE` (0.17.1) |
+| `slot_granted` | signal | the scheduler gave the run the slot it asked for |
+| `github_event` | signal | a webhook delivery about a PR or issue: a wait on it polls at once |
+
+The `status` query returns the latest stage and attempt, the open gate, why the run waits without a gate (`waiting`), the outcome of every step that ended, and every instruction with whether it is queued or delivered, how and to which step. With several open gates it shows the latest.
+
+## Gates
+
+A workflow opens a gate with `self.gate(stage, details)` and gets the person's `GateAnswer` back: `approve` or `reject`, a note of at most 4,000 characters, and optional `data`. A gate's step has executor `gate` in the stage it names, and its id is `<stage>-<attempt>`, so it is unique in the run however many gates share a stage.
+
+A gate waits on workflow state alone, with no timer and no activity. It costs nothing while open and survives worker restarts. A deadline belongs to whoever opens the gate.
+
+A gate is a long wait: the run gives back its slot and its workspace first ([Run lifecycle](run-lifecycle.md)).
+
+`self.open_gate(stage, details)` opens a gate beside the run's other stages and returns a `PendingGate`. The run stays `running`, and the answer is recorded as soon as it comes. `await pending.wait()` returns the answer, and takes the long wait if it has not come yet.
+
+The validator of `answer_gate` refuses a gate that is unknown or already closed, naming the open gates or the answer given. A refusal never enters the workflow's history, so a wrong or late answer comes back to its caller as an error instead of doing nothing silently.
+
+In a dry run no gate opens: needing a person ends the run `needs_human`.
+
+### Recording a gate
+
+`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A gate opened beside other stages leaves the run's status alone. Both activities are idempotent, and the second creates the step if the first was not recorded.
+
+Recording is best effort: a failure logs a warning and the gate still holds the run. The answer lives in workflow state, so an API outage costs the UI a step row and neither holds nor fails the run.
+
+A gate step's whole wall time counts as human wait (`wait_seconds`), so its machine time is zero. Opened and answered times are workflow time, which replay reproduces, so a slow or retried recording does not change the recorded wait.
+
+Opening a gate reports `gate_opened` to the task's source, and answering the last open one reports `gate_answered` ([Task sources](task-sources.md)).
+
+### What a gate asks
+
+The gate's `details` say what it needs, and the API reads it back from the gate's step. It is never stored on the notification.
+
+- `human_need: action`: work only a person can do, then Done.
+- `human_need: instruction`: a decision or information, as the answer to a question.
+- `human_need: retry`: checks out of fixes. The buttons are Try again, with optional instructions, and Stop, which is the run page's Stop, so the run ends `stopped`.
+- No `human_need`: a choice. The buttons are Approve and Decline, or the names the workflow gives with `self.gate(..., approve="Deploy", decline="Don't deploy")`.
+- `card` (`review` or `connect`) and `subject`: onboarding's two gates, which have cards of their own ([Onboarding](onboarding.md)).
+
+`retry` exists because Approve and Reject say nothing true where nothing is approved, and because an instruction gate requires an answer, while a person who only wants another try has nothing to say. It is fact's own need: an agent's answer schema offers only `action` and `instruction`.
+
+## Routes
+
+All are under `/api/v1/runs/{id}`.
+
+| Route | What it does |
+| --- | --- |
+| `POST gates/{gate_id}` | `decision`, `note`, optional `data`: runs `answer_gate` |
+| `POST instructions` | `text`, at most 8,000 characters and not blank: signals `instruct` with the signed-in person as author |
+| `GET status` | the `status` query |
+| `POST stop` | `reason`, at most 4,000 characters; `force` |
+
+Answering a gate, giving an instruction, acting in a session and stopping each add one to the run's `human_touches`, with one SQL `UPDATE` after the call succeeded. A refusal is not a touch, since nothing reached the run, and two people acting at once both count.
+
+`POST stop` cancels the workflow with the reason and answers 202: accepted, not done. The run's own worker version handles the cancellation ([Run lifecycle](run-lifecycle.md)). It answers 409 when the run has ended.
+
+With `force` the API terminates the workflow instead, which needs no worker. It records the run `stopped` and holds the task itself, at once. There is no handoff note, and the workspace stays on disk.
+
+An update or a query needs a worker of the workflow, so each call gives up after 8 s rather than wait for Temporal's own deadline.
+
+- 404: the run is unknown.
+- 409: the validator refused (its message is the detail), or the workflow is no longer running in Temporal. A finished workflow is a state conflict, not a failure of Temporal.
+- 503: no worker answered within 8 s.
+- 502: any other Temporal error, or a query that failed.
+
+## Sending notifications
+
+Workflow code notifies with `self.notify(notification_type, title, body, link, key)`, through the `notify` control activity. It is best effort: a failed notification logs a warning and never fails or holds a run. It is not recorded as a step, since it is bookkeeping no reviewer inspects.
+
+`POST /api/v1/notifications` is idempotent on `dedupe_key`: 201 for a new key, 200 with the existing notification unchanged for a known one, also when another request wins the race. A run's key is `<run id>:<state>`, such as `<run id>:gate:<gate id>`, or the notification type when no key is given.
+
+The key carries the run's state, so an activity retry, a replay or a second call in the same state cannot repeat a notification. Returning the existing row rather than a 409 makes a repeat a success that no caller handles specially.
+
+A notification belongs to its run's project, else to the `project` named, else to none. Its severity is its notification type's default unless the sender gives one. Title and key hold at most 300 characters.
+
+### Notification types
+
+| Notification type | Default severity | Sent when |
+| --- | --- | --- |
+| `gate_waiting` | warning | a gate opens, once per gate; its body is the gate's summary alone |
+| `prs_ready` | info | a change set needs a review, once per review round; also when a run ends `succeeded` with its change set open |
+| `run_failed` | error | a run ends `failed` or `needs_human` |
+| `run_finished` | info | a run a person started ends another way; `nothing_to_do` always sends it, as a warning |
+| `task_held` | warning | a task is held for a person (below) |
+| `task_filed` | info | a run filed a task on its own ([Planning](planning.md)) |
+| `step_notice` | info | a `Script` step's `notify` event |
+| `secret_scrubbed` | warning | a secret was scrubbed from a post, or betterleaks found one in pushed commits; `error` when fact holds the secret |
+| `error` | error | a project version or the factory's setup was refused, or a project's config cannot be read |
+| `no_runner`, `runner_problem`, `pool_paused`, `project_paused`, `default_branch_red` | varies | [project problems](project-problems.md), kept from state |
+| `draft_saved` | info | never: retired, kept for older rows |
+
+The framework's lifecycle sends the run-end notification, never the workflow. These ends send none: a change set fact merged itself, a planning run that stopped (its draft waits in Chats), an AI edit that opened its PR, and a run the scheduler started that ended well.
+
+The wait for a review is not a gate, so it sends `prs_ready` and no `gate_waiting`.
+
+### `task_held`
+
+A run end that holds its task sends one `task_held`, keyed `<run id>:held`. A stopped run holds the task and sends nothing: the person who stopped it knows. A task held with no run gets one too ([Task holds](task-holds.md)).
+
+Its `human_need` is `instruction` when a run's end or the failure cap held the task, and `action` when it has no run.
+
+## The inbox
+
+`GET /api/v1/notifications` lists the unresolved notifications, newest first. `resolved=true` lists the resolved ones and `resolved=all` every one. `project`, `notification_type`, `severity` and `unread=true` narrow the list.
+
+A page holds 100 items by default and at most 500 (`limit`, `offset`). The answer's `count` is how many match the same filters over every page; `limit=0` returns the count alone, for the badge.
+
+A person sees the notifications of their own projects, and a factory admin also those about no project. `GET /projects/{project}/notifications` is the same list as a project read, so a viewer, and anyone on a public project, reads it too.
+
+`GET /notifications/{id}` returns one whatever the filters, which is what an inbox link opens.
+
+`POST /notifications/{id}/read` stamps `read_at` once. Read belongs to the item, not to the person, so marking is a write: a viewer gets 403.
+
+## Automatic resolution
+
+The API resolves a notification in the transaction that records the event which makes it moot (`fact.api.notification_resolve`). A gate is answered, or a PR merged, in more than one place; the API's record is the one place that sees every cause.
+
+Nobody resolves a notification by hand, and no route does it: what asks a person for something leaves the inbox only once it is done.
+
+Each rule fires on the change of state, not on a state recorded again, and stamps only unresolved rows.
+
+| Notification type | Resolved when |
+| --- | --- |
+| `gate_waiting` | its gate step finishes, or its run ends |
+| `prs_ready` | its review round ends on an approval, a change request, a merge or a close (a Comment review leaves it open), or the change set is recorded `merged` or `closed` |
+| `run_failed` | read, its run ends `stopped`, or a later run of the task is created |
+| `task_held` | the task loses `fact:needs-human` or closes, or a later run of it is created; one without a run also once a run of the task sends its own |
+| `task_filed` | read, its task turns `fact:ready` or closes, or a run of it is created |
+| `run_finished`, `step_notice`, `secret_scrubbed` | read |
+| `error` | the worker that sent it sees its cause pass, or a newer refusal of the same project arrives |
+| project problems | their cause passes |
+
+Reading resolves the types that only inform (`INFORMATIONAL_NOTIFICATION_TYPES`). A failed run is one of them because it asks for nothing: the scheduler retries it, and the run that reaches the failure cap or needs a person also sends a `task_held`, whose card holds the actions.
+
+A run that ended with its change set open records nothing more. The task sync reads its PRs and records the end, which resolves its `prs_ready` ([Change sets](change-sets.md)).
+
+Each task sync pass also sweeps from state alone, for what an event missed: held tasks released, failures of closed tasks, answered or ended reviews, and triaged tasks. It never touches a `gate_waiting`.
+
+### Refusals
+
+Only a worker resolves the refusals it sent, through routes as narrow as that: the service's for `error` refusals alone, a runner's for its own ([Project problems](project-problems.md)).
+
+A factory problem or an access refusal sent again after it was resolved reopens the same notification, since its key names where and why.

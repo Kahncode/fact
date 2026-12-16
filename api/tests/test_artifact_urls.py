@@ -1,5 +1,5 @@
 """
-Presigned artifact URLs (`19-cloud.md`, Credentials stay where they belong).
+Presigned artifact URLs (`docs/spec/secrets.md`, Credentials stay where they belong).
 
 They are issued for a runner's own pool's runs only, and on the local store the URL alone is the credential, for its
 one method and key.

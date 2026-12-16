@@ -1,5 +1,5 @@
 """
-Organizations (`docs/spec/16-decisions.md`, Organizations are rows, not a UI): `_factory` and `default`, rows only.
+Organizations (`docs/spec/access.md`, Organizations are rows, not a UI): `_factory` and `default`, rows only.
 
 `ensure` adds both rows at every API start when missing. A project of `_factory` is the factory's own, internal
 (`fact.api.auth.access`): the factory project, and in a dev environment every project, as it runs alongside the factory;

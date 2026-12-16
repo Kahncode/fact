@@ -65,9 +65,9 @@ function factVersion(): string | undefined {
   }
 }
 
-// With SENTRY_AUTH_TOKEN (the `api` image's build, `docs/deploy.md` §6), the build makes hidden source maps, uploads
-// them to Sentry's project `fact` for the release the API reports (`fact@<version>+<12-char sha>`, as
-// `fact.core.error_reports.release`), each bundle matched to its map by a debug id, and deletes them, so `web/dist`
+// With SENTRY_AUTH_TOKEN (the `api` image's build, `docs/guides/deploy-railway-variables.md`), the build makes hidden
+// source maps, uploads them to Sentry's project `fact` for the release the API reports (`fact@<version>+<12-char sha>`,
+// as `fact.core.error_reports.release`), each bundle matched to its map by a debug id, and deletes them, so `web/dist`
 // serves none (a failed upload only warns). The token's organization auth token names the organization and its region. Without it (dev, tests,
 // CI's other jobs) nothing changes: no source maps, no upload.
 function sentrySourceMaps() {

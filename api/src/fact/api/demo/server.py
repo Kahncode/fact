@@ -6,7 +6,7 @@ The demo's server: the API and its UI over a fresh copy of a bundle, read only, 
 - **Its own settings.** The process reads only the settings written beside the copy (`FACT_ENV=production`, no
   Supabase, no GitHub App, no service token, no database URL, no Sentry or PostHog): every other `FACT_*` variable is
   dropped, so a preview on a developer's machine holds none of its secrets either. With no sign-in set up, no one can
-  sign in, and the project, public, opens to everyone read only (`docs/spec/11-ui-and-notifications.md`, Public view).
+  sign in, and the project, public, opens to everyone read only (`docs/spec/ui.md`, Public view).
 - **Read only, before routing.** Every method but GET and HEAD gets 405 here, before the API sees it; `/` and `/login`
   redirect to the project.
 - **Nothing outside.** Temporal is a stand-in that refuses every call (503, as an unreachable Temporal), GitHub is not

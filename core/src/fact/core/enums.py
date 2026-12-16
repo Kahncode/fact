@@ -1,4 +1,4 @@
-"""Enums stored as plain strings in the DB (see `docs/spec/05-domain-model.md`, `03-temporal.md`, `10-observability.md`)."""
+"""Enums stored as plain strings in the DB (see `glossary.md`, `runs.md`, `observability.md`)."""
 
 from enum import StrEnum
 
@@ -11,14 +11,14 @@ class RunStatus(StrEnum):
 
 
 class ProjectStatus(StrEnum):
-    """Where a project stands (`12-integrations.md`, Onboarding a project)."""
+    """Where a project stands (`docs/spec/onboarding.md`, Onboarding a project)."""
 
     ONBOARDING = "onboarding"  # a name and a home: nothing of it is loaded or scheduled until its run activates it
     ACTIVE = "active"
 
 
 class AccessRole(StrEnum):
-    """A person's role on a project, read from GitHub (`16-decisions.md`, Access comes from GitHub, one way)."""
+    """A person's role on a project, read from GitHub (`docs/spec/access.md`, Access comes from GitHub, one way)."""
 
     VIEWER = "viewer"  # `read` on a private home
     MEMBER = "member"  # `write` or `maintain`
@@ -32,7 +32,7 @@ class AccessSource(StrEnum):
 
 
 class ProjectVisibility(StrEnum):
-    """Who reads a project (`16-decisions.md`, Public projects): set by an admin, never in `.fact/project.yaml`."""
+    """Who reads a project (the spec's `access.md`, Public projects): set by an admin, never in `.fact/project.yaml`."""
 
     PRIVATE = "private"  # only those `can` lets in
     PUBLIC = "public"  # anyone, signed in or not, read only; made so only while every repository was public on GitHub
@@ -166,7 +166,7 @@ class NotificationType(StrEnum):
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
     # a secret was scrubbed from what a step posted to GitHub: rotate a real one
     SECRET_SCRUBBED = "secret_scrubbed"  # noqa: S105
-    # Project problems (`docs/spec/11-ui-and-notifications.md`): each kept from state (`fact.api.project_problems`)
+    # Project problems (`docs/spec/ui.md`): each kept from state (`fact.api.project_problems`)
     NO_RUNNER = "no_runner"  # no runner of the project's pool is connected: nothing of it runs
     RUNNER_PROBLEM = "runner_problem"  # a `machine` refusal of a runner of the project's pool (Docker down, a secret)
     POOL_PAUSED = "pool_paused"  # the project's pool is paused: by its usage reserve, or by a person
@@ -196,7 +196,7 @@ class NotificationSeverity(StrEnum):
     ERROR = "error"
 
 
-# a notification's severity unless its sender says otherwise (`docs/spec/11-ui-and-notifications.md`)
+# a notification's severity unless its sender says otherwise (`docs/spec/ui.md`)
 DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.GATE_WAITING: NotificationSeverity.WARNING,
     NotificationType.PRS_READY: NotificationSeverity.INFO,

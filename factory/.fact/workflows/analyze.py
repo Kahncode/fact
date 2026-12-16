@@ -1,7 +1,7 @@
 """
 Analyze: an agent analyses an experiment of a project and recommends continue, ship or stop.
 
-`docs/spec/21-experiments-and-benchmarks.md`, Experiments (Analysis is an agent). The run's subject is the project;
+`docs/spec/experiments.md`, Experiments (Analysis is an agent). The run's subject is the project;
 its task is the experiment's analysis task of the factory project (`fact:_factory/analyze-<project>.<experiment>`),
 started by Analyze on the experiment's page or by its `analyze` cron. Like AI edit's, its run belongs to the factory
 but works for the subject: its runner pool and harness credentials, its cost (`runs.for_project_id`), in a light

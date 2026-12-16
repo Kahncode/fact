@@ -12,7 +12,7 @@ import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/heading";
 import { apiDate, formatDateTime, formatExact } from "@/lib/format";
 
-// Admin's Kill switch (docs/spec/11-ui-and-notifications.md, Admin; 19-cloud.md, Kill switch): whether the factory is
+// Admin's Kill switch (docs/spec/ui-settings.md, Admin; docs/spec/operations.md, Kill switch): whether the factory is
 // halted (who, since when, why) with Halt or Release, each asking a reason in a form under the header as Stop does, and
 // Stop all open runs with a reason. Nothing is deleted, so nothing asks to confirm.
 

@@ -24,7 +24,10 @@ pytest, Vitest and Playwright are all covered.
 
 - Time is Temporal's time-skipping environment, an injected clock, or an `asyncio.Event` or future the test sets. pytest-timeout's 60 s is the last resort, never the wait itself.
 - A Temporal environment starts through `testing/temporal_server.py` (`start_time_skipping`, `start_local`), never `WorkflowEnvironment` directly: it uses the servers fact's sandbox image ships, and ends a server with the test process, even a killed one (`testing/server_guard.py`: on Windows pytest-timeout ends the whole process).
-- A test that needs Temporal's dev server (Worker Deployment Versioning, Schedules) calls `start_local` and never skips: the pinned CLI is installed ahead in `.tools/` (CI and `scripts/setup.py` do it, or a developer once: `uv run --no-project python -I testing/temporal_cli.py .tools`), else the `temporal` on PATH is used, and without either the test fails saying so.
+- The sandbox image ships both servers because a download at test time failed sound code: the network and the container's clock stay out of a test's setup. Elsewhere the Java time-skipping server is still downloaded on first use.
+- When you bump `temporalio` in `uv.lock`, check the two server versions pinned in `.fact/sandboxes/python/Dockerfile` against its defaults.
+- A test that needs Temporal's dev server (Worker Deployment Versioning, Schedules) calls `start_local` and never skips: the pinned CLI is installed ahead in `.tools/` (CI and `scripts/setup.py` do it, or a developer once: `uv run --no-project python -I testing/temporal_cli.py .tools`), else the `temporal` on PATH is used, and without either the test fails saying so. The time-skipping server cannot do it: it implements no `CreateSchedule`.
+- A workflow test answers a gate from inside the fake `record_gate_opened` activity (`gate_decisions` in `worker/tests/standard_fakes.py`). With only a gate open and no timer or activity pending, the time-skipping server jumps straight to the workflow's timeout, so an answer sent after the gate opened loses the race. A test that answers by itself polls the `status` query for the open gate and answers before it awaits the result.
 - A scan (`fact.core.secrets`) uses the betterleaks fact's sandbox image installs, or the one in `.tools/` (CI and `scripts/setup.py` install it there, or a developer once: `uv run python -I core/src/fact/core/betterleaks.py .tools`); the root `conftest.py` never lets a test download it.
 - A fixture that betterleaks would flag (it scans fact's repository in pre-commit and CI) is obviously fake text or built at runtime (`"ghp_" + "..."`). Never an inline allow comment (pre-commit and CI pass `--ignore-gitleaks-allow`) and never an entry in `.github/betterleaks.toml`, which is for known non-secrets outside tests.
 - A test on a shared Temporal server reads time from the server (`await env.get_current_time()`); earlier tests have skipped its clock ahead.
@@ -52,5 +55,23 @@ Every Windows flake on `main` so far was a process, file or port taken as gone t
 
 ## Fast
 
-- A Temporal test server is shared per module, never per run.
+- A Temporal test server is shared per module, never per run. One per test costs about 0.5 s each and dominated the suite; one per run stopped skipping time after tests that cancel a run mid-activity, and the next test hung.
 - The SQLite database at head is built once per run, not once per xdist worker: the root `conftest.py`'s session fixture `sqlite_at_head` migrates it under a file lock while the other workers wait, and each test copies it (the API's `sqlite_template`, the worker's `migrated_db`). Every worker migrating its own at once outlasted the 60 s test timeout on CI's 2-CPU Windows runner. A test that starts the API on a new SQLite file needs no copy of its own: the root autouse fixture `_new_sqlite_starts_at_head` makes `migrate.upgrade` to head copy that database first, so the start's upgrade finds nothing to do (from an empty file it outlasted the timeout too).
+
+## Playwright
+
+How scenarios are seeded and served is in `web/e2e/` (`global-setup.ts`, `fixtures.ts`).
+
+- Each worker has its own seeded API, put back to the seed before every scenario, so no scenario depends on another. It is reset in place, not restarted: the port and the browser's session stay valid.
+- The UI is served built, by one `vite preview`. The dev server sends every module to each new browser context, which held all the workers to the pace of one.
+- The number of workers is `os.availableParallelism()`: Playwright's default counts the host's cores in a container limited to fewer.
+
+## What runs where
+
+- Locally, `scripts/check.py` runs only the tests the change needs, by package, as the whole suite takes minutes on every change. CI alone runs the full suite, on every PR that touches Python.
+- CI runs each test once. There are no repeated, nightly or rerun jobs: a flaky test is prevented where it is written and fixed at its cause.
+- CI splits the suite into shards of whole test files (`pytest --shard K/N`, `testing/shard.py`), so a module's shared server starts in one job only. The split reads only the collected files and `testing/durations.json`, never their order, so every shard computes the same one whatever the seed.
+- The split is a small plugin of fact's own rather than `pytest-split`: it adds no dependency, keeps files whole, and is the same whatever the random order.
+- The shards run 4 xdist workers on 2 CPUs, as the tests mostly wait on subprocesses and the disk.
+- When the shards' times drift apart, refresh the table from a full run with `pytest --store-durations`. A stale table only unbalances them.
+- A new push to a pull request cancels its CI still running. Every other run (`main`, by hand) is in a concurrency group of its own and is never canceled: GitHub cancels a pending run of a shared group even without `cancel-in-progress`, so grouping by branch could drop a queued run of `main`.

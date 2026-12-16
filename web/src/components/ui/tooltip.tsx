@@ -4,7 +4,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { POPOVER_SURFACE } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
 
-// The one tooltip of the UI (docs/web/design/DESIGN.md, Components: Tooltip): the popover surface, the Small style
+// The one tooltip of the UI (docs/design/components.md, Components: Tooltip): the popover surface, the Small style
 // (12 px), at most 288 px wide, no arrow, on the tooltip layer (z 60), opening on hover and on keyboard focus. Radix
 // gives it `role="tooltip"`, the trigger's `aria-describedby`, Escape to close and a position that stays in view.
 // Never use a native `title=` to explain something: it does not open on focus and cannot be styled. A chart's tooltip

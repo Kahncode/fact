@@ -1,7 +1,7 @@
 """
 Syncing one task from its tracker now, rather than at the task sync's next pass.
 
-`11-ui-and-notifications.md`, Keyboard and search: the search box's Sync from GitHub on a found issue.
+`docs/spec/ui.md`, Keyboard and search: the search box's Sync from GitHub on a found issue.
 `POST /projects/{project}/tasks/{key}/sync` hydrates the issue into the mirror (`refresh_mirror`, as the worker's write
 -through does), which fills the project's pool when what the scheduler reads changed. It only reads the tracker, so it
 is safe for the box. An internal task's row is its own truth, so there is nothing to sync (422).

@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-// A switch (docs/web/design/DESIGN.md, Components): a native checkbox with `role="switch"`, drawn as a square track
+// A switch (docs/design/components.md, Components): a native checkbox with `role="switch"`, drawn as a square track
 // (28×16, 4 px corners) that turns `sage` when on, its words on the left.
 
 export function Switch({

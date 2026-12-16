@@ -1,5 +1,5 @@
 """
-Waiting for review, a component of the run, GitHub's review flow (`07-reference-workflow.md`).
+Waiting for review, a component of the run, GitHub's review flow (`docs/spec/standard-workflow.md`).
 
 `until_reviewed` follows every PR of the change set until each is merged or closed, handing each approval, each
 review requesting changes and each Comment review to the workflow; a PR fact merges is seen merged by the next wait.

@@ -3,7 +3,7 @@ Long waits, a component of the run: a run waiting on a person holds no slot and 
 
 A long wait (a gate, an agent's question, a review) may last weeks, so before it the run gives its slot
 back (`fact.sdk.slots`), then checkpoints its branch and tears its sandbox and workspace down (`enter`;
-`10-observability.md`, Run queue). When the wait is inside an agent session (a question), the session's
+`docs/spec/scheduling.md`, Run queue). When the wait is inside an agent session (a question), the session's
 file goes to the artifact store first (`save_session`). The next step that needs a workspace prepares a fresh one from
 the remote task branch and runs setup again (`Run.workspace`), and the sessions saved are put back in it (`restore`),
 so `--resume` keeps the agent's context. Waiting for CI is not a long wait: it keeps both.

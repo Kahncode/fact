@@ -6,7 +6,7 @@ import { Empty, ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
 import { isFactory } from "@/lib/factory";
 
-// The user home's Your projects (docs/spec/11-ui-and-notifications.md, Home): each card goes to its project. The
+// The user home's Your projects (docs/spec/ui-home.md, Home): each card goes to its project. The
 // factory project has no card: it is the switcher's and All projects', never Home's.
 
 export function YourProjects({ summaries }: { summaries: ReturnType<typeof useProjectSummaries> }) {

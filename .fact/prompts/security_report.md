@@ -2,7 +2,7 @@ This is an unattended report task. Investigate, report and file what you found; 
 
 ## What you are checking
 
-fact turns tracker issues into PRs with coding agents. Its trust rule (`docs/spec/14-dogfooding-and-safety.md`, Trust and known gaps): the organization is trusted, external input is not. The gaps listed there under Known gaps are known: re-check that each still matches the code, never report them as new.
+fact turns tracker issues into PRs with coding agents. Its trust rule (`docs/spec/security.md`, Trust and known gaps): the organization is trusted, external input is not. The gaps listed there under Known gaps are known: re-check that each still matches the code, never report them as new.
 
 Run one subagent per axis below, all in parallel, each told to read the code (not guess from names), to return findings with file, line and the evidence, and to say what it checked and found sound. Cover the whole repository: `api/`, `worker/`, `sdk/`, `core/`, `cli/`, `web/`, `site/`, `docker/`, `deploy/`, `.github/`, `.fact/` and `scripts/`.
 
@@ -13,7 +13,7 @@ Run one subagent per axis below, all in parallel, each told to read the code (no
 
 ## Before you report
 
-- Read what is already known: the Known gaps above, `docs/decisions*.md` and `docs/spec/16-decisions.md` for decisions that cover a finding. You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop a finding a decision covers, and say so in one line.
+- Read what is already known: the Known gaps above, `docs/adr/` and the reasons in the `docs/spec/` and `docs/as-built/` pages of the area for decisions that cover a finding. You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop a finding a decision covers, and say so in one line.
 - Verify each finding you keep yourself, in the code, before reporting it. A claim from a subagent you have not confirmed is dropped. Say how sure you are.
 
 ## The report (your `summary`)

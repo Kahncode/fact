@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 type RunNow = ReturnType<typeof useRunNow>;
 
-// Run now's form, under the page's header (docs/spec/11-ui-and-notifications.md, Task detail): the optional
+// Run now's form, under the page's header (docs/spec/ui-tasks.md, Task detail): the optional
 // instructions for the run and Start. Enter starts, so a start with no text stays one key after Run now.
 
 function Form({ runNow }: { runNow: RunNow }) {

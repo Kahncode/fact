@@ -4,7 +4,7 @@ import { Radio } from "@/components/ui/checkbox";
 import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
 
-// One choice among a few, each explained (docs/web/design/DESIGN.md, Components): a subsection heading naming the
+// One choice among a few, each explained (docs/design/components.md, Components): a subsection heading naming the
 // group, then one card per option, the native `Radio` beside its title and a muted line saying what it means. The
 // chosen card takes `sage-soft` with a `sage-ink` border, as a pressed filter chip does.
 

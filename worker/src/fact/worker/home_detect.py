@@ -1,5 +1,5 @@
 """
-What onboarding's `detect` reads of a home repository on GitHub (`docs/spec/12-integrations.md`, Onboarding a project).
+What onboarding's `detect` reads of a home repository on GitHub (`docs/spec/onboarding.md`, Onboarding a project).
 
 `read_home` asks, in order: whether the App reaches the repository and may push and open PRs there; whether it is
 archived; whether a project is registered with it already (`registered`, from the API's registry); whether it has a

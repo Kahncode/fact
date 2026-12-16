@@ -1,4 +1,4 @@
-"""The classes a route declares (`19-cloud.md`, Auth), and which credentials each accepts."""
+"""The classes a route declares (`docs/spec/access.md`, Auth), and which credentials each accepts."""
 
 from enum import StrEnum
 

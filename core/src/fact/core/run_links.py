@@ -1,5 +1,5 @@
 """
-The run's link fact writes outside itself: its page in fact's UI (`docs/spec/12-integrations.md`, Run links go to fact's UI).
+The run's link fact writes outside itself: its page in fact's UI (`docs/spec/github.md`, Run links go to fact's UI).
 
 Never Temporal's Web UI, which only factory admins reach (the run page's Open in Temporal, `fact.api.run_detail`).
 """

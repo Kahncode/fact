@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// The app's theme (docs/web/design/DESIGN.md, Dark theme): `data-theme` on <html>, light or dark. The user menu's
+// The app's theme (docs/design/foundations.md, Dark theme): `data-theme` on <html>, light or dark. The user menu's
 // choice is Light (the default), Dark or System, saved in localStorage; System follows the system's setting, live. web/index.html's inline script applies the same rule before first paint, so the page never
 // flashes the other theme (keep its storage key in step with `STORAGE_KEY`).
 

@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { background, PAPER } from "./theme-helpers";
 
-// Choosing a theme (docs/web/design/DESIGN.md, Dark theme) against the seeded API: light until a person chooses, the
+// Choosing a theme (docs/design/foundations.md, Dark theme) against the seeded API: light until a person chooses, the
 // choice on <html> before first paint, and kept across reloads.
 
 test("the app is light on a dark system until System is chosen, whose theme is on <html> before the body exists", async ({

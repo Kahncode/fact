@@ -1,5 +1,5 @@
 """
-A planning session's commit (`docs/spec/08-planning.md`, Proposal and commit): the one time it writes anything.
+A planning session's commit (`docs/spec/planning-sessions.md`, Proposal and commit): the one time it writes anything.
 
 Until it, a planning run's spec work lives on its work branch (`fact/<safe key>`, pushed at checkpoints) and its
 proposal on the run (the `proposal` output). **Commit plan** is one operation, in order:
@@ -20,7 +20,7 @@ proposal on the run (the `proposal` output). **Commit plan** is one operation, i
 3. The tasks become the run's `tasks` output, and the interactive step returns, so the run ends `succeeded`.
 
 fact never pushes a default branch: it changes only through the PR, so it can carry a ruleset no installation token
-bypasses (`docs/spec/14-dogfooding-and-safety.md`, Security strategy). A failure in 1 or 2 raises `CommitError`, which
+bypasses (`docs/spec/security.md`, Security strategy). A failure in 1 or 2 raises `CommitError`, which
 the interactive step says in the conversation and leaves the session open: committing again retries, a spec already
 merged adds nothing (so no PR is opened again), and tasks already written are found by their marker. `PlanningSteps`
 uses the run's `input`, `workspace`, `activity`, `next_attempt`, `raise_if_stopped`, `pushed_heads`, `pushed` and

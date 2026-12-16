@@ -1,5 +1,5 @@
 """
-Confirming a repository a project names (`docs/spec/19-cloud.md`, A repository is confirmed once).
+Confirming a repository a project names (`docs/spec/project-isolation.md`, A repository is confirmed once).
 
 `GET /projects/{project}/repository-confirmations` (the project's admins, as its Settings) lists the repositories its
 config names that no admin of them has confirmed yet (`fact.api.repository_confirmations.waiting`), each saying

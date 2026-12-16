@@ -1,5 +1,5 @@
 """
-A dry run's clone (`docs/spec/21-experiments-and-benchmarks.md`, Dry runs; `fact.core.dry_run`).
+A dry run's clone (`docs/spec/benchmarks.md`, Dry runs; `fact.core.dry_run`).
 
 Each repository of a dry run is a new repository holding only what its base SHA reaches, fetched from the runner's
 repository cache (`repo_cache`) by that SHA alone: `git init`, then `git fetch <cache> <sha>`, which copies the objects

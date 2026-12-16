@@ -1,8 +1,8 @@
 """
-The hosted artifact store: Supabase Storage through its S3 API (`13-storage-and-stack.md`), or any S3.
+The hosted artifact store: Supabase Storage through its S3 API (`docs/guides/development.md`), or any S3.
 
 Only the API holds the storage credentials (`artifact_store.s3`); a runner uploads and downloads through the presigned
-URLs it issues (`19-cloud.md`, Credentials stay where they belong). Supabase's endpoint is
+URLs it issues (`docs/spec/secrets.md`, Credentials stay where they belong). Supabase's endpoint is
 `https://<ref>.supabase.co/storage/v1/s3`, with path-style addressing and SigV4, the S3 access keys made on its
 dashboard, and a private bucket. Like the local store it scrubs each text artifact a factory process writes
 (`fact.core.artifacts.scrubbed`), with the secrets the API holds.

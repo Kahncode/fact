@@ -1,7 +1,7 @@
 """
 The secrets a project's harnesses reference, read from its workflow code for Connect a runner.
 
-They are the lines a person puts in the runner's `.env` (`docs/spec/11-ui-and-notifications.md`, Connect a runner), by
+They are the lines a person puts in the runner's `.env` (`docs/spec/ui-settings.md`, Connect a runner), by
 name, never a value: fact stores none.
 
 The API never imports a project's code, nor `fact.sdk`, so this reads each `.fact/workflows/*.py` file's syntax tree:

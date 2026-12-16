@@ -1,9 +1,9 @@
 """
-Planning session tasks (`08-planning.md`, The planner): the internal task New task creates, `fact:<project>/plan-<n>`.
+Planning session tasks (`planning-sessions.md`, The planner): the internal task New task creates, `fact:<project>/plan-<n>`.
 
 A session task is never in the tracker. It is created with the person's first message as its body
 (`create_session_task`) and its planning run starts at once (`fact.api.routers.planning`). It never queues
-(`fact.api.mirror.compute.is_ready`), and lives as long as its session (`08-planning.md`, Drafts):
+(`fact.api.mirror.compute.is_ready`), and lives as long as its session (`docs/spec/planning-sessions.md`, Drafts):
 `session_run_ended` closes it `completed` once a run of it succeeded (the session committed; its page lists the tasks
 created, the run's `tasks` output). Any other end (idle, paused, stopped, failed) leaves it open, listed in the Tasks
 tab, while it holds a draft (`latest_draft`); Discard closes it `dropped` (`fact.api.routers.planning_drafts`). A
@@ -181,7 +181,7 @@ async def proposal_discarded(session: AsyncSession, run_id: str) -> bool:
 
 @dataclass(frozen=True)
 class Draft:
-    """What an uncommitted planning session keeps between runs, from its last run (`08-planning.md`, Drafts)."""
+    """What an uncommitted planning session keeps between runs, from its last run (`planning-sessions.md`, Drafts)."""
 
     run: Run  # the task's last run: a planning run that ended uncommitted
     proposal: dict[str, Any] | None  # its `proposal` output

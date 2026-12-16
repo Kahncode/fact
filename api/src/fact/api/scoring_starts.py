@@ -1,5 +1,5 @@
 """
-Scoring runs' starts (`docs/spec/21-experiments-and-benchmarks.md`, Scorers; Background runs and slots).
+Scoring runs' starts (`docs/spec/experiments.md`, Scorers; Background runs and slots).
 
 Whenever a scorer has waiting runs (`fact.api.scorer_waits`) and its task has no run going, a scoring run starts on the
 oldest, up to its `batch` (the exposed runs of the experiments its project declares that list it among them): a dry run of its scorer task through `start_task`, the scored runs in `RunInput.scores_runs`

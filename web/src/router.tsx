@@ -30,7 +30,7 @@ import { PrivacyPage } from "@/routes/privacy";
 import { ProjectsPage } from "@/routes/projects";
 import { LOGIN_PATH, PRIVACY_PATH } from "@/lib/session";
 
-// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/` (your inbox across projects), `/chats` (every project's
+// Pages and URLs (docs/spec/ui.md): `/` (your inbox across projects), `/chats` (every project's
 // chats), `/projects`,
 // `/new/project`, `/privacy` (the privacy notice, open signed out), `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.

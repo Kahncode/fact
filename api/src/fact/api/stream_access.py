@@ -1,5 +1,5 @@
 """
-Who hears what on `/stream` (`docs/spec/19-cloud.md`, Auth: the change stream is per subscription).
+Who hears what on `/stream` (`docs/spec/access.md`, Auth: the change stream is per subscription).
 
 A person's topics go through `listed` (`fact.api.auth.access`): a `project:<name>` or `run:<id>` topic of a project
 they may not read is not found (404), and one of a project they read but that is not theirs (a factory admin's by

@@ -6,7 +6,7 @@ import { Segmented } from "@/components/ui/segmented";
 import type { DrillScope } from "@/lib/drill";
 import type { VersionLine } from "@/lib/workflow-versions";
 
-// How long a run takes (docs/spec/11-ui-and-notifications.md, Workflow dashboard): one chart, three views of it
+// How long a run takes (docs/spec/ui-insights.md, Workflow dashboard): one chart, three views of it
 // (never two y-axes): Total time (start to end, every wait included), Machine time (while its steps run) and Waiting
 // for you (while a question, gate or review waits on a person), each day the runs that ended that day. A day's column
 // opens that day's runs, the slowest first, and the Median legend entry the window's.

@@ -2,12 +2,12 @@
 Write a new project's own `.fact/` where a repository lacks it: `python -m fact.sdk.scaffold` (or `fact-scaffold`).
 
 The factory's `onboard` workflow runs it as its `scaffold` step, a `Script` in the run's sandbox, in the home
-repository's clone (`docs/spec/12-integrations.md`, Onboarding a project), by the step protocol: its input
+repository's clone (`docs/spec/onboarding.md`, Onboarding a project), by the step protocol: its input
 (`fact.core.onboarding.ScaffoldInput`: the project, its home and the person's choices) is the JSON file `FACT_INPUT`
 names, its result (`ScaffoldResult`) goes to `FACT_RESULT`.
 
 It writes `.fact/project.yaml` with `extends: stock` (the project's workflows, hooks and prompts are fact's own,
-`docs/spec/06-workflow-authoring.md`, Shared workflows) and the choices (the home its one repository, its issues the
+`docs/spec/project-config.md`, Shared workflows) and the choices (the home its one repository, its issues the
 tasks or none, one runner pool `default` with no type, how it runs being its runners' own; with `workflows.plan: plan`,
 the default `planning.direct_paths` and an empty `classify:`), and `.fact/repo.yaml` (`template/repo.yaml`, beside
 this module), nothing else. Each file is written only where the clone has none (but `project.yaml` again when the

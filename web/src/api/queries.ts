@@ -34,7 +34,7 @@ export const unresolvedCountQuery = queryOptions({
 });
 
 /**
- * What stops or weakens the project, most severe first (docs/spec/11-ui-and-notifications.md, Project problems): the
+ * What stops or weakens the project, most severe first (docs/spec/project-problems.md, Project problems): the
  * banner shows the first. Keyed under `notifications`, as each comes with its Inbox item, and polled for what has none
  * (a runner's heartbeat saying Docker is down).
  */

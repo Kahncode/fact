@@ -8,7 +8,7 @@ import { formatDuration } from "@/lib/format";
 import { formatDecimal, formatShare } from "@/lib/insights";
 import { formatChange, type ChangeFormat } from "@/lib/workflow-versions";
 
-// A workflow's headline numbers (docs/spec/11-ui-and-notifications.md, Workflow dashboard), in plain words: runs, the
+// A workflow's headline numbers (docs/spec/ui-insights.md, Workflow dashboard), in plain words: runs, the
 // share that succeeded, median total time (start to end, every wait included), median machine time (while its steps
 // run), average cost per run (marked when some runs reported no cost) and attempts per stage, each with its change
 // against the previous window of the same length, or against the previous version when a version is picked.

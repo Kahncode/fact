@@ -1,0 +1,111 @@
+# Run start
+
+What happens between a start and the first step: finding the task, the refusals, the `route` hook, the run row, the workflow's input and the handoff note. `start_task` (`api/src/fact/api/routers/run_start.py`) is the one way a task's run starts.
+
+## Who starts a run
+
+The scheduler, Run now (`POST /runs`), Plan, a chat, AI edit, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler calls it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
+
+`POST /runs` is open to factory admins alone. It takes `task_key`, and optionally:
+
+- `project`, to name it when several share the issue;
+- `override_deps`, to ignore an ancestor not ready and unfinished dependencies;
+- `handoff: false`, for a start without the last run's note, as after a forced stop;
+- `instructions`, for this run ([instructions](task-holds.md#instructions-for-the-next-run)).
+
+A run records what started it: its trigger (`manual`, `scheduler`, `plan`, `score` or `benchmark`) and `started_by`, a person or the scheduler.
+
+## Finding the task
+
+An internal task is found by its mirror row, in the project its key names. An issue is looked up in the task source of the project given, else of every registered project.
+
+While searching every project, one whose settings or source cannot be read is skipped, and named in the 404 if nothing is found. An issue in several projects is 409. With the project given, its broken source is 502 and its invalid config 422.
+
+The task is read afresh from its source, never from the mirror, which may be older than its close or its last edit. A task's text reaches the run only from this read.
+
+## Refusals
+
+What the task itself refuses is checked before Temporal is needed, so an unknown task or a missing dependency is told even while Temporal is down. The connection is made on first use, so the API starts without Temporal too.
+
+| Why | Status |
+| --- | --- |
+| The factory is [halted](runner-pools.md#halting-the-factory) | 409 |
+| The project's `fact` range excludes this version, by its config or by what its newest worker generation refused | 409 |
+| The task is closed | 409 |
+| The issue's text is [not trusted](task-holds.md#only-trusted-text-runs), but for a planning session | 409 |
+| An ancestor is not marked ready, unless overridden (`not_ready_ancestor`) | 409 |
+| A dependency is not done, unless overridden (`missing_deps`) | 409 |
+| A planning session's task, started as anything else | 409 |
+| Plan, in a project that names no planning workflow | 422 |
+| The task already has a run queued, running or waiting; the answer names it | 409 |
+| Temporal is out of reach | 503 |
+| Temporal refuses the start | 502 |
+
+### A scheduled start
+
+The scheduler's start is refused (409) for more reasons, so a stale mirror never starts the wrong work:
+
+- its project is paused;
+- it is a scheduled task that is not due;
+- it carries `fact:needs-human`;
+- it is at the failure cap, unless a person released the streak;
+- its pool is at its cap.
+
+A person's start ignores these. It removes `fact:needs-human` from a held task before it starts; failing to is 502.
+
+## Choosing the workflow
+
+A task that names its workflow takes it: a scheduled task, planning, AI edit and an onboarding restart. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
+
+`route` is a pure function in the project's `.fact/hooks/route.py`. It takes a `TaskInfo` (`core/src/fact/core/hooks.py`) and answers a workflow class. A project that extends the stock uses the stock's hook unless it writes its own. Every project must have exactly one, and [the check](workflows.md) calls it over sample tasks.
+
+The task's parent comes from its mirror row, and its trigger is `scheduler`, `manual`, `plan` or `restart` (a lost run started again).
+
+The hook never runs in the API. `start_task` runs the framework workflow `fact.hook` on the project's workflow queue, in the project's own namespace, and waits at most 10 seconds (`api/src/fact/api/routing.py`).
+
+The run is pinned to the build id that answered, so routing and running read the same `.fact/`.
+
+### When routing fails
+
+Routing fails when the hook raises, answers something that is not a workflow of the version, or does not answer in time.
+
+| The start | What happens |
+| --- | --- |
+| Scheduled | no run is made, the task is [held](task-holds.md#routing-holds) with the error, 409 |
+| A person's | nothing is held; 409 with the error, 502 for a timeout |
+| Either, on a timeout while no runner of the pool is connected | nothing is held; 409 naming the pool, since it is no error of the project's |
+| Either, when Temporal refuses the call | nothing is held; 502 |
+
+## The run row
+
+The run is inserted as `queued` before Temporal is asked, so a workflow of a run always has its row. The row holds its slot from then on, and a scheduled task's fire is consumed in the same commit.
+
+The check for a run already going reads before it inserts, and no unique index backs it, so two starts in the same instant can both pass. Why: starts by hand are rare enough, and an index would have to handle runs that never reached Temporal.
+
+The workflow id is `run-<safe task key>-<n>`, `n` one past the highest ever used for the task, so a number is never reused. A number another start took at the same moment, or that Temporal already knows, is skipped for the next, up to 3 tries.
+
+A start that never reaches Temporal keeps its row as finished and `failed`, which keeps its id used. It gives its slot back, and it does not count as a run for the failure cap or the handoff note. A start that timed out may still have reached Temporal: its first activity then finds this row and updates it.
+
+## The workflow's input
+
+The workflow starts on `wf-<project>` with a `RunInput` (`core/src/fact/core/types.py`). It carries what workflow code cannot read for itself: the task, the repositories, the project's step defaults and classification rules, the stages of the workflow's file, the runner pool, the idle time of a session, the run's page link and the experiments' variants.
+
+The repositories come in merge order, each with the task's branch. They are only those the API admitted, never one a refused version adds on the default branch. A task with a [subject](internal-tasks.md#subject) gets the subject's.
+
+Each experiment the project declares assigns the run a variant, recorded on the row ([experiments](experiments-and-benchmarks.md)).
+
+Plan on a task whose last planning session left an uncommitted draft passes that draft and its saved session, so the planning resumes.
+
+Once Temporal took the run, the pending instructions are marked taken, and the notifications that an earlier run's failure or hold left are resolved.
+
+A dry run starts from its base SHAs instead, with no handoff note, releases no hold and resolves no notification.
+
+## The handoff note
+
+A run gets the note its task's last run left, whatever that run's outcome: what it did and why it ended. What writes it is in [run lifecycle](run-lifecycle.md).
+
+Only the latest finished run counts, skipping starts that never reached Temporal. An older note is never used, because it describes an older state of the branch.
+
+There is none when that run left none: writing it failed, or no workflow code ran at its end (a forced stop, or an end recorded from Temporal). There is none either after a planning run whose draft was discarded, since Plan then starts afresh.
+
+A scheduled task's run never gets one: each is new work on a fresh branch.

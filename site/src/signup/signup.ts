@@ -1,4 +1,4 @@
-// The "Keep me posted" signup (docs/spec/20-site.md, Signup): /api/subscribe checks the address and mails one signed
+// The "Keep me posted" signup (docs/spec/site.md, Signup): /api/subscribe checks the address and mails one signed
 // confirmation link; /api/confirm verifies it and adds the address to the list. Double opt-in, no database. Everything
 // outside (the mail, the list, the clock, the pages) is injected, so the Worker, the local preview and the
 // tests run the same code.

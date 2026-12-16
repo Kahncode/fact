@@ -9,7 +9,7 @@ import { FACTORY_PROJECT } from "@/lib/factory";
 import { routeTree } from "@/router";
 import { http, server } from "@/test/server";
 
-// The user home before and once there is a project of your own (docs/spec/11-ui-and-notifications.md, Home), through
+// The user home before and once there is a project of your own (docs/spec/ui-home.md, Home), through
 // the app's own routes and shell.
 
 function project(id: number, name: string): Schemas["ProjectOut"] {

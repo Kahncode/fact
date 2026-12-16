@@ -1,8 +1,8 @@
-# The `demo` image (`docs/deploy.md`, The demo; `docs/spec/20-site.md`, The demo): fact's API and built UI serving a
-# demo bundle, a static snapshot of one project, read only (`python -m fact.api.demo`). It needs no secret and no
-# variable: the bundle `scripts/demo_snapshot.py` wrote is read from the volume mounted at /bundle, and the server
-# works on a fresh copy of it, so the volume is never written. Not in .railway/railway.py: it is deployed by hand, to
-# the Railway environment `demo`.
+# The `demo` image (`docs/guides/deploy-demo.md`, Deploy the demo; `docs/spec/demo.md`, The demo): fact's API and built
+# UI serving a demo bundle, a static snapshot of one project, read only (`python -m fact.api.demo`). It needs no secret
+# and no variable: the bundle `scripts/demo_snapshot.py` wrote is read from the volume mounted at /bundle, and the
+# server works on a fresh copy of it, so the volume is never written. Not in .railway/railway.py: it is deployed by
+# hand, to the Railway environment `demo`.
 # Build from the repository root: docker build -f docker/demo.Dockerfile .
 
 # The UI's brand images are in git LFS, which Railway's checkout lacks: as in docker/api.Dockerfile, this stage swaps

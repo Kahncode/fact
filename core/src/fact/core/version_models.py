@@ -5,7 +5,8 @@ ORM models of the factory versions the API has run and of the runs a cloud upgra
 
 The API records its own version at each start: a new factory SHA becomes current and the one before stops being
 current then. When a version stopped being current is kept here, with the version, not on a worker's disk: the drain
-limit counts from it (`docs/spec/19-cloud.md`, Upgrades), and a control worker restarted on an empty disk finds it again.
+limit counts from it (`docs/spec/upgrades.md`, Upgrades), and a control worker restarted on an empty disk finds it
+again.
 """
 
 from datetime import datetime

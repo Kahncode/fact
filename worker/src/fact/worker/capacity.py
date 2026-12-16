@@ -1,5 +1,5 @@
 """
-A runner's live capacity: the slots it advertises (`docs/spec/19-cloud.md`, Control and runners).
+A runner's live capacity: the slots it advertises (`docs/spec/project-isolation.md`, Control and runners).
 
 `Advertiser` runs one round every `HEARTBEAT_S`: a round of the runner's usage watch (`usage_watch.UsageWatch`, which
 pauses the pools it serves once its Claude account reaches its reserve), then the heartbeat (`PUT /runner/heartbeat`):

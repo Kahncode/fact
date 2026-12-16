@@ -1,5 +1,5 @@
 """
-No run state in process memory (`docs/spec/06-workflow-authoring.md`, Workflow design principles: Survives a restart).
+No run state in process memory (`docs/spec/workflow-sdk.md`, Workflow design principles: Survives a restart).
 
 A run and its activities stay correct when a worker restarts and a retry lands in another process, so `fact.worker`
 and `fact.sdk` keep no run state in memory: no `asyncio.Lock`, `Event` or `Semaphore` (or a container of them, such as

@@ -1,7 +1,7 @@
 """
 How long each phase of an interactive turn took, from the person's message: stored on the turn's agent step.
 
-`docs/spec/16-decisions.md`, Interactive sessions resume fast, sets the targets: a warm turn adds about 2 s to the
+`docs/spec/planning-sessions.md`, Interactive sessions resume fast, sets the targets: a warm turn adds about 2 s to the
 model's time, a cold resume reaches its first token within 10 s. The workflow measures the phases it runs (the slot,
 the workspace, the restored session, the checkpoint and the total, `fact.sdk.turn_clock`); the agent step those of
 its harness (its start, the request to the first token, the model's time, `fact.worker.turn_timing`). The step's

@@ -1,5 +1,5 @@
 """
-The audit log (`16-decisions.md`, Factory admins reach everything, listed nowhere): who did each action.
+The audit log (`docs/spec/access.md`, Factory admins reach everything, listed nowhere): who did each action.
 
 `record` appends one `audit_log` row for an action a person takes, in the caller's transaction (the caller commits):
 `actor` is their `users` id, and `via` is `factory_admin` when they are a factory admin with no role on the project
