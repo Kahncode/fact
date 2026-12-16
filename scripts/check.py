@@ -4,10 +4,11 @@ Run the checks a change needs: `.fact/repo.yaml`'s `lint` and `test`, the Checks
     uv run python scripts/check.py [lint|test] [--paths PATH ...]
 
 No mode runs both. `lint` fixes what it can (ruff, ESLint, Prettier) before the checks that only report; the run's lint
-step commits those fixes. CI's own lint never fixes. The changed paths are the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked
-files (`--paths` gives them instead); `plan` maps them to commands the way CI's `paths` job does, so a change that is
-only docs runs nothing and a change to one package runs its tests and its dependents'. CI runs the full suite on every
-PR (`.github/workflows/ci.yaml`); this is the quick local pass before it, never a replacement.
+step commits those fixes. CI's own lint never fixes. The changed paths are the diff of `origin/<default branch>...HEAD`
+plus uncommitted and untracked files (`--paths` gives them instead); `plan` maps them to commands the way CI's `paths`
+job does, so a change that is only docs runs nothing (but the size check of a changed root `AGENTS.md`) and a change to
+one package runs its tests and its dependents'. CI runs the full suite on every PR (`.github/workflows/ci.yaml`); this
+is the quick local pass before it, never a replacement.
 
 Each command is printed as `$ ...` before it runs, as the setup step logs its commands (`scripts/setup.py`). A failure
 does not stop the others, so one run shows every failure; the exit code is 1 when any failed.
@@ -102,6 +103,9 @@ def lint_commands(paths: list[str]) -> list[Command]:
     if not all(is_docs(path) for path in paths):
         # no code file over 300 lines (AGENTS.md, Quality gates), whatever the change touches; last, on the fixed files
         lengths.append(uv("python", "scripts/file_lengths.py"))
+    if "AGENTS.md" in paths:
+        # the root AGENTS.md stays within 32 KiB (AGENTS.md, Quality gates), even in a change that is only docs
+        lengths.append(uv("python", "scripts/agents_size.py"))
     if any(is_python(path) for path in paths):
         commands += [
             uv("ruff", "check", "--fix", "."),

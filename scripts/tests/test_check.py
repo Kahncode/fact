@@ -50,13 +50,18 @@ def pytest_run(paths: list[str], **kwargs: object) -> list[str]:
 @pytest.mark.parametrize(
     "paths",
     [
-        ["docs/spec/07-reference-workflow.md", "AGENTS.md", "CLAUDE.md"],
+        ["docs/spec/07-reference-workflow.md", "CLAUDE.md"],
         ["README.md", "worker/README.md", "site/README.md"],
         [],
     ],
 )
 def test_only_docs_runs_nothing(paths: list[str]) -> None:
     assert planned(paths) == []
+
+
+def test_a_changed_agents_md_runs_its_size_check_alone_even_with_only_docs() -> None:
+    assert planned(["AGENTS.md", "docs/spec/README.md"]) == ["uv run python scripts/agents_size.py"]
+    assert planned(["AGENTS.md"], "test") == []
 
 
 @pytest.mark.parametrize(

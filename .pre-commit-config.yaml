@@ -39,6 +39,13 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      # The root AGENTS.md stays within 32 KiB (AGENTS.md, Quality gates): the detail goes to the doc that owns it.
+      - id: agents-size
+        name: agents-size
+        entry: uv run python scripts/agents_size.py
+        language: system
+        files: ^(AGENTS\.md|scripts/agents_size\.py)$
+        pass_filenames: false
       # docs/ is inert (AGENTS.md): no code, script, test, config, Dockerfile or workflow reads a path under it.
       - id: docs-inert
         name: docs-inert

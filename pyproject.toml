@@ -109,7 +109,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 ] # Railway's IaC file, evaluated by path by the Railway CLI
 
 [tool.importlinter]
-# Package boundaries from AGENTS.md (Key patterns), checked by `uv run lint-imports` in pre-commit and CI.
+# Package boundaries from docs/ARCHITECTURE.md (Package Dependencies), checked by `uv run lint-imports` in pre-commit and CI.
 # Project workflows (.fact/workflows/) are loaded by path, so `python -m fact.sdk.check .fact` checks their imports.
 root_packages = [
     "fact.core",
