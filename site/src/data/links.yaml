@@ -6,7 +6,8 @@ see_it: https://demo.sofact.dev
 # The Discord invite, set by a person; while it is empty the Discord button shows disabled. Made by the Discord bot
 # `fact`, as an invite shows the account that made it; it never expires and opens #fact.
 discord: "https://discord.gg/7AyrFQQRsE"
-docs: /docs/
+# Empty until the docs are built, which leaves Docs out of the footer; then /docs/.
+docs: ""
 privacy: /privacy
 # The donation pages, each set by a person once it is live. While both are empty the Sponsor button, the footer's
 # Sponsor link and the /sponsor page are left out of the site; each card of /sponsor shows only once its link is set.
