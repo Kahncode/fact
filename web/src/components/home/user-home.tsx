@@ -9,7 +9,7 @@ import { Heading } from "@/components/ui/heading";
 import { noProjectYet } from "@/lib/factory";
 
 // The user home (docs/spec/11-ui-and-notifications.md, Home): your projects, each card a link to it, then your inbox
-// across projects,; each row names its project. Nothing else: what runs and what finished are on each project.
+// across projects; each row names its project. Nothing else: what runs and what finished are on each project.
 // Before there is a project of your own, New project instead: creating one is the only thing to do.
 // Deleting a project lands here with `?deleted=<project>`, shown as a notice until dismissed.
 
