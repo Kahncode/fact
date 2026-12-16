@@ -1,7 +1,7 @@
 """
 A project's workflows and control activities run on its runners, in its namespace; the control worker keeps `_factory`.
 
-The Temporal test needs the dev server (the `temporal` CLI on PATH, or the sandbox image's): the time-skipping test
+The Temporal test needs the dev server (the `temporal` CLI): the time-skipping test
 server has no Worker Deployment Versioning. It runs a run, the swap a `.fact/` change makes and a run on the new version;
 how the old version then drains and stops is asserted on fakes (`test_config_versions.py`, the generation's record of it
 in `test_generation.py`), never by waiting on Temporal.
@@ -14,8 +14,6 @@ from pathlib import Path
 import httpx
 import pytest
 import temporal_server
-from fact.core.activity_contract import WRITE_HANDOFF
-from fact.core.activity_inputs import HandoffInput
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
@@ -32,12 +30,10 @@ from fact.worker.runner_config import checked_settings
 from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_workers import Machine, VersionWorkers
 from home_repo import HOME, HomeRepo
-from temporalio import activity
 from temporalio.contrib.pydantic import pydantic_data_converter
-from test_pinned_run import TEMPORAL, Build
+from test_pinned_run import Build
 
 FACTORY = "d" * 40
-DEV_SERVER = TEMPORAL or temporal_server.existing(temporal_server.DEV_SERVER)
 QUICK = """
 from fact.sdk import Workflow
 from fact.sdk import workflow as fact_workflow
@@ -48,18 +44,6 @@ class Quick(Workflow):
     async def steps(self) -> None:
         return None
 """
-
-
-class Version(Build):
-    """A version's control activities, recording the build each ran on, with the handoff every run end writes."""
-
-    def activities(self) -> list:
-        @activity.defn(name=WRITE_HANDOFF)
-        async def write_handoff(note: HandoffInput) -> str:  # noqa: ARG001
-            self._record(WRITE_HANDOFF, self.name)
-            return ""
-
-        return [*super().activities(), write_handoff]
 
 
 @dataclass(frozen=True)
@@ -102,7 +86,6 @@ def test_a_runner_holding_the_app_key_or_the_service_token_does_not_start() -> N
             checked_settings(settings, environ)
 
 
-@pytest.mark.skipif(DEV_SERVER is None, reason="no Temporal dev server")
 @pytest.mark.usefixtures("runs_local")
 async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -110,19 +93,17 @@ async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
     project = f"iso-{uuid.uuid4().hex[:8]}"
     repo = HomeRepo(tmp_path)
     repo.push({".fact/workflows/quick.py": QUICK})
-    builds: dict[str, Version] = {}
+    builds: dict[str, Build] = {}
 
     def activities(*args: object, **_kwargs: object) -> list:  # the version's control activities, by its build
         version: ProjectWorkflows = args[4]  # type: ignore[assignment]
-        return builds.setdefault(version.version, Version(version.version)).activities()
+        return builds.setdefault(version.version, Build(version.version)).activities()
 
     monkeypatch.setattr(version_workers, "factory_activities", activities)
     settings = Settings(data_dir=tmp_path / "data")
     clones = Clones(repo.bare)
     first = await load_project(project, HOME, clones.remote_url, settings.pinned_dir, FACTORY, settings=settings)
-    env_cm = await temporal_server.start_local(
-        data_converter=pydantic_data_converter, dev_server_existing_path=DEV_SERVER
-    )
+    env_cm = await temporal_server.start_local(data_converter=pydantic_data_converter)
     async with env_cm as env, httpx.AsyncClient(transport=httpx.MockTransport(_api)) as http:
         clients = TemporalClients(env.client, settings.temporal)
         workers = VersionWorkers(

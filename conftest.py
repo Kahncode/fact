@@ -11,11 +11,13 @@ import asyncio
 import logging
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 
 import asyncpg
 import boto3
@@ -29,7 +31,8 @@ from fact.core.settings_sections import S3Settings
 from filelock import FileLock
 from moto.server import ThreadedMotoServer
 from pydantic import SecretStr
-from sqlalchemy import URL, make_url
+from sqlalchemy import URL, Engine, event, make_url
+from sqlalchemy.dialects.sqlite.aiosqlite import AsyncAdapt_aiosqlite_connection
 
 # Tests read this checkout's fact.yaml, never one a developer's shell points `FACT_CONFIG` at: an outside file
 # (the main checkout seen from a worktree, say) can carry keys this branch has removed or renamed.
@@ -55,6 +58,20 @@ if TESTING not in sys.path:
 pytest_plugins = ["shard"]
 
 TEST_DATABASE_VAR = "FACT_TEST_DATABASE_URL"
+
+
+@event.listens_for(Engine, "connect")
+def _never_wait_for_the_disk(dbapi_connection: Any, _record: object) -> None:  # noqa: ANN401
+    """
+    Commit to a test's SQLite file without waiting for the disk to have it, which only a power cut would tell.
+
+    A commit otherwise waits for a disk sync, and CI's Windows disk stalls for seconds at times: a request then passed
+    a test's own 5 s limit, and the migrations (a sync each) took most of a test's 60 s.
+    """
+    if isinstance(dbapi_connection, (sqlite3.Connection, AsyncAdapt_aiosqlite_connection)):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA synchronous=OFF")
+        cursor.close()
 
 
 def postgres_server() -> URL | None:

@@ -1,45 +1,69 @@
 """
-Start a Temporal test environment from the server binaries baked into fact's sandbox image, else by download.
+Start a Temporal test environment, and end its server with the test process.
 
-Every test that starts a `WorkflowEnvironment` comes here, so a run's tests never depend on the network or the
-container's clock to fetch a server (`.fact/sandboxes/python/Dockerfile` puts both binaries at `SERVERS_DIR`, at the
-versions the locked temporalio downloads). Without them (a developer's machine, CI) temporalio downloads its default
-version, as it always did.
+Every test that starts a `WorkflowEnvironment` comes here. fact's sandbox image holds both server binaries at
+`SERVERS_DIR` (`.fact/sandboxes/python/Dockerfile`), so a run's tests never depend on the network or the container's
+clock to fetch one.
+
+- `start_local`, the Temporal CLI's dev server: the image's, else the pinned one in `.tools/` (`temporal_cli.py`), else
+  the `temporal` on PATH. Without any it fails, saying how to install one: a test never downloads it nor skips.
+- `start_time_skipping`, the Java test server: the image's, else temporalio downloads its default version.
+
+A server never outlives the test process, even one that is killed (`server_guard`).
 """
 
+import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
+import server_guard
+import temporal_cli
 from temporalio.converter import DataConverter
 from temporalio.testing import WorkflowEnvironment
 
 SERVERS_DIR = Path("/opt/temporal")
 TEST_SERVER = SERVERS_DIR / "temporal-test-server"  # for `start_time_skipping`
-DEV_SERVER = SERVERS_DIR / "temporal"  # the Temporal CLI, for `start_local`
+DEV_SERVER = temporal_cli.PREINSTALLED  # for `start_local`
+TOOLS = Path(__file__).resolve().parent.parent / ".tools"
 
 
-def existing(binary: Path) -> str | None:
-    """Return the binary's path when it is there, else None: temporalio then downloads its own."""
-    return str(binary) if binary.is_file() else None
+def dev_server() -> str:
+    """Return the Temporal CLI to start; `RuntimeError` when none is installed."""
+    for path in (DEV_SERVER, temporal_cli.installed_path(TOOLS)):
+        if path.is_file():
+            return str(path)
+    if (on_path := shutil.which("temporal")) is not None:
+        return on_path
+    msg = (
+        "the Temporal CLI is not installed for the tests, which never download it:"
+        " run `uv run --no-project python -I testing/temporal_cli.py .tools` once"
+    )
+    raise RuntimeError(msg)
 
 
 async def start_time_skipping(
     *, data_converter: DataConverter = DataConverter.default, identity: str | None = None
 ) -> WorkflowEnvironment:
-    return await WorkflowEnvironment.start_time_skipping(
-        data_converter=data_converter, identity=identity, test_server_existing_path=existing(TEST_SERVER)
-    )
+    with server_guard.guarding_new_children():
+        return await WorkflowEnvironment.start_time_skipping(
+            data_converter=data_converter,
+            identity=identity,
+            test_server_existing_path=str(TEST_SERVER) if TEST_SERVER.is_file() else None,
+        )
 
 
 async def start_local(
     *,
     data_converter: DataConverter = DataConverter.default,
-    dev_server_existing_path: str | None = None,
+    namespace: str = "default",
     dev_server_extra_args: Sequence[str] = (),
 ) -> WorkflowEnvironment:
-    """Start a dev server: the CLI the caller names (a test that needs one on PATH), else the image's, else a download."""
-    return await WorkflowEnvironment.start_local(
-        data_converter=data_converter,
-        dev_server_existing_path=dev_server_existing_path or existing(DEV_SERVER),
-        dev_server_extra_args=list(dev_server_extra_args),
-    )
+    """Start a dev server holding `namespace`, which the environment's client is in."""
+    cli = dev_server()
+    with server_guard.guarding_new_children():
+        return await WorkflowEnvironment.start_local(
+            data_converter=data_converter,
+            namespace=namespace,
+            dev_server_existing_path=cli,
+            dev_server_extra_args=list(dev_server_extra_args),
+        )

@@ -21,6 +21,8 @@ STEPS: list[tuple[list[str], Path]] = [
     # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py), as CI does:
     # a test never downloads it; once installed, it is reused
     (["uv", "run", "--no-project", "python", "-I", "core/src/fact/core/betterleaks.py", ".tools"], ROOT),
+    # the pinned Temporal CLI, the same way: the tests' dev server (testing/temporal_server.py)
+    (["uv", "run", "--no-project", "python", "-I", "testing/temporal_cli.py", ".tools"], ROOT),
 ]
 HINTS = {"uv": "install uv", "pnpm": "corepack enable"}
 

@@ -23,7 +23,8 @@ pytest, Vitest and Playwright are all covered.
 ## Deterministic
 
 - Time is Temporal's time-skipping environment, an injected clock, or an `asyncio.Event` or future the test sets. pytest-timeout's 60 s is the last resort, never the wait itself.
-- A Temporal environment starts through `testing/temporal_server.py` (`start_time_skipping`, `start_local`), never `WorkflowEnvironment` directly: it uses the servers fact's sandbox image ships, so a test never downloads one.
+- A Temporal environment starts through `testing/temporal_server.py` (`start_time_skipping`, `start_local`), never `WorkflowEnvironment` directly: it uses the servers fact's sandbox image ships, and ends a server with the test process, even a killed one (`testing/server_guard.py`: on Windows pytest-timeout ends the whole process).
+- A test that needs Temporal's dev server (Worker Deployment Versioning, Schedules) calls `start_local` and never skips: the pinned CLI is installed ahead in `.tools/` (CI and `scripts/setup.py` do it, or a developer once: `uv run --no-project python -I testing/temporal_cli.py .tools`), else the `temporal` on PATH is used, and without either the test fails saying so.
 - A scan (`fact.core.secrets`) uses the betterleaks fact's sandbox image installs, or the one in `.tools/` (CI and `scripts/setup.py` install it there, or a developer once: `uv run python -I core/src/fact/core/betterleaks.py .tools`); the root `conftest.py` never lets a test download it.
 - A fixture that betterleaks would flag (it scans fact's repository in pre-commit and CI) is obviously fake text or built at runtime (`"ghp_" + "..."`). Never an inline allow comment (pre-commit and CI pass `--ignore-gitleaks-allow`) and never an entry in `.github/betterleaks.toml`, which is for known non-secrets outside tests.
 - A test on a shared Temporal server reads time from the server (`await env.get_current_time()`); earlier tests have skipped its clock ahead.

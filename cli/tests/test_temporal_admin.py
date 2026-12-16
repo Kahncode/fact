@@ -5,8 +5,6 @@ Needs the `temporal` CLI (dev server): the time-skipping test server has no Work
 """
 
 import asyncio
-import shutil
-import uuid
 from collections.abc import AsyncIterator
 from datetime import timedelta
 
@@ -14,21 +12,22 @@ import pytest
 import temporal_server
 from fact.cli import temporal_admin
 from fact.cli.dev_commands import temporal_endpoint
+from fact.core.activity_contract import workflow_queue
 from fact.core.settings import Settings
+from fact.core.temporal_namespaces import project_namespace
 from temporalio.testing import WorkflowEnvironment
 from test_drainage import FAST_DRAINAGE, _make_current, _until, _worker
 
-TEMPORAL = shutil.which("temporal")
+PROJECT = "clean"
+NAMESPACE = project_namespace(Settings().temporal, PROJECT)  # where the project's versions are
 # a stopped worker counts as a poller for minutes by default, and Temporal refuses to delete its version meanwhile
 FAST_POLLERS = ["--dynamic-config-value", 'matching.PollerHistoryTTL="1s"']
-
-pytestmark = pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is not on PATH")
 
 
 @pytest.fixture
 async def env() -> AsyncIterator[WorkflowEnvironment]:
     started = await temporal_server.start_local(
-        dev_server_existing_path=TEMPORAL, dev_server_extra_args=[*FAST_DRAINAGE, *FAST_POLLERS]
+        namespace=NAMESPACE, dev_server_extra_args=[*FAST_DRAINAGE, *FAST_POLLERS]
     )
     async with started:
         yield started
@@ -50,7 +49,7 @@ async def test_fact_dev_sets_the_namespace_retention(env: WorkflowEnvironment) -
 
 async def test_a_drained_version_is_deleted_and_the_current_one_refused(env: WorkflowEnvironment) -> None:
     settings = _settings(env)
-    queue = f"wf-clean-{uuid.uuid4().hex[:8]}"
+    queue = workflow_queue(PROJECT)
     async with _worker(env.client, queue, "old"):
         await _make_current(env.client, queue, "old")
     async with _worker(env.client, queue, "new"):
