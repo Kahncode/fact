@@ -1,5 +1,5 @@
 """
-The harness protocol's files, wherever the runner keeps them (`fact.core.harness_protocol`, `worker/README.md`).
+The harness protocol's files, wherever the runner keeps them (`fact.core.harness_protocol`, `docs/as-built/harnesses.md`).
 
 Each agent step attempt gets its own folder of the workspace, `<root>/.fact-harness/<stage>-<attempt>/`, outside every
 clone so nothing of it is committed: `request.json` (`FACT_HARNESS_REQUEST`), `events.jsonl` (`FACT_HARNESS_EVENTS`,
