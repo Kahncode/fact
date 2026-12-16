@@ -20,9 +20,11 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.events import ChangeEvent, ChangeType
 from fact.core.artifacts import step_key
+from fact.core.benchmarks import BenchmarkTask
 from fact.core.enums import ProjectVisibility, StepStatus
+from fact.core.exposures import RunExposure
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
-from fact.core.gates import WorkflowStatus
+from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
 from fact.core.models import Notification, Project, Run, RunOutputRow, Step
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, FastAPI
@@ -38,7 +40,8 @@ NOTIFICATION_IDS = {"pub": 1, "priv": 2, "inner": 3}  # each project's one Inbox
 
 class _Handle:
     async def query(self, *_args: object, **_kwargs: object) -> WorkflowStatus:
-        return WorkflowStatus(stage="implement", attempt=1)
+        session = SessionStatus(stage_id="implement", state=SessionState.WAITING)  # a chat's session, for its reads
+        return WorkflowStatus(stage="implement", attempt=1, session=session)
 
 
 class _Client:
@@ -47,7 +50,7 @@ class _Client:
 
 
 class _Temporal:
-    """A Temporal whose every workflow answers the status query: the run page's live view."""
+    """A Temporal whose every workflow answers the status query: the run page's live view and a chat's session."""
 
     async def client(self, namespace: str | None = None) -> _Client:  # noqa: ARG002 - every namespace alike
         return _Client()
@@ -55,7 +58,11 @@ class _Temporal:
 
 @pytest.fixture
 async def seeded(app: FastAPI) -> FastAPI:
-    """Projects `pub`, `priv` and `inner` (internal), each with a run, its step, an output, a task and an Inbox item."""
+    """
+    Projects `pub`, `priv` and `inner` (internal), each with a run, its step, an output, a task and an Inbox item.
+
+    Each task is also a benchmark task, and each run is exposed to an experiment, for the Improve tab's reads.
+    """
     app.state.temporal = _Temporal()
     now = datetime.now(UTC)
     async with app.state.sessions() as session, session.begin():
@@ -92,7 +99,9 @@ async def seeded(app: FastAPI) -> FastAPI:
             )
             session.add(RunOutputRow(run_id=run_id, key="k", output_type="proposal"))  # `_url` names an output `k`
             session.add(MirroredTask(key=_task(name), project=name, title="t", state="open", body="b"))
-            await session.flush()  # the run, before the notification about it
+            session.add(BenchmarkTask(project_id=row.id, task_key=_task(name)))  # the task is a benchmark task too
+            await session.flush()  # the run, before the notification and the exposure about it
+            session.add(RunExposure(run_id=run_id, experiment="log", variant="default"))  # `_url` names it
             session.add(
                 Notification(
                     id=NOTIFICATION_IDS[name],

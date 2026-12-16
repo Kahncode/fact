@@ -121,6 +121,16 @@ def test_edits_leave_out_and_stage_runs_and_idle_days_go_with_durations_kept(mad
     assert str(going).startswith("2026-12-13 04:30")
 
 
+def test_the_improve_tabs_rows_are_kept_as_at_the_moment_without_a_left_out_runs(made: tuple) -> None:
+    _, bundle, _, _ = made
+    assert _query(bundle, "SELECT task_key, deleted_at FROM benchmark_tasks") == [("gh:example/fact#1", None)]
+    assert _query(bundle, "SELECT id FROM benchmark_points") == [(1,)]
+    assert _query(bundle, "SELECT run_id, point_id FROM benchmark_runs") == [("old", 1)]
+    assert _query(bundle, "SELECT run_id FROM run_exposures") == [("old",)]
+    assert _query(bundle, "SELECT run_id, name FROM run_scores") == [("old", "kept")]
+    assert _query(bundle, "SELECT name, deleted_at FROM scorers") == [("before", None)]
+
+
 def test_planted_secrets_paths_user_and_email_are_absent(made: tuple) -> None:
     factory, bundle, outcome, _ = made
     blob = b"".join(contents(bundle).values()).decode("utf-8", errors="replace")

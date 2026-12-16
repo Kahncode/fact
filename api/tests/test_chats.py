@@ -6,10 +6,11 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+from fact.api import organizations
 from fact.api.auth.session import COOKIE, Identity
 from fact.core.access_models import User
-from fact.core.conversation_models import TaskMessage
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.conversation_models import ChatRead, TaskMessage
+from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
 from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.settings import Settings, reset_settings
@@ -167,3 +168,23 @@ async def test_opening_a_chat_marks_it_read_for_that_person_only(app: FastAPI, c
         assert opened.status_code == HTTPStatus.NO_CONTENT, opened.text
         assert [c["unread"] for c in (await ada.get(CHATS)).json()] == [False]
         assert [c["unread"] for c in (await grace.get("/api/v1/chats")).json()] == [True]
+
+
+async def test_a_visitor_of_a_public_project_reads_its_chats_with_none_unread_and_marks_nothing(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    chat = await _session(app, client, 5)
+    async with app.state.sessions() as session, session.begin():
+        project = await session.scalar(select(Project).where(Project.name == PROJECT))
+        assert project is not None
+        project.visibility = "public"
+        project.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as visitor:
+        listed = await visitor.get(CHATS)
+        refused = await visitor.post(f"/api/v1/runs/{chat['run']['run_id']}/chat/read")
+
+    assert listed.status_code == HTTPStatus.OK, listed.text
+    assert [(c["key"], c["unread"]) for c in listed.json()] == [(chat["key"], False)]
+    assert refused.status_code == HTTPStatus.UNAUTHORIZED
+    async with app.state.sessions() as session:
+        assert (await session.scalars(select(ChatRead))).all() == []

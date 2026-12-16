@@ -4,7 +4,7 @@ Benchmarks' routes (`docs/spec/21-experiments-and-benchmarks.md`, Benchmarks; `f
 - `POST /api/v1/projects/{project}/benchmarks` (**Add to benchmarks**, `project(write)`, audited `benchmark.add`):
   a new benchmark task, a copy of a task (`task_key`: its text, labels and base SHAs, `fact.api.benchmark_tasks`) or
   written by hand (`title`, `body`, `base_sha` for every repository of the project).
-- `GET .../benchmarks`: the benchmark tasks not deleted, each with its latest point with no variant forced;
+- `GET .../benchmarks` (as each read here, anyone's on a public project): the benchmark tasks not deleted, each with its latest point with no variant forced;
   `GET .../benchmarks/tasks/{key}` one; `DELETE` deletes it (`project(write)`, audited `benchmark.delete`), its runs
   and points kept as history.
 - `GET .../benchmarks/tasks/{key}/points`: its points, oldest first (`fact.api.benchmark_points`);
@@ -52,10 +52,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-READ = [USER, project_policy("read", by_project())]
+READ = [USER, project_policy("read", by_project(), anonymous=True)]
 WRITE = [USER, project_policy("write", by_project())]
 # a benchmark task's routes resolve its project from the key: one asked through another project's path is not found
-TASK_READ = [USER, project_policy("read", by_task())]
+TASK_READ = [USER, project_policy("read", by_task(), anonymous=True)]
 TASK_WRITE = [USER, project_policy("write", by_task())]
 
 
