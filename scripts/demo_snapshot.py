@@ -31,7 +31,7 @@ from pathlib import Path
 
 from demo_snapshot_edits import EDITS, leave_out, load_edits, remove_idle_days, stage
 from demo_snapshot_files import copy_files, remove, run_files, scan_bundle, scrub_database
-from demo_snapshot_moment import apply_moment, recompute_totals, record_merges
+from demo_snapshot_moment import apply_moment, recompute_totals, record_merges, word_gates
 from demo_snapshot_scrub import Report, Scrubber, held_from_env
 from demo_snapshot_tables import SnapshotError, copy_database, keep_project
 from fact.api.demo.bundle import ARTIFACTS, DATABASE, HOME, Manifest, write_manifest
@@ -105,6 +105,7 @@ def _edit(database: Path, options: Options) -> tuple[dict[str, int], list[str]]:
             project_id = session.scalars(select(Project.id)).one()
             counts["runs staged"] = len([stage(session, project_id, s, options.at) for s in edits.stage])
             session.flush()
+            counts["gates worded as today's"] = word_gates(session)
             counts["merges recorded as auto merged"] = record_merges(session)
             recompute_totals(session)
     finally:

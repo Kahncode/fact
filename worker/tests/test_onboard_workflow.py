@@ -155,7 +155,9 @@ async def test_out_of_repairs_the_check_asks_at_the_needs_human_gate() -> None:
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert _asked(onboarding) == ["needs_human"]
-    assert "after 3 fix sessions" in _gate(onboarding, "needs_human").details["summary"]
+    details = _gate(onboarding, "needs_human").details
+    assert "after 3 fix sessions" in details["summary"]
+    assert details["human_need"] == "retry"
 
 
 async def test_the_agents_read_edit_and_run_git_but_have_no_general_shell() -> None:

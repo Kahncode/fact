@@ -1,0 +1,59 @@
+import { LinkifiedText } from "@/components/linkified-text";
+import { Writes } from "@/components/read-only";
+import { Field } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { GATE_NOTE_MAX } from "@/lib/gate-note";
+
+// What every gate's card is made of (`gate.tsx`, `gate-choice.tsx`): what is asked, the note, and what answers it.
+
+export type Decision = "approve" | "reject";
+export interface GateControls {
+  note: string;
+  onNote: (note: string) => void;
+  onDecide: (decision: Decision) => void;
+  /** The decision being sent, until it settles; none while nothing is. */
+  answering: Decision | undefined;
+  error?: string | undefined;
+  /** Show the inbox's keys on the buttons. */
+  shortcuts?: boolean;
+  /** Whether Stop's form is open (the inbox's `x` opens it), with its setter; the card keeps its own without them. */
+  stopping?: boolean | undefined;
+  onStopping?: ((open: boolean) => void) | undefined;
+}
+
+export function NoteField({
+  label,
+  placeholder,
+  controls,
+}: {
+  label: string;
+  placeholder: string;
+  controls: GateControls;
+}) {
+  return (
+    <Field label={label} limit={{ value: controls.note, max: GATE_NOTE_MAX }}>
+      <Writes className="flex w-full flex-col">
+        {(readOnly) => (
+          <Textarea
+            value={controls.note}
+            disabled={readOnly}
+            onChange={(event) => {
+              controls.onNote(event.target.value);
+            }}
+            rows={3}
+            placeholder={placeholder}
+          />
+        )}
+      </Writes>
+    </Field>
+  );
+}
+
+/** The question, the steps or the gate's summary, as the agent wrote it. */
+export function Asked({ text }: { text: string }) {
+  return text ? (
+    <p className="reading wrap-anywhere whitespace-pre-wrap">
+      <LinkifiedText text={text} />
+    </p>
+  ) : null;
+}

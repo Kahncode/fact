@@ -1,90 +1,52 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { useAnswerGate } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
+import type { IconName } from "@/lib/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
-import { LinkifiedText } from "@/components/linkified-text";
-import { Writes } from "@/components/read-only";
+import { DecisionCard, type ChoiceLabels } from "@/components/needs-you/gate-choice";
+import { Asked, NoteField, type GateControls } from "@/components/needs-you/gate-fields";
 import { StopForm } from "@/components/run/run-actions";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
-import { Field } from "@/components/ui/input";
-import { GATE_NOTE_MAX, noteTooLong } from "@/lib/gate-note";
-import { Textarea } from "@/components/ui/textarea";
+import { noteTooLong } from "@/lib/gate-note";
 
 // A gate's card, by what it needs (docs/spec/11-ui-and-notifications.md, Needs you card): an action gate shows the
 // steps, Done (with optional instructions) and Stop; an instruction gate the question, Answer (the answer) and Stop.
-// Done and Answer approve the gate with the text as its note, which resumes the run; Stop is the run page's Stop. A gate
-// asking no need (onboarding's, checks out of fixes) keeps Approve and Reject. The inbox drives it (its `a`/`x` keys and
-// its own answer); everywhere else it answers the gate itself.
+// Checks out of fixes show Try again (with optional instructions) and Stop. Done, Answer and Try again approve the gate with
+// the text as its note, which resumes the run; Stop is the run page's Stop. A gate with no need is a choice (onboarding's,
+// a project's own): Approve and Decline, or the names its workflow gave them. The inbox drives it (its `a`/`x` keys and its
+// own answer); everywhere else it answers the gate itself.
 
-export type Decision = "approve" | "reject";
 type HumanNeed = Schemas["HumanNeed"];
 
-export interface GateControls {
-  note: string;
-  onNote: (note: string) => void;
-  onDecide: (decision: Decision) => void;
-  /** The decision being sent, until it settles; none while nothing is. */
-  answering: Decision | undefined;
-  error?: string | undefined;
-  /** Show the inbox's keys on the buttons. */
-  shortcuts?: boolean;
-  /** Whether Stop's form is open (the inbox's `x` opens it), with its setter; the card keeps its own without them. */
-  stopping?: boolean | undefined;
-  onStopping?: ((open: boolean) => void) | undefined;
-}
-
-const FIELDS: Record<HumanNeed, { reason: string; label: string; placeholder: string }> = {
+const FIELDS: Record<
+  HumanNeed,
+  { reason: string; label: string; placeholder: string; submit: string; icon: IconName }
+> = {
   action: {
     reason: "Do this, then choose Done.",
     label: "Instructions (optional)",
     placeholder: "What you did or found, and what the agent should do next.",
+    submit: "Done",
+    icon: "done",
   },
   instruction: {
     reason: "The agent has a question.",
     label: "Your answer",
     placeholder: "Your answer",
+    submit: "Answer",
+    icon: "send",
+  },
+  retry: {
+    reason: "The checks still fail: try again, or stop the run.",
+    label: "Instructions (optional)",
+    placeholder: "What the next fix session should know.",
+    submit: "Try again",
+    icon: "retry",
   },
 };
-
-function NoteField({
-  label,
-  placeholder,
-  controls,
-}: {
-  label: string;
-  placeholder: string;
-  controls: GateControls;
-}) {
-  return (
-    <Field label={label} limit={{ value: controls.note, max: GATE_NOTE_MAX }}>
-      <Writes className="flex w-full flex-col">
-        {(readOnly) => (
-          <Textarea
-            value={controls.note}
-            disabled={readOnly}
-            onChange={(event) => {
-              controls.onNote(event.target.value);
-            }}
-            rows={3}
-            placeholder={placeholder}
-          />
-        )}
-      </Writes>
-    </Field>
-  );
-}
-
-/** The question, the steps or the gate's summary, as the agent wrote it. */
-function Asked({ text }: { text: string }) {
-  return text ? (
-    <p className="reading wrap-anywhere whitespace-pre-wrap">
-      <LinkifiedText text={text} />
-    </p>
-  ) : null;
-}
 
 /** Done or Answer, Stop, and Stop's form once opened. */
 function NeedCard({
@@ -147,8 +109,8 @@ function NeedCard({
         disabled={busy || unanswered || tooLong}
         pending={answering === "approve"}
       >
-        <Icon name={need === "action" ? "done" : "send"} />
-        {need === "action" ? "Done" : "Answer"} {shortcuts && <Kbd>a</Kbd>}
+        <Icon name={fields.icon} />
+        {fields.submit} {shortcuts && <Kbd>a</Kbd>}
       </Button>
       {runId && (
         <Button
@@ -169,77 +131,18 @@ function NeedCard({
   );
 }
 
-/** A gate asking no need (onboarding's, checks out of fixes): Approve or Reject, with a reply, as it always was. */
-function DecisionCard({ question, controls }: { question: string; controls: GateControls }) {
-  const { note, onDecide, answering, error, shortcuts = false } = controls;
-  const form = useId();
-  const blocked = answering !== undefined || noteTooLong(note);
-  const body = (
-    <form
-      id={form}
-      className="flex flex-col gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!blocked) onDecide("approve");
-      }}
-    >
-      <Asked text={question} />
-      <NoteField
-        label="Your answer"
-        placeholder="Your answer, or why you reject it"
-        controls={controls}
-      />
-    </form>
-  );
-  const decision = (value: Decision, label: ReactNode) => (
-    <Button
-      writes
-      type={value === "approve" ? "submit" : "button"}
-      form={value === "approve" ? form : undefined}
-      size="sm"
-      variant={value === "approve" ? "default" : "secondary"}
-      disabled={blocked}
-      pending={answering === value}
-      onClick={
-        value === "reject"
-          ? () => {
-              onDecide("reject");
-            }
-          : undefined
-      }
-    >
-      {label}
-    </Button>
-  );
-  return (
-    <NeedsYouCard reason="The agent has a question." body={body} error={error}>
-      {decision(
-        "approve",
-        <>
-          <Icon name="approve" />
-          Approve {shortcuts && <Kbd>a</Kbd>}
-        </>,
-      )}
-      {decision(
-        "reject",
-        <>
-          <Icon name="reject" />
-          Reject {shortcuts && <Kbd>x</Kbd>}
-        </>,
-      )}
-    </NeedsYouCard>
-  );
-}
-
 export function GateCard({
   question,
   need,
+  labels,
   runId,
   controls,
 }: {
   question: string;
-  /** What the gate needs (its `human_need`); none for a gate asking no need. */
+  /** What the gate needs (its `human_need`); none for a choice. */
   need: HumanNeed | null | undefined;
+  /** A choice's own button names. */
+  labels?: ChoiceLabels | undefined;
   /** The gate's run, which Stop stops. */
   runId: string | null | undefined;
   controls: GateControls;
@@ -247,7 +150,7 @@ export function GateCard({
   return need ? (
     <NeedCard need={need} question={question} runId={runId ?? undefined} controls={controls} />
   ) : (
-    <DecisionCard question={question} controls={controls} />
+    <DecisionCard question={question} labels={labels} controls={controls} />
   );
 }
 
@@ -257,11 +160,13 @@ export function OwnGate({
   gateId,
   question,
   need,
+  labels,
 }: {
   runId: string;
   gateId: string;
   question: string;
   need: HumanNeed | null | undefined;
+  labels?: ChoiceLabels | undefined;
 }) {
   const answer = useAnswerGate(runId);
   const [note, setNote] = useState("");
@@ -274,5 +179,7 @@ export function OwnGate({
     answering: answer.isPending || answer.isSuccess ? answer.variables.decision : undefined,
     error: answer.error?.message,
   };
-  return <GateCard question={question} need={need} runId={runId} controls={controls} />;
+  return (
+    <GateCard question={question} need={need} labels={labels} runId={runId} controls={controls} />
+  );
 }

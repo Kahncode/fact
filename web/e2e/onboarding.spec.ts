@@ -37,7 +37,7 @@ test("the review gate is answered in the onboarding view, and the run moves on",
 
   const card = page.getByRole("region", { name: "Needs you" });
   await expect(card).toContainText("Review widgets's .fact/");
-  await card.getByLabel("Your answer").fill("looks right");
+  await card.getByLabel("Note (optional)").fill("looks right");
   await card.getByRole("button", { name: /Approve/ }).click();
 
   await expect(stages.getByRole("listitem", { name: /^Review \.fact\/: Done/ })).toBeVisible();

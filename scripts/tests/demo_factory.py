@@ -3,7 +3,8 @@ A made-up factory to make demo snapshots of (`scripts/demo_snapshot.py`): data f
 
 Project `fact`, at the moment `AT`: `old` ended five days before (two idle days follow), `left` (two days before, left
 out by the edits), `going` (started an hour before: its `implement` ended, its `checks` still going then, a `review`
-started later, and the run ended later), `late` (the first run of `#3`, started later); task `#4` has none. Beside it,
+started later, and the run ended later), `asking` (waiting then at a gate an older fact opened, checks out of fixes,
+answered later), `late` (the first run of `#3`, started later); task `#4` has none. Beside it,
 what must never reach a bundle: another project and its run, users, an audit row, a webhook delivery, a runner's
 heartbeat, and a table no one listed. Things to scrub are planted in a notification, a step's outputs and the logs.
 What the Improve tab reads, made before the moment and after it: a benchmark task and its points, `old` a run of the
@@ -40,6 +41,7 @@ EMAIL = "ada.lovelace@example.org"
 TOKEN = "ghp" + "_" + "Zq8Lr2Vx6Nc4Tb1Wm9Ky3Hd7Gf5Js0Pa2Ue8"
 ENV_SECRET = "s3cr3t-" + "value-of-the-factory-0042"
 UNLISTED = "custom_notes"
+OUT_OF_FIXES = "checks still failing after 1 fix session: test. Approve to try again, reject to end the run."
 
 
 @dataclass
@@ -78,6 +80,8 @@ def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
         Run(id="going", workflow_id="wf-going", task_key="gh:example/fact#2", status=RunStatus.FINISHED,
             outcome="succeeded", created_at=_at(hours=-1), started_at=_at(hours=-1), ended_at=_at(hours=1),
             cost_usd=3, **common),
+        Run(id="asking", workflow_id="wf-asking", task_key="gh:example/fact#5", status=RunStatus.FINISHED,
+            outcome="succeeded", created_at=_at(hours=-1), started_at=_at(hours=-1), ended_at=_at(hours=1), **common),
         Run(id="late", workflow_id="wf-late", task_key="gh:example/fact#3", status=RunStatus.FINISHED,
             outcome="succeeded", created_at=_at(hours=2), started_at=_at(hours=2), ended_at=_at(hours=3), **common),
         Run(id="elsewhere", workflow_id="wf-else", task_key="gh:example/other#1", project_id=other_id,
@@ -95,6 +99,10 @@ def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
              outcome="passed", started_at=_at(minutes=-10), ended_at=_at(minutes=10), cost_usd=2, harness="x"),
         Step(id="going-3", run_id="going", stage_id="review", executor="agent", status=StepStatus.FINISHED,
              outcome="passed", started_at=_at(minutes=20), ended_at=_at(minutes=50)),
+        Step(id="asking-1", run_id="asking", stage_id="needs_human", executor="gate", attempt=1,
+             status=StepStatus.FINISHED, outcome="passed", started_at=_at(minutes=-3), ended_at=_at(minutes=5),
+             inputs={"stage": "needs_human", "details": {"summary": OUT_OF_FIXES, "stage": "checks"}},
+             outputs={"gate_id": "needs_human-1", "decision": "approve"}),
     ]  # fmt: skip
     merged = [  # both merged before fact recorded how
         RunOutputRow(run_id=run, key="change_set", output_type="change_set", state="merged", data={},
@@ -105,6 +113,9 @@ def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
         Notification(project_id=project_id, run_id="going", notification_type="run_failed", title="Failed",
                      dedupe_key="going:x", created_at=_at(minutes=-5), resolved_at=_at(minutes=30),
                      body=f"See {home}{'/'}notes by {USER} <{EMAIL}>, token {TOKEN}, {MACHINE} at {PROXY}"),
+        Notification(project_id=project_id, run_id="asking", notification_type="gate_waiting", title="Waits",
+                     dedupe_key="asking:gate:needs_human-1", created_at=_at(minutes=-3), resolved_at=_at(minutes=5),
+                     body=f"{OUT_OF_FIXES}\n\nApprove or reject it in the inbox."),
     ]  # fmt: skip
     people = [
         User(supabase_id="u1", github_login="ada", factory_admin=True, created_at=_at(days=-30)),

@@ -3,25 +3,30 @@ import { useState } from "react";
 import { expect, test } from "vitest";
 
 import { LIMITS } from "@/api/limits";
-import { GateCard, type Decision } from "@/components/needs-you/gate";
+import { GateCard } from "@/components/needs-you/gate";
+import type { ChoiceLabels } from "@/components/needs-you/gate-choice";
+import type { Decision } from "@/components/needs-you/gate-fields";
 
 // A gate's answer longer than the API takes (`GateAnswerIn.note`) is refused with a 422 the person cannot read: the
-// field says so and Approve and Reject (or Done and Answer, for a gate asking a need) wait until it is shortened (DESIGN.md, Components: Field, Limit).
+// field says so and Approve and Decline (or Done, Answer and Try again, for a gate with a need) wait until it is shortened (DESIGN.md, Components: Field, Limit).
 
 const MAX = LIMITS.GateAnswerIn.note;
 
 function Gate({
   decided,
   need = null,
+  labels,
 }: {
   decided: Decision[];
-  need?: "action" | "instruction" | null;
+  need?: "action" | "instruction" | "retry" | null;
+  labels?: ChoiceLabels;
 }) {
   const [note, setNote] = useState("");
   return (
     <GateCard
       question="Ship it?"
       need={need}
+      labels={labels}
       runId={undefined}
       controls={{
         note,
@@ -33,12 +38,12 @@ function Gate({
   );
 }
 
-test("an answer past the API's limit marks the field, shows the counter and turns Approve and Reject off", () => {
+test("an answer past the API's limit marks the field, shows the counter and turns Approve and Decline off", () => {
   const decided: Decision[] = [];
   render(<Gate decided={decided} />);
-  const answer = screen.getByRole("textbox", { name: "Your answer" });
+  const answer = screen.getByRole("textbox", { name: "Note (optional)" });
   const approve = screen.getByRole("button", { name: "Approve" });
-  const reject = screen.getByRole("button", { name: "Reject" });
+  const decline = screen.getByRole("button", { name: "Decline" });
 
   fireEvent.change(answer, { target: { value: "a".repeat(MAX) } });
   expect(answer).not.toHaveAttribute("aria-invalid");
@@ -52,7 +57,7 @@ test("an answer past the API's limit marks the field, shows the counter and turn
     "Too long: 4,000 characters at most, this has 4,001.",
   );
   expect(approve).toBeDisabled();
-  expect(reject).toBeDisabled();
+  expect(decline).toBeDisabled();
   const form = answer.closest("form");
   if (form) fireEvent.submit(form);
   expect(form).not.toBeNull();
@@ -60,13 +65,14 @@ test("an answer past the API's limit marks the field, shows the counter and turn
 
   fireEvent.change(answer, { target: { value: "short" } });
   expect(screen.queryByTestId("limit-counter")).toBeNull();
-  fireEvent.click(reject);
+  fireEvent.click(decline);
   expect(decided).toEqual(["reject"]);
 });
 
 test.each([
   ["action", "Instructions (optional)", "Done"],
   ["instruction", "Your answer", "Answer"],
+  ["retry", "Instructions (optional)", "Try again"],
 ] as const)(
   "a %s gate's text past the API's limit turns %s's submit off",
   (need, label, submit) => {
@@ -86,3 +92,20 @@ test.each([
     expect(decided).toEqual(["approve"]);
   },
 );
+
+test("checks out of fixes are tried again without a word", () => {
+  const decided: Decision[] = [];
+  render(<Gate decided={decided} need="retry" />);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(decided).toEqual(["approve"]);
+});
+
+test("a choice's buttons have the names its workflow gave them", () => {
+  const decided: Decision[] = [];
+  render(
+    <Gate decided={decided} labels={{ approve_label: "Deploy", decline_label: "Don't deploy" }} />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Don't deploy" }));
+  fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
+  expect(decided).toEqual(["reject", "approve"]);
+});

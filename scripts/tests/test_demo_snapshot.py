@@ -1,5 +1,6 @@
 """The demo snapshot (`scripts/demo_snapshot.py`) of a made-up factory: what it keeps, the moment, the edits, the scrub."""
 
+import json
 import sqlite3
 import sys
 from contextlib import closing
@@ -76,17 +77,33 @@ def test_the_factory_is_left_as_it_was(made: tuple) -> None:
 
 def test_the_moment_reopens_what_was_going_and_cuts_what_came_later(made: tuple) -> None:
     _, bundle, _, _ = made
-    assert {r for (r,) in _query(bundle, "SELECT id FROM runs")} == {"old", "reviewed", "going", _staged(bundle)}
+    assert {r for (r,) in _query(bundle, "SELECT id FROM runs")} == {
+        "old",
+        "reviewed",
+        "going",
+        "asking",
+        _staged(bundle),
+    }
     assert _query(bundle, "SELECT status, outcome, ended_at FROM runs WHERE id = 'going'") == [("running", None, None)]
     steps = _query(bundle, "SELECT stage_id, status, ended_at IS NULL FROM steps WHERE run_id = 'going' ORDER BY 1")
     assert steps == [("checks", "running", 1), ("implement", "finished", 0)]  # `review` started later
     assert _query(bundle, "SELECT cost_usd FROM runs WHERE id = 'going'") == [(1,)]  # only its finished step
-    assert _query(bundle, "SELECT resolved_at FROM notifications") == [(None,)]
+    assert _query(bundle, "SELECT DISTINCT resolved_at FROM notifications") == [(None,)]
     labels = dict(_query(bundle, "SELECT key, labels FROM tasks"))
     assert "fact:ready" in str(labels["gh:example/fact#3"])  # first run after the moment: in the queue
     assert "fact:ready" not in str(labels["gh:example/fact#1"])
     trust = dict(_query(bundle, "SELECT key, trust FROM tasks"))
     assert (trust["gh:example/fact#3"], trust["gh:example/fact#1"]) == ("trusted", None)  # else the queue holds it
+
+
+def test_a_gate_open_at_the_moment_asks_in_todays_words(made: tuple) -> None:
+    _, bundle, _, _ = made
+    asked = "checks still failing after 1 fix session: test."
+    [(status, outputs)] = _query(bundle, "SELECT status, outputs FROM steps WHERE id = 'asking-1'")
+    details = {"summary": asked, "stage": "checks", "human_need": "retry"}
+    assert status == "waiting"
+    assert json.loads(str(outputs)) == {"gate_id": "needs_human-1", "stage": "needs_human", "details": details}
+    assert _query(bundle, "SELECT body FROM notifications WHERE run_id = 'asking'") == [(asked,)]
 
 
 def _staged(bundle: Path) -> str:
@@ -136,7 +153,7 @@ def test_planted_secrets_paths_user_and_email_are_absent(made: tuple) -> None:
     blob = b"".join(contents(bundle).values()).decode("utf-8", errors="replace")
     for planted in (TOKEN, ENV_SECRET, EMAIL, factory.home.as_posix(), USER, MACHINE, PROXY):
         assert planted not in blob
-    [(body,)] = _query(bundle, "SELECT body FROM notifications")
+    [(body,)] = _query(bundle, "SELECT body FROM notifications WHERE run_id = 'going'")
     assert "/home/user" in str(body)
     assert "someone@example.com" in str(body)
     assert "[scrubbed]" in str(body)

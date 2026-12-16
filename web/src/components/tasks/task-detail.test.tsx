@@ -81,9 +81,9 @@ test("a task whose run asks a question is answered on the task's page, as in the
   const card = await screen.findByRole("region", { name: "Needs you" });
   expect(card).toHaveTextContent(/^Needs instruction\. The agent has a question\.Ship the plan\?/);
   expect(card).not.toHaveTextContent("inbox");
-  // the run is open: Answer or Stop it, never Approve or Reject
+  // the run is open: Answer or Stop it, never Approve or Decline
   expect(within(card).getByRole("button", { name: "Stop" })).toBeEnabled();
-  expect(within(card).queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
+  expect(within(card).queryByRole("button", { name: /Approve|Decline/ })).toBeNull();
   const answer = within(card).getByRole("button", { name: "Answer" });
   expect(answer).toBeDisabled(); // an answer says something
   fireEvent.change(within(card).getByLabelText("Your answer"), { target: { value: "go" } });

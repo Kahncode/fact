@@ -40,15 +40,25 @@ async def test_a_gate_needs_what_its_agent_asked(client: AsyncClient) -> None:
     acts, asks, review = await _run(client, "wf-1"), await _run(client, "wf-2"), await _run(client, "wf-3")
     await _gate(client, acts, "needs_human-1", {"human_need": "action", "action": "Add the secret."})
     await _gate(client, asks, "needs_human-1", {"human_need": "instruction", "question": "Which one?"})
-    await _gate(client, review, "review-1", {"summary": "Review the config."})  # onboarding's: no need
+    await _gate(client, review, "review-1", {"summary": "Review the config."})  # onboarding's: a choice
+    named = {"summary": "Deploy?", "approve_label": "Deploy", "decline_label": "Not now"}
+    release, checks = await _run(client, "wf-4"), await _run(client, "wf-5")
+    await _gate(client, release, "needs_human-1", named)
+    await _gate(client, checks, "needs_human-1", {"human_need": "retry"})
 
     assert await _listed(client) == {
         f"{acts}:gate:needs_human-1": "action",
         f"{asks}:gate:needs_human-1": "instruction",
         f"{review}:gate:review-1": None,
+        f"{release}:gate:needs_human-1": None,
+        f"{checks}:gate:needs_human-1": "retry",
     }
     needs = (await client.get(f"/api/v1/runs/{acts}")).json()["needs"]
     assert (needs["gate_id"], needs["human_need"]) == ("needs_human-1", "action")
+    needs = (await client.get(f"/api/v1/runs/{release}")).json()["needs"]
+    assert (needs["approve_label"], needs["decline_label"]) == ("Deploy", "Not now")
+    items = (await client.get("/api/v1/notifications", params={"project": "fact"})).json()["items"]
+    assert {i["approve_label"] for i in items} == {None, "Deploy"}
 
 
 async def test_a_held_task_needs_an_action_unless_a_run_held_it(client: AsyncClient) -> None:

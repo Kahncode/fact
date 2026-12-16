@@ -26,8 +26,10 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import NOTIFY, RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
     from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
-    from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
+    from fact.core.enums import HumanNeed, NotificationSeverity, NotificationType, StepOutcome
     from fact.core.gates import (
+        APPROVE_LABEL,
+        DECLINE_LABEL,
         GateAnswer,
         GateDecision,
         OpenGate,
@@ -47,6 +49,12 @@ TITLE_MAX_CHARS = 300
 KEY_MAX_CHARS = 300  # `NotifyInput` refuses longer: a ValidationError would fail the workflow task
 
 
+def gate_labels(details: dict[str, Any] | None, approve: str | None, decline: str | None) -> dict[str, Any]:
+    """Return the gate's details with the names its workflow gave its two buttons, those it gave."""
+    given = {APPROVE_LABEL: approve, DECLINE_LABEL: decline}
+    return {**(details or {}), **{field: label for field, label in given.items() if label}}
+
+
 def gate_id(stage_id: str, attempt: int) -> str:
     """Return a gate's id: its stage and attempt, so every gate of a run has its own, however many share a stage."""
     return f"{stage_id}-{attempt}"
@@ -62,14 +70,21 @@ class HumanSteps(SteeringSteps):
         self._outcomes: list[StageOutcome] = []
         self._waiting: str | None = None
 
-    async def gate(self, stage: str | Stage, details: dict[str, Any] | None = None) -> GateAnswer:
+    async def gate(
+        self,
+        stage: str | Stage,
+        details: dict[str, Any] | None = None,
+        *,
+        approve: str | None = None,
+        decline: str | None = None,
+    ) -> GateAnswer:
         """
         Open a gate and wait for a person to answer it through the `answer_gate` update; return the answer.
 
         The gate's step is stage `stage` (a declared stage, or a library stage's id), numbered like any other stage;
-        its id is unique within the run (`gate_id`).
+        its id is unique within the run (`gate_id`). `approve` and `decline` name its two buttons (`gate_labels`).
         """
-        gate, step_id = await self.open_gate(stage, details)
+        gate, step_id = await self.open_gate(stage, gate_labels(details, approve, decline))
         await self.run.long_waits.enter()  # a long wait: no slot, no workspace; the next step that needs them asks
         await workflow.wait_condition(lambda: gate.gate_id in self._answers)
         return await self.close_gate(gate, step_id)
@@ -180,13 +195,17 @@ class HumanSteps(SteeringSteps):
 
     def _gate_need(self, gate: OpenGate) -> str:
         """
-        Say what a gate asking no need needs, for the task's comment: its summary, and how to answer.
+        Say what a gate no agent asked for needs, for the task's comment: its summary, and how to answer.
 
-        Only a gate with no `human_need` (onboarding's, checks out of fixes) is approved or rejected; `ask_person`
-        words its own comment by need (Done or Answer, or Stop).
+        The words are its buttons' in the Inbox: Try again or Stop for checks out of fixes (`retry`), else the labels
+        its workflow gave, Approve and Decline without. `ask_person` words its own comment (Done or Answer, or Stop).
         """
         need = str(gate.details.get("summary", "")) or f"gate {gate.gate_id} ({gate.stage})"
-        return f"{need} (approve or reject it in fact's inbox)"
+        if gate.details.get("human_need") == HumanNeed.RETRY:
+            yes, no = "Try again", "Stop"
+        else:
+            yes, no = gate.details.get(APPROVE_LABEL) or "Approve", gate.details.get(DECLINE_LABEL) or "Decline"
+        return f"{need} (choose **{yes}** or **{no}** in fact's inbox)"
 
     async def _notify_gate(self, gate: OpenGate) -> None:
         """Notify `gate_waiting` with the gate's summary alone: the Inbox card says how to answer it, by its need."""

@@ -43,11 +43,13 @@ export function needOf(item: Notification): Need {
     gate_id: gateOf(item) ?? null,
     refusal: item.refusal ?? null,
     dedupe_key: item.dedupe_key,
-    // a gate's as the API says it (none: Approve and Reject); a hold's from what held it, as the API reads it
+    // a gate's as the API says it (none: a choice, its buttons named below); a hold's from what held it, as the API reads it
     human_need:
       item.notification_type === "gate_waiting"
         ? (item.human_need ?? null)
         : (needOfItem(item) ?? null),
+    approve_label: item.approve_label ?? null,
+    decline_label: item.decline_label ?? null,
   };
 }
 

@@ -136,10 +136,11 @@ class StepOutcome(StrEnum):
 
 
 class HumanNeed(StrEnum):
-    """What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens."""
+    """What a gate needs from a person: a blocked agent session's `action` or `instruction`, or fact's own `retry`."""
 
     ACTION = "action"  # work only a person can do (accounts, secrets, their machine): they do it and answer Done
     INSTRUCTION = "instruction"  # a decision or information: they answer the question
+    RETRY = "retry"  # checks out of fixes: they try again, with instructions or without (never an agent's answer)
 
 
 class NotificationType(StrEnum):

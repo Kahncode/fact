@@ -254,6 +254,8 @@ class TaskNeeds(BaseModel):
     # what it needs from a person: an action (Done) or an instruction (an answer, a reschedule); None for neither, such
     # as a gate asking no need (`fact.api.human_needs`)
     human_need: HumanNeed | None = None
+    approve_label: str | None = None  # a gate's own names for its two buttons, where its workflow gave them
+    decline_label: str | None = None
 
 
 class RunDetail(RunOut):

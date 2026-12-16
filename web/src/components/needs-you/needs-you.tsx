@@ -8,7 +8,8 @@ import { Icon } from "@/components/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
-import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
+import { GateCard, OwnGate } from "@/components/needs-you/gate";
+import type { GateControls } from "@/components/needs-you/gate-fields";
 import { HeldCard } from "@/components/needs-you/held";
 import { NeedContext, PROBLEM_TYPES, type Need } from "@/components/needs-you/need";
 import { ProblemCard } from "@/components/needs-you/problem";
@@ -101,10 +102,22 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
   const question = need.body.trim();
   if (gate)
     return (
-      <GateCard question={question} need={need.human_need} runId={need.run_id} controls={gate} />
+      <GateCard
+        question={question}
+        need={need.human_need}
+        labels={need}
+        runId={need.run_id}
+        controls={gate}
+      />
     );
   return need.run_id && need.gate_id ? (
-    <OwnGate runId={need.run_id} gateId={need.gate_id} question={question} need={need.human_need} />
+    <OwnGate
+      runId={need.run_id}
+      gateId={need.gate_id}
+      question={question}
+      need={need.human_need}
+      labels={need}
+    />
   ) : null;
 }
 

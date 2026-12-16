@@ -6,15 +6,15 @@ or of the run that asks for something: every notification type but the informati
 render it with the inbox's Needs you card.
 """
 
-from fact.api.human_needs import gate_id_of, human_needs
+from fact.api.human_needs import ItemNeed, gate_id_of, human_needs
 from fact.api.run_schemas import TaskNeeds
-from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, HumanNeed
+from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES
 from fact.core.models import Notification
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-def _needs(found: Notification, human_need: HumanNeed | None) -> TaskNeeds:
+def _needs(found: Notification, need: ItemNeed) -> TaskNeeds:
     return TaskNeeds(
         notification_id=found.id,
         run_id=found.run_id,
@@ -24,7 +24,7 @@ def _needs(found: Notification, human_need: HumanNeed | None) -> TaskNeeds:
         task_key=found.task_key,
         link=found.link,
         gate_id=gate_id_of(found),
-        human_need=human_need,
+        **need._asdict(),
     )
 
 
@@ -42,7 +42,7 @@ async def _newest(session: AsyncSession, about: ColumnElement[bool]) -> TaskNeed
     found = await session.scalar(query)
     if found is None:
         return None
-    return _needs(found, (await human_needs(session, [found])).get(found.id))
+    return _needs(found, (await human_needs(session, [found])).get(found.id, ItemNeed()))
 
 
 async def task_needs(session: AsyncSession, task_key: str, run_ids: list[str]) -> TaskNeeds | None:
