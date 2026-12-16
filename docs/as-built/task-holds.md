@@ -1,0 +1,140 @@
+# Task holds
+
+Why a ready task does not start, what puts and lifts the `fact:needs-human` hold, which issue text is trusted, and what a person can do: release, instruct the next run, or drop the task.
+
+## Holds
+
+A hold is the reason a ready task waits. It is shown, never hidden: the preview, the Tasks page and the task's own page name it.
+
+| Hold | Why | Ends when |
+| --- | --- | --- |
+| `paused` | its project is paused | the project is resumed |
+| `factory` | a factory problem refuses its project, such as a `fact` range only a newer fact satisfies | the factory is fixed; Home shows it |
+| `incompatible` | its project's `fact` range excludes this version, or its settings cannot be read | the project changes it |
+| `needs_human` | it carries `fact:needs-human` | a person releases it, or a routing hold's cause is fixed |
+| `parent` | an ancestor is not marked ready | the ancestor is |
+| `dependency` | a dependency is not done | it is |
+| `failure_cap` | its last runs failed | a person starts it, or releases it |
+| `pool_paused`, `runners`, `cap` | its [runner pool](runner-pools.md) takes no new run | the pool does again |
+| `halted` | the whole factory is [halted](runner-pools.md#halting-the-factory) | a factory admin releases it |
+
+A project's hold is read before the task's own. The page shows both, so a paused project does not hide what its task waits for.
+
+Run now is refused for a parent not ready or a dependency not done, unless the person overrides it. Both say "not before the plan says so", which a person may knowingly bypass. An incompatible project and the halt refuse every start.
+
+## The label is the hold
+
+A task that carries `fact:needs-human` is never started by the scheduler, whoever put the label there. The label is on the issue, or on an internal task's row. It is visible on GitHub and in the preview, where a hold kept only in fact's database would leave the issue looking ready.
+
+Adding the hold never removes `fact:ready`. `fact.core.tasks.events.hold` adds the label and comments why, and how to release it.
+
+### What holds a task
+
+- A run that ends `stopped` or `needs_human`, or `succeeded` with its change set still open or closed without merging.
+- The run that reaches the [failure cap](#failure-cap).
+- A [routing failure](#routing-holds) of a scheduled start.
+- Text that is [not trusted](#only-trusted-text-runs).
+- A parent or dependency in a repository no project syncs.
+- An open gate, until it is answered.
+- A person, or a planning session, that puts the label on.
+
+A run that ends `nothing_to_do`, or whose work was the tasks it filed, holds nothing: it [closes its task](task-sources.md#what-a-run-reports). The warning it leaves lets a person who disagrees reopen the issue. A planning run's stop holds nothing either.
+
+### One notification per hold
+
+A hold by a run's end sends one `task_held`, keyed by the run. A `stopped` run sends none: a person ended it and knows.
+
+A task held without a run gets one run-less `task_held` when the mirror first sees it held, and each sync pass adds a missing one. A task with an open `task_held`, a run in progress, or a latest run that a person stopped gets none.
+
+It is resolved when the label goes, the issue closes or a new run starts. See [gates and notifications](gates-and-notifications.md).
+
+### Release
+
+**Done** and **Reschedule** on the Needs you card both call `POST /projects/{project}/tasks/{key}/release`. It removes the label and, for an issue, hydrates it. Removing the label on GitHub does the same.
+
+In the UI Run now is off while a task is held. The API's start, when a person makes it, removes the label first.
+
+No run end removes a hold but `merged`, `completed` and `nothing_to_do`, which close the task.
+
+## Failure cap
+
+A task whose runs fail is started again, until `concurrency.max_failed_runs` (3) failed in a row. Only `failed` is retried: it is often transient, such as an infrastructure error or a flaky check. Every other end needs a person, and a retry would repeat or undo their decision.
+
+The count goes back from the newest run. It stops at a run that did not fail, and at the newest run a person started, which is itself counted. Run now is therefore the reset. A start that never reached Temporal does not count.
+
+The run that reaches the cap holds the task once: the label, a comment, the label on the mirror row, and a `task_held` on that run. The notification is the record that the streak was held, so nothing else needs to be stored.
+
+A person who removes the label releases the streak, and the scheduler tries the task again until its next failure, which holds it again.
+
+Holding is best effort. If it fails, the failure is logged and the cap still keeps the task from starting.
+
+## Only trusted text runs
+
+An issue's text becomes an agent's prompt, so an issue runs only when maintainers stand behind it. It is trusted when all of these are maintainers of the task repository or the App's own bot user:
+
+- its author;
+- whoever applied its latest `fact:ready`;
+- everyone who changed its title or body after that.
+
+A maintainer has write, maintain or admin access. The answer is cached per process for 5 minutes. Any other bot is not trusted, and an edit history too long to read whole counts as untrusted.
+
+The rules are in `core/src/fact/core/tasks/issue_trust.py`.
+
+### When it is judged
+
+Hydrating an open `fact:ready` issue judges it and stores the outcome on its row. An untrusted issue is never offered, and shows as ready but held, with who and how.
+
+Every start but a planning session's reads the history again from GitHub and refuses an untrusted issue (409). A planning session is exempt because a member reviews what it does.
+
+A failed permission lookup decides nothing: no start (502) and no hold. Nor does a `fact:ready` issue whose label event GitHub does not show yet, since GitHub fills the history after the issue. Each sync pass reads the undecided ones again.
+
+### The hold
+
+A sync pass holds an untrusted issue with a comment naming who and how. It does so once for each person and cause, and never while a run of it is in progress. The record is cleared once the issue is trusted, so a later untrusted change is held again.
+
+To release it, a maintainer reads the text, then applies `fact:ready` again or edits the text, which makes it theirs, and removes `fact:needs-human`.
+
+## Routing holds
+
+A scheduled start whose project's `route` hook gives no workflow makes no run. It holds the task with the error, and the scheduler goes on with its next candidate (`api/src/fact/api/routing_holds.py`).
+
+The hold is made once per error message. The mirror row keeps the error and the build id of the version that answered, so the same failure adds no second comment or notification.
+
+Fixing the hook releases it. Each time a version of the project becomes current, its worker tells the API that version's build id. Every routing hold another version answered, or none answered, is released, and the pool is filled.
+
+The build ids are compared so that a restart making the same failing version current again does not release a hold it would only take again. The worker has to say so because the API does not see config versions.
+
+A person can release it too: the task is routed again at once. A person's own start that fails to route holds nothing ([run start](run-start.md#when-routing-fails)).
+
+## Instructions for the next run
+
+A person can say something to the task's next run when they release it or start it with Run now (`api/src/fact/api/run_instructions.py`).
+
+The text is stored pending, with its author and time, in the release's transaction or just before the start. Blank text stores nothing. Text over the limit of a gate's note is refused (422), never cut.
+
+The author is the person's GitHub login, `factory admin` for an email sign-in without one, or `you` locally: never an email address, which a public project would show.
+
+The same text from the same author is kept once while pending. A Run now that failed leaves its text pending, so starting again does not give it twice.
+
+Every start passes the task's pending instructions to the run, oldest first: the scheduler's, Run now's, Plan's or a restart's. They are marked taken, and added to the task's conversation, only once Temporal took the run. A failed start takes none.
+
+A benchmark run takes none. How a session receives them is in [agent sessions](agent-sessions.md).
+
+## Drop
+
+Drop closes a task a person will not do: `POST /projects/{project}/tasks/{key}/drop`, with an optional note.
+
+It reads the task afresh and accepts only an open idea, planned or ready task. It refuses (409, saying why):
+
+| Task | Instead |
+| --- | --- |
+| with a run going, a planning run included | stop the run first |
+| held for a person | Done or Reschedule |
+| whose change set is open | close or merge the PR on GitHub |
+| closed | nothing to do |
+| scheduled | switch it off |
+| of a planning session | discard the session |
+
+An issue gets one comment, "Dropped by `<author>` from fact." and the note, then is closed as not planned. Its labels stay. It is closed in the mirror before the answer. A task fact created is closed as `dropped`, its note only logged.
+
+Dropping resolves the task's `task_filed` notification. The tasks it blocks and its sub-issues are left as they are.

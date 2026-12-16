@@ -1,0 +1,170 @@
+# The web UI
+
+How fact's web app is organised: what it is for, its URLs, navigation, keyboard and search, what a reader without write access sees, and how it stays up to date. Each page has its own document; the look and the shared UI rules are in [the design system](../design/README.md), and what works on a phone, how tasks link and how tables behave in its [patterns](../design/patterns.md).
+
+| Area | Page |
+| --- | --- |
+| Home, projects, new project | [ui-home.md](ui-home.md) |
+| Inbox and the Needs you card | [ui-inbox.md](ui-inbox.md) |
+| What notifies, and when a notification resolves | [notifications.md](notifications.md) |
+| Tasks | [ui-tasks.md](ui-tasks.md) |
+| Runs, the run page, step output | [ui-runs.md](ui-runs.md) |
+| Chats, the planning view, AI edit | [ui-chats.md](ui-chats.md) |
+| Project settings, runners, Admin | [ui-settings.md](ui-settings.md) |
+| What stops a project | [project-problems.md](project-problems.md) |
+| Insights | [ui-insights.md](ui-insights.md) |
+| Improve | [experiments.md](experiments.md), [benchmarks.md](benchmarks.md) |
+
+## The UI is the product
+
+fact is a web app. Everything a person does happens in the UI over the API: starting a run, answering a gate, sending an instruction, stopping a run, working with projects, tasks and notifications.
+
+The `fact` command only operates the machine the local factory runs on: `fact dev`, `use`, `shutdown`, `cleanup`, `reset`, `versions` and the development `scheduler` switch. What fact does is never a command; an agent that needs it calls the running API.
+
+The UI has no scheduler switch, because a factory's point is that it runs. Pausing a project is a project setting, kept out of the way ([ui-settings.md](ui-settings.md)).
+
+There is no factory settings page: whoever launches fact runs it. The UI shows fact's version, and a factory admin has [Admin](ui-settings.md).
+
+## GitHub first
+
+fact leans on the tools people already use instead of copying them:
+
+- Code is reviewed in the pull request on GitHub. The run page and the Inbox show each PR's state, CI and review status and link to it; fact has no diff viewer for PRs.
+- The tracker owns tasks. fact shows and acts on what the factory controls, and links to the tracker for the rest.
+- A page fact does not have links to the matching GitHub view.
+
+## Temporal's UI
+
+The factory's own UI is built around runs, steps, PRs and cost. Temporal's Web UI stays one click away, for debugging the engine: its timeline, event history, pending activities and downloadable history.
+
+Temporal's UI knows nothing of factory concepts: cost, transcripts, logs, PR and CI state, the stage graph, or anything across several runs. Nothing else in fact depends on it.
+
+A run page shows **Open in Temporal** to factory admins alone, since the hosted Temporal UI sits behind an access gate only they pass. Every link fact writes to a run, on GitHub or in a notification, is the run's page in fact's UI ([github.md](github.md)).
+
+## Pages and URLs
+
+A path level holds fixed words or one parameter, never both, so a name a person or tracker chose can never shadow a page. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). The API follows the same rule.
+
+At the root there are only fixed words:
+
+| Path | Page |
+| --- | --- |
+| `/` | Home's Overview: your inbox across projects; `?item=<id>` opens an item |
+| `/chats` | Home's Chats: every project's chats |
+| `/projects` | Every project |
+| `/new/project` | New project; `/new/<resource>` for what is created later, such as an organization |
+| `/admin` | Factory admin pages: `/admin/pools`, `/admin/kill-switch` |
+| `/login`, `/privacy` | Sign in; the privacy notice |
+| `/api`, `/auth`, `/health` | The API's own |
+| `/orgs/<org>`, `/settings` | Kept for organizations and a user's own settings |
+
+There is no `/inbox`: the inbox across projects is Home.
+
+A project is `/projects/<project>`, whose default page is its Home. Under it:
+
+| Path | Page |
+| --- | --- |
+| `inbox` | Inbox; `?item=<id>` opens an item |
+| `chats`, `chats/<key>`, `chats/new` | Chats, one chat, a chat before its first message |
+| `tasks`, `tasks/<key>` | Tasks, a task's page; `tasks/<key>/plan` redirects to the task's chat |
+| `runs`, `runs/<id>` | Runs, a run's page |
+| `insights` | Insights, per project and per workflow |
+| `improve` | Benchmarks, Experiments and Scorers |
+| `settings` | Settings |
+| `onboarding` | The onboarding view, which every path of the project opens until the project is active |
+
+Views and filters are search parameters (`?view=`, `?workflow=`, `?range=`), never path levels beside a parameter.
+
+Runs are read per project; no page lists runs across projects. Home is what spans projects.
+
+## Navigation
+
+Navigation is GitHub-like: a project is the first level, as a repository is on GitHub, and most things live under it. Settings layer the same way: organization, project, then user.
+
+A project's tabs are Home, Inbox, Chats, Tasks, Runs, Insights and Improve, with Settings a little apart. Home has two tabs: Overview and Chats.
+
+The header is as tall on every page, its tab row empty where there is no project, so the page below never moves. It holds, in order: the logo, the project switcher, the search box, the inbox icon with its count, and the avatar.
+
+**The project switcher** names where you are: Home on `/`, else the project with how many of its tasks need you.
+
+- It opens a menu of Home, then one row per project, the same content as Home's project cards, with a search field.
+- Picking a project keeps the tab you are on.
+- Its foot has All projects (`/projects`). New project is on that page, not in the switcher.
+
+**The avatar** is the GitHub picture, else initials, or a generic icon in a local `fact dev` session. It opens the user menu: who is signed in and how; **Admin**, in a group of its own, for factory admins and a local `fact dev`; the theme; Keyboard shortcuts; Privacy; and, apart, Sign out. A user's own settings join it later.
+
+**The theme** is Light, Dark or System, kept in the browser. Light is the default whatever the system's setting. Every page works in both themes.
+
+### Sub-navigation
+
+A tab with several views picks one in its left sidebar, each view with a URL. This holds for Insights, Inbox, Tasks, Improve and Admin. A segmented control only switches something inside one view, such as a table's split or a chart's range.
+
+The sidebar holds navigation only and does not collapse. Home's inbox keeps its controls above its list. How the sidebar behaves on narrow screens is still to be designed.
+
+## Keyboard and search
+
+The keyboard is a first-class way to work, as in Linear and Superhuman, kept small:
+
+| Keys | Action |
+| --- | --- |
+| `g h` | Home |
+| `g r`, `g t` | Runs, Tasks of the open project; Projects when none is open |
+| `g p` | Open the project switcher |
+| `j`, `k`, Enter | Move in any list, open the row |
+| `c` | The page's new item: a new task on Tasks, a new chat on Chats |
+| `a`, `x` | The open inbox item's primary action, and its Stop ([ui-inbox.md](ui-inbox.md)) |
+| `/`, Ctrl+K or ⌘K | The search box |
+| `?` | The shortcuts of the page you are on |
+
+- `g` then a letter reaches every page.
+- A page's main action has one key, shown on its button.
+- One registry drives both the handlers and the `?` sheet, so they never drift apart.
+- There is no remapping, and no chord beyond `g`.
+
+**One box searches and commands.** It finds projects, tasks (by title, key or issue number, fuzzy), runs (by id or task) and settings pages, with recent items first when empty. It also lists the safe actions that apply to what is open, such as Add instruction.
+
+Search answers fast enough to type through: results come from the task mirror and the database, never from a live read of the tracker.
+
+**Sync from GitHub** appears when the text names an issue: a full key (`gh:owner/repo#12` or `owner/repo#12`), found or not yet mirrored, or `12`, `#12` or `repo#12` when exactly one found issue has that number. It re-reads the issue into the mirror now, without waiting for the next task sync, and opens its page. It only reads the tracker, so it is safe in the box.
+
+**No dangerous action is ever in the box**, not even behind a form: nothing that starts work (Run now, Mark ready, a run for a found task), stops it, or answers a gate. Those stay on the page's own buttons and keys.
+
+Why: a stray Enter must never do harm.
+
+The box lists no action or page the viewer's role cannot use.
+
+## Public view
+
+Anyone opens `/projects/<project>/...` of a public project without signing in. `/`, `/chats` and any private or unknown project send an anonymous visitor to `/login`. What a role may read and do is decided in [access.md](access.md); this is how the UI shows it.
+
+- A banner on top of every page says "Public view, read only. Sign in to interact." The [demo](demo.md) says what it is instead, with no sign-in.
+- Every call to action stays visible but disabled, its tooltip saying this is a public view that cannot be modified.
+- Settings, onboarding, the project switcher and notifications are absent.
+- The Inbox is readable, its answers disabled.
+- Chats are readable: the list, a conversation and its panel. No chat is unread, and opening one marks nothing as read. The composer and every chat action are disabled.
+- Improve's views and pages are readable, every action disabled.
+- Logs and transcripts are read in their step panel, scrubbed, with no download.
+
+A signed-in person sees what their role on the project allows, decided in the same place:
+
+| Role | Sees |
+| --- | --- |
+| `viewer` | What a visitor does, plus the project switcher and notifications |
+| `member` | Every call to action and the Inbox |
+| `admin` | Also Settings with its Danger zone, and the admin actions (Resume, Abandon) |
+
+A viewer's banner offers no sign-in: "Read only. You can view this project. Your access comes from GitHub: write access to its repository lets you act here." A disabled action's tooltip says: "You can view this project, not change it: that needs write access to its repository on GitHub."
+
+## Frontend tech
+
+The UI is a React single-page app in strict TypeScript, built to static files. It talks to the API over HTTP only, so it can be hosted on its own, and its API types are generated from the API's OpenAPI schema.
+
+Why not Next.js: there is one API, nothing to index for search engines, and no need for server rendering. Reconsider if fact gets public pages that search engines should find.
+
+**Live updates** arrive over a server-sent stream of change hints, not data: each names what changed (a run, a step, a notification, a project) and the page refetches it.
+
+- There are no event ids and no replay: a client that reconnects refetches everything it shows at once.
+- A query is refetched at most once a second, at the end of that second, so the last hint is never lost.
+- A step's hint refetches only its run's reads, and a run's hint only the open task's page when the run is of that task.
+
+`fact dev` serves the UI with a development server that reloads on change; a pinned factory serves a built bundle, which is never committed. [web-app](../as-built/web-app.md) describes both.

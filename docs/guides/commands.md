@@ -1,0 +1,196 @@
+# Commands
+
+Every command of fact's repository, by what you are doing. Run Python commands from the repository root with `uv run`, and `pnpm` commands in `web/` or `site/`. Set up first: [Development](development.md#set-up).
+
+**The CLI operates the factory's machine, nothing more.** Everything fact does (tasks, runs, gates, instructions, projects) happens in the UI over the API, so never add a command for it. An agent that needs it calls the running API (`settings.api_url`, such as `POST /api/v1/runs`).
+
+## Install
+
+| Do | Command |
+| --- | --- |
+| All of the below | `uv run python scripts/setup.py` |
+| Python packages | `uv sync` |
+| Git hooks | `uv run pre-commit install --install-hooks` |
+| The web UI's dependencies | `pnpm install --frozen-lockfile` in `web/` |
+| The pinned betterleaks the tests scan with, once | `uv run python -I core/src/fact/core/betterleaks.py .tools` |
+| The pinned Temporal CLI the tests start, once | `uv run --no-project python -I testing/temporal_cli.py .tools` |
+
+fact's sandbox image already has the last two. A test never downloads them: without betterleaks a scan fails saying so, and without the pinned Temporal CLI the tests use the `temporal` on PATH, else fail saying so.
+
+## Check a change
+
+| Do | Command |
+| --- | --- |
+| Run the checks the change needs | `uv run python scripts/check.py` (`lint` or `test` alone; `--paths <path> ...`) |
+| Lint Python, fixing what it can | `uv run ruff check . --fix` |
+| Format Python | `uv run ruff format .` |
+| Check package boundaries | `uv run lint-imports` |
+| Check the 300-line limit | `uv run python scripts/file_lengths.py` |
+| Check the size of `AGENTS.md` (32 KiB) | `uv run python scripts/agents_size.py` |
+| Check that nothing reads `docs/` | `uv run python scripts/docs_inert.py` |
+| Check that liveness is only `process_alive` | `uv run python scripts/process_liveness.py` |
+
+`scripts/check.py` is what a run's `Checks` step runs (`.fact/repo.yaml`). It reads the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files, and chooses as CI's `paths` job does:
+
+- A change of only docs runs nothing, but `agents_size.py` for a changed `AGENTS.md`.
+- Python paths run ruff, the formatter, `lint-imports`, `docs_inert.py` and `process_liveness.py`; `.fact/`, `factory/.fact/` and `sdk/` also run `fact.sdk.check`.
+- A package runs its own tests and its dependents': `core` runs all six, `sdk` also runs `worker`. A changed test file runs itself, and `scripts/` its own tests.
+- Anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) runs the full suite.
+- `web/` and `api/openapi.json` run `pnpm lint:fix`, `format`, `typecheck` and `test` in `web/`.
+- Any change but docs runs `file_lengths.py`, last.
+
+It prints each command as `$ ...`, and a failure does not stop the others. Its `lint` fixes what it can; CI's never fixes. Put the mode before `--paths`, which takes every argument after it.
+
+## Tests
+
+Read the [testing rules](testing.md) first. An agent session runs the tests of its own change, never the whole suite: that is CI's.
+
+| Do | Command |
+| --- | --- |
+| One package | `uv run pytest core/tests` |
+| One file or one test | `uv run pytest path/to/test_file.py::test_name` |
+| In-process, for a debugger or `-s` | add `-n0` |
+| The database tests on Postgres | `FACT_TEST_DATABASE_URL=postgresql://<server>/postgres uv run pytest core/tests api/tests` |
+| The web UI's unit and component tests | `pnpm test` (`pnpm test:watch`) in `web/` |
+| The web UI's Playwright scenarios | `pnpm e2e` (`--workers`, `--repeat-each`) in `web/` |
+| A screenshot of every page, in both themes | `pnpm e2e:screens` in `web/` |
+
+Tests run in parallel by default: `-n auto`, at most 4 workers.
+
+On Postgres each test gets a fresh database, so the server's user must be able to create databases.
+
+Playwright needs its browser once: `pnpm exec playwright install --only-shell chromium`. fact's sandbox has it.
+
+`pnpm e2e:screens` clears `web/e2e/.screens/` and writes `<page>-<theme>.png` there (git-ignored), to compare before and after a UI change. A page still showing a `Loading the …` state after the timeout fails instead of being taken.
+
+## The web UI and the site
+
+| Do | Command |
+| --- | --- |
+| Dev server | `pnpm dev` |
+| Lint (ESLint and Prettier) | `pnpm lint` (`pnpm format` fixes the formatting) |
+| Type-check | `pnpm typecheck` |
+| Build | `pnpm build` (`SITE_ENV=production` for the site's live build) |
+| The built site with its signup routes | `pnpm preview:functions` in `site/` |
+
+All but the last exist in both `web/` and `site/`; the site's `pnpm test` covers its signup. More in [`site/README.md`](../../site/README.md).
+
+`pnpm preview:functions` needs no account: without `RESEND_API_KEY` in `site/.dev.vars` the confirmation link prints, and a confirmed address goes to `site/.dev-contacts.json`.
+
+## Regenerate generated files
+
+CI fails on a stale generated file, the site's figures aside. Never edit one by hand.
+
+| File | After | Command |
+| --- | --- | --- |
+| `api/openapi.json` | An intended API change | `uv run python scripts/openapi_snapshot.py`, then `pnpm gen:api` in `web/` |
+| `web/src/api/schema.ts`, `web/src/api/limits.ts` | `api/openapi.json` changed | `pnpm gen:api` in `web/` (`pnpm gen:api:check`) |
+| `api/route-policies.json` | A new route, or a changed class or policy | `uv run python scripts/route_policies_snapshot.py` |
+| `sdk/api-snapshot.json` | An intended change to `fact.sdk` or the project or schedule schema | `uv run python scripts/sdk_snapshot.py` |
+| Token blocks of `web/design/index.html` and `web/src/styles/index.css` | `web/design/tokens.json` changed | `uv run python scripts/design_system.py` (`--check`) |
+| `site/src/styles/tokens.css` | The same | `uv run python scripts/site_tokens.py` (`--check`) |
+| `site/src/data/facts.json`, the site's figures | When they are refreshed | `uv run python scripts/site_facts.py` |
+| The pencil images' masks in `web/` and `site/` | A source in `brand/pencil/` changed | `uv run scripts/pencil_masks.py` (`--check`) |
+
+Move fact's [version](development.md#versions) before `sdk_snapshot.py`: it refuses while the version has not moved far enough.
+
+`site_facts.py` counts the PRs merged by fact only with `GITHUB_TOKEN` or `GH_TOKEN` set.
+
+The pre-commit hook runs `pencil_masks.py` when a source or the script changes, and fails when a mask changed: commit again with the masks.
+
+## Run the factory
+
+Never start, stop or re-pin the running factory while developing, unless the person asks. How to run fact on its own tasks is in [Dogfooding](dogfooding.md); how each command works is in [The fact command](../as-built/factory-cli.md).
+
+| Do | Command |
+| --- | --- |
+| Run Temporal, the API, the workers and the UI from the source tree | `uv run fact dev` |
+| Pin a version | `uv run fact use <ref>` |
+| Run the pinned version | `uv run fact dev --pinned` |
+| Run pinned, and upgrade each time `main` moves | `uv run fact dev --follow main` |
+| The same, only when fact's version changes | `uv run fact dev --follow main --on version` |
+| See the versions, their workers and open runs, and whether an upgrade is due | `uv run fact versions` (`--ref`) |
+| Stop the processes; open runs carry on at the next `fact dev` | `uv run fact shutdown` |
+| Remove what drained versions and ended runs left | `uv run fact cleanup` (`--dry-run`, `--older-than 30d`) |
+| Wipe the factory's data and sandboxes | `uv run fact reset` (`--dry-run`, `--yes`) |
+| Switch the scheduler, or see what it would start | `uv run fact scheduler on\|off\|status` |
+| Start the next ready task of each pool, even while it is off | `uv run fact scheduler run-next` |
+
+`fact dev` prints the UI's URL (`http://localhost:5173`). A second `fact dev` on the same data folder is refused.
+
+The scheduler is on unless `fact scheduler off` turned it off; an API restart keeps the choice. The switch exists in dev only.
+
+`fact cleanup` is safe at any time and never touches an open run. It deletes the artifacts and step logs of every ended run and keeps their database rows, so costs stay. `--older-than` only keeps what more recent runs left.
+
+`fact reset` refuses while `fact dev` runs. `.env`, the source tree and GitHub's labels stay, so a `fact:needs-human` issue stays held.
+
+## Runners
+
+Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
+
+| Do | Command |
+| --- | --- |
+| Join a pool from this machine | `fact runner join --api <url> --pool <project>/<pool> --token <token>` (`--type docker\|local`, `--slots <n>`, `--env-file <path>`, `--no-service`) |
+| Leave a pool, revoking its token | `fact runner leave <project>/<pool>` (`--force`) |
+| See the service and each pool | `fact runner status` |
+| Start or stop the service | `fact runner start`, `fact runner stop` |
+| Install or remove the service | `fact runner service install`, `fact runner service uninstall` |
+| Remove the runner, its tokens and its home | `fact runner uninstall` (`--yes`, `--force`) |
+| Run a runner in the foreground | `uv run fact runner` (`--pool` and `--token` in pairs, `--api`, `--slots`, `--machine-id`, `--no-follow`) |
+| Run the hosted control worker's supervisor | `uv run fact control` |
+
+`leave` and `uninstall` refuse while a pool has runs going on; `--force` goes ahead, and those runs fail.
+
+`--no-follow` runs this checkout's runner alone, instead of following the API's version.
+
+## Single processes and images
+
+| Do | Command |
+| --- | --- |
+| Run the API | `uv run python -m fact.api` |
+| Run one task sync pass | `uv run python -m fact.api.sync --max-seconds 60` |
+| Migrate the factory database to head and exit | `uv run python -m fact.core.migrate` |
+| Build the API image | `docker build -f docker/api.Dockerfile -t fact-api .` |
+| Check the built API image | `uv run --no-project python scripts/image_smoke.py fact-api` |
+
+An API migrates its database when it starts, so never point one at the running factory's data folder. To try a change on real data, copy the database into a folder of its own and set `FACT_DATA_DIR` to it.
+
+`fact dev` runs a task sync pass every 2 minutes with a 60 s limit.
+
+## Seeded data and the demo
+
+What the seeded API holds is in [Demo and seeded data](../as-built/demo-and-seeded-data.md).
+
+| Do | Command |
+| --- | --- |
+| Open a seeded factory in the browser, to review the UI | `uv run python scripts/seeded_factory.py` (`--bare`, `--no-browser`) |
+| Run the seeded API alone | `uv run python scripts/seeded_api.py --port 8765` (`--bare`, `--template <dir>`, `--write-template <dir>`) |
+| Make a demo bundle | `uv run python scripts/demo_snapshot.py ...` ([Deploy the demo](deploy-demo.md)) |
+| Preview a demo bundle | `uv run python -m fact.api.demo --bundle <bundle>` (`--port`) |
+
+`seeded_factory.py` serves the API on 8766 and its own Vite on `http://127.0.0.1:5175`, beside a running `fact dev`. It opens the admin's one-time sign-in link; a private window shows `demo`'s public view. It never touches the running factory's data, and Ctrl-C removes its own.
+
+`--bare` seeds no project but `_factory`.
+
+## Housekeeping
+
+| Do | Command |
+| --- | --- |
+| Remove done worktrees and local branches | `uv run python scripts/worktree_cleanup.py` (`--dry-run`) |
+| Plan or apply the hosted project's configuration | `uv run --group deploy python scripts/railway_config.py plan` ([Deploy on Railway](deploy-railway.md)) |
+
+`worktree_cleanup.py` removes clean worktrees and branches whose PR is merged or closed, whose upstream is gone or that hold nothing `origin/main` lacks, and leftover folders in `.claude/worktrees/`. It never removes the factory's pins.
+
+VS Code has launch configurations for `fact dev`, the cloud runner, the seeded factory and the site, and tasks to pin `main` and to clean up worktrees.
+
+## In the UI, not the CLI
+
+| Do | Where |
+| --- | --- |
+| Start a task, or mark it ready | **Run now** or **Mark ready** on its page in the project's Tasks tab |
+| Follow a run, stop it, add an instruction | Its page |
+| Answer what waits on you | The Inbox |
+| Pause a project's new runs | **Pause project** in its Settings tab |
+| Check a repository's setup, create fact's labels | **Repository setup** in the project's Settings tab |
+
+**Run now** is on when a task is ready and its dependencies are done; it takes optional instructions for the run. Through the API, `override_deps` on `POST /api/v1/runs` starts it anyway.

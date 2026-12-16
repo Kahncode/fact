@@ -1,0 +1,81 @@
+# fact's Standard workflow
+
+What `.fact/workflows/standard.py` does with a task, from the first session to the merge. It is fact's own workflow, and the one a project extending the `stock` base runs. Its steps are explained in [workflows](workflows.md) and its PR half in [change sets](change-sets.md) and [CI and review](ci-and-review.md); the intended design is [standard-workflow](../spec/standard-workflow.md).
+
+The class declares the steps and their order, and the framework runs the rest of the run around them. Why: [The framework owns the lifecycle, the project owns the graph](../adr/2026-11-27-framework-owns-the-lifecycle-project-owns-the-graph.md).
+
+There is no plan gate: the `fact:ready` label is the approval.
+
+fact's route hook sends every task to it. Every agent step runs Claude Code on opus, set in the code (`harness = claude_code(model="opus")`); `standard.yaml` sets only prompts and fix limits.
+
+## The path of a run
+
+1. The framework prepares and sets up the workspace before the first step that needs it. A failed setup ends the run `needs_human`. A resumed branch behind its base takes the base once it is set up, and setup runs again only when that merge changed a file setup reads.
+2. `implement` works the task to its acceptance criteria.
+3. `checks` runs lint, which fixes and commits what it can, then test, each its own stage, and `fact_check` when the change touches `.fact/`. Failures go to a fix session, at most 3.
+4. `review` reads the change against the acceptance criteria and the repository's rules. It writes nothing.
+5. `address` runs when a criterion is unmet or a finding is medium or high. It fixes them, then the checks loop again. There is one review round.
+6. `learn` updates the docs on the branch. It may change only `docs/**` and `**/*.md`.
+7. `ship` opens the PR, gets CI green, then merges it or waits for a person.
+
+A writing session ends with a checkpoint that pushes its commits to the task branch ([pushes](pushes.md)).
+
+## When a step does not pass
+
+Every agent step but `learn` is required. One that does not pass ends the run: `needs_human` when the agent is blocked, `failed` when it errored, hit a limit or gave an answer that does not parse.
+
+A `learn` that does not pass leaves the docs as they were, and the run goes on. One that changed another path is restored to where it started and pushes nothing.
+
+Out of fixes, `checks` asks a person at the `needs_human` gate. Try again loops the checks, with the person's note for the next fix session; Stop stops the run. No PR exists yet.
+
+Out of CI fixes (2), or still in conflict after 2 base merges, the run ends `needs_human` with its PR open and no gate. The run's end says which stage gave up, and so does the hold on the task.
+
+A session blocked on a question, or on something only a person can do, asks on the task and resumes with the answer ([agent sessions](agent-sessions.md)). A person who answers stop ends the run `needs_human`.
+
+## The PR's text
+
+The title and summary are the `implement` session's. An `address` session replaces them only when it answers a `title`, which it does when its change alters what the PR does. Fix and `learn` sessions never write them.
+
+The body fills `.fact/templates/pr_body.md`, else the default template: the summary, the assumptions, the task with the review's criteria, the checks. The framework adds the run link and the issue it closes.
+
+## A run without a change
+
+A run whose `implement` changed nothing, such as a design or an investigation, runs no check, `review`, `address`, `learn` or `ship`. It pushes nothing and opens no PR.
+
+It files its follow-ups and ends `succeeded` with its `tasks` output, or `nothing_to_do` when it left none.
+
+## Merging
+
+Once CI is green a classify session rates the change, and `ship` merges it, squashed, whatever the rating (`on_green="merge_all"`). When the rating asked for a review, the merged PR gets a comment mentioning the repository owner with the reasons, to review after the fact.
+
+Two things still wait for a person before the merge: a change touching one of the project's `review_before_merge_paths`, and a CI job waiting for someone to approve its deployment.
+
+fact's own `review_before_merge_paths` are the CI, deploy and Docker files, which run with production secrets. Its `always_review_paths` (the workflows, `worker/`, `sdk/`, `core/`) do merge, and are among the reasons of the comment. Both lists are `classify:` in `.fact/project.yaml`.
+
+An ambiguous spec does not ask for a review by itself (`review_spec_ambiguous=False`): the classify session weighs it. A classify session without a valid answer does.
+
+A change set that waits, or whose merge GitHub refused, is labelled `fact:needs-review`. `prs_ready` goes out with the reasons, and each PR follows GitHub's review flow:
+
+- an approval merges that PR once CI is green on its head. It holds through fact's own pushes, so a CI fix or a base merge needs no second approval, up to 5 base merges;
+- a review requesting changes gets a `review_reply` session whose replies fact posts. When that session decides to implement, the run goes through implement, checks, review and learn again on the same PR, never classified again, then CI. The reviewer is asked again either way;
+- a Comment review gets replies only, and the PR waits again.
+
+All of a run's waits for review share 30 days. After that the run fails.
+
+The base is merged into the run's branch only when GitHub says the PR conflicts or is out of date, never because the base moved on.
+
+A CI fix that commits nothing still reads CI again, since a person may have re-run it, and counts as a fix. A fix during which the branch took the base is not counted: CI is read on the new head, and a fresh fix follows if it is red.
+
+A PR whose head is a commit the run did not push ends the run `needs_human`: someone else took the branch over.
+
+## How it ends
+
+| Outcome | When |
+| --- | --- |
+| `succeeded` | Every PR is merged (change set `merged`), or closed, one of them unmerged (`closed`); or the run only filed follow-ups. |
+| `nothing_to_do` | It produced nothing, or the agent said there was nothing to do. |
+| `needs_human` | An agent stayed blocked, setup failed, or CI or the base merge gave up. |
+| `failed` | A session errored or gave no valid answer, or the wait for review ran out. |
+| `stopped` | A person stopped it. |
+
+A run whose change fact merged itself sends no run-end notification. `run_failed` goes out for `failed` and `needs_human`, and `run_finished` for `nothing_to_do` and for a run a person started. Everything else that happens at a run's end, the handoff note included, is in [run lifecycle](run-lifecycle.md).

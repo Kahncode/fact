@@ -1,0 +1,99 @@
+# Project problems
+
+What stops or weakens a whole project, how each problem reaches the banner and the Inbox, and the refusals a worker sends when it cannot load a project. The target is in [the spec](../spec/project-problems.md).
+
+## Read from state
+
+`GET /api/v1/projects/{project}/problems` lists a project's problems, computed on each read and never stored. It is a project read, open to visitors of a public project. A project still onboarding has none.
+
+The list orders errors, then warnings, then info, and within a severity the order of the table below. The UI shows the first as the one banner on the project's pages.
+
+| Case | When | Severity |
+| --- | --- | --- |
+| `config_refused` | a worker refused the project's `.fact/`, or the API cannot parse it | error, or warning while a previous version runs |
+| `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
+| `no_runner` | no runner of its pool is connected; a `github` pool never has this | error |
+| `runner_problem` | a runner holds its slots, lacks a secret or refused the project; one per machine | error, or warning while another runner of the pool can work |
+| `pool_reserve` | a runner paused the pool for its usage | warning |
+| `project_paused` | a person paused the project | info |
+| `pool_paused` | a person paused the pool | info |
+| `default_branch_red` | a repository's default branch has a failed check; one per repository | warning |
+
+The API's own read of `.fact/project.yaml` counts for `config_refused` only when the file is missing, does not parse or does not validate, and only while no worker's refusal says it already. A read that fails because GitHub is unreachable neither raises nor clears it.
+
+Two more cases have names in the model, `repository_to_confirm` and `deprecated_config`, but nothing produces them: they are never listed.
+
+## Their Inbox items
+
+Each problem is also an Inbox item. A worker's refusal is its own item. A `factory_held` problem points at the factory's item, which only factory admins see.
+
+The API keeps the items of the others itself, from the same computation. An item is created while the case lasts, reopened when it comes back and resolved once it passes.
+
+| Item's key | Notification type |
+| --- | --- |
+| `config_unreadable:<project>` | `error` |
+| `no_runner:<project>:<pool>` | `no_runner` |
+| `pool_paused:<project>:<pool>:<case>` | `pool_paused` |
+| `project_paused:<project>` | `project_paused` |
+| `default_branch_red:<project>:<owner/repo>` | `default_branch_red` |
+
+Why one computation: it decides both the banner and the Inbox, so they cannot disagree, and no table of problems has to be kept in step.
+
+`pool_reserve` and `pool_paused` share a notification type but not a key, so a reserve's pause ending and a person's starting are two items.
+
+Every task sync pass brings every project's items up to date; a project that fails is logged and does not stop the others. Some events do it at once for their project: a project or pool paused or resumed, the first runner connecting to a pool, and a change in a default branch's checks.
+
+The sync pass is needed because some causes have no event, such as a runner that stops sending heartbeats.
+
+## A red default branch
+
+The `branch_checks` record keeps, per repository, the default branch's head, whether it is red, and the failed checks with their links. The problem is read from that record, never from GitHub.
+
+A head is red when a check run concluded `failure`, `timed_out`, `action_required` or `startup_failure`, or a commit status is `failure` or `error`.
+
+It is read from GitHub again after a webhook about the default branch (a completed check suite or check run, a status, a push), and by the task sync when the record is missing, older than 5 minutes, or behind the home's last pushed commit.
+
+While a head's checks still run, the record stays as it was, so red stays red until they finish. A head with no check listed counts only once it is 2 minutes old, and a failed read changes nothing.
+
+## Refusals
+
+A worker that cannot load a project's version sends a notification with a typed `refusal`, so the UI never parses the error's text. A refusal names its class, the worker, the machine, the pool, the home's commit, the sandbox, and the file and line when known.
+
+| Class | Fixed in | Addressed to |
+| --- | --- | --- |
+| `project` | the project's repository | the project |
+| `access` | GitHub, which refuses fact a repository | the project |
+| `factory` | the factory's settings or version | the factory |
+| `machine` | the machine whose worker refused | the factory, or the projects of that runner's pools |
+
+A refusal of a project's version is keyed `version_refused:<project>:...`. A factory problem is keyed by where and why: `factory_refused:<cause>:<subject>`, `machine_refused:control:<cause>` or `machine_refused:runner:<machine id>:<cause>`.
+
+Why by cause: one cause is one card, however many projects it holds.
+
+A factory problem, or an `access` refusal, sent again after it was resolved goes back in the Inbox with its new text. Otherwise Docker stopping twice would notify once.
+
+### What a runner sends
+
+A runner sends its refusals through `POST /api/v1/runner/notifications`, with its pool tokens:
+
+- a version's, for a project of its pools only;
+- its own machine's, with no project; any other machine id is 403;
+- a `factory` one, with no project but naming a project of its pools in the refusal, 403 otherwise.
+
+A `machine` refusal becomes a `runner_problem` item of the project whose pool the refusal names, keyed `machine_refused:<project>:<machine id>:<cause>`. When it names none of the runner's pools, each project of its pools gets one, since every project's members must see it in their own Inbox.
+
+Only for a runner serving the factory's own pools does it stay a factory problem.
+
+### Resolving a refusal
+
+The worker that sent a refusal resolves it once the cause passes, since only that worker sees it pass. No route lets a person resolve a notification by hand.
+
+| Route | Caller | Resolves |
+| --- | --- | --- |
+| `POST /api/v1/refusals/resolve` | the service | one key, or all `version_refused:` items of a project |
+| `POST /api/v1/runner/notifications/resolve` | a runner | its own machine's refusal, with every project's copy |
+| `POST /api/v1/runner/refusals/resolve` | a runner | a refusal of a project of its pools, or all of one project with the factory refusals that name it |
+
+The first resolves `error` items with a refusal's key only, and any other key is 400. The control worker leaves alone the refusals a runner sent.
+
+A cause shared by several projects stays one item until none of them fails on it. A git failure on one home is the same card as a network outage.

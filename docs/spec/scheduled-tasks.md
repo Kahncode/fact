@@ -1,0 +1,80 @@
+# Scheduled tasks
+
+A scheduled task is recurring agentic work a project declares in its config, with a cron and the workflow it runs. This page covers how one is declared, switched off, fired and held.
+
+It is an [internal task](task-tracker.md#task-sources): the factory is its source, so it never appears in the tracker, and no run closes it. Everything after a fire is the path every task takes: the mirror, `start_next`, slots, caps, pause, priority, holds, the failure cap and Run now.
+
+## Declaring one
+
+Each is one file, `.fact/schedules/<name>.yaml`, in the project's home repository.
+
+| Field | Meaning |
+| --- | --- |
+| `title` | The task's title |
+| `cron` | 5 fields, always UTC |
+| `workflow` | The workflow it runs, named explicitly: the `route` hook is never called |
+| `prompt` or `body` | The task's body, from a file in `.fact/prompts/` or written inline |
+| `priority` | Default `low`, so maintenance yields to tracker work in the pool |
+| `type` | The work type, default `chore` |
+| `complexity` | Default `standard` |
+| `enabled` | Default true; false removes the task, as code |
+
+It runs on the project's runner pool. `fact.sdk.check` validates each file: the cron parses, and the workflow and the prompt exist.
+
+Its key is `fact:<project>/<name>`, where `<name>` is the file's stem. Renaming a file makes a new task.
+
+Deleting the file, or `enabled: false`, removes the task from the mirror. A row a run references stays, closed. A file whose key a task fact created already holds is skipped until it is renamed.
+
+## Switching one off
+
+A person turns a scheduled task off and on in the UI, with no commit. Off is `fact:planned` on its row, which the schedule sync leaves alone.
+
+An off task ignores its fires. Nothing becomes due, so turning it on again starts nothing at once.
+
+Why both a switch and `enabled`: the file is the definition, and a toggle in the UI must not need a commit. `enabled: false` stays the off switch in code.
+
+## The mirror row
+
+The row is the task's truth, not a cache. Its title, cron, workflow and body come from the file on the home's default branch. fact alone writes its labels and whether it is due.
+
+The task sync reads `.fact/schedules/` whole on each pass, and so does a hosted `push` webhook that touches `.fact/`.
+
+## Firing
+
+Each scheduled task has one Temporal Schedule with its cron. The API creates, updates and deletes it where it upserts or deletes the mirror row: the file is the only source and the Temporal Schedule a derived copy. `fact reset` deletes them with everything else.
+
+A fire starts `fire_schedule`, the one workflow of the factory itself, whose one control activity tells the API the task is due. The API marks it due and calls `start_next` for the project's pool.
+
+Why Temporal: [the API has no timers](scheduling.md#no-timers-in-the-api), the task sync's hourly cron is too coarse, and another cron is another service to run. Temporal times it durably.
+
+Temporal never starts the project's workflow itself, because that would bypass `start_next`, its slots and its caps.
+
+## Due
+
+A due scheduled task is a candidate like a `fact:ready` issue. The run that starts while it is due, scheduled or by Run now, consumes the fire.
+
+Fires coalesce. A task is due or not, so the fires during its open run, while it is held, while the project is paused or while the factory is down make one run once it is free.
+
+A paused project holds its scheduled tasks as it holds its other tasks.
+
+## Runs
+
+Each run cuts a fresh branch from the default branch, `fact/<safe key>-<run number>`, and gets no handoff note from the previous run: each fire is new work. A task still has at most one active run.
+
+A fire is a run of one lasting task, not a new issue, which would be noise in the tracker, and not a run without a task, since every run has one.
+
+## Holds
+
+A run end that holds an issue adds `fact:needs-human` to the scheduled task's row and sends `task_held`. There is no issue to comment on. While held, the task does not run. **Reschedule** on its card releases it.
+
+A run end that would close an issue leaves the scheduled task open and free until the next fire. A `nothing_to_do` end holds nothing: it removes `fact:needs-human`, and the task stays on its schedule.
+
+Notifications are those of any run, with nothing special for scheduled ones.
+
+## In the UI
+
+Scheduled tasks are in the project's Tasks tab like any task, and its Scheduled view lists them ([Tasks](ui-tasks.md)). A task whose file names a `prompt` shows that prompt's text as its description, read when its page opens: the text a run gets.
+
+## Report tasks
+
+A scheduled task may run the planning workflow. An agent then explores the code with one subagent per axis, reports its findings in the planning session and proposes `planned` or `idea` tasks, never `ready` ones. That session's commit files them.

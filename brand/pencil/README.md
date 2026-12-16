@@ -15,6 +15,10 @@ original here as `<name>.png` or `<name>.jpg`, run `uv run scripts/pencil_masks.
 fails once so you add the masks) and commit the source with its masks. A background that is not flat, or an accent
 that is not one clear green, splits badly: re-roll rather than retouch.
 
+The check that the masks match their source renders each one again and compares the alpha within 2 of 255. Byte equality
+would fail across platforms, where the floating point and the WebP encoder can differ by one, and a hash of the source
+would miss a change to the script.
+
 `brand/avatar.png` (1024 x 1024, square, never cropped round) is fact's picture on other services: the GitHub App and
 the Discord bot. It is the logomark's two masks filled with the light theme's `ink` and `sage` on `paper`: render it
 again and upload it there when the logomark or one of those tokens changes. `web/public/brand/avatar.png`, the app's

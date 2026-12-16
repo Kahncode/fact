@@ -1,0 +1,124 @@
+# Chats
+
+Where a person talks with an agent: the list of chats, the planning view, and AI edit. How planning works behind it is in [planning.md](planning.md) and [planning-sessions.md](planning-sessions.md).
+
+## Chats
+
+A chat is an interactive session a person talks to, a planning session or an AI edit, until it is settled: its plan is committed, its AI edit's PR is opened, or it is discarded. A settled chat leaves the list and stays reachable from its task's page and its runs.
+
+A project's **Chats** tab lists that project's chats. Home's **Chats** tab lists those of every project the person can read, each with its project as a tag.
+
+Why: many sessions run at once, and following and settling them all from one list is what makes an agent UI pleasant. The Inbox stays for what blocks runs.
+
+### The list
+
+Rows are ordered by their latest message, newest first, so a chat moves up whenever either side writes. A row shows its title, its state, the last message's first lines, its age, and a `plan` or `AI edit` tag.
+
+| State | Means |
+| --- | --- |
+| **Answering** | A turn is running |
+| **Your turn** | The agent replied; the title is bold while the person has not opened the chat since |
+| **Ready to commit** | The plan is complete, or the AI edit's check passed |
+| **Draft** | Its run ended; a message resumes it |
+
+- The filters are **All** and **Your turn**, with their counts. The tab shows the Your turn count.
+- `j` and `k` move in the list, `c` opens a new chat.
+- Unread is per person.
+
+### The page
+
+The page takes the whole window. The list is its left sidebar, and the open chat takes the rest, with its plan at the right edge. Both side panels are resized by hand and remembered.
+
+The tab opens on a chat by itself: the last one opened there while it is still listed (remembered in the browser, per project and for Home), else the newest that is Your turn, else the newest. With no chat to open, an empty state invites to start one.
+
+On a window under 1024 px the list sits above the chat, and the tab opens on the list.
+
+### New chat
+
+**New chat** opens an empty chat in the project. Nothing exists before its first message. On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
+
+## Planning view
+
+A chat's page is `/projects/<project>/chats/<key>`: a full-page conversation with the plan in a panel that changes live while the planner works.
+
+Plan on a task's page opens the same page.
+
+**The header** holds the title and key, the session's state (thinking, waiting for you, conflict with the default branch, draft saved, discarded), its cost and its turns. It has no action.
+
+**The conversation** shows the planner's questions with one-click choices, a note of what it edited, and the person's messages.
+
+**The panel** has two tabs:
+
+- **Spec**: the files the session changed against the default branch, each with its diff, and a line saying nothing is pushed until the commit.
+- **Tasks**: the proposed tasks as cards, with their dependencies, labels and priority. Each is marked new or edited (its old title struck through) and has a planned or ready toggle. A card opens to its body and acceptance criteria, with Edit, Ask the planner about this and Remove.
+
+The person's edits to a proposed task are stored in the proposal and reach the agent on its next turn.
+
+### The composer
+
+The composer is docked at the bottom of the conversation, with every action in it. Enter sends, and Shift+Enter starts a new line. Its message field is resized from its top edge.
+
+| Action | Does |
+| --- | --- |
+| **Discard** | Asks to confirm, then drops the session's work |
+| **Pause** | Ends the run and keeps the draft |
+| **Send** | Sends the message |
+| **Commit plan** | Writes the plan, once the planner says it is complete |
+
+Commit plan is disabled, with a tooltip, until the planner says the plan is complete, and any new message disables it again.
+
+**Commit plan** opens a dialog that lists what it will write, in order: the spec files, the tasks to create or edit, and how the session's own task ends. It says nothing has reached the repository or the tracker until then, and offers Back to the plan and Commit plan.
+
+**Once the run ended**, what shows depends on how:
+
+- A draft keeps the composer. Send resumes it, with **Discard draft** beside it.
+- After a commit, **Continue** and **New task**.
+- After a discard, only **Plan**.
+
+### What a person always knows
+
+A person is never left wondering whether the session heard them.
+
+- A sent message shows at once, marked Sending, until the session takes it. A refused one goes back into the composer with the reason.
+- While a turn runs, Send stays on. The message is queued, marked Queued with **Cancel**, and runs as the next turn. A second one replaces it, which the composer says.
+- Until the planner writes, the turn says its phase: Waiting for a free runner slot, Preparing the workspace, Restoring the planner's session, Starting the planner, Waiting for the first words, Writing, Saving the changes.
+- A turn that ended without a reply is a red row saying how, with **Open the step**.
+
+**What the planner did** is one folded line above each reply: "Worked 41s · ran 3 commands · ● 1 failed". It opens to the calls, with the step transcript's own rows, its words between them and the session's routine notices.
+
+- While the turn runs, the line counts up, with the call it waits on under it.
+- A failed call only counts in red on the line, which stays folded.
+- A warning of the session, such as a rate limit or a retry, shows under the line and is never folded.
+
+Search, the error stepper, usage and a subagent's own transcript stay on the step's panel, one link away ([ui-runs.md](ui-runs.md)).
+
+**Background work** is an agent, a command or a monitor the planner started without waiting for it.
+
+- While the turn runs it is a list of its own, a row each with its real status and running time, opening in place to the agent's work so far or to the command.
+- With only that left, the turn's heading says what it waits for: "Waiting for 1 agent and 1 command…".
+- Once the turn ended, the list joins the fold, except what failed. Work whose end nobody reported says so.
+
+## AI edit
+
+AI edit lets a project's admin change its `.fact/` (workflows, prompts, config) by talking to an agent, which opens a PR the admin reviews and merges on GitHub. The workflow behind it is in [project-config.md](project-config.md).
+
+Why: editing a workflow by hand needs the SDK in your head; an agent that has its reference does not. It also works on a project whose `.fact/` is refused, which must be fixable from fact.
+
+It is the same page as planning, a variant of it and never a copy, with these differences:
+
+- Its panel shows the `.fact/` diff of the session's work branch and has no Tasks tab.
+- Its main action is **Open PR** instead of Commit plan, disabled with its reason until the last turn's `fact-check` passed at the factory's version.
+- Open PR pushes, opens the PR with the agent's title and summary, and ends the run `succeeded`. The page then shows the PR's link. No `prs_ready` is sent.
+
+Discard, Pause, the idle stop and resuming a draft work as planning's, and a draft waits in Chats.
+
+**Where it starts.** Settings' header has **AI edit**, for the project's admins. A member sees it disabled, with a tooltip. The factory project has none, as its settings are read-only.
+
+- From the header, the session starts at once and the agent speaks first: what is out of date, and what would you like to change.
+- **Fix with AI** on a refusal, and updating deprecated uses, open it with the first message prefilled and editable. Nothing starts before Send.
+
+**One edit at a time per project.** While a draft or an edit's PR is open, the header shows **Draft edit** or **Edit in review: PR #n** beside the button, and AI edit continues it. A draft resumes. An open PR gets a new session on its work branch, with its conversation, the PR's link and its review comments as context.
+
+fact never merges that PR, and does not answer its reviews itself. Why: a project's `.fact/` decides what fact runs, so a person reviews every change to it.
+
+The session's task closes as completed once its PR merges, and as dropped once the PR is closed unmerged or the draft is discarded.

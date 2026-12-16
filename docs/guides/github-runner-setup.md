@@ -1,0 +1,35 @@
+# GitHub runner setup
+
+How to run a project's fact runs on GitHub-hosted runners, one Actions job per run, instead of a machine of yours. For public repositories only. How it works is in [GitHub runners](../as-built/github-runners.md).
+
+## Adding the workflow to a project
+
+1. Copy `worker/src/fact/worker/templates/fact-runner.yaml` to `.github/workflows/fact-runner.yaml` in the project's home repository, on its default branch. If the `github` pool sets another `workflow`, use that file name. Keep its `run-name`: fact finds the job it started by it.
+2. In the repository, under **Settings > Secrets and variables > Actions > Variables**, set the variables it reads. None is a secret.
+
+   | Variable | Value |
+   | --- | --- |
+   | `FACT_API_URL` | The factory API's URL, reachable from GitHub |
+   | `FACT_TEMPORAL_ADDRESS` | The factory's Temporal frontend, `host:port`, reachable from GitHub |
+   | `FACT_REPOSITORY` | Optional: where fact is installed from (default `Kahncode/fact`) |
+   | `FACT_ENV` | Optional: the factory settings overlay to read (default `production`) |
+
+3. Under **Secrets**, set each secret the project's harnesses reference (`secret("NAME")` in `.fact/workflows/`), such as `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code, made with `claude setup-token`. A version whose harnesses reference a secret that is not set is refused there.
+4. Give the GitHub App **Actions: Read and write** on the repository, so fact can start and cancel the job.
+5. In the project's `.fact/project.yaml`, declare a pool with `type: github` under `pools`, name it as `runner_pool`, and merge it on the default branch. The next run starts a job.
+
+To check that the App and the workflow are in place, call `POST /api/v1/projects/{project}/github/check` and read its `runner` field.
+
+To go back, name another pool in `runner_pool`, such as a `docker` pool served by your machine. The next run starts there.
+
+## What to know
+
+fact's own credentials are never Actions secrets: the job gets its run's from the fact API, in exchange for its GitHub identity token. Its only permissions are `id-token: write` for that, and `contents: read`.
+
+The workflow passes every Actions secret of the repository to the job, which gives each only to the command that references it.
+
+The Actions log of a public repository is public, so the job prints only the run id, step names, outcomes and exit codes there. The full log is on the run's page.
+
+GitHub ends a job after 6 hours. fact starts no step in the last 30 minutes (the pool's `job_deadline_margin`), and the run ends `needs_human`.
+
+fact alone starts this workflow, once per run. Never start it by hand.

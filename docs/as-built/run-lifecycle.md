@@ -1,0 +1,191 @@
+# Run lifecycle
+
+What the framework does around a project's `steps()`: the run object, the start and the end, outcomes and outputs, stops, the handoff note, long waits and follow-ups. How a run is started is in [run-start.md](run-start.md); what a workflow declares is in [workflows.md](workflows.md).
+
+## The run object
+
+`Run` (`sdk/src/fact/sdk/run.py`) holds the framework's state of one run: its input, the attempts of each stage, the default workspace, the last check results, the PR text, the PRs, the outputs and the stop state. `FactWorkflow.fact_run` makes it on first use, so a workflow class needs no `__init__` and no `super().__init__()`.
+
+Everything the framework does for a run is a component the run owns (`lifecycle`, `human`, `stops`, `tasks`, `agents`, `asking`, `pull_requests`, `long_waits`, ...). Components reach each other through the run.
+
+Workflow code reads no settings. The project's overrides of step limits, its `classify` paths and its workflow file's stages travel in `RunInput`, filled by whoever starts the run.
+
+Workflow code is replayed, so reading settings would let a configuration change alter a decision already taken. Limits in the input also stay fixed for the run's whole life.
+
+`Run.next_attempt(stage)` numbers the steps of each stage separately. Steps are unique by run, stage and attempt.
+
+## The default workspace
+
+The run's workspace is prepared the first time a step needs it. A project never passes a workspace to a step.
+
+1. `prepare_workspace` gives the checkout. Agent sessions saved before a long wait are put back in it.
+2. Each repository's `setup` runs, before anything else touches the workspace. One that does not pass ends the run `needs_human` (`setup ended <outcome>: <summary>`).
+3. A resumed task branch that its base moved past takes the base, its conflicts resolved in the set up workspace. Setup runs again only when that merge changed a file setup reads.
+
+A workflow with `light_workspace` stops after the first step: nothing of the repositories is executed.
+
+A step that needs the runner but no checkout (`Script(workspace=False)`) uses the run's workspace when there is one. Otherwise the framework prepares it, with the checkout when a stage of the workflow will need one, else without repositories.
+
+Preparing the checkout up front in that case keeps one `prepare` step per run.
+
+A framework session that reads only its context, such as the follow-ups' `dedupe`, gets the checkout without `setup`.
+
+## Start and end
+
+`@fact.sdk.workflow(name)` gives the class its Temporal run method, which runs the lifecycle (`sdk/src/fact/sdk/lifecycle.py`). A project writes only `async def steps(self)`; a class that defines `run` is refused.
+
+The run method is made on the decorated class itself, with `self` unannotated: Temporal requires it on the class and reads an annotated `self` as an argument.
+
+Why: [The framework owns the lifecycle, the project owns the graph](../adr/2026-11-27-framework-owns-the-lifecycle-project-owns-the-graph.md).
+
+The lifecycle runs in this order:
+
+1. Record the run started, with the build id that runs it and its stage manifest, and report `run_started` to the task.
+2. Run `steps()`.
+3. File the follow-ups its agents left, on every end but a stop.
+4. Write the handoff note, then record the outcome.
+5. Report the end to the task and send the run-end notification.
+6. Tear the workspace down, when nothing is left on it.
+
+Recording the start, the end, the outputs and the gates are activities that make no step row, and they are best effort. They are bookkeeping a reviewer does not inspect, and an API outage must not fail a run that did its work.
+
+A Temporal failure that escapes `steps()` files the follow-ups, ends the run `failed` (`the run failed: <cause>`) and is raised again, so the workflow fails too. A project never catches `FailureError` or `ActivityError`.
+
+Any other exception is a bug in workflow code. It fails the workflow task, which Temporal retries until the code is fixed, so the run is not recorded as finished.
+
+The workspace goes only when the outcome is `succeeded` or `nothing_to_do` and every output is `pushed`. Any other end leaves it on disk for a person, with three exceptions:
+
+- A stop tears it down.
+- A chat's workspace goes whatever the end.
+- A dry run's goes once its result is kept.
+
+A run on GitHub runners tears nothing down: its job is cancelled, and the machine goes with it.
+
+## Outcomes
+
+Outcomes are the same for every workflow (`RunOutcome`). What a run produced is its outputs, not its outcome.
+
+| Outcome | When |
+| --- | --- |
+| `succeeded` | `steps()` returned and the run recorded an output |
+| `nothing_to_do` | `steps()` returned and no output was recorded, or an agent said there was nothing to do and the only output is `tasks` |
+| `failed` | a required step failed, or a Temporal failure escaped `steps()` |
+| `needs_human` | a required step needs a person, a loop ran out of attempts, or a person stopped the run instead of answering a question |
+| `stopped` | a person stopped the run, or a planning session paused, idled out or was discarded |
+
+`steps()` returns None, or a `RunResult` to end another way. A required step that does not pass raises `RunEnded`, which the lifecycle turns into that end.
+
+A `nothing_to_do` run takes the agent's reason as its summary: the `reason` of its answer, or the summary of a session resumed after a person did what it asked. Follow-ups filed by such a run do not make it `succeeded`.
+
+`RunResult.end` says which stage ended a `needs_human` run, at which attempt, under which limit, and why (`out_of_attempts`, `timed_out`, `not_passed`). The framework's loops fill it, the run row stores it, and the held task's card words its reason from it.
+
+`RunResult` cuts its own summary to 2048 bytes, so a project never calls `limit_text`.
+
+## What the end says to the task
+
+The end closes the task, holds it for a person, or says nothing; the table of events is in [task-sources.md](task-sources.md).
+
+- Closed: a merged change set, a run whose only output is the tasks it filed, and `nothing_to_do`.
+- Held: `needs_human`, `stopped`, and a change set left open or closed without merging.
+- Nothing: `failed`. The scheduler starts the task again, until the failure cap holds it.
+
+`nothing_to_do` closes the task because a ready task whose run finds nothing would otherwise start again at once.
+
+A planning run's end never closes or holds the task it plans when it ends `stopped` or `nothing_to_do`, or when its output is tasks.
+
+## The run-end notification
+
+- `failed` and `needs_human` send `run_failed`.
+- A change set left `open` sends `prs_ready`, except an editing session's PR, whose person reviews it already.
+- A change set fact merged itself sends nothing.
+- `nothing_to_do` sends `run_finished` as a warning.
+- Any other end sends `run_finished` only for a run a person started. A scheduler's run that ended well is routine progress.
+- A planning run's `stopped` sends nothing: its draft waits in Chats.
+
+## Outputs
+
+An output (`RunOutput`) is one thing the run produced: an `output_type`, a `key` unique in the run, a `state`, a URL, its data, and `pushed`, which says its work is off the workspace. The change set is one, with state `open`, `merged` or `closed`.
+
+A step records an output with `record_output`. The run keeps them by key and sends only one that changed.
+
+Tasks the run created or edited, through Apply or its follow-ups, are its `tasks` output, so such a run ends `succeeded`. Each Apply also records its tasks on the step that proposed them.
+
+## Stopping a run
+
+Stop (`POST /api/v1/runs/{id}/stop`) cancels the Temporal workflow with the person's reason. `StopSteps` (`sdk/src/fact/sdk/stop.py`) handles the cancellation inside the workflow, which then completes normally with outcome `stopped`.
+
+Handling it there keeps the cleanup in one place every project workflow inherits, so a project needs no stop handling of its own.
+
+1. No new step starts. `Run.raise_if_stopped` refuses one even when workflow code swallowed a canceled activity's error.
+2. A running agent or shell step is stopped at its next heartbeat. The workflow waits until the process has ended before it touches the workspace.
+3. The interrupted step checkpoints: its commits are pushed, and what it left uncommitted goes as one `wip:` commit ([pushes.md](pushes.md)).
+4. The handoff note is written, the workspace torn down, and the outcome recorded last.
+
+The outcome is recorded last so that a run shown `stopped` already has its note and a free task branch: starting the task again at once is safe.
+
+A stop that arrives as `steps()` returns still ends the run `stopped`, unless the run succeeded with every output pushed; then its real outcome stands. Once the end is under way, a later stop cannot skip its bookkeeping.
+
+The remote branch and the PRs stay. The task's next run starts from the branch, reuses the open PRs and gets the note.
+
+Stop with `force` ("Terminate at once") terminates the workflow instead. No workflow code runs, so the API records the end and holds the task itself (a planning run's task is not held), and the run leaves no note.
+
+The cancellation is handled by the worker version the run is pinned to. A run whose version no worker serves never ends by a plain stop: it needs a forced one.
+
+## Handoff note
+
+Every recorded end leaves a note for the task's next run: `runs/<run id>/handoff.md` in the artifact store. A dry run leaves none, since the task's next run is not its own.
+
+The note says how the run ended and why, the last stage reached, the last commit pushed in each repository, its PRs, and each agent step with its outcome and summary. It names a `wip:` commit of a step that did not pass as unfinished work to check and build on.
+
+The note is written once per run, before the end is recorded. It is best effort: one that fails to write changes nothing of the run's end.
+
+The next run gets the note of the task's latest finished run, whatever its outcome (`latest_handoff` in `api/src/fact/api/run_start.py`). It gets none in these cases:
+
+- That run left none: a forced stop, or a run whose end was recorded from Temporal.
+- It was a planning run whose draft was discarded.
+- The task is a scheduled one: each of its runs is new work on a fresh branch.
+
+An older run's note is never used instead, because it describes an older state of the branch.
+
+Every agent session of the next run reads the note at the end of its task block ([agent-sessions.md](agent-sessions.md)).
+
+## Long waits
+
+A wait on a person may last weeks, so a run holds no slot during one, and gives its workspace up when nothing would be lost (`sdk/src/fact/sdk/long_waits.py`). Long waits are an open gate, an agent's question, the wait for review, and an interactive session left idle or paused. Waiting for CI is not one: it keeps both.
+
+Before the wait, the run:
+
+1. gives its slot back, so the pool's next task may start;
+2. checkpoints its branch;
+3. saves the files of the agent session the wait is in, if any;
+4. tears the workspace down.
+
+The workspace is kept through the wait, with a warning in the workflow's log, when a checkpoint did not push every commit, when a clone holds uncommitted changes (an agent that asked before committing), or when the session could not be saved. The session then resumes on the files it left.
+
+The next step that needs a workspace asks for a slot, prepares a fresh workspace from the pushed branch, puts the saved sessions back and runs setup again. It may land on another runner of the pool.
+
+Sessions are saved even on a runner's own machine, where the files would survive, so a resume never depends on the machine. A restore that fails is logged, and the resume then fails as for an unknown session.
+
+The run asks for a slot through its run row (`wants_slot`) and waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new task. The request is on the row and the grant in Temporal's history, so both survive a worker restart. A light workspace gets its slot at once, past the pool's cap, because a person is waiting on it.
+
+A slot release or request the API refuses is logged and the run goes on: its work matters more than the cap.
+
+A gate holds no timer and no activity while it is open.
+
+The wait for review holds no worker slot: each attempt of `wait_for_review` is one poll, which fails when it finds nothing, and Temporal retries it 60 s later. The retry timer lives on the Temporal server; a workflow timer per poll would pass Temporal's limit of 51,200 events within days.
+
+`wait_for_answer` is the exception: one control activity stays open and polls the issue every 60 s.
+
+A run's waits for review last at most 30 days together, then the run fails. One wait for an answer on an issue lasts 30 days, after which only fact's Inbox answers it.
+
+## Follow-ups
+
+Some agent answers leave work for later, in their `follow_ups`. The run keeps those of every passed session, and the framework's `follow_ups` step files them once at the run's end, as one idea. A workflow needs no code for it.
+
+It runs on every end but a stop, a failed run included, so what an agent delivered is not lost with the run.
+
+Filing never changes the run's end: a failure is a warning on the step. What was filed joins the run's `tasks` output.
+
+A dry run files nothing; its follow-ups stay on the steps that answered them.
+
+What a follow-up may hold, and how they are checked against the open tasks, is in [planning.md](planning.md).

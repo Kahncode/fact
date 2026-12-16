@@ -1,0 +1,221 @@
+# Harnesses
+
+A harness is a program that runs one agent session in the run's sandbox by the harness protocol. This page covers how a project names one, the protocol, how a session ends, and where its secrets come from.
+
+## Harnesses
+
+fact knows the protocol, never a harness. Claude Code, Codex and Pi are implementations fact ships, and a project can bring its own, a peer of those, with no change to fact.
+
+Nothing outside a harness's own code branches on which harness it is.
+
+Why: [Harnesses are programs in the sandbox](../adr/2026-12-03-harnesses-are-programs-in-the-sandbox.md).
+
+### Configured per step, in project code
+
+In `fact.sdk` a harness is a plain value: the command to run, its environment, arguments, model, tools and declared capabilities.
+
+`claude_code(...)`, `codex(...)` and `pi(...)` return one for the harnesses fact ships, and `harness(command=[...], capabilities={...}, env={...})` makes a custom one.
+
+A workflow class sets its default, and every agent step may set its own. Values are Python, so a project keeps reusable ones in a module beside its workflows.
+
+One run can use several harnesses and model providers, one per step:
+
+```python
+from fact.sdk import Agent, Workflow, claude_code, harness, pi, secret
+
+opus = claude_code(model="opus")
+glm = claude_code(
+    model="glm-4.6",
+    env={
+        "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
+        "ANTHROPIC_AUTH_TOKEN": secret("ZAI_API_KEY"),
+    },
+)
+kimi = pi(provider="openrouter", model="moonshotai/kimi-k2", env={"OPENROUTER_API_KEY": secret("OPENROUTER_API_KEY")})
+mine = harness(command=["my-agent", "--fact"], capabilities={"resume"})
+
+
+class Standard(Workflow):
+    harness = opus
+    implement = Agent("Implement", harness=glm)
+    review = Agent("Review", harness=kimi)
+```
+
+Code is the one place. No YAML file of a project names a harness or a model, and a planner writes no override for a task.
+
+Pointing Claude Code at another endpoint is only its environment, so fact has no model of providers or accounts.
+
+What a harness reports for cost is what is recorded, right or wrong. fact never corrects it, and an unreported cost stays unknown: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+
+### Tools are the harness's own
+
+Tool names and rules are the harness's: Claude Code's `Read` and `Bash(git:*)`, Pi's `read`, `grep` and `edit`. Each harness fact ships has defaults, and the project sets its own in the value.
+
+fact's guarantees never rely on them. The path limit, the push, and what fact reads from GitHub are enforced outside the session: [security](security.md).
+
+### It runs in the sandbox
+
+The whole harness, its adapter included, runs in the run's sandbox.
+
+No harness code runs in the runner process, which holds the pool tokens and the GitHub and Temporal tokens it gets from the API, and serves several projects. In the sandbox a harness holds nothing the agent does not already have.
+
+The runner keeps only the mechanics, the same for every harness: start the command, heartbeat, kill its process tree on cancel, store the transcripts, save and restore the session's files, and validate the result.
+
+The step's harness value travels as data, with the names of its secrets and never their values.
+
+### Harnesses fact ships
+
+They ship as `fact-harness`, a small package of fact's own version. A run always uses the adapter that matches its SDK.
+
+An image that uses a harness fact ships has `uv` and that harness's CLI. fact's stock images carry `uv` and the harnesses fact ships. A project's own image carries what its own harnesses need, and a custom harness needs nothing of fact's.
+
+A session reads no configuration of the machine's own user: its config folder is on the run's volume, `~/.claude` is never mounted, and Claude Code's memory between sessions is off, so no notes carry between runs or projects.
+
+Nothing waits on an approval prompt.
+
+An agent's permission checks are off only in a container, which is the boundary there. On a `local` runner they stay on.
+
+A step that lists its tools gets only those, whatever its permission mode, so a command no rule allows is denied even in a container. Codex takes no such list, so its harness picks Codex's own sandbox mode from the tools instead.
+
+Tools that wake a session later (timers, schedules, outside triggers) are refused, since they would wake it after its answer. Background commands and subagents stay allowed, and the agent answers only once they have finished.
+
+## The protocol
+
+The protocol is part of the SDK's API snapshot. Its model is `core/src/fact/core/harness_protocol.py`.
+
+### Request
+
+The request is a JSON file named by `FACT_HARNESS_REQUEST`: the prompt, the answer's JSON Schema, the model, the tools, the arguments, the turn limit, the session to resume and the working directory, the last two optional.
+
+### Where a session starts
+
+The harness command runs in the workspace root and keeps its session files there, outside every clone, so a checkpoint never commits them.
+
+It starts the agent's CLI in the request's working directory, a folder relative to the root.
+
+That folder is the clone when the workspace holds exactly one repository, so the CLI loads the repository's own setup as a developer's session does: `AGENTS.md`, `.claude/settings.json`, skills and subagents.
+
+It is unset for several repositories, and for the factory project's own runs, which start at the root.
+
+The harness stays at the root and only the agent moves, because fact's own runs take the harness from the branch's clone, which may be older than the worker. An older harness ignores the field and starts the agent at the root, where its session files are still outside the clone.
+
+A session resumes from the new folder even when it started at the root.
+
+### Events
+
+The harness appends fact's transcript events to the JSON-lines file named by `FACT_HARNESS_EVENTS`.
+
+| Event | Says |
+| --- | --- |
+| `message` | A complete message |
+| `text_delta` | The agent's text as it is written, which its complete `message` replaces. In an interactive turn, the reply as it is written, ended by the tool call that gives the answer. Optional |
+| `tool_call`, `tool_result` | A tool's use and its result |
+| `usage`, `session`, `progress` | The tokens so far, the session, and what the agent is doing |
+| `notice` | Something that happened to the session rather than in its conversation |
+
+A notice has a `notice_type` (`compaction`, `rate_limit`, `api_retry`, `background_task` or `unknown`), a severity (`info`, `warning`, `error`) and its text. A refused rate limit or a failed request is an `error`.
+
+A native line that a harness neither translates nor drops as noise becomes an `unknown` notice naming its native type, and a warning in its log. What the transcript does not cover yet therefore shows, and coverage grows from it.
+
+A subagent's events name the tool call they run under (`parent_id`), and the UI nests them there. `session` names the workspace root it runs in (`cwd`), so the files edited can be matched with the files changed. Both are optional: a harness without such a notion leaves them out.
+
+The UI renders only these events. The harness's native output is kept beside them as a raw transcript, for debugging.
+
+### Result
+
+The result is a JSON file named by `FACT_HARNESS_RESULT`: how the session ended, the structured answer, the final message, the session id, the paths of the files that hold the session, and usage.
+
+Usage is tokens in and out with cache reads and writes, cost when the harness reports it, turns and peak context. After a usage limit the result gives the reset when known.
+
+A step records only what its own process consumed, never a resumed session's running total.
+
+### Steering
+
+A harness that declares `steer` gets `FACT_HARNESS_STEERING` for every session but an interactive turn: a JSON-lines file of a person's instructions that the runner appends to while the session runs.
+
+The harness gives each new instruction to the running session at the earliest point its agent allows, never cutting a tool call short.
+
+It then writes a user `message` event carrying the instruction's id. That event is the runner's proof of delivery.
+
+For a harness that does not declare it, such as Codex and Pi, an instruction waits for the next session.
+
+## How a session ended
+
+The end is a field of the result, from a fixed set, never guessed from text by the host. A custom harness is treated exactly as fact's own.
+
+| End | Counts as |
+| --- | --- |
+| `answered` | Judged by its structured answer |
+| `no_answer` | The step fails |
+| `credential_error` | A factory error: not retried, not counted toward the failure cap, the task not held, one notification |
+| `rate_limited` | `failed_error`, its reset shown when known |
+| `interrupted` | Resumed on the next attempt, as when a worker stops |
+| `error` | `failed_error` |
+
+A session is resumed at most once, when fact's worker stopped or died during it, or when the agent answered `blocked` with `retryable: true`.
+
+A step that ended `failed_error` is tried once more, counted apart, its session resumed when it has one.
+
+A session that hit its turn limit or timed out is a failure and is not retried.
+
+A harness whose agent has no turn limit of its own may stop it at the step's. Codex offers no way to, so a step's turn limit does not apply to it.
+
+## The structured answer is required
+
+Every harness returns the answer that matches the step's schema: natively where its CLI can, otherwise through the harness itself, such as a submit tool whose parameters are the schema.
+
+The host validates the answer against the schema again.
+
+The step's outcome comes from that answer, not from the command's exit code.
+
+## Sessions are files the harness names
+
+The result names the session id and the paths that hold it. fact saves those files to the artifact store and puts them back at the same paths before a resume, passing the id in the request.
+
+Waits on a person and interactive turns therefore work on any harness that can resume.
+
+A run is pinned to its workflow version, so a session resumes on the harness that started it.
+
+## Capabilities
+
+A harness value declares its capabilities, such as `resume` and `steer`. The project check and the worker's loader verify them.
+
+A step that needs a resume (an interactive step, a question's answer, a retried `blocked` session) refuses a harness without it.
+
+## Secrets come from the pool's environment
+
+A harness value's environment references secrets by name, `secret("OPENROUTER_API_KEY")`. The runner fills them when it starts that command, from the environment its pool supplies.
+
+| Where | The environment |
+| --- | --- |
+| Your own machine (`docker`, `local`) | The runner's `.env` and the pool's env file |
+| GitHub runners | The project's Actions secrets, masked in the public log |
+| A later pool | The provider's own mechanism |
+
+fact stores no secret and offers no secret store. Every pool already has a way to hold secrets, so a store in fact would only add liability.
+
+Why: [Secrets come from the runner, fact stores none](../adr/2026-12-03-secrets-come-from-the-runner-fact-stores-none.md).
+
+A value never goes in the repository or a Temporal payload. It is given only to the command whose step references it, and is scrubbed from transcripts and logs.
+
+`claude_code()` references `CLAUDE_CODE_OAUTH_TOKEN` by default, made once with `claude setup-token`.
+
+## Required inputs
+
+Each harness value declares what it needs before any session can start: its CLI, on `PATH` on `local` or in the image on `docker`, and every secret it references.
+
+On `local`, Claude Code's credential is the person's own login.
+
+fact checks these where checking is cheap, and never lets a missing one fail a task.
+
+**When a worker loads a project version**, a missing input refuses the version on that runner, as an image that fails to build does. The refusal names the input and how to provide it. It is a `machine` refusal, fixed where that pool supplies its environment.
+
+**When a session starts**, the harness checks again, since a token may have been removed or revoked. A missing or refused credential fails the step as a factory error, not an agent outcome.
+
+Such a step is not retried, its run does not count toward the task's failure cap, and the task is not held. One notification says which harness and input is missing, and the scheduler starts nothing that routes to that harness until a check passes again.
+
+A missing token says nothing about any task. Without this rule, one missing token fails every ready task until each reaches its failure cap and is held.
+
+## Not part of the protocol
+
+Usage windows stay Claude Code's and the runner's: [runner pools](runner-pools.md).

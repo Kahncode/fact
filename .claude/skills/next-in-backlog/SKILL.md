@@ -17,7 +17,7 @@ If the user gave a theme, narrow every step to it.
 
 Read these together:
 
-- `docs/spec/999-backlog.md`, whole: the road to 1.0 is the gate, then Now, Next, Later. Note every item marked
+- `docs/spec/backlog.md`, whole: the road to 1.0 is the gate, then Now, Next, Later. Note every item marked
   `no issue`, `unverified` or `needs you`.
 - Open ideas:
   `gh issue list -R Kahncode/fact --label fact:idea --state open --limit 200 --json number,title,labels,createdAt`
@@ -64,20 +64,20 @@ Done when: the user named one item or theme to plan, and said yes or no to each 
 
 Only what the user approved:
 
-- Stale links: fix `docs/spec/999-backlog.md` as `docs/agents/domain.md` says (its own worktree at `origin/main`,
+- Stale links: fix `docs/spec/backlog.md` as `docs/guides/planning.md` says (its own worktree at `origin/main`,
   `docs(spec): ...` commit, rebase, push to `main`), and update its "Last checked" date.
 - Promote: `gh issue edit <n> -R Kahncode/fact --remove-label fact:planned --add-label fact:ready` and set the status to
-  Todo (`docs/agents/issue-tracker.md`, Commands).
-- Triage: label as `docs/agents/triage-labels.md` says.
+  Todo (`docs/guides/issues.md`, Commands).
+- Triage: label as `docs/guides/issues.md` says.
 
 ## 5. Hand over
 
 Planning is `/kahnclaude:plan`, which only the user can start. First say what the survey found for the choice: its
 backlog lines and related issues, so the grilling starts from them. Then give the user the command to type in this same
-session, `/kahnclaude:plan <issue number or theme>`, and remind them that `docs/agents/issue-tracker.md` (Overrides for
-the kahnclaude skills) wins over the skill.
+session, `/kahnclaude:plan <issue number or theme>`, and remind them that `docs/guides/issues.md` wins
+over the skill where they differ.
 
-When that plan creates its issues in this session, link them on the chosen item's line in `docs/spec/999-backlog.md`
+When that plan creates its issues in this session, link them on the chosen item's line in `docs/spec/backlog.md`
 (replacing `no issue`) before its worktree is removed: commit (`docs(spec): link <topic> in the backlog`), rebase and
 push to `main` the same way.
 

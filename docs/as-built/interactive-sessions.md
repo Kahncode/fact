@@ -1,0 +1,152 @@
+# Interactive sessions
+
+How a person and an agent talk turn by turn inside a run: the `Interactive` step, its actions, idle and pause, drafts, turn timings, and, on the API's side, the list of chats and AI edit. What a planning session commits is in [Planning](planning.md); the pages are in [Web pages](web-pages.md).
+
+## The interactive step
+
+```python
+plan = Interactive("Plan", prompt="plan", output=Proposal)
+...
+await self.plan(context, apply=callable)   # ends at Finish
+await self.plan(commit=self.commit_plan)   # a planning session: ends at its commit
+```
+
+The call runs an opening turn with the step's prompt, then waits for the person's actions, and returns the last output. Every turn resumes the same harness session, so the step's harness must declare `resume`. Each turn is a new attempt of the stage, with its own step row and transcript.
+
+Everything a person does goes through one update, `send_message`, with the action in it. One update means one handler and one validator for the whole step.
+
+| Action | Any step | Planning session | What it does |
+| --- | --- | --- | --- |
+| `send` | yes | yes | a message: the agent's next turn answers it |
+| `cancel` | yes | yes | drops the queued message |
+| `edit` | yes | yes | replaces the current output with the person's, validated against the model |
+| `pause` | yes | yes | stops now instead of waiting to go idle (below) |
+| `apply` | yes | no | runs the workflow's callable on the current output; repeatable |
+| `finish` | yes | no | ends the step |
+| `commit` | no | yes | lands and writes the plan, then ends the step |
+
+One action runs at a time. While a turn, its checkpoint, an apply or a commit runs, every action is refused with the reason, except a message during a turn, which is queued.
+
+### A turn
+
+The person's message is the resumed session's prompt, as is. Notes fact has for the agent go before it: an edit, what an apply did, an output that did not validate, a failed commit.
+
+The turn's answer is structured: a required `reply`, first, then an optional `output` of the step's model. An `output` that does not validate leaves the previous one standing, and both sides are told.
+
+The reply is a field of the answer, and not the text the agent writes before it, because a model may return that text as a short progress summary in a thinking block. A tool's input is never summarised. It comes first so that it is written, and streamed to the person, before the output.
+
+An answer without a `reply` falls back to the agent's final text, then to its `question`, then to a fixed note that there was none. A blocked answer is shown as a reply and opens no gate: the person is already there.
+
+The reply is recorded before the checkpoint, so the person reads it without waiting for git. The state stays `thinking` until the checkpoint ends, so nothing runs against an unpushed branch. A failed or stopped turn checkpoints too.
+
+A turn that fails is said in the conversation and the step waits again. A `writes=False` step checkpoints nothing.
+
+An edit lives in workflow state as the current output, so what a person edited is what an apply or a commit writes. The agent hears of it with the next message. It is not a message of the conversation.
+
+### Limits and checks
+
+`Interactive(paths=[globs])` limits what each turn may change, as `Agent(paths=...)` does ([Pushes](pushes.md)). A turn that changed another path is undone and pushes nothing, and the person and the agent are told.
+
+`check=`, a declared `Script`, runs after each turn. A commit is then refused until the last check passed, which replaces the agent's word that its work is complete. `commit_label` names the commit to the person.
+
+### A queued message
+
+A message sent while a turn runs, or right after another before its turn starts, is held and becomes the next turn's as soon as the checkpoint and the check end. At most one is held: a second replaces it, and the answer says `queued` and `replaced`. Cancel drops it.
+
+It lives in workflow state: the update is in the history, so a restarted worker still holds it. It joins the conversation only when its turn takes it, so a cancelled or replaced one leaves no trace there.
+
+### Phases
+
+A running turn says where it is, in the session's `phase`: `waiting_for_slot`, `preparing_workspace`, `restoring_session`, `starting_agent`, `requesting`, `answering`, `checkpointing`.
+
+The workflow sets the phases it runs itself. It cannot see `requesting` and `answering`, which happen inside the agent step, so they travel in that activity's heartbeat, sent at once on a change, and the API reads them from the run's pending activity. A signal from the activity would need a Temporal client inside it.
+
+## Idle and pause
+
+The step keeps its slot and workspace during a turn and for `interactive.idle_stop` (30 minutes) after its last reply. Then it lets go of them. Pause does the same at once.
+
+- **A planning session's run ends.** It checkpoints, saves the agent's session file, writes the handoff note, tears the workspace down and ends `stopped` with the reason `idle` or `paused`. The session lives on as its draft.
+- **Any other step takes the long wait** ([Run lifecycle](run-lifecycle.md)): it gives back the slot, checkpoints, saves the session and tears the workspace down, then waits with no timer. The next message asks for a slot, prepares a workspace and restores the session.
+
+The long wait keeps the workspace when a checkpoint did not push every commit, a clone has uncommitted changes, or the session could not be saved.
+
+## Drafts
+
+A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch and the saved agent session. A task holds a draft when its last run is a planning run that did not succeed and was not discarded. Any later run of another sort makes it stale. A draft never expires.
+
+A session that stops to keep its draft sends no notification and reports nothing to its task: the draft waits in Chats.
+
+A message to the draft starts the task's next run. The run records the message, restores the saved session and resumes it with the message as its first prompt, along with any [instructions for the run](task-holds.md). If the file is missing, it opens a new session from the stored proposal and the handoff note, with the message after them.
+
+A stored proposal that no longer matches the model is left out, and the agent is told.
+
+### Discard
+
+`POST /projects/{project}/tasks/{key}/draft/discard` deletes the draft:
+
+1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's repositories. The work branch has the task branch's name, which later runs reuse.
+2. It cancels an open run with the reason `discarded`, whose checkpoints then push nothing, and waits up to 2 minutes for it to end. A push already under way completes, and would recreate a branch deleted before it. A run still stopping is a 503, with nothing deleted.
+3. It deletes the work branch in each repository, through the App.
+4. It marks the proposal `discarded` and closes a session task `dropped`.
+
+The runs and the conversation stay. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
+
+## The conversation
+
+Each message is a row of `task_messages`, by run and key, with its author and source, so a task's conversation reads across its runs (`GET /runs/{id}/conversation`). Workflows record messages through the `record_message` activity.
+
+Recording is best effort: the agent's own session stays whole if the API was down. A person's message holds at most 16,000 characters; an agent's reply is kept whole. A new message hints the run's stream, which makes an open page read the conversation again.
+
+A person's name there is their GitHub login, `factory admin` for someone without one, or `you` for a local sign-in, never an email.
+
+## Routes
+
+Under `/api/v1/runs/{id}`: `POST session/messages`, `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
+
+`GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, queued message, last reply and output, whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
+
+## Turn timings
+
+Each turn that answers a message records how long its phases took, in milliseconds, on its agent step (`outputs.timings`), and logs one `interactive_turn_timing` event.
+
+- `start_type`: `warm` when the session's live process took the turn, `cold_resume` when a session was resumed in a new process, `cold_start` for a new session. Every later turn of a harness that keeps no live process is a `cold_resume`.
+- From the workflow: `slot_wait_ms`, `workspace_ms`, `container_start_ms`, `restore_ms`, `checkpoint_ms` (with the check) and `total_ms`.
+- From the agent step: `agent_start_ms` up to the request reaching the model, `first_token_ms` from there, and `model_ms`, as the harness reports it.
+
+A phase that did not apply is left out. `container_start_ms` exists only for a new container.
+
+Only the workflow sees the whole turn, and only the activity sees the harness's events. Each measures its part on its own clock, and the workflow joins them once the turn ended.
+
+The opening turn is timed from the run's start, so it counts the workspace's preparation and a resumed draft's restore.
+
+A turn's agent step reads the harness's events every 100 ms and pushes them to the API at once. It also logs how long the first text took to get there.
+
+## Chats
+
+A chat is a task whose last run is a session run, planning or AI edit, and which is not settled. It is settled once that run succeeded or its draft was discarded.
+
+`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits.
+
+| State | When |
+| --- | --- |
+| `draft` | the run ended |
+| `answering` | the person spoke last in the open run, or nobody yet |
+| `your_turn` | the agent or fact spoke last |
+| `ready_to_commit` | the same, and the session may commit now |
+
+Only the workflow knows `ready_to_commit`, so its status query is asked, for the chats where the agent spoke last alone. One that does not answer within 3 s reads `your_turn`.
+
+Unread is per person (`chat_reads`): the last message is not a person's and is newer than their last opening of the chat. `POST /runs/{id}/chat/read` marks it read, and needs write access. A reader who is no person, such as an anonymous visitor of a public project, has nothing unread.
+
+## AI edit
+
+A project's AI edit is an interactive session with a commit, like a planning session, so its idle stop, pause, draft and chat work as above. Its states, its routes, its task and what a start does in each state are in [Factory project](factory-project.md).
+
+The step sets `paths` to `.fact/**`, `check` to `fact-check .fact`, and names its commit Open PR. The commit opens a PR instead of landing a plan:
+
+- It checkpoints, pushes the work branch and opens its PR with the agent's title and summary, then ends the run `succeeded` with its change set open. A later session on the same branch replaces the open PR's body, not its title.
+- When the checkpoint pushed nothing because of a conflict or a path outside the limit, or GitHub refuses the push or the PR, the commit fails and the session stays open, as a failed Commit plan does.
+
+A new session on an edit whose PR is open starts from the conversation and the PR's review comments. Comments that cannot be read from GitHub are said so in the context and do not fail the start.
+
+The workspace holds the project's home repository alone, as the registry names it, never as a `.fact/` that may be unreadable says.

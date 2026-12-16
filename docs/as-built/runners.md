@@ -1,0 +1,132 @@
+# Runners
+
+How a runner gives a run its workspace: the `Runner` interface, the `local` runner, which machine a run sticks to, how many workspaces a machine holds, and how git runs in a clone. The `docker` runner is in [sandboxes](sandboxes.md), and the process around it in [workers](workers.md).
+
+## The interface
+
+A `Runner` (`worker/src/fact/worker/runners/base.py`) prepares a workspace, runs commands in it and tears it down. There are two: `LocalRunner`, on the host with no isolation, and `DockerRunner`, in a container.
+
+`prepare` makes one checkout per repository on its task branch and returns a handle: the workspace's folder, each clone's path and branch, and the queue of the machine that holds it. On `docker` the paths are the container's.
+
+`exec` runs an argument list, never a shell string, and streams its output lines, then one exit. The exit code is -1 when the command timed out. `cwd` is refused outside the workspace.
+
+`teardown` removes the workspace and may be called twice. It derives the folder from the run id, not from the handle, so a handle can never point it elsewhere.
+
+A runner also says how fact runs its own git, shell and betterleaks in its workspaces, and where `fact-harness` is installed.
+
+Which runner serves a pool is the runner machine's choice, made by its `runner.pools` entry ([workers](workers.md), Pools and settings read again). A version on a `local` entry builds no sandbox image.
+
+## The local runner
+
+The `local` runner clones each repository in full into `<workspaces_dir>/<run id>/<repository name>`, LFS files included. Repository names in one run must therefore be distinct. Run ids, repository names and branch names are validated.
+
+Why a full clone and not worktrees of one mirror: worktrees share the mirror's `hooks/`, and `pre-commit install` pins the newest workspace's environment, so two runs of one repository broke each other's commits. A clone takes seconds, little next to a run.
+
+The task branch is checked out from `origin/<branch>` when it exists, else from `origin/<default branch>`. A task has one active run at a time, so the branch is always the task's own.
+
+git LFS must be installed on the host: `prepare` fails with an install hint without it.
+
+Commits are made as the GitHub App's bot user (`fact[bot]`), whose name comes from the API. Without the App, or when the lookup fails, they are made as `commit_author_name` and `commit_author_email`.
+
+`prepare` refuses a workspace inside `pinned_dir` or inside the checkout of the running factory, so an agent never edits the code it runs on.
+
+Clones use the host's git credentials. The push gets its own write token ([pushes](pushes.md)).
+
+### Commands on the host
+
+A command inherits the worker's environment, plus what the caller passes. Nothing is sandboxed.
+
+Why: the machine is trusted, and isolation is the container runner's job. Hardening the local runner only broke normal tools: without `PATHEXT`, for example, pre-commit could not find `git.exe`.
+
+A command runs in a process group of its own, with stderr merged and standard input closed unless the caller asks otherwise. On a timeout or a cancellation its whole process tree is killed. On Windows a descendant of a leader that already died cannot be reached.
+
+On Windows the program is looked up in the `PATH` of the command's own environment, never in the worker's folder, so a `.cmd` shim such as `pnpm` starts. A name found nowhere is passed on unchanged, so the error names it; a shell step then exits 127.
+
+A `.cmd` or `.bat` given an argument with a character cmd.exe interprets (`"&|<>^%!` or a line break) is refused, not escaped.
+
+## Preparing and tearing down
+
+`prepare` and `teardown` of one run take turns on an OS file lock, `<workspaces_dir>/.<run id>.lock`. The runner keeps no lock and no registry in memory.
+
+Why a file lock: it holds across worker processes and is released when its process dies. An in-memory lock would be lost at a restart, and a retry on another worker could then delete a live workspace.
+
+`WORKSPACE.md` lists the workspace's repositories, folders, roles and branches. It is written last and renamed into place, so it marks a finished workspace.
+
+`prepare` returns the workspace an earlier attempt of the run finished, reading its branches back from git. Otherwise it removes any half-made one and starts over. A retry therefore never removes a workspace another attempt returned.
+
+`prepare_workspace` heartbeats and is awaited until a cancelled attempt has stopped, so a retry starts only once the stale attempt is cancelled or its worker is gone.
+
+After the checkout, `prepare_workspace` names in the handle each repository whose branch lacks the base's head. The workflow merges the base into those once the workspace is set up ([change sets](change-sets.md)). Only a resumed branch can be behind, and a check that fails counts as behind.
+
+The workspace is then set up with each repository's `setup` commands from `.fact/repo.yaml`, as steps in the sandbox ([run lifecycle](run-lifecycle.md), The default workspace).
+
+Why in the sandbox: setup runs the repository's own code. It also installs the git hooks, so the agent's commits run them.
+
+A run that ends with its work done and pushed is torn down, and so is a stopped one. Any other end (`failed`, `needs_human`) leaves the workspace on disk, unless a long wait already removed it, and `fact cleanup` removes it once the run has ended ([the factory CLI](factory-cli.md)). Chats are always torn down ([sandboxes](sandboxes.md)). Long waits are in [run lifecycle](run-lifecycle.md).
+
+A workspace left behind holds only what was never committed: each step that writes pushes its commits. The task's next run clones afresh from the remote branch. No sweep removes such workspaces by itself, because one raced new prepares.
+
+A teardown ends a live agent session's process first, then deletes the folder in a thread, as a large tree can take minutes.
+
+## Light, shallow and dry workspaces
+
+A light workspace (a workflow's `light_workspace`: planning, onboarding, AI edit) clones the runner's repository cache instead of GitHub, as a person waits for it ([sandboxes](sandboxes.md), The repository cache).
+
+A shallow workspace (`shallow_clone`) holds the tip of every branch. Its files are fetched as they are read, and LFS files stay pointers. A resumed branch is still found, and a repository of any size clones in seconds.
+
+A dry workspace holds only what the run's base commit reaches, with no remote ([experiments and benchmarks](experiments-and-benchmarks.md)).
+
+## A run sticks to its machine
+
+While a run has no handle, its `prepare_workspace` goes to the pool's queue `runner-<project>.<pool>`. The handle names the queue of the machine that prepared it, `runner-<project>.<pool>-<machine id>`, and every later workspace activity goes there until teardown.
+
+Why: a workspace lives on one disk, so its run cannot change machines while it has one.
+
+A second `prepare_workspace` of the same run goes to the same machine too. After a long wait tore the workspace down, the next one may go to any runner of the pool.
+
+The machine id is `--machine-id`, by default the host name, lowercased to letters, digits and dashes.
+
+The pool comes from the run's input, because the workflow sandbox cannot read the version's config.
+
+## Slots on the machine
+
+A runner holds at most its slots of each pool at once: the pool entry's `slots`, else `--slots`, else 1. Each pool has its own, so a full pool never holds another.
+
+A runner polls the pool's queue only while a slot is free (`worker/src/fact/worker/slots.py`). A poll reserves a slot before it is sent and keeps it until its task ends, so no more polls are out than slots are free.
+
+Why the poll and not a refusal afterwards: taking a run only with a free slot is then Temporal's own decision, and two polls never take two runs for the last slot.
+
+Waiting polls are served in turn. A project version whose poll is out cannot starve another, as a poll no task comes for ends after about a minute.
+
+`prepare_workspace` turns the reservation into the run's slot before it prepares anything, and the teardown frees it. A claim that finds none fails retryably (`RunnerSlotsFull`) and Temporal hands the task on.
+
+The prepare of a light workspace comes on the pool's past-cap queue, polled whatever the slots, and holds one past the runner's size. A chat therefore starts while the pool is full.
+
+Held slots are on disk, in `<data_dir>/run/slots/<generation>-<project>.<pool>.json`, so a restarted runner still counts the workspaces it holds.
+
+A run that ended without a teardown keeps its files but not its slot: while every slot is held, the runner asks Temporal every 30 s which held runs are closed and frees theirs.
+
+Each generation's runner has the whole number of slots, so during an upgrade a machine may hold more workspaces than its slots.
+
+### What the runner advertises
+
+Every 30 s, and after each agent step, a runner sends a heartbeat: its machine id, and per pool how it runs it, its slots, the free ones, the ids of the runs holding them, its fact version and the names of the secrets it lacks.
+
+A pool on hold advertises no free slot, with the reason. Its slots then poll for no run, past-cap claims included.
+
+The heartbeat carries no usage. A runner whose Claude account reaches its reserve pauses its pools instead ([runner pools](runner-pools.md)).
+
+Each heartbeat is also written to `<data_dir>/run/heartbeats/<generation>.json`, which `fact runner status` reads.
+
+## Git in a clone
+
+Every step that runs git in a run's clone is a workspace activity and runs it through `Runner.exec`, with one code path for both runners (`worker/src/fact/worker/workspace_git.py`). No control activity opens a path of the workspace.
+
+fact's own git commands cannot be taken over by the agent working in the clone, which can edit its `.git/config` and put its own programs on `PATH`.
+
+- git is started by its absolute path, never looked up on `PATH` at the call.
+- Settings passed with `-c` win over the clone's: no hooks, no fsmonitor command, no `ext::` transport, and git's own `ssh`, `receive-pack` and `upload-pack`.
+- On `docker`, the agent user's and the system's git config are off, and `PATH` is limited to root-owned folders.
+- On `local`, your own git config is kept, since a fetch needs its credentials and the agent already runs as you.
+
+The shell fact starts to read and write files in a container is `/bin/sh` by its absolute path, for the same reason. On `local`, fact reads and writes files directly.

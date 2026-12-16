@@ -7,15 +7,15 @@ Agents write what the task in front of them needs, and nobody asks them for a li
 Run one subagent per axis below, all in parallel, each told to read the code across the whole repository (`api/`, `worker/`, `sdk/`, `core/`, `cli/`, `web/`, `site/`, `scripts/`, `.fact/`, the tests) and to return each finding with every place it occurs (file and line).
 
 1. **Repeated patterns.** The same few lines, or the same shape of code, written in three or more places: route, policy and audit triples, activity spec, input and call sets, mirror and stream plumbing, error mapping, retry and polling loops, test setup, UI data fetching and form handling. Count the places.
-2. **Expressiveness.** Code that hides its intent: long functions that mix several jobs, deep conditionals that a table or a small state model would state plainly, stringly-typed values that should be an enum or a model, boolean arguments, names that say how and not what. Check it against the project's rules (plain, mainstream code, no frameworks, `docs/agents/naming.md`).
+2. **Expressiveness.** Code that hides its intent: long functions that mix several jobs, deep conditionals that a table or a small state model would state plainly, stringly-typed values that should be an enum or a model, boolean arguments, names that say how and not what. Check it against the project's rules (plain, mainstream code, no frameworks, `docs/guides/naming.md`).
 3. **Library candidates.** For the strongest repeated patterns and the weakest expressiveness: what small module, helper or step type would replace them, what its interface would look like at a call site (write two or three lines of the code as it would read), how many sites it replaces, and what it would make impossible to get wrong. Judge it as AGENTS.md does: plain code over clever abstraction, no framework; a candidate that needs a framework, or replaces fewer than three sites, is dropped.
-4. **Boundaries and ownership.** Logic in the wrong layer (business rules in a route or in the UI, SQL logic hidden from Python), the same rule decided in two places, a concept with two names or a name with two meanings (`docs/spec/05-domain-model.md` is the glossary), and package boundaries that import-linter allows but the design does not.
+4. **Boundaries and ownership.** Logic in the wrong layer (business rules in a route or in the UI, SQL logic hidden from Python), the same rule decided in two places, a concept with two names or a name with two meanings (`docs/spec/glossary.md` is the glossary), and package boundaries that import-linter allows but the design does not.
 
 Do not report file or function length, formatting or lint: scripts check those. Do not report dead code: another report does.
 
 ## Before you report
 
-- Read what is already known: `docs/decisions*.md`, `docs/spec/16-decisions.md` (a decision may keep a repetition on purpose). You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop what a decision keeps, and say so in one line.
+- Read what is already known: `docs/adr/`, and the reasons in the `docs/spec/` and `docs/as-built/` pages of the area (a decision may keep a repetition on purpose). You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop what a decision keeps, and say so in one line.
 - Verify each finding you keep yourself, by reading every place it names. A claim from a subagent you have not confirmed is dropped. Say how sure you are.
 
 ## The report (your `summary`)

@@ -1,0 +1,170 @@
+# Agent sessions
+
+What an agent step does: which harness it runs, what its prompt holds, how its answer becomes an outcome, when it is resumed, how it asks a person, and how a person's instructions reach it. The program that runs the session is in [harnesses.md](harnesses.md).
+
+Sessions run through `AgentSteps.session` (`sdk/src/fact/sdk/agents.py`), for the `Agent` step type and the framework's own steps alike. Each one is the `agent_step` activity on the machine that holds the run's workspace.
+
+## Choosing the harness
+
+A harness is a value in the project's code: `claude_code(...)`, `codex(...)`, `pi(...)`, or `harness(...)` for a project's own program. It names the command, its environment, arguments, model, tools and capabilities.
+
+The step's own harness wins (`Agent(harness=)`, `Interactive(harness=)`, `converse(harness=)`). Then comes the workflow class's `harness`, then `fact.sdk.step_defaults.HARNESS`, which is Claude Code on sonnet.
+
+No workflow file and no `project.yaml` sets a harness or a model, and nothing routes a step to a model by data.
+
+The only tools a session gets are the harness value's `tools`, in that harness's own names and rules. An empty list means every tool.
+
+A step that resumes its session needs a harness that declares `resume`: an `Interactive` step, or an `Agent` that may ask a person. `fact.sdk.check` and the worker's loader enforce it. Retries on a harness without `resume` start the session over with its first context.
+
+## Secrets
+
+A harness value references a secret by name only (`secret("CLAUDE_CODE_OAUTH_TOKEN")`), so no value reaches a Temporal payload. The runner fills it when it starts the command, gives it to that command alone, and scrubs it from the step's log, transcripts and result.
+
+A runner refuses a project version whose harnesses reference a secret it cannot supply. A secret removed since then ends the step `failed_error` as a credential error, which is not tried again. Where values come from is in [secrets.md](secrets.md).
+
+On a `local` runner the command also inherits the worker's environment.
+
+## The prompt
+
+A step's prompt is `.fact/prompts/<name>.md` of the home repository, read from the run's own clone. The name is the workflow file's `prompt` for the stage, else the code's, else the stage id.
+
+Reading it from the clone makes a prompt change travel with the code change on the same branch and be reviewed in the same PR. A prompt the home lacks comes from its base's `.fact/` (`extends`).
+
+A run of the factory project reads its prompts from `factory/.fact/` of the worker's own version, never from the workspace, which holds another project's repository.
+
+### The task block
+
+Every new session's first prompt starts with the same block, which the framework owns: the task's key and title, its labels, its description, its acceptance criteria, and the handoff note of the task's last run. The step's own prompt follows it.
+
+The block holds no comments, parent or dependencies. Comments are untrusted input, and only the task's own text goes in.
+
+One block for every prompt replaced placeholders that each prompt chose by hand: they drifted, so some steps missed the criteria or the note. A prompt that still names one of them (`$task_body` and the like) fails with a message saying to delete it, rather than silently losing the task.
+
+A handoff note that cannot be read is left out, and the step's log says so.
+
+### Placeholders
+
+Prompts are rendered with `string.Template`. The values are `$context`, `$workspace`, `$stage_id`, `$sdk_api` (the SDK snapshot of the worker's version) and `$shared_<name>` (the whole of `.fact/prompts/shared/<name>.md`). `$$` is a literal `$`.
+
+`$sdk_api` and the shared texts are recorded on the step as a note, not as text. How to write prompts is in [`.fact/prompts/README.md`](../../.fact/prompts/README.md).
+
+An unknown placeholder, a missing prompt or shared text, an unsafe name or an invalid schema file fails the step without a retry: a retry cannot fix a configuration mistake.
+
+A resumed session gets no block and no template: only the person's message, or a short text saying why the session stopped.
+
+### The answer schema
+
+Every session must end with a structured answer. The base schema has a `status` (`done`, `nothing_to_do` or `blocked`), a `summary`, and the optional `reason`, `blocker`, `human_need`, `action`, `question` and `retryable`. `.fact/prompts/<name>.schema.json` adds properties; the base's own always win.
+
+An exit code cannot tell finished work from an explanation of why it could not be done, hence the schema-checked answer.
+
+`reason` is required with `nothing_to_do`, and the outcome enforces it rather than the schema: Codex's strict mode does not take JSON Schema's `if`/`then`.
+
+### What the step records
+
+The step's row holds its inputs: harness, model, prompt name, template, the context values whole, and the session it resumed. The prompt sent is the artifact `prompt.md`. A person's instructions are a field of their own.
+
+The row also holds the harness version and the model that served the session, as the agent's CLI reported them.
+
+## Running the session
+
+The agent starts in the clone when the workspace holds exactly one repository, so its CLI loads that repository's `AGENTS.md`, settings and skills as a developer's session does. With several repositories, and in factory runs, it starts in the workspace root.
+
+Limits come from the project's `step_defaults.agent` over the SDK's: 60 minutes, 300 turns. `permission_mode` is unset by default, so the harness chooses one for its sandbox.
+
+Sessions run headless: nothing ever waits on an approval. A denied tool call is logged and kept in the step's `permission_denials`.
+
+The raw transcript and the event file are uploaded when the session ends, on an error or a stop too.
+
+A step declared `writes=False` never checkpoints. One that moved a branch head gets a warning.
+
+## The outcome
+
+| How the session ended | Step outcome |
+| --- | --- |
+| `answered`, `done` | `passed` |
+| `answered`, `nothing_to_do` | `passed`, its reason the summary; `failed_error` without a reason |
+| `answered`, `blocked` | `needs_human` |
+| `answered`, but the answer does not match its schema or is over 64 KiB | `failed_error` |
+| `no_answer` | `failed_error` |
+| `no_answer` at the turn limit | `stopped_by_monitor` |
+| `credential_error` | `failed_error`, marked `session_end: credential_error` |
+| `rate_limited` | `failed_error`, naming the limit and its reset when known |
+| `error`, a command that cannot start, no result written | `failed_error` |
+
+The exit code alone never makes a step pass.
+
+The turn limit has an outcome of its own because it is a guard fact imposes: "stopped by our limit" is not "the agent broke".
+
+An answer that does not parse as the step's `answer` model also makes the step `failed_error`.
+
+## Resuming and retrying
+
+Temporal never retries an agent step. `AgentSteps.session` decides (`sdk/src/fact/sdk/sessions.py`), and each resume is a new attempt of the stage.
+
+- **Interrupted worker**: the worker stopped or died during the session. The session is resumed, at most once. The heartbeats carry the session id, so a dead worker's session is found.
+- **Retryable block**: the agent answered `blocked` with `retryable: true`. The session is resumed after a durable 2 minute timer, under the same limit of one resume.
+- **`failed_error`**: tried once more, counted apart, resuming the session when there is one. A credential error is not.
+- **The turn limit, a timeout, any other block**: final.
+
+An interrupted worker is fact's failure, not the agent's, so it must not cost the task. Only the agent knows whether its block is temporary, so it says so, but the workflow caps it, since agents are optimistic about their failures.
+
+One more try of a failed step costs far less than a run started again from a fresh clone. Runaways and timeouts usually repeat, so retrying them would mostly spend money.
+
+A session a person answers is resumed as often as it asks; those resumes are not counted.
+
+## Usage
+
+A step records only what its harness reported: tokens, cost, turns and peak context. Usage is never estimated, and an unknown cost is NULL, never 0. Why: [Unknown cost is NULL](../adr/2026-11-27-unknown-cost-is-null.md).
+
+A step records what its own process consumed, not a resumed session's running total, so the sum over a run's steps is what was consumed. A step that was cancelled or crashed keeps the last usage its events reported.
+
+The subscription windows a session saw go to the runner's usage watch, which pauses its pools before the limit ([scheduler.md](scheduler.md)).
+
+A step the usage limit refused is a failed step like any other. It is tried once more, then the run fails and counts toward `concurrency.max_failed_runs`. No run waits for a reset.
+
+## Asking a person
+
+A session that answers `blocked` says what it needs, and fact asks for it (`sdk/src/fact/sdk/asking.py`). `human_need: action` gives the steps only a person can take, `human_need: instruction` a `question`.
+
+A block without either asks its `blocker` as it stands, so a blocked session is never a dead end. A block with no text at all ends the step `needs_human` with no gate.
+
+Asking happens inside the session call, so every session gets it, fixes included. `classify`, `converse` and `dedupe` sessions never ask (`ask=False`).
+
+1. A `needs_human` gate opens, with the need in its details. On an issue, fact also comments what it asks and how to answer: mention the App.
+2. The run enters a long wait ([run-lifecycle.md](run-lifecycle.md)).
+3. On an issue, `wait_for_answer` reads the comments every 60 s, and at once when a webhook wakes it. Only a maintainer's comment that mentions the App counts. Anyone else's mention gets one fixed reply.
+4. Each batch of new comments runs one read-only `answer` session, which decides: `continue` answers the gate, `ask` posts a reply and waits again, `stop` ends the run `needs_human`.
+5. The blocked session is resumed with the instructions and the thread. After an action it is told that a person did it, to check what it can and carry on.
+
+Answering in fact's Inbox wins over the issue: the wait is cancelled and no `answer` session starts after it.
+
+An internal task has no issue, so it waits on the Inbox only. So does an issue fact cannot watch: no App, a permanent GitHub error, or 30 days without an answer.
+
+An `answer` session that fails or gives no usable answer changes nothing: the run waits for the next mention. A permission lookup that fails is retried, and never counts the author as a maintainer.
+
+A CI fix whose question was answered after the branch took its base is not resumed: its question was about a result on the old head. Its answer goes to the next session as an instruction.
+
+## Instructions a person gave
+
+Instructions given for the task's next run (on Done, Reschedule or Run now) reach every new session of that run: one section per instruction in its context, with its author and time. A resumed session already has them, and the run after that gets none. How they are stored is in [task-holds.md](task-holds.md).
+
+Add instruction sends text to a run already going (`sdk/src/fact/sdk/steering.py`). A text over 8000 characters is refused, never cut.
+
+While a session runs whose harness declares `steer`, the instruction is handed to that session. Otherwise it waits, and goes at the end of the next session's context under `## Additional instructions`. An interactive turn takes none: its person is already there.
+
+Of the harnesses fact ships, only Claude Code declares `steer`.
+
+The harness confirms delivery with an event that names the instruction. At the step's end, the workflow reads the attempt's event file for each one handed over but not confirmed, and queues again those the session did not take. A worker restart in between neither loses nor repeats an instruction.
+
+One small window remains. If the harness is killed after the agent took the message and before its event is written, or the event file cannot be read, the instruction may come twice. It is never lost.
+
+The message goes on the running process's input, and the agent takes it once the tool calls in flight finish. Ending the turn to resume with the instruction would deliver it after the work it was meant to correct. Killing the process would lose the request in flight and cut a tool call.
+
+Each delivered instruction is recorded once in the task's conversation, and the step lists every instruction its session received.
+
+## Path limits
+
+`Agent(paths=[...])` names the only paths a step's sessions may change, and a `converse` session may change none. The step's checkpoints enforce it before any push: a step that touched another path is undone and ends `failed_error`.
+
+How the limit is checked, what is reset, and why read-only sessions compare with the files at their start is in [pushes.md](pushes.md).

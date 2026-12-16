@@ -1,0 +1,133 @@
+# Planning
+
+How a planning session starts, where its work lives, what Commit plan writes, and how fact files tasks: proposals, unattended reports and follow-ups. The conversation, idle stop and drafts are in [Interactive sessions](interactive-sessions.md).
+
+## Starting a planning run
+
+| Route | What it does |
+| --- | --- |
+| `POST /projects/{project}/planning-sessions` | New task: creates a session task from the person's first message and starts its run |
+| `POST /projects/{project}/tasks/{key}/plan` | Plan: starts a planning run on any task; an optional message resumes its draft |
+
+Both run the workflow the project names in `workflows.plan` (422 when it names none), with the run trigger `plan`, and answer the task's key and the run. fact's own is `.fact/workflows/plan.py`, and a project that extends the stock gets it.
+
+They are a person's start: they ignore the pool's cap, the task's dependencies and its ancestors. A task with a run going is refused with a 409.
+
+A planning run on a task with a draft gets the draft's proposal and saved session. After a discard, Plan starts afresh, without the discarded run's handoff note.
+
+An issue labelled `fact:idea` is never ready, so the scheduler never starts it. Planning is how it becomes a task.
+
+## Session tasks
+
+New task has no tracker task to work on, so the session gets one of its own: the internal task `fact:<project>/plan-<n>`. The person's first message is its body, and that message's first line its title. The number is one past the highest ever used, runs included, and is never reused.
+
+A session task never queues, and only a planning start may run it.
+
+| Its run | What happens to the session task |
+| --- | --- |
+| Commits | it closes `completed` |
+| Ends any other way | it stays open and holds the draft |
+| Has its draft discarded | it closes `dropped` |
+
+Plan on a closed session task is Continue. A dropped one reopens and starts afresh. A completed one stays as it was: a new session task starts, whose first context is the old conversation and the keys of the tasks it created.
+
+A start that fails leaves nothing new. A new session task no run references is deleted; one that a failed start's run references is closed instead, since the run is kept; a reopened one closes again with its earlier reason.
+
+A project's list of closed tasks leaves session tasks out unless it asks for `state=closed` ([Task mirror](task-mirror.md)).
+
+## The work branch
+
+A planning run's workspace is light: its repositories are checked out, nothing is set up and nothing of them runs ([Sandboxes](sandboxes.md)).
+
+Each turn ends with a checkpoint that commits what the clones hold (`docs: planning checkpoint`) and pushes the session's work branch, `fact/<safe key>`, fast-forward only. Nothing reaches the default branch or the tracker before the commit. The work branch is never rewritten.
+
+The checkpoint records in `outputs.changes` each file the work branch changes against the default branch, from their merge base, with its diff (50 kB a file, 200 kB in all). It is read in the clone as the push happens; reading it back from GitHub would cost the App's token on every view.
+
+A clone whose commit stopped on a merge conflict pushes nothing at a checkpoint. The person is told, and the agent with the next message. Once the agent commits the merge, the branch has only grown, so the next checkpoint pushes it.
+
+The current proposal is the run's `proposal` output, stored after every turn and every edit.
+
+## Commit plan
+
+The person may commit once the planner's last answer said `plan_complete`, which any new message clears, and once the proposal says what becomes of the session's own task. The commit is one operation, in this order. fact never pushes a default branch: the spec lands through a PR like any change, so the branch can carry a ruleset that no installation token bypasses.
+
+1. **`land_plan`**, in the workspace: each clone commits what it holds, fetches the default branch and merges it into the work branch. Then each work branch that adds something is pushed.
+2. **`open_plan_pr`**, per repository: opens the work branch's PR, or reuses its open one, and checks its files.
+3. **`wait_for_ci`**, in stage `plan_ci`: the PR's checks must pass.
+4. **`merge_plan_pr`**: squash-merges the PR as one commit, `docs: plan <task key>`, at the head that was checked, and deletes the work branch.
+5. **`apply_proposal`**: writes the tasks.
+
+The run then ends `succeeded`, with the tasks as its `tasks` output.
+
+### What can stop it
+
+A conflict in any clone pushes nothing of any repository. The merge stays in progress and the agent gets a turn to resolve it.
+
+Files are checked against `planning.direct_paths` from the list GitHub gives, never from the workspace's git: in the sandbox the agent controls git, so any check run there can be made to pass. A rename counts as both its paths.
+
+Every PR is opened and checked before any is merged, so one refused file merges nothing anywhere.
+
+fact waits until GitHub shows the PR at the head it pushed, reads the file list, then reads the head again, so the list is of that commit. A head fact did not push, a PR with more files than GitHub lists (3,000), or one that changes nothing stops the commit.
+
+A merge GitHub refuses stops the commit with GitHub's reason, and the PR stays open. A push refused as not a fast-forward, or for a held secret, stops it too.
+
+### Committing again
+
+A commit that fails is said in the conversation and in the session's `commit_error`, and the session stays open. Committing again is safe at any point: an open PR is reused, a merged one counts as merged, and tasks already written are found by their marker.
+
+A work branch whose tree equals the default branch's opens no PR, and is deleted on the remote. That test only spares an empty PR; it is never a check of what the plan changes.
+
+Opening a PR for a person to review instead, with no merge by fact, is AI edit's commit ([Interactive sessions](interactive-sessions.md)).
+
+## Proposals
+
+A `Proposal` holds the tasks to create, the edits to existing ones, and `subject`: what becomes of the tracker task the session is on.
+
+- `edit`: an edit of that task marks it planned or ready.
+- `supersede`: the task closes as not planned, with one comment that links the tasks created.
+
+A proposal that would leave the session's tracker task an idea is refused before anything is written. A session task needs no `subject`.
+
+### Applying one
+
+`apply_proposal` is a control activity: the agent never holds a write token of the tracker. It writes through the project's [task source](task-sources.md), and only GitHub Issues can create tasks today.
+
+Tasks are created in dependency order, each after its parent and its blockers, with its links and its status: Backlog when planned, Todo when ready, none for an idea. Then come the edits, and last the superseded task. Each task written is read back into the mirror before the activity returns.
+
+Each created body ends with a marker naming the run and the task's ref, `<!-- fact:proposed <run id>/<ref> -->`. A retry finds the task by it and brings its title, body and labels in line, instead of creating it twice. Only markers in issues the App created count.
+
+The labels a proposal names are fact's to judge, since GitHub creates any label it is given. A `type:*` or `complexity:*` fact defines is written, and so is any label outside fact's namespaces. Any other `fact:*`, `type:*`, `complexity:*` or `priority:*` is dropped, and an edit never removes a `fact:*` or `priority:*` label by name. State and priority come from the proposal's own fields.
+
+Dropped labels are named by task in the result, the log and the conversation, never dropped silently.
+
+What an apply wrote joins the run's `tasks` output, and the outputs of the agent step that proposed it.
+
+### Runs nobody watches
+
+A workflow may write a proposal with no person in the loop: `self.apply_proposal(proposal, notify=True)`. Each task created then sends one `task_filed` notification about it, keyed by the run and the task, so a retry sends no second one. An edit sends none, and neither does a person's own commit.
+
+`task_filed` is news and not a request: the task is triaged from the task list ([Gates and notifications](gates-and-notifications.md)).
+
+## Follow-ups
+
+An agent that implements, fixes or reworks may leave work for later in its answer's `follow_ups`: a title and a body, and nothing else. A status or a label is refused, never downgraded, so an agent can express only an idea, and only a person plans the work. Refused answers are listed on the step.
+
+A run keeps the follow-ups of every passed session, one per title. At its end the framework files them once, in the `follow_ups` step, whatever the end but a stop. A workflow needs no code for it.
+
+A run files at most one idea: `Follow-ups from <task title>`, labelled `fact:idea` alone, whose body names the task, the run and its PRs, then holds one section per follow-up. It always sends one `task_filed`, since no person files a follow-up.
+
+### Dedupe
+
+Before it files, the step reads the project's open ideas, planned and ready tasks from the mirror: the 300 most recently updated, each with the first 600 characters of its body. The run's own task and internal tasks are left out.
+
+With any open task, a read-only session gets the follow-ups and the list, as untrusted data, and decides for each. It runs in the run's checkout without setup and never asks a person.
+
+- `new`: it goes into the idea. With nothing new, no idea is filed.
+- `adds_to` an open idea: its text is appended to that idea's body, once, by a marker. It sends no notification. Naming a task that is not an idea is refused and the follow-up filed as new, since fact never edits a task a person approved.
+- `covered` by an open task: it is dropped, and listed on the step with the reason.
+
+When the list cannot be read, the session fails, or its answer skips a follow-up or names a key not listed, every follow-up is filed as new. The step's warning says why, so none is lost.
+
+Filing never changes the run's outcome: a failure is the step's warning. What was created or appended to joins the `tasks` output, so a run that only left follow-ups ends `succeeded`, or `nothing_to_do` when its agent said there was nothing to do.
+
+A dry run files nothing.

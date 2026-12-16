@@ -1,0 +1,107 @@
+# Deploy: Railway
+
+How to create the hosted factory's Railway project, how its deploys happen, how to deploy a commit by hand and how to change the configuration. The variables each service needs are in [Service variables](deploy-railway-variables.md). The order of the whole deploy is in [Deploy fact](deploy.md#the-order).
+
+## The Railway project
+
+The project is code: `.railway/railway.py` declares every service, its build and its variables, and the Railway CLI makes the environment match it. It is Infrastructure as Code because Railway's older per-service config files no longer apply to new services, and Python keeps the repository to one language and one lockfile.
+
+Run the CLI through `scripts/railway_config.py`, which gives it this repository's `railway-sdk` (the `deploy` dependency group). Anything after the script's name goes to `railway config`.
+
+1. **Create the project.** Run `railway login`, then `railway init --name fact` (or **New Project > Empty project** on the dashboard). Its environment is `production`. Install Railway's GitHub App on `Kahncode/fact` (**Account Settings > Integrations**), so its services can build from the repository.
+2. **Link this checkout**: `railway link --project fact --environment production`.
+3. **Plan**: `uv run --group deploy python scripts/railway_config.py plan`. It changes nothing and lists what an apply would create, change and delete. Read every `Delete` line: an apply deletes whatever the file leaves out, a service, a volume or a variable.
+4. **Add the custom domains.** Railway does not register one from its configuration, and the plan fails on one it does not know. Add `app.sofact.dev` and `api.sofact.dev`, port 8000, on the `api` service's **Settings > Networking** first; the file's `domains` then match them.
+5. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates every service and volume, and deploys no code.
+6. **Deploy each service once** at a commit of `main`, for `temporal`, `api`, `sync`, `control-worker`, `temporal-ui` and `cloudflared`: `railway redeploy --service <service> --commit <sha> --yes`. From then on CI does it.
+7. **Set the secrets** listed in [Service variables](deploy-railway-variables.md), on the dashboard (**Variables**) or with `railway variables --service <service> --set "NAME=value"`. Each change redeploys the service.
+8. **Back up `temporal-db`**: turn on Railway's daily backups (**Backups**, daily) and nothing more, no other schedule and no copy elsewhere. Recovery never depends on them ([Backup and recovery](operate-hosted.md#backup-and-recovery)).
+
+The file declares each secret with `preserve()`: an apply keeps the value Railway holds and never sees it.
+
+`temporal` refuses to start until its certificate is set, `api` until its database URL is, and `cloudflared` until its tunnel token is. Their first deploys fail, which is expected.
+
+Once the variables are set, the services come up in this order by themselves:
+
+1. `temporal-db`;
+2. `temporal`, whose log ends with the `default` namespace registered;
+3. `api`, its migrations first, then `/health` answers;
+4. `control-worker`, with `worker_started` in its log;
+5. `sync`, whose first pass is at the next full hour (**Run now** on the cron to try it).
+
+### A new service
+
+Railway refuses to create a GitHub source with no branch. Declare a service the project does not have yet with `from_repository(..., first_deploy=True)`: its source names `main`, behind Wait for CI and a watch path on its Dockerfile, until the apply that creates it has run. A later PR drops `first_deploy`, and its apply removes the trigger.
+
+### What not to do
+
+Never rename a service. Its private host is its name (`api.railway.internal`, `temporal.railway.internal`), which `fact.production.yaml` names.
+
+Never give a service a private name in the file: Railway does not report the default back, so the plan would never settle.
+
+Never create a service from Railway's Temporal or Postgres template. They add variables fact does not read (`DBNAME`, `VISIBILITY_DBNAME`, which `deploy/temporal/start.py` would take as the database names), a public TCP proxy on Postgres and one on Temporal's port 7233. If one was used, check that the first apply's plan deletes them.
+
+## Deploys
+
+Until 1.0, a version bump is a deploy. CI's `deploy` job runs on a push to `main` that moves the version in the root `pyproject.toml`, a patch included, once every CI job but the Windows tests is green.
+
+The job applies `.railway/railway.py`, then deploys the pushed commit with `railway redeploy --commit`: to `api` and `sync` always, and to the other services only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES` in `scripts/railway_deploy.py`). It ends once the API runs the commit.
+
+The commit is deployed explicitly because an apply never moves one: Railway's Infrastructure as Code holds configuration only. An apply also keeps a key the file no longer names, a branch trigger included. Railway's own deploys on a push were rejected, as they would neither wait for CI nor keep pushes in order.
+
+`control-worker` is redeployed only when its supervisor changed, since it follows the API's version by itself. `temporal` is redeployed only when its image changed, since its restart drops every worker's connection.
+
+A push that keeps the version deploys nothing, and neither does a red CI. After a version bump whose CI was red, fix the job and use **Re-run failed jobs** on the bump's CI run: the fix that follows keeps the version, so it deploys nothing.
+
+Deploys never overlap: `deploy`, `railway-apply` and the `Deploy` workflow share the concurrency group `railway-production`. GitHub cancels a pending job of the group when another queues, so each CI job of the group also deploys the newest version bump whose deploy was canceled with the rest of its CI green.
+
+A commit older than the one the API runs is skipped, so pushes deploy in order.
+
+### The Railway token
+
+CI holds `RAILWAY_TOKEN`, a Railway project token for `production`, as a secret of the GitHub environment `production`. That environment's deployment branch rule admits `main` only, so no PR's code runs with it.
+
+The `Railway plan` workflow runs a PR's own `.railway/railway.py`, so it has its own environment, `railway-plan`, with its own copy of the secret and the owner as required reviewer.
+
+## Deploying by hand
+
+Use it to go back to an older version, or to deploy a commit that kept the version. It works while the API is down.
+
+On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA. It deploys the services CI's deploy would, and ends once the API runs the commit; the control worker and the runners follow within a minute or so.
+
+It is a GitHub workflow and not a button in fact's admin page: a button would put a way to use the Railway token on the public API, and would be gone when the API is down, which is when it is needed.
+
+It refuses:
+
+- a commit that is not on `main`, or whose CI on `main` was not green (a push of only docs has no CI run);
+- a commit missing a migration the running version has: there are no downgrades. Fix forward, or [restore the database](operate-hosted.md#restore-the-factory-database);
+- a commit with a lower `API_COMPAT`, unless you tick **Deploy even if API_COMPAT goes back**. The older API may refuse the workers still finishing runs on the newer version, so [stop the open runs](operate-hosted.md#stop-all-open-runs) first.
+
+When the API is down its version is unknown, so the last two are not checked. The migration before the deploy still fails on a database newer than the code.
+
+It never applies `.railway/`, so an old commit cannot revert the project's configuration.
+
+**Going back does not hold.** The next version bump of `main` deploys over it, and a `railway-apply` may deploy a newer bump whose deploy was canceled. Revert the bad change on `main` before the next bump.
+
+### Adding an environment
+
+`production` is the only environment. To add one:
+
+1. Create a GitHub environment of its name, admitting `main` only, whose `RAILWAY_TOKEN` is a Railway project token of that environment.
+2. Add its API's version URL to `VERSION_URLS` in `scripts/railway_config.py`.
+3. Add its name to the `environment` options of `.github/workflows/deploy.yaml`.
+
+## Changing the project
+
+1. Edit `.railway/railway.py` in a PR.
+2. Read the change, then approve the `Railway plan` job: **Review deployments > Approve** on the PR's checks. It comments the plan on the PR.
+3. Merge. Once CI is green, its `railway-apply` job applies that plan as reviewed. A push that also moves the version applies the file with its deploy instead.
+4. Check that `uv run --group deploy python scripts/railway_config.py plan` reports the configuration up to date.
+
+A plan pins the environment as it was. When a deploy or another apply lands first, the apply fails and the PR needs a fresh plan: push to it again.
+
+A change pushed to `main` without a PR has no plan and is not applied.
+
+Never change a setting on the dashboard, secret values aside: it is drift, which the next plan lists and the next apply reverts.
+
+Temporal's TCP proxy is `TEMPORAL_PUBLIC = True` in the file. To turn it off, set it to `False` and apply. If the proxy is still there, delete it under the service's **Settings > Networking** too, then check that the plan is up to date.

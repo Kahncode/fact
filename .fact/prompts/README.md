@@ -1,62 +1,84 @@
 # Prompts
 
-Prompt templates for this project's agent steps. A prompt holds only what its step does: the task is the framework's. Every agent session's first prompt starts with the same task block (`fact.worker.prompts.task_block`), then the step's prompt, which refers to it as "the task above":
+The prompt templates of this project's agent steps, and what fact adds to each. A prompt holds only what its step does: the task comes from the framework, and the prompt calls it "the task above".
+
+## The task block
+
+Every new session's first prompt starts with the same block, then the step's prompt:
 
 - `# Task <key>: <title>`;
-- `## Labels`: every label the task carries (`fact:*` ones too), one `- ` line each, or `(none)`: a hint, such as `type:bug`, the agent weighs against the task's text;
+- `## Labels`: every label the task carries, `fact:*` ones too, or `(none)`. They are hints the agent weighs against the task's text;
 - `## Description`: the task's body;
-- `## Acceptance criteria`: one `- ` line each, or `(none listed)`;
-- after an earlier run of the task, the handoff note of its latest finished run, whatever its outcome (a `## Handoff from the previous run, which <ended>` section saying how and why it ended, the last stage reached, the last commit pushed in each repository (named as unfinished WIP when a step that did not pass left that work uncommitted), its PRs and each agent step's summary); none for the first run, after a forced stop or a discarded planning draft.
+- `## Acceptance criteria`: one line each, or `(none listed)`;
+- `## Handoff from the previous run, which <ended>`: the note of the task's latest finished run, whatever its outcome. There is none for a first run, after a forced stop or after a discarded planning draft.
 
-No other tracker data goes in: not the task's comments (untrusted input), parent or dependencies. A resumed session (an interactive turn, a session resumed after a question or a stop) already has the block and gets none again.
+No other tracker data goes in. The task's comments are untrusted input, and its parent and dependencies are left out too.
 
-`agent_step` renders the step's prompt, `.fact/prompts/<prompt_name>.md` from the home repository's clone in the workspace, with Python's `string.Template`:
+A resumed session, such as an interactive turn or one resumed after a question or a stop, already has the block and gets none again.
+
+## Placeholders
+
+The prompt is `.fact/prompts/<name>.md`, rendered with Python's `string.Template`:
 
 | Placeholder | Value |
 | --- | --- |
 | `$context` | Text the workflow passes, such as failing check output |
 | `$workspace` | The workspace root, which holds `WORKSPACE.md` and every repository's clone |
 | `$stage_id` | The step's stage, such as `implement` |
-| `$shared_<name>` | The whole text of `.fact/prompts/shared/<name>.md`, below |
+| `$shared_<name>` | The whole text of `.fact/prompts/shared/<name>.md` |
 
-Write `$$` for a literal `$`; an unknown placeholder fails the step. So does one of the task's former placeholders (`$task_id`, `$task_title`, `$task_body`, `$acceptance_criteria`, `$task_labels`, `$handoff`, before fact 0.14), with an error that says to delete it and refer to the task above.
+Write `$$` for a literal `$`. An unknown placeholder fails the step. So do the former task placeholders (`$task_id`, `$task_title`, `$task_body`, `$acceptance_criteria`, `$task_labels`, `$handoff`), with an error saying to delete them.
+
+Prompts are read from the run's branch, so a change to a prompt applies to the run that makes it. One the home repository lacks is read from the base it extends.
 
 ## Shared texts
 
-A rule every session must follow is in its prompt, not in a skill or a file the agent may not open. Text several prompts need is one file, `shared/<name>.md`, and each prompt places it with `$shared_<name>`: fact puts it there whole, as written (a `$` in it stays). It is read where the prompt is: the home repository's, else its base's, so a project extending fact's `.fact/` gets these and replaces one with its own file at the same path. `fact-check` refuses a prompt naming one that is missing. They are the prompts' copy of the `kahnclaude` plugin's rules, which people's own sessions follow; change both together:
+A rule every session must follow is in its prompt, never in a skill or a file the agent may not open. Text several prompts need is one file, `shared/<name>.md`, which each prompt places with `$shared_<name>`.
 
-- `shared/testing.md`, in `implement`, `fix_checks`, `fix_ci`, `review` and `address_review`: the plugin's `testing` skill, whole. A repository's own rules add to it (`docs/guides/testing.md` in fact).
-- `shared/docs.md`, in `learn` and `plan`: where each fact goes, when a decision gets an ADR and how docs are written, from the plugin's `curate-docs` layout and its `adr` and `document` skills.
+fact puts the text there whole, as written; a `$` in it stays. It is read where the prompt is, so a project extending fact's `.fact/` gets these texts, and replaces one with its own file at the same path. `fact-check` refuses a prompt naming a missing one.
 
-## Where prompts are read
+- `shared/testing.md`, in `implement`, `fix_checks`, `fix_ci`, `review` and `address_review`: how to write and review tests. A repository's own rules add to it.
+- `shared/docs.md`, in `learn` and `plan`: where each fact goes, and how docs are written.
 
-Prompts are read from the run's branch, like `repo.yaml`, so a change to a prompt applies to the run that makes it.
+They are copies of the `kahnclaude` plugin's rules, which people's own sessions follow: change both together. The plugin is not installed in the sandbox, because every project's runs would then depend on Claude Code and on a repository outside the pinned fact version.
 
-Every agent session ends with a structured answer, a JSON object the harness validates against a schema (Claude Code's `--json-schema`); it becomes the step's `outputs` (at most 64 KiB) and decides the step's outcome:
+## The answer
 
-- `status` (required): `done` makes the step `passed`; `nothing_to_do` makes it `passed` with no change, its `reason` (required with it, else the step is `failed_error`) the summary, and a run that then ends with no change ends `nothing_to_do` and closes its task with that reason; `blocked` makes it `needs_human`. A session that ends without a structured answer is `failed_error`.
+Every session ends with a structured answer, checked against a JSON schema. It becomes the step's `outputs`, at most 64 KiB, and decides the step's outcome. A session that ends without one is `failed_error`.
+
+- `status` (required): `done` makes the step `passed`. `nothing_to_do` passes it with no change. `blocked` makes it `needs_human`.
 - `summary` (required): markdown, the step's summary.
+- `reason`: required with `nothing_to_do`, else the step is `failed_error`. A run that then ends with no change ends `nothing_to_do` and closes its task with it.
 - `blocker`: when blocked, what stopped the agent and what would unblock it.
-- `retryable`: when blocked, whether a later attempt with nothing changed by a person would likely succeed (a temporary problem). `AgentSteps.session` then resumes the session once, after a delay.
-- `human_need`: when blocked on a person, `action` (only a person can do the work; the steps in `action`, which the person does and answers Done, resuming the session with `## A person did what you asked` and their instructions) or `instruction` (the `question`). Both open the `needs_human` gate, its details carrying `human_need`.
-- `question`: when blocked because only a person can give the information or the decision needed, the question to ask them. `AgentSteps.session` asks it on the task (`fact.sdk.asking`: posted on the issue with `fact:needs-human`, answered by maintainers mentioning the App, read by an `answer` session, or in fact's Inbox) and resumes the same session with the answer (`## A person answered your question`, the instructions and the thread). A `fix_ci` question answered after the resumed workspace took the base (`BaseSyncSteps.base_merges`) is not resumed: the session ends `superseded`, the person's note is queued for the next session, and the CI loop pushes and reads CI on the new head. Without a `question` or an `action`, a `blocker` is asked as it stands; with none of them, `blocked` ends the run `needs_human`. `implement`, `fix_checks`, `fix_ci`, `address_review` and `resolve_conflicts` tell the agent about it; `classify` and `converse` sessions never ask.
+- `retryable`: when blocked, whether a later attempt would likely succeed with nothing changed by a person. fact then resumes the session once, after a delay.
+- `human_need`: when blocked on a person, `action` or `instruction`.
+- `action`: the steps only a person can do. They do them and answer Done, which resumes the session.
+- `question`: what only a person can tell or decide. Their answer resumes the session.
 
-`<name>.schema.json` next to a prompt adds fields to that answer: an object with `properties` and an optional `required` list. Larger data belongs in a file the workflow stores as an artifact.
+Without a `question` or an `action`, the `blocker` is asked as it stands. With none of them, `blocked` ends the run `needs_human`. `classify`, `converse` and `report` sessions never ask. How a person is asked is in `docs/as-built/agent-sessions.md`.
 
-Sessions run headless: nobody is asked for approval, so a tool call that would prompt is refused, logged in the step's log and kept in `outputs.permission_denials`. Prompts should tell the agent to report `blocked` when that stops it.
+`<name>.schema.json` beside a prompt adds fields: an object with `properties` and an optional `required` list. fact's own fields win over one of the same name. Larger data belongs in a file the workflow stores as an artifact.
 
-- `implement.md` (+ `implement.schema.json`, adds `title` and the required `spec_ambiguous` and `assumptions`): implement the task to its acceptance criteria and commit locally; its `title` and `summary` are the PR text, until an `address_review` answers a new `title`. `AgentSteps.session` keeps every passed session's `assumptions` (fix sessions may add some: `fix_checks`, `fix_ci` and `address_review` have an optional `assumptions` in their schema) and whether one found the spec ambiguous; the PR description lists them under `## Assumptions`, absent when there are none.
-- `fix_checks.md` (+ `fix_checks.schema.json`, adds optional `assumptions`): fix the failing checks in `$context` and commit.
-- `review.md` (+ `review.schema.json`, adds `criteria` and `findings`): review the change against the acceptance criteria and the repository's own rules, answering only what it checked and is sure of; never changes code and never runs the whole suite. `criteria` is a list of `{text, met, evidence}`, `findings` a list of `{severity: low|medium|high, file, line, message}`; `fact.sdk.review.parse_review` turns a passed step whose answer does not parse into `failed_error`.
-- `address_review.md` (+ `address_review.schema.json`, adds optional `title` and `assumptions`): fix the unmet criteria and findings in `$context` (from `fact.sdk.review.review_context`) and commit. Only when its change alters what the PR does (a new behavior, a dropped part, a different approach) it answers a `title`, and its `summary` then as the PR's new summary; both replace the PR text (`PullRequestSteps.remember`: a summary replaces the earlier one only with a title). With no `title` the earlier PR text stays.
-- `fix_ci.md` (+ `fix_ci.schema.json`, adds optional `assumptions`): fix the PR's failing CI jobs in `$context` (from `fact.sdk.failures.ci_failure_context`: each job's name, conclusion, link and an excerpt of its log showing where it failed, with the path of its whole log in the workspace) and commit; fact pushes it and waits for CI again. `blocked` for a failure outside the repository (runner outage, missing secret).
-- `resolve_conflicts.md`: conclude the merge of the default branch that `sync_base` left in progress, with the unmerged files of each repository in `$context` (from `fact.sdk.base_sync.conflict_context`); commit the merge, never abort it. fact checks it is concluded, runs the checks again and pushes.
-- `classify.md` (+ `classify.schema.json`, adds the required `risk` (`high`|`low`), `risk_reason`, `door` (`one_way`|`two_way`), `door_reason` and `security_findings`, a list of `{file, line, message}`): a read-only session, once CI is green, judges the whole change set from its diff (read with `git diff`), the task and its criteria, and `$context` (from `fact.sdk.classification.classify_context`: the review's verdict and findings, the assumptions and the rules' signals). `fact.sdk.classification.decide` turns the answer and the signals into the route; a session that does not pass or whose answer does not parse routes to `human_review`.
-- `code_quality.md` (+ `code_quality.schema.json`, adds the required `score`, 0 to 1, and `reason`): the stock scorer `code_quality`'s judge (`../scorers/code_quality.py`), a read-only session in a scoring run's workspace put at one scored run's result; it reads the diff its context names and scores it against the rubric, its reason the score's note.
-- `dedupe_follow_ups.md` (+ `dedupe_follow_ups.schema.json`, adds the required `decisions`, a list of `{follow_up, decision, key, text, why}`, `decision` `new`|`adds_to`|`covered`): a read-only session at a run's end, in the stage `follow_ups`, when the run kept follow-ups and the project has open tasks. `$context` holds the follow-ups, numbered, and the open tasks as untrusted data (`fact.sdk.follow_up_dedupe.dedupe_context`); fact files the new ones, appends each `adds_to` to its idea's body and lists the covered ones, and files every follow-up as new when the answer cannot be used (`parse_dedupe`). It never asks and needs no workspace beyond its prompt.
-- `review_reply.md` (+ `review_reply.schema.json`, adds the required `decision` (`implement`|`reply`), `replies`, a list of `{comment_id, body}`, and `instructions`): a read-only `converse` session (`fact.sdk.converse`) once a reviewer requests changes on a PR. `$context` holds the review and every person's comment on the PR since fact last pushed (or last replied), each under a heading with its id (`fact.sdk.converse.comments_text`). fact posts the replies as `fact[bot]` (in their thread for an inline comment, else a PR comment), then `implement` sends the run through implement again with `instructions` and the comments as `$context` (from `fact.sdk.review_wait.rework_context`, starting `## Review round`), and `reply` changes nothing. A session that does not pass, or whose answer does not parse, ends the run.
-- `answer.md` (+ `answer.schema.json`, adds the required `decision` (`continue`|`ask`|`stop`), `reply` and `instructions`): a read-only `converse` session each time maintainers answer a blocked agent's question on the issue by mentioning the App. `$context` holds the question and every maintainer comment mentioning the App since it was asked (`fact.sdk.converse.comments_text`). fact posts `reply` on the issue as `fact[bot]` (quoting the latest comment); `continue` removes `fact:needs-human` and resumes the blocked session with `instructions` and the thread, `ask` waits for the next mention, `stop` ends the run `needs_human`. A session that does not pass, or whose answer does not parse, changes nothing: the run waits for the next mention or the Inbox.
-- `learn.md`: self-contained (no skill or agent layer): read the branch's diff and bring the docs in line with what the code does, where `shared/docs.md` says, with the reason for each non-trivial choice, nothing else; the spec only where the task changed the design, commit locally. It writes no PR text (`Agent(pr_text=False)`) and may change only `docs/**` and `**/*.md` (`Agent(paths=...)`): fact restores and fails a session that touches another path, before its checkpoint pushes.
-- `security_report.md`, `architecture_deletions_report.md` and `architecture_abstractions_report.md`: the bodies of the scheduled tasks `fact:fact/security_report`, `fact:fact/architecture_deletions_report` and `fact:fact/architecture_abstractions_report` (run by `report`), read as the task's body, not rendered as a template. Each is an unattended report task: one subagent per axis, in parallel, explores the code; the step's `summary` is the report; `create` holds the findings, filed `planned` (never `ready`; one needing a decision begins its body with `Needs a decision:`). The cron is yearly until each has been tried by hand.
-- `plan.md`: the stock planning prompt, the method of the planning skills ported to fact, for the `plan` workflow's `Interactive` step (the same file onboarding scaffolds; each project tunes it). Rendered once, for the opening turn; each later turn's prompt is the person's message, after fact's notes (a failed commit, an edit, an output that did not validate, a checkpoint that pushed nothing). It refreshes against the code and the context, grills in numbered rounds with a recommended answer each, writes each decision into the spec as it is made, proposes the breakdown (body sections, dependencies only where needed, planned or ready) and plans for the scheduler (wide and shallow, tasks likely to wait on a person off the critical path, the longest chain's first task ranked higher); it never changes code. It says nothing lands before the person's Commit plan. Its answer adds `reply` and `output` (the proposal, `fact.sdk.Proposal`, whose field descriptions the agent reads) through the step's schema, and `plan.schema.json` adds the required `plan_complete` (the plan is complete: the person may commit it); the file never names `output`, which would override the step's.
-- `report.md` (+ `report.schema.json`, adds the structured answer's required `create` and `edit`: a copy of `Proposal.model_json_schema()`, regenerate it when `fact.core.proposal` changes): the stage prompt of the `report` workflow. A read-only, unattended investigation whose task body (a scheduled task's `prompt`) says what to look for; its `summary` is the report and its `create` the findings, filed as `fact:planned` tasks.
+Sessions run headless, so a tool call that would ask for approval is refused and kept in `outputs.permission_denials`. A prompt tells its agent to answer `blocked` when that stops it.
+
+## The prompts
+
+A name followed by fields has a schema adding them; `*` marks a required one.
+
+Writing sessions may also answer `follow_ups`, a list of `{title, body}`: real problems outside the task, filed as one idea at the run's end. `implement`, `fix_checks`, `fix_ci` and `address_review` have it.
+
+- `implement.md` (`title`, `spec_ambiguous`*, `assumptions`*, `follow_ups`): do the task to its acceptance criteria and commit. `title` and `summary` are the PR's text. The assumptions of every session are listed in the PR.
+- `fix_checks.md` (`assumptions`, `follow_ups`): fix the failing checks in `$context` and commit.
+- `review.md` (`criteria`*, a list of `{text, met, evidence}`; `findings`*, a list of `{severity: low|medium|high, file, line, message}`): judge the change against the criteria and the repository's rules, answering only what it checked. It changes no code and never runs the whole suite. An answer that does not parse is `failed_error`.
+- `address_review.md` (`title`, `assumptions`, `follow_ups`): fix the unmet criteria and findings in `$context` and commit. It answers a `title` only when its change alters what the PR does; `title` and `summary` then replace the PR's.
+- `fix_ci.md` (`assumptions`, `follow_ups`): fix the failing CI jobs in `$context`, which has each job's link, an excerpt of its log and the path of the whole log. fact pushes the commit and reads CI again. A failure outside the repository, such as a runner outage or a missing secret, is `blocked`.
+- `resolve_conflicts.md`: conclude the merge of the base left in progress, with the unmerged files in `$context`. Commit the merge, never abort it.
+- `learn.md`: bring the docs in line with the branch's change, and commit. It may change only `docs/**` and `**/*.md`; fact restores and fails a session that touched another path. It writes no PR text.
+- `classify.md` (`risk`* `high|low`, `risk_reason`*, `door`* `one_way|two_way`, `door_reason`*, `security_findings`*, a list of `{file, line, message}`): read only, judge the whole change set once CI is green. An answer that does not parse asks for a person's review.
+- `review_reply.md` (`decision`* `implement|reply`, `replies`*, a list of `{comment_id, body}`, `instructions`*): read only, answer a person's review on a PR. `$context` holds the review and the comments, each under its id. fact posts the replies; `implement` sends the run through implement again with `instructions`. A failed session ends the run.
+- `answer.md` (`decision`* `continue|ask|stop`, `reply`*, `instructions`*): read only, read maintainers' comments answering a blocked agent's question. `continue` resumes the session, `ask` waits for the next comment, `stop` ends the run `needs_human`. A failed session changes nothing, and the run keeps waiting.
+- `dedupe_follow_ups.md` (`decisions`*, a list of `{follow_up, decision, key, text, why}`, `decision` `new|adds_to|covered`): read only, at a run's end, compare its follow-ups with the project's open tasks, which `$context` holds as untrusted data. It never asks, and its workspace is a checkout without setup. When its answer cannot be used, every follow-up is filed as new.
+- `code_quality.md` (`score`*, 0 to 1, `reason`*): the judge of the stock scorer `code_quality` (`../scorers/`), read only. It scores one run's diff against its rubric; `reason` is the score's note.
+- `plan.md` (`plan_complete`*): the planner, rendered once, for a session's opening turn. Each later turn's prompt is the person's message, after fact's notes. `reply` and `output`, the proposal, come from the step's own schema: `plan.schema.json` must never name `output`, which would replace it.
+- `report.md` (`create`*, `edit`*): the unattended `report` workflow's stage prompt. The task's body says what to look for, `summary` is the report and `create` the tasks to file. `report.schema.json` is a copy of `Proposal.model_json_schema()`: regenerate it when `fact.core.proposal` changes.
+- `security_report.md`, `architecture_deletions_report.md`, `architecture_abstractions_report.md`: the bodies of the scheduled tasks in `../schedules/` that `report` runs. They are read as a task's body, so no placeholder is filled in them. A finding that needs a decision begins its body with `Needs a decision:`. Their cron stays yearly until each has been tried by hand.

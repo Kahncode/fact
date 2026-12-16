@@ -1,0 +1,184 @@
+# Experiments and benchmarks
+
+How fact measures its own work: scores on runs, dry runs that touch nothing outside themselves, scorers, experiments on live runs, and benchmark tasks replayed over time. The design is in [experiments](../spec/experiments.md) and [benchmarks](../spec/benchmarks.md).
+
+## Measures
+
+A run's built-in measures come from what fact records of every run: cost, wall time, machine time, human wait, human touches, turns, step attempts, and whether it succeeded.
+
+A score is a named number about a run, written any time after the run ended, with the scorer that wrote it, that scorer's version, the scoring run and an optional note (table `run_scores`).
+
+`PUT /api/v1/runs/{id}/scores` takes a list of scores. Each replaces the run's score of the same name, scorer and scorer version, so writing again is safe. A missing scorer or version matches only a missing one. The call returns every score of the run.
+
+The service writes scores, or a run token of any run of the scored run's project, whose run is then recorded as the scoring run. A pool token never writes one.
+
+`GET /api/v1/runs/{id}/scores` is a project read, open to anyone on a public project. The run page lists the scores under Usage, only when there are any.
+
+## Dry runs
+
+A dry run is a run mode: any workflow runs, from a fixed commit, and touches nothing outside the run.
+
+Only the factory's own callers start one: scoring runs and benchmark runs, through `start_task(..., dry=DryStart(...))`. No route starts a dry run of a person's choice.
+
+Each repository starts at a full commit SHA, never a ref. A start that names none for a repository is refused (422), except a scoring run's, which falls back to the default branch's head.
+
+Two layers enforce the mode. The framework skips everything that reaches outside, and the credentials are the guarantee: a step that ignores dry mode still cannot push, comment, label or merge.
+
+### What the framework skips
+
+- An activity whose spec is `external` is never called. Its step gets a stub result instead: None, an empty value, or the result model's defaults.
+- A checkpoint pushes nothing.
+- `ChangeSet` ends once it described the change, which becomes the run's `result` output, state `ready`, with the PR's title and body. There is no push, PR, CI or review.
+- A gate or an agent's question ends the run `needs_human`, asking no one: needing a person is the run's result.
+- Follow-ups and a planning proposal stay recorded on their steps and are never filed.
+- The run writes no handoff note, reports nothing to its task and notifies no one.
+- Starting a dry run resolves none of the task's notifications.
+
+A project `Script` with an outside effect declares `external=True` and, with `dry`, what a dry run does: the output to return instead of running it, or `"self"` when the script reads `dry: true` from its run context. `fact-check` refuses an external script without `dry`, since fact cannot know what a script does.
+
+Dispatching and cancelling a GitHub runner job is not external: the job is the run's own runner, not its work. A dry run on a `github` pool is not supported, because that job holds only a run token.
+
+### The dry workspace
+
+The runner refreshes its repository cache, then makes a new repository holding only what the base commit reaches, with no remote and no shared objects. Nothing newer than the base can be read from it.
+
+The task branch and the remote-tracking default branch both sit at the base, so the checks that compare a change with its base work unchanged. LFS files stay pointers. A base the cache lacks fails the prepare step.
+
+On a `docker` pool the clone is made in the cache's container with the run's volume mounted beside it, so the run's own container never mounts the cache.
+
+A planning workflow run dry gets an ordinary workspace rather than the shared chat container, which mounts the cache.
+
+### Credentials of a dry run
+
+The API gives a dry run's run token no GitHub token and refuses its task writes.
+
+A pool token keeps `read` for a dry run, and nothing else. The cache refresh needs it: full clones never fill the cache, so without a refresh the base would usually be missing. Only fact's cache container gets that token; no command of the run's workspace gets one.
+
+### The result bundle
+
+At the end, each repository's commits since its base are stored as a git bundle, `runs/<run>/result/<owner>.<repo>.bundle`, named in the `result` output with the base it applies on. A repository with no commit since its base gets none. Then the workspace goes, whatever the run's outcome.
+
+`git fetch <bundle> refs/heads/<branch>` on the base commit gives the run's last commit.
+
+Bundles are uploaded unscrubbed. A bundle is a compressed packfile, so a byte scrub would corrupt it without finding anything, and it stays in the factory's artifact store.
+
+Commits go through the push's secret check first ([pushes](pushes.md)). A repository whose commits hold a secret the runner holds is never bundled: the output names what was found, never the value, and the run ends `needs_human` with its workspace kept. A finding of a betterleaks rule alone is logged.
+
+A bundle that could not be stored is logged and leaves the workspace for a person. It does not change the run's outcome.
+
+## Scorers
+
+A scorer is project code in `.fact/scorers/<name>.py` that scores ended runs a batch at a time: a `Scorer` marked `@scorer(name, sample=0.0, batch=10)`. What the file may hold is in `.fact/scorers/README.md`.
+
+Scorers are loaded and checked beside the workflows, may import only `fact.sdk`, and are served as the workflow `scorer-<name>`. A base gives its scorers to the projects extending it.
+
+`steps()` reads the runs it scores in `self.targets` (task, workflow, outcome, outputs, steps with their measures, artifact keys). It puts its one workspace at each run's result with `self.checkout(target)`, and returns scores by run id: names to floats, or to a `Score` with a note.
+
+fact ships two stock scorers, both with `sample` 0: `diff_shape`, a script measuring a change's size and the lint errors it added, and `code_quality`, an agent judging it from 0 to 1.
+
+The runner reports a version's scorers and config version when it reports the version's repositories. The API keeps each scorer in table `scorers` with an internal scorer task, `fact:<project>/scorer-<name>` ([internal tasks](internal-tasks.md)): never ready, never in the Tasks list, closed `deleted` when the scorer leaves `.fact/` and reopened when it comes back.
+
+A scorer's version is the config version of the build that ran it, so a new version starts a new series of scores. The version the runner last reported decides which runs count as scored.
+
+### Waiting runs
+
+An ended run waits for a scorer when something asks for it and the scorer's current version has not scored it. Four things ask:
+
+- the scorer's `sample` rate, by a stable hash of scorer and run, for the runs that ended since the scorer first appeared;
+- a **Score past runs** range, for every run that ended in it (`POST /api/v1/projects/{project}/scorers/{name}/score`, a member's, audited). The last 50 ranges are kept per scorer;
+- an experiment of the project that lists the scorer, for every live run exposed to it, in both arms, whatever the `sample`;
+- the project's `benchmarks.scorers`, for every benchmark run whose fill recorded them.
+
+A scoring run is never scored, and a run that never started never waits.
+
+Waiting runs are read from state at each call, oldest ended first, at most 2,000 ended runs per call. Only the ranges are stored.
+
+A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs of that version that ended `succeeded` or `nothing_to_do` were given it. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
+
+### Scoring runs
+
+A scoring run is a dry run of the scorer task (trigger `score`) on the scorer's oldest waiting runs, up to its `batch`. Being a run of its own task, its cost sits on its own row, and the scored task's run in progress, failure cap and handoff note are left alone.
+
+It is a background run: the scheduler starts one only when its pool has no ready task and no run asking for its slot back, one per call. A scorer task has one run at a time.
+
+A scorer task is held as any task is, by the failure cap over its failed scoring runs and by `fact:needs-human` ([task holds](task-holds.md)).
+
+The workspace is cut at the first scored run's result, and its clone holds every scored run's commits. Each checkout cleans what the scorer left, but for the ignored files setup made, then puts the clone at the next result. It is detached, so the scoring run's own result stays empty.
+
+A live run's result is the head its PRs were last pushed at, compared with its fork point from the default branch. A dry run's result is its bundles on their bases. A result that cannot be reached is named `missing`, and the clone goes back to its branch.
+
+`GET /api/v1/projects/{project}/scorers` lists the scorers with the score names each wrote, what its last run ran as, what asks for it, how many runs it scored and its cost over 30 days.
+
+## Experiments
+
+An experiment sends a share of a project's live runs down an alternative path of its workflow code. `.fact/project.yaml` declares it under `experiments`: its variants with their probabilities and payloads, a prose `description` for the analysis, the `scorers` of its runs, and an optional `analyze` cron in UTC.
+
+A run gets its variants once, at its start, by hashing the experiment's name with the run's id. The assignment is stable, and independent from one experiment to another.
+
+Variants take their shares in config order and the remaining runs get the default. `default` is reserved and never a variant's name, and the probabilities may not add up to more than 1. The run stores only the experiments that gave it a variant.
+
+Workflow code reads an experiment only with `await self.experiment(name)`, where it branches: the variant and its payload, or None for the default.
+
+No activity, harness or helper reads a run's experiments; the workflow passes a step what it needs. `fact-check` refuses `self.experiment` in a base's files, since shared code must not branch on one project's experiment.
+
+### Exposure
+
+A run's first `self.experiment(name)` records its exposure: the experiment, the arm and the stage the run had reached (table `run_exposures`, the first kept). The names already seen are workflow state, so a replay records nothing twice. Recording is best effort.
+
+An assignment says what a run could have done; an exposure says its code reached the branch. Analysis compares exposed runs only, so it never counts a run that took neither path.
+
+### Analysis
+
+The factory's `analyze` workflow analyses an experiment ([factory project](factory-project.md)). It reads the exposed live runs of each arm that ended. Dry and scoring runs are left out, though a dry run records its exposures too.
+
+Arms compare by medians, each with a 90% bootstrap interval, whole and split by work type and by complexity. Volumes are small, so a mean would follow one outlier, and a variant may help one sort of task and hurt another. The bootstrap is seeded: the same runs give the same intervals.
+
+The agent also gets the last 12,000 bytes of a transcript from up to three runs per arm, marked as cut. They come as untrusted data in its context, not as files in its workspace.
+
+Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confidence of `directional`, `moderate` or `strong`, a summary and the report.
+
+**Analyze**, a member's, starts one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. One analysis of an experiment runs at a time.
+
+**Ship** and **Stop** are an admin's. Each starts the project's AI edit with an instruction and the latest report. Ship makes a variant the only path and removes the experiment; Stop removes the branch, the declaration, and a file that overrode the base's only for the experiment.
+
+Both answer 409 while the project has an edit going, rather than queueing a second. Ship needs the variant named only when there are several.
+
+An experiment that left the config keeps its history in its runs' exposures and shows as ended.
+
+## Benchmarks
+
+A benchmark task is a fixed copy of a task, replayed dry at each version of the project to see what a change did to cost, time and scores.
+
+It is an internal task, `fact:<project>/bench-<n>`: never ready, never in the Tasks list, closed only by its deletion, which keeps its runs and points.
+
+**Add task** copies a task once (title, body, work type, complexity and labels, but fact's own `fact:*`) and never reads the original again. It also takes one written by hand, with a commit for every repository.
+
+A copy starts where its task's first run did: a dry run's recorded base, or the merge base of a live run's PR head with the default branch. Otherwise it starts at the default branch's head. A commit given with the copy replaces it, repository by repository.
+
+`benchmarks:` in `.fact/project.yaml` sets `repetitions` (3, at most 20), `scorers`, `on_change` (true) and `drift`, a UTC cron.
+
+A benchmark run is a dry run of a benchmark task (trigger `benchmark`), started as a background run after scoring runs, one per task at a time. It starts fresh: no handoff note, no instructions, no conversation.
+
+### Points
+
+A point is a task's runs at one config version, one fact version and one forced variant, if any. It is full when its runs, those still going included, reach the `repetitions` it was made with, and a full point is never run again. A failed run counts: its outcome is a measure.
+
+A run counts for a point only when the versions it recorded match the point's, or are not recorded yet. A run whose version moved while it waited belongs to no point, and the fill starts another.
+
+A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key.
+
+### Fills
+
+A fill runs the missing repetitions of the points it names. A project has at most one open, and a trigger during it joins it. It ends once each of its points is full or no longer of the current key: a point left behind by a new version is never filled.
+
+The current key is the config and fact version a runner last made current. The API learns it from `POST .../route-holds/release`, the one call that already says "this version is now current" for a config change and a fact upgrade alike.
+
+A changed key asks for a fill while `on_change` is on. The `drift` cron, read at each task sync pass, makes a new point beside a full one, to measure what changed outside the code.
+
+**Run** fills one task or all of them. **Compare** fills one point per variant of an experiment, its default included. Both answer 409 when no version was made current yet.
+
+Compare is the only place a variant is forced on a run. The project's other experiments are assigned as usual.
+
+## Who reads and writes them
+
+Every reader of a project reads its benchmarks, experiments and scorers, an anonymous visitor of a public project included. Their other routes need write access, and Ship and Stop an admin.

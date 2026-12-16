@@ -1,0 +1,125 @@
+# Script steps
+
+How to write a `Script` step: a command of your project's repository that a fact workflow runs as a step. For project authors. How fact's own steps fit together is in [The workflow SDK](../spec/workflow-sdk.md).
+
+The script imports no fact library, so it can be in any language. It talks to fact through files named by environment variables, its output and its exit code.
+
+## Declaring the step
+
+```python
+class Standard(Workflow):
+    deploy = Script(
+        "Deploy preview",
+        run=["uv", "run", ".fact/steps/deploy.py"],
+        input=DeployIn,
+        output=DeployOut,
+        max_duration="40m",
+    )
+
+    async def steps(self) -> None:
+        result = await self.deploy(DeployIn(env="dev"))  # a DeployOut
+```
+
+| Option | Meaning |
+| --- | --- |
+| `run` | The command, a list of arguments (no shell) |
+| `input`, `output` | Optional Pydantic models of what goes in and what comes out |
+| `max_duration` | The step's limit: a `timedelta`, or a number with `s`, `m`, `h` or `d`, such as `"90s"` or `"2h"` |
+| `workspace=False` | Run without a checkout, in the step's own folder |
+| `writes=False` | The script changes nothing in the clone: a branch head it moved is a warning on the step |
+| `external=True` | The script has an effect outside its sandbox (a deploy, a message). It must then set `dry` |
+| `dry` | What an external step does in a dry run (below) |
+
+## Where it runs
+
+The command runs where the run's other commands run (on a `docker` pool, in the run's container), never in a factory process. It gets that environment and nothing more.
+
+Its working directory is the home repository's clone, so `run` names files of the repository.
+
+A script that writes ends with a checkpoint whatever its outcome: what it committed is pushed, and what it left uncommitted is committed first as `wip:`. With `workspace=False` nothing is pushed.
+
+## Step protocol
+
+Each attempt gets a folder of its own, `<workspace>/.fact-steps/<stage>-<attempt>/`. It is outside every clone, so nothing in it is ever committed.
+
+| Variable | The file it names |
+| --- | --- |
+| `FACT_INPUT` | `input.json`: the step's input, as JSON |
+| `FACT_CONTEXT` | `context.json`: the run context, as JSON |
+| `FACT_RESULT` | `result.json`: where the script writes its result, as JSON |
+| `FACT_EVENTS` | `events.jsonl`: where the script appends events, one JSON object per line |
+
+The protocol is part of fact's version: a change to it moves the version, as a change to the SDK does.
+
+### Input
+
+A step's input holds only its own parameters. The run page shows it in the step's Inputs tab, with the command.
+
+### Run context
+
+The framework writes the run context for every `Script` step, one without input too. The workflow passes nothing for it.
+
+```json
+{
+  "run_id": "...",
+  "stage_id": "deploy",
+  "attempt": 1,
+  "project": "acme",
+  "task": {"key": "gh:acme/app#12", "title": "...", "labels": [], "body": "...", "acceptance_criteria": []},
+  "dry": false
+}
+```
+
+### Result
+
+A step that declares an `output` must write its result. It fails when the script exits 0 without one, when the result is not JSON, or when it does not match the `output` model; the step shows the reason.
+
+### Events
+
+Each line is an object with one key:
+
+```json
+{"output": {"output_type": "deployment", "url": "https://..."}}
+{"notify": {"title": "...", "body": "...", "link": "https://..."}}
+{"progress": "uploading"}
+```
+
+- `output` records an output of the run. Its `key` defaults to its `output_type`.
+- `notify` sends a notification to a person.
+- `progress` is a line of the step's log. The last one becomes a passed step's summary.
+
+The file is read once the script has exited. Its outputs and notifications are kept whatever the outcome. A line that is none of these fails a step that would have passed.
+
+### Output and exit code
+
+stdout and stderr are the step's log.
+
+| Exit code | Outcome |
+| --- | --- |
+| `0` | `passed` |
+| `2` | `needs_human`: the run ends and waits for a person |
+| Any other, or a timeout | `failed_error`: the run ends `failed` |
+
+A failure's summary ends with the last lines of its output, so print the reason last.
+
+## Dry runs
+
+A dry run replays a workflow without reaching outside its sandbox. A script that is not external runs in it as usual. `fact.sdk.check` requires an external one to say how it behaves:
+
+- `dry="self"`: the script runs with `"dry": true` in its run context, and must reach nothing outside;
+- `dry=<output>`: the script is skipped, and the step returns that output (the `output` model, or its data).
+
+## A whole script
+
+```python
+import json
+import os
+from pathlib import Path
+
+given = json.loads(Path(os.environ["FACT_INPUT"]).read_text(encoding="utf-8"))
+context = json.loads(Path(os.environ["FACT_CONTEXT"]).read_text(encoding="utf-8"))
+url = f"https://{context['run_id']}.{given['env']}.example.com"
+with Path(os.environ["FACT_EVENTS"]).open("a", encoding="utf-8") as events:
+    events.write(json.dumps({"output": {"output_type": "deployment", "url": url}}) + "\n")
+Path(os.environ["FACT_RESULT"]).write_text(json.dumps({"url": url}), encoding="utf-8")
+```

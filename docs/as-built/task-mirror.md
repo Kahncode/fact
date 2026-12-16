@@ -1,0 +1,186 @@
+# Task mirror and task sync
+
+fact's copy of its projects' tasks in the database, what it computes from them, how it is kept current, and the pages that read it.
+
+## What the mirror holds
+
+The `tasks` table holds a full row for every issue carrying a `fact:*` label in a project's task repository, every scheduled task, and every internal task fact created. An issue a full row references gets a minimal row: its state and close reason, no body.
+
+For an issue the mirror is a cache that GitHub always overrides. For an [internal task](internal-tasks.md) the row is the task's truth.
+
+A full row keeps the body, so a task's page never waits on the tracker. It also stores what fact computes: `waiting_on`, `effective_priority`, the issue's trust, and why it was last held.
+
+`task_cursors` holds one row per task repository: how far its changes are read, the ETag of that read, the crawl's next page and the rate budgets last seen.
+
+`runs.task_id` points a run at its task's row. It is set at the start when the row exists, and by every upsert of the row for runs not linked yet. The `depth` column of `tasks` is unused.
+
+## Deleting a row
+
+A row leaves the mirror only through `store.remove` or `store.delete` (`api/src/fact/api/mirror/store.py`).
+
+- `remove` is for a task its source no longer has. A row no run references is deleted; one a run references stays, closed as `deleted` or `transferred`.
+- `delete` is for a row the mirror alone has no use for. The database refuses it while a run references the row.
+
+Nothing ever sets `runs.task_id` to NULL. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
+
+## What is computed
+
+Every change recomputes `waiting_on` and `effective_priority` of every row, and drops minimal rows that nothing references (`compute.refresh`). With hundreds of tasks, a full recompute is cheaper than getting incremental invalidation right, and it keeps one set of rules.
+
+The rules are the [GitHub source's](task-sources.md): own blockers and `Depends on` lines, open sub-issues, and every ancestor's blockers and `Depends on` lines. A dependency the mirror lacks or has not read yet is not done.
+
+A task's effective priority is the highest of its own and that of every ready task of its project waiting on it, directly or through others. Work that blocks urgent work is therefore started as urgent.
+
+## Hydrating one task
+
+`POST /tasks/{key}/hydrate` re-reads one issue with its parent, sub-issues and blocked-by links in one GraphQL query and upserts it. An issue GitHub no longer has leaves the mirror.
+
+Hydrating is also what the [webhook](#github-webhooks), the scheduler's re-read of a candidate and a person's actions on a task do. When it changes what the scheduler reads (project, state, labels, `waiting_on`, effective priority, trust), it fills the project's pool: a merged run frees its dependents at once.
+
+A hydrate that meets the sync inserting the same new row reads again once.
+
+The worker never touches the database. It calls this route after its write-backs.
+
+## The task sync
+
+`python -m fact.api.sync --max-seconds N` runs one time-boxed pass and exits, so two passes never overlap. The hosted factory runs it every hour; `fact dev` starts it every 120 seconds with a box of 60 (`task_sync.dev_interval_seconds`, `task_sync.dev_max_seconds`).
+
+The time box is checked between pages and batches, so a pass may overrun it by one request. What it did not reach, the next pass reads first. A failing step is logged and the pass goes on.
+
+The pass commits before it waits on GitHub and after each action, so it never holds SQLite's write lock over a network call.
+
+A repository whose last seen rate budget is under `task_sync.rate_floor` (500) is skipped until that budget resets. Budgets are kept on the cursor, so the next pass knows them.
+
+A project whose config cannot be read keeps the task repositories its rows show. A failed read is not a project that stopped syncing, so nothing is demoted, dropped or held for it.
+
+### Phases
+
+1. **Schedules**: each project's `.fact/schedules/`, then Temporal's Schedules ([internal tasks](internal-tasks.md)).
+2. **Changes**: the issues updated since the cursor.
+3. **Crawl**: a slow listing of the whole repository.
+4. **Hydrate**: rows not read for a while, and undecided trust.
+5. **Actions**: finished parents closed; tasks held.
+6. **Pull requests**: the change sets finished runs left open.
+7. **Access**: people's roles older than their limit ([auth](auth.md)).
+8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold, old webhook deliveries.
+9. **Runs**: the database and Temporal brought in step, both ways.
+10. **Starts**: due benchmark fills and experiment analyses, then `start_next` for every pool.
+
+### Changes
+
+The listing is read from `since` in REST, oldest update first, and the cursor is saved after each page. The first page is asked with the ETag of the last read, so an unchanged repository costs one `304`.
+
+The cursor is inclusive: the issue at the boundary is read once more after a change. An exclusive one could miss an issue updated later in the same second.
+
+A REST listing carries no relations. An issue that changed has its relations and trust marked unread, and the hydrate phase reads it first.
+
+### Crawl
+
+Every 24 hours (`task_sync.crawl_interval_seconds`) a lap lists each repository whole, at most 5 pages of 100 a pass, and reads each `fact:*` issue that has no full row. A repository never crawled starts at once.
+
+The other phases see only what changed and what is already mirrored, so a row lost to a restored backup or a bug would never come back without it. The crawl only adds and updates, so it cannot cause the loss it repairs.
+
+A lap after the first that had to add a row logs `task_sync_crawl_drift` at error level, which is the mirror's only drift monitor. An admin starts a lap with `POST /projects/{project}/task-crawl`.
+
+### Hydrate
+
+Rows not read within 10 minutes (`task_sync.hydrate_max_age_seconds`) are read again, the oldest first, in GraphQL batches of 100. This phase exists because GitHub does not change an issue's `updated_at` when a sub-issue or a blocked-by link is added.
+
+A row a batch did not return is read again alone, and leaves the mirror only when GitHub confirms it is gone or moved to another key. Every ready issue whose trust is undecided is read each pass, whatever its age.
+
+### Actions
+
+- A ready parent without a work type, under ready ancestors and with nothing left to wait on, gets a comment and is closed as completed.
+- A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue is done. It is held once per reference, so a task a person released is not held again two minutes later.
+- A ready issue whose text is not trusted is held ([trust](task-holds.md#only-trusted-text-runs)).
+
+### Pull requests
+
+Once a run's workflow has closed, nothing records its change set again. Each pass reads the PRs of every finished run whose change set is open, whatever the run's outcome, and records it `merged` or `closed` once none is open.
+
+### Runs that ended without saying so
+
+Recording a run's end is best effort, so a lost write would leave its row open and holding a slot. Temporal is the truth for whether a run is still going.
+
+Each run open in the database and created over 5 minutes ago is looked up in Temporal. The grace leaves alone a run whose start or end is still on its way.
+
+| Temporal says | The run is recorded |
+| --- | --- |
+| completed | `finished`, with its result's outcome and outputs, at its close time |
+| failed, terminated, timed out or canceled | `stopped`, its task held as after a forced stop |
+| not found | `stopped`, reason `lost` |
+| anything else | unchanged |
+
+Each recorded end then does what any run's end does in the [scheduler](scheduler.md). The task comments the run missed are not sent again, and it sends no run-end notification.
+
+### Lost and orphan runs
+
+The database is the record and Temporal is derived from it. The two disagree after one of them was lost or restored from an older backup.
+
+A lost run's task is not held. It is started again once, as a person's start with dependencies overridden, and the new run gets a handoff note naming the lost one and saying its pushed work is on the branch.
+
+Three are not started again: a planning run, whose draft is kept in Chats; a task that was closed or dropped; and a run that was itself a lost run's restart, whose task is held so that nothing loops.
+
+The reverse is an open workflow over 5 minutes old that no run row holds. It is terminated with the reason `orphan: no run in the factory database`. The `fire_schedule` workflows have no run row and are never terminated.
+
+## GitHub webhooks
+
+`POST /github/webhook` takes the App's deliveries when `github_webhooks` is on. A delivery must carry a valid HMAC signature of `github_webhook_secret`.
+
+The delivery's id is committed first, then the answer is sent and the delivery handled. GitHub waits 10 seconds at most, and handling can take longer. A repeated id does nothing; a delivery whose handling failed is forgotten, so its redelivery is handled. Ids are pruned after 30 days.
+
+| Event | Effect |
+| --- | --- |
+| An issue, its sub-issues or its dependencies | the issues named are hydrated and their pools filled |
+| A label renamed or deleted | the mirrored issues carrying it are hydrated |
+| A review, a comment, a completed check suite, a PR pushed to or closed | `github_event` is signaled to each open run of that PR or issue |
+| A push to a home's default branch or a base's ref | its head is recorded for the worker ([workflow versions](workflow-versions.md)) |
+| Checks, statuses and pushes on a default branch | its checks are read again |
+| Members and teams | roles are read again ([auth](auth.md)) |
+
+Nothing acts on a payload: it only says what to read again from GitHub. A lost delivery therefore only delays work.
+
+In the workflow, the signal raises a counter for that PR or issue, and a wait compares it with the value at its own start. A counter needs no reset, and an old event never wakes a later wait.
+
+Each wait has one poll interval, whether webhooks are on or off: 30 seconds for CI, 60 for reviews and answers. A webhook only wakes it sooner. A slower interval with webhooks on would make a lost delivery costly and save little: a poll is one short activity whose GitHub reads are mostly `304`.
+
+## Tasks page
+
+`GET /projects/{project}/tasks` lists the project's tasks from the mirror, never from the tracker. The scheduler's own preview gives each open task its place in the queue, so the page and the scheduler cannot disagree.
+
+| Place | Meaning |
+| --- | --- |
+| `running` | it has a run queued, running or waiting |
+| `next` | the scheduler would start it, at that position, as soon as a slot is free |
+| `held` | ready, but something holds it, with the reason |
+| `not_ready` | not marked ready |
+
+A held task shows its own hold even when its whole project is paused or held.
+
+Each task carries its newest run: its trigger (so an open planning run shows as planning), its PRs, and, while it goes, its stage and what it waits for.
+
+Closed planning session tasks are left out of the closed list unless it is filtered to closed. The tasks of scorers, benchmarks and experiment analyses are in no list.
+
+`GET /projects/{project}/tracker` links the tracker's own task list and its search for the page's text and filters.
+
+### One task's page
+
+`GET /projects/{project}/tasks/{key}` answers from the mirror row. The issue is hydrated after the response, only when the row was synced more than 60 seconds ago, so the UI's refetches do not each read GitHub. An edit made on GitHub can therefore show one look late.
+
+A task the mirror lacks, or holds without a body, is read from its source and hydrated before the answer.
+
+Only a person who may write the project makes fact read the tracker. Anyone else reads the mirror alone and gets 404 for an issue it lacks, so an anonymous read never calls GitHub.
+
+The page adds what the task needs from a person (the newest open notification that asks for something), the planning run that created the task, and the task's runs.
+
+`POST /projects/{project}/tasks/{key}/sync` hydrates an issue now. It answers 422 for an internal task, whose row is already its truth.
+
+## Search
+
+`GET /search` finds projects by name, tasks, and runs by id prefix or by their task. It reads the mirror only, never a tracker, and searches only the projects the viewer may see. Bodies, comments and transcripts are not searched.
+
+A task matches by key, by issue number in any project, or when every word is in its title, in any order. An exact key or number comes first, then a title that starts with the text, then the rest; open before closed, then the most recently updated.
+
+## Open tasks for deduplication
+
+`GET /projects/{project}/open-tasks` lists a project's open idea, planned and ready issues for a run that checks its follow-ups against them. It gives the first 600 characters of each body and says when there is more. It lists at most 300 tasks, the most recently updated first, and counts the rest, so the answer fits a Temporal payload. Internal tasks are left out.

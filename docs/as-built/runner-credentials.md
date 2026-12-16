@@ -1,0 +1,175 @@
+# Runner credentials
+
+The credentials a runner and a run use: pool tokens, run tokens, narrowed GitHub tokens, Temporal JWTs, and the exchange a GitHub runners job makes. How people and the factory's own processes sign in is in [Auth](auth.md).
+
+A runner holds its pool tokens and nothing of the factory's: no GitHub App key, no service token, no Temporal admin credential. It refuses to start while its settings or environment hold the App key or the service token. `fact dev` starts its runner without them.
+
+Why: a runner hosts its projects' workflow code, and a machine holding the service token could do anything the control worker can. See [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
+
+Tokens and JWTs never go in a Temporal payload or a log.
+
+## Pool tokens
+
+A pool token (`fact_pool_...`) is the long-lived key of one runner for one pool, `<project>/<pool>`. It is random, shown once when it is created, and stored only as its SHA-256.
+
+A project's admins create and revoke the tokens of its pools in Settings; a factory admin does so for the factory's own pools. The routes are `POST /api/v1/pools/{project}/{pool}/tokens` and `DELETE .../tokens/{id}`.
+
+A token is made only for a pool the project declares, 404 otherwise. An onboarding project declares none yet: its token is for the pool [onboarding](onboarding.md) connects, 502 when its home cannot be read.
+
+The first heartbeat binds a token to that machine. From then on a call with it from another machine id is 403, saying to connect that machine with a token of its own. Two machines racing on one token bind it once.
+
+Every call with a pool token names the machine in `X-Fact-Machine-Id`, 400 without it.
+
+A runner serving several pools sends one token as Bearer and the others, comma-separated, in `X-Fact-Pool-Tokens`, at most 50 in all. One invalid token refuses the whole call.
+
+A revoked token is 401 from the next call, since each call looks the token up with no cache to invalidate. Revoking also forgets its runner's heartbeat on the pool.
+
+A runner gives up its own token with `DELETE /api/v1/runner/token`, which `fact runner leave` and `uninstall` call. It revokes the Bearer token of the call and no other.
+
+`last_used_at` moves at most every 30 seconds: a runner streaming a log calls many times a second, and the page shows the time to the minute.
+
+`GET /api/v1/pools/{project}` and `GET /api/v1/pools` list the pools with their tokens, runners and pause, never a token's value ([runner pools](runner-pools.md)).
+
+## What a pool token reaches
+
+A pool token passes only `runner` routes, plus its own pool's pause. It reaches the runs and projects of its pools: any other run, step or artifact is 403 (`api/src/fact/api/auth/scope.py`).
+
+The check reads the pool the project uses now, not the one a run started on. Moving a project to another pool during a run refuses that run's runner until the run ends.
+
+A run that works for another project, as an AI edit does, is on that project's pool.
+
+Some routes are about the pools a runner serves: its projects, active runs, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
+
+`GET /api/v1/runner/projects` lists the projects that own the runner's pools, and the factory project, whose AI edit runs on every pool.
+
+`GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of those projects, for the runner's keep-awake. Why all of them rather than the runs it holds: a machine must not sleep with a run of its pool still queued.
+
+No route gives a runner a pool's settings: it serves the pools its own settings name, each as they say ([runners](runners.md)).
+
+A pool token never acts for the factory project's versions, writes no task, and records a notification only through `/runner/notifications`.
+
+## Run tokens
+
+A run token (`fact_run_...`) is a `runner` credential for one run. It passes only the routes that check the run (`runner(run=True)`), for that run alone; another run is 403.
+
+It is valid while its run is active and for 30 minutes after the run ends, and at most 6 hours. Why the 30 minutes: the bookkeeping of the run's end, such as the task report and the notification, still has to get through.
+
+`POST /api/v1/runner/runs/{run_id}/run-token` issues one for a run's control activities. The caller names the project and the workflow id it acts for:
+
+- 404 for an unknown run;
+- 403 for another pool's run, another project or another workflow id;
+- 409 once the run ended more than 30 minutes ago.
+
+Within its own run, the token records steps, outputs, messages and artifacts, asks for a slot, updates the run and asks for GitHub tokens.
+
+Some of its routes reach a little wider, never outside the run's project:
+
+- `POST /api/v1/notifications` takes notifications about its own run only, a key already used by another run's included;
+- the task writes (`POST /api/v1/tasks/{key}/labels`, `/close`, `/hydrate`) take the project's internal tasks and the issues of its task repository;
+- `GET /api/v1/projects/{project}/open-tasks` takes its own project;
+- `PUT /api/v1/runs/{run_id}/scores` takes any run of its project, ended or not, since a scoring run scores others. The token's run is recorded as the scoring run.
+
+A dry run's token writes no task. `POST /api/v1/tasks/{key}/fire` takes the service credential only.
+
+## GitHub tokens for a run
+
+`POST /api/v1/runner/runs/{run_id}/github-token` mints an installation token that reaches only the repositories the request names. The App's key stays with the API.
+
+| Access | Permissions | Used by |
+| --- | --- | --- |
+| `read` | `contents: read` | a run's commands |
+| `write` | `contents` and `workflows: write` | the push alone |
+| `control` | `contents: read`; `pull_requests` and `issues: write`; `checks`, `statuses` and `actions: read` | a run's control activities |
+| `merge` | `control` plus `contents` and `workflows: write` | merging a PR |
+
+`workflows` comes with `contents: write` because GitHub refuses an App's push that touches `.github/workflows/` without it.
+
+Each named repository must be listed by the project's config and [confirmed](projects.md#a-repository-is-confirmed-once), 403 otherwise. `control` and `merge` may also name the project's task repository, once confirmed. A project on a local checkout is not filtered.
+
+The runner names the repositories so that a token is never wider than the command needs.
+
+The answer is 403 for another pool's run, 409 once the run has ended, and 503 while the API has no App. `control` and `merge` are still minted within 30 minutes of the run's end; a push token never is.
+
+A dry run gets no token, except `read` for its runner's pool token, which refreshes the repository cache. So nothing of a dry run can push, comment or merge even if a step ignores dry mode.
+
+A `write` token is minted fresh for each push and revoked when the push ends ([pushes](pushes.md)). The other tokens are reused until 5 minutes before they expire.
+
+`GET /api/v1/runner/github-identity` gives the App's bot user, the author of a runner's commits.
+
+`POST /api/v1/runner/projects/{project}/base-token` mints a `contents: read` token for the repository a project extends. It is refused (403) unless the App reaches that repository through the installation of the home's own account, so a project never reads another account's private repository through fact.
+
+The runner asks for a base token only after git was refused without one. A public base needs none.
+
+## A project's control activities use the project's credentials
+
+A project's control activities run on its runners, each with the credentials of the run it acts for: that run's run token for the API, and `control` or `merge` tokens for GitHub. A workflow that lies about its run id gets nothing, since the API checks the project and the workflow id.
+
+How the worker picks the acting run and keeps its tokens is in [workers](workers.md#credentials-of-a-control-activity).
+
+The factory project's activities and `fire_schedule` run in the control worker, with the App and the service token.
+
+## Temporal
+
+Each project's runs live in a Temporal namespace of their own, `fact-<project>`. The factory's namespace (`temporal.namespace`) holds the factory project's runs, `fire_schedule` and the Temporal Schedules of scheduled tasks; the run a Schedule starts is in its project's namespace.
+
+A run's namespace is not stored: it follows from the run's project.
+
+The API registers the namespace with the project, and again at its activation. A process that serves the project registers it too when its access allows it ([workers](workers.md#connection-and-namespaces)).
+
+Registering is idempotent and uses the factory namespace's retention, so an emptied Temporal gets its namespaces back. The API's is best effort, since Temporal may be down while the API is up.
+
+Deleting or abandoning a project deletes its namespace.
+
+### Temporal JWTs
+
+With `temporal.jwt` on, a runner connects with a JWT from `POST /api/v1/runner/temporal-token`, signed RS256 with `FACT_TEMPORAL_JWT_KEY`. The API answers 503 without that key.
+
+The JWT carries `<namespace>:worker` for each project whose pool the caller's tokens serve, and for the factory's namespace, where AI edit runs. It names no other project.
+
+It lasts `temporal.jwt_lifetime`, 10 minutes by default. The runner replaces it on the live client once two thirds of its life has passed, which needs no reconnect, and retries a failed refresh every 5 seconds.
+
+Temporal verifies it with the public key at `GET /api/v1/temporal/jwks`. That route is public because Temporal reads it without a credential, and it holds nothing secret. One key is published at a time, and its id is a digest of it.
+
+### The Temporal authorizer
+
+The hosted Temporal server runs with fact's own authorizer (`deploy/temporal/server/authorizer.go`). Why: [Temporal server with its own authorizer](../adr/2026-11-30-temporal-server-with-own-authorizer.md).
+
+A `worker` role may poll, heartbeat and complete activity tasks on `runner-*` queues, in the namespaces its JWT names and no other.
+
+With `TEMPORAL_RUNNER_WORKFLOWS=true` it may also run workflow tasks, poll the `control` queue and make worker versions current, in a project's namespace (`fact-*`) only. The setting is off by default and on in the hosted factory. Every command a workflow task carries stays inside that namespace.
+
+It never starts, signals or terminates a workflow directly. Temporal's default authorizer has no role between reading and writing, and polling counts as a write there.
+
+## A GitHub runners job
+
+A GitHub runners job has no pool token, and nothing of fact's is in its repository's Actions secrets or its inputs. It exchanges the OIDC token GitHub gives it at `POST /api/v1/runner/github-job/credentials`.
+
+That token is verified against GitHub's key set, with the issuer and the audience `github_runners.audience` (401 otherwise). It passes this one route and no other.
+
+The exchange answers only when all of this holds, 403 otherwise:
+
+- the token's Actions run is recorded as fact's dispatch for a run, and that run has not finished;
+- the token's repository is the recorded one, a repository of the run's project, and confirmed;
+- the job runs `.github/workflows/fact-runner.yaml`, or the workflow a `github` pool of the project names, on the repository's default branch.
+
+So a workflow file pushed to a branch, or another workflow of the repository, gets nothing.
+
+It returns the run's project, a Temporal JWT for that project's namespace alone, and a run token. A run token keeps the job to the one run it was dispatched for.
+
+It returns no harness credential: the job fills its harnesses' secrets from the project's Actions secrets. Why: [Secrets come from the runner](../adr/2026-12-03-secrets-come-from-the-runner-fact-stores-none.md).
+
+The job watches `GET /api/v1/runner/runs/{run_id}/status` and exits once its run has ended.
+
+### Dispatching the job
+
+A runner has no App key, so the API dispatches, finds and cancels a run's job for it: `POST /api/v1/runner/runs/{run_id}/github-job/dispatch`, `/find` and `/cancel`, with the run's token.
+
+The API takes only the runner workflows of the project's `github` pools (422 otherwise), in its confirmed repositories (403 otherwise). It cancels only the Actions run recorded for that run (409 otherwise).
+
+It dispatches only while the run is active. Finding and cancelling also work within 30 minutes of the run's end.
+
+The API writes the dispatch record itself when it finds the job, because the exchange trusts that record: a run's own credential must never write it.
+
+The factory project's dispatch is recorded through `PUT /api/v1/runs/{run_id}/github-dispatch`, with the service credential. Recording the same one again changes nothing; an Actions run recorded as another run's is 409.
+
+How the job runs is in [GitHub runners](github-runners.md).
