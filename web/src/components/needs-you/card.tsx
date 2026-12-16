@@ -4,11 +4,11 @@ import { Icon } from "@/components/icons";
 import { NEED_LOOKS } from "@/components/inbox/model";
 import { NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
 import { LinkifiedText } from "@/components/linkified-text";
-import { NeedContext } from "@/components/needs-you/need";
+import { MESSAGE_IN_CARD, NeedContext } from "@/components/needs-you/need";
 import { Callout } from "@/components/ui/callout";
 
 // The Needs you card (docs/spec/11-ui-and-notifications.md, Inbox): what a task or a run needs from a person, in one
-// line, and the actions that do it. The same card in the inbox's opened item, on the task's page, on the run's page
+// line, what was sent about it, and, on a line of their own at the left, the actions that do it. The same card in the inbox's opened item, on the task's page, on the run's page
 // and in the step's panel, in the attention Callout's frame. What waits on a person opens with its need, Needs human
 // action (a hand) or Needs instruction (a question); anything else with "Needs you." and its notification type's icon.
 
@@ -41,30 +41,26 @@ export function NeedsYouCard({
       </span>
     </p>
   );
-  const buttons = children && <div className="flex flex-wrap gap-2">{children}</div>;
-  const alert = error && (
-    <p role="alert" className="text-sm text-status-failed">
-      {error}
-    </p>
-  );
+  const message = need && MESSAGE_IN_CARD.has(need.notification_type) ? need.body.trim() : "";
   return (
     <section aria-label="Needs you">
-      {body ? (
-        <Callout tone="attention" icon={null}>
-          <div className="flex flex-col gap-2">
-            {line}
-            {body}
-            {buttons}
-            {alert}
-          </div>
-        </Callout>
-      ) : (
-        // without a body the buttons sit at the line's right, wrapping under it in a narrow column
-        <Callout tone="attention" icon={null} actions={buttons}>
+      <Callout tone="attention" icon={null}>
+        <div className="flex flex-col gap-2">
           {line}
-          {alert}
-        </Callout>
-      )}
+          {message && (
+            <p className="reading whitespace-pre-wrap">
+              <LinkifiedText text={message} />
+            </p>
+          )}
+          {body}
+          {children && <div className="flex flex-wrap gap-2 empty:hidden">{children}</div>}
+          {error && (
+            <p role="alert" className="text-sm text-status-failed">
+              {error}
+            </p>
+          )}
+        </div>
+      </Callout>
     </section>
   );
 }

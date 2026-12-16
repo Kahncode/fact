@@ -82,7 +82,7 @@ function ErrorFix({ need, project }: { need: Need; project: string | undefined }
   );
 }
 
-/** A review's reasons, or nothing, so a card without them keeps its buttons beside its line. */
+/** A review's reasons, or nothing. */
 function reasonsList(body: string): ReactNode {
   const reasons = reviewReasons(body);
   if (reasons.length === 0) return undefined;

@@ -9,7 +9,7 @@ import {
   type Notification,
   type RunDetail,
 } from "@/components/inbox/model";
-import { failedStep, needOf } from "@/components/needs-you/need";
+import { failedStep, MESSAGE_IN_CARD, needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { FiledActions } from "@/components/inbox/filed-actions";
 import { NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
@@ -20,6 +20,8 @@ import { LinkifiedText } from "@/components/linkified-text";
 import { RelativeTime } from "@/components/relative-time";
 import { Heading } from "@/components/ui/heading";
 import { StatusDot } from "@/components/ui/status-dot";
+import { Callout } from "@/components/ui/callout";
+import { Markdown } from "@/components/markdown";
 import { CARD } from "@/components/ui/surface";
 import { runState, runStatus } from "@/lib/run-status";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
@@ -51,8 +53,13 @@ function stageOf(item: Notification, run: RunDetail | undefined) {
   return { label, attempt: at.attempt };
 }
 
-/** The notification types whose message the Needs you card shows. */
+/** The notification types whose message the Needs you card writes its own way. */
 const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held"]);
+
+/** A filed task's first lines: their blank lines are gone, and a rule right under a line would make it a heading. */
+function filedText(body: string): string {
+  return body.replace(/\n-{3,}\n/g, "\n\n---\n\n");
+}
 
 /**
  * What is asked: its notification type, stage, attempt and age, the question or message, and the reply or the
@@ -64,8 +71,12 @@ function Asked(props: PaneProps) {
   const open = item.resolved_at === null;
   const asks = open && !INFORMS.has(item.notification_type);
   const at = stageOf(item, run);
-  // the card shows a gate's question, a review's reasons and a hold's why itself
-  const message = SHOWN_BY_CARD.has(item.notification_type) ? "" : item.body;
+  const filed = item.notification_type === "task_filed";
+  // the card shows a gate's question, a review's reasons and a hold's why itself, and a problem's message as sent
+  const inCard =
+    SHOWN_BY_CARD.has(item.notification_type) ||
+    (asks && project !== undefined && MESSAGE_IN_CARD.has(item.notification_type));
+  const message = inCard ? "" : item.body.trim();
   return (
     <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -83,10 +94,21 @@ function Asked(props: PaneProps) {
         <LinkifiedText text={item.title} />
       </Heading>
       {item.run_id && project && <RunLinks item={item} run={run} project={project} />}
-      {message && (
-        <p className="reading text-sm wrap-anywhere whitespace-pre-wrap">
-          <LinkifiedText text={message} />
-        </p>
+      {(message || filed) && (
+        <Callout icon={null}>
+          <div className="flex flex-col gap-3">
+            {filed ? (
+              <Markdown text={filedText(message)} project={project} />
+            ) : (
+              <p className="reading whitespace-pre-wrap">
+                <LinkifiedText text={message} />
+              </p>
+            )}
+            {filed && project && item.task_key && (
+              <FiledActions project={project} taskKey={item.task_key} />
+            )}
+          </div>
+        </Callout>
       )}
       {asks && (
         <NeedsYou
@@ -108,9 +130,6 @@ function Asked(props: PaneProps) {
       )}
       {!open && !INFORMS.has(item.notification_type) && (
         <p className="text-sm text-muted-foreground">Done: it left the inbox by itself.</p>
-      )}
-      {item.notification_type === "task_filed" && project && item.task_key && (
-        <FiledActions project={project} taskKey={item.task_key} />
       )}
     </section>
   );

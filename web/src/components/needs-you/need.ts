@@ -22,9 +22,12 @@ export const PROBLEM_TYPES: ReadonlySet<string> = new Set([
   "default_branch_red",
 ]);
 
-/** The need a Needs you card is about, for its icon and its line's first words (`NeedsYou` provides it). */
+/** The notification types whose message their Needs you card shows as it was sent (the others write their own). */
+export const MESSAGE_IN_CARD: ReadonlySet<string> = new Set(["error", ...PROBLEM_TYPES]);
+
+/** The need a Needs you card is about, for its message, its icon and its line's first words (`NeedsYou` provides it). */
 export const NeedContext = createContext<
-  Pick<Need, "notification_type" | "human_need" | "run_id"> | undefined
+  Pick<Need, "notification_type" | "human_need" | "run_id" | "body"> | undefined
 >(undefined);
 
 /** An inbox item as a need. */

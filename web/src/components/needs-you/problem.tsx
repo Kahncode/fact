@@ -25,7 +25,7 @@ function pauseOf(key: string): { pool: string; paused: Paused } {
   return { pool, paused: paused === "pool_reserve" ? "pool_reserve" : "pool_paused" };
 }
 
-/** The red branch's card. Plan a fix starts a planning chat on its failed checks and opens it. */
+/** The red branch's card. Plan starts a planning chat on its failed checks and opens it. */
 function RedBranchCard({ need, project }: { need: Need; project: string }) {
   const create = useNewTask(project);
   const navigate = useNavigate();
@@ -41,13 +41,10 @@ function RedBranchCard({ need, project }: { need: Need; project: string }) {
     });
   };
   return (
-    <NeedsYouCard
-      reason="The default branch is red: its failed checks are listed above. This leaves the inbox once they pass."
-      error={create.error?.message}
-    >
+    <NeedsYouCard reason="The default branch is red." error={create.error?.message}>
       <Button writes size="sm" variant="secondary" pending={create.isPending} onClick={plan}>
         <Icon name="ai" />
-        Plan a fix
+        Plan
       </Button>
     </NeedsYouCard>
   );
