@@ -5,8 +5,8 @@ doodle: double
 illustration:
   {
     name: tightrope,
-    alt: "A figure on a tightrope, coffee in hand, drawn in pencil",
-    description: "a figure on a wire, coffee in hand",
+    alt: "A robot on a tightrope, coffee in hand, drawn in pencil",
+    description: "a robot on a wire, coffee in hand",
   }
 ---
 
