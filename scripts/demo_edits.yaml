@@ -1,0 +1,21 @@
+# The demo snapshot's edits (scripts/demo_snapshot.py; docs/spec/20-site.md, The demo: edited, and said so).
+# A person fills it before making the bundle; the demo's banner says the snapshot is edited.
+#
+# leave_out: runs taken out whole: absent from the runs, the totals and the charts, with their steps, outputs,
+#   notifications and messages. Only for mishaps that say nothing about a real project (fact breaking because fact
+#   was changing it, a Claude limit or outage); an ordinary failure stays. Each entry:
+#     - run: <run id>          # as in the run's URL, /projects/fact/runs/<run id>
+#       reason: <why>          # required: what the mishap was
+#
+# stage: runs made up to show a state the moment lacks, each on a task the snapshot holds, ending at the moment:
+#     - task: gh:Kahncode/fact#123      # the task's key
+#       stages: [implement, checks]     # the stages it went through, in order, sharing its time evenly
+#       state: waiting                  # queued, running, waiting (on a person, at a gate), succeeded,
+#                                       # nothing_to_do, failed, needs_human or stopped
+#       minutes: 30                     # how long before the moment it started (default 30)
+#       workflow: standard              # its workflow (default standard), whose latest run's stage graph it takes
+#
+# After both, each day on which nothing happened at all is removed by moving everything before it forward by whole
+# days: the order and every duration stay.
+leave_out: []
+stage: []

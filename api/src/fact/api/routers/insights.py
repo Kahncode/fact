@@ -1,6 +1,6 @@
 """Insights over HTTP: every project's numbers together, a project's, and one workflow's (`fact.api.insights`)."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated
 
 from fact.api.auth import USER
@@ -10,6 +10,7 @@ from fact.api.deps import get_session
 from fact.api.insight_schemas import Insights, ProjectInsights, WorkflowInsights
 from fact.api.insight_workflow import UnknownVersionError, workflow_insights
 from fact.api.insights import Window, insights, project_insights
+from fact.core import clock
 from fact.core.models import Project
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
@@ -34,7 +35,7 @@ async def _project_id(session: AsyncSession, project: str) -> int:
 
 def _window(start: datetime | None, end: datetime | None) -> Window:
     try:
-        return Window.of(start, end, datetime.now(UTC))
+        return Window.of(start, end, clock.now())
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 

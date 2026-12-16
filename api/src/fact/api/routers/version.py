@@ -18,4 +18,5 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 async def get_version(request: Request, session: Session) -> VersionOut:
     """Return the API's fact version and factory SHA, every version with open runs, oldest first, its telemetry and public Temporal."""
     sha, fact_version = request.app.state.factory_version
-    return await version(session, sha, fact_version, request.app.state.settings)
+    demo = getattr(request.app.state, "demo", None)  # set by the demo's server alone (`fact.api.demo`)
+    return await version(session, sha, fact_version, request.app.state.settings, demo)

@@ -2,6 +2,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { rangeStart, type Range } from "@/lib/insights";
+import { now } from "@/lib/clock";
 
 // The Insights tab's reads. Every key starts with `insights`, so a run or step change hint refetches them
 // (`@/lib/live-updates`). The window starts at the range's first UTC midnight, computed when the query runs, and ends
@@ -12,7 +13,7 @@ export function projectInsightsQuery(project: string, range: Range) {
     queryKey: ["insights", project, "project", range],
     queryFn: async () => {
       const { data, error } = await api.GET("/api/v1/projects/{project}/insights", {
-        params: { path: { project }, query: { from: rangeStart(range, new Date()).toISOString() } },
+        params: { path: { project }, query: { from: rangeStart(range, now()).toISOString() } },
       });
       if (error) {
         throw new Error(`could not load the insights of ${project}`, { cause: error });
@@ -38,7 +39,7 @@ export function workflowInsightsQuery(
           params: {
             path: { project, workflow_type: workflow },
             query: {
-              from: rangeStart(range, new Date()).toISOString(),
+              from: rangeStart(range, now()).toISOString(),
               ...(version !== undefined && { version }),
             },
           },

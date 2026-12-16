@@ -17,6 +17,9 @@ PC and then changed and deployed by CI: a version bump of `main` deploys the API
 | `temporal-ui` | `docker/temporal-ui.Dockerfile` (Temporal's Web UI) | private: only through the Cloudflare Tunnel, `temporal-admin.sofact.dev` behind Cloudflare Access (§7) |
 | `cloudflared` | `docker/cloudflared.Dockerfile` (the Cloudflare Tunnel) | private: it dials out to Cloudflare |
 
+The demo (`demo.sofact.dev`, `docker/demo.Dockerfile`) is one service in a Railway environment of its own, `demo`,
+deployed by hand and not in `.railway/railway.py`: The demo, at the end of this guide.
+
 Every service, its build, start and pre-deploy commands, healthcheck, cron, volume, domain, private host, TCP proxy and
 variables is in `.railway/railway.py`; only secret values live in Railway (step 6). `temporal-ui` and `cloudflared`
 have no Railway domain and no TCP proxy: Railway's edge routes by Host and SNI, so a request sent straight to a Railway
@@ -711,3 +714,78 @@ by the workers).
 **What you redo by hand,** after restoring the factory database: register again each project registered since the
 backup (New project), create again each pool token created since (step 10) and give its runners the new token
 (`FACT_POOL_TOKEN_1` or `--token`, step 12); a token revoked since the backup is valid again, so revoke it again.
+
+## The demo
+
+`demo.sofact.dev` serves a static, read-only snapshot of the project `fact` (`docs/spec/20-site.md`, The demo): one
+Railway service, `demo`, in a Railway environment of its own, also named `demo`, with the snapshot (a *bundle*) on its
+volume. It needs no secret, no Supabase, no bucket, no Temporal and no GitHub App, and calls none of them. It is
+deployed by hand, code and snapshot together, and is **not** in `.railway/railway.py`, which describes `production`
+alone: an apply never touches it, and CI never deploys it.
+
+### 1. Make the snapshot
+
+On the machine the factory runs on, from a checkout of fact (the factory keeps running: the script only reads its
+data folder, through a read-only copy of the database, and writes nothing there):
+
+1. Fill `scripts/demo_edits.yaml` (its header documents the format): the runs to leave out, each with its reason
+   (only mishaps that say nothing about a real project: fact breaking because fact was changing it, a Claude limit or
+   outage), and the runs to stage for a state the moment lacks.
+2. Run, with the moment you chose (the first one: 13 Dec 2026, 05:30 UTC) and a new folder outside the data folder:
+
+   ```
+   uv run python scripts/demo_snapshot.py --data-dir ~/.fact --project fact --at 2026-12-13T05:30:00Z --edits scripts/demo_edits.yaml --out ../demo-bundle
+   ```
+
+   `--env-file` names the factory's `.env`, whose values it scrubs (default: this checkout's `.env`); `--fact-dir`
+   the project's `.fact/` when the factory records no checkout for it; `--user` the OS user name to scrub (default:
+   yours). betterleaks must be installed ahead (`uv run python -I core/src/fact/core/betterleaks.py .tools`, once).
+3. Read what it prints: the tables it emptied (every table it does not list, by name), the runs cut, opened again,
+   left out and staged, the days removed, and what the scrub found, counted per rule and per place, never a value.
+   A file betterleaks finds something in is left out whole and named. If the final scan of the finished bundle finds
+   anything, the script deletes the bundle and exits 1: fix the cause (a rule, a planted file) and run it again.
+
+The bundle is a folder: `fact.db`, `artifacts/` (the kept runs' logs, transcripts and changes), `home/.fact/` (the
+project's settings and workflows) and `demo.json` (the project and the moment). It is never committed.
+
+### 2. Preview it
+
+Build the UI once (`pnpm build` in `web/`), then serve the bundle exactly as the image does:
+
+```
+uv run python -m fact.api.demo --bundle ../demo-bundle --port 8000
+```
+
+Open `http://127.0.0.1:8000` in a private window: `/` opens the project, the banner reads "Demo: a static snapshot of
+fact building fact, edited to show every state. Read only.", relative times and "last 7 days" are those of the moment,
+and nothing can be changed. Read the runs, their logs and transcripts, the Inbox and the tasks as a visitor will:
+**what is published cannot be recalled.** The server works on a copy, so the bundle stays as it was.
+
+### 3. The Railway environment `demo`
+
+Once, in the Railway project `fact`:
+
+1. **Create the environment empty**: **Environments > New Environment > Empty Environment**, named `demo`. Never
+   **Duplicate** `production`: a duplicate copies its variables, its secrets among them. Railway isolates each
+   environment's private network, so nothing in `demo` reaches production's Temporal or API.
+2. **One service**: in `demo`, **New > GitHub Repo > Kahncode/fact**, named `demo`. Its Dockerfile is
+   `docker/demo.Dockerfile`: set it under **Settings > Build** (Dockerfile path) or as the variable
+   `RAILWAY_DOCKERFILE_PATH`, the build's setting and the only variable the service has (no secret: the image needs
+   none). No branch trigger (leave the branch empty, so a push deploys nothing), healthcheck path `/health`.
+3. **A volume**: right-click the service, **Attach volume**, mount path `/bundle` (1 GB is plenty; more if the
+   artifacts are larger).
+4. **The domain**: under **Settings > Networking**, **Custom Domain** `demo.sofact.dev`, port 8000. In Cloudflare,
+   add the `CNAME` record `demo` Railway shows, proxied like `app` (§7), with no Access application: the demo is
+   public.
+
+### 4. Upload and deploy
+
+1. `railway link --project fact --environment demo --service demo`.
+2. Upload the bundle to the volume with `railway volume files` (replacing what is there: the folder holds one bundle,
+   `demo.json` and `fact.db` at the volume's root).
+3. Deploy the commit the bundle was made with: `railway redeploy --service demo --commit <sha> --yes` (the snapshot's
+   database is migrated on the server's copy at each start, so a newer commit works too, never an older one).
+4. Check `https://demo.sofact.dev`: it opens the project signed out, `https://demo.sofact.dev/api/v1/version` names the
+   project and the moment under `demo`, and a `POST` answers 405.
+
+A new snapshot replaces the old one the same way (steps 1, 2 and 4); nothing refreshes it on a schedule.

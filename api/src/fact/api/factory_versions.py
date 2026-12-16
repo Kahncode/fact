@@ -76,12 +76,20 @@ class PublicTemporalOut(BaseModel):
     ca_cert: str | None  # the PEM of the CA that signed it; None: the system's roots
 
 
+class DemoOut(BaseModel):
+    """The demo a snapshot serves (`fact.api.demo`): the UI opens its project and takes its moment as now."""
+
+    project: str  # the one project the demo serves: `/` and `/login` open it
+    now: datetime  # the snapshot's moment (`fact.core.clock`), the UI's now too (`web/src/lib/clock.ts`)
+
+
 class VersionOut(BaseModel):
     fact_version: str  # the API's `fact.core.version.VERSION`
     factory_sha: str  # the commit the API runs (`FACT_FACTORY_SHA`, else its checkout's HEAD), or `unknown`
     open: list[OpenVersionOut]  # every version with open runs, oldest first, the API's own included when it has some
     telemetry: TelemetryOut  # where the UI and the runners report their errors and analytics
     temporal: PublicTemporalOut | None = None  # None: a runner connects where its own settings say
+    demo: DemoOut | None = None  # set only by the demo's server: a static snapshot, read only, its clock frozen
 
 
 async def record_current(sessions: async_sessionmaker[AsyncSession], factory_sha: str, fact_version: str) -> None:
@@ -104,7 +112,9 @@ async def record_current(sessions: async_sessionmaker[AsyncSession], factory_sha
         return  # another instance recorded it first: its record stands
 
 
-async def version(session: AsyncSession, factory_sha: str, fact_version: str, settings: Settings) -> VersionOut:
+async def version(
+    session: AsyncSession, factory_sha: str, fact_version: str, settings: Settings, demo: DemoOut | None = None
+) -> VersionOut:
     """Return the API's version and every version with open runs, with the project versions they are pinned to."""
     rows = (
         await session.execute(
@@ -130,6 +140,7 @@ async def version(session: AsyncSession, factory_sha: str, fact_version: str, se
         open=found,
         telemetry=telemetry(settings),
         temporal=None if public is None else PublicTemporalOut(**public.model_dump()),
+        demo=demo,
     )
 
 
