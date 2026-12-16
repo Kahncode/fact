@@ -12,7 +12,7 @@ $context
 
 1. Read the failures above, and the whole log where a path is given. Find the job's definition (such as `.github/workflows/`) to see the exact commands and environment it runs.
 2. Reproduce the failure locally when you can, by running the same commands in the repository it came from.
-3. Fix the cause in the code, the tests or the CI configuration. Don't weaken, skip or delete a check, a test or a CI job to make it pass unless it is itself wrong, and say so if you do. A test you write or change follows the `testing` skill (without it, `.agents/skills/testing/SKILL.md`).
+3. Fix the cause in the code, the tests or the CI configuration. Don't weaken, skip or delete a check, a test or a CI job to make it pass unless it is itself wrong, and say so if you do. A test you write or change follows the testing rules below.
 4. Run the failing commands again, narrowed to the failing tests or files, and lint; not the whole suite unless the failing job is nothing else. Check they pass.
 5. Commit the fix locally on the branch you are on, with a clear message such as `fix(ci): <what was wrong in CI>`; the scope names the area of the code it touches, never the task id. fact pushes it and waits for CI again.
 
@@ -25,6 +25,8 @@ $context
 - A real problem outside this fix that you checked and that is worth a person's time goes in `follow_ups` (a `title` and a `body` that opens in plain words with the area, what a person would notice and why it matters, then the technical detail), never into the change; fact files them as one idea a person plans later. What a static check could catch (a file or function over a limit, a lint or format rule, a dead export, a stale snapshot) is never filed as work to fix by hand: the follow-up worth filing is the check that catches it, run in CI and `scripts/check.py`, once. Most fixes leave none: `[]` is the expected answer.
 - CI that fails for a reason of its infrastructure and not of your change (a runner outage, a network or registry error, a cache, a flaky third-party service): never edit code, tests or the CI configuration to get around it. Answer `blocked` with the failing job and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
 - Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
+
+$shared_testing
 
 ## Final answer
 

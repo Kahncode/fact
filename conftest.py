@@ -36,7 +36,7 @@ from sqlalchemy import URL, make_url
 os.environ.pop("FACT_CONFIG", None)
 
 # Every test's temporary folder (`tmp_path`) lives under a folder whose name has a space and a non-ASCII character, so a
-# path written into text by hand (quoted, escaped, joined) fails on Linux as it would on Windows (the testing skill, Paths).
+# path written into text by hand (quoted, escaped, joined) fails on Linux as it would on Windows (the testing guide, Paths).
 # pytest's own temp root keeps its numbered, per-user folders and its cleanup; xdist's workers inherit it.
 TEMP_ROOT_NAME = "fact tmp é"
 _temp_root = Path(os.environ.get("PYTEST_DEBUG_TEMPROOT") or tempfile.gettempdir())
@@ -256,7 +256,7 @@ def _preinstalled_betterleaks_only() -> Iterator[None]:
     """
     Scan with the betterleaks an image installed (`/opt/fact/tools`, fact's sandbox) or CI did (`.tools`), never a download.
 
-    Network is localhost fakes only (the testing skill): a scan without either fails, saying how to install it.
+    Network is localhost fakes only (the testing guide): a scan without either fails, saying how to install it.
     """
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(secrets, "_binary", _preinstalled_betterleaks)

@@ -5,6 +5,7 @@ from pathlib import Path, PurePosixPath
 from string import Template
 from typing import Any
 
+from fact.core.shared_prompts import shared_placeholders
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import WorkspaceHandle
 from fact.worker.prompts import (
@@ -13,10 +14,12 @@ from fact.worker.prompts import (
     extend_schema,
     first_prompt,
     merge_schema,
+    missing_shared,
     prompt_file,
     render_resume,
     schema_file,
     sdk_api_text,
+    shared_path,
     variables,
 )
 from fact.worker.reporting import StepContext, StepReporter
@@ -57,8 +60,9 @@ class Prompts:
         Return the rendered prompt, the output schema and the values it was made from.
 
         Both files come from the home's `.fact/prompts/`, or, for a factory run, the factory's own (`_read_prompt`).
-        A new session's prompt starts with the task block (`first_prompt`); a resumed one already has it. `$sdk_api` is
-        filled only in a prompt that names it, and recorded as a note: the snapshot is the SDK's.
+        A new session's prompt starts with the task block (`first_prompt`); a resumed one already has it. `$sdk_api`
+        and each `$shared_<name>` are filled only in a prompt that names them, and recorded as a note: the step's
+        `prompt.md` holds the text.
         """
         try:
             schema_path = schema_file(spec.prompt_name)  # a resumed session still owes the original answer
@@ -70,12 +74,15 @@ class Prompts:
                 return prompt, schema, {"context": spec.context}
             template = await self._template(spec)
             values = variables(spec.context, spec.handle.root, spec.stage_id)
+            texts = await self._shared(spec, template)
+            notes = {
+                name: f"({shared_path(name)}, {len(text)} characters, in the prompt)" for name, text in texts.items()
+            }
             if SDK_API in Template(template).get_identifiers():
-                snapshot = sdk_api_text()
-                prompt = first_prompt(template, {**values, SDK_API: snapshot}, spec.task, handoff)
-                values[SDK_API] = f"(fact's SDK API snapshot, {len(snapshot)} characters, in the prompt)"
-            else:
-                prompt = first_prompt(template, values, spec.task, handoff)
+                texts[SDK_API] = sdk_api_text()
+                notes[SDK_API] = f"(fact's SDK API snapshot, {len(texts[SDK_API])} characters, in the prompt)"
+            prompt = first_prompt(template, {**values, **texts}, spec.task, handoff)
+            values |= notes
         except PromptError as exc:
             raise non_retryable(exc) from exc
         return prompt, schema, values
@@ -83,10 +90,22 @@ class Prompts:
     async def _template(self, spec: AgentStepInput) -> str:
         template = await self._read_prompt(spec, prompt_file(spec.prompt_name))
         if template is None:
-            where = self._base_root if spec.factory_prompts else spec.home_repo or next(iter(spec.handle.repos), None)
-            msg = f"prompt {spec.prompt_name!r} not found at {prompt_file(spec.prompt_name)} in {where}"
+            msg = f"prompt {spec.prompt_name!r} not found at {prompt_file(spec.prompt_name)} in {self._where(spec)}"
             raise PromptError(msg)
         return template
+
+    def _where(self, spec: AgentStepInput) -> object:
+        return self._base_root if spec.factory_prompts else spec.home_repo or next(iter(spec.handle.repos), None)
+
+    async def _shared(self, spec: AgentStepInput, template: str) -> dict[str, str]:
+        """Read the shared text of each `$shared_<name>` the prompt names, from where the prompt itself is read."""
+        texts: dict[str, str] = {}
+        for name in shared_placeholders(template):
+            text = await self._read_prompt(spec, shared_path(name))
+            if text is None:
+                raise missing_shared(name, self._where(spec))
+            texts[name] = text.strip()
+        return texts
 
     async def _read_prompt(self, spec: AgentStepInput, relative: str) -> str | None:
         """Read a prompt file: the factory's own for a factory run, else the home repository's in the workspace."""

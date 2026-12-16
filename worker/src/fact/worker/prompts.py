@@ -7,6 +7,7 @@ from string import Template
 from typing import Any
 
 from fact.core.enums import HumanNeed
+from fact.core.shared_prompts import shared_file, shared_placeholders
 from fact.core.types import Task
 from fact.sdk.api_snapshot import dump, live_snapshot
 
@@ -102,6 +103,15 @@ def schema_file(name: str) -> str:
     return prompt_file(name).removesuffix(".md") + ".schema.json"
 
 
+def shared_path(placeholder: str) -> str:
+    """Return the path of the shared text `$shared_<name>` names, `.fact/prompts/shared/<name>.md` (posix)."""
+    return f"{PROMPTS_DIR}/{shared_file(placeholder)}"
+
+
+def missing_shared(placeholder: str, where: object) -> PromptError:
+    return PromptError(f"${placeholder} names a shared text not found at {shared_path(placeholder)} in {where}")
+
+
 def prompt_path(repo_root: Path, name: str) -> Path:
     return repo_root / prompt_file(name)
 
@@ -178,7 +188,13 @@ def render_prompt(  # noqa: PLR0913, PLR0917
     except (OSError, UnicodeDecodeError) as exc:
         msg = f"cannot read prompt {name!r} at {path}: {exc}"
         raise PromptError(msg) from exc
-    return render_template(template, task, context, workspace, stage_id, handoff)
+    texts: dict[str, str] = {}
+    for placeholder in shared_placeholders(template):
+        shared = repo_root / shared_path(placeholder)
+        if not shared.is_file():
+            raise missing_shared(placeholder, repo_root)
+        texts[placeholder] = shared.read_text(encoding="utf-8").strip()
+    return first_prompt(template, {**variables(context, workspace, stage_id), **texts}, task, handoff)
 
 
 def render_template(  # noqa: PLR0913, PLR0917

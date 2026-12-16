@@ -19,6 +19,7 @@ from fact.core.enums import StepExecutor
 from fact.core.fact_check import FACT_CHECK
 from fact.core.harness_spec import RESUME, Harness
 from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig
+from fact.core.shared_prompts import shared_file, shared_placeholders
 from fact.core.step_inputs import Check
 from fact.sdk.base import FactWorkflow
 from fact.sdk.change_set_step import ChangeSet
@@ -220,6 +221,18 @@ def script_dry_problems(script: Script[Any, Any]) -> list[str]:
     return []
 
 
+def _missing_shared(cls: type[FactWorkflow], prompts: Path) -> list[str]:
+    """Name each shared text (`$shared_<name>`) a prompt of the workflow uses that is not there."""
+    paths = [prompts / f"{name}.md" for name in sorted(prompts_named(cls)) if _PROMPT_NAME.fullmatch(name)]
+    return [
+        f"prompt {path.stem!r} uses ${placeholder}, but {FACT_DIR}/{PROMPTS}/{shared_file(placeholder)} is missing"
+        for path in paths
+        if path.is_file()
+        for placeholder in shared_placeholders(path.read_text(encoding="utf-8"))
+        if not (prompts / shared_file(placeholder)).is_file()
+    ]
+
+
 def workflow_problems(workflows: Sequence[type[FactWorkflow]], fact_dir: Path) -> list[Problem]:
     """Check the imported workflows: their manifests, the files they name, their declarations."""
     problems: list[Problem] = []
@@ -235,6 +248,7 @@ def workflow_problems(workflows: Sequence[type[FactWorkflow]], fact_dir: Path) -
             for name in sorted(prompts_named(cls))
             if _PROMPT_NAME.fullmatch(name) and not (fact_dir / PROMPTS / f"{name}.md").is_file()
         ]
+        problems += [Problem(where, message) for message in _missing_shared(cls, fact_dir / PROMPTS)]
         for script in _scripts(cls):
             problems += [
                 Problem(where, f"{script.id}: runs {arg}, which is not in the repository")
