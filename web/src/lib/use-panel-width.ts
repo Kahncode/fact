@@ -2,8 +2,8 @@ import { useState } from "react";
 
 import { useWindowWidth } from "@/lib/use-window-width";
 
-// The width of a side panel at the window's right edge (the run page's step panel, Insights' stage panel, a chat's
-// plan): dragged with its `PanelHandle`, kept within its bounds as the window resizes and remembered in this browser
+// The width of a side panel at the window's edge (at its right the run page's step panel, Insights' stage panel and a
+// chat's plan, at its left the Chats list): dragged with its `PanelHandle`, kept within its bounds as the window resizes and remembered in this browser
 // per sort of panel.
 
 /** The window's width from which a panel sits beside the page. */
@@ -13,6 +13,8 @@ export const SPLIT_PX = 1280;
 export interface PanelType {
   name: string; // "step panel"
   storageKey: string;
+  /** The window's edge it sits at, the right by default. */
+  side?: "left" | "right";
   /** The narrowest it goes, 480 px by default. */
   minPx?: number;
   /** The widest, as a share of the window, 0.75 by default. */
@@ -22,6 +24,7 @@ export interface PanelType {
 }
 
 export interface PanelWidth {
+  side: "left" | "right";
   width: number;
   min: number;
   max: number;
@@ -49,6 +52,7 @@ function store(key: string, width: number) {
 
 export function usePanelWidth({
   storageKey,
+  side = "right",
   minPx = 480,
   maxShare = 0.75,
   defaultShare = 0.5,
@@ -58,6 +62,7 @@ export function usePanelWidth({
   const max = Math.round(windowWidth * maxShare);
   const clamp = (width: number) => Math.round(Math.min(Math.max(width, minPx), max));
   return {
+    side,
     width: clamp(wanted),
     min: minPx,
     max,

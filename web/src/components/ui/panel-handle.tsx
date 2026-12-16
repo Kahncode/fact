@@ -4,14 +4,16 @@ import type { PanelWidth } from "@/lib/use-panel-width";
 
 const STEP_PX = 32; // an arrow key on the handle
 
-/** The drag handle on a right side panel's left edge (`usePanelWidth`): dragged, or moved with the arrow keys. */
+/** The drag handle on a side panel's inner edge (`usePanelWidth`): dragged, or moved with the arrow keys. */
 export function PanelHandle({ name, sized }: { name: string; sized: PanelWidth }) {
-  const { width, min, max, windowWidth, resize } = sized;
+  const { side, width, min, max, windowWidth, resize } = sized;
+  const left = side === "left";
+  const widthAt = (clientX: number) => (left ? clientX : windowWidth - clientX);
   const onKeyDown = (event: KeyboardEvent) => {
     const by = { ArrowLeft: STEP_PX, ArrowRight: -STEP_PX }[event.key];
     if (by === undefined) return;
     event.preventDefault();
-    resize(width + by, true);
+    resize(left ? width - by : width + by, true);
   };
   return (
     <div
@@ -28,12 +30,12 @@ export function PanelHandle({ name, sized }: { name: string; sized: PanelWidth }
       }}
       onPointerMove={(event) => {
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-          resize(windowWidth - event.clientX, false);
+          resize(widthAt(event.clientX), false);
         }
       }}
       onPointerUp={(event) => {
         event.currentTarget.releasePointerCapture(event.pointerId);
-        resize(windowWidth - event.clientX, true);
+        resize(widthAt(event.clientX), true);
       }}
       className="group relative w-1.5 shrink-0 cursor-col-resize touch-none focus-visible:outline-none"
     >
