@@ -1,7 +1,7 @@
 """
 The `project_access` rows: which count now (`effective_role`), and writing what GitHub answered (`record`).
 
-Fail closed (`16-decisions.md`, Access comes from GitHub, one way): a `member` or `admin` row not refreshed within
+Fail closed (`docs/spec/access.md`, Access comes from GitHub, one way): a `member` or `admin` row not refreshed within
 `access.max_age` stops counting, so a GitHub outage locks people out of acting and never lets a revoked person in; a
 `viewer` row keeps its last known role. No role deletes the row.
 """

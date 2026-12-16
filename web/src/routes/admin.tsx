@@ -11,7 +11,7 @@ import { Loading } from "@/components/states";
 import { SideNav } from "@/components/ui/side-nav";
 import type { IconName } from "@/lib/icons";
 
-// Admin at `/admin` (docs/spec/11-ui-and-notifications.md, Admin): the pages for operating the factory, picked in a
+// Admin at `/admin` (docs/spec/ui-settings.md, Admin): the pages for operating the factory, picked in a
 // left sidebar as Insights' dashboards, each a fixed word under `/admin`. Pools (`/admin/pools`) is the first, then the
 // Kill switch (`/admin/kill-switch`); versions and the scheduler join them later. Only a factory admin (and the local `fact dev` session) opens it:
 // anyone else gets the page that is not there, and the API refuses them its reads anyway.

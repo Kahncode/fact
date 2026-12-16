@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 
 import { useShortcuts } from "@/lib/shortcuts";
 
-// `j`/`k` and Enter in a list whose rows lead somewhere (docs/spec/11-ui-and-notifications.md, Keyboard and search).
+// `j`/`k` and Enter in a list whose rows lead somewhere (docs/spec/ui.md, Keyboard and search).
 // A row leads where its link marked `data-row-link` leads (`DataTable`'s `linked`): the keys move the focus between
 // those links, which shows the row as focused, and Enter follows the focused one.
 

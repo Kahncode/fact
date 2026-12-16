@@ -1,4 +1,4 @@
-# Check a project's `.fact/` against fact: `fact.sdk.check` (docs/spec/06-workflow-authoring.md, Checking a project's
+# Check a project's `.fact/` against fact: `fact.sdk.check` (docs/spec/workflow-versions.md, Checking a project's
 # workflows). In a project's workflow, after `actions/checkout`:
 #
 #   - uses: Kahncode/fact/.github/actions/check@main

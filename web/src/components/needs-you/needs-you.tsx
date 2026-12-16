@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
 import { heldReason } from "@/lib/holds";
 
-// The Needs you card (docs/spec/11-ui-and-notifications.md, Needs you card): what a task or run needs from a person and
+// The Needs you card (docs/spec/ui-inbox.md, Needs you card): what a task or run needs from a person and
 // the actions that do it, one per notification type, the same in the inbox, on the task's page, on the run's page and
 // in the step's panel. Nothing here dismisses anything: the need ends by itself once its action is done.
 

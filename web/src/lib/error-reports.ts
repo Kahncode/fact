@@ -4,7 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { api, type Schemas } from "@/api/client";
 import { versionQuery } from "@/api/queries";
 
-// The UI's bugs go to Sentry (`docs/spec/10-observability.md`, Errors, monitors and alerts): uncaught errors and
+// The UI's bugs go to Sentry (`docs/spec/telemetry.md`, Errors, monitors and alerts): uncaught errors and
 // unhandled rejections (the SDK's defaults), and API calls that failed with a 5xx or a network error. A 4xx is a refusal
 // the page shows, never a bug. Nothing is sent until `GET /api/v1/version` names a DSN: none in dev and tests.
 

@@ -164,7 +164,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 class NoStoreMiddleware:
     """
-    Pure ASGI middleware: `Cache-Control: no-store` on every response about a public project (`19-cloud.md`, Auth).
+    Pure ASGI middleware: `Cache-Control: no-store` on every response about a public project (`access.md`, Auth).
 
     A project policy marks the request (`fact.api.auth.policy.NO_STORE` on its state) once it resolved a public
     project, so no browser or proxy keeps a copy that would outlive the project being made private again.

@@ -9,7 +9,7 @@ import {
   type RepositorySetup,
 } from "@/lib/repository-setup";
 
-// One repository's setup checklist (docs/web/design/DESIGN.md, Components: SetupChecklist): a row per check with its
+// One repository's setup checklist (docs/design/components.md, Components: SetupChecklist): a row per check with its
 // status chip, title, message and the GitHub page to change it on. Advice only: fact changes no setting, so the one
 // action a row may carry is fact's own label sync (`labelsAction`, on the labels row).
 

@@ -1,7 +1,7 @@
 """
 The project registry: the `projects` table, with each project's repositories from its `.fact/project.yaml`.
 
-Which projects exist is data (`docs/spec/16-decisions.md`, Configuration as code): a project is created through
+Which projects exist is data (`docs/spec/project-config.md`, Configuration as code): a project is created through
 `POST /api/v1/projects` (`fact.api.project_home` checks its home first) and read from here by every reader, never
 from `fact.yaml`. At start, in a dev environment only, the API imports the projects `fact.yaml` still lists, once each
 (a project already registered under that name is left as it is), with a deprecation warning: a deleted project it

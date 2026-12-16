@@ -1,5 +1,5 @@
 """
-A `github` pool's job, from the control zone (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: Dispatch).
+A `github` pool's job, from the control zone (`docs/spec/github-runners.md`, GitHub runners: Dispatch).
 
 - `dispatch_github_runner`: dispatch the project's runner workflow in the run's home, on its default branch, with the
   run id, the factory SHA and the home SHA as its only inputs (`fact.core.github.actions.dispatch_inputs`), find the

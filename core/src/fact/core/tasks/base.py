@@ -40,7 +40,7 @@ TaskKeyPrefix = Literal["gh", "fact"]
 
 class TaskStatus(StrEnum):
     """
-    Where a task stands in its tracker's workflow, in order (`05-domain-model.md`); only shown to people.
+    Where a task stands in its tracker's workflow, in order (`docs/spec/glossary.md`); only shown to people.
 
     fact moves a task forward to `in_progress` and `in_review` and never reads the status to decide anything. The
     last three are where closing the task leaves it, all equally far on.
@@ -94,8 +94,9 @@ def session_task_number(key: str) -> int | None:
     Return the `n` of session task `fact:<project>/plan-<n>` (or `edit-<n>`), or None when `key` names no session task.
 
     A session task is the internal task of a planning session started from scratch (New task), created with the
-    person's first message and kept, closed, as the record of what it created (`08-planning.md`, The planner). An AI
-    edit's is one too, `fact:_factory/edit-<n>`, its subject the project it edits (`16-decisions.md`, AI edit).
+    person's first message and kept, closed, as the record of what it created (`docs/spec/planning-sessions.md`, The
+    planner). An AI edit's is one too, `fact:_factory/edit-<n>`, its subject the project it edits
+    (`docs/spec/ui-chats.md`, AI edit).
     """
     m = _SESSION_TASK_RE.fullmatch(key)
     return int(m.group(1)) if m else None

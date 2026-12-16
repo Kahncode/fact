@@ -13,7 +13,7 @@ import { useNow } from "@/lib/use-now";
 import { callLabel, workSummary } from "@/lib/work-summary";
 import { cn } from "@/lib/utils";
 
-// The work a chat's turn started in the background (docs/spec/11-ui-and-notifications.md, Planning view): one row per
+// The work a chat's turn started in the background (docs/spec/ui-chats.md, Planning view): one row per
 // agent, command or monitor with its own status and time, as its tool call returned at once and says neither. A row
 // opens in place: an agent's work so far and its last words, a command as it was run.
 

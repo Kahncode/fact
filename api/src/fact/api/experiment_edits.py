@@ -1,5 +1,5 @@
 """
-Ship and Stop an experiment (`docs/spec/21-experiments-and-benchmarks.md`, Experiments: Decided by a person).
+Ship and Stop an experiment (`docs/spec/experiments.md`, Experiments: Decided by a person).
 
 Both start the project's AI edit (`fact.api.ai_edit`) on a new edit task whose first message (its body) is the
 instruction and the experiment's latest report, so the agent works from what the analysis found and the change ends

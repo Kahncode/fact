@@ -3,7 +3,7 @@ import { Heading } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 import type { RepositorySetup } from "@/lib/repository-setup";
 
-// The onboarding run's `setup` stage as advice (docs/spec/12-integrations.md, Onboarding a project): each repository's
+// The onboarding run's `setup` stage as advice (docs/spec/onboarding.md, Onboarding a project): each repository's
 // setup checklist, which never stopped the run; the person changes what they want on GitHub, now or later in Settings.
 
 export function SetupAdvice({ repositories }: { repositories: RepositorySetup[] }) {

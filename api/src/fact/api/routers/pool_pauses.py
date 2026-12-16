@@ -1,5 +1,5 @@
 """
-A runner pool's pause (`docs/spec/19-cloud.md`, A runner pool can be paused; `fact.api.pool_pauses`).
+A runner pool's pause (`docs/spec/runner-pools.md`, A runner pool can be paused; `fact.api.pool_pauses`).
 
 - `PUT /api/v1/pools/{project}/{pool}/pause` (`until`, `reason`; class `pool`, policy `pool_writer()`): a runner of
   the pool (keyed `<project>/<pool>`), with its pool token (the factory's own credential locally), until `until`; or a

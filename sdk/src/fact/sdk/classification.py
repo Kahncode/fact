@@ -1,7 +1,7 @@
 """
 Classify's pure half: brief the read-only classify session, parse its answer and decide the change set's route.
 
-Safe in workflow code. A change set goes to `human_review` when any signal holds (`06-workflow-authoring.md`,
+Safe in workflow code. A change set goes to `human_review` when any signal holds (`docs/spec/change-sets.md`,
 Classify): the spec was ambiguous, a security finding, a schema change, an API change or break, an always-review or
 review-before-merge path, the task closed during the run, high risk, a one-way door; and when the classify session gave
 no valid answer, so nothing unjudged is merged. Otherwise `auto_merge`. Assumptions alone never force a review.

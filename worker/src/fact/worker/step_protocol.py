@@ -1,5 +1,5 @@
 """
-The step protocol's files, wherever the runner keeps them (`worker/README.md`, Step protocol).
+The step protocol's files, wherever the runner keeps them (`docs/guides/script-steps.md`, Step protocol).
 
 Each `Script` step attempt gets its own folder of the workspace, `<root>/.fact-steps/<stage>-<attempt>/`, outside every
 clone so nothing of it is committed: `input.json` (`FACT_INPUT`), `context.json` (`FACT_CONTEXT`), `result.json`

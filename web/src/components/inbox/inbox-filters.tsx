@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import { SideNav } from "@/components/ui/side-nav";
 import { Switch } from "@/components/ui/switch";
 
-// The inbox's controls (docs/spec/11-ui-and-notifications.md, Inbox): its notification type chips (All, then one per
+// The inbox's controls (docs/spec/ui-inbox.md, Inbox): its notification type chips (All, then one per
 // notification type of what asks you something, each with how many rows it holds), the Resolved switch that adds the
 // resolved items below the open ones, and the sort: above the list on Home, in the left sidebar in a project's Inbox tab.
 
@@ -99,9 +99,9 @@ export function SortControl({
 }
 
 /**
- * The same controls in a project's Inbox tab, in its left sidebar (docs/spec/11-ui-and-notifications.md, Insights
- * navigation: Left sidebar): Show (All, then each notification type filter, its icon and count), Sort by and Include
- * (the Resolved switch).
+ * The same controls in a project's Inbox tab, in its left sidebar (docs/spec/ui-insights.md, Insights navigation,
+ * drill-down and numbers: Left sidebar): Show (All, then each notification type filter, its icon and count), Sort by
+ * and Include (the Resolved switch).
  */
 export function InboxSideNav({
   value,

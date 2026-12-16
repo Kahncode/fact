@@ -2,7 +2,7 @@ import posthog, { type CaptureResult, type Properties } from "posthog-js";
 
 import type { components } from "@/api/schema";
 
-// Product analytics in the UI (docs/spec/10-observability.md, Product analytics): pageviews alone, to PostHog, by route
+// Product analytics in the UI (docs/spec/telemetry.md, Product analytics): pageviews alone, to PostHog, by route
 // template (`/projects/:project/runs/:run`), so no project, task or run name leaves the browser. Nothing is sent and
 // PostHog is never started without the factory's key (`GET /api/v1/version`'s `telemetry`). No autocapture, no session
 // replay, no surveys, flags or other extension; the person is fact's user id, and a signed-out viewer (a public

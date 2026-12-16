@@ -1,5 +1,5 @@
 """
-A runner's slots: how many workspaces of one runner pool it holds at once (`docs/spec/19-cloud.md`, Control and runners).
+A runner's slots: how many workspaces of one runner pool it holds at once (`project-isolation.md`, Control and runners).
 
 A runner holds at most `size` workspaces of a pool. Its `prepare_workspace` workers on the pool's queue
 (`runner-<pool>`, one per project version it serves) poll only with a slot reserved (`SlotGate`, their Temporal slot

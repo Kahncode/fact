@@ -1335,7 +1335,7 @@ export interface paths {
          *     source, an issue hydrated before the answer. Only one who may write the project (a member, an admin, a factory
          *     admin) makes fact read the tracker: anyone else (an anonymous visitor, a viewer, a person with no role on a public
          *     project) reads an issue from the mirror only, never hydrates one, and gets 404 for one the mirror does not hold
-         *     (`19-cloud.md`, Public projects).
+         *     (`access.md`, Public projects).
          */
         get: operations["get_task_api_v1_projects__project__tasks__key__get"];
         put?: never;
@@ -2410,7 +2410,7 @@ export interface paths {
         put?: never;
         /**
          * Commit
-         * @description Commit a planning session's plan: land its spec, write its tasks, end the run (`08-planning.md`, Proposal and commit).
+         * @description Commit a planning session's plan: land its spec, write its tasks, end the run (`planning-sessions.md`, Proposal and commit).
          *
          *     Accepted at once: the commit runs after the response, and its failure shows in the session's `commit_error`. 409
          *     with the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.
@@ -5159,7 +5159,7 @@ export interface components {
         };
         /**
          * ProjectVisibility
-         * @description Who reads a project (`16-decisions.md`, Public projects): set by an admin, never in `.fact/project.yaml`.
+         * @description Who reads a project (the spec's `access.md`, Public projects): set by an admin, never in `.fact/project.yaml`.
          * @enum {string}
          */
         ProjectVisibility: "private" | "public";
@@ -6067,7 +6067,7 @@ export interface components {
         };
         /**
          * ScoreIn
-         * @description A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number.
+         * @description A score about the run in the path (the spec's `experiments.md`, Measures): a named number.
          */
         ScoreIn: {
             /** Name */

@@ -8,7 +8,7 @@ import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 import { NO_TELEMETRY } from "@/test/fixtures";
 
-// The project's one banner (docs/spec/11-ui-and-notifications.md, Project problems): its most severe problem, styled by
+// The project's one banner (docs/spec/project-problems.md, Project problems): its most severe problem, styled by
 // its severity, its action for an admin alone.
 
 const SHA = "a".repeat(40);

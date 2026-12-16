@@ -11,7 +11,7 @@ import { useAllowed } from "@/lib/access";
 import type { WizardStage } from "@/lib/onboarding";
 import { STOCK_SECRETS } from "@/lib/runners";
 
-// The onboarding view's Connect a runner step (docs/spec/12-integrations.md, A runner is connected during
+// The onboarding view's Connect a runner step (docs/spec/onboarding.md, A runner is connected during
 // onboarding): while the `connect` gate is open, beside the stage the agents are at, the Connect a runner panel with
 // its token made for the pool onboarding connects, and Connect later, which answers the gate so activation never waits
 // on a machine. How the machine runs the pool is New project's Where its tasks run: `--type local` without a sandbox.

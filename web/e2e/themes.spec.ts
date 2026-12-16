@@ -12,7 +12,7 @@ import {
   withSystemTheme,
 } from "./theme-helpers";
 
-// The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the key pages render
+// The light and dark themes (docs/design/foundations.md, Dark theme) against the seeded API: the key pages render
 // in both themes (choosing one is `themes-choice.spec.ts`'s): every page the scenarios visit, the login page, AI edit's page, Admin's Kill switch halted and not
 // (with the halted banner), an inbox item, the run graph, a step's log, a step's
 // filed tasks and the Insights charts included. With FACT_SCREENS set (`pnpm e2e:screens`), each screenshot is also
@@ -115,7 +115,7 @@ for (const theme of THEMES) {
     await page.goto("/admin/kill-switch");
     await expect(page.getByText(/starts work as usual/)).toBeVisible();
     await screenshot("admin-kill-switch", theme, await page.screenshot({ fullPage: true }));
-    // halted with the service token, as `docs/deploy.md`'s curl does: the page and every page's banner say so
+    // halted with the service token, as `docs/guides/deploy.md`'s curl does: the page and every page's banner say so
     const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
     const halted = await request.put("/api/v1/admin/halt", { data: { reason: "a bad release" } });
     expect(halted.ok()).toBe(true);

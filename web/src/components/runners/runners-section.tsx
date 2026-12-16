@@ -11,7 +11,7 @@ import { Section } from "@/components/ui/heading";
 import { useAllowed } from "@/lib/access";
 import { spanOf } from "@/lib/github";
 
-// Settings' Runners section (docs/spec/11-ui-and-notifications.md, Runners): one card per pool the project declares,
+// Settings' Runners section (docs/spec/ui-settings.md, Runners): one card per pool the project declares,
 // for its admins only (members, viewers and the public view never see it; `@/lib/access`). The pools are declared in
 // `.fact/project.yaml`, whose lines its pencil opens; the machines are connected from here.
 

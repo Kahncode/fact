@@ -1,5 +1,5 @@
 """
-The step protocol: how a project `Script` step talks to fact (`worker/README.md`, Step protocol).
+The step protocol: how a project `Script` step talks to fact (`docs/guides/script-steps.md`, Step protocol).
 
 Part of fact's version: `fact.sdk.api_snapshot` holds `contract()`, so changing it moves the version like the SDK.
 The worker runs scripts by it (`fact.worker.step_protocol`, `fact.worker.activities.script`).

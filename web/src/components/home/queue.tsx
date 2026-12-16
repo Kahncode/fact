@@ -19,7 +19,7 @@ import { StatusDot } from "@/components/ui/status-dot";
 import { Heading } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 
-// A project Home's Queue (docs/spec/11-ui-and-notifications.md, Home), one card: what runs (one row per task, with
+// A project Home's Queue (docs/spec/ui-home.md, Home), one card: what runs (one row per task, with
 // what its run does), what is up next in the scheduler's order (a task waiting only on tasks running or up next is
 // there too, "after" them), and how many tasks are held, by why. Its heading opens the Tasks page's Queue. No pool, cap
 // or slot detail: a run asking for its slot back is running, and a task waiting for a slot is simply next.

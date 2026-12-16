@@ -1,5 +1,5 @@
 """
-GitHub Actions OIDC tokens (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: Credentials).
+GitHub Actions OIDC tokens (`docs/spec/github-runners.md`, GitHub runners: Credentials).
 
 A GitHub runners job asks GitHub for an OIDC token with fact's audience and exchanges it at the API for its run's
 credentials. `GitHubOidcVerifier.verify` checks what GitHub vouches for: the signature against GitHub's JWKS

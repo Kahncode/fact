@@ -32,7 +32,7 @@ PROJECT = "widgets"
 HOME = f"example/{PROJECT}"
 GATE_ID = "review-1"
 RUN = {"workflow_id": f"seed-onboard-{PROJECT}", "workflow_type": "onboard"}
-# the `onboard` workflow's stages (`factory/.fact/workflows/onboard.py`; docs/spec/12-integrations.md, Onboarding a
+# the `onboard` workflow's stages (`factory/.fact/workflows/onboard.py`; docs/spec/onboarding.md, Onboarding a
 # project): no `configure` gate, as New project asks the choices
 MANIFEST = [
     {"id": "detect", "label": "Detect the repository", "executor": "github"},

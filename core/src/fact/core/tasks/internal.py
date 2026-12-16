@@ -1,5 +1,5 @@
 """
-The internal task source: tasks whose source is the factory itself, keyed `fact:<project>/<name>` (`12-integrations.md`).
+The internal task source: tasks whose source is the factory itself, keyed `fact:<project>/<name>` (`task-tracker.md`).
 
 A scheduled task (`.fact/schedules/<name>.yaml`) is one, and so is a task fact creates itself (`fact.api.internal_tasks`,
 such as a project's onboarding), which has a body and may have a subject. Its row in the task mirror is its truth, not

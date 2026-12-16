@@ -1,5 +1,5 @@
 """
-The demo snapshot's moment (`docs/spec/20-site.md`, The demo: one moment): the project as it was at `--at`.
+The demo snapshot's moment (`docs/spec/demo.md`, The demo: one moment): the project as it was at `--at`.
 
 Whatever was created after it is cut: runs and their steps, outputs, notifications, messages and instructions, tasks
 no run kept names, and what the Improve tab reads (benchmark tasks and points, exposures, scores and scorers); a

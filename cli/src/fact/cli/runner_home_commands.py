@@ -11,7 +11,7 @@ installs the runner's user service when missing and starts it (`fact.cli.runner_
 in the foreground, `start_runner`). `status` shows the service and reads the last heartbeat each runner process wrote
 (`<data_dir>/run/heartbeats/`, `fact.worker.capacity`). `start`, `stop` and `service install|uninstall` work the
 service; `uninstall` removes it, revokes every pool token of the home and deletes the home after asking. Each command
-operates this machine alone (`docs/spec/16-decisions.md`, The UI is the product). Never prints a token.
+operates this machine alone (`docs/spec/ui.md`, The UI is the product). Never prints a token.
 """
 
 import shutil

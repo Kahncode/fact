@@ -4,7 +4,7 @@ The demo snapshot's database: copied read only, then cut down to the listed tabl
 A table is kept because it is listed here (`KEPT`), with the columns listed for it: every other table is emptied and
 named in the report, so a table added later is left out until someone lists it; a column not listed is blanked (NULL),
 and one that cannot be is an error naming it. Users, sessions, tokens, the audit log, webhook deliveries, runner and
-pool rows and the factory project are never listed (`docs/spec/20-site.md`, The demo).
+pool rows and the factory project are never listed (`docs/spec/demo.md`, The demo).
 """
 
 import sqlite3
@@ -48,7 +48,7 @@ KEPT: dict[str, frozenset[str]] = {
         "id", "project_id", "task_key", "run_id", "key", "stage_id", "author_type", "author", "source", "body", "at",
     }),
     "pending_instructions": frozenset({"id", "project_id", "task_key", "author", "body", "at", "run_id"}),
-    # what the Improve tab reads (`docs/spec/21-experiments-and-benchmarks.md`, The Improve tab)
+    # what the Improve tab reads (`docs/spec/experiments.md`, The Improve tab)
     "benchmark_tasks": frozenset({"id", "project_id", "task_key", "base_sha", "copied_from", "created_at", "deleted_at"}),
     "benchmark_points": frozenset({
         "id", "project_id", "task_key", "config_version", "fact_version", "experiment", "variant", "repetitions",

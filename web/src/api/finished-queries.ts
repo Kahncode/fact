@@ -2,7 +2,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 
-// The finished tasks' reads (docs/spec/11-ui-and-notifications.md, Home; Tasks, Finished): the tasks their tracker
+// The finished tasks' reads (docs/spec/ui-home.md, Home; Tasks, Finished): the tasks their tracker
 // closed, newest closed first, as the API pages them (`limit`, `offset`). The keys start with `tasks`, so a run hint
 // on the stream refetches them (a run ending closes its task).
 

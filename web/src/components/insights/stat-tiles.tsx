@@ -5,7 +5,7 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { DrillTarget } from "@/lib/drill";
 
-// A row of headline numbers (docs/spec/11-ui-and-notifications.md, Insights), the one way a page shows stat tiles:
+// A row of headline numbers (docs/spec/ui-insights.md, Insights), the one way a page shows stat tiles:
 // each tile its label, its value in the Stat style and a note under it (`StatTile`). `page`: six tiles fill one row
 // on a wide window, three or two narrower; `panel` (a narrow side panel): four or two, with the smaller value. A tile
 // with runs behind it (`drill`) is a link to them, its value stretched over the whole tile; one with a `hint` has its

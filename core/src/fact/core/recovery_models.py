@@ -1,7 +1,7 @@
 """
 ORM model of the runs the task sync found lost: open in the database, their workflow gone from Temporal.
 
-`fact.api.sync.lost_runs` writes it (`docs/spec/19-cloud.md`, Backup and recovery). A lost run is restarted once: the
+`fact.api.sync.lost_runs` writes it (`docs/spec/operations.md`, Backup and recovery). A lost run is restarted once: the
 row names the run started in its place, so a restart that is lost in turn is not restarted again.
 """
 

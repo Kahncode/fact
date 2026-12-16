@@ -53,8 +53,8 @@ class WorkflowsConfig(_Model):
     The project's named workflows: its planning workflow.
 
     Which workflow a task's run takes is the project's `route` hook (`.fact/hooks/route.py`, `fact.core.hooks`).
-    `plan` is the workflow Plan and New task start (`docs/spec/08-planning.md`, The planner), named explicitly as a
-    scheduled task names its own; None: the project has no planner.
+    `plan` is the workflow Plan and New task start (`docs/spec/planning-sessions.md`, The planner), named explicitly as
+    a scheduled task names its own; None: the project has no planner.
     """
 
     plan: str | None = None
@@ -62,7 +62,7 @@ class WorkflowsConfig(_Model):
 
 class PlanningConfig(_Model):
     """
-    What a planning run may push straight to the default branch (`docs/spec/08-planning.md`, The planner).
+    What a planning run may push straight to the default branch (`docs/spec/planning-sessions.md`, The planner).
 
     `direct_paths` are globs over repository paths, matched whole (`PurePosixPath.full_match`): `*` stays within one
     folder, `**` spans any number, so `*.md` is a top-level file and `docs/**` everything under `docs/`.
@@ -101,7 +101,7 @@ class ProjectConfig(_Model):
     # the project's classify paths, added to every `ChangeSet`'s own `ClassifyRules` paths (`RunInput.classify`)
     classify: ClassifyPaths = ClassifyPaths()
     # the base its `.fact/` is laid over: `stock` (fact's own `.fact/` at the factory SHA) or a repository at a ref;
-    # None: its `.fact/` is the whole of it (`docs/spec/06-workflow-authoring.md`, Shared workflows: `extends`)
+    # None: its `.fact/` is the whole of it (`docs/spec/project-config.md`, Shared workflows)
     extends: Extends | None = None
     # how its benchmark tasks are replayed (`fact.core.benchmarks`): repetitions per point, scorers, the fill triggers
     benchmarks: BenchmarksConfig = BenchmarksConfig()

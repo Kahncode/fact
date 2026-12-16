@@ -8,7 +8,7 @@ import { CARD } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
 
 // A project's summary, one component for the user home's cards and the project switcher's rows
-// (docs/spec/11-ui-and-notifications.md, Home and Pages and URLs): its name, what needs you, its runs going and next
+// (docs/spec/ui-home.md, Home): its name, what needs you, its runs going and next
 // up, and its PRs merged in the last 7 days. The card is a link to the project and looks like one.
 
 export function PausedChip() {

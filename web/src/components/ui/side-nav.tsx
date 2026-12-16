@@ -8,12 +8,12 @@ import { Switch } from "@/components/ui/switch";
 import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
-// The left sidebar a tab picks its view in (docs/spec/11-ui-and-notifications.md, Insights navigation: Left sidebar;
-// docs/web/design/DESIGN.md, Components): about 13rem, not collapsible, navigation only. Items are links, so a pick is
-// a URL (a search parameter, usually); the current one is `sage-soft` and `aria-current="page"`. A group's title is
-// in the Label style and its items sit below it, indented on a left rule, as do an item's sub-items. Insights is the
-// first tab to use it. A project's Inbox tab puts its controls there (Show, Sort by, Include), which live in the page's
-// state rather than its URL: an item can be a button instead, `aria-pressed` when current, or a switch row.
+// The left sidebar a tab picks its view in (docs/spec/ui-insights.md, Insights navigation, drill-down and numbers: Left
+// sidebar; docs/design/components.md, Components): about 13rem, not collapsible, navigation only. Items are links, so a
+// pick is a URL (a search parameter, usually); the current one is `sage-soft` and `aria-current="page"`. A group's
+// title is in the Label style and its items sit below it, indented on a left rule, as do an item's sub-items. Insights
+// is the first tab to use it. A project's Inbox tab puts its controls there (Show, Sort by, Include), which live in the
+// page's state rather than its URL: an item can be a button instead, `aria-pressed` when current, or a switch row.
 
 interface SideNavItemBase {
   label: string;

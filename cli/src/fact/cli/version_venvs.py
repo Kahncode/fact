@@ -1,14 +1,15 @@
 """
 The fact versions an installed `fact runner` runs: a venv each, holding only fact-cli, -worker, -sdk and -core.
 
-A runner installed with uv (`fact-cli` alone, no checkout of fact) needs no checkout (`docs/spec/19-cloud.md`, Connecting a runner): each version it follows is
-installed with uv from fact's repository (`upgrade.repository`) at that version's SHA, as
-`<pkg> @ git+<repository>@<sha>#subdirectory=<dir>`, into `<data_dir>/versions/<sha>/.venv`; no clone, no `uv sync`
-of the workspace, no `fact-api`, UI or LFS files. The folder is named by the whole SHA uv installed (read from the
-packages' `direct_url.json`), so a version the API knows by its build id's 12 characters is found again under it.
-It is installed into a `.installing-<sha>` folder first and renamed once complete, so a half-installed venv is never
-taken for a version. `<data_dir>/versions/current` names the version the runner follows now: the installed `fact`
-is a thin launcher that runs `fact runner` from that venv (`fact.cli.relaunch`), so it never needs upgrading.
+A runner installed with uv (`fact-cli` alone, no checkout of fact) needs no checkout
+(`docs/spec/connecting-a-runner.md`, Connecting a runner): each version it follows is installed with uv from fact's
+repository (`upgrade.repository`) at that version's SHA, as `<pkg> @ git+<repository>@<sha>#subdirectory=<dir>`, into
+`<data_dir>/versions/<sha>/.venv`; no clone, no `uv sync` of the workspace, no `fact-api`, UI or LFS files. The folder
+is named by the whole SHA uv installed (read from the packages' `direct_url.json`), so a version the API knows by its
+build id's 12 characters is found again under it. It is installed into a `.installing-<sha>` folder first and renamed
+once complete, so a half-installed venv is never taken for a version. `<data_dir>/versions/current` names the version
+the runner follows now: the installed `fact` is a thin launcher that runs `fact runner` from that venv
+(`fact.cli.relaunch`), so it never needs upgrading.
 
 A drained version's generation record and venv are removed once its workers have exited (`VersionPruner`).
 A `fact runner` run from a checkout of fact, `fact control` and `fact dev --pinned` keep their checkouts

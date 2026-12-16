@@ -1,5 +1,5 @@
 """
-A project's problems: what stops or weakens the whole project (`docs/spec/11-ui-and-notifications.md`, Project problems).
+A project's problems: what stops or weakens the whole project (`docs/spec/project-problems.md`, Project problems).
 
 Ten cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
 /api/v1/projects/{project}/problems` lists them ordered: errors, then warnings, then info, and within a severity in

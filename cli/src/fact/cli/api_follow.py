@@ -1,5 +1,5 @@
 """
-`fact runner` and `fact control` follow the API's version (`docs/spec/19-cloud.md`, Upgrades, items 2, 5 and 6).
+`fact runner` and `fact control` follow the API's version (`docs/spec/upgrades.md`, Upgrades, items 2, 5 and 6).
 
 Every `upgrade.poll_seconds` (60) the follower reads `GET /api/v1/version`: the API's factory SHA, and every version
 still holding open runs with the project versions those runs are pinned to (their build ids and home SHAs). When the

@@ -7,7 +7,7 @@ import { PAGE_CLASSES } from "@/lib/page";
 import { SPLIT_PX, usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 import { cn } from "@/lib/utils";
 
-// The session page's side panel (docs/spec/11-ui-and-notifications.md, Planning view; AI edit): what the session
+// The session page's side panel (docs/spec/ui-chats.md, Planning view; AI edit): what the session
 // changes, under its head (planning's two tabs, Spec and Tasks, each with its count; AI edit's `.fact/` changes and
 // their count), and whether it is changing now (the agent works: the dot pulses) or up to date. Its body scrolls on
 // its own.

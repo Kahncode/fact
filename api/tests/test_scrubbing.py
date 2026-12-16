@@ -1,5 +1,5 @@
 """
-Database text is scrubbed on write (`19-cloud.md`, Secrets are scrubbed on write: Database text).
+Database text is scrubbed on write (`docs/spec/secrets.md`, Secrets are scrubbed on write: Database text).
 
 Every text and JSON column of the models is in `fact.api.scrubbing`'s `SCRUBBED` or `EXEMPT` (with its reason), so a
 new column is a reviewed choice; what agents and people write reaches the database scrubbed, and a person's request

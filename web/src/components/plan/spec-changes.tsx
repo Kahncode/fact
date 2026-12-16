@@ -5,7 +5,7 @@ import { diffRows, diffStat, statLabel, type DiffRow, type FileChange } from "@/
 import { useSessionCopy } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
-// The session page's changes (docs/spec/11-ui-and-notifications.md, Planning view; AI edit), planning's Spec tab and AI
+// The session page's changes (docs/spec/ui-chats.md, Planning view; AI edit), planning's Spec tab and AI
 // edit's panel: every file the session's work branch changes against the default branch, each a card with its path, its count of lines added and removed, and its
 // diff (DESIGN.md, Components: `DiffBlock`), then the line saying nothing is pushed before the commit.
 

@@ -4,7 +4,7 @@ import type { LinkOptions } from "@tanstack/react-router";
 import { benchmarksQuery, experimentsQuery, scorersQuery } from "@/api/improve-queries";
 import { SideNav, type SideNavLink } from "@/components/ui/side-nav";
 
-// The Improve tab's sidebar (docs/spec/21-experiments-and-benchmarks.md, The Improve tab): Benchmarks (the default),
+// The Improve tab's sidebar (docs/spec/experiments.md, The Improve tab): Benchmarks (the default),
 // Experiments and Scorers, each with how many it holds; the page opened under one (a benchmark task, an experiment)
 // is its sub-item.
 

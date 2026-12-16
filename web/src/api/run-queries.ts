@@ -51,7 +51,7 @@ export function runQuery(runId: string) {
   });
 }
 
-/** The run's scores (docs/spec/21-experiments-and-benchmarks.md, Measures): named numbers its scorers wrote. */
+/** The run's scores (docs/spec/experiments.md, Measures): named numbers its scorers wrote. */
 export function runScoresQuery(runId: string) {
   return queryOptions({
     queryKey: ["runs", "scores", runId],

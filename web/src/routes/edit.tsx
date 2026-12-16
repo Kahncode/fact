@@ -15,7 +15,7 @@ import { openPrWhy } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
-// AI edit's page (docs/spec/11-ui-and-notifications.md, AI edit), `/projects/<project>/edit`: the session page's AI edit
+// AI edit's page (docs/spec/ui-chats.md, AI edit), `/projects/<project>/edit`: the session page's AI edit
 // variant (`SessionView`, shared with planning's), on the project's current edit (`GET /projects/{project}/edit`).
 // Its panel is the `.fact/` diff of the session's work branch, and its commit Open PR, off until the last `fact-check`
 // passed; once the PR is open the page links it. Settings' AI edit starts or continues the edit, then opens this page,

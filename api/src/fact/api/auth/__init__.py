@@ -1,4 +1,4 @@
-"""Auth on every route (`docs/spec/19-cloud.md`, Auth): classes, credentials, the route guard and local sign-in."""
+"""Auth on every route (`docs/spec/access.md`, Auth): classes, credentials, the route guard and local sign-in."""
 
 from fact.api.auth.authenticator import Authenticator, authenticator, url_signer
 from fact.api.auth.classes import AuthClass

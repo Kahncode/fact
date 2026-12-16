@@ -1,5 +1,5 @@
 """
-What a run's GitHub token may do (`docs/spec/09-runners-and-harnesses.md`, `docker`: Tokens; `19-cloud.md`).
+What a run's GitHub token may do (`docs/spec/sandboxes.md`, `docker`: Tokens; `docs/spec/hosting.md`).
 
 A runner asks the API for a token narrowed to its run's repositories (`POST /api/v1/runner/runs/{id}/github-token`):
 `read` for every command (clone, fetch, LFS downloads, agent sessions), `write` for the push alone, with `workflows`

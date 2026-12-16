@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// A project's AI edit (docs/spec/11-ui-and-notifications.md, AI edit; `fact.api.routers.ai_edit`): its current edit
+// A project's AI edit (docs/spec/ui-chats.md, AI edit; `fact.api.routers.ai_edit`): its current edit
 // (none, a draft, an open PR, running), start or continue it, and discard its draft. The key starts with `runs`, so
 // whatever refetches the runs (a session action, a run's hint) reads it again.
 

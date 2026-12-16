@@ -1,5 +1,5 @@
 """
-A project run's credentials and reads for its control activities (`docs/spec/19-cloud.md`, Control and runners).
+A project run's credentials and reads for its control activities (`project-isolation.md`, Control and runners).
 
 `POST /api/v1/runner/runs/{run_id}/run-token` (`runner`; never a run token) issues a run token
 (`fact.api.auth.run_tokens`) to the worker running the run's control activities: the control worker with its service

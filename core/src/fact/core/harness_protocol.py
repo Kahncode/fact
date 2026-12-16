@@ -1,5 +1,5 @@
 """
-The harness protocol: how the runner runs one agent session in the run's sandbox (`worker/README.md`, Harnesses).
+The harness protocol: how the runner runs one agent session in the run's sandbox (`harnesses.md`, Harnesses).
 
 A harness is a program: fact starts it through `Runner.exec` in the sandbox and knows nothing else of it. The program
 reads its request from the JSON file `FACT_HARNESS_REQUEST` names, appends fact's transcript events to the JSON-lines

@@ -2,8 +2,8 @@
 A project's scheduled tasks in the mirror: its `.fact/schedules/` read whole each pass, one row per enabled file.
 
 Each enabled schedule file is the internal task `fact:<project>/<name>`, its row the task's truth
-(`12-integrations.md`, Scheduled tasks): the file gives its title, priority, type, complexity, cron, workflow, body or
-prompt and path; its labels and whether it is due are fact's own and left as they are. A file gone or set
+(`docs/spec/scheduled-tasks.md`, Scheduled tasks): the file gives its title, priority, type, complexity, cron, workflow,
+body or prompt and path; its labels and whether it is due are fact's own and left as they are. A file gone or set
 `enabled: false` removes the row through `store.remove` (kept, closed, when a run references it) and resolves its `task_held`. A file
 that does not parse leaves its row as it was; one whose name makes no valid key, or whose key a task fact created
 already holds, is skipped. A folder that cannot be

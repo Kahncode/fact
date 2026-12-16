@@ -2,10 +2,10 @@ import type { Schemas } from "@/api/client";
 import { taskStatus } from "@/lib/task-status";
 import type { TaskStatusName } from "@/lib/task-states";
 
-// A planning session's draft (docs/spec/08-planning.md, Drafts): what a session whose run ended uncommitted keeps, the
-// proposal, the conversation, the work branch and the agent's saved session. The API's `latest_draft` decides it the
-// same way: the task's last run (a start that never reached Temporal skipped) is a planning run that ended without a
-// commit, and its proposal was not discarded.
+// A planning session's draft (docs/spec/planning-sessions.md, Drafts): what a session whose run ended uncommitted
+// keeps, the proposal, the conversation, the work branch and the agent's saved session. The API's `latest_draft`
+// decides it the same way: the task's last run (a start that never reached Temporal skipped) is a planning run that
+// ended without a commit, and its proposal was not discarded.
 
 type Run = Schemas["RunOut"] | Schemas["RunDetail"];
 

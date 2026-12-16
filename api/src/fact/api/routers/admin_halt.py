@@ -1,8 +1,8 @@
 """
-The kill switch (`docs/spec/19-cloud.md`, Kill switch): halt the factory, release it, and stop every open run.
+The kill switch (`docs/spec/operations.md`, Kill switch): halt the factory, release it, and stop every open run.
 
 Policy `factory_admin()` (a factory admin, or the service token, so each works with one `curl` while the UI is down,
-`docs/deploy.md`); each write is audited.
+`docs/guides/deploy.md`); each write is audited.
 
 - `GET /api/v1/admin/halt`: the halt (`fact.api.factory_halt`), null while the factory is not halted.
 - `PUT /api/v1/admin/halt` (`{reason}`): halt the factory: `start_next` starts no task and grants no slot, and every

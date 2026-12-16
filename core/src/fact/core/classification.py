@@ -1,5 +1,5 @@
 """
-What classify decides for a change set, and what it decides from (`06-workflow-authoring.md`, Classify).
+What classify decides for a change set, and what it decides from (`docs/spec/change-sets.md`, Classify).
 
 `classify_signals` raises `ClassifySignal`s with no LLM; a read-only agent session rates risk, door and security; the
 workflow combines them into a `Classification`, which labels the PRs and fills their `## Review` section. What it

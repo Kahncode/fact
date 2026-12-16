@@ -19,7 +19,7 @@ import { questionIds } from "@/lib/proposal";
 import { useSessionCopy } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
-// The planning view's conversation (docs/spec/11-ui-and-notifications.md, Planning view): the task's messages as the
+// The planning view's conversation (docs/spec/ui-chats.md, Planning view): the task's messages as the
 // runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
 // live (what it does folded into one line above its reply, which grows as it is written, in the place its recorded
 // message then takes), and the planner's

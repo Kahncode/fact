@@ -1,5 +1,5 @@
 """
-AI edit (`docs/spec/16-decisions.md`, AI edit): a project's edit, an interactive session of the factory's `edit` workflow.
+AI edit (`docs/spec/ui-chats.md`, AI edit): a project's edit, an interactive session of the factory's `edit` workflow.
 
 A project's edit is its *edit task*: an internal task of the factory project, `fact:_factory/edit-<n>`
 (`fact.core.tasks.is_edit_task`), a session task as planning's whose subject is the project and whose workflow is

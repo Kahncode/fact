@@ -1,4 +1,4 @@
-// The UI's now, in one place (docs/spec/20-site.md, The demo: a frozen clock). Outside the demo it is the system's
+// The UI's now, in one place (docs/spec/demo.md, The demo: a frozen clock). Outside the demo it is the system's
 // clock; the demo's snapshot freezes it at its moment (`freezeClock`, from `GET /api/v1/version`'s `demo`, read by
 // `lib/demo.ts`), so every relative time, open duration and "last N days" range reads as it did then. Anything that
 // shows a time, a duration or a range from now reads `now()`, never `new Date()` (timers and throttles may use

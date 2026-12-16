@@ -1,5 +1,5 @@
 """
-A runner pool's pause: until when the scheduler starts no new task in it (`19-cloud.md`, A runner pool can be paused).
+A runner pool's pause: until when the scheduler starts no new task in it (`runner-pools.md`, A runner pool can be paused).
 
 A pool is paused only by its own pause (`pool_pauses`, written with `PUT /api/v1/pools/{project}/{pool}/pause`), and
 only while its `paused_until` is in the future (`active`). A person's pause has no end (`paused_until` None): it holds

@@ -1,5 +1,5 @@
 """
-Find and scrub secrets in a text (`docs/spec/19-cloud.md`, Secrets are scrubbed on write).
+Find and scrub secrets in a text (`docs/spec/secrets.md`, Secrets are scrubbed on write).
 
 Two layers. **betterleaks**, the pinned binary (`fact.core.betterleaks`), one `betterleaks stdin` per call with fact's
 config (`betterleaks.toml`: the default rules plus fact's own tokens), never a repository's config, ignore file or

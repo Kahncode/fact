@@ -29,7 +29,7 @@ runner_pool: docker
 default_sandbox: python
 # Classify's path globs, added to each ChangeSet's own ClassifyRules paths (Standard names none).
 # The paths that hand out secrets or run on the host always ask for a review
-# (`docs/spec/14-dogfooding-and-safety.md`, Until 1.0, fact's own work merges itself): under `merge_all` such a
+# (`docs/spec/security.md`, Until 1.0, fact's own work merges itself): under `merge_all` such a
 # change set still merges, and these paths are among the reasons of its after-merge comment; at 1.0 `merge_all`
 # becomes `merge` and they wait for a person first. The paths CI's deploy runs with the production secrets wait
 # for a person even now (`review_before_merge_paths`, decided 3 Dec 2026, #516). Schema and API changes go

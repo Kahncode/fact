@@ -1,5 +1,5 @@
 // Command temporal-server is Temporal's server (`go.temporal.io/server`, the version in go.mod) built with fact's
-// authorizer (authorizer.go), the one change the stock image cannot make from config (`docs/spec/19-cloud.md`,
+// authorizer (authorizer.go), the one change the stock image cannot make from config (`docs/spec/hosting.md`,
 // Temporal on Railway). Everything else comes from the config file: the JWT claim mapper and its JWKS, TLS, storage.
 // `TEMPORAL_RUNNER_WORKFLOWS=true` lets a worker JWT of a project's namespace run its workflow tasks and control
 // activities too (off by default: the control worker still runs every project's workflows).

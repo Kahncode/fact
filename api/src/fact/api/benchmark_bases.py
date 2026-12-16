@@ -1,5 +1,5 @@
 """
-Where a benchmark task copied from a task starts (`docs/spec/21-experiments-and-benchmarks.md`, Benchmarks).
+Where a benchmark task copied from a task starts (`docs/spec/benchmarks.md`, Benchmarks).
 
 Each repository of the project starts at its first run's base: a dry run's recorded base (its `result` output), a live
 run's fork point, the merge base of its PR's head with the default branch (GitHub's compare); a repository that run

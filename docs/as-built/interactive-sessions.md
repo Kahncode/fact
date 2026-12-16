@@ -7,8 +7,8 @@ How a person and an agent talk turn by turn inside a run: the `Interactive` step
 ```python
 plan = Interactive("Plan", prompt="plan", output=Proposal)
 ...
-await self.plan(context, apply=callable)   # ends at Finish
-await self.plan(commit=self.commit_plan)   # a planning session: ends at its commit
+await self.plan(context, apply=callable)  # ends at Finish
+await self.plan(commit=self.commit_plan)  # a planning session: ends at its commit
 ```
 
 The call runs an opening turn with the step's prompt, then waits for the person's actions, and returns the last output. Every turn resumes the same harness session, so the step's harness must declare `resume`. Each turn is a new attempt of the stage, with its own step row and transcript.

@@ -1,5 +1,5 @@
 """
-Benchmarks (`docs/spec/21-experiments-and-benchmarks.md`, Benchmarks): fixed tasks replayed dry over time.
+Benchmarks (`docs/spec/benchmarks.md`, Benchmarks): fixed tasks replayed dry over time.
 
 A *benchmark task* is an internal task that is a copy, `fact:<project>/bench-<n>` (`BenchmarkTask`): its mirror row
 holds the title, body, work type, complexity and labels copied, this row the base SHA of each repository and

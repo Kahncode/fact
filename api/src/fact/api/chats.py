@@ -1,5 +1,5 @@
 """
-Chats (`docs/spec/11-ui-and-notifications.md`, Chats): every interactive session not settled yet, newest message first.
+Chats (`docs/spec/ui-chats.md`, Chats): every interactive session not settled yet, newest message first.
 
 A chat is a task whose last run (open, or one that started: a start that never reached Temporal is skipped) is a
 session run (trigger `plan`: a planning session, or an AI edit, whose runs are the factory project's and work for their

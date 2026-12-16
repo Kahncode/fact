@@ -1,6 +1,6 @@
 # site
 
-The public website, `sofact.dev` (`docs/spec/20-site.md`): Astro (static output), Tailwind, pnpm. Not the app (`web/`).
+The public website, `sofact.dev` (`docs/spec/site.md`): Astro (static output), Tailwind, pnpm. Not the app (`web/`).
 
 ## Run it locally
 

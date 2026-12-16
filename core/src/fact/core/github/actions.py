@@ -1,5 +1,5 @@
 """
-GitHub Actions calls of a `github` runner pool (`docs/spec/09-runners-and-harnesses.md`, GitHub runners).
+GitHub Actions calls of a `github` runner pool (`docs/spec/github-runners.md`, GitHub runners).
 
 The App dispatches the project's runner workflow (`workflow_dispatch`, which needs `actions: write`) with the run id,
 the factory SHA and the home SHA as its only inputs: they are public on a public repository, so never a secret. GitHub

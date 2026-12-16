@@ -8,7 +8,7 @@ import {
 } from "@/components/chats/model";
 import { NEW_CHAT } from "@/lib/chats";
 
-// The chat the Chats tab comes back to (docs/spec/11-ui-and-notifications.md, Chats): the last one opened there, kept in
+// The chat the Chats tab comes back to (docs/spec/ui-chats.md, Chats): the last one opened there, kept in
 // the browser (localStorage) per scope, a project's tab or Home's.
 
 function storageKey(project: string | undefined): string {

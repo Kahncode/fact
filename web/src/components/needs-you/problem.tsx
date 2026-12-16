@@ -9,7 +9,7 @@ import type { Need } from "@/components/needs-you/need";
 import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
 
-// The Inbox card of a project problem the API keeps or a project's runner sent (docs/spec/11-ui-and-notifications.md,
+// The Inbox card of a project problem the API keeps or a project's runner sent (docs/spec/project-problems.md,
 // Project problems): what it stops, and for an admin the banner's action. It leaves the inbox once its cause passes.
 
 const RUNNER_FIXES: Record<string, (machine: string) => string> = {

@@ -1,4 +1,4 @@
-// A text field's limit (docs/web/design/DESIGN.md, Components: Field, Limit): the API's longest text for it, from
+// A text field's limit (docs/design/components.md, Components: Field, Limit): the API's longest text for it, from
 // `LIMITS` (`@/api/limits`, generated from `api/openapi.json`'s `maxLength`), never a number typed in the UI.
 
 /** Its counter shows from this share of a field's limit on (DESIGN.md, Components: Field, Limit). */

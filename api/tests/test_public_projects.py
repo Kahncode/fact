@@ -1,5 +1,5 @@
 """
-Public projects: an anonymous visitor reads a public project's pages, and nothing else (`19-cloud.md`, Auth).
+Public projects: an anonymous visitor reads a public project's pages, and nothing else (`docs/spec/access.md`, Auth).
 
 The marked reads answer a public project, and 404 for a private, internal or unknown one; no route but a GET or HEAD
 may admit one (every route against every caller: `test_route_matrix`). Logs and transcripts read as stored, the runner

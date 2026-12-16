@@ -14,7 +14,7 @@ import { Heading } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
 import { useRowKeys } from "@/lib/row-keys";
 
-// The Chats list (docs/spec/11-ui-and-notifications.md, Chats): its heading with New chat, the All and Your turn
+// The Chats list (docs/spec/ui-chats.md, Chats): its heading with New chat, the All and Your turn
 // filters with their counts, and the rows, latest message first, so a chat moves to the top whenever either side
 // writes; `j`/`k` move through them and Enter opens one.
 

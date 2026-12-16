@@ -3,7 +3,7 @@ The runner home: where a machine's runner keeps its settings, its secrets and it
 
 It is the platform's user data folder (`%LOCALAPPDATA%/fact` on Windows, `~/Library/Application Support/fact` on
 macOS, `$XDG_DATA_HOME/fact` else `~/.local/share/fact` elsewhere); `FACT_DATA_DIR` overrides it, and the runner's
-`data_dir` is that same folder (`docs/spec/19-cloud.md`, Connecting a runner). It holds:
+`data_dir` is that same folder (`docs/spec/connecting-a-runner.md`, Connecting a runner). It holds:
 
 - `fact.yaml`: `api.url` and `runner.pools`, each entry the pool `<project>/<pool>`, its slots, the variable holding
   its token (`token_env`), how the runner runs it (`type`) and its sandbox limits; never a token value;

@@ -1,5 +1,5 @@
 """
-Onboard: take a repository in any state to an active project (`docs/spec/12-integrations.md`, Onboarding a project).
+Onboard: take a repository in any state to an active project (`docs/spec/onboarding.md`, Onboarding a project).
 
 The run's subject is the project being onboarded; its workspace is light, the subject's home a worktree of the
 runner's repository cache (filled blobless) on the factory's runner pool, in fact's stock light image on `docker`, with
@@ -29,7 +29,7 @@ no setup command and nothing of the repository executed in a factory process.
   SDK API snapshot and the authoring rules, it ports workflows written for an older SDK, moves the `fact` range and
   completes what is missing. Out of fixes, the `needs_human` gate asks (Try again checks again, Stop ends the run).
 - `setup` (`SetupChecklist`, a control activity) reads the repository setup checklist of the home and its task
-  repository (`docs/spec/12-integrations.md`, Repository setup), once, after the first `check`; the onboarding view
+  repository (`docs/spec/github.md`, Repository setup), once, after the first `check`; the onboarding view
   shows it as advice. It never fails the run and never waits for a person.
 - `review` (a gate, `card: review`) shows the `.fact/` diff as the agents left it (`scaffold` again, `diff_only`) and
   `write`'s notes. Open PR approves it, which opens the onboarding PR, or, when the default branch's `.fact/` needed no

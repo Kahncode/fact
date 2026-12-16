@@ -1,5 +1,5 @@
 """
-Benchmarks' routes (`docs/spec/21-experiments-and-benchmarks.md`, Benchmarks; `fact.core.benchmarks`).
+Benchmarks' routes (`docs/spec/benchmarks.md`, Benchmarks; `fact.core.benchmarks`).
 
 - `POST /api/v1/projects/{project}/benchmarks` (**Add to benchmarks**, `project(write)`, audited `benchmark.add`):
   a new benchmark task, a copy of a task (`task_key`: its text, labels and base SHAs, `fact.api.benchmark_tasks`) or

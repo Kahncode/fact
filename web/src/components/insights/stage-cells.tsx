@@ -7,7 +7,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { ATTEMPT_BUCKETS, attemptsPerRun, formatShare } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 
-// The cells of a workflow's stage table (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stages): a count
+// The cells of a workflow's stage table (docs/spec/ui-insights.md, Stages): a count
 // with its share; attempts per run beside a small bar of how many runs needed the stage once, twice, three times, four
 // or more (each segment's tooltip names its bucket, runs and share); and a value per run (time, cost): its average, a
 // sparkline of its daily median (`stage-sparkline.tsx`) and the change of its average, or `—` with a tooltip saying why there is none (nothing to compare

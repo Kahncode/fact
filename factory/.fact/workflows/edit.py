@@ -1,7 +1,7 @@
 """
 Edit: a project admin changes a project's `.fact/` by talking to an agent, and gets a PR to review (AI edit).
 
-`docs/spec/16-decisions.md`, AI edit. The run's subject is the project being edited; its task is a session task of the
+`docs/spec/ui-chats.md`, AI edit. The run's subject is the project being edited; its task is a session task of the
 factory project (`fact:_factory/edit-<n>`), the person's first message its body (empty: the agent speaks first). The
 run belongs to the factory but runs on the subject's runner pool, with its harness credentials, and its cost counts
 toward the subject (the API sets both at its start, `runs.for_project_id`). It runs on the factory's own code and

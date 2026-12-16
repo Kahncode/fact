@@ -1,5 +1,5 @@
 """
-The pinned betterleaks binary (`docs/spec/19-cloud.md`, Secrets are scrubbed on write).
+The pinned betterleaks binary (`docs/spec/secrets.md`, Secrets are scrubbed on write).
 
 `VERSION` and `SHA256` (each release asset fact uses, from the release's `checksums.txt`) are the one place that names
 them. `binary(platform, data_dir)` returns the binary for a platform: the one an image installed under `PREINSTALLED`

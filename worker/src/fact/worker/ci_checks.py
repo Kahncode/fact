@@ -1,7 +1,7 @@
 """
 Read CI for a commit through the GitHub REST API: check runs, commit statuses, and GitHub Actions job logs.
 
-Only checks fact trusts decide whether CI is green (`docs/spec/14-dogfooding-and-safety.md`, Security strategy): the
+Only checks fact trusts decide whether CI is green (`docs/spec/security.md`, Security strategy): the
 check runs of GitHub Actions, and the checks and statuses the default branch's rules require (its rulesets and its
 classic branch protection, read with the App's metadata and contents permissions). Any other app's check or status is
 ignored, neither green nor red; with no rule requiring a check, GitHub Actions alone decides. A required check that has

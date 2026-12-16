@@ -1,5 +1,5 @@
 """
-Registering a project needs `admin` on its home repository (`16-decisions.md`, Access comes from GitHub, one way).
+Registering a project needs `admin` on its home repository (`docs/spec/access.md`, Access comes from GitHub, one way).
 
 There is no `project_access` row before the project exists, so the person's permission is read from GitHub at that
 moment with their GitHub login (`project_access.github.is_repository_admin`). A factory admin and the factory's own

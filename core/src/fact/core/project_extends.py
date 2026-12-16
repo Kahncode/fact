@@ -5,7 +5,7 @@ A project's base (`extends` in `.fact/project.yaml`): the `.fact/` tree its own 
 repository at any ref, never interpreted. The two forms are told apart by their shape: `stock` is only ever the bare
 word, never a ref. A base gives `BASE_FOLDERS`; a project file at a base file's path replaces it whole, and the rest
 (`project.yaml`, `repo.yaml`, `schedules/`, `sandboxes/`) is always the project's (`fact.sdk.extends` combines them).
-A base that itself names a base is refused: one level (`docs/spec/06-workflow-authoring.md`, Shared workflows).
+A base that itself names a base is refused: one level (`docs/spec/project-config.md`, Shared workflows).
 """
 
 from pathlib import Path, PurePosixPath

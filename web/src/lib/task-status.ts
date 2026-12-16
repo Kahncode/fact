@@ -3,7 +3,7 @@ import { shortKey, taskRepo } from "@/lib/task-key";
 import type { Status } from "@/lib/status";
 import { STATUS_LABELS, STATUS_TONES, type TaskStatusName } from "@/lib/task-states";
 
-// A task's one state (docs/spec/11-ui-and-notifications.md, Task state), the same on the Tasks list, its page and the
+// A task's one state (docs/spec/ui-tasks.md, Task state), the same on the Tasks list, its page and the
 // Queue: Idea, Planning (a planning run open on it), Planned, Ready, Running, Needs you, In review, Done or Dropped,
 // written by the UI from the API's structured fields (never a hold sentence from the API). What holds a ready task
 // (the tasks it waits on, a parent not ready, a paused project, a full pool, ...) is its detail line, never a state;

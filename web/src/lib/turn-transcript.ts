@@ -3,7 +3,7 @@ import { failed } from "@/lib/transcript-places";
 import type { Agent, Item, ToolCall } from "@/lib/transcript";
 import type { Notice } from "@/lib/transcript-notices";
 
-// A chat's turn from its step's transcript (docs/spec/11-ui-and-notifications.md, Planning view): what the agent did,
+// A chat's turn from its step's transcript (docs/spec/ui-chats.md, Planning view): what the agent did,
 // folded into one line above its reply, apart from the reply itself and from the warnings, which are never folded.
 
 /** The harness's own call for the turn's structured answer: not work the agent did. */

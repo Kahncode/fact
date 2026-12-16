@@ -8,9 +8,9 @@ import { Heading } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 import { isFactory } from "@/lib/factory";
 
-// The end of a project's settings, like GitHub's danger zone (docs/spec/11-ui-and-notifications.md, Danger zone, Make
-// public and Delete project): what stops the factory working on the project, what opens it to anyone, and last what
-// deletes it. The factory project is never public nor deleted.
+// The end of a project's settings, like GitHub's danger zone (docs/spec/ui-settings.md, Danger zone): what stops the
+// factory working on the project, what opens it to anyone, and last what deletes it. The factory project is never
+// public nor deleted.
 
 export function DangerZone({
   project,

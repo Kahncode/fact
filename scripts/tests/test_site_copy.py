@@ -1,5 +1,5 @@
 """
-The landing page's honesty rules on its words (`docs/spec/20-site.md`, `docs/brand/voice.md`).
+The landing page's honesty rules on its words (`docs/brand/voice.md`, `docs/brand/voice.md`).
 
 "Software factory" is said once, in the hero's tagline; the founder's only trace is the footer's credit line. The
 copy is in `site/src/content/`; the components, pages and scripts must not write either themselves.

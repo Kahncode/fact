@@ -3,8 +3,9 @@ What GitHub access code needs from whoever holds the credentials: a token per re
 
 `GitHubApp` is one (the API's and the factory project's: the App key); a project run's control activities get another
 from the worker (`fact.worker.run_scope.RunScopedGitHub`), whose tokens the API mints for that run alone, narrowed to
-its project's repositories (`docs/spec/19-cloud.md`, A project's control activities use the project's credentials).
-Code that only reads and writes a repository (the task sources, the control activities) takes a `GitHubAccess`.
+its project's repositories (`docs/spec/project-isolation.md`, A project's control activities use the project's
+credentials). Code that only reads and writes a repository (the task sources, the control activities) takes a
+`GitHubAccess`.
 """
 
 from typing import Protocol

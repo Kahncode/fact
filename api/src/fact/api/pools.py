@@ -215,7 +215,7 @@ async def pool_held(session: AsyncSession, pool: RunnerPoolSettings) -> tuple[st
 
     A `github` pool has no runners waiting for work: each run dispatches its own job, so its cap holds it, and no
     long-lived runner of its project's pools connected: the project's workflows run on those runners
-    (`docs/spec/16-decisions.md`, Project isolation; the factory's run in the control worker).
+    (`docs/spec/project-isolation.md`, Project isolation; the factory's run in the control worker).
     """
     pause = (await effective_pauses([pool], session)).get(pool.name)
     if pause is not None:

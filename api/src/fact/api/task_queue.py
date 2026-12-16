@@ -1,7 +1,7 @@
 """
 The Tasks page's list, read from the task mirror (`fact.api.mirror`), never from the tracker, with each task's place.
 
-Its place in the queue (`11-ui-and-notifications.md`, Tasks).
+Its place in the queue (`docs/spec/ui-tasks.md`, Tasks).
 
 The queue is the scheduler's own answer, never computed again here: `fact.api.scheduler.preview` (`plan` over the
 mirror's ready tasks) gives the start order and why each ready task waits. A task is in one of these places:

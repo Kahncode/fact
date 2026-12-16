@@ -9,7 +9,7 @@ import { columns, labelEvery, weekTicks, type Columns } from "@/lib/trend-chart"
 import { useElementWidth } from "@/lib/use-element-width";
 import { cn } from "@/lib/utils";
 
-// The frame of the Insights trend charts (docs/spec/11-ui-and-notifications.md, Insights): the chart's title, its
+// The frame of the Insights trend charts (docs/spec/ui-insights.md, Insights): the chart's title, its
 // headline figures, a legend, then the plot, drawn at its measured width (never stretched), with a column per UTC day
 // that highlights under the pointer and a tooltip beside it, on the side with more room.
 

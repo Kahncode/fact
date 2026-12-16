@@ -1,5 +1,5 @@
 """
-Experiments: alternative paths a share of a project's runs takes (`docs/spec/21-experiments-and-benchmarks.md`).
+Experiments: alternative paths a share of a project's runs takes (`docs/spec/experiments.md`).
 
 A project declares them under `experiments` in `.fact/project.yaml` (`ExperimentConfig`: its variants, a prose
 `description` for the analysis agent, the `scorers` that score its exposed runs and an optional `analyze` cron). When a

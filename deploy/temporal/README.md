@@ -1,6 +1,6 @@
 # Temporal on Railway
 
-The `temporal` service (`docs/deploy.md`; design and findings in `docs/spec/19-cloud.md`, Temporal on Railway): Temporal
+The `temporal` service (`docs/guides/deploy.md`; design and findings in `docs/spec/hosting.md`, Temporal on Railway): Temporal
 server 1.32.2 built with fact's authorizer, TLS on the public frontend, JWTs checked against a JWKS.
 
 | File | What |
@@ -23,7 +23,7 @@ the internal frontend (no TLS, no authorizer) for the services on Railway's priv
 
 ## Variables
 
-All declared in `.railway/railway.py`; only the certificate's two are set in Railway (`docs/deploy.md`, step 4).
+All declared in `.railway/railway.py`; only the certificate's two are set in Railway (`docs/guides/deploy-railway.md`).
 
 | Variable | Value |
 | --- | --- |
@@ -39,11 +39,11 @@ All declared in `.railway/railway.py`; only the certificate's two are set in Rai
 | `TEMPORAL_TLS_FRONTEND_CERT_DATA` | the base64 of `temporal.pem` (below) |
 | `TEMPORAL_TLS_FRONTEND_KEY_DATA` | the base64 of `temporal.key` (below) |
 | `TEMPORAL_JWKS_URL` | the API's JWKS, `http://api.railway.internal:8000/api/v1/temporal/jwks` over the private network (`FACT_TEMPORAL_JWT_KEY` on `api`) |
-| `TEMPORAL_RUNNER_WORKFLOWS` | unset (off); `true` in the hosted factory (`.railway/railway.py`). `true` lets a `worker` JWT of a project's namespace (`fact-*`) also poll and complete that namespace's workflow tasks and its `control` queue, make a version of its worker deployment current and read its drainage: a project's runners run its workflows and control activities (`docs/spec/16-decisions.md`, Project isolation) |
+| `TEMPORAL_RUNNER_WORKFLOWS` | unset (off); `true` in the hosted factory (`.railway/railway.py`). `true` lets a `worker` JWT of a project's namespace (`fact-*`) also poll and complete that namespace's workflow tasks and its `control` queue, make a version of its worker deployment current and read its drainage: a project's runners run its workflows and control activities (`docs/spec/project-isolation.md`, Project isolation) |
 
 ## The certificate
 
-The frontend's certificate comes from fact's own CA, which clients pin (`19-cloud.md` says why). Make both once, on
+The frontend's certificate comes from fact's own CA, which clients pin (`docs/spec/hosting.md` says why). Make both once, on
 your PC, in a folder outside the repository (keys never go in git), with OpenSSL (Git for
 Windows ships it). In Git Bash or MSYS2, run them with `MSYS_NO_PATHCONV=1` (Git Bash) or `MSYS2_ARG_CONV_EXCL='*'`
 (MSYS2) set, or the shell rewrites `-subj "/CN=..."` into a Windows path and OpenSSL refuses the subject:
@@ -89,7 +89,7 @@ redeploy.
    ```
 
 The test key can sign any role, `admin` included: once done, put `TEMPORAL_JWKS_URL` back and apply. Leave
-`TEMPORAL_PUBLIC = True` while a runner connects from outside Railway (the PC's runner does, `docs/deploy.md` step 12);
+`TEMPORAL_PUBLIC = True` while a runner connects from outside Railway (the PC's runner does, `docs/guides/connect-a-runner.md`);
 set it back to `False` only when none does.
 
 ## Trying it on a PC

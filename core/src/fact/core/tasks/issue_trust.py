@@ -1,5 +1,5 @@
 """
-Whether an issue's text may reach an agent (`docs/spec/14-dogfooding-and-safety.md`, Security strategy, layer 1).
+Whether an issue's text may reach an agent (`docs/spec/security.md`, Security strategy, layer 1).
 
 An issue is trusted when its author, whoever applied its latest `fact:ready`, and everyone who renamed its title or
 edited its body after that label event are trusted actors: a maintainer of the task repository

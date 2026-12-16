@@ -1,5 +1,5 @@
 """
-Starting a planning session (`08-planning.md`, The planner): New task, and Plan (Continue on a closed session task).
+Starting a planning session (`planning-sessions.md`, The planner): New task, and Plan (Continue on a closed session task).
 
 `POST /projects/{project}/planning-sessions` (New task) creates the project's next session task
 (`fact.api.planning_sessions`), its body the person's first message, and starts its planning run at once.
@@ -8,8 +8,9 @@ its tasks: an issue, an idea, a session task. Both are a person's start (`start_
 its pool's cap nor for the task's dependencies or ancestors, and both are refused (409) while the task has a run going,
 as any start is. Both answer the session task the run works on and the run.
 
-Plan takes an optional `{message}`: a chat's message sent to its draft (`08-planning.md`, Drafts). The new run gets it as
-`RunInput.resume_message`, which its interactive step records in the conversation and makes its first turn's prompt.
+Plan takes an optional `{message}`: a chat's message sent to its draft (`docs/spec/planning-sessions.md`, Drafts). The
+new run gets it as `RunInput.resume_message`, which its interactive step records in the conversation and makes its first
+turn's prompt.
 
 Plan on a closed session task is Continue. After an abandoned or expired session (closed as dropped) the same task opens
 again and the new run gets the handoff, the conversation and the stored proposal. After a committed one (closed as

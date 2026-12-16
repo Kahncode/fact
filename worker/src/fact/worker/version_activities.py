@@ -3,7 +3,7 @@ Every activity one project version's workers register (`factory_activities`), ea
 
 The control activities of a project's version run on that run's credentials (`control`, `ControlCredentials`: the
 run-scoped API client and GitHub access of `fact.worker.run_scope`), never the GitHub App key or the service token
-(`docs/spec/19-cloud.md`, A project's control activities use the project's credentials). The factory project's
+(`docs/spec/project-isolation.md`, A project's control activities use the project's credentials). The factory project's
 (`_factory`: onboarding's, AI edit's) and a version given no `control` keep the process's: the App and its own
 credential, the factory's code. Onboarding's activities are registered only for the factory project's version. A
 `github` pool's dispatch (`dispatch_github_runner`, `cancel_github_runner`) of a project's version asks the API's

@@ -7,7 +7,7 @@ import { FOCUSED_ROW, useRowKeys } from "@/lib/row-keys";
 import { nextSort, sortRows, type Column, type Direction, type Sort } from "@/lib/table";
 import { cn } from "@/lib/utils";
 
-// Every data table of the UI (docs/spec/11-ui-and-notifications.md, Shared patterns): rows light up on hover, a row
+// Every data table of the UI (docs/design/patterns.md, Shared patterns): rows light up on hover, a row
 // that leads somewhere is clickable anywhere (like GitHub's issue list), and each column with a sort key sorts on a
 // click of its header, ascending, then descending, then back to the order the rows came in.
 //

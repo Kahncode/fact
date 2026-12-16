@@ -110,7 +110,7 @@ class ShellStepInput(_Input):
 
 class ScriptStepInput(_Input):
     """
-    A project `Script` step: run `argv` in the runner by the step protocol (`worker/README.md`, Step protocol).
+    A project `Script` step: run `argv` in the runner by the step protocol (`script-steps.md`, Step protocol).
 
     `repo` is the clone it runs in (a key of `handle.repos`); None runs it without a checkout, in the step's own
     folder of the workspace. `input` is the step's input as JSON data, written to the file `FACT_INPUT` names.

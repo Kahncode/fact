@@ -104,7 +104,7 @@ async def load_project(  # noqa: PLR0913
     Without `sha`, the home repository's default-branch SHA now (a generation's first start, or no generation). Its
     pool is the one of its own pools its config names (the factory project's: the factory's). A runner
     (`build_sandboxes`) running the pool `docker` builds or finds its sandbox images; the control worker never runs a
-    container and needs no Docker (`docs/spec/09-runners-and-harnesses.md`).
+    container and needs no Docker (`docs/spec/runners.md`).
     """
     if not _PROJECT.match(project):
         msg = f"invalid project name {project!r}"

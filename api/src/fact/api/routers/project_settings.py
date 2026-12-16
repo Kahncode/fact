@@ -16,7 +16,7 @@ repository and fixes the color and description of existing ones, never deleting 
 `PUT /projects/{project}/visibility` makes the project public or private (the Danger zone's Make public): public only
 while every repository of the project reads as public on GitHub through the App at that moment, else 409 naming the
 private or unreadable ones, and never the internal project; private always. Nothing about the repositories' privacy is
-stored, and nothing checks it again later (`16-decisions.md`, Public projects).
+stored, and nothing checks it again later (`docs/spec/access.md`, Public projects).
 """
 
 import asyncio
@@ -180,7 +180,8 @@ async def _read_workflows(settings: Settings, row: Project) -> ProjectWorkflows:
         )
         for n, c in configs.items()
     ]
-    # a workflow with no file beside its code is valid (docs/spec/09): listed from its code, with no stage settings
+    # a workflow with no file beside its code is valid (docs/spec/project-config.md): listed from its code, with no
+    # stage settings
     workflows += [
         WorkflowOut(
             name=n,

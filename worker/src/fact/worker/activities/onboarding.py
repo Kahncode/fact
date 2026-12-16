@@ -1,5 +1,5 @@
 """
-The control activities of the factory's `onboard` workflow (`docs/spec/12-integrations.md`, Onboarding a project).
+The control activities of the factory's `onboard` workflow (`docs/spec/onboarding.md`, Onboarding a project).
 
 - `detect_home`: read the home on GitHub and the project registry (`fact.worker.home_detect`), reported as the
   `detect` step: `passed`, or `needs_human` with the reason when the home ends the run.

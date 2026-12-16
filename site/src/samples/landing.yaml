@@ -1,6 +1,6 @@
 # The landing page's sample widgets: what the UI re-renders show (a sample day, a cost trend, the wall of runs).
 # Illustrations of the product, labelled as such, not figures about fact: a figure is read from src/data/facts.json.
-# Kept here so no component or copy file types a number (docs/spec/20-site.md, honesty rules).
+# Kept here so no component or copy file types a number (docs/spec/landing-page.md, honesty rules).
 
 # The hero's wall of runs: four columns (as many as fit show, from the right) of run lines built at build time from this seeded list, scrolling together
 # (one loop of `seconds`).

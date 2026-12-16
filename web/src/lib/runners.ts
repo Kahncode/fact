@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { apiDate, formatExact } from "@/lib/format";
 import type { Status } from "@/lib/status";
 
-// Settings' Runners section and Connect a runner (docs/spec/11-ui-and-notifications.md, Runners; docs/spec/19-cloud.md,
+// Settings' Runners section and Connect a runner (docs/spec/ui-settings.md, Runners; docs/spec/connecting-a-runner.md,
 // Connecting a runner): what a pool card and a runner row say, and the commands a machine runs to join a pool. The
 // pools read (`GET /api/v1/pools/{project}`) is their one source.
 

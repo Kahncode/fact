@@ -1,5 +1,5 @@
 """
-Which planning session planned a task (`08-planning.md`, Pause, abandon and continue: a task's page links it).
+Which planning session planned a task (`docs/spec/planning-sessions.md`, Drafts: a task's page links it).
 
 A planning run's commit records the tasks it created as its `tasks` output (`created`, key by ref); the task's page
 names the latest planning run whose output created the task, with that run's task, the session's.

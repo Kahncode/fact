@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 
 import type { IconName } from "@/lib/icons";
 
-// The session page's two variants (docs/spec/11-ui-and-notifications.md, Planning view; AI edit): planning a task, and
+// The session page's two variants (docs/spec/ui-chats.md, Planning view; AI edit): planning a task, and
 // AI edit of a project's `.fact/`. One page, every component shared: the variant decides only the panel, the main
 // action and the words, which every component reads here (`useSessionCopy`) rather than taking them as props.
 

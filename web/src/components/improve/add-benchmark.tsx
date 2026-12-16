@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { overLimit } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 
-// Add task on the Benchmarks view (docs/spec/21-experiments-and-benchmarks.md, Benchmarks): a form under the header, as
+// Add task on the Benchmarks view (docs/spec/benchmarks.md, Benchmarks): a form under the header, as
 // Drop's, that copies a task of the project by its key (its text, labels and base SHAs) or takes one written by hand,
 // its title, body and the commit each repository of the project starts at. The new task opens once added.
 

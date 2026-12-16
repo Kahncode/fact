@@ -1,7 +1,7 @@
 """
 Prepare, start and watch fact's Temporal server: the `temporal` image's entrypoint.
 
-The image is `docker/temporal.Dockerfile`, its variables are in `docs/deploy.md`.
+The image is `docker/temporal.Dockerfile`, its variables are in `docs/guides/deploy.md`.
 
 1. With `TEMPORAL_JWKS` set (a JWKS document), write it to `JWKS_FILE`, which `config.yaml` reads by default (until
    fact's API publishes its JWKS and `TEMPORAL_JWKS_URL` points there).

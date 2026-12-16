@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Heading } from "@/components/ui/heading";
 
-// The header a task's page and a run's page share (docs/spec/11-ui-and-notifications.md, Pages, refined): the task's
+// The header a task's page and a run's page share (docs/spec/ui-tasks.md, Task detail): the task's
 // key above its title, then one row of what matters now (its status chip, time and cost as figures, its PRs), its
 // actions at the right as on every page, and what the page says under it (a note, an open form). A thin rule ends it.
 

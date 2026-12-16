@@ -1,5 +1,5 @@
 """
-A project's experiments for the Experiments view (`docs/spec/21-experiments-and-benchmarks.md`, Experiments).
+A project's experiments for the Experiments view (`docs/spec/experiments.md`, Experiments).
 
 - `GET /api/v1/projects/{project}/experiments` (`project(read)`, anyone on a public project): every experiment, declared in `.fact/project.yaml`
   or ended (only in its runs' exposures), each with its declaration, its arms (exposed live runs that ended, the

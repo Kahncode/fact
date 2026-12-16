@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { router } from "@/router";
 
-// URLs are namespaced, never reserved (docs/spec/16-decisions.md): a path level holds fixed words or one parameter,
+// URLs are namespaced, never reserved (docs/spec/README.md): a path level holds fixed words or one parameter,
 // never both, so a parameter's value (a project's name) can never be taken by a page of the app.
 
 /** The levels of `paths` holding a parameter beside anything else, as `/a/b: $x, c`. */

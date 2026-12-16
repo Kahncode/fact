@@ -49,7 +49,7 @@ def cut_text(  # noqa: PLR0913 - the notice's parts, each a keyword
 
 
 # Untrusted text fact puts in a prompt (CI logs, check output) goes in one block, which the prompt calls data, never
-# instructions (`docs/spec/14-dogfooding-and-safety.md`, Security strategy, layer 4).
+# instructions (`docs/spec/security.md`, Security strategy, layer 4).
 UNTRUSTED_TAG = "untrusted-data"
 UNTRUSTED_OPEN = f"<{UNTRUSTED_TAG}>"
 UNTRUSTED_CLOSE = f"</{UNTRUSTED_TAG}>"

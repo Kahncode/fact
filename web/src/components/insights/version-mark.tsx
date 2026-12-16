@@ -4,7 +4,7 @@ import type { Columns } from "@/lib/trend-chart";
 import { cn } from "@/lib/utils";
 import type { VersionLine } from "@/lib/workflow-versions";
 
-// A version line on a per-day chart (docs/spec/11-ui-and-notifications.md, Workflow dashboard): dashed, on the day the
+// A version line on a per-day chart (docs/spec/ui-insights.md, Workflow dashboard): dashed, on the day the
 // version first ran, labeled `v<n>` above the plot; a click on it (or Enter, Space) picks that version.
 
 export function VersionMark({

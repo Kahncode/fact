@@ -1,7 +1,7 @@
 """
 The route policy snapshot (`api/route-policies.json`): each route's method, path, class and policy.
 
-Committed, so a new route or a loosened policy is a reviewed diff (`docs/spec/19-cloud.md`, Auth); the live app is
+Committed, so a new route or a loosened policy is a reviewed diff (`docs/spec/access.md`, Auth); the live app is
 compared with it by `api/tests/test_auth.py`. The dev-only routes are in it, as the app made with the default
 settings mounts them.
 """

@@ -1,10 +1,10 @@
 // An agent step's transcript (fact's transcript events, one per line of `events.jsonl`: the harness protocol's
-// `message`, `text_delta`, `tool_call`, `tool_result`, `usage`, `session`, `progress` and `notice`; docs/spec/09-runners-and-harnesses.md,
-// Harnesses) as what the Step output view shows (docs/spec/11-ui-and-notifications.md, Pages, refined: Step output):
-// the session's messages in full, the tool activity between two messages folded into one work row, and the usage it
-// reported last. Every harness writes the same events, so every session shows the same way; the harness's own output
-// is the raw transcript, a download for debugging. `session` and `progress` show nothing here (progress is the log's).
-// A `text_delta` grows the agent's message being written until that `message` arrives and replaces it in
+// `message`, `text_delta`, `tool_call`, `tool_result`, `usage`, `session`, `progress` and `notice`;
+// docs/spec/harnesses.md, Harnesses) as what the Step output view shows (docs/spec/ui-runs.md, Step output: Step
+// output): the session's messages in full, the tool activity between two messages folded into one work row, and the
+// usage it reported last. Every harness writes the same events, so every session shows the same way; the harness's own
+// output is the raw transcript, a download for debugging. `session` and `progress` show nothing here (progress is the
+// log's). A `text_delta` grows the agent's message being written until that `message` arrives and replaces it in
 // place, under the same key; the stored file keeps no deltas, only a step followed live sends them.
 // A subagent's `message`, `tool_call` and `tool_result` name the tool call it runs under (`parent_id`): the first one
 // turns that call into a `subagent` item in its agent's items, its own transcript nested to any depth. The `session`

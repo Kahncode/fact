@@ -56,7 +56,9 @@ class Standard(Workflow):
     checks = Checks(["lint", "test"], fix=implement, max_fixes=3)
     review = Agent("Review", prompt="review", answer=Review, writes=False, needs_change=True)
     address = Agent("Address review", prompt="address_review", then=checks, needs_change=True)
-    learn = Agent("Learn", prompt="learn", required=False, pr_text=False, paths=["docs/**", "**/*.md"], needs_change=True)
+    learn = Agent(
+        "Learn", prompt="learn", required=False, pr_text=False, paths=["docs/**", "**/*.md"], needs_change=True
+    )
     ship = ChangeSet(ci_fix=Agent("Fix CI", prompt="fix_ci"), max_ci_fixes=2, on_green="merge", rework=implement)
 
     async def steps(self) -> None:

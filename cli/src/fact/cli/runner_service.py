@@ -1,5 +1,5 @@
 """
-The runner as a user service: it starts at sign-in and restarts when it exits (`docs/spec/19-cloud.md`, A user service).
+The runner as a user service: it starts at sign-in and restarts when it exits (`connecting-a-runner.md`, A user service).
 
 A user service, never a system one, since Docker Desktop and the Claude login are the user's: a Scheduled Task at
 logon on Windows (`schtasks`, its definition an XML file it reads once), a LaunchAgent on macOS

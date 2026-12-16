@@ -9,7 +9,7 @@ import { formatDuration, formatUsd } from "@/lib/format";
 import { change, DEFAULT_ARM } from "@/lib/improve";
 import type { Column } from "@/lib/table";
 
-// An experiment's By arm table (docs/spec/21-experiments-and-benchmarks.md, Experiments): each built-in measure and
+// An experiment's By arm table (docs/spec/experiments.md, Experiments): each built-in measure and
 // score, the median of each arm's exposed runs, and the change from the default arm to the variant with the variant's
 // 90% interval; whole, or split by work type or by complexity, each sort of task under its own heading.
 

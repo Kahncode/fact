@@ -1,5 +1,5 @@
 """
-People's roles on projects, read from GitHub into `project_access` (`16-decisions.md`, Access comes from GitHub, one way).
+People's roles on projects, read from GitHub into `project_access` (`access.md`, Access comes from GitHub, one way).
 
 `resolve` reads one person's role on one project from GitHub (`github`); `effective_role` says whether a stored row
 counts now (`rows`, fail closed); `refresh` fills the rows at sign-in, for a webhook and in the task sync; `users`

@@ -3,7 +3,7 @@ What a range of commits changes: each file with its status, lines added and remo
 
 Two readers. A planning session's work branch against the default branch (`work_changes`, `outputs.changes`): every
 planning checkpoint that pushes the work branch records them on its `checkpoint` step, the source of the planning
-view's Spec tab (`docs/spec/11-ui-and-notifications.md`, Planning view), each diff taken from the merge base
+view's Spec tab (`docs/spec/ui-chats.md`, Planning view), each diff taken from the merge base
 (`origin/<default>...HEAD`), so what the default branch gained meanwhile never shows as the session's change. And a
 writing step's commits since its start (`fact.worker.step_changes`, its Files edited tab).
 """

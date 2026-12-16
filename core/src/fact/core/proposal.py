@@ -1,5 +1,5 @@
 """
-A planning proposal: the tasks a planning run proposes to create and the edits to existing ones (`08-planning.md`).
+A planning proposal: the tasks a planning run proposes to create and the edits to existing ones (`planning.md`).
 
 The planning agent answers it as structured output; a person reviews it in the planning view and Apply has fact write it
 through the task source (the `apply_proposal` control activity, `fact.core.tasks.proposals`), so the agent never holds

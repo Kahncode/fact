@@ -57,7 +57,7 @@ function Showing({ page, rows, total }: { page: number; rows: number; total: num
 }
 
 /**
- * The Runs page's body (docs/spec/11-ui-and-notifications.md, Pages, refined: Runs): filters, the filters an Insights
+ * The Runs page's body (docs/spec/ui-runs.md, Runs: Runs): filters, the filters an Insights
  * link set as removable chips, the total, one row per run and paging, for one project; a column's header sorts the
  * page shown. The caller keeps `search` (the URL).
  */

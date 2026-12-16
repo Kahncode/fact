@@ -1,5 +1,5 @@
 // The signup's confirmation token: the address and an expiry, signed with HMAC-SHA-256 under SUBSCRIBE_SECRET, so
-// /api/confirm needs no database (docs/spec/20-site.md, Signup). Format: `<address, base64url>.<expiry, unix
+// /api/confirm needs no database (docs/spec/site.md, Signup). Format: `<address, base64url>.<expiry, unix
 // seconds>.<signature, base64url>`.
 
 /** How long a confirmation link holds: 48 hours, in seconds. */

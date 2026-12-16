@@ -1,5 +1,5 @@
-# The `control-worker` image (`docs/deploy.md`): `fact control`, a supervisor following the API's version
-# (`docs/spec/19-cloud.md`, Upgrades): it fetches each version to serve from `upgrade.repository` into /data, syncs it
+# The `control-worker` image (`docs/guides/deploy.md`): `fact control`, a supervisor following the API's version
+# (`docs/spec/upgrades.md`, Upgrades): it fetches each version to serve from `upgrade.repository` into /data, syncs it
 # with uv and runs its `python -m fact.worker --role control` (the workflows and the control activities only; every
 # workspace activity runs on a runner, `fact runner` on the PC). A version bump needs no redeploy of this image.
 # Build from the repository root: docker build -f docker/control-worker.Dockerfile .

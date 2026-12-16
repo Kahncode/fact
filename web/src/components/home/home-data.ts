@@ -5,7 +5,7 @@ import { activeRunsQuery } from "@/api/home-queries";
 import { notificationsQuery } from "@/api/queries";
 import { groupRows, INFORMS, type InboxRow, type Notification } from "@/components/inbox/model";
 
-// What Home's Needs you and Running read of the notifications and the runs (docs/spec/11-ui-and-notifications.md,
+// What Home's Needs you and Running read of the notifications and the runs (docs/spec/ui-home.md,
 // Home). What only informs (a run finished or failed, a step's notice) is not asked of you.
 
 type Run = Schemas["RunRow"];

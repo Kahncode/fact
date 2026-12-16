@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import type { Status } from "@/lib/status";
 
-// The ten task states (docs/spec/11-ui-and-notifications.md, Task state): their order, words and tones, and the state
+// The ten task states (docs/spec/ui-tasks.md, Task state): their order, words and tones, and the state
 // an API task state alone reads as. `task-status.ts` tells which one a task is in.
 
 /** The task states, in the order a task goes through them. */

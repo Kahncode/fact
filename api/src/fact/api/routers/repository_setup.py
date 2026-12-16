@@ -1,5 +1,5 @@
 """
-`GET /projects/{project}/repository-setup`: the repository setup checklist (`docs/spec/12-integrations.md`).
+`GET /projects/{project}/repository-setup`: the repository setup checklist (`docs/spec/task-tracker.md`).
 
 For the home and each repository of the project (the home first, then the task repository when it is none of them),
 every check of `fact.core.repository_setup`, read with the App's existing permissions. It writes nothing: no setting,

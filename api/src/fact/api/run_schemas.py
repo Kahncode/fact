@@ -154,7 +154,7 @@ class OutputOut(BaseModel):
 
 
 class ScoreIn(BaseModel):
-    """A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number."""
+    """A score about the run in the path (the spec's `experiments.md`, Measures): a named number."""
 
     name: str = Field(min_length=1, max_length=100)
     value: float = Field(allow_inf_nan=False)

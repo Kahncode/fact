@@ -1,5 +1,5 @@
 """
-The runs' slots in their runner pools (`10-observability.md`, Run queue): what a pool's `max_concurrent_runs` counts.
+The runs' slots in their runner pools (`scheduling.md`, Run queue): what a pool's `max_concurrent_runs` counts.
 
 A run holds a slot from its start (`runs.holds_slot`) until a long wait gives it back (`POST /runs/{id}/slot` with
 `ask: false`, from `fact.sdk.slots`). Once the wait ends with work to do the run asks for one (`ask: true`): its row

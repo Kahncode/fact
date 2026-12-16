@@ -5,7 +5,7 @@ import { PencilImage } from "@/components/pencil-image";
 import { Heading, Section } from "@/components/ui/heading";
 
 // `/privacy`, the app's privacy notice, outside the app shell like `/login`, which links to it: open signed out too.
-// What it says is what fact sends (docs/spec/10-observability.md, Errors, monitors and alerts; Product analytics):
+// What it says is what fact sends (docs/spec/telemetry.md, Errors, monitors and alerts; Product analytics):
 // change one, change the other.
 
 function Points({ children }: { children: ReactNode }) {

@@ -15,7 +15,7 @@ import type { IconName } from "@/lib/icons";
 import { optimisticQueue } from "@/lib/optimistic-queue";
 import { HELD_GROUPS, heldGroup } from "@/lib/task-status";
 
-// The Tasks tab's Queue view (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the whole queue, what
+// The Tasks tab's Queue view (docs/spec/ui-tasks.md, Queue: Tasks): the whole queue, what
 // comes next, without filters (All tasks searches and filters). It lists fact's copy of the project's open tasks (the
 // task mirror), each placed in the queue by the API from the scheduler's own preview: running, next up in start
 // order and held (one table, a heading row per what holds the task itself). An idea (`fact:idea`), a planned task not
@@ -117,7 +117,7 @@ const PROJECT_HOLDS: readonly Schemas["Hold"][] = [
 ];
 
 /**
- * Says once that what holds every task of the project is the banner's (docs/spec/11-ui-and-notifications.md, Project
+ * Says once that what holds every task of the project is the banner's (docs/spec/project-problems.md, Project
  * problems): its most severe problem, with its fix, at the top of the page.
  */
 function ProjectHoldNote({ tasks }: { tasks: readonly Task[] }) {

@@ -18,7 +18,7 @@ import { Surface } from "@/components/ui/surface";
 import { shortKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
-// Home's Inbox (docs/spec/11-ui-and-notifications.md, Home): what waits on a person, one row per task with its
+// Home's Inbox (docs/spec/ui-home.md, Home): what waits on a person, one row per task with its
 // notification type's icon, as the inbox shows it, the first few (`HOME_SHOWN`). A row opens that item in the inbox,
 // where its card holds the action; the row has no button of its own. The heading opens the inbox. What needs nobody (a
 // failed or finished run's notice) is not here (`home-data.ts`).

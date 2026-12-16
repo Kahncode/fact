@@ -1,5 +1,5 @@
 """
-What a push to `main` asks CI to do on Railway (`.github/workflows/ci.yaml`, `docs/deploy.md` §4).
+What a push to `main` asks CI to do on Railway (`.github/workflows/ci.yaml`, `docs/guides/deploy-railway.md`).
 
     python scripts/deploy_changes.py <before> <after> >> "$GITHUB_OUTPUT"
 

@@ -1,5 +1,5 @@
 """
-Deploy a version bump of `main` to Railway: what CI's `deploy` and `railway-apply` jobs run (`docs/deploy.md` §4).
+Deploy a version bump of `main` to Railway: what CI's `deploy` and `railway-apply` jobs run (`deploy-railway.md`).
 
     uv run --group deploy python scripts/railway_deploy.py [<commit>] [--confirm-destructive]
 
@@ -46,7 +46,7 @@ RECENT_RUNS = 30
 EVERY_BUMP = ("api", "sync")
 # The services deployed only when what their image is built from changed since the commit the API runs: `temporal`
 # runs Temporal's server, whose restart drops every worker's connection, and `control-worker` is a supervisor that
-# follows the API's version by itself (`docs/spec/19-cloud.md`, Upgrades 6), so only a change to it needs its image;
+# follows the API's version by itself (`docs/spec/upgrades.md`, Upgrades 6), so only a change to it needs its image;
 # `temporal-ui` and `cloudflared` are a pinned image each, built from their Dockerfile alone
 IMAGE_SOURCES = {
     "control-worker": ("docker/control-worker.Dockerfile", "cli", "core", "uv.lock", ".python-version"),

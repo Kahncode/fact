@@ -1,4 +1,4 @@
-# fact's sandbox: one container per run of fact's own tasks (docs/spec/09-runners-and-harnesses.md, `docker` pool).
+# fact's sandbox: one container per run of fact's own tasks (docs/spec/sandboxes.md, `docker` pool).
 # git and git-lfs for the clone, Python 3.15 and uv for `.fact/repo.yaml`'s setup, lint and test commands, pnpm
 # (corepack) for the UI's packages in that setup, Node and the Claude Code CLI for agent sessions, Chromium's headless
 # shell and its libraries for the UI's Playwright scenarios. The worker runs

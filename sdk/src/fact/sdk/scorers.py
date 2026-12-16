@@ -1,5 +1,5 @@
 """
-Scorers: project code that scores finished runs, a batch at a time (`docs/spec/21-experiments-and-benchmarks.md`).
+Scorers: project code that scores finished runs, a batch at a time (`docs/spec/experiments.md`).
 
 ```python
 @scorer("diff_shape", sample=0.0, batch=10)

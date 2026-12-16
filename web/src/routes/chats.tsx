@@ -3,7 +3,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { ChatsView } from "@/components/chats/chats-view";
 import { asSearch, filterOf } from "@/lib/chats-search";
 
-// The Chats pages (docs/spec/11-ui-and-notifications.md, Chats): a project's tab at `/projects/<project>/chats`, the
+// The Chats pages (docs/spec/ui-chats.md, Chats): a project's tab at `/projects/<project>/chats`, the
 // chat opened beside the list at `/projects/<project>/chats/<key>` (`new`: a new chat), and Home's at `/chats`, whose
 // opened chat is in its search (`?project=&key=`). The Your turn filter is `?filter=your_turn` in both.
 

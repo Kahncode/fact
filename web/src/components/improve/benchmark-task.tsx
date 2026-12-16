@@ -18,7 +18,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Surface } from "@/components/ui/surface";
 import { comparisons, shortVersion, timelineMarks } from "@/lib/improve";
 
-// A benchmark task's page (docs/spec/21-experiments-and-benchmarks.md, Benchmarks), `improve/benchmarks/<key>`: what it
+// A benchmark task's page (docs/spec/benchmarks.md, Benchmarks), `improve/benchmarks/<key>`: what it
 // was copied from and where it starts, its cost and machine time per run over its points, marked where what ran
 // changed, then its points, switched to a comparison's (one point per variant of an experiment) when it has any.
 

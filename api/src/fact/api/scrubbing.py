@@ -1,5 +1,5 @@
 """
-Database text is scrubbed before it is stored (`docs/spec/19-cloud.md`, Secrets are scrubbed on write).
+Database text is scrubbed before it is stored (`docs/spec/secrets.md`, Secrets are scrubbed on write).
 
 `listen(session_class, held)` hooks the API's sessions (`fact.api.events.session_class`): before each flush, every
 column of `SCRUBBED` that a new or changed row sets (the text of a JSON value, each string in it) goes through

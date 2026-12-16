@@ -1,5 +1,5 @@
 """
-A refused project version's typed description: whose problem it is (`docs/spec/11-ui-and-notifications.md`, Refusals).
+A refused project version's typed description: whose problem it is (`docs/spec/project-problems.md`, Refusals).
 
 A worker that cannot load a project version classifies the failure by where its fix is made and sends it as the
 `refusal` field of its `error` notification, so the UI never parses the error text:

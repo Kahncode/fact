@@ -1,5 +1,5 @@
 """
-Sentry's cron monitors of the hosted factory (`docs/spec/10-observability.md`, Monitors): the services are up.
+Sentry's cron monitors of the hosted factory (`docs/spec/telemetry.md`, Monitors): the services are up.
 
 Each check-in declares its monitor's config (upserted by Sentry), so nobody creates a monitor by hand:
 

@@ -1,5 +1,5 @@
 """
-Harnesses as values (`docs/spec/09-runners-and-harnesses.md`, Harnesses): what each agent step runs its session with.
+Harnesses as values (`docs/spec/harnesses.md`, Harnesses): what each agent step runs its session with.
 
 ```python
 from fact.sdk import Agent, Workflow, claude_code, pi, secret

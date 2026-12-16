@@ -14,7 +14,7 @@ import {
   type Proposal,
 } from "@/lib/proposal";
 
-// The planning view's Tasks tab (docs/spec/11-ui-and-notifications.md, Planning view): the proposed tasks as cards
+// The planning view's Tasks tab (docs/spec/ui-chats.md, Planning view): the proposed tasks as cards
 // (DESIGN.md, Components: `ProposalCard`), indented under their parent, each new or edited, with its planned/ready
 // toggle, chips, and its body with Edit, Ask the planner about this and Remove. Every change stores the whole proposal
 // through the `edit` action; the planner hears of it on its next turn. Once committed, the cards link the tasks created.

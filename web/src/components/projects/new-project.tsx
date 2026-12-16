@@ -16,11 +16,11 @@ import { type RadioCardOption, RadioCards } from "@/components/ui/radio-cards";
 import { suggestedName } from "@/lib/factory";
 import { overLimit } from "@/lib/limits";
 
-// New project (docs/spec/11-ui-and-notifications.md, Projects and New project): pick a repository the GitHub App
+// New project (docs/spec/ui-home.md, Projects and New project): pick a repository the GitHub App
 // reaches, name the project and, for a home without `.fact/project.yaml`, choose where its tasks come from; Where its
 // tasks run is always asked. The project extends fact's stock workflows, so how it merges and which agent it runs are
 // theirs. Creating it starts its onboarding run with those choices
-// (docs/spec/12-integrations.md, Onboarding a project, Start).
+// (docs/spec/onboarding.md, Onboarding a project, Start).
 
 type Choices = Schemas["OnboardingChoices"];
 

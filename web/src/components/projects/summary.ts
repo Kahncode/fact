@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import { projectActivityQuery, projectsQuery } from "@/api/queries";
 import { needsYouRows, useOpenNotifications } from "@/components/home/home-data";
 
-// One project's summary (docs/spec/11-ui-and-notifications.md, Home and Pages and URLs): what the user home's cards,
+// One project's summary (docs/spec/ui-home.md, Home): what the user home's cards,
 // the project switcher's rows and the Projects page show of it. What needs you is counted from the open notifications,
 // one per task as the inbox groups them; the rest is the project's activity, read for every project at once.
 

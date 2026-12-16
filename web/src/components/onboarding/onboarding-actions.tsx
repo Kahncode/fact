@@ -10,7 +10,7 @@ import { CARD } from "@/components/ui/surface";
 import { useAllowed } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
-// The onboarding view's actions (docs/spec/12-integrations.md, Onboarding a project, Recovery): Stop while the run
+// The onboarding view's actions (docs/spec/onboarding.md, Onboarding a project, Recovery): Stop while the run
 // goes; once it ended, Restart (a new run of the same task, which picks up what the last one left on GitHub) and
 // Abandon (the project deleted, its task closed, and the onboarding PR closed if the person asks). None of them is in
 // the header's command box (`page-actions.ts`).

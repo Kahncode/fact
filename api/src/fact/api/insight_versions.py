@@ -1,5 +1,5 @@
 """
-Workflow versions (`docs/spec/05-domain-model.md`, Terms; `docs/spec/16-decisions.md`).
+Workflow versions (`docs/spec/glossary.md`, Terms; `docs/spec/README.md`).
 
 A run's version is the shape of its stage manifest (`runs.manifest`): each stage's id, executor and `loops_to`, in order,
 labels left out. Versions are numbered per project and workflow type, v1, v2, ..., in the order of each shape's first

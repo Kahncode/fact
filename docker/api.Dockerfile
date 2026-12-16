@@ -1,6 +1,6 @@
-# The `api` image (`docs/deploy.md`): the FastAPI app serving the built UI, migrations (`python -m fact.core.migrate`,
-# the pre-deploy command in .railway/railway.py) and the task sync (`python -m fact.api.sync`, the `sync` cron service).
-# Build from the repository root: docker build -f docker/api.Dockerfile .
+# The `api` image (`docs/guides/deploy.md`): the FastAPI app serving the built UI, migrations (`python -m
+# fact.core.migrate`, the pre-deploy command in .railway/railway.py) and the task sync (`python -m fact.api.sync`, the
+# `sync` cron service). Build from the repository root: docker build -f docker/api.Dockerfile .
 
 # The UI's brand images (web/public/brand/*.png, the pencil masks in web/public/brand/pencil/) are in git LFS, and Railway builds from a GitHub checkout without it,
 # so they arrive as pointer files: this stage swaps each pointer under web/public/ for its object, from GitHub's LFS
@@ -33,9 +33,9 @@ COPY pyproject.toml /app/pyproject.toml
 ARG FACT_FACTORY_SHA=""
 ARG RAILWAY_GIT_COMMIT_SHA=""
 ENV FACT_FACTORY_SHA=${FACT_FACTORY_SHA:-$RAILWAY_GIT_COMMIT_SHA}
-# A Sentry organization auth token (`docs/deploy.md` §6): with it the build uploads the UI's source maps for the
-# release and deletes them from `dist`; without it (CI's `images` job, a local build) it uploads nothing. Only this
-# stage sees it: the final image copies `dist` alone.
+# A Sentry organization auth token (`docs/guides/deploy-railway-variables.md`): with it the build uploads the UI's
+# source maps for the release and deletes them from `dist`; without it (CI's `images` job, a local build) it uploads
+# nothing. Only this stage sees it: the final image copies `dist` alone.
 ARG SENTRY_AUTH_TOKEN=""
 RUN pnpm build
 

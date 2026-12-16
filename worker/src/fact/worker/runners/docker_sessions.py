@@ -1,13 +1,13 @@
 """
 A chat's workspace on `DockerRunner` (`WorkspaceSpec.chat`: planning, AI edit): a session folder in a shared container.
 
-`docs/spec/16-decisions.md`, Light sessions share a sandbox per pool. Instead of a container of its own, a chat's run
-gets the folder `/workspace/<run_id>` in its pool's shared light container (`fact.core.light_sandbox`, started on first
-use by `docker_light.ensure`), its clones there cloned from the read-only repository cache as a light run's are; every
-command of the run (`Runner.exec`, the harness and its live process) runs in that container with that folder as its
-root. Its teardown ends the session's processes and deletes the folder (`docker_light.end_session`), never the
-container, which the runner stops once unused (`docker_light.stop_idle`). Each session's start logs whether the container
-was already running and how long the folder took (`light_session_ready`).
+`docs/spec/planning-sessions.md`, Light sessions share a sandbox per pool, and nothing waits on disk. Instead of a
+container of its own, a chat's run gets the folder `/workspace/<run_id>` in its pool's shared light container
+(`fact.core.light_sandbox`, started on first use by `docker_light.ensure`), its clones there cloned from the read-only
+repository cache as a light run's are; every command of the run (`Runner.exec`, the harness and its live process) runs
+in that container with that folder as its root. Its teardown ends the session's processes and deletes the folder
+(`docker_light.end_session`), never the container, which the runner stops once unused (`docker_light.stop_idle`). Each
+session's start logs whether the container was already running and how long the folder took (`light_session_ready`).
 """
 
 import time

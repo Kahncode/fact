@@ -7,7 +7,7 @@ import type { IconName } from "@/lib/icons";
 import { moveMenuFocus } from "@/lib/menu-keys";
 import { cn } from "@/lib/utils";
 
-// A menu's parts (docs/web/design/DESIGN.md, Components: Menu), inside a `Popover`. Four shapes share them: a
+// A menu's parts (docs/design/components.md, Components: Menu), inside a `Popover`. Four shapes share them: a
 // select's list (the chosen row ticked), an action menu (icon, label, key hint, group titles, a separator before the
 // destructive item), a switcher (a search field, the list, a footer action) and a multi-select (checkbox rows, Clear
 // and a count). Rows are `px-2 py-1.5`, the hovered or focused row `accent`.

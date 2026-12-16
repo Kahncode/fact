@@ -1,5 +1,5 @@
 """
-A person's switch of a scheduled task, off and on, with no commit (`12-integrations.md`, Scheduled tasks).
+A person's switch of a scheduled task, off and on, with no commit (`docs/spec/scheduled-tasks.md`, Scheduled tasks).
 
 A scheduled task is off while its mirror row carries `fact:planned`, on otherwise: the label is written through the
 internal task source on its row, its truth, and the schedule sync leaves it alone. An off task ignores its fires

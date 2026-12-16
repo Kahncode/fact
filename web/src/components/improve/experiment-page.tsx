@@ -16,7 +16,7 @@ import { StatusChip } from "@/components/ui/chip";
 import { formatUsd } from "@/lib/format";
 import { change, comparedArms, formatChange } from "@/lib/improve";
 
-// An experiment's page (docs/spec/21-experiments-and-benchmarks.md, Experiments), `improve/experiments/<name>`: its
+// An experiment's page (docs/spec/experiments.md, Experiments), `improve/experiments/<name>`: its
 // description, Analyze (a run of the factory's `analyze`), Ship and Stop (each AI edit seeded with the latest report,
 // an admin's), its headline numbers, its latest report and the By arm table.
 

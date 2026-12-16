@@ -1,5 +1,5 @@
 """
-Dry runs (`docs/spec/21-experiments-and-benchmarks.md`, Dry runs): a run mode, any workflow touching nothing outside it.
+Dry runs (`docs/spec/benchmarks.md`, Dry runs): a run mode, any workflow touching nothing outside it.
 
 A dry run (`RunInput.dry`) starts each repository at its `RepoCheckout.base_sha`, in a clone with no later ref and no
 remote; the framework calls no `external` activity (`fact.core.activity_specs.ActivitySpec.external`), the API gives it

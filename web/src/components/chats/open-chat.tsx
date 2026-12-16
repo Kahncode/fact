@@ -2,7 +2,7 @@ import { isEditKey, NEW_CHAT, ShowProjectContext } from "@/lib/chats";
 import { EditChat } from "@/routes/edit";
 import { NewPlanningChat, PlanningChat } from "@/routes/plan";
 
-// The chat opened beside the Chats list (docs/spec/11-ui-and-notifications.md, Chats): the session page of its variant,
+// The chat opened beside the Chats list (docs/spec/ui-chats.md, Chats): the session page of its variant,
 // its conversation, composer and panel. A new chat (`new`) is planning's empty page, an AI edit the project's edit,
 // any other a task's planning. On Home its header names its project.
 

@@ -1,7 +1,7 @@
 import type { Agent, Item, ToolCall } from "@/lib/transcript";
 import { callLabel } from "@/lib/work-summary";
 
-// Places in a transcript to jump to (docs/spec/11-ui-and-notifications.md, Step output): its errors, for the `N errors
+// Places in a transcript to jump to (docs/spec/ui-runs.md, Step output): its errors, for the `N errors
 // ‹ ›` stepper, and the rows matching a search. Both come from fact's transcript events alone, so they read the same
 // for every harness. A place names the subagents to open, the row in that agent's pane, and the folded line and the
 // tool call to open there; the places run in reading order, a subagent's at its line in its parent.

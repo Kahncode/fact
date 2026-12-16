@@ -1,5 +1,5 @@
 """
-A scorer's *waiting runs* (`docs/spec/21-experiments-and-benchmarks.md`, Scorers), read from state.
+A scorer's *waiting runs* (`docs/spec/experiments.md`, Scorers), read from state.
 
 An ended run of the scorer's project (a run that started; never a scoring run) waits for the scorer when something asks
 for it and the scorer's current version has not scored it (no score of that scorer and version names it):

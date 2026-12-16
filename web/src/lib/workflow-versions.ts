@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { dayLabel } from "@/lib/day-chart";
 
-// A workflow dashboard's versions and changes (docs/spec/11-ui-and-notifications.md, Workflow dashboard): which days a
+// A workflow dashboard's versions and changes (docs/spec/ui-insights.md, Workflow dashboard): which days a
 // version covers (the charts keep the whole window and highlight them), where each version first ran on a chart, what
 // changed from the version before, which stages are new within the window, and each number's change against the
 // previous window or the previous version.

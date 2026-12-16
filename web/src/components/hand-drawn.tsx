@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// Hand-drawn touches (docs/spec/11-ui-and-notifications.md, Look and feel): the circled active tab, the inbox badge
+// Hand-drawn touches (docs/design/patterns.md, Look and feel): the circled active tab, the inbox badge
 // (the empty states' sketches are in `sketches.tsx`). Pencil-like strokes that do not close cleanly; never used on data
 // or the workflow graph.
 

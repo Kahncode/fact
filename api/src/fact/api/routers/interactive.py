@@ -161,7 +161,7 @@ async def apply(run_id: str, request: Request, session: Session) -> Touched:
 @router.post("/runs/{run_id}/session/commit", dependencies=[USER, project("write", by_run())])
 async def commit(run_id: str, request: Request, session: Session) -> Touched:
     """
-    Commit a planning session's plan: land its spec, write its tasks, end the run (`08-planning.md`, Proposal and commit).
+    Commit a planning session's plan: land its spec, write its tasks, end the run (`planning-sessions.md`, Proposal and commit).
 
     Accepted at once: the commit runs after the response, and its failure shows in the session's `commit_error`. 409
     with the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.

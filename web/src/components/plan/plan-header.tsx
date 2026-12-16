@@ -10,7 +10,7 @@ import { isDiscarded } from "@/lib/planning-draft";
 import { useSessionCopy, type SessionCopy } from "@/lib/session-variant";
 import type { Status } from "@/lib/status";
 
-// The session page's header (docs/spec/11-ui-and-notifications.md, Planning view; AI edit): where it is (a task's
+// The session page's header (docs/spec/ui-chats.md, Planning view; AI edit): where it is (a task's
 // planning, a project's AI edit), the title, the session's state, its cost and turns, and no action: every action is
 // docked beside Send.
 

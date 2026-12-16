@@ -1,5 +1,5 @@
 """
-A planning session's draft (`docs/spec/08-planning.md`, Drafts): its run's stop, and the agent session a resume restores.
+A planning session's draft (`planning-sessions.md`, Drafts): its run's stop, and the agent session a resume restores.
 
 `stop_draft` ends the run `stopped`, after `interactive.idle_stop` without a message (reason `idle`) or on Pause
 (`paused`), keeping the draft: the proposal, the conversation, the work branch and the agent's saved session file.

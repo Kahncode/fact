@@ -1,5 +1,5 @@
 """
-The demo snapshot's edits (`docs/spec/20-site.md`, The demo: edited, and said so), read from `demo_edits.yaml`.
+The demo snapshot's edits (`docs/spec/demo.md`, The demo: edited, and said so), read from `demo_edits.yaml`.
 
 - `leave_out`: runs taken out whole, each with its reason: only for mishaps that say nothing about a real project.
 - `stage`: runs made up to show a state the moment lacks, on a task of the snapshot, ending at the moment.

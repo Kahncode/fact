@@ -23,7 +23,7 @@ type WorkflowInsights = Schemas["WorkflowInsights"];
 type Stage = Schemas["ManifestStage"];
 type StageInsight = Schemas["StageInsight"];
 
-// A workflow's dashboard (docs/spec/11-ui-and-notifications.md, Workflow dashboard), top to bottom: the version bar,
+// A workflow's dashboard (docs/spec/ui-insights.md, Workflow dashboard), top to bottom: the version bar,
 // the headline numbers, how long a run takes, what a run costs, PRs merged and runs per day, the stage graph linked to
 // its table, the versions, then the tokens. Picking a stage (its node or its row) opens its panel in the split view; a second click,
 // its close button or Escape closes it. Picking a version (the bar, a chart's version line, a Versions row) filters the

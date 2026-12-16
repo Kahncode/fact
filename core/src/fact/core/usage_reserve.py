@@ -4,7 +4,7 @@ A harness account's reserve: the share of each Claude usage window left to the p
 A window is full when its utilization is at or above `1 - reserve` (`claude.reserve.five_hour` for `five_hour`,
 `claude.reserve.weekly` for the three weekly windows), or when it is rejecting. The runner holding the account
 (`fact.worker.usage_watch`) pauses every pool it serves once a window is full, until `paused_until`, the last full
-window's reset plus `RESET_MARGIN`, with `full_reason` as the pause's reason (`docs/spec/19-cloud.md`, A runner pool
+window's reset plus `RESET_MARGIN`, with `full_reason` as the pause's reason (`docs/spec/runner-pools.md`, A runner pool
 can be paused). The factory stores no window: the reserve is the runner's business.
 """
 

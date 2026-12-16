@@ -11,7 +11,7 @@ import type { Column } from "@/lib/table";
 import { cn } from "@/lib/utils";
 import { formatChange } from "@/lib/workflow-versions";
 
-// A workflow's stage table (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stages): six columns, the stage,
+// A workflow's stage table (docs/spec/ui-insights.md, Stages): six columns, the stage,
 // the runs that reached it, attempts per run (with its bar of runs by attempts, the only bar of the table), time per run
 // and cost per run (each its average per run, a sparkline of its daily median and the change of its average against the
 // previous window or version), and the runs that failed there. Stage time is the machine time of the stage's steps in

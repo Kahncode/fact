@@ -1,5 +1,5 @@
 """
-fact's own errors to Sentry (`docs/spec/10-observability.md`, Errors, monitors and alerts).
+fact's own errors to Sentry (`docs/spec/telemetry.md`, Errors, monitors and alerts).
 
 `init_error_reports` starts the Sentry SDK once at a process's start (the API, the task sync, the control worker, a
 runner) when a DSN is given, and does nothing without one: dev, tests and self-hosted factories send nothing. What

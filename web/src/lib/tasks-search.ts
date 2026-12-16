@@ -3,8 +3,8 @@ import { isSessionTaskKey } from "@/lib/task-key";
 import { CLOSED_STATUSES, FILTER_STATUSES, type TaskStatusName } from "@/lib/task-states";
 import { taskStatus } from "@/lib/task-status";
 
-// The Tasks tab's view and, in All tasks, its search and filters, kept in the URL (docs/spec/11-ui-and-notifications.md,
-// Pages, refined: Tasks): `?view=all&state=needs_you&label=fact:ready&type=bug&priority=high&text=login`, `&closed=true`
+// The Tasks tab's view and, in All tasks, its search and filters, kept in the URL (docs/spec/ui-tasks.md,
+// Views: Tasks): `?view=all&state=needs_you&label=fact:ready&type=bug&priority=high&text=login`, `&closed=true`
 // for the closed tasks. `state` is the Status filter, on the task's one state (`FILTER_STATUSES`, `@/lib/task-states`);
 // `done` and `dropped` list closed tasks only, the others open ones. A closed planning session task (New task's,
 // `fact:<project>/plan-<n>`, the record of its session) shows only under Done or Dropped.

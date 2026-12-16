@@ -1,7 +1,7 @@
 """
 The GitHub runners part of a project's GitHub check (`POST /projects/{project}/github/check`).
 
-For a project on a `github` pool (`docs/spec/09-runners-and-harnesses.md`, GitHub runners), whether the App can
+For a project on a `github` pool (`docs/spec/github-runners.md`, GitHub runners), whether the App can
 dispatch its runner workflow in the home: the installation grants `actions: write`, and the workflow file is on the
 home's default branch. Each missing one is named in `problems`. Never the token.
 """

@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// The kill switch (docs/spec/19-cloud.md, Kill switch): the factory's halt, Halt, Release and Stop all. Admin's Kill
+// The kill switch (docs/spec/operations.md, Kill switch): the factory's halt, Halt, Release and Stop all. Admin's Kill
 // switch page reads the halt from its own route; every page's banner reads it from the session, which every signed-in
 // person may read, again each minute so a halt set with `curl` shows without a reload.
 

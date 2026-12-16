@@ -4,7 +4,7 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { Tag } from "@/components/ui/chip";
 
-// A project running nothing is something to act on: feed its queue (docs/spec/11-ui-and-notifications.md, Inbox). It is
+// A project running nothing is something to act on: feed its queue (docs/spec/ui-inbox.md, Inbox). It is
 // not a stored notification but read from state, so it is there while the project is idle and gone the moment a run
 // starts. Idle means active, not paused, and no run going but those waiting on a person; its row opens the project's
 // Queue, which shows why (nothing in it, or what blocks each task).

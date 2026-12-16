@@ -180,7 +180,7 @@ function RunLinks({
 }
 
 /**
- * The opened item (docs/spec/11-ui-and-notifications.md, Inbox): one framed card that fills the window's height and
+ * The opened item (docs/spec/ui-inbox.md, Inbox): one framed card that fills the window's height and
  * scrolls inside itself. What it asks first, then the task it is about: the context to decide or answer. There is no
  * Resolve: an item asking for something leaves the inbox once that is done; one that informs, once read.
  */

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { notificationsQuery, projectsQuery } from "@/api/queries";
 import type { Schemas } from "@/api/client";
 
-// Desktop notifications while the app is open (docs/spec/11-ui-and-notifications.md, Notifications): one for every
+// Desktop notifications while the app is open (docs/spec/notifications.md, Notifications): one for every
 // new notification, through the browser's Notification API. Permission is asked once, at the first click or key
 // press (browsers ignore a request no gesture made). Clicking one opens its item in its project's inbox.
 

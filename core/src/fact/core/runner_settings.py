@@ -2,8 +2,8 @@
 Which pools a runner on this machine serves and how it runs each (`runner.pools`; `fact runner --pool --token`).
 
 Runner-local: only `fact runner` and the runner processes it starts read it, never the API or the control worker. How a
-machine runs a pool (`docker` or `local`) and the sandbox limits are its own (`docs/spec/19-cloud.md`, A runner decides
-how it runs a pool), so a project's config never reaches another person's machine.
+machine runs a pool (`docker` or `local`) and the sandbox limits are its own (`docs/spec/runner-pools.md`, A runner
+decides how it runs a pool), so a project's config never reaches another person's machine.
 """
 
 import os

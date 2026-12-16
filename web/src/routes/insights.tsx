@@ -19,7 +19,7 @@ import {
 } from "@/lib/insights";
 import { useNow } from "@/lib/use-now";
 
-// A project's Insights tab at `/<project>/insights` (docs/spec/11-ui-and-notifications.md, Insights; Insights
+// A project's Insights tab at `/<project>/insights` (docs/spec/ui-insights.md, Insights; Insights
 // navigation: Left sidebar): the dashboard picked in the left sidebar, the project overview or one workflow's dashboard
 // (`?workflow=<type>`, and `?version=<n>` for one of its versions), over a time range (`?range=7d|30d|90d`, 30 days
 // by default) switched in the bar pinned to the top of the window (a workflow's version bar, or `RangeBar` on the overview).

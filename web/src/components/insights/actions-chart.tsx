@@ -4,7 +4,7 @@ import { EndLabel, TrendChart, YGrid, type PlotProps } from "@/components/insigh
 import { topRounded } from "@/lib/day-chart";
 import { bottomRounded, niceScale, stepLine, type Columns } from "@/lib/trend-chart";
 
-// Human actions per day (docs/spec/11-ui-and-notifications.md, Insights): what waits on a person at each day's end
+// Human actions per day (docs/spec/ui-insights.md, Insights): what waits on a person at each day's end
 // is the main plot, a step area; under it a strip of the day's flow, opened rising from its zero line and resolved
 // hanging below it, so direction as well as color tells them apart. Each has its own scale; they share the columns.
 

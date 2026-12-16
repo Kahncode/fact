@@ -1,5 +1,5 @@
 """
-Change sets merged per day (`docs/spec/11-ui-and-notifications.md`, Insights): each on the UTC day it merged.
+Change sets merged per day (`docs/spec/ui-insights.md`, Insights): each on the UTC day it merged.
 
 A change set's merge time is its output row's `updated_at`: the row is written last when it is recorded `merged` (by
 the run when fact merges, by the task sync when a person does, within one pass), and nothing writes it after. The

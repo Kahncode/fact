@@ -4,7 +4,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { dayTitle } from "@/lib/day-chart";
 import { cn } from "@/lib/utils";
 
-// A stage table's sparkline (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stages): a daily median over the
+// A stage table's sparkline (docs/spec/ui-insights.md, Stages): a daily median over the
 // window as a line, broken on days without one. The pointer picks the nearest day and, once focused, the arrow keys move
 // between days; the day picked is ringed and its tooltip says the day, the median and the runs.
 

@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// The Improve tab's reads and writes (docs/spec/21-experiments-and-benchmarks.md, The Improve tab): a project's
+// The Improve tab's reads and writes (docs/spec/experiments.md, The Improve tab): a project's
 // benchmark tasks and their points, its experiments and their reports, its scorers. Every key starts with `runs`, so
 // a run's change hint (a benchmark run ending, an analysis recording its report) reads them again.
 

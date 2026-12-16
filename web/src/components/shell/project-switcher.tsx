@@ -9,7 +9,7 @@ import { Popover } from "@/components/ui/popover";
 import { OPEN_SWITCHER } from "@/lib/shortcuts";
 import { tabRoute } from "@/lib/switch-tab";
 
-// The project switcher (docs/spec/11-ui-and-notifications.md, Pages and URLs): first in the header on every page. It
+// The project switcher (docs/spec/ui.md, Pages and URLs): first in the header on every page. It
 // names where you are (Home, or the project with how many of its tasks need you) and opens Home, every project as the
 // user home's cards show it, and All projects. Picking a project keeps the tab you are on. `g p` opens it. It is the
 // switcher shape of the shared menu (a search field, the list, a footer action) in a `Popover`.

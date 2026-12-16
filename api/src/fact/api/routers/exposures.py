@@ -1,5 +1,5 @@
 """
-A run's exposures and an analysis run's experiment (`docs/spec/21-experiments-and-benchmarks.md`, Experiments).
+A run's exposures and an analysis run's experiment (`docs/spec/experiments.md`, Experiments).
 
 - `PUT /api/v1/runs/{run_id}/exposures/{experiment}` (`runner(run=True)`): the run reached the experiment's branch
   (`self.experiment`, the `record_exposure` control activity), in arm `variant` at stage `stage`. The first is kept:

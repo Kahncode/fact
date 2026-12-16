@@ -8,7 +8,7 @@ import { Callout } from "@/components/ui/callout";
 import { StatusDot } from "@/components/ui/status-dot";
 import { cn } from "@/lib/utils";
 
-// One loading, empty and error pattern for every page (docs/spec/11-ui-and-notifications.md, Shared patterns).
+// One loading, empty and error pattern for every page (docs/design/patterns.md, Shared patterns).
 
 export type LoadingSize = "page" | "section";
 

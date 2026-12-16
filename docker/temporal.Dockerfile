@@ -1,7 +1,7 @@
-# The `temporal` service's image (`docs/deploy.md`, `docs/spec/19-cloud.md`): Temporal's server built with fact's
+# The `temporal` service's image (`docs/guides/deploy.md`, `docs/spec/hosting.md`): Temporal's server built with fact's
 # authorizer (deploy/temporal/server/, the one change config cannot make), its config (deploy/temporal/config.yaml: TLS
 # on the public frontend, the JWT claim mapper and authorizer) and start.py, which brings the schema of `temporal-db` up
-# to date, registers the namespace and runs the server. Its variables are in docs/deploy.md.
+# to date, registers the namespace and runs the server. Its variables are in docs/guides/deploy.md.
 # Build from the repository root: docker build -f docker/temporal.Dockerfile .
 
 FROM golang:1.26.11-alpine AS server

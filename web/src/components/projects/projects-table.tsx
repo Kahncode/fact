@@ -16,7 +16,7 @@ import type { Column } from "@/lib/table";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 
-// The Projects page's table (docs/spec/11-ui-and-notifications.md, Projects and New project): one row per project with
+// The Projects page's table (docs/spec/ui-home.md, Projects and New project): one row per project with
 // its state, what needs you, its runs going and next up, and its last 7 days. A row opens the project, an onboarding one
 // its onboarding view.
 

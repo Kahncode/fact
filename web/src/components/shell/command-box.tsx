@@ -168,7 +168,7 @@ function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
 }
 
 /**
- * The header's search and command box (docs/spec/11-ui-and-notifications.md, Keyboard and search): finds projects,
+ * The header's search and command box (docs/spec/ui.md, Keyboard and search): finds projects,
  * tasks, runs and pages, lists the recent tasks and runs before any text, and the open page's actions. Arrow keys move
  * through the list, Enter runs the highlighted item, Escape leaves.
  */

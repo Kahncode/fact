@@ -1,5 +1,5 @@
 """
-Deleting a project (`docs/spec/16-decisions.md`, Deleting a project): everything fact holds of it goes, GitHub stays.
+Deleting a project (`docs/spec/ui-settings.md`, Deleting a project): everything fact holds of it goes, GitHub stays.
 
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs, scores,
 upgrade restarts, lost-run records and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,

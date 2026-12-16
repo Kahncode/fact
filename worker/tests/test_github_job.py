@@ -1,7 +1,7 @@
 """
 A GitHub runners job: the runner workflow fact ships, what the job prints, the queue it polls and when it exits.
 
-The job's log is public on a public repository (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: Public logs).
+The job's log is public on a public repository (`docs/spec/github-runners.md`, GitHub runners: Public logs).
 """
 
 import json

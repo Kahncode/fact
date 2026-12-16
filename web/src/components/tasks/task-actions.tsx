@@ -15,7 +15,7 @@ import { hasDraft, planLabel } from "@/lib/planning-draft";
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
 
-// A task page's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the Tasks page's rows have
+// A task page's actions (docs/spec/ui-tasks.md, Task detail: Tasks): the Tasks page's rows have
 // none, so a run starts only where the task is in view: its page, and a failed run's page (`RunNowButton`).
 
 /** The Run now button, off with why in its tooltip while the task cannot start; it opens Run now's form. */

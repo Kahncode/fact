@@ -1,14 +1,15 @@
 # The hosted factory's overlay (FACT_ENV=production): the control plane on Railway, the factory DB on Supabase
-# (`docs/spec/19-cloud.md`, setup in `docs/deploy.md`). It is read on top of fact.yaml; secrets never go here, they are
-# Railway service variables (FACT_DATABASE_URL, FACT_SERVICE_TOKEN, FACT_SESSION_SECRET, the GitHub App's key, ...).
+# (`docs/spec/hosting.md`, setup in `docs/guides/deploy.md`). It is read on top of fact.yaml; secrets never go here,
+# they are Railway service variables (FACT_DATABASE_URL, FACT_SERVICE_TOKEN, FACT_SESSION_SECRET, the GitHub App's key,
+# ...).
 data_dir: /data # the images' data folder; on `api` a Railway volume (artifacts, step logs), elsewhere ephemeral
 temporal:
   address: temporal.railway.internal:7236 # the internal frontend, on Railway's private network (deploy/temporal/config.yaml)
   namespace: default
   retention_days: 14
-  ui_url: https://temporal-admin.sofact.dev # behind Cloudflare Access through the Tunnel (`docs/deploy.md` §7)
-  # What `GET /api/v1/version` tells installed runners to connect to (`docs/deploy.md` §12). All public: the CA's
-  # certificate, never its key. The port is the `temporal` service's TCP proxy's, chosen by Railway
+  ui_url: https://temporal-admin.sofact.dev # behind Cloudflare Access through the Tunnel (`docs/guides/deploy-accounts.md`)
+  # What `GET /api/v1/version` tells installed runners to connect to (`docs/guides/connect-a-runner.md`). All public:
+  # the CA's certificate, never its key. The port is the `temporal` service's TCP proxy's, chosen by Railway
   public:
     address: temporal.sofact.dev:57396
     server_name: temporal.sofact.dev
@@ -30,7 +31,8 @@ api:
   host: "::" # Railway's private network is IPv6; "::" takes IPv4 too
   port: 8000
   url: http://api.railway.internal:8000 # how the control worker and the task sync reach the API
-# Webhooks keep the mirror current and wake runs; the polls slow to a fallback (`docs/deploy.md`, GitHub webhooks)
+# Webhooks keep the mirror current and wake runs; the polls slow to a fallback (`docs/guides/deploy-accounts.md`, The
+# GitHub App)
 github_webhooks: true
 # The hourly Railway cron runs one pass stopping after 55 minutes, so two never overlap
 task_sync:
@@ -38,11 +40,12 @@ task_sync:
 # The factory's own runner pool (`factory.runner_pool`), serving `_factory` alone, by `fact runner` on the PC with a
 # token of `_factory/docker`; every other project's pools are in its own .fact/project.yaml.
 pools:
-  - name: docker # how the PC's runner runs it is its own (`runner.pools`, docs/deploy.md)
+  - name: docker # how the PC's runner runs it is its own (`runner.pools`, docs/guides/deploy.md)
     max_concurrent_runs: 3
 worker:
   keep_awake: false # no Windows machine in the cloud
-# fact's own errors to Sentry once `FACT_SENTRY__DSN` is set (`docs/deploy.md`, Sentry and PostHog); nothing without it
+# fact's own errors to Sentry once `FACT_SENTRY__DSN` is set (`docs/guides/deploy-railway-variables.md`, Sentry and
+# PostHog); nothing without it
 sentry:
   environment: production
   traces_sample_rate: 0.1 # the share of API requests and worker activities traced

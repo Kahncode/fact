@@ -1,5 +1,5 @@
 """
-A project's AI edit (`docs/spec/16-decisions.md`, AI edit; `fact.api.ai_edit`): start or continue it, read it, discard it.
+A project's AI edit (`docs/spec/ui-chats.md`, AI edit; `fact.api.ai_edit`): start or continue it, read it, discard it.
 
 `POST /projects/{project}/edit` (`{message?}`, the project's admins) starts the project's edit, or continues the one it
 has: a draft resumes (its run gets the message, if any, as its first prompt, `RunInput.resume_message`); an edit

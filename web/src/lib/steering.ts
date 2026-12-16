@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client";
 
-// Add instruction's instructions still queued, as the run's status query lists them (docs/spec/11-ui-and-notifications.md,
+// Add instruction's instructions still queued, as the run's status query lists them (docs/spec/ui-runs.md,
 // Run detail): the center of the run page shows only these; once an agent step's session takes one, it leaves them
 // and shows in that step's Instructions tab (`lib/step-instructions.ts`).
 

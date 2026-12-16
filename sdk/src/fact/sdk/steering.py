@@ -1,7 +1,7 @@
 """
 A person's instructions to a running run, the steering part of `HumanSteps` (`fact.sdk.human`).
 
-Steering (Add instruction, `docs/decisions/2026-12/10-1800-steering-reaches-the-running-session.md`): each instruction
+Steering (Add instruction, `docs/as-built/agent-sessions.md`, Instructions a person gave): each instruction
 is queued in workflow state with its author and time. While an agent step whose harness declares `steer` runs
 (`while_running`), each queued one is handed to that session through `deliver_steering`, which returns once the
 session took it; the step's end settles what was handed but not confirmed from the attempt's events file

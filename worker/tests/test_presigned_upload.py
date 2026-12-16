@@ -1,5 +1,5 @@
 """
-A runner's artifacts go straight to storage (`19-cloud.md`, Credentials stay where they belong).
+A runner's artifacts go straight to storage (`docs/spec/secrets.md`, Credentials stay where they belong).
 
 The API, on the S3 store, presigns; the runner, with its pool token alone, uploads the transcript and log to a local
 S3 itself.

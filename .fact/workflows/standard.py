@@ -1,5 +1,5 @@
 """
-Standard: from a task to a PR, then through review to the merge (`docs/spec/07-reference-workflow.md`).
+Standard: from a task to a PR, then through review to the merge (`docs/spec/standard-workflow.md`).
 
 Implement (the workspace is prepared and set up for it); loop lint (which fixes what it can) and test, each its own
 stage, with fix sessions; review against the acceptance criteria, `address` if it asks for changes; `learn`; then

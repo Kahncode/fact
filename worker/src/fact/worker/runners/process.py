@@ -57,7 +57,7 @@ BATCH_SUFFIXES = frozenset({".cmd", ".bat"})
 
 
 class UnsafeBatchArgumentError(OSError):
-    """A `.cmd`/`.bat` would get an argument cmd.exe re-parses: refused rather than escaped (see docs/decisions.md)."""
+    """A `.cmd`/`.bat` would get an argument cmd.exe re-parses: refused rather than escaped (see docs/as-built/harness-adapters.md)."""
 
 
 def resolve(argv0: str, env: Mapping[str, str], cwd: Path) -> str:

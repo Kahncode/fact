@@ -8,7 +8,7 @@ import { ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
 import { FACTORY_PROJECT } from "@/lib/factory";
 
-// Admin's Pools (docs/spec/11-ui-and-notifications.md, Admin; Runners): the factory project's own pools, which run
+// Admin's Pools (docs/spec/ui-settings.md, Admin; Runners): the factory project's own pools, which run
 // onboarding and the factory's other work, in the cards of Settings' Runners section (Pause, Resume, Remove, Connect a
 // runner). The factory project has no Settings to hold them: its `.fact/` ships with fact.
 

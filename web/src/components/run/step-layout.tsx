@@ -6,7 +6,7 @@ import { SPLIT_PX, usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 import { useWindowWidth } from "@/lib/use-window-width";
 import { cn } from "@/lib/utils";
 
-// The run page with a step open (docs/spec/11-ui-and-notifications.md, Run graph): from 1280 px a split view across
+// The run page with a step open (docs/spec/ui-runs.md, Run graph): from 1280 px a split view across
 // the whole window, the page on the left (centered in its room, as wide as it is without the panel at most) and the
 // step's panel on the right, sliding open and closed, as tall as the window below the header
 // and resizable with its drag handle (480 px to 75% of the window, about half by default, remembered in this

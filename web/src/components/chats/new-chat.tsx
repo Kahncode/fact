@@ -12,7 +12,7 @@ import { NEW_CHAT } from "@/lib/chats";
 import { FACTORY_PROJECT } from "@/lib/factory";
 import { useShortcuts } from "@/lib/shortcuts";
 
-// New chat (docs/spec/11-ui-and-notifications.md, Chats): it opens an empty chat in the project, where the first message
+// New chat (docs/spec/ui-chats.md, Chats): it opens an empty chat in the project, where the first message
 // creates the session (nothing exists before it, as New task). On Home it first asks which project, among the active
 // ones the person may write. `c` opens it, as the button does.
 

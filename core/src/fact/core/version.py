@@ -3,7 +3,7 @@ fact's one version, and the ranges projects declare against it.
 
 fact and its SDK share one semver version, set in the root `pyproject.toml` (every workspace package takes it from
 there). Before 1.0 a breaking change moves the minor version and a compatible one the patch
-(`docs/spec/06-workflow-authoring.md`, Versions). A project declares the versions it works with in its
+(`docs/spec/workflow-versions.md`, Versions). A project declares the versions it works with in its
 `.fact/project.yaml` (`fact: "~0.1"`); `in_range` says whether this fact is one of them.
 
 Ranges follow npm's syntax, without pre-releases: comparators separated by spaces must all hold, and alternatives are

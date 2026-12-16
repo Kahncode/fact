@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 
-// The one search of a step's output, the log's and the transcript's (docs/spec/11-ui-and-notifications.md, Step
+// The one search of a step's output, the log's and the transcript's (docs/spec/ui-runs.md, Step
 // output): a search field in the output's bar, Enter and Shift+Enter moving to the next and previous match, and where
 // the current match is ("2 of 7", "No match"). What matches and how a move shows it is the view's own.
 

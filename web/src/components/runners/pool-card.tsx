@@ -14,7 +14,7 @@ import { Surface } from "@/components/ui/surface";
 import { overLimit } from "@/lib/limits";
 import { connectedLabel, pauseLabel, poolLoad, poolName, type Pool } from "@/lib/runners";
 
-// One pool of Settings' Runners section (docs/spec/11-ui-and-notifications.md, Runners): its name, its status line
+// One pool of Settings' Runners section (docs/spec/ui-settings.md, Runners): its name, its status line
 // (runners connected, slots free of total, its pause with who set it), Pause or Resume (no timer: a person's pause
 // lasts until a person resumes), Connect a runner, then its runners, or the empty state with the `factory` sketch.
 

@@ -1,5 +1,5 @@
 """
-GitHub runners jobs (`docs/spec/09-runners-and-harnesses.md`, GitHub runners): which run a job's OIDC token is for.
+GitHub runners jobs (`docs/spec/github-runners.md`, GitHub runners): which run a job's OIDC token is for.
 
 fact records each Actions run it dispatches the runner workflow as (`record_dispatch`, table `github_dispatches`). A
 job's verified OIDC token (`fact.core.github.oidc.GitHubJob`) is for a run only when its `run_id` is such a record,

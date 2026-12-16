@@ -1,5 +1,5 @@
 """
-Artifacts (`19-cloud.md`, Credentials stay where they belong).
+Artifacts (`docs/spec/secrets.md`, Credentials stay where they belong).
 
 A runner asks for presigned URLs of its own runs' artifacts (`POST /artifact-urls`) and uploads and downloads through
 them, straight to the store: Supabase Storage hosted, the API's own `/presigned` routes on the local folder

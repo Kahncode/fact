@@ -2,7 +2,7 @@
 Artifact store: files (logs, transcripts, diffs) kept outside the DB and addressed by key.
 
 A store scrubs every text artifact it is given before storing it (`put_bytes`, `put_file`, `put_stream`;
-`docs/spec/19-cloud.md`, Secrets are scrubbed on write): a UTF-8 text goes through `fact.core.secrets` with the secrets
+`docs/spec/secrets.md`, Secrets are scrubbed on write): a UTF-8 text goes through `fact.core.secrets` with the secrets
 the process holds (`held`), anything else is stored as is. A failed scan raises `SecretsError` and stores nothing. The
 one exception is what a runner wrote, which it scrubbed itself: its presigned upload to the local store
 (`put_stream(..., scrub=False)`, as S3 stores it) and the live append (`append`).
@@ -83,7 +83,8 @@ class ArtifactStore(Protocol):
     Every write scrubs a text artifact first (`scrubbed`), but a runner's own upload (`put_stream` with `scrub`
     False). Every call but `put_stream` blocks: call it from async code through `asyncio.to_thread`. `presign` returns a URL
     that allows one method on one key for `expires_in` seconds with no other credential: what a runner uploads and
-    downloads through (`19-cloud.md`, Credentials stay where they belong). The local store's is a path on the API.
+    downloads through (`docs/spec/secrets.md`, Credentials stay where they belong). The local store's is a path on the
+    API.
     """
 
     def put_bytes(self, key: str, data: bytes) -> None: ...

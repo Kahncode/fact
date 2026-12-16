@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 
 type PR = Schemas["RunPR"];
 
-// How a merged change set merged, from its change set output (docs/spec/05-domain-model.md, Terms): fact merged it
+// How a merged change set merged, from its change set output (docs/spec/glossary.md, Terms): fact merged it
 // with no person's review, or a maintainer approved it first or a person merged it.
 
 export const MERGE_REVIEW_LABELS: Record<Schemas["Merge"], string> = {

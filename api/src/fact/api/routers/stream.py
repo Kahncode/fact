@@ -1,10 +1,10 @@
 """
-Server push over SSE: open pages learn about changes without polling (`11-ui-and-notifications.md`, Frontend tech).
+Server push over SSE: open pages learn about changes without polling (`docs/spec/ui.md`, Frontend tech).
 
 - `GET /stream?topic=...`: change hints, `{type, id, project, run}` for each run, step, notification or project a
   write changed (`fact.api.events`), only those of the topics the client names (`events.Topic`: `project:<name>`,
   `run:<id>`, `home`, `notifications`), never every project's, and a person's only of their own projects
-  (`fact.api.stream_access`, `docs/spec/19-cloud.md`, Auth). Clients refetch what
+  (`fact.api.stream_access`, `docs/spec/access.md`, Auth). Clients refetch what
   they show; there are no event ids or replay, so a client that reconnects refetches everything.
   An anonymous visitor follows one public project (`project:<name>`, the `stream()` policy checks it), receives only
   its hints, and the stream ends at its next hint once the project is no longer public; at most
@@ -16,7 +16,7 @@ Server push over SSE: open pages learn about changes without polling (`11-ui-and
   saying it uploaded (`POST /artifact-writes`, an interactive turn's transcript about every 100 ms); with the S3 store
   the runner writes straight to storage, so it also looks every second. The one path the UI reads output through: an
   anonymous visitor of a public project reads it too, the stored bytes as a member does, as the runner scrubbed them
-  before uploading (`19-cloud.md`, Auth: Views, not files; Secrets are scrubbed on write).
+  before uploading (`docs/spec/access.md`, Auth: Views, not files; Secrets are scrubbed on write).
 - `GET /steps/{id}/output/{log|transcript|raw_transcript}/stream`: the same by step id, signed in only.
 - `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
 """
