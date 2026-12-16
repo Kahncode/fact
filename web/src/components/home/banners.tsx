@@ -146,6 +146,33 @@ export function PublicViewBanner() {
   );
 }
 
+/** Where the demo's banner links: the site it is the demo of. */
+export const DEMO_SITE = "https://sofact.dev";
+
+/**
+ * The public view's banner in the demo (docs/spec/20-site.md, The demo): what the visitor looks at, and no sign-in, as
+ * the demo has none; its link goes back to the site.
+ */
+export function DemoBanner() {
+  return (
+    <Callout
+      banner
+      tone="neutral"
+      icon="makePublic"
+      role="status"
+      className="sm:px-6"
+      actions={
+        <a href={DEMO_SITE} className="text-sage-ink hover:underline">
+          sofact.dev
+        </a>
+      }
+    >
+      <span className="font-semibold">Demo:</span> a static snapshot of fact building fact, edited
+      to show every state. Read only.
+    </Callout>
+  );
+}
+
 /** The top of every page of a project a signed-in person only reads: their access comes from GitHub, so no sign-in. */
 export function ViewerBanner() {
   return (

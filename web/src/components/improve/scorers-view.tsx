@@ -11,6 +11,7 @@ import { Tag } from "@/components/ui/chip";
 import { formatUsd } from "@/lib/format";
 import { NEW_SCORER_PROMPT, shortVersion } from "@/lib/improve";
 import type { Column } from "@/lib/table";
+import { now } from "@/lib/clock";
 
 // Improve's Scorers view (docs/spec/21-experiments-and-benchmarks.md, Scorers): the project's scorers (`.fact/scorers/`,
 // its own or its base's), each with the scores it writes, what its scoring runs run as, what asks for it (experiments,
@@ -47,7 +48,7 @@ function ScorePastRuns({ project, scorer }: { project: string; scorer: string })
         choices={RANGES}
         pending={score.isPending}
         onPick={(days) => {
-          const end = new Date();
+          const end = now();
           score.mutate({ scorer, start: new Date(end.getTime() - Number(days) * DAY_MS), end });
         }}
       />

@@ -2,10 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation, useParams } from "@tanstack/react-router";
 
 import { projectQuery } from "@/api/queries";
-import { ProblemBanner, PublicViewBanner, ViewerBanner } from "@/components/home/banners";
+import {
+  DemoBanner,
+  ProblemBanner,
+  PublicViewBanner,
+  ViewerBanner,
+} from "@/components/home/banners";
 import { Page } from "@/components/page";
 import { Empty } from "@/components/states";
 import { useAllowed, type Allowed } from "@/lib/access";
+import { currentDemo } from "@/lib/demo";
 import { isOnboardingPath } from "@/lib/onboarding";
 
 // A project's pages; their tabs are in the header (`AppShell`), and the banners of its most severe problem and of a
@@ -57,7 +63,9 @@ export function ProjectLayout() {
   }
   return (
     <>
-      {data && allowed.banner === "public" && <PublicViewBanner />}
+      {data &&
+        allowed.banner === "public" &&
+        (currentDemo() ? <DemoBanner /> : <PublicViewBanner />)}
       {data && allowed.banner === "reader" && <ViewerBanner />}
       {data?.status === "active" && <ProblemBanner project={project} />}
       <Outlet />
