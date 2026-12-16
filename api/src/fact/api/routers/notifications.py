@@ -20,7 +20,7 @@ from fact.api.auth import RUNNER, SERVICE
 from fact.api.auth.policy import runner, service
 from fact.api.auth.scope import refuse_pool_token, require_run_notification
 from fact.api.deps import get_session
-from fact.api.human_needs import human_needs
+from fact.api.human_needs import ItemNeed, human_needs
 from fact.api.notification_resolve import key_prefix, notification_created, resolve
 from fact.core.enums import DEFAULT_SEVERITY, HumanNeed, NotificationSeverity, NotificationType
 from fact.core.model_columns import utcnow
@@ -69,6 +69,8 @@ class NotificationOut(BaseModel):
     refusal: Refusal | None = None  # a refused version's class, worker, machine, pool, home SHA, sandbox, file, line
     # what it needs from a person: an action (Done) or an instruction (an answer, a reschedule) (`fact.api.human_needs`)
     human_need: HumanNeed | None = None
+    approve_label: str | None = None  # a gate's own names for its two buttons, where its workflow gave them
+    decline_label: str | None = None
 
 
 async def _out(session: AsyncSession, *items: Notification) -> list[NotificationOut]:
@@ -79,7 +81,7 @@ async def _out(session: AsyncSession, *items: Notification) -> list[Notification
     needs = await human_needs(session, items)
     return [
         NotificationOut.model_validate(n).model_copy(
-            update={"task_key": n.task_key or keys.get(n.run_id or ""), "human_need": needs.get(n.id)}
+            update={"task_key": n.task_key or keys.get(n.run_id or ""), **needs.get(n.id, ItemNeed())._asdict()}
         )
         for n in items
     ]

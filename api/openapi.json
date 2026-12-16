@@ -2327,10 +2327,11 @@
         "type": "string"
       },
       "HumanNeed": {
-        "description": "What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens.",
+        "description": "What a gate needs from a person: a blocked agent session's `action` or `instruction`, or fact's own `retry`.",
         "enum": [
           "action",
-          "instruction"
+          "instruction",
+          "retry"
         ],
         "title": "HumanNeed",
         "type": "string"
@@ -3171,6 +3172,17 @@
       },
       "NotificationOut": {
         "properties": {
+          "approve_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approve Label"
+          },
           "body": {
             "title": "Body",
             "type": "string"
@@ -3179,6 +3191,17 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "decline_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decline Label"
           },
           "dedupe_key": {
             "title": "Dedupe Key",
@@ -10440,9 +10463,31 @@
       "TaskNeeds": {
         "description": "What a task or run needs from a person: its newest open inbox item asking for something.\n\nEvery notification type but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's\npage, the step's panel and in the inbox.",
         "properties": {
+          "approve_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approve Label"
+          },
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "decline_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decline Label"
           },
           "gate_id": {
             "anyOf": [

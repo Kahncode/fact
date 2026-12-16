@@ -90,3 +90,8 @@ async def test_two_gates_at_the_same_stage_get_their_own_ids() -> None:
         ("approve-1", "approve", 1),
         ("approve-2", "approve", 2),
     ]
+    asked = [r.detail for r in fakes.of(REPORT_STATUS) if r.event == "gate_opened"]
+    assert asked == [  # the task's comment names the buttons the Inbox shows
+        "first (choose **Approve** or **Decline** in fact's inbox)",
+        "second (choose **Deploy** or **Not now** in fact's inbox)",
+    ]

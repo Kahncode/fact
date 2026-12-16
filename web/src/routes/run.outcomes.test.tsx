@@ -58,7 +58,7 @@ test("a run waiting for review asks for the review on its page and in its step's
       pr.url,
     );
   }
-  expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull(); // GitHub ends a review, not fact
+  expect(screen.queryByRole("button", { name: /Approve|Decline/ })).toBeNull(); // GitHub ends a review, not fact
   expect(screen.queryByRole("link", { name: "Open the run" })).toBeNull(); // this is the run's page
 });
 

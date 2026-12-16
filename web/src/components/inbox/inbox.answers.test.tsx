@@ -18,7 +18,7 @@ test("answering a question from the side pane sends the answer, and the gate lea
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
-  expect(within(pane).queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
+  expect(within(pane).queryByRole("button", { name: /Approve|Decline/ })).toBeNull();
   fireEvent.change(within(pane).getByLabelText("Your answer"), { target: { value: "go ahead" } });
   fireEvent.click(within(pane).getByRole("button", { name: /Answer/ }));
 
@@ -55,13 +55,13 @@ test("a gate's answer the API refuses as not valid says which field and why", as
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
-  fireEvent.click(within(pane).getByRole("button", { name: /Reject/ }));
+  fireEvent.click(within(pane).getByRole("button", { name: /Decline/ }));
 
   expect(await within(pane).findByText(/note: at most 4000 characters/)).toBeInTheDocument();
 });
 
-// A gate asking no need (onboarding's `review`, checks out of fixes) keeps Approve and Reject.
-test("the keyboard opens the highlighted item and rejects a gate asking no need", async () => {
+// A gate with no need (onboarding's `review`, a project's own) is a choice: Approve and Decline.
+test("the keyboard opens the highlighted item and declines a choice", async () => {
   const posted = serve([notification({ id: 1, created_at: new Date().toISOString() })]);
   renderWithRouter(<OpenInbox />);
   await unresolvedList();
@@ -99,7 +99,7 @@ test("an action gate is Done with its instructions, and the keyboard opens its S
 
   expect(card).toHaveTextContent(/^Needs human action\. Do this, then choose Done\./);
   expect(card).toHaveTextContent("Add the deploy key.");
-  expect(within(card).queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
+  expect(within(card).queryByRole("button", { name: /Approve|Decline/ })).toBeNull();
   fireEvent.keyDown(document, { key: "x" });
   const stop = await within(card).findByRole("form", { name: "Stop run" });
   fireEvent.change(within(stop).getByRole("textbox"), { target: { value: "not now" } });

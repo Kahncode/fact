@@ -25,7 +25,8 @@ A call runs the loop from its three slots, each replaceable by passing a callabl
   `needs_human`, and one whose activity failed (timed out, interrupted twice) ends it `failed`. Fixes never write the
   PR text.
 - `on_exhausted` (`ask_a_person`): once `max_fixes` fixes are spent (or a fix did not pass), the `needs_human` gate:
-  approve sends the loop round again (its note goes to the next fix session), reject ends the run `needs_human`.
+  it needs a `retry` (`HumanNeed`): Try again approves it, which sends the loop round again (its note goes to the next
+  fix session); Stop stops the run; a rejected gate (through the API) ends it `needs_human`.
   The slot gets the failures and how many fixes ran, and returns the instructions to loop again with, or None to end
   the run.
 
@@ -44,7 +45,7 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP
     from fact.core.activity_inputs import CheckResult
-    from fact.core.enums import RunEndCause, StepExecutor, StepOutcome
+    from fact.core.enums import HumanNeed, RunEndCause, StepExecutor, StepOutcome
     from fact.core.fact_check import FACT_CHECK
     from fact.core.gates import GateDecision
     from fact.core.git_inputs import FactDirChangedInput, StepChangesInput
@@ -158,10 +159,10 @@ def stuck(checks: Checks, failures: list[Failure], fixes: int) -> str:
 
 
 async def ask_a_person(checks: Checks, run: Run, failures: list[Failure], fixes: int) -> str | None:
-    """Ask at the `needs_human` gate (the default `on_exhausted` slot): approve loops again with its note, reject ends."""
-    stuck_text = stuck(checks, failures, fixes)
+    """Ask at the `needs_human` gate (the default `on_exhausted` slot): Try again loops with its note, a reject ends."""
     details = {
-        "summary": f"{stuck_text}. Approve to try again, reject to end the run.",
+        "summary": f"{stuck(checks, failures, fixes)}.",
+        "human_need": HumanNeed.RETRY.value,
         "stage": checks.failed_stage(failures),
     }
     answer = await run.human.gate(QUESTION_STAGE, details)

@@ -2034,7 +2034,7 @@
         "experiment": "async def (self, name: str) -> Assignment | None",
         "fact_run": "attribute: cached_property",
         "fact_steps": "async def (self) -> RunResult | None",
-        "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer",
+        "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer",
         "github_event": "def (self, event: GitHubEvent) -> None",
         "harness": "attribute: ClassVar[Harness | None]",
         "input": "property -> RunInput",
@@ -2207,7 +2207,7 @@
         "experiment": "async def (self, name: str) -> Assignment | None",
         "fact_run": "attribute: cached_property",
         "fact_steps": "async def (self) -> RunResult | None",
-        "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer",
+        "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer",
         "github_event": "def (self, event: GitHubEvent) -> None",
         "harness": "attribute: ClassVar[Harness | None]",
         "input": "property -> RunInput",
@@ -2448,5 +2448,5 @@
       "passed": 0
     }
   },
-  "version": "0.24.1"
+  "version": "0.24.2"
 }

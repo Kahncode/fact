@@ -31,6 +31,10 @@ GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a 
 # interactive step waits for the person, but a `send` while a turn runs is queued as its next message
 SEND_MESSAGE = "send_message"
 
+# in a gate's `details`: the names its workflow gave its two buttons (`self.gate(..., approve=, decline=)`)
+APPROVE_LABEL = "approve_label"
+DECLINE_LABEL = "decline_label"
+
 NOTE_MAX_CHARS = 4000
 STEER_MAX_CHARS = 8000
 

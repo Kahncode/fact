@@ -12,6 +12,7 @@ later, or it ran before. Each run's totals are summed again over its steps left 
 
 from collections.abc import Iterable
 from datetime import datetime
+from typing import Any
 
 from fact.api.mirror.issue import TRUSTED
 from fact.api.run_predicates import MergedBy, merged_by
@@ -30,6 +31,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 NEEDS_HUMAN_LABEL = "fact:needs-human"
+OLD_RETRY = ". Approve to try again, reject to end the run."  # checks out of fixes, before fact 0.24.2
+OLD_GATE_LINE = "\n\nApprove or reject it in the inbox."  # a gate's notification, before 13 Dec 2026
 WAITING_EXECUTORS = frozenset({"gate", "human"})  # a step at a gate waits on a person
 
 
@@ -82,7 +85,7 @@ def _reopen_run(session: Session, run: Run, at: datetime) -> bool:
         if _after(step.started_at or step.queued_at, at):
             session.delete(step)
         elif _after(step.ended_at, at):
-            step.ended_at, step.outcome, step.outputs = None, None, None
+            step.ended_at, step.outcome, step.outputs = None, None, _open_gate(step)
             step.status = StepStatus.WAITING if step.executor in WAITING_EXECUTORS else StepStatus.RUNNING
     for output in session.scalars(select(RunOutput).where(RunOutput.run_id == run.id)):
         if output.created_at > at:
@@ -101,6 +104,35 @@ def _reopen_run(session: Session, run: Run, at: datetime) -> bool:
     left = session.scalars(select(Step.status).where(Step.run_id == run.id)).all()
     run.status = RunStatus.WAITING if StepStatus.WAITING in left else RunStatus.RUNNING
     return True
+
+
+def _open_gate(step: Step) -> dict[str, Any] | None:
+    """Return the outputs of a gate still open, as it had them then: what it asks, without the answer given later."""
+    asked = step.inputs or {}
+    if step.executor != "gate" or "details" not in asked:
+        return None
+    return {"gate_id": f"{step.stage_id}-{step.attempt}", "stage": asked.get("stage"), "details": asked["details"]}
+
+
+def word_gates(session: Session) -> int:
+    """
+    Word the gates older fact versions recorded as today's do, so their cards name today's buttons; return how many.
+
+    Checks out of fixes asked to approve or reject and named no need, and every gate's notification ended with a line
+    saying to approve or reject it.
+    """
+    worded = 0
+    for step in session.scalars(select(Step).where(Step.executor == "gate")):
+        for field in ("inputs", "outputs"):
+            held = getattr(step, field) or {}
+            details = held.get("details") or {}
+            if OLD_RETRY in str(details.get("summary", "")):
+                new = {**details, "summary": details["summary"].replace(OLD_RETRY, "."), "human_need": "retry"}
+                setattr(step, field, {**held, "details": new})
+                worded += field == "inputs"
+    for item in session.scalars(select(Notification).where(Notification.notification_type == "gate_waiting")):
+        item.body = item.body.removesuffix(OLD_GATE_LINE).replace(OLD_RETRY, ".")
+    return worded
 
 
 def _events(session: Session, at: datetime) -> dict[str, int]:

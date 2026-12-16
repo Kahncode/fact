@@ -126,7 +126,7 @@ export const Icons = {
   stop: CircleStop,
   instruct: MessageSquarePlus, // Add instruction
   approve: ThumbsUp,
-  reject: ThumbsDown,
+  decline: ThumbsDown, // the other button of a choice (a gate with no need), beside `approve`
   retry: RotateCcw, // do it again: Reschedule a held task, Try again
   sync: RefreshCw,
   add: Plus, // creates something: New task, Add task (a benchmark task)

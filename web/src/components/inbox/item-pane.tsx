@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import type { Decision } from "@/components/needs-you/gate";
+import type { Decision } from "@/components/needs-you/gate-fields";
 import {
   gateOf,
   gateStage,
