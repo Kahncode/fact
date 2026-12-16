@@ -13,8 +13,8 @@ The call runs the opening turn (the prompt, with the call's `context` as `$conte
 acts through the `send_message` update (`fact.core.gates.SessionAction`):
 
 - **Send**: the message joins the task's conversation and the agent's next turn answers it, resuming the same harness
-  session (`AgentSteps.turn`). A reply is the agent's final text (`StepResult.final_message`, streamed to the person
-  as it is written) and its structured answer's optional `output`, validated against the step's `output` model; the
+  session (`AgentSteps.turn`). A reply is its structured answer's required `reply` (streamed to the person as it is
+  written where the harness can), with its optional `output`, validated against the step's `output` model; the
   last valid one is the step's current output.
 - **Edit**: the person's whole new output (validated against the step's `output` model) replaces the current one; the
   agent hears of it with the next message, as it heard of its own.

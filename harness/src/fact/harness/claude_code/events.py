@@ -2,7 +2,8 @@
 Claude Code's stream-json messages as fact's transcript events (`fact.core.harness_protocol`).
 
 The session id once known; the agent's text as it is written from the main session's partial messages
-(`stream_event` text deltas, `--include-partial-messages`), then its text and tool calls whole from `assistant`
+(`stream_event` text deltas, `--include-partial-messages`), and so is its answer's `reply`, decoded from the partial
+input of its `StructuredOutput` call (`input_json_delta`, `fact.harness.claude_code.reply_stream`), then its text and tool calls whole from `assistant`
 messages, tool results from `user` ones, each a subagent's naming the tool call it runs under (`parent_id`, the
 stream's `parent_tool_use_id`); the session's folder (`cwd`, from its `init` message) with its id; the usage so far each time it changes (what a step cut short records); a
 progress line per `result` (a session Claude Code woke again sends one per part); and the session's notices
@@ -22,8 +23,9 @@ from fact.core.harness_protocol import (
     UsageEvent,
 )
 from fact.core.types import Usage
-from fact.harness.claude_code.collector import Collector, part
+from fact.harness.claude_code.collector import ANSWER_TOOL, Collector, part
 from fact.harness.claude_code.notices import NoticeTranslator
+from fact.harness.claude_code.reply_stream import ReplyStream
 from pydantic import BaseModel
 
 
@@ -37,6 +39,7 @@ class EventTranslator:
         self._usage: Usage | None = None
         self._results = 0
         self._notices = NoticeTranslator()
+        self._replies: dict[int, ReplyStream] = {}  # the main session's `StructuredOutput` blocks, by index
 
     def events(self, message: dict[str, Any]) -> list[BaseModel]:
         out: list[BaseModel] = []
@@ -55,7 +58,7 @@ class EventTranslator:
                 self._usage = usage
                 out.append(UsageEvent(usage=usage))
         elif message_type == "stream_event":
-            if (delta := _text_delta(message)) is not None:
+            if (delta := _text_delta(message) or self._reply_delta(message)) is not None:
                 out.append(TextDeltaEvent(text=delta))
         elif message_type == "user":
             out += [e for block in content if (e := _tool_result(block, parent_id)) is not None]
@@ -67,6 +70,27 @@ class EventTranslator:
             out.append(ProgressEvent(text=text))
         out += self._notices.events(message)
         return out
+
+    def _reply_delta(self, message: dict[str, Any]) -> str | None:
+        """Return the text a main-session partial message adds to its answer's `reply`; None when it adds none."""
+        event = message.get("event")
+        if message.get("parent_tool_use_id") or not isinstance(event, dict):
+            return None
+        index = event.get("index")
+        kind = event.get("type")
+        if kind == "message_start":
+            self._replies.clear()
+        elif kind == "content_block_start" and isinstance(index, int):
+            block = event.get("content_block")
+            if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == ANSWER_TOOL:
+                self._replies[index] = ReplyStream()
+        elif kind == "content_block_stop" and isinstance(index, int):
+            self._replies.pop(index, None)
+        elif kind == "content_block_delta" and isinstance(index, int) and (stream := self._replies.get(index)):
+            delta = event.get("delta")
+            if isinstance(delta, dict) and isinstance(piece := delta.get("partial_json"), str):
+                return stream.feed(piece) or None
+        return None
 
 
 def is_partial(message: dict[str, Any] | None) -> bool:
