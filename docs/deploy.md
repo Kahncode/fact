@@ -201,12 +201,30 @@ follows keeps the version and deploys nothing. Deploys never overlap (one concur
 group runs also deploys the newest version bump whose deploy was canceled with the rest of its CI green: a canceled
 deploy is never lost. A commit older than the one the API runs is skipped, so pushes deploy in order. The control
 worker follows the API's version by itself (M5.4): its image is redeployed only when the supervisor changed.
-Nothing is deployed by hand. CI holds the `RAILWAY_TOKEN` secret, a Railway
+Nothing else deploys but the `Deploy` workflow (Deploying by hand, below). CI holds the `RAILWAY_TOKEN` secret, a Railway
 project token for `production`, in the GitHub environment `production`: the jobs that reach Railway run in it, and
 its deployment branch rule admits `main` only, so no PR's code ever runs with it. The `Railway plan` workflow runs a
 PR's own `.railway/railway.py`, so it has its own environment, `railway-plan`, with its own copy of the secret and the
 owner as required reviewer: its job waits for **Review deployments > Approve** on the PR's checks once you have read
 the change (decided 3 Dec 2026, #516).
+
+**Deploying by hand** (going back to an older version, or a commit that kept the version): on GitHub, **Actions >
+Deploy > Run workflow**, from `main`, with the environment and the commit's SHA (`.github/workflows/deploy.yaml`,
+`scripts/manual_deploy.py`). It works while the API is down. It deploys the services CI's deploy would, in the same
+concurrency group, and ends once the API runs the commit; the control worker and the runners follow within a minute or
+so. It never applies `.railway/`: the configuration stays `main`'s. It refuses:
+
+- a commit that is not on `main`, or whose CI on `main` was not green (a push of only docs has no CI run);
+- a commit missing a migration the running version has: there are no downgrades. Fix forward, or restore the database;
+- a commit with a lower `API_COMPAT`, unless you tick **Deploy even if API_COMPAT goes back**: the older API may refuse
+  the workers still finishing runs on the newer version. Stop the open runs first (Kill switch).
+
+Going back does not hold: the next version bump of `main` deploys over it, and a `railway-apply` may deploy a newer
+bump whose deploy was canceled. Revert the bad change on `main` before the next bump.
+
+`production` is the only environment today. To add one: a GitHub environment of its name, admitting `main` only, whose
+`RAILWAY_TOKEN` secret is a Railway project token of that environment; its API's version URL in `VERSION_URLS`
+(`scripts/railway_config.py`); and its name in the workflow's `environment` options.
 
 **Changing the project**: edit `.railway/railway.py` in a PR. The `Railway plan` workflow, once you approve its job,
 comments the plan on the PR (`railwayapp/config`), and once the PR is merged and CI is green, CI's `railway-apply` job applies that plan as

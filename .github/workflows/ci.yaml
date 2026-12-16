@@ -418,8 +418,8 @@ jobs:
       - run: echo "every job passed or was skipped"
 
   # Deploying to Railway (docs/deploy.md §4, docs/spec/19-cloud.md, Upgrades): until 1.0 a version bump of `main` is a
-  # deploy. Railway deploys nothing by itself (no service has a branch trigger), so these jobs are the only way one
-  # starts, and only once every job above is green on the push.
+  # deploy. Railway deploys nothing by itself (no service has a branch trigger), so these jobs and the
+  # `Deploy` workflow (deploy.yaml, by hand) are the only ways one starts, and only once every job above is green.
   changes:
     # What the push asks for: the root pyproject.toml's version moved (a patch included), `.railway/` changed
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
