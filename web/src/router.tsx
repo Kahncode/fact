@@ -63,10 +63,15 @@ const projectsRoute = createRoute({
 const newProjectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/new/project",
+  validateSearch: (search: Record<string, unknown>): { deleted?: string | undefined } => ({
+    deleted: typeof search.deleted === "string" ? search.deleted : undefined,
+  }),
   component: function NewProjectRoute() {
     const navigate = newProjectRoute.useNavigate();
     return (
       <NewProjectPage
+        deleted={newProjectRoute.useSearch().deleted}
+        onDismiss={() => void navigate({ search: {}, replace: true })}
         onRegistered={(project) =>
           navigate({ to: "/projects/$project/onboarding", params: { project } })
         }
