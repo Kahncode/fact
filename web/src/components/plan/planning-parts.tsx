@@ -10,7 +10,7 @@ import { DiscardButton } from "@/components/plan/session-actions";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { NEW_CHAT } from "@/lib/chats";
-import { hasDraft, isDiscarded } from "@/lib/planning-draft";
+import { hasDraft, isDiscarded, planLabel } from "@/lib/planning-draft";
 import { asApplied } from "@/lib/proposal";
 import { outputData, plural } from "@/lib/session-outputs";
 
@@ -92,7 +92,7 @@ function endedWords(
   if (isDiscarded(run)) {
     return (
       <>
-        <b>Discarded.</b> The conversation stays; Plan starts a new session afresh.
+        <b>Discarded.</b> The conversation stays; {planLabel(task)} starts a new session afresh.
       </>
     );
   }
@@ -106,7 +106,7 @@ function endedWords(
   }
   return (
     <>
-      <b>This session ended</b> ({run.outcome ?? "finished"}). Plan starts a new one.
+      <b>This session ended</b> ({run.outcome ?? "finished"}). {planLabel(task)} starts a new one.
     </>
   );
 }
@@ -189,7 +189,7 @@ export function PlanEnded({
       }}
     >
       <Icon name="ai" />
-      {committed ? "Continue" : "Plan"}
+      {committed ? "Continue" : planLabel(task)}
     </Button>
   );
   return (

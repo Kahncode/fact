@@ -1,7 +1,12 @@
+import { useNavigate } from "@tanstack/react-router";
+
+import { useNewTask } from "@/api/planning-queries";
 import { CodeSpans } from "@/components/home/banners";
 import { Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
+import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import type { Need } from "@/components/needs-you/need";
+import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
 
 // The Inbox card of a project problem the API keeps or a project's runner sent (docs/spec/11-ui-and-notifications.md,
@@ -18,6 +23,31 @@ const RUNNER_FIXES: Record<string, (machine: string) => string> = {
 function pauseOf(key: string): { pool: string; paused: Paused } {
   const [, , pool = "", paused] = key.split(":");
   return { pool, paused: paused === "pool_reserve" ? "pool_reserve" : "pool_paused" };
+}
+
+/** The red branch's card. Plan starts a planning chat on its failed checks and opens it. */
+function RedBranchCard({ need, project }: { need: Need; project: string }) {
+  const create = useNewTask(project);
+  const navigate = useNavigate();
+  const checks = need.body.replace(/\s*This item leaves the inbox[^\n]*$/, "");
+  const plan = () => {
+    create.mutate(`${need.title}. Find the cause and plan the fix.\n\n${checks}`, {
+      onSuccess: (started) => {
+        void navigate({
+          to: "/projects/$project/chats/$key",
+          params: { project, key: started.key },
+        });
+      },
+    });
+  };
+  return (
+    <NeedsYouCard reason="The default branch is red." error={create.error?.message}>
+      <Button writes size="sm" variant="secondary" pending={create.isPending} onClick={plan}>
+        <Icon name="ai" />
+        Plan
+      </Button>
+    </NeedsYouCard>
+  );
 }
 
 export function ProblemCard({ need, project }: { need: Need; project: string }) {
@@ -62,10 +92,8 @@ export function ProblemCard({ need, project }: { need: Need; project: string }) 
         </NeedsYouCard>
       );
     case "default_branch_red":
-      // informational: nothing to do here, it leaves the inbox once the branch is green again
-      return (
-        <NeedsYouCard reason="The default branch is red: its failed checks are listed above. This leaves the inbox once they pass." />
-      );
+      // informational: it leaves the inbox once the branch is green again, whoever fixes it
+      return <RedBranchCard need={need} project={project} />;
     default:
       return null;
   }

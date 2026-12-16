@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { Notice, NoticeType } from "@/lib/transcript";
+import type { Notice, NoticeType } from "@/lib/transcript-notices";
 import { cn } from "@/lib/utils";
 
 // Something that happened to an agent session rather than in its conversation (a compaction, a rate limit, a retry, a

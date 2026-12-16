@@ -101,8 +101,8 @@ function AgentOutput({
 }) {
   const output = useOutputStream(step, "transcript", parseEvent);
   const root = useMemo(
-    () => buildTranscript(output.items, output.count),
-    [output.items, output.count],
+    () => buildTranscript(output.items, output.count, step.status === "finished"),
+    [output.items, output.count, step.status],
   );
   const changes = useStepChanges(step);
   const files = useMemo(() => filesEdited(changes, root), [changes, root]);

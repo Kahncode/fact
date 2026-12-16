@@ -20,7 +20,9 @@ test("a project's Chats tab lists its chats with their states; Your turn filters
     .getByRole("link", { name: /Chats/ });
   await expect(tab).toContainText("1");
   await tab.click();
-  await expect(page).toHaveURL(/\/projects\/demo\/chats$/);
+  // it opens on the newest chat waiting on the person
+  await expect(page).toHaveURL(/\/projects\/demo\/chats\/fact%3Ademo%2Fplan-\d+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITLES[1]);
 
   const list = page.getByRole("list", { name: "Chats" });
   for (const [title, state] of [
@@ -100,12 +102,42 @@ test("a long message grows the composer's field up to its limit, Send still in v
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeInViewport();
 });
 
+test("the composer's field is dragged up from its top right corner, Send still in view", async ({
+  page,
+}) => {
+  await page.goto("/projects/demo/chats/new");
+  const field = page.getByRole("textbox", { name: "Message" });
+  await expect(field).toBeEnabled();
+  const handle = page.getByRole("separator", { name: "Resize the message" });
+  await expect(page.getByRole("list", { name: "Chats" })).toBeVisible(); // the page is laid out
+  const height = async () => (await field.boundingBox())?.height ?? 0;
+  const empty = await height();
+
+  const drag = async (by: number) => {
+    const { width } = (await handle.boundingBox()) ?? { width: 0 };
+    await handle.hover({ position: { x: width - 8, y: 5 } }); // once it is still, in its corner
+    const box = await handle.boundingBox();
+    const [x, y] = [(box?.x ?? 0) + width - 8, (box?.y ?? 0) + 5];
+    await page.mouse.down();
+    await page.mouse.move(x, y + by, { steps: 3 });
+    await page.mouse.up();
+  };
+  await drag(-100);
+  await expect.poll(height).toBe(empty + 100);
+  await drag(-600);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await handle.dblclick({ position: { x: 100, y: 3 } });
+  await expect.poll(height).toBe(empty); // its text's own again
+});
+
 test("Home's Chats lists every project's chats, and New chat asks which project", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByRole("navigation", { name: "Home" }).getByRole("link", { name: /Chats/ }).click();
-  await expect(page).toHaveURL(/\/chats$/);
+  await expect(page).toHaveURL(/\/chats\?project=demo&key=/); // the newest waiting on the person, opened
   const row = page
     .getByRole("list", { name: "Chats" })
     .getByRole("button", { name: /Archive old runs/ });

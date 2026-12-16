@@ -107,7 +107,7 @@ export const Icons = {
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
   edit: Pencil,
-  ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Open draft, Continue)
+  ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Chat, Open draft, Continue)
   info: Info,
   search: Search,
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)

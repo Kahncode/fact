@@ -15,7 +15,206 @@
 #       minutes: 30                     # how long before the moment it started (default 30)
 #       workflow: standard              # its workflow (default standard), whose latest run's stage graph it takes
 #
-# After both, each day on which nothing happened at all is removed by moving everything before it forward by whole
+# After both, each day on which no run was going is removed by moving everything before it forward by whole
 # days: the order and every duration stay.
-leave_out: []
+leave_out:
+  # Setup failed at once while the sandbox was being changed.
+  - run: fdb3b0eb9eb545d3baff48710bce4136
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 0d3ddec31a374d2f90f519ce05d82bb0
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 92c2516c58034f509f3c444cad3d5c19
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: c01c505c41ae4a2da3e9196d161aa0f7
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: dfaf0259166b4e428bc1e45d8d29ab5a
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 3c59e72d1e81445fab76a76d9717b491
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: f96f4ec692a64cb7a62598f974c81aff
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 9233469c93cf46ffb3daf9fe693b294c
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: a9cd8f11472944e6bc7ef08cb4c6a242
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 880a1a67c58c4c06a29206856874c459
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 547d4b87d6594e67b20ee1c8967a4c7c
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 5dde0fb9572e4a80a0325fad6989782a
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: e56bfc8e73d54d69b73764cbffcad869
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 03474ceaccf7437392dd29f81dbf45a5
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 3a376f626f8e438592a3357046f700f1
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: defd2d6811fb491682d7ebe16f5f97f2
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 16baf8cded3c4ea4b08ef7782d66a0d8
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 569b31bc49d24faaa0bf3dc33c56406a
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 62b6fa8e4ecb440ba4d2193b7d2c3988
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 635ac3bb75004287acfa75640b7ad0d9
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: a5ccd3aa183447faaf6f49e2e1ac0c2f
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 065bc86894104d5eab1b64c642baddd4
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: e57ad8ba366542118392c142cc859ca3
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 3954d993d9f24db48f9a9f43dcedd24a
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 67c3304f962b4fa09848e6a02f89e7c3
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 164cd33e70d94f38acaffbb669d05736
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: f0cbb84478d94ec3b43d95237b489de0
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: d1238efd0fdc4036800bbd5e47005776
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 0d07c40cf80249e295e7d550d5298818
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 15362794cc9346c0a2bbf1d69385e184
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 6ef56caec7a84844aee736f1f0b477d9
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: b48511b92a2846c6bff48fb9d5bdce61
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: db30c8db18db427f8d437bccbb2d3b8f
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: ea7f30e34b4145efaa43d773cea859c8
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 9ac81b1998d04361b432dbc78648fe3c
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 7b136ea33cf74a7aa327ab0d5462be81
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 5b2edb4eda834c518f776e281f334432
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 2b2cb63f8bd34e9ca37e978d89c263fc
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: f60baad8f0634fb08e38bc3d5d5b595f
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 354f6a9e4f644655ad2d2c51fc3d3532
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: c53ae19efa9a453a937e607e7616e813
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: acf67f93473f4e03ba3dbd3525cf810a
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: e8b09854e06945249b6ad9753417c2ee
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 893a45b38b73484299636c534d13ddf6
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: f581b083f560498ca34cc3ce92a9306f
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  - run: 4a458436b27546c9bf365718d1c8c65c
+    reason: the sandbox could not install its own tools (pnpm missing or not downloadable); no agent ran
+  # The Claude usage limit.
+  - run: 8deb272730004589b60503dd25704b89
+    reason: the Claude usage limit refused the session
+  - run: 7fea9b2b51aa4ccbada19f0f36ba7e5c
+    reason: the Claude usage limit refused the session
+  - run: 1b87a607e3364cf6b3c350c3bdb41e12
+    reason: the Claude usage limit refused the session
+  - run: 691be39474484a5b9e2475ebe274eeb1
+    reason: the Claude usage limit refused the session
+  - run: 26ba3b791f5f47d2aa23dd39c1bcb356
+    reason: the Claude usage limit refused the session
+  - run: ff82a0db64a0423b9b814d8e1b76d53e
+    reason: the Claude usage limit refused the session
+  - run: 33a4ddac0c8e4e8aa0738e31c327bde4
+    reason: the Claude usage limit refused the session
+  - run: 1fb4e4d769e14c3283ff9ccf27738665
+    reason: the Claude usage limit refused the session
+  - run: 59794fac685c4ef488d884dac97527d8
+    reason: the Claude usage limit refused the session
+  - run: 07585f6cd16242c5bc13f52ce6d9e9db
+    reason: the Claude usage limit refused the session
+  - run: 7b020e745d7340a9824beb0ecae3d69e
+    reason: the Claude usage limit refused the session
+  - run: b003ee65a67a4b2d8c2e4abc6c507669
+    reason: the Claude usage limit refused the session
+  - run: a9380721e27c4cf79b43626133ff035b
+    reason: the Claude usage limit refused the session
+  - run: 0f9c29b70b8c4d36aa9b85396371f863
+    reason: the Claude usage limit refused the session
+  - run: f4362e28525c4cb8a00074bf7fd0234a
+    reason: the Claude usage limit refused the session
+  - run: 427eeef1975d47c5af7eb89702047a9a
+    reason: the Claude usage limit refused the session
+  - run: 147e0dc018d14dbb91d4915afbc95fff
+    reason: the Claude usage limit refused the session
+  - run: 991551b877a34ceea13c73703d4684ce
+    reason: the Claude usage limit refused the session
+  # Test tasks.
+  - run: 608503da53b045d3b2070c4b8bc66545
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 9a1dca61545c470d93ef3e168b0e5e0b
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: cde6b4c470ee40f08db7112eebbe9664
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 1e6c1fb970d84d149a6cc15ed01ddeaf
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 9e2806d605ab4ab8907ae298a581b311
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: c12e7df4b0254ce8bf395ed66e03f6c5
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 6d883d7845ae4129bc1ba12cb1bfe07f
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: b07561b9470843d78015b9913263d646
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 739111a842db43cb90acaff865576d66
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 2f3fde4115884cca9db2cb720b2410c7
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 0dab0ddeedb94b4c89fb77af8c1bfe0d
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 2c336025b9aa4d8d8ba9e61704121721
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: ea58078fce63471b99dc7700aececba0
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 5e24952c881a4c949de06c79a5e047dd
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 7d476ddc75694bd9b68ddb8752fc7dc2
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 731f6da5fea44ee3af16666ec7349986
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 8fc871bc640342a8bde9ea852826b537
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: bc132a5883a141e5b71f9901d675d31b
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: eca5d51084174eb39b5908da3a8d174c
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: b460503fb67b4f818396cd59b525f01f
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 22a88bfcb39a46b0a887586033bd69d6
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: e7846a456f3d48dc98fb650fc012320a
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: fbcded8d3b604e81aacc388262c63594
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: ea2991fc2a84426aa7094fbd9c4a0ca1
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: f9a9fa9f7acb489e90b81f76722d928e
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: b9a054dd5a90465a9565457fbb4ff5b7
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 3bbbc2a05a464120a2442c76a114fb9e
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: d7fd7689c3734d56b7d7e8ab6bf6d276
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: e34d5ff5328f453d8186b1cbea7ef52d
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: f8fdb5b47be844c1ba43f11398d74890
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: dd1db86ca14a4858bbb204093837e485
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 339aa869a80a42e6acf96fd4051eb237
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: 52ec1917294c4c638f31720fcd5e8078
+    reason: a throwaway run made to try fact itself, not work on the project
+  - run: e59b80e13c9642febc20737927632158
+    reason: a throwaway run made to try fact itself, not work on the project
 stage: []

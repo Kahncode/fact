@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 // card): held with no run (a person's task, a hold set by hand, untrusted text), it needs a person's action and is Done
 // once they did it; held by a run's end (failed, needs_human, out of fixes, the failure cap), it needs an instruction:
 // Reschedule, with the last run to open. Neither has Stop: no run is open. Both release the hold (`POST .../release`), with the
-// optional instructions for the task's next run written above their buttons (one card wherever it shows). Plan, the
+// optional instructions for the task's next run written above their buttons (one card wherever it shows). Chat, the
 // card's last action, is for a person who would rather discuss the task than do what it asks: its start releases the
 // hold too, and the planning session decides what becomes of the task. A run that ended `needs_human` from one of the
 // framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
@@ -102,7 +102,7 @@ export function HeldCard({
   );
   const blocked = overLimit(instructions, max);
   const error = (release.error ?? plan.error)?.message;
-  const planButton = (
+  const chatButton = (
     <Button
       writes
       size="sm"
@@ -113,7 +113,7 @@ export function HeldCard({
       }}
     >
       <Icon name="ai" />
-      Plan
+      Chat
     </Button>
   );
   if (!runId) {
@@ -123,7 +123,7 @@ export function HeldCard({
           <Icon name="done" />
           Done
         </Button>
-        {planButton}
+        {chatButton}
       </NeedsYouCard>
     );
   }
@@ -163,7 +163,7 @@ export function HeldCard({
           </Link>
         </Button>
       )}
-      {planButton}
+      {chatButton}
     </NeedsYouCard>
   );
 }

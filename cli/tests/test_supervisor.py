@@ -13,7 +13,7 @@ from fact.cli import processes, supervisor
 from fact.cli.processes import Child, ChildSpec, RunDir
 from fact.cli.shutdown import stop_recorded
 from fact.cli.supervisor import Changes, DetachError, StopRequestedError, Supervisor, run_all
-from fact.core.process_records import ProcessRecord, find_process
+from fact.core.process_records import ProcessRecord, find_process, process_alive
 
 SLEEPER = [sys.executable, "-c", "import time; print('up', flush=True); time.sleep(60)"]
 # Exits 0 once its stop file appears, as the API and the worker do.
@@ -58,6 +58,7 @@ def test_a_restarted_supervisor_adopts_the_live_children(run_dir: RunDir) -> Non
     first = Supervisor(specs, run_dir)
     first.start_missing()
     pids = {name: child.proc.pid for name, child in first.children.items()}
+    procs = [psutil.Process(pid) for pid in pids.values()]
     assert {n: r.pid for n, r in run_dir.records().items()} == pids
     # `fact dev` is killed: nothing stops its children; the next one adopts them
 
@@ -68,12 +69,12 @@ def test_a_restarted_supervisor_adopts_the_live_children(run_dir: RunDir) -> Non
     assert {name: child.proc.pid for name, child in second.children.items()} == pids  # no duplicate started
     second.stop_all()
     assert run_dir.records() == {}
-    assert not any(psutil.pid_exists(pid) and psutil.Process(pid).is_running() for pid in pids.values())
+    assert not any(process_alive(proc) for proc in procs)
 
 
 def test_stale_records_are_removed_and_their_process_started_again(run_dir: RunDir) -> None:
     dead = subprocess.Popen([sys.executable, "-c", "pass"])
-    dead.wait()
+    dead.wait(timeout=15)
     me = psutil.Process()
     run_dir.write("a", ProcessRecord("a", "source", dead.pid, time.time(), None, SLEEPER))
     run_dir.write("b", ProcessRecord("b", "source", me.pid, me.create_time() - 100, None, SLEEPER))  # a reused pid
@@ -88,7 +89,7 @@ def test_stale_records_are_removed_and_their_process_started_again(run_dir: RunD
         assert set(run_dir.records()) == {"a", "b"}
     finally:
         sup.stop_all()
-    assert me.is_running()  # the process that reused the pid was left alone
+    assert process_alive(me)  # the process that reused the pid was left alone
 
 
 def test_an_adopted_child_running_another_command_is_replaced(run_dir: RunDir) -> None:
@@ -102,7 +103,7 @@ def test_an_adopted_child_running_another_command_is_replaced(run_dir: RunDir) -
     new.start_missing()
 
     try:
-        assert not old_proc.is_running()
+        assert not process_alive(old_proc)  # `adopt` waited for its end
         assert run_dir.records()["api"].build == "abc123"
     finally:
         new.stop_all()
@@ -151,7 +152,7 @@ def test_detaching_leaves_every_child_running(run_dir: RunDir, started: list[psu
     records = run_dir.records()
     started.extend(psutil.Process(r.pid) for r in records.values())
     assert sorted(records) == ["a", "b"]
-    assert all(p.is_running() for p in started)  # for the next `fact dev` to adopt
+    assert all(process_alive(p) for p in started)  # for the next `fact dev` to adopt
 
 
 def test_a_graceful_child_stops_on_its_stop_file(run_dir: RunDir, capsys: pytest.CaptureFixture[str]) -> None:
@@ -242,6 +243,7 @@ def test_ctrl_c_stops_every_child_and_returns_130(run_dir: RunDir) -> None:
 
 def test_restarter_replaces_adds_and_retires_children_and_keeps_the_others(run_dir: RunDir) -> None:
     kept: list[int] = []
+    stopped: list[psutil.Process] = []
 
     def restarter() -> Changes | None:
         records = run_dir.records()
@@ -251,6 +253,7 @@ def test_restarter_replaces_adds_and_retires_children_and_keeps_the_others(run_d
         if kept and records.get("b", ProcessRecord("b", "", 0, 0, None, [])).build == "new" and "c" in records:
             assert records["a"].pid == kept[0]  # `a` kept running
             kept.append(records["c"].pid)
+            stopped.append(psutil.Process(records["c"].pid))
             return Changes(stop=["c"])
         if len(kept) == 2:
             assert "c" not in records  # stopped, and not started again
@@ -258,7 +261,7 @@ def test_restarter_replaces_adds_and_retires_children_and_keeps_the_others(run_d
         return None
 
     assert run_all([_sleeper("a"), _sleeper("b")], run_dir, restarter) == 130
-    assert not psutil.pid_exists(kept[1]) or psutil.Process(kept[1]).status() == psutil.STATUS_ZOMBIE
+    assert not process_alive(stopped[0])
 
 
 def test_a_record_holds_role_build_pid_start_time_port_and_command(
