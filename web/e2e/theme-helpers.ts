@@ -44,9 +44,12 @@ export async function screenshot(name: string, theme: Theme, body: Buffer): Prom
   }
 }
 
-/** Starts the page with `theme` as the system's setting and no saved choice; returns the errors the page throws. */
+/** Starts the page with `theme` as the system's setting and System as the choice; returns the errors the page throws. */
 export async function withSystemTheme(page: Page, theme: Theme): Promise<Error[]> {
   await page.emulateMedia({ colorScheme: theme });
+  await page.addInitScript(() => {
+    localStorage.setItem("fact-theme", "system");
+  });
   const errors: Error[] = [];
   page.on("pageerror", (error) => {
     errors.push(error);

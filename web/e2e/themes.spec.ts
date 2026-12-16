@@ -13,17 +13,23 @@ import {
 } from "./theme-helpers";
 
 // The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the theme is on <html>
-// before first paint (the saved choice, else the system's), the user menu's choice persists, and the key pages render
+// before first paint (the saved choice, else light), the user menu's choice persists, and the key pages render
 // in both themes: every page the scenarios visit, the login page, AI edit's page, Admin's Kill switch halted and not
 // (with the halted banner), an inbox item, the run graph, a step's log, a step's
 // filed tasks and the Insights charts included. With FACT_SCREENS set (`pnpm e2e:screens`), each screenshot is also
 // written to `e2e/.screens/<name>-<theme>.png`, and each key page is screenshotted, for a person or an agent to open and
 // compare before and after a UI change. The run and Insights pages are `themes-runs.spec.ts`'s.
 
-test("with no saved choice, the system's dark setting is on <html> before the body exists", async ({
+test("the app is light on a dark system until System is chosen, whose theme is on <html> before the body exists", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/projects/demo");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: /^Account menu/ }).click();
+  await page.getByRole("menuitemradio", { name: "System" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
   // runs before the page's own scripts: records the theme the moment <body> is created, before anything is painted
   await page.addInitScript(() => {
     const seen = new MutationObserver(() => {
@@ -56,7 +62,7 @@ test("choosing Dark in the user menu turns the app dark and persists across relo
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-  // System goes back to the system's (light) setting and forgets the choice
+  // System follows the system's (light) setting
   await page.getByRole("button", { name: /^Account menu/ }).click();
   await page.getByRole("menuitemradio", { name: "System" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
