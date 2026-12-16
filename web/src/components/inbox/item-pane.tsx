@@ -56,6 +56,10 @@ function stageOf(item: Notification, run: RunDetail | undefined) {
 /** The notification types whose message the Needs you card writes its own way. */
 const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held"]);
 
+/** A filed task's headings read as its text: the card's own title is the item's. */
+const PLAIN_HEADINGS =
+  "[&_h1]:text-sm [&_h1]:font-medium [&_h2]:text-sm [&_h2]:font-medium [&_h3]:text-sm [&_h3]:font-medium";
+
 /** A filed task's first lines: their blank lines are gone, and a rule right under a line would make it a heading. */
 function filedText(body: string): string {
   return body.replace(/\n-{3,}\n/g, "\n\n---\n\n");
@@ -98,7 +102,7 @@ function Asked(props: PaneProps) {
         <Callout icon={null}>
           <div className="flex flex-col gap-3">
             {filed ? (
-              <Markdown text={filedText(message)} project={project} />
+              <Markdown text={filedText(message)} project={project} className={PLAIN_HEADINGS} />
             ) : (
               <p className="reading whitespace-pre-wrap">
                 <LinkifiedText text={message} />
