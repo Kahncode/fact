@@ -22,8 +22,8 @@ cards:
 illustration:
   {
     name: shepherd,
-    alt: "A shepherd with small robot sheep, drawn in pencil",
-    description: "a shepherd with small robot sheep",
+    alt: "A robot shepherd with small robot sheep, drawn in pencil",
+    description: "a robot shepherd with small robot sheep",
   }
 ---
 
