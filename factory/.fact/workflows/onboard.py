@@ -190,5 +190,5 @@ class Onboard(Workflow):
             return "The default branch's .fact/ passes the check as it is. Approve to activate the project."
         return (
             "Review what onboarding wrote in .fact/ and where each command came from. Approve to open the onboarding"
-            " PR, reject with a note to have it rewritten, or reject without one to end the run."
+            " PR, decline with a note to have it rewritten, or decline without one to end the run."
         )

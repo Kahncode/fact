@@ -166,7 +166,7 @@ test.each([
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   expect(router.state.location.pathname).toBe("/projects/demo/inbox");
   await expectReadOnly(within(pane).getByRole("button", { name: /Approve/ }), hint);
-  await expectReadOnly(within(pane).getByRole("button", { name: /Reject/ }), hint);
+  await expectReadOnly(within(pane).getByRole("button", { name: /Decline/ }), hint);
 });
 
 test("a member acts: the Inbox, no Settings, New task on, no banner", async () => {

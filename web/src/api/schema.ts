@@ -4082,10 +4082,10 @@ export interface components {
         Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted";
         /**
          * HumanNeed
-         * @description What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens.
+         * @description What a gate needs from a person: a blocked agent session's `action` or `instruction`, or fact's own `retry`.
          * @enum {string}
          */
-        HumanNeed: "action" | "instruction";
+        HumanNeed: "action" | "instruction" | "retry";
         /** Hydrated */
         Hydrated: {
             /** Key */
@@ -4374,6 +4374,8 @@ export interface components {
         };
         /** NotificationOut */
         NotificationOut: {
+            /** Approve Label */
+            approve_label?: string | null;
             /** Body */
             body: string;
             /**
@@ -4381,6 +4383,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Decline Label */
+            decline_label?: string | null;
             /** Dedupe Key */
             dedupe_key: string;
             human_need?: components["schemas"]["HumanNeed"] | null;
@@ -6931,8 +6935,12 @@ export interface components {
          *     page, the step's panel and in the inbox.
          */
         TaskNeeds: {
+            /** Approve Label */
+            approve_label?: string | null;
             /** Body */
             body: string;
+            /** Decline Label */
+            decline_label?: string | null;
             /** Gate Id */
             gate_id?: string | null;
             human_need?: components["schemas"]["HumanNeed"] | null;

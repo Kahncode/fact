@@ -29,7 +29,7 @@ class TwoGates(Workflow):
 
     async def steps(self) -> None:
         await self.gate("approve", {"summary": "first"})
-        await self.gate("approve", {"summary": "second"})
+        await self.gate("approve", {"summary": "second"}, approve="Deploy", decline="Not now")
 
 
 @workflow("writes_only")

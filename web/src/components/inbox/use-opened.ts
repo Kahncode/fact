@@ -88,7 +88,7 @@ export function useOpened(
     onSelect(item.id);
   };
   const gateId = opened ? gateOf(opened) : undefined;
-  // an open gate: what Done or Answer (`a`) and Stop (`x`) act on; a gate asking no need, Approve and Reject
+  // an open gate: what Done, Answer or Try again (`a`) and Stop (`x`) act on; a choice, its two buttons
   const decidable = Boolean(opened?.run_id && gateId && opened.resolved_at === null && writable);
   const need = opened?.human_need;
   const decide = (decision: Decision) => {

@@ -24,7 +24,7 @@ function move(order: readonly Notification[], at: number, step: number) {
 
 /**
  * The inbox's shortcuts, in the registry under "Inbox": `j`/`k` move, Enter opens, `a` answers a gate or marks it done
- * (approves one asking no need), `x` opens its Stop (rejects one asking no need). Nothing
+ * (a choice's first button), `x` opens its Stop (a choice's second button). Nothing
  * dismisses an item: it leaves the inbox once what it asks for is done.
  */
 export function useInboxKeys({ order, cursor, setCursor, open, decide }: Keys) {

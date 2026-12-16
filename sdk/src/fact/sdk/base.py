@@ -163,9 +163,21 @@ class FactWorkflow:
         """
         return await self.fact_run.plan_commit.open_pr(description)
 
-    async def gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer:
-        """Open a gate at `stage` and wait for a person's answer (`fact.sdk.human`)."""
-        return await self.fact_run.human.gate(stage, details)
+    async def gate(
+        self,
+        stage: Stage | str,
+        details: dict[str, Any] | None = None,
+        *,
+        approve: str | None = None,
+        decline: str | None = None,
+    ) -> GateAnswer:
+        """
+        Open a gate at `stage`, a choice for a person, and wait for their answer (`fact.sdk.human`).
+
+        Its card shows `details["summary"]` and two buttons, named Approve and Decline unless `approve` and `decline`
+        say what they do: `await self.gate(self.release, {...}, approve="Deploy", decline="Don't deploy")`.
+        """
+        return await self.fact_run.human.gate(stage, details, approve=approve, decline=decline)
 
     async def open_gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate:
         """

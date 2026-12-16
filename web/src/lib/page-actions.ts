@@ -5,7 +5,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 // calls, and the header's search-and-command box lists them. One path: the box never acts on its own.
 //
 // Never register a dangerous action here: nothing that starts work (Run now, Mark ready), stops it (Stop) or answers a
-// gate (Approve, Reject), even behind a form. A stray Enter in the box must never do harm; those stay on their buttons.
+// gate (Approve, Decline), even behind a form. A stray Enter in the box must never do harm; those stay on their buttons.
 // The one exception is New task on the Tasks tab: it only opens an empty form, and nothing starts until the person sends it.
 
 export interface PageAction {

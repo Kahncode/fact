@@ -54,7 +54,7 @@ BASE_OUTPUT_SCHEMA: dict[str, Any] = {
         },
         "human_need": {
             "type": "string",
-            "enum": [need.value for need in HumanNeed],
+            "enum": [HumanNeed.ACTION.value, HumanNeed.INSTRUCTION.value],
             "description": (
                 "When blocked on a person: action when only a person can do the work (accounts, secrets, their own"
                 " machine), with the steps in `action`; instruction when you need a decision or information, with the"

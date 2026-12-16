@@ -55,11 +55,16 @@ export const NEED_LOOKS: Record<HumanNeed, { icon: IconName; tone: string; label
     tone: "bg-status-waiting/15 text-status-waiting",
     label: "Needs instruction",
   },
+  retry: {
+    icon: "question",
+    tone: "bg-status-waiting/15 text-status-waiting",
+    label: "Needs instruction",
+  },
 };
 
 /**
  * What the item waits on a person for: its need as the API says it (a gate's `human_need`, a held task's from what held
- * it); without one, a gate (onboarding's, checks out of fixes) waits on a decision, an instruction, and a hold needs an
+ * it); without one, a gate (onboarding's, a project's own) waits on a decision, an instruction, and a hold needs an
  * action unless a run's end made it (as the API reads it, `fact.api.human_needs`).
  */
 export function needOfItem(
@@ -104,7 +109,7 @@ export const NOTIFICATION_TYPE_FILTERS = {
     label: NEED_LOOKS.instruction.label,
     icon: NEED_LOOKS.instruction.icon,
     empty: "Nothing needs your instruction",
-    matches: (item: Notification) => needOfItem(item) === "instruction",
+    matches: (item: Notification) => ["instruction", "retry"].includes(needOfItem(item) ?? ""),
   },
   prs_ready: { label: "Reviews", icon: "pr", matches: ofTypes("prs_ready") },
   task_filed: { label: "Ideas", icon: "planned", matches: ofTypes("task_filed") },
