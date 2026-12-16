@@ -3858,6 +3858,14 @@ export interface components {
             note: string;
         };
         /**
+         * GateCard
+         * @description The card of a gate that is not a plain choice, in its details' `card` (`fact.core.gates.GATE_CARD`).
+         *
+         *     Onboarding's two gates (`factory/.fact/workflows/onboard.py`) write it; any other gate has none.
+         * @enum {string}
+         */
+        GateCard: "review" | "connect";
+        /**
          * GateDecision
          * @enum {string}
          */
@@ -4378,6 +4386,7 @@ export interface components {
             approve_label?: string | null;
             /** Body */
             body: string;
+            card?: components["schemas"]["GateCard"] | null;
             /**
              * Created At
              * Format: date-time
@@ -4405,6 +4414,8 @@ export interface components {
             run_id: string | null;
             /** Severity */
             severity: string;
+            /** Subject */
+            subject?: string | null;
             /** Task Key */
             task_key?: string | null;
             /** Title */
@@ -6939,6 +6950,7 @@ export interface components {
             approve_label?: string | null;
             /** Body */
             body: string;
+            card?: components["schemas"]["GateCard"] | null;
             /** Decline Label */
             decline_label?: string | null;
             /** Gate Id */
@@ -6952,6 +6964,8 @@ export interface components {
             notification_type: string;
             /** Run Id */
             run_id: string | null;
+            /** Subject */
+            subject?: string | null;
             /** Task Key */
             task_key?: string | null;
             /** Title */
