@@ -208,7 +208,7 @@ class InteractiveTurnSteps(Component):
         await self._message(session, AuthorType.FACT, "fact", note)
 
     async def _take(self, session: Session, result: StepResult) -> None:
-        """Record a turn's reply and keep its output if it is valid; a failed turn is said in the conversation."""
+        """Record a turn's reply (its answer's `reply`) and keep its output if valid; a failed turn is said."""
         if result.outcome not in {StepOutcome.PASSED, StepOutcome.NEEDS_HUMAN}:
             session.plan_complete = False
             await self._message(session, AuthorType.FACT, "fact", f"The turn ended {result.outcome}: {result.summary}")
