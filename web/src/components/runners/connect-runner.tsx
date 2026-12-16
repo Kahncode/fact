@@ -16,17 +16,21 @@ import { RadioCards } from "@/components/ui/radio-cards";
 import { Surface } from "@/components/ui/surface";
 import { overLimit } from "@/lib/limits";
 import {
+  envFiles,
   envLines,
   installCommand,
   joinCommand,
   nextRunnerName,
   poolName,
+  thisOs,
+  type MachineOs,
   type RunType,
 } from "@/lib/runners";
 
 // Connect a runner (docs/spec/11-ui-and-notifications.md, Connect a runner): one panel, the same in Settings and in
 // onboarding (which has no Close), in four steps: Where, Requirements, the command with a new pool token (made when
-// the panel opens, shown once) and the secrets the project's harnesses reference, then Waiting for your runner, which
+// the panel opens, shown once; the join line alone for a machine that already runs a fact runner) and the secrets the
+// project's harnesses reference, with the file they go in on that OS, then Waiting for your runner, which
 // turns into Connected once the runner's first heartbeat comes down the stream (the pools read refetches on the
 // project's hint, `@/api/pool-queries`).
 
@@ -41,7 +45,7 @@ const WHERE = [
   {
     value: "existing",
     title: "A machine already running a fact runner",
-    help: "The same command adds this pool to it; it takes it within a minute, no restart.",
+    help: "Add this pool to its runner, which takes it within a minute.",
   },
 ] as const;
 
@@ -115,6 +119,9 @@ export function ConnectRunner({
   const pools = useQuery(projectPoolsQuery(project));
   const version = useQuery(versionQuery);
   const [where, setWhere] = useState<Where>("new");
+  const [os, setOs] = useState<MachineOs>(thisOs);
+  const existing = where === "existing";
+  const files = envFiles(os, project, pool);
   const [firstName] = useState(() => nextRunnerName(pools.data?.find((p) => p.name === key)));
   const [name, setName] = useState(firstName);
   const token = useConnectToken(project, pool, firstName);
@@ -125,15 +132,16 @@ export function ConnectRunner({
   const runner = pools.data
     ?.find((p) => p.name === key)
     ?.connections?.find((each) => each.token_id === record?.id);
-  const command =
-    token.created && version.data
-      ? `${installCommand(version.data.factory_sha)}\n${joinCommand({
-          api: window.location.origin,
-          pool: key,
-          token: token.created.token,
-          runType,
-        })}`
-      : undefined;
+  const join =
+    token.created &&
+    joinCommand({
+      api: window.location.origin,
+      pool: key,
+      token: token.created.token,
+      runType,
+    });
+  const install = version.data && installCommand(version.data.factory_sha);
+  const command = existing ? join : join && install && `${install}\n${join}`;
   return (
     <Surface aria-labelledby={titleId} role="region" className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
@@ -150,7 +158,7 @@ export function ConnectRunner({
           <RadioCards title="Where" value={where} options={WHERE} onChange={setWhere} />
         </Step>
         <Step n={2} title="Requirements">
-          <Requirements runType={runType} />
+          <Requirements os={os} onOs={setOs} runType={runType} installed={existing} />
         </Step>
         <Step n={3} title="Run this on the machine">
           <Field
@@ -183,22 +191,20 @@ export function ConnectRunner({
               <Loading label="Making the token…" />
             ))}
           <p className="text-xs text-muted-foreground">
-            {where === "existing" && "Run it on that machine: it adds this pool to its runner. "}
             The token is shown once, joins this pool only and works on one machine. Remove the
             runner here any time.
           </p>
           {secrets.length > 0 && (
             <>
               <span className="text-xs font-medium text-muted-foreground">
-                Secrets this project&apos;s agent needs, in the runner&apos;s <code>.env</code>
+                Then add the secrets this project&apos;s agent needs to{" "}
+                <code className="break-all">{files.shared}</code> on that machine
               </span>
               <Code text={envLines(secrets)} label="The secrets" />
               <p className="text-xs text-muted-foreground">
-                Shared by every project on that runner. For a key only this project uses, put it in{" "}
-                <code>
-                  pools/{project}.{pool}.env
-                </code>{" "}
-                instead. fact never sees the values.
+                The command makes that file and prints its path. Its secrets are shared by every
+                project on that runner: put a key only this project uses in{" "}
+                <code className="break-all">{files.own}</code> instead. fact never sees the values.
               </p>
             </>
           )}

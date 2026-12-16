@@ -236,3 +236,26 @@ test("Connect a runner shows the command with a new token once, then Connected a
     .toBe("Connected: new-pc, 2 slots.");
   expect(state.calls).toEqual(["token Runner 4"]);
 });
+
+test("a machine already running a runner gets the join line alone, and each OS names its own .env", async () => {
+  const state: State = { pools: [pool()], calls: [] };
+  serve(state);
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Connect a runner" }));
+  const panel = await screen.findByRole("region", { name: "Connect a runner to acme / default" });
+  await within(panel).findByLabelText("The command");
+
+  fireEvent.click(within(panel).getByRole("radio", { name: /already running a fact runner/ }));
+
+  expect(within(panel).getByLabelText("The command").textContent).toBe(
+    `fact runner join --api ${window.location.origin} --pool acme/default --token ${TOKEN}`,
+  );
+  expect(within(panel).getByRole("list", { name: "Requirements" })).not.toHaveTextContent("uv");
+  expect(state.calls).toEqual(["token Runner 4"]); // the same token, not a second one
+
+  fireEvent.click(within(panel).getByRole("tab", { name: "Linux" }));
+  expect(panel).toHaveTextContent("~/.local/share/fact/.env");
+  fireEvent.click(within(panel).getByRole("tab", { name: "Windows" }));
+  expect(panel).toHaveTextContent("%LOCALAPPDATA%\\fact\\.env");
+  expect(panel).toHaveTextContent("%LOCALAPPDATA%\\fact\\pools\\acme.default.env");
+});

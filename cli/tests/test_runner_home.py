@@ -59,11 +59,14 @@ def test_join_writes_the_type_only_when_given_and_never_a_token_in_fact_yaml(
     assert service.calls == []
 
 
-@pytest.mark.usefixtures("api", "home")
-def test_join_installs_the_service_when_missing_and_starts_it(started: list[Path], service: FakeService) -> None:
+@pytest.mark.usefixtures("api")
+def test_join_installs_the_service_when_missing_and_starts_it(
+    home: Path, started: list[Path], service: FakeService
+) -> None:
     output = _join("--pool", "acme/docker", "--token", "tok-acme")
     assert service.calls == ["install", "start"]
     assert "Installed the runner's user service" in output
+    assert str(home / ".env") in output  # where its secrets go
 
     _join("--pool", "beta/box", "--token", "tok-beta")  # installed and stopped: started again, not installed again
     assert service.calls == ["install", "start", "start"]

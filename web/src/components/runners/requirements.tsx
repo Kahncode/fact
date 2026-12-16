@@ -1,13 +1,13 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
 import { ContentTabs } from "@/components/ui/content-tabs";
-import type { RunType } from "@/lib/runners";
+import type { MachineOs, RunType } from "@/lib/runners";
 
 // Connect a runner's step 2 (docs/spec/11-ui-and-notifications.md, Connect a runner): what the machine needs, per OS:
-// uv with its official one-line install, git, and Docker running for a machine that runs each task in a container.
-
-export type MachineOs = "windows" | "macos" | "linux";
+// uv with its official one-line install, git, and Docker running for a machine that runs each task in a container. One
+// that already runs a fact runner has uv and git, so it lists Docker alone. The OS picked also decides the paths step 3
+// names.
 
 const TABS = [
   { id: "windows", label: "Windows" },
@@ -45,14 +45,6 @@ const DOCKER: Record<MachineOs, { href: string; label: string; name: string }> =
   },
 };
 
-/** The OS this browser runs on: the machine to connect is often this one. */
-function thisOs(): MachineOs {
-  const platform = navigator.userAgent.toLowerCase();
-  if (platform.includes("win")) return "windows";
-  if (platform.includes("mac")) return "macos";
-  return "linux";
-}
-
 function External({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
@@ -67,26 +59,44 @@ function External({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-export function Requirements({ runType }: { runType: RunType }) {
-  const [os, setOs] = useState<MachineOs>(thisOs);
+export function Requirements({
+  os,
+  onOs,
+  runType,
+  installed,
+}: {
+  os: MachineOs;
+  onOs: (os: MachineOs) => void;
+  runType: RunType;
+  /** The machine already runs a fact runner. */
+  installed: boolean;
+}) {
   const docker = DOCKER[os];
   return (
     <div className="flex flex-col gap-2">
-      <ContentTabs label="Operating system" tabs={TABS} value={os} onChange={setOs} />
-      <ul aria-label="Requirements" className="flex list-disc flex-col gap-1 pl-5 text-sm">
-        <li>
-          <strong>uv</strong>: <code className="break-all">{UV_INSTALL[os]}</code>
-        </li>
-        <li>
-          <strong>git</strong>: <External href={GIT[os].href}>{GIT[os].label}</External>
-        </li>
-        {runType === "docker" && (
-          <li>
-            <strong>{docker.name}</strong>, running (this machine runs each task in a container):{" "}
-            <External href={docker.href}>{docker.label}</External>
-          </li>
-        )}
-      </ul>
+      <ContentTabs label="Operating system" tabs={TABS} value={os} onChange={onOs} />
+      {installed && runType === "local" ? (
+        <p className="text-sm text-muted-foreground">Nothing more: its runner has what it needs.</p>
+      ) : (
+        <ul aria-label="Requirements" className="flex list-disc flex-col gap-1 pl-5 text-sm">
+          {!installed && (
+            <>
+              <li>
+                <strong>uv</strong>: <code className="break-all">{UV_INSTALL[os]}</code>
+              </li>
+              <li>
+                <strong>git</strong>: <External href={GIT[os].href}>{GIT[os].label}</External>
+              </li>
+            </>
+          )}
+          {runType === "docker" && (
+            <li>
+              <strong>{docker.name}</strong>, running (this machine runs each task in a container):{" "}
+              <External href={docker.href}>{docker.label}</External>
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   );
 }

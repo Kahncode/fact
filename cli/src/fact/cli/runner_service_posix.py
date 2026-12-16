@@ -2,15 +2,46 @@
 
 import os
 import plistlib
+import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fact.cli.runner_service import LABEL, NAME, RUN, Service, ServiceState, _check, _path_env
+from fact.cli.runner_service import LABEL, NAME, RUN, Service, ServiceError, ServiceState, _check, _path_env
+
+RUNTIME_DIR_VAR = "XDG_RUNTIME_DIR"
+MANAGER_WAIT_S = 10.0  # how long `install` waits for the user's systemd once lingering is on
+MANAGER_POLL_S = 0.2
+
+
+def _uid() -> int:
+    return os.getuid() if hasattr(os, "getuid") else 0
+
+
+def _user_name(uid: int) -> str:
+    """Return the account's name from the user database: `USER` still names the caller after a `su`."""
+    if sys.platform == "win32":  # only tests run this there
+        return str(uid)
+    import pwd  # noqa: PLC0415 - POSIX only
+
+    try:
+        return pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return str(uid)
 
 
 @dataclass
 class SystemdService(Service):
-    """A `systemd --user` unit, enabled for the user's manager, with lingering: it runs from boot, signed in or not."""
+    """
+    A `systemd --user` unit, enabled for the user's manager, with lingering: it runs from boot, signed in or not.
+
+    `systemctl --user` finds the user's systemd through `XDG_RUNTIME_DIR`, which only a login sets: after a `su` or
+    `sudo -u` it is missing, or still the caller's. So each command points it at this user's own folder, and `install`
+    turns lingering on first when that systemd does not run.
+    """
+
+    uid: int = field(default_factory=_uid)
+    runtime_root: Path = Path("/run/user")  # systemd's, one folder per user whose manager runs
 
     @property
     def definition(self) -> Path:
@@ -35,16 +66,54 @@ class SystemdService(Service):
             "WantedBy=default.target\n"
         )
 
+    def _manager_runs(self) -> bool:
+        """Whether this user's systemd runs; if so, `systemctl --user` in this process reaches it from now on."""
+        runtime = self.runtime_root / str(self.uid)
+        if not (runtime / "systemd" / "private").exists():  # the socket `systemctl --user` connects to
+            return False
+        if os.environ.get(RUNTIME_DIR_VAR) != str(runtime):
+            os.environ[RUNTIME_DIR_VAR] = str(runtime)
+            os.environ.pop("DBUS_SESSION_BUS_ADDRESS", None)  # the caller's, if any
+        return True
+
     def _systemctl(self, *args: str) -> list[str]:
+        self._manager_runs()
         return ["systemctl", "--user", *args]
 
+    def _linger(self) -> bool:
+        # named: without a user, loginctl takes the caller's session's, and after `sudo -u` there is none
+        return RUN(["loginctl", "--no-ask-password", "enable-linger", _user_name(self.uid)]).code == 0
+
+    def _start_manager(self) -> None:
+        """Start this user's systemd by turning lingering on, or raise `ServiceError` with what an admin runs."""
+        if self._linger():
+            deadline = time.monotonic() + MANAGER_WAIT_S
+            while time.monotonic() < deadline:
+                if self._manager_runs():
+                    return
+                time.sleep(MANAGER_POLL_S)
+        user = _user_name(self.uid)
+        msg = (
+            f"{user} has no systemd user session, which the runner's service needs (usual after `su` or `sudo -u`). "
+            f"From an account with sudo, run `sudo loginctl enable-linger {user}`, then run this again."
+        )
+        raise ServiceError(msg)
+
     def install(self) -> None:
+        if not self._manager_runs():
+            self._start_manager()
+        new = not self.definition.is_file()
         self.definition.parent.mkdir(parents=True, exist_ok=True)
         self.definition.write_text(self.unit(), encoding="utf-8")
-        _check(self._systemctl("daemon-reload"))
-        _check(self._systemctl("enable", f"{NAME}.service"))
+        try:
+            _check(self._systemctl("daemon-reload"))
+            _check(self._systemctl("enable", f"{NAME}.service"))
+        except ServiceError:
+            if new:  # a unit left behind would read as installed, and the next `join` would not enable it
+                self.definition.unlink(missing_ok=True)
+            raise
         # best effort: without lingering it still starts at sign-in, only not before
-        RUN(["loginctl", "enable-linger"])
+        self._linger()
 
     def uninstall(self) -> None:
         RUN(self._systemctl("disable", "--now", f"{NAME}.service"))
@@ -76,7 +145,7 @@ def _systemd_quote(arg: str) -> str:
 class LaunchAgent(Service):
     """A LaunchAgent: launchd starts it at sign-in (`RunAtLoad`) and again whenever it exits (`KeepAlive`)."""
 
-    uid: int = field(default_factory=lambda: os.getuid() if hasattr(os, "getuid") else 0)
+    uid: int = field(default_factory=_uid)
 
     @property
     def definition(self) -> Path:

@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
 import { SettingsPage } from "@/routes/settings";
 import { NO_DELETE, serve, type State } from "@/routes/settings.fixtures";
+import { http, server } from "@/test/server";
 import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 
@@ -80,8 +81,13 @@ test("a draft edit shows beside AI edit; a member sees AI edit off, saying why",
   await expectReadOnly(screen.getByRole("button", { name: "AI edit" }), AI_EDIT_ADMINS);
 });
 
-test("the factory project's settings are read-only: no edit action and no danger zone", async () => {
+test("the factory project's settings are read-only: no edit action and no danger zone, and a factory admin opens its pools", async () => {
   serve({ name: "_factory", paused: false, calls: [] });
+  server.use(
+    http.get("/api/v1/auth/session", ({ response }) =>
+      response(200).json({ auth_class: "user", factory_admin: true }),
+    ),
+  );
   renderWithRouter(<SettingsPage project="_factory" onDeleted={NO_DELETE} />);
 
   expect(await screen.findByLabelText("Task tracker")).toHaveTextContent("acme/home");
@@ -90,6 +96,10 @@ test("the factory project's settings are read-only: no edit action and no danger
   expect(screen.queryByRole("button", { name: "Pause project" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Delete project" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Open Pools" })).toHaveAttribute(
+    "href",
+    "/admin/pools",
+  );
 });
 
 test("merging shows under the workflow's change set, not the project, and no classify rules", async () => {

@@ -9,6 +9,7 @@ import type { Status } from "@/lib/status";
 export type Pool = Schemas["RunnerPoolOut"];
 export type Runner = Schemas["RunnerOut"];
 export type RunType = "docker" | "local";
+export type MachineOs = "windows" | "macos" | "linux";
 
 /** fact's repository, which `uv tool install` installs the runner from, at the API's SHA. */
 export const FACT_REPOSITORY = "https://github.com/Kahncode/fact";
@@ -43,6 +44,32 @@ export function joinCommand({
 const SECRET_SOURCES: Record<string, string> = {
   CLAUDE_CODE_OAUTH_TOKEN: "claude setup-token",
 };
+
+/** The OS this browser runs on: the machine to connect is often this one. */
+export function thisOs(): MachineOs {
+  const platform = navigator.userAgent.toLowerCase();
+  if (platform.includes("win")) return "windows";
+  if (platform.includes("mac")) return "macos";
+  return "linux";
+}
+
+/** The runner home per OS, as `fact runner join` makes it (`fact.core.runner_home.platform_data_dir`). */
+const RUNNER_HOME: Record<MachineOs, string> = {
+  windows: "%LOCALAPPDATA%\\fact",
+  macos: "~/Library/Application Support/fact",
+  linux: "~/.local/share/fact",
+};
+
+/** The runner's `.env` on that OS, for every project it serves, and the pool's own env file, which wins over it. */
+export function envFiles(
+  os: MachineOs,
+  project: string,
+  pool: string,
+): { shared: string; own: string } {
+  const separator = os === "windows" ? "\\" : "/";
+  const at = (...parts: string[]) => [RUNNER_HOME[os], ...parts].join(separator);
+  return { shared: at(".env"), own: at("pools", `${project}.${pool}.env`) };
+}
 
 /** The `.env` lines of the secrets the project's harnesses reference: names only, the values the person's. */
 export function envLines(secrets: readonly string[]): string {
