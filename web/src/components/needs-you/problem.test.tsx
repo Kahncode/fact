@@ -85,6 +85,10 @@ test("Plan on a red default branch's card starts a chat with its failed checks a
 
   const card = await screen.findByRole("region", { name: "Needs you" });
   expect(card).toHaveTextContent(/The default branch is red.*lint: https:\/\/ci\/1/);
+  expect(within(card).getByRole("link", { name: "https://ci/1" })).toHaveAttribute(
+    "href",
+    "https://ci/1",
+  );
   fireEvent.click(within(card).getByRole("button", { name: "Plan" }));
 
   await expect
