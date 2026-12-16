@@ -7,13 +7,16 @@ import { Callout } from "@/components/ui/callout";
 // A filed idea's card (`task_filed`), laid out as the Needs you card is, in green: it is news, not a request. Its line
 // opens with "Idea.", then the task's first lines, then what to do with it (`FiledActions`) on a line of their own.
 
-/** Its headings read as its text: the card's own title is the item's. */
-const PLAIN_HEADINGS =
-  "[&_h1]:text-sm [&_h1]:font-medium [&_h2]:text-sm [&_h2]:font-medium [&_h3]:text-sm [&_h3]:font-medium";
+/** A rule (which right under a line would make it a heading), or where the task comes from: its run's link says it. */
+const LEFT_OUT = /^(?:-{3,}|={3,}|Left by fact run \[.*)$/;
 
-/** The task's first lines: their blank lines are gone, and a rule right under a line would make it a heading. */
+/** The task's first lines as paragraphs: the notification keeps no blank line between them. */
 function firstLines(body: string): string {
-  return body.trim().replace(/\n-{3,}\n/g, "\n\n---\n\n");
+  return body
+    .split("\n")
+    .filter((line) => !LEFT_OUT.test(line.trim()))
+    .join("\n\n")
+    .trim();
 }
 
 export function FiledCard({ item, project }: { item: Notification; project: string | undefined }) {
@@ -28,7 +31,7 @@ export function FiledCard({ item, project }: { item: Notification; project: stri
               <span className="font-semibold">Idea.</span> A run left this for later.
             </span>
           </p>
-          {text && <Markdown text={text} project={project} className={PLAIN_HEADINGS} />}
+          {text && <Markdown text={text} project={project} />}
           {project && item.task_key && <FiledActions project={project} taskKey={item.task_key} />}
         </div>
       </Callout>
