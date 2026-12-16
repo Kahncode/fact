@@ -12,8 +12,8 @@ is a thin launcher that runs `fact runner` from that venv (`fact.cli.relaunch`),
 
 A drained version's generation record and venv are removed once its workers have exited (`VersionPruner`).
 A `fact runner` run from a checkout of fact, `fact control` and `fact dev --pinned` keep their checkouts
-(`fact.cli.worker_pins`, `fact.cli.use`): the worker loads the factory project (`_factory`) from `factory/.fact` of a
-checkout, so a venv of packages cannot serve it.
+(`fact.cli.worker_pins`, `fact.cli.use`). A venv of packages serves the factory project (`_factory`) too: its worker
+fetches `factory/.fact` at the version's SHA (`fact.worker.factory_loader`).
 """
 
 import json

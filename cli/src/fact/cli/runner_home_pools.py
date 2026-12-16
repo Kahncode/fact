@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import typer
 from fact.cli.api_client import HTTP_TIMEOUT_S
+from fact.cli.public_temporal import UnreachableError, check_reachable, read_public
 from fact.cli.runner_home import TOKEN_VAR, Home, HomeError
 from fact.core.factory_project import is_factory
 from fact.core.pools import pool_owner
@@ -58,6 +59,20 @@ def check_token(api: str, pool: str, token: str) -> None:
         raise HomeError(msg)
 
 
+def check_temporal(api: str, token: str) -> None:
+    """Raise `HomeError` unless this machine reaches the Temporal the API gives its runners (none: nothing to check)."""
+    try:
+        with _client(api, token) as http:
+            public = read_public(http)
+        if public is not None:
+            check_reachable(public)
+    except (httpx.HTTPError, ValueError) as exc:
+        msg = f"the API at {api} did not say where Temporal is: {exc}"
+        raise HomeError(msg) from exc
+    except UnreachableError as exc:
+        raise HomeError(str(exc)) from exc
+
+
 def revoke(api: str, token: str) -> bool:
     """Revoke `token` (`DELETE /api/v1/runner/token`); return False when it was revoked already."""
     try:
@@ -100,6 +115,8 @@ def add_pool(  # noqa: PLR0913 - what `join` takes
         msg = f"this runner serves the API at {current}: one runner home joins one factory"
         raise HomeError(msg)
     check_token(api, pool, token)
+    if "address" not in (data.get("temporal") or {}):  # else the home names its own
+        check_temporal(api, token)
     old = _find(entries, pool)
     entry: dict[str, Any] = {"pool": pool}
     if slots is not None:

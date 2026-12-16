@@ -5,8 +5,8 @@ System names start with `_` (`docs/spec/16-decisions.md`): a name a person choos
 decides for every entry point, so the factory project's name can never be taken and no list of reserved names exists.
 
 Its `.fact/` ships in the factory repository (`factory/.fact/`), so it changes only with the factory: the API
-registers it at start, pointing at the checkout it runs from, and the worker loads it from its own pin, never from a
-home clone. Its `project.yaml` has no runner pool a person edits: its runs use the factory setting
+registers it at start, pointing at the checkout it runs from, and the worker loads it from its own pin (an installed runner's, from
+that commit fetched), never from a home clone. Its `project.yaml` has no runner pool a person edits: its runs use the factory setting
 `factory.runner_pool`, which `as_factory` puts in its config.
 """
 

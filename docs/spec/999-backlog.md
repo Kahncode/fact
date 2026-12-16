@@ -69,7 +69,7 @@ fact's own project public on production (public projects exist); what an anonymo
 
 ### Bring your own compute and key
 
-Built: pools owned by a project (#651), the runner home with `fact runner join` (#853), Settings' Runners and onboarding's Connect step (#856). Left: an installed runner (packages, no checkout) cannot serve `_factory`, so AI edit and onboarding never run on it #860, and a pool joined while the runner runs gets `_factory`'s workers only after a restart #895 · sign-ups.
+Built: pools owned by a project (#651), the runner home with `fact runner join` (#853), Settings' Runners and onboarding's Connect step (#856). an installed runner serving `_factory` (#860) and taking Temporal's address from the API. Left: a pool joined while the runner runs gets `_factory`'s workers only after a restart #895 · sign-ups.
 
 ### Quality and visibility
 

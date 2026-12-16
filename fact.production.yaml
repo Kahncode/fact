@@ -7,6 +7,22 @@ temporal:
   namespace: default
   retention_days: 14
   ui_url: https://temporal-admin.sofact.dev # behind Cloudflare Access through the Tunnel (`docs/deploy.md` §7)
+  # What `GET /api/v1/version` tells installed runners to connect to (`docs/deploy.md` §12). All public: the CA's
+  # certificate, never its key. The port is the `temporal` service's TCP proxy's, chosen by Railway
+  public:
+    address: temporal.sofact.dev:57396
+    server_name: temporal.sofact.dev
+    ca_cert: |
+      -----BEGIN CERTIFICATE-----
+      MIIBejCCASCgAwIBAgIUDJp7n8p/qXn4AK2rVdYrVTJ1IPowCgYIKoZIzj0EAwIw
+      GzEZMBcGA1UEAwwQZmFjdCBUZW1wb3JhbCBDQTAeFw0yNjEyMTUyMzU4MThaFw0z
+      NjEyMTIyMzU4MThaMBsxGTAXBgNVBAMMEGZhY3QgVGVtcG9yYWwgQ0EwWTATBgcq
+      hkjOPQIBBggqhkjOPQMBBwNCAATU1Mdp53oheiVec8e0e97M9ql7Bq+QI8eqiQB/
+      JrLuB40hGvoN13j1hftj5RX0AMvoqbuLGUyZ9EWZ8ux82Xv9o0IwQDAdBgNVHQ4E
+      FgQUWfjgKmDZKK6d9CMMotl/gF/Eb10wDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8B
+      Af8EBAMCAQYwCgYIKoZIzj0EAwIDSAAwRQIgB96lGjJIkoBF0rgzFegDbkt259K5
+      QHWBNA3UZnbLCMQCIQDaIFlr2macamMiRuNKdCHlfIe/Ibxhet0pl7Ft4kY29w==
+      -----END CERTIFICATE-----
 # Every run link fact posts (PR footer, issue comments, notifications) points to the run's page here
 ui:
   url: https://app.sofact.dev

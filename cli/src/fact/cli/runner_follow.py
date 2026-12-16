@@ -26,6 +26,7 @@ from fact.cli.dev_commands import worker_command
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock
 from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec, RunDir
+from fact.cli.public_temporal import read_public, resolved, temporal_env
 from fact.cli.relaunch import SelfRestart
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, run_all
 from fact.cli.use import PinError, venv_python
@@ -69,9 +70,23 @@ def follow_api(  # noqa: PLR0913
         typer.echo(f"error: {exc}; give it a data folder of its own (`FACT_DATA_DIR`)", err=True)
         return 1
     try:
+        if role == "runner" and (in_version or not runs_from_checkout()):
+            settings = _with_public_temporal(settings, machine_id)
         return _supervise(settings, role, options, uv, machine_id, launcher=launcher, in_version=in_version)
+    except KeyboardInterrupt:  # while waiting for the API
+        return INTERRUPTED
     finally:
         lock.release()
+
+
+def _with_public_temporal(settings: Settings, machine_id: str | None) -> Settings:
+    headers = runner_headers(settings, machine_id)
+    with httpx.Client(base_url=settings.api_url, headers=headers, timeout=HTTP_TIMEOUT_S) as http:
+        return resolved(settings, partial(read_public, http), _log)
+
+
+def _log(line: str) -> None:
+    emit("fact", len("fact"), line)
 
 
 def pinned_worker(  # noqa: PLR0913
@@ -87,13 +102,14 @@ def pinned_worker(  # noqa: PLR0913
     Return `role`'s worker of a generation, from its version; a runner joins with this one's API and credential.
 
     A `packaged` version is a venv without a checkout (`fact.cli.version_venvs`): it is told its factory SHA, and
-    reads this runner's settings. A pin is a checkout, which is its own factory SHA (the image's `FACT_FACTORY_SHA`
+    reads this runner's settings, with the Temporal the API gave it (`fact.cli.public_temporal`). A pin is a checkout, which is its own factory SHA (the image's `FACT_FACTORY_SHA`
     names the image's, not the pin's) and reads its own `fact.yaml`.
     """
     child = worker_command(settings, role, checkout, generation)
     argv = [*child.argv, *options]
     if packaged:
-        env = {**child.env, **launched_env(settings), FACTORY_SHA_VAR: checkout.name}
+        env = {**child.env, **launched_env(settings), **temporal_env(settings.temporal)}
+        env[FACTORY_SHA_VAR] = checkout.name
         return [replace(child, argv=argv, env=env)]
     env = {**child.env, **(runner_env(settings) if role == "runner" else {})}
     return [replace(child, argv=argv, env=env, unset=(*child.unset, FACTORY_SHA_VAR))]
@@ -114,19 +130,18 @@ def _supervise(  # noqa: PLR0913
     launcher: int | None = None,
     in_version: bool = False,
 ) -> int:
-    def log(line: str) -> None:
-        emit("fact", len("fact"), line)
-
-    runner = role == "runner"
+    log, runner = _log, role == "runner"
     packaged = runner and (in_version or not runs_from_checkout())
     run_dir = RunDir(settings.data_dir / "run")
+    headers = runner_headers(settings, machine_id) if runner else auth_headers(settings)
+    in_use = partial(drainage.versions_in_use, settings, headers=headers)
     if packaged:  # each version a venv of the four packages: no clone of fact
         prepare: Callable[[str], Path] = partial(version_venvs.install, settings, uv=uv)
         workers = Generations(
             settings,
             worker_spec=partial(pinned_worker, settings, role, options, packaged=True),
             api_spec=None,  # the API runs elsewhere, and leads
-            in_use=lambda versions: drainage.versions_in_use(settings, versions),
+            in_use=in_use,
             ready=version_venvs.ready,
             log=log,
             locate=partial(version_venvs.version_dir, settings),
@@ -138,7 +153,7 @@ def _supervise(  # noqa: PLR0913
             settings,
             worker_spec=partial(pinned_worker, settings, role, options),
             api_spec=None,
-            in_use=lambda versions: drainage.versions_in_use(settings, versions),
+            in_use=in_use,
             ready=lambda checkout: (checkout / "pyproject.toml").is_file() and venv_python(checkout).exists(),
             log=log,
         )
@@ -149,7 +164,6 @@ def _supervise(  # noqa: PLR0913
             typer.echo(f"error: {exc}", err=True)
             return 1
         prepare = partial(prepare_version, settings, uv=uv, repo=repo)
-    headers = runner_headers(settings, machine_id) if runner else auth_headers(settings)
     with httpx.Client(base_url=settings.api_url, headers=headers, timeout=HTTP_TIMEOUT_S) as http:
         follower = ApiFollower(
             settings,

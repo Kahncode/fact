@@ -103,7 +103,9 @@ class Api:
             }
             for sha, builds in self.open.items()
         ]
-        return httpx.Response(200, json={"fact_version": "0.1.0", "factory_sha": self.sha, "open": found})
+        temporal = {"address": "temporal.example:40123", "server_name": "temporal.example", "ca_cert": "the CA"}
+        body = {"fact_version": "0.1.0", "factory_sha": self.sha, "open": found, "temporal": temporal}
+        return httpx.Response(200, json=body)
 
 
 @pytest.fixture
@@ -131,7 +133,7 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
         runner_follow.httpx, "Client", lambda **kw: client(**kw, transport=httpx.MockTransport(api.handle))
     )
     monkeypatch.setattr(
-        runner_follow.drainage, "versions_in_use", lambda _s, versions: {v for v in versions if v in in_use}
+        runner_follow.drainage, "versions_in_use", lambda _s, versions, **_kw: {v for v in versions if v in in_use}
     )
     monkeypatch.setattr(cli_generations, "CHECK_INTERVAL_S", 0.0)
     monkeypatch.setattr(relaunch, "CHECK_INTERVAL_S", 0.0)
@@ -169,6 +171,12 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
     assert started.argv[-2:] == ["--slots", "2"]
     assert started.env["FACT_FACTORY_SHA"] == NEW  # no checkout to read it from
     assert started.env[CONFIG_VAR] == str(config_file().resolve())  # the runner's settings, not the version's
+    assert (
+        started.env["FACT_TEMPORAL__ADDRESS"] == "temporal.example:40123"
+    )  # what the API gave, none of it copied here
+    assert started.env["FACT_TEMPORAL__SERVER_NAME"] == "temporal.example"
+    assert (started.env["FACT_TEMPORAL__TLS"], started.env["FACT_TEMPORAL__JWT"]) == ("true", "true")
+    assert Path(started.env["FACT_TEMPORAL__CA_CERT"]).read_text(encoding="utf-8") == "the CA"
     installs = [c for c in uv_calls(uv) if c[0] == "pip"]
     assert [[r.split(" @ ")[0] for r in c if " @ " in r] for c in installs] == [FOUR, FOUR]
     assert all(f"@{NEW}#subdirectory=" in r for r in installs[1] if " @ " in r)

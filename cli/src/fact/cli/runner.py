@@ -15,8 +15,9 @@ venv of its own holding `fact-cli`, `fact-worker`, `fact-sdk` and `fact-core` at
 removed once drained. Its `fact` is a thin launcher: it runs `fact runner --in-version` from the current version's venv, which supervises and exits for its
 launcher to start it again from each new version, adopting the workers (`fact.cli.relaunch`); before any version is
 installed (or for one older than this) the launcher supervises itself. Every process it starts reads the launcher's
-settings (`FACT_CONFIG`). Such a runner cannot load the factory project (`_factory`), which the worker reads from
-`factory/.fact` of a checkout. A `fact runner` run from a checkout of fact runs each version from a pin of that
+settings (`FACT_CONFIG`), and connects to the Temporal the API gives (`fact.cli.public_temporal`) unless those name one.
+It serves the factory project (`_factory`) too, its `factory/.fact` fetched at that SHA
+(`fact.worker.factory_loader`). A `fact runner` run from a checkout of fact runs each version from a pin of that
 checkout (`fact.cli.worker_pins`), as before, and never clones; the control worker too, from a clone of
 `upgrade.repository` where its image has no checkout.
 `fact runner --no-follow` runs this checkout's runner instead, as one process. `fact runner --github-run <run id>` is a
@@ -169,7 +170,9 @@ def run_runner(  # noqa: PLR0913 - the command line's options
     for flag, value in (("--slots", slots), ("--machine-id", machine_id)):
         if value is not None:
             options += [flag, str(value)]
-    typer.echo(f"fact runner: API {settings.api_url}, Temporal {settings.temporal.address} (Ctrl-C to stop)")
+    known = runs_from_checkout() or "address" in settings.temporal.model_fields_set  # else the API says where it is
+    temporal = f", Temporal {settings.temporal.address}" if known else ""
+    typer.echo(f"fact runner: API {settings.api_url}{temporal} (Ctrl-C to stop)")
     if not follow:
         argv = [sys.executable, "-m", "fact.worker", "--role", "runner", *options]
         raise typer.Exit(run_until_drained(argv, {**os.environ, **runner_env(settings)}))

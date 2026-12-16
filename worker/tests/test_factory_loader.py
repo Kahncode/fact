@@ -9,7 +9,7 @@ from fact.core.hooks import TaskInfo
 from fact.core.pools import RunnerPoolSettings
 from fact.core.sandboxes import LIGHT_SANDBOX
 from fact.core.settings import REPO_ROOT, Settings
-from fact.core.settings_sections import ProjectRef
+from fact.core.settings_sections import ProjectRef, UpgradeSettings
 from fact.worker import factory_loader, generation
 from fact.worker.factory_loader import load_factory_project
 from fact.worker.generation import Refused, load_projects
@@ -38,18 +38,19 @@ def _git(*args: str, cwd: Path) -> str:
 @pytest.fixture
 def factory(tmp_path: Path) -> tuple[Path, str]:
     """Return a factory checkout holding a committed copy of the shipped `factory/.fact/`: its root and SHA."""
-    fact_dir = tmp_path / "factory" / ".fact"
+    root = tmp_path / "fact"
+    fact_dir = root / "factory" / ".fact"
     for source in (REPO_ROOT / "factory" / ".fact").rglob("*"):
         if source.is_file():
             target = fact_dir / source.relative_to(REPO_ROOT / "factory" / ".fact")
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(source.read_bytes())
-    _git("init", "-b", "main", cwd=tmp_path)
-    _git("add", ".", cwd=tmp_path)
-    _git("config", "user.name", "t", cwd=tmp_path)
-    _git("config", "user.email", "t@example.com", cwd=tmp_path)
-    _git("commit", "-m", "factory", cwd=tmp_path)
-    return tmp_path, _git("rev-parse", "HEAD", cwd=tmp_path)
+    _git("init", "-b", "main", cwd=root)
+    _git("add", ".", cwd=root)
+    _git("config", "user.name", "t", cwd=root)
+    _git("config", "user.email", "t@example.com", cwd=root)
+    _git("commit", "-m", "factory", cwd=root)
+    return root, _git("rev-parse", "HEAD", cwd=root)
 
 
 def _settings(pool: str) -> Settings:
@@ -72,6 +73,27 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_its_workflows
     assert loaded.checkout == root / "factory"
     assert loaded.pool.name == "_factory/local"  # the factory setting's pool, keyed: not a key of its project.yaml
     assert LIGHT_SANDBOX in loaded.sandbox_images  # a runner's factory version takes fact's stock light image
+
+
+async def test_a_worker_without_a_checkout_loads_the_same_version_fetched_at_the_factory_sha(
+    factory: tuple[Path, str], tmp_path: Path
+) -> None:
+    root, _ = factory
+    _git("commit", "--allow-empty", "-m", "an installed runner's SHA", cwd=root)  # its own workflow module names
+    sha = _git("rev-parse", "HEAD", cwd=root)
+    installed = tmp_path / "site-packages"  # an installed runner's packages: no repository holds them
+    installed.mkdir()
+    settings = _settings("local").model_copy(
+        update={"data_dir": tmp_path / "data", "upgrade": UpgradeSettings(repository=root.as_uri())}
+    )
+
+    loaded = await load_factory_project(sha, settings, installed)
+
+    tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
+    assert loaded.version == version_id(sha, tree)  # the build id a checkout gives it: its runs are pinned to it
+    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Edit", "Onboard"]
+    assert settings.data_dir in loaded.checkout.parents
+    assert (loaded.checkout / ".fact" / "prompts" / "edit.md").is_file()  # where its runs' prompts are read
 
 
 async def test_the_factory_project_shares_its_home_with_the_project_working_on_the_factory(

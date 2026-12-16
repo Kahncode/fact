@@ -1,7 +1,9 @@
 """
-Load the factory project (`_factory`, `fact.core.factory_project`) from the factory checkout the worker runs from.
+Load the factory project (`_factory`, `fact.core.factory_project`) at the factory SHA the worker runs.
 
-Never from a home clone: its `.fact/` is `factory/.fact/` in the worker's own pin, its home SHA the factory SHA and
+Never from a home clone: its `.fact/` is `factory/.fact/` in the worker's own pin, or, for an installed runner, which
+has no checkout of fact, of that commit fetched into the bases store as `extends: stock` is
+(`fact.worker.base_store`). Its home SHA is the factory SHA and
 its config version the git tree hash of `factory/.fact` at that SHA, so its build id is
 `<factory SHA[:12]>+<that tree hash>` and a new version comes only with a new worker generation (the config rounds
 skip it, `config_versions.py`). Its runner pools are the factory's own (`pools`, `factory.runner_pool` names the one it
@@ -18,6 +20,7 @@ from fact.core.logging import get_logger
 from fact.core.project_config import FACT_DIR
 from fact.core.sandboxes import LIGHT_SANDBOX
 from fact.core.settings import REPO_ROOT, Settings, get_settings
+from fact.worker.base_store import BASES_SUBDIR, extracted, factory_repo, git, has_commit
 from fact.worker.host_git import run_git
 from fact.worker.loader import ProjectWorkflows, WorkflowLoadError, load_checkout
 from fact.worker.version_checks import sandbox_images
@@ -30,7 +33,7 @@ _TREE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")  # SHA-1, or SHA-256 in a r
 
 
 async def factory_config_version(factory: str, root: Path = REPO_ROOT) -> str:
-    """Return the tree hash of `factory/.fact` at the factory SHA in the checkout at `root`."""
+    """Return the tree hash of `factory/.fact` at the factory SHA in the repository at `root`."""
     if not _SHA.match(factory):
         msg = f"project {FACTORY_PROJECT}: the factory at {root} is not a git checkout, so {FACTORY_FACT_DIR} has no version"
         raise WorkflowLoadError(msg)
@@ -42,21 +45,33 @@ async def factory_config_version(factory: str, root: Path = REPO_ROOT) -> str:
     return tree
 
 
+async def _factory_folder(factory: str, settings: Settings, root: Path) -> tuple[Path, str]:
+    """Return the folder holding the factory project's `.fact/`, and its config version: `root`'s, else fetched."""
+    folder = factory_root(root)
+    if not _SHA.match(factory) or ((folder / FACT_DIR).is_dir() and await has_commit(root, factory)):
+        return folder, await factory_config_version(factory, root)
+    store = settings.data_dir / BASES_SUBDIR
+    repo = await factory_repo(store, root, settings.upgrade.repository, factory)
+    version = await factory_config_version(factory, repo)
+    tree = await git(["rev-parse", "--verify", f"{factory}:{FACTORY_DIR}"], repo)
+    return await extracted(store, repo, tree.strip()), version
+
+
 async def load_factory_project(
     factory: str, settings: Settings | None = None, root: Path = REPO_ROOT, *, build_sandboxes: bool = True
 ) -> ProjectWorkflows:
     """
-    Load the factory project from `factory/.fact/` of the factory checkout at `root`, at the factory SHA.
+    Load the factory project from `factory/.fact/` at the factory SHA: of the checkout at `root`, else fetched.
 
     Its sandbox images are built only when `build_sandboxes` (a runner), as for any project.
     """
     settings = settings or get_settings()
     try:
-        tree = await factory_config_version(factory, root)
+        folder, tree = await _factory_folder(factory, settings, root)
         loaded = await load_checkout(
             FACTORY_PROJECT,
             factory_home(settings),
-            factory_root(root),
+            folder,
             (factory, tree, factory),
             settings,
             build_sandboxes=build_sandboxes,

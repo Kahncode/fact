@@ -5,7 +5,6 @@ from pathlib import Path, PurePosixPath
 from string import Template
 from typing import Any
 
-from fact.core.factory_project import factory_root
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import WorkspaceHandle
 from fact.worker.prompts import (
@@ -25,9 +24,6 @@ from fact.worker.runners import Runner, RunnerError
 from fact.worker.workspace_read import read_text
 from temporalio.exceptions import ApplicationError
 
-# where a factory run's prompts come from (`AgentStepInput.factory_prompts`): the worker's own checkout, its version
-FACTORY_HOME = factory_root()
-
 
 def non_retryable(exc: Exception) -> ApplicationError:
     return ApplicationError(str(exc), type=type(exc).__name__, non_retryable=True)
@@ -38,7 +34,9 @@ class Prompts:
     `runner` holds the run's workspace, whose clones the prompts are read from.
 
     `base_root`: the version's combined `.fact/` (its folder) when it extends a base (`extends`): a prompt the home's
-    clone lacks is its base's, read there on the runner, so a project file still replaces the base's.
+    clone lacks is its base's, read there on the runner, so a project file still replaces the base's. For the factory
+    project's version, the folder it was loaded from: a factory run's prompts (`AgentStepInput.factory_prompts`) are
+    read there alone.
     """
 
     def __init__(self, runner: Runner, reporter: StepReporter, base_root: Path | None = None) -> None:
@@ -85,7 +83,7 @@ class Prompts:
     async def _template(self, spec: AgentStepInput) -> str:
         template = await self._read_prompt(spec, prompt_file(spec.prompt_name))
         if template is None:
-            where = FACTORY_HOME if spec.factory_prompts else spec.home_repo or next(iter(spec.handle.repos), None)
+            where = self._base_root if spec.factory_prompts else spec.home_repo or next(iter(spec.handle.repos), None)
             msg = f"prompt {spec.prompt_name!r} not found at {prompt_file(spec.prompt_name)} in {where}"
             raise PromptError(msg)
         return template
@@ -93,7 +91,7 @@ class Prompts:
     async def _read_prompt(self, spec: AgentStepInput, relative: str) -> str | None:
         """Read a prompt file: the factory's own for a factory run, else the home repository's in the workspace."""
         if spec.factory_prompts:
-            return await read_local(Path(FACTORY_HOME), relative)
+            return None if self._base_root is None else await read_local(self._base_root, relative)
         name, repo = home(spec)
         found = await self._read(spec.handle, repo, relative, name)
         if found is None and self._base_root is not None:

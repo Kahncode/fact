@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from fact.api.factory_versions import record_current
-from fact.core.settings_sections import PostHogSettings, SentrySettings
+from fact.core.settings_sections import PostHogSettings, PublicTemporalSettings, SentrySettings, TemporalSettings
 from fact.core.version_models import FactoryVersion
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -92,3 +92,18 @@ async def test_version_answers_the_telemetry_each_null_until_set(app: FastAPI, c
         "posthog_api_key": "phc_key",
         "posthog_host": "https://eu.i.posthog.com",
     }
+
+
+async def test_version_answers_the_temporal_runners_connect_to_null_until_set(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    assert (await client.get("/api/v1/version")).json()["temporal"] is None
+
+    public = PublicTemporalSettings(address="temporal.example:40123", server_name="temporal.example", ca_cert="PEM")
+    settings = app.state.settings
+    app.state.settings = settings.model_copy(
+        update={"temporal": TemporalSettings(address="temporal.internal:7236", public=public)}
+    )
+
+    body = (await client.get("/api/v1/version")).json()["temporal"]
+    assert body == {"address": "temporal.example:40123", "server_name": "temporal.example", "ca_cert": "PEM"}

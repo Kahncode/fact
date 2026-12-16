@@ -220,8 +220,10 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     reporter = reporter_on(http)
     default_sandbox = project.default_sandbox if project else None
     extra = {"on_usage": on_usage, "secrets": secrets, "run_github": run_github, "held": runner_held}
-    # a version extending a base: a prompt or template its home's clone lacks comes from the combined `.fact/`
-    extra["base_root"] = project.checkout if project is not None and project.base is not None else None
+    # a version extending a base: a prompt or template its home's clone lacks comes from the combined `.fact/`; the
+    # factory project's: its runs' prompts come from the folder it was loaded from
+    own_folder = project is not None and (project.base is not None or is_factory(project.project))
+    extra["base_root"] = project.checkout if own_folder else None
     checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
     if control is None:
         registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's

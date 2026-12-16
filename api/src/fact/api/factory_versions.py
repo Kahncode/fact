@@ -68,11 +68,20 @@ def telemetry(settings: Settings) -> TelemetryOut:
     )
 
 
+class PublicTemporalOut(BaseModel):
+    """Temporal's public frontend, which a runner connects to over TLS with a Temporal JWT: public by design."""
+
+    address: str  # host:port
+    server_name: str | None  # the name its certificate is checked against; None: the address's host
+    ca_cert: str | None  # the PEM of the CA that signed it; None: the system's roots
+
+
 class VersionOut(BaseModel):
     fact_version: str  # the API's `fact.core.version.VERSION`
     factory_sha: str  # the commit the API runs (`FACT_FACTORY_SHA`, else its checkout's HEAD), or `unknown`
     open: list[OpenVersionOut]  # every version with open runs, oldest first, the API's own included when it has some
     telemetry: TelemetryOut  # where the UI and the runners report their errors and analytics
+    temporal: PublicTemporalOut | None = None  # None: a runner connects where its own settings say
 
 
 async def record_current(sessions: async_sessionmaker[AsyncSession], factory_sha: str, fact_version: str) -> None:
@@ -114,7 +123,14 @@ async def version(session: AsyncSession, factory_sha: str, fact_version: str, se
         grouped[short] = (count + 1, pinned)
     found = [_open(short, known.get(short), count, list(pinned.values())) for short, (count, pinned) in grouped.items()]
     found.sort(key=_age)
-    return VersionOut(fact_version=fact_version, factory_sha=factory_sha, open=found, telemetry=telemetry(settings))
+    public = settings.temporal.public
+    return VersionOut(
+        fact_version=fact_version,
+        factory_sha=factory_sha,
+        open=found,
+        telemetry=telemetry(settings),
+        temporal=None if public is None else PublicTemporalOut(**public.model_dump()),
+    )
 
 
 def _age(found: OpenVersionOut) -> tuple[int, str, str]:

@@ -25,6 +25,7 @@ TOKENS = {"tok-acme": "acme/docker", "tok-beta": "beta/box", "tok-factory": "_fa
 class StandInApi:
     def __init__(self) -> None:
         self.revoked: list[str] = []
+        self.temporal: dict[str, str | None] | None = None  # the public frontend it gives runners
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         token = request.headers["Authorization"].removeprefix("Bearer ")
@@ -33,6 +34,8 @@ class StandInApi:
         if request.method == "GET" and request.url.path == "/api/v1/runner/projects":
             owner = TOKENS[token].split("/")[0]  # the factory project is listed for every pool token
             return httpx.Response(200, json=[{"name": n} for n in dict.fromkeys([owner, "_factory"])])
+        if request.url.path == "/api/v1/version":
+            return httpx.Response(200, json={"temporal": self.temporal})
         if request.method == "DELETE" and request.url.path == "/api/v1/runner/token":
             self.revoked.append(token)
             return httpx.Response(204)

@@ -17,6 +17,19 @@ class _Section(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class PublicTemporalSettings(_Section):
+    """
+    Temporal's public frontend, as runners on other machines reach it: over TLS, with a Temporal JWT.
+
+    Nothing here is secret: the API gives it to anyone (`GET /api/v1/version`), and an installed runner takes it from
+    there (`fact.cli.public_temporal`).
+    """
+
+    address: str = Field(pattern=r"^.+:\d+$")  # host:port
+    server_name: str | None = None  # the name its certificate is checked against; None: the address's host
+    ca_cert: str | None = None  # the PEM of the CA its certificate is signed by; None: the system's roots
+
+
 class TemporalSettings(_Section):
     address: str = "localhost:7233"
     namespace: str = "default"
@@ -31,6 +44,8 @@ class TemporalSettings(_Section):
     ca_cert: Path | None = None
     server_name: str | None = None
     jwt: bool = False
+    # What the API tells installed runners to connect to, the API's setting; None: what each runner's own settings say
+    public: PublicTemporalSettings | None = None
     # how long a Temporal JWT the API issues is valid (the API's setting)
     jwt_lifetime: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
 
