@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { sse } from "msw";
 import { useState } from "react";
 import { expect, test } from "vitest";
@@ -99,7 +99,7 @@ test("a running turn shows its reply growing as it is written, then the recorded
   });
   expect(await screen.findByText(/1\.1 Which$/)).toBeInTheDocument();
   expect(screen.getByText("Round 1").tagName).toBe("STRONG"); // markdown as it grows
-  expect(screen.queryByText("Read")).not.toBeInTheDocument(); // writing its reply: the reply alone
+  expect(screen.getByRole("button", { name: /read 1 file/ })).toBeInTheDocument(); // what it did stays, folded
 
   act(() => {
     write(line({ event: "text_delta", text: " storage? Recommended: Postgres." }));
@@ -109,10 +109,12 @@ test("a running turn shows its reply growing as it is written, then the recorded
   act(() => {
     // the deltas were the answer's `reply` as it was written: the call that gives the answer ends them
     write(
-      line({ event: "tool_call", id: "t2", name: "StructuredOutput", input: { reply: REPLY } }),
+      line({ event: "tool_call", id: "t2", name: "StructuredOutput", input: { reply: REPLY } }) +
+        line({ event: "notice", notice_type: "rate_limit", severity: "warning", text: "Close" }),
     );
   });
-  expect(await screen.findByText("StructuredOutput")).toBeInTheDocument();
+  expect(await screen.findByText("Close")).toBeInTheDocument();
+  expect(screen.queryByText(/StructuredOutput|other tool/)).not.toBeInTheDocument(); // the answer is no work
   expect(screen.getAllByText("1.1 Which storage? Recommended: Postgres.")).toHaveLength(1); // still there, once
 
   act(() => {
@@ -156,7 +158,7 @@ test("a running turn's reply grows by each batch the stream sends", async () => 
   }
 });
 
-test("a running turn shows what happens to its session, such as a compaction, among what it did", async () => {
+test("a running turn folds its calls, counts the failed ones, and lists what it started in the background", async () => {
   let send: ((text: string) => void) | undefined;
   server.use(
     sse<{ output: string }>(STREAM, ({ client }) => {
@@ -176,17 +178,33 @@ test("a running turn shows what happens to its session, such as a compaction, am
   );
   await expect.poll(() => send).toBeDefined();
 
+  const bash = (id: string, command: string) =>
+    line({ event: "tool_call", id, name: "Bash", input: { command } });
   act(() => {
     send?.(
-      line({ event: "tool_call", id: "t1", name: "Read", input: {} }) +
+      bash("t1", "gh run view") +
+        line({ event: "tool_result", id: "t1", output: "HTTP 403", is_error: true }) +
+        bash("t2", "uv run pytest") +
         line({
           event: "notice",
-          notice_type: "compaction",
-          text: "Context compacted · 182K → 41K tokens",
-        }),
+          notice_type: "background_task",
+          text: "Background task started: the suite (task b1)",
+        }) +
+        line({ event: "tool_result", id: "t2", output: "running in background with ID: b1" }) +
+        line({ event: "notice", notice_type: "compaction", text: "Context compacted" }) +
+        line({ event: "progress", text: "result 1" }),
     );
   });
 
-  expect(await screen.findByText("Context compacted · 182K → 41K tokens")).toBeInTheDocument();
-  expect(screen.getByText("Read")).toBeInTheDocument();
+  expect(await screen.findByText("Waiting for 1 command…")).toBeInTheDocument(); // only that goes on
+  const tasks = screen.getByRole("list", { name: "In the background" });
+  fireEvent.click(within(tasks).getByRole("button", { name: /the suite/ }));
+  expect(within(tasks).getByText("uv run pytest")).toBeInTheDocument();
+
+  expect(screen.queryByText("Context compacted")).not.toBeInTheDocument(); // news of the session is folded too
+  fireEvent.click(screen.getByRole("button", { name: /ran 1 command.*1 failed/ }));
+  const did = screen.getByRole("group", { name: "What it did" });
+  expect(within(did).getByText("HTTP 403")).toBeInTheDocument();
+  expect(within(did).getByText("Context compacted")).toBeInTheDocument();
+  expect(within(did).getByRole("link", { name: "Open the step" })).toBeInTheDocument();
 });

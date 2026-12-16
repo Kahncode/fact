@@ -51,7 +51,8 @@ function useTaskPageActions(project: string, task: TaskDetail, runNow: RunNow) {
 }
 
 /**
- * Plan: start the project's planning workflow on the task, then open its planning view. Off while a run goes. While
+ * Plan (Chat once the task is past `Planned`, `planLabel`): start the project's planning workflow on the task, then
+ * open its chat. Off while a run goes. While
  * the task holds a draft it reads Open draft (its chat), with Discard draft (confirmed) beside it.
  */
 function PlanButton({
@@ -88,7 +89,7 @@ function PlanButton({
   );
 }
 
-/** Where the run going is followed: a planning run's planning view with its page beside it, any other run's page. */
+/** Where the run going is followed: a planning run's chat with its page beside it, any other run's page. */
 function GoingRun({
   project,
   task,
@@ -111,7 +112,7 @@ function GoingRun({
       <Button asChild>
         <Link to="/projects/$project/chats/$key" params={{ project, key: task.key }}>
           <Icon name="ai" />
-          Open the planning view
+          Open chat
         </Link>
       </Button>
       <Button variant="secondary" asChild>

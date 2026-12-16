@@ -18,9 +18,9 @@ export interface Place {
   call?: string | undefined;
 }
 
-/** A tool call whose result is an error. */
+/** A tool call whose result is an error, or whose background work failed. */
 export function failed(call: ToolCall): boolean {
-  return call.result?.isError === true;
+  return call.result?.isError === true || call.background?.status === "failed";
 }
 
 function* walk(
@@ -52,7 +52,7 @@ export function transcriptErrors(root: Agent, failedEnd = false): Place[] {
           if (failed(call)) yield { ...place, work: item.key, call: call.id };
     },
     function* (agent, place) {
-      if (agent === root ? failedEnd : agent.call && failed(agent.call)) yield place;
+      if (agent === root ? failedEnd : agent.call?.result?.isError) yield place;
     },
   );
   return [...places];
@@ -96,7 +96,9 @@ export function searchTranscript(root: Agent, needle: string): Place[] {
       }
     },
     function* (agent, place) {
-      if (agent.call?.result && holds(agent.call.result.text, needle)) yield place;
+      // a background agent's call returned at its start: no row shows that
+      if (agent.call?.result && !agent.call.background && holds(agent.call.result.text, needle))
+        yield place;
     },
   );
   return [...places];

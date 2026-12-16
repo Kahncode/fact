@@ -47,7 +47,7 @@ export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
     notPushed: "Nothing is pushed until you commit the plan.",
     landed: "Landed on the default branch with the commit.",
     discardStays:
-      "The conversation and the runs stay, as history. Plan on the task starts a new session afresh.",
+      "The conversation and the runs stay, as history. You can start a new session on the task afresh.",
   },
   edit: {
     agent: "Agent",

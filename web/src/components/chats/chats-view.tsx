@@ -11,6 +11,7 @@ import { FillMain } from "@/components/fill-main";
 import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { PanelHandle } from "@/components/ui/panel-handle";
 import { ProjectAccess, useAllowed } from "@/lib/access";
+import { chatToOpen, rememberChat } from "@/lib/last-chat";
 import { cn } from "@/lib/utils";
 import { usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 
@@ -91,7 +92,8 @@ export function ChatsView({
   opened: OpenedChat | undefined;
   filter: ChatFilter;
   onFilter: (filter: ChatFilter) => void;
-  onOpen: (chat: OpenedChat) => void;
+  /** Open a chat; `replace` when the tab opens it by itself, so Back leaves the tab. */
+  onOpen: (chat: OpenedChat, replace?: boolean) => void;
 }) {
   const chats = useQuery(chatsQuery(project));
   const sized = usePanelWidth(LIST_PANEL);
@@ -100,6 +102,13 @@ export function ChatsView({
   const home = project === undefined;
   const openedId = opened ? chatId(opened) : undefined;
   const openedChat = chats.data?.find((chat) => chatId(chat) === openedId);
+  // below the width they sit side by side at, the tab opens on its list
+  const next =
+    !opened && beside && chats.data ? chatToOpen(project, chats.data, filter) : undefined;
+  useEffect(() => {
+    if (opened) rememberChat(project, opened);
+    else if (next) onOpen({ project: next.project, key: next.key }, true);
+  }, [project, opened, next, onOpen]);
   return (
     <FillMain>
       <div
@@ -140,7 +149,8 @@ export function ChatsView({
           <OpenedPane opened={opened} chat={openedChat} home={home} />
         </OpenedAccess>
       ) : (
-        chats.data && (
+        chats.data &&
+        !next && (
           <section
             aria-label="Chat"
             className={cn("flex-1 flex-col justify-center px-4", none ? "flex" : "hidden lg:flex")}

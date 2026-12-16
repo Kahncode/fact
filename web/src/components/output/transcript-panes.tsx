@@ -63,7 +63,7 @@ function Pane({
   /** A place in this pane moved to. */
   target: Target | undefined;
 }) {
-  const returned = agent.call?.result ? agent.call : undefined;
+  const returned = agent.call?.result && !agent.call.background ? agent.call : undefined;
   const end = agent.id === "" ? failure : undefined;
   const items: Item[] = agent.items;
   const content = (item: Item | undefined, here: Target | undefined) => {

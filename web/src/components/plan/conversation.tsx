@@ -2,9 +2,9 @@ import { useMemo, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
-import { Markdown } from "@/components/markdown";
+import { AgentTurn } from "@/components/plan/agent-turn";
+import { endedTurn } from "@/lib/ended-turn";
 import { LiveTurn } from "@/components/plan/live-turn";
-import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
@@ -21,7 +21,8 @@ import { cn } from "@/lib/utils";
 
 // The planning view's conversation (docs/spec/11-ui-and-notifications.md, Planning view): the task's messages as the
 // runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
-// live (its reply growing as it is written, in the place its recorded message then takes), and the planner's
+// live (what it does folded into one line above its reply, which grows as it is written, in the place its recorded
+// message then takes), and the planner's
 // numbered questions as one-click answers. It scrolls; the composer is docked under it.
 
 type Message = Schemas["MessageOut"];
@@ -87,21 +88,6 @@ function QueuedMessage({
         </Button>
       }
     />
-  );
-}
-
-function AgentMessage({ message, project }: { message: Message; project: string }) {
-  const copy = useSessionCopy();
-  return (
-    <li className="flex max-w-[72ch] flex-col gap-1">
-      <span className="flex items-baseline gap-2 text-sm">
-        <b className="font-medium">{copy.agent}</b>
-        <span className="text-xs text-muted-foreground">
-          <RelativeTime value={message.at} />
-        </span>
-      </span>
-      <Markdown text={message.body} reading={false} project={project} />
-    </li>
   );
 }
 
@@ -225,8 +211,8 @@ export function Conversation({
               author={item.message.author}
               body={item.message.body}
             />
-          ) : item.message.author_type === "agent" ? (
-            <AgentMessage key={item.message.id} message={item.message} project={project} />
+          ) : item.message.author_type === "agent" || endedTurn(item.message) ? (
+            <AgentTurn key={item.message.id} message={item.message} run={run} project={project} />
           ) : (
             <Note key={item.message.id}>{item.message.body}</Note>
           ),
