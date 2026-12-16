@@ -44,7 +44,7 @@ def main() -> int:
     record = Path(os.environ["FAKE_RECORD"])
     calls = len(record.read_text(encoding="utf-8").splitlines()) if record.exists() else 0
     with record.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"argv": argv, "prompt": prompt}) + "\n")
+        f.write(json.dumps({"argv": argv, "prompt": prompt, "cwd": str(Path.cwd())}) + "\n")
     sys.stderr.write(os.environ.get("FAKE_STDERR", ""))
     if (session_id := _session(argv)) is None:
         return 1

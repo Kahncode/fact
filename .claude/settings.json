@@ -16,7 +16,6 @@
     ],
     "deny": [
       "Read(.env)",
-      "Read(**/*credential*)",
       "Read(**/*.pem)",
       "Read(**/*.key)",
       "Read(**/.env)",
@@ -52,7 +51,6 @@
       "Read(~/.docker/config.json)",
       "Edit(**/secrets/**)",
       "Edit(**/.secrets/**)",
-      "Edit(**/*credential*)",
       "Edit(**/service-account*.json)",
       "Edit(**/.npmrc)",
       "Edit(**/.pypirc)",

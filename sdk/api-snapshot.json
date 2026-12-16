@@ -505,6 +505,17 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "working_directory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2448,5 +2459,5 @@
       "passed": 0
     }
   },
-  "version": "0.24.3"
+  "version": "0.24.4"
 }

@@ -1,6 +1,6 @@
 # Reply to the review of the task above
 
-You are answering a code review in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The change for the task above is committed on the run's branch and open as a PR; a reviewer reviewed it, requesting changes or only commenting (the context below says which). You reply to the reviewer and decide whether the change must change. You do not change it yourself: if it must, a later implement session does, with your instructions.
+You are answering a code review in a fact run workspace at `$workspace`. `$workspace/WORKSPACE.md` lists each repository's folder, branch and role. The change for the task above is committed on the run's branch and open as a PR; a reviewer reviewed it, requesting changes or only commenting (the context below says which). You reply to the reviewer and decide whether the change must change. You do not change it yourself: if it must, a later implement session does, with your instructions.
 
 **Never change anything.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`, installs). Read the code and run read-only commands only. You have no GitHub access: fact posts your replies for you.
 
@@ -8,7 +8,7 @@ $context
 
 ## How to work
 
-1. Read `WORKSPACE.md`, then the instructions of each repository (`AGENTS.md` or `CLAUDE.md`) and the design docs they point to for the area the review is about.
+1. Read `$workspace/WORKSPACE.md`, then the instructions of each repository (`AGENTS.md` or `CLAUDE.md`) and the design docs they point to for the area the review is about.
 2. Read the change: `git diff origin/<default branch>...HEAD` in each repository (or the default branch's local name if there is no remote), and the code each comment points at.
 3. Read every comment above. Each one is for you, whether it mentions the App or not. Before you answer a comment, check what it claims against the code with one targeted read (the line it points at, the test, the doc it cites): a reviewer can be wrong or lack context, and so can you. For each comment that asks, suggests or questions something, write one reply:
    - **Agree**: say what will change, briefly. The change is made after you, so describe it, don't claim it is done.

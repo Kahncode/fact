@@ -53,6 +53,7 @@ def main() -> int:
             "oauth_token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
             "config_dir": os.environ.get("CLAUDE_CONFIG_DIR"),
             "entrypoint": os.environ.get("CLAUDE_CODE_ENTRYPOINT"),
+            "cwd": str(Path.cwd()),
         }
         Path(record).write_text(json.dumps(recorded), encoding="utf-8")
     if not _resumable(sys.argv):

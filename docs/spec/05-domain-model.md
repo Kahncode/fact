@@ -33,4 +33,5 @@ A project is a set of repos, and a run works on all of them at once in one works
 
 - The project config lists its repos; a run clones each repo it needs, side by side, so one agent can see the backend and the mobile app together.
 - The agent sees one workspace folder with a short `WORKSPACE.md` describing the repos and how they relate.
+- Where an agent session starts (decided 16 Dec 2026): in the clone when the workspace holds one repository, as a developer's session does, so the agent's CLI loads that repository's own setup (`AGENTS.md`, `.claude/settings.json`, skills, subagents) itself; at the workspace root when it holds several, and for the factory project's own runs. Either way the prompts name `$workspace/WORKSPACE.md` by its path, and the harness's own files (its session files, the protocol's files) stay at the workspace root, outside every clone, so a checkpoint never commits them.
 - At PR time the factory opens one PR per repo that changed, links them to each other in their descriptions, and records a merge order (for example backend before mobile) that the UI shows.

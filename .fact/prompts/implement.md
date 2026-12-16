@@ -1,6 +1,6 @@
 # Implement the task above
 
-You are working in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. Each repository is a git clone already on the run's branch.
+You are working in a fact run workspace at `$workspace`. `$workspace/WORKSPACE.md` lists each repository's folder, branch and role. Each repository is a git clone already on the run's branch.
 
 ## Context
 
@@ -8,7 +8,7 @@ $context
 
 ## How to work
 
-1. Read `WORKSPACE.md`, then the instructions of each repository you touch (`AGENTS.md` or `CLAUDE.md`).
+1. Read `$workspace/WORKSPACE.md`, then the instructions of each repository you touch (`AGENTS.md` or `CLAUDE.md`).
 2. Work out what the task asks for. Its title, body and acceptance criteria tell you. Its labels are only a hint the person chose (`type:bug` suggests a bug fix, `complexity:complex` a larger change) and may be wrong: where the task text says otherwise, the text wins.
    - **Build or change something** (a feature, a chore, a refactor): implement it so every acceptance criterion holds.
    - **Fix a bug:** reproduce it first, with a test that fails for the right reason, then find why it happens before you change anything. Fix it where it originates, even when that is broader than the symptom, as long as it fits this session. A guard, a special case, a retry or a swallowed error placed where the bug shows rather than where it comes from is a workaround, and a workaround is never shipped quietly: when the fix at the cause is a large refactor, stop and answer `blocked` with `human_need` `instruction` and a `question` that lays out the options (the workaround now, the full fix in this run, or splitting the work), what each costs and the one you recommend. When the fix at the cause is done and a larger cleanup stays outside this task, leave that as a follow-up (below).

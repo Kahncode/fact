@@ -109,6 +109,20 @@ async def test_a_saved_session_resumes_in_a_fresh_workspace(run: Run) -> None:
     assert run.recorded()["argv"][:2] == ["exec", "resume"]
 
 
+async def test_a_session_started_at_the_root_resumes_in_the_clone_its_files_kept_at_the_root(run: Run) -> None:
+    clone = run.cwd / "répo one"
+    clone.mkdir()
+    await run(isolation="container")
+
+    resumed = await run(isolation="container", resume_session_id=SESSION, working_directory="répo one")
+
+    assert (resumed.end, resumed.session_id) == ("answered", SESSION)
+    assert Path(run.recorded()["cwd"]) == clone
+    (saved,) = resumed.session_files
+    assert Path(saved).is_relative_to(run.cwd / ".codex-home")
+    assert not any(clone.iterdir())  # nothing of the harness's in the clone
+
+
 async def test_a_resumed_session_counts_only_its_own_model_calls_and_tokens(run: Run) -> None:
     first = await run(isolation="container")
     put_back_alone(first.session_files[0], run.cwd)

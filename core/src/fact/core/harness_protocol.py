@@ -62,6 +62,12 @@ class HarnessRequest(_Model):
     """
     One session to run, in the file `FACT_HARNESS_REQUEST` names. The harness runs in the workspace root.
 
+    `working_directory` is the folder the agent CLI starts in, relative to the workspace root (POSIX separators): the
+    clone of a workspace's one repository, so the agent loads that repository's own setup (`AGENTS.md`, its settings,
+    skills and subagents) as a developer's session does. None starts it in the workspace root. The harness itself stays
+    in the root either way, and keeps the session's files there, outside every clone: a harness older than the field
+    ignores it and runs as before, never writing them into a clone a checkpoint would commit.
+
     `answer_schema` is the JSON Schema the session's final answer must match. `tools` are the session's tools in the
     harness's own names and rules (Claude Code's `Read`, `Bash(git:*)`): it has these and nothing else; empty, every
     tool. `arguments` are added to the agent CLI's own. `resume_session_id` resumes that session (its files are back
@@ -82,6 +88,7 @@ class HarnessRequest(_Model):
     permission_mode: str | None = None
     isolation: Isolation = "none"
     keep_alive_s: float | None = Field(default=None, gt=0)
+    working_directory: str | None = None  # relative to the workspace root; None: the root
 
 
 class _Event(_Model):
@@ -145,7 +152,8 @@ class SessionEvent(_Event):
     """
     The session's id, as soon as it is known: a session cut short by fact's worker is resumed by it.
 
-    `cwd` is the folder it runs in, the workspace root, when the harness knows it: tool paths under it show relative.
+    `cwd` is the folder the agent runs in (the request's `working_directory`, else the workspace root), when the harness
+    knows it: tool paths under it show relative.
     """
 
     event: Literal["session"] = "session"

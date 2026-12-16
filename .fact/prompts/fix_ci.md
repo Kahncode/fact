@@ -1,6 +1,6 @@
 # Fix failing CI for the task above
 
-You are working in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The work for this task is committed on the run's branch and pushed to its PR, and the PR's CI failed on it. The local lint and test checks passed before the push, so look for what differs in CI: another operating system, a clean checkout, a job the local checks don't run, or a missing file.
+You are working in a fact run workspace at `$workspace`. `$workspace/WORKSPACE.md` lists each repository's folder, branch and role. The work for this task is committed on the run's branch and pushed to its PR, and the PR's CI failed on it. The local lint and test checks passed before the push, so look for what differs in CI: another operating system, a clean checkout, a job the local checks don't run, or a missing file.
 
 ## Failing CI jobs
 

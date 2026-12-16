@@ -1,7 +1,7 @@
 """
 Stands in for `claude -p --input-format stream-json --replay-user-messages` in tests: answers each message as a turn.
 
-Each start appends `{"pid", "argv"}` to the file FAKE_STARTS names. The session is `--resume`'s, else FAKE_SESSION.
+Each start appends `{"pid", "argv", "cwd"}` to the file FAKE_STARTS names. The session is `--resume`'s, else FAKE_SESSION.
 Each message on stdin gets: an `init`, the message echoed (`isReplay`), the reply text, the `StructuredOutput` call
 and a `result` whose `structured_output` is `{"turn": <this process's turn>}`, with running totals
 of `duration_api_ms` (100 per turn) and `total_cost_usd`, as Claude Code's. A message saying `hang` is never answered.
@@ -35,7 +35,7 @@ def main() -> int:
     sys.stdout.reconfigure(newline="\n")
     argv = sys.argv[1:]
     with Path(os.environ["FAKE_STARTS"]).open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"pid": os.getpid(), "argv": argv}) + "\n")
+        f.write(json.dumps({"pid": os.getpid(), "argv": argv, "cwd": str(Path.cwd())}) + "\n")
     session = argv[argv.index("--resume") + 1] if "--resume" in argv else os.environ["FAKE_SESSION"]
     turn = 0
     for line in sys.stdin:

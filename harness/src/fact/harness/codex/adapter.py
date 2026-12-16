@@ -1,9 +1,10 @@
 """
 `fact-harness codex`: `codex exec --json`, the prompt on stdin, by the harness protocol.
 
-It runs in the run's sandbox, in the workspace root, which is no git repository (`--skip-git-repo-check`). Codex keeps
-its state in `CODEX_HOME` under the workspace root (`fact.harness.codex.sessions`), so no session reads this machine's
-own Codex config or another run's, and signs in with `CODEX_API_KEY` (given to this command alone by the runner). The
+It runs in the run's sandbox, in the workspace root, and starts `codex` in the request's working directory (the clone
+of a workspace's one repository, whose `AGENTS.md` Codex then reads itself), else in the root, which is no git
+repository (`--skip-git-repo-check`). Codex keeps its state in `CODEX_HOME` under the workspace root, outside every
+clone (`fact.harness.codex.sessions`), so no session reads this machine's own Codex config or another run's, and signs in with `CODEX_API_KEY` (given to this command alone by the runner). The
 answer comes through `--output-schema`, in the strict form Codex's model needs (`fact.harness.codex.schema`); a session
 resumes with `codex exec resume <id>`. Nothing waits on an approval (`approval_policy="never"`): Codex's sandbox decides
 what a command may do. Every `--json` line is printed on stdout as it comes (the raw transcript), translated into
@@ -39,7 +40,7 @@ from fact.harness.codex import sessions
 from fact.harness.codex.schema import answer_from, strict_schema
 from fact.harness.codex.stream import APPLY_PATCH, CREDENTIAL_RE, LIMIT_RE, Collector, EventTranslator, parse_line
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args, cli_version
-from fact.harness.protocol_io import Events
+from fact.harness.protocol_io import Events, agent_folder
 
 API_KEY_ENV = "CODEX_API_KEY"  # what `codex exec` signs in with
 HOME_ENV = "CODEX_HOME"
@@ -173,18 +174,23 @@ def _write_raw(line: str) -> None:
 
 
 async def run_codex(
-    request: HarnessRequest, events: Events, command: Sequence[str] | None = None, cwd: Path | None = None
+    request: HarnessRequest, events: Events, command: Sequence[str] | None = None, root: Path | None = None
 ) -> HarnessResult:
-    """Run one session to its end and return its result; canceling it kills `codex`."""
-    cwd = cwd or Path.cwd()
-    home = sessions.codex_home(cwd)
+    """
+    Run one session to its end and return its result; canceling it kills `codex`.
+
+    `root` is the workspace root (default: the current folder), `codex` runs in the request's working directory under it.
+    """
+    root = root or Path.cwd()
+    home = sessions.codex_home(root)
     schema_path = home / SCHEMA_FILE if request.answer_schema is not None else None
     try:
+        cwd = agent_folder(root, request)
         argv = build_argv(request, command, schema_path)
         env = build_env(home)
     except CredentialError as exc:
         return HarnessResult(end="credential_error", final_message=str(exc))
-    except HarnessError as exc:
+    except (HarnessError, ValueError) as exc:
         return HarnessResult(end="error", final_message=str(exc))
     home.mkdir(parents=True, exist_ok=True)  # Codex refuses a home that does not exist
     version = await cli_version(list(command or _binary()), cwd, env)
