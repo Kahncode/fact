@@ -60,11 +60,11 @@ function Page({ initial = {} }: { initial?: TasksSearch }) {
   return <AllTasks project="acme" search={search} onSearchChange={setSearch} />;
 }
 
-function serve(scopes: (string | null)[]) {
+function serve(scopes: (string | null)[], tasks = [READY, BUG, DONE]) {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ query, response }) => {
       scopes.push(query.get("scope"));
-      return response(200).json([READY, BUG, DONE]);
+      return response(200).json(tasks);
     }),
     http.get("/api/v1/projects/{project}/tracker", ({ query, response }) =>
       response(200).json({
@@ -117,8 +117,30 @@ test("the search and filters narrow fact's copy, and offer the same search in th
 
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
   fireEvent.change(screen.getByRole("combobox", { name: "Label" }), {
-    target: { value: "fact:ready" },
+    target: { value: "ui" },
   });
+  expect(keys()).toEqual([READY.key]);
+});
+
+test("a human task is found by its type, and the Label filter lists only labels no other filter covers", async () => {
+  const human = task({
+    key: "gh:acme/app#4",
+    id: "4",
+    title: "Create the account",
+    type: "feature", // what the API reads without a work type
+    labels: ["fact:needs-human", "type:human", "type:epic", "priority:low", "complexity:trivial"],
+  });
+  serve([], [READY, BUG, human]);
+  renderWithRouter(<Page />);
+
+  await screen.findByText("Create the account");
+  const options = within(screen.getByRole("combobox", { name: "Label" })).getAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual(["Any", "type:epic", "ui"]);
+
+  const type = screen.getByRole("combobox", { name: "Type" });
+  fireEvent.change(type, { target: { value: "human" } });
+  expect(keys()).toEqual([human.key]);
+  fireEvent.change(type, { target: { value: "feature" } });
   expect(keys()).toEqual([READY.key]);
 });
 
