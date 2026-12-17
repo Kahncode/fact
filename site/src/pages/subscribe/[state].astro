@@ -1,6 +1,7 @@
 ---
-// The signup's answers to a confirmation link (src/signup/signup.ts). /api/confirm redirects to `confirmed`, and serves
-// the others, a refused link, with their 4xx or 5xx status: changed, expired, used already, or the list out of reach.
+// The signup's answers to a confirmation link (src/signup/signup.ts). /api/confirm redirects to `confirmed` (`beta`
+// for a request to join the beta), and serves the others, a refused link, with their 4xx or 5xx status: changed,
+// expired, used already, or the list out of reach.
 // The copy is src/content/subscribe/.
 import type { GetStaticPaths } from "astro";
 import { getEntry, render } from "astro:content";
@@ -8,7 +9,7 @@ import { z } from "astro/zod";
 import TextPage from "../../components/TextPage.astro";
 
 export const getStaticPaths = (() =>
-  ["confirmed", "invalid", "expired", "used", "failed"].map((state) => ({
+  ["confirmed", "beta", "invalid", "expired", "used", "failed"].map((state) => ({
     params: { state },
   }))) satisfies GetStaticPaths;
 

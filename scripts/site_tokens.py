@@ -35,12 +35,14 @@ def theme_names(tokens: dict) -> list[str]:
 def build_css(tokens: dict) -> str:
     root = [":root {", "  color-scheme: light;"]
     root += [f"  --{name}: {value};" for name, value in themed_values(tokens, "light").items()]
-    root += [f"  --radius: {tokens['radius']['default']};", "}"]
+    root += [f"  --radius: {tokens['radius']['default']};", f"  --radius-mark: {tokens['radius']['mark']};", "}"]
     # `inline`, as in the app: a utility uses `var(--card)` itself, so the values live only in `:root` above
     theme = ["@theme inline {"]
     theme += [f"  --font-{name}: {value};" for name, value in tokens["font"].items()]
     theme += [f"  --color-{name}: var(--{name});" for name in theme_names(tokens)]
     theme += [f"  --radius-{size}: var(--radius);" for size in ("sm", "md", "lg", "xl")]
+    # `rounded-xs`, a mark inside a control (the form's checkbox), as in the app
+    theme.append("  --radius-xs: var(--radius-mark);")
     # the design's shadows and no other, as in the app: `shadow-sm`, `shadow-popover`, `shadow-modal`
     theme.append("  --shadow-*: initial;")
     theme += [f"  --shadow-{name}: var(--shadow-{name});" for name in tokens["shadow"]]

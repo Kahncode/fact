@@ -7,20 +7,23 @@ interface Contact {
   email: string;
   confirmed_at: string;
   unsubscribed?: boolean;
+  beta?: boolean;
 }
 
-/** Prints each mail's link instead of sending it. */
+/** Prints each mail instead of sending it: the confirmation's link, or the whole text of another. */
 export const consoleMailer: Mailer = {
   send(mail: Mail) {
-    const link = /https?:\/\/\S+/.exec(mail.text)?.[0] ?? mail.text;
+    const link = /https?:\/\/\S+/.exec(mail.text)?.[0];
     console.log(
-      `\n[signup] no RESEND_API_KEY: the confirmation for ${mail.to} is not mailed. Open:\n  ${link}\n`,
+      link
+        ? `\n[signup] no RESEND_API_KEY: the confirmation for ${mail.to} is not mailed. Open:\n  ${link}\n`
+        : `\n[signup] no RESEND_API_KEY: not mailed to ${mail.to}, "${mail.subject}":\n${mail.text}\n`,
     );
     return Promise.resolve();
   },
 };
 
-/** The list as a JSON file: `{ "contacts": [{ "email", "confirmed_at", "unsubscribed"? }] }`. */
+/** The list as a JSON file: `{ "contacts": [{ "email", "confirmed_at", "unsubscribed"?, "beta"? }] }`. */
 export function fileContacts(path: string, now: () => number = Date.now): Contacts {
   const read = (): Contact[] =>
     existsSync(path)
@@ -32,7 +35,9 @@ export function fileContacts(path: string, now: () => number = Date.now): Contac
   return {
     find(email) {
       const contact = read().find((entry) => entry.email === email);
-      return Promise.resolve(contact && { unsubscribed: contact.unsubscribed === true });
+      return Promise.resolve(
+        contact && { unsubscribed: contact.unsubscribed === true, beta: contact.beta === true },
+      );
     },
     add(email) {
       const contacts = [...read(), { email, confirmed_at: new Date(now()).toISOString() }];
@@ -42,8 +47,17 @@ export function fileContacts(path: string, now: () => number = Date.now): Contac
     },
     resubscribe(email) {
       const confirmed_at = new Date(now()).toISOString();
-      write(read().map((entry) => (entry.email === email ? { email, confirmed_at } : entry)));
+      write(
+        read().map((entry) =>
+          entry.email === email ? { ...entry, confirmed_at, unsubscribed: false } : entry,
+        ),
+      );
       console.log(`[signup] ${email} confirmed again, kept in ${path}`);
+      return Promise.resolve();
+    },
+    markBeta(email) {
+      write(read().map((entry) => (entry.email === email ? { ...entry, beta: true } : entry)));
+      console.log(`[signup] ${email} asked to join the beta, kept in ${path}`);
       return Promise.resolve();
     },
   };

@@ -3,7 +3,9 @@
 // it is a plain form post; with it, the post goes through `fetch` and the line under the field says where it stands:
 // sending, the confirmation to look for, or an error that says what to do. The Function's redirects come back with
 // `?subscribe=<sent|invalid|failed>`, and the line says the same. `website` is a honeypot people never see:
-// a post that fills it is answered as sent, and nothing is mailed (src/signup/signup.ts).
+// a post that fills it is answered as sent, and nothing is mailed (src/signup/signup.ts). The checkbox `beta` asks to
+// join the private beta: off, and ticked by the script when the page is opened with `?beta=yes` (the app's sign-in
+// sends a person it turns away to `/?beta=yes#community`); a plain post carries it like the address.
 interface Props {
   label: string;
   placeholder: string;
@@ -14,10 +16,21 @@ interface Props {
   privacy: string;
   privacy_link: string;
   privacyHref: string;
+  beta: string;
 }
 
-const { label, placeholder, button, sending, success, error, privacy, privacy_link, privacyHref } =
-  Astro.props;
+const {
+  label,
+  placeholder,
+  button,
+  sending,
+  success,
+  error,
+  privacy,
+  privacy_link,
+  privacyHref,
+  beta,
+} = Astro.props;
 ---
 
 <form
@@ -48,6 +61,15 @@ const { label, placeholder, button, sending, success, error, privacy, privacy_li
       {button}
     </button>
   </div>
+  <label class="mt-2.5 inline-flex cursor-pointer items-center gap-2 text-sm">
+    <input
+      type="checkbox"
+      name="beta"
+      value="yes"
+      class="peer inline-grid size-4 shrink-0 cursor-pointer appearance-none place-content-center rounded-xs border border-ink-muted bg-field transition-colors outline-none after:hidden after:h-1 after:w-2 after:-translate-y-px after:-rotate-45 after:border-b-2 after:border-l-2 after:border-primary-foreground after:content-[''] checked:border-primary checked:bg-primary checked:after:block focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    />
+    {beta}
+  </label>
   <p class="subscribe-status mt-2 hidden text-sm" role="status" aria-live="polite"></p>
   <p class="mt-2.5 text-sm text-ink-muted">
     {privacy}{" "}
@@ -96,9 +118,13 @@ const { label, placeholder, button, sending, success, error, privacy, privacy_li
     }
   }
 
-  const returned = RETURNED[new URLSearchParams(location.search).get("subscribe") ?? ""];
+  const query = new URLSearchParams(location.search);
+  const returned = RETURNED[query.get("subscribe") ?? ""];
   for (const form of document.querySelectorAll<HTMLFormElement>("form.subscribe")) {
     if (returned) show(form, returned);
+    const wish = form.querySelector<HTMLInputElement>("input[name=beta]");
+    // the default, so the form's reset after a signup keeps it ticked for someone the app sent here
+    if (wish && query.get("beta") === "yes") wish.defaultChecked = wish.checked = true;
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       void submit(form);

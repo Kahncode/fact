@@ -47,11 +47,13 @@ function deps(vars: Record<string, string>): SignupDeps {
     RESEND_API_KEY: apiKey,
     RESEND_AUDIENCE_ID: audienceId,
     SUBSCRIBE_SECRET: secret = "",
+    OWNER_EMAIL: owner = "owner@localhost",
   } = vars;
   const resend = apiKey && audienceId ? resendClient(apiKey, audienceId) : undefined;
   return {
     // without SUBSCRIBE_SECRET, one for this process: its links die when it stops
     secret: secret === "" ? randomBytes(32).toString("hex") : secret,
+    owner,
     mailer: resend ?? consoleMailer,
     contacts: resend ?? fileContacts(join(SITE, ".dev-contacts.json")),
     recent: memoryRecentSends(),
