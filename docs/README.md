@@ -29,6 +29,7 @@ Working on fact:
 - [Development](guides/development.md): prerequisites, setup, the GitHub App, repository layout, stack, versions
 - [Commands](guides/commands.md): every command, by what you are doing
 - [Testing](guides/testing.md): fact's testing rules
+- [Dependencies and tools](guides/dependencies.md): where a dependency comes from, downloaded once and ahead
 - [Naming](guides/naming.md): how to name anything, and every rename
 - [Planning](guides/planning.md): where decisions are written and how a planning session publishes
 - [Writing issues](guides/issues.md): what an issue holds, its labels, size and dependencies
