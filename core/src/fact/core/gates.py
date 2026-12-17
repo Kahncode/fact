@@ -139,6 +139,8 @@ class SessionAction(_Model):
     text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a `send`'s message
     author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)  # who, as the API knows them
     output: dict[str, Any] | None = None  # an `edit`'s whole new output, as JSON data
+    # a `send`'s pick among the step's choices (`fact.core.chat_choices`), from its turn on; None: the chat's current one
+    choice: str | None = Field(default=None, max_length=100)
 
 
 class SessionState(StrEnum):
@@ -182,6 +184,7 @@ class QueuedMessage(_Model):
     text: str
     author: str = ""
     at: datetime  # when the workflow took it
+    choice: str | None = None  # its own pick (`SessionAction.choice`), applied when its turn starts
 
 
 class SessionAck(_Model):
@@ -214,6 +217,7 @@ class SessionStatus(_Model):
     check_summary: str | None = None  # what the last check said; None before the first
     phase: SessionPhase | None = None  # while a turn runs (`thinking`): where it is; None otherwise
     queued: QueuedMessage | None = None  # the message sent during the turn, its next one; Cancel drops it
+    choice: str | None = None  # the step's choice the chat runs on (`Interactive(choices=...)`); None: it offers none
 
 
 class WorkflowStatus(_Model):

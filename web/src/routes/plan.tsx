@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { newChatChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
 import { useCommitPlan, useNewTask } from "@/api/planning-queries";
@@ -10,6 +12,7 @@ import { PlanPanel, PlanTabs, type PlanTab } from "@/components/plan/plan-panel"
 import { PlanEnded, PlanGuide } from "@/components/plan/planning-parts";
 import { ProposalTasks } from "@/components/plan/proposal-tasks";
 import { CommitButton } from "@/components/plan/session-actions";
+import { ModelPicker } from "@/components/plan/model-picker";
 import { FirstMessage, SessionView } from "@/components/plan/session-view";
 import { SpecChanges } from "@/components/plan/spec-changes";
 import { useSession } from "@/components/plan/use-session";
@@ -103,7 +106,7 @@ function Plan({
 
 function Planning({ project, task }: { project: string; task: Task }) {
   const latest = planningRun(task);
-  const model = useSession(latest?.id, latest?.status);
+  const model = useSession(latest?.id, latest?.status, undefined, true);
   const { run, live, waiting, stale } = model;
   const commit = useCommitPlan(model.runId);
   const [tab, setTab] = useState<PlanTab>("tasks");
@@ -196,9 +199,12 @@ export function NewPlanningChat({ project }: { project: string }) {
   const navigate = useNavigate();
   const [composing, setComposing] = useState("");
   const [tab, setTab] = useState<PlanTab>("tasks");
+  const choices = useQuery(newChatChoicesQuery(project));
+  const [picked, setPicked] = useState<string>(); // a new chat starts on the default, never the last pick
   return (
     <SessionVariantContext value="planning">
       <FirstMessage
+        picker={<ModelPicker choices={choices.data} picked={picked} onPick={setPicked} />}
         project={project}
         title="New chat"
         crumbs={<TaskCrumbs project={project} taskKey={undefined} />}
@@ -206,14 +212,17 @@ export function NewPlanningChat({ project }: { project: string }) {
         max={LIMITS.SessionIn.message}
         onChange={setComposing}
         onSend={(text) => {
-          create.mutate(text, {
-            onSuccess: (started) => {
-              void navigate({
-                to: "/projects/$project/chats/$key",
-                params: { project, key: started.key },
-              });
+          create.mutate(
+            { message: text, choice: picked },
+            {
+              onSuccess: (started) => {
+                void navigate({
+                  to: "/projects/$project/chats/$key",
+                  params: { project, key: started.key },
+                });
+              },
             },
-          });
+          );
         }}
         pending={create.isPending}
         error={create.error}

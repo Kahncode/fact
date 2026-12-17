@@ -31,14 +31,17 @@ function RedBranchCard({ need, project }: { need: Need; project: string }) {
   const navigate = useNavigate();
   const checks = need.body.replace(/\s*This item leaves the inbox[^\n]*$/, "");
   const plan = () => {
-    create.mutate(`${need.title}. Find the cause and plan the fix.\n\n${checks}`, {
-      onSuccess: (started) => {
-        void navigate({
-          to: "/projects/$project/chats/$key",
-          params: { project, key: started.key },
-        });
+    create.mutate(
+      { message: `${need.title}. Find the cause and plan the fix.\n\n${checks}` },
+      {
+        onSuccess: (started) => {
+          void navigate({
+            to: "/projects/$project/chats/$key",
+            params: { project, key: started.key },
+          });
+        },
       },
-    });
+    );
   };
   return (
     <NeedsYouCard reason="The default branch is red." error={create.error?.message}>

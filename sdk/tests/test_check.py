@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from check_project import WORKFLOW, workflow_name, write_project
+from check_project import INTERACTIVE, WORKFLOW, workflow_name, write_project
 from fact.core.settings import REPO_ROOT
 from fact.core.version import VERSION
 from fact.sdk import check
@@ -68,24 +68,6 @@ def test_a_missing_shared_text_fails(tmp_path: Path) -> None:
     (fact_dir / "prompts" / "implement.md").write_text("Implement.\n$shared_testing\n", encoding="utf-8")
 
     assert "uses $shared_testing, but .fact/prompts/shared/testing.md is missing" in _messages(fact_dir)
-
-
-INTERACTIVE = """
-from fact.sdk import Interactive, Workflow, workflow
-from pydantic import BaseModel
-
-
-class Proposal(BaseModel):
-    tasks: list[str]
-
-
-@workflow("{name}")
-class Talk(Workflow):
-    plan = Interactive("Plan", prompt="talk", output=Proposal)
-
-    async def steps(self) -> None:
-        await self.plan()
-"""
 
 
 def test_an_interactive_step_needs_its_own_prompt_not_its_id(tmp_path: Path) -> None:
@@ -168,40 +150,6 @@ def test_invalid_interactive_declarations_fail(tmp_path: Path, before: str, afte
     fact_dir = write_project(tmp_path, INTERACTIVE.replace(before, after))
 
     assert found in _messages(fact_dir)
-
-
-NO_RESUME = 'harness(command=["my-agent"])'
-
-
-@pytest.mark.parametrize(
-    ("source", "before", "after"),
-    [
-        (INTERACTIVE, "output=Proposal)", f"output=Proposal, harness={NO_RESUME})"),
-        (INTERACTIVE, "class Talk(Workflow):\n", f"class Talk(Workflow):\n    harness = {NO_RESUME}\n"),
-        (WORKFLOW, 'Agent("Implement")', f'Agent("Implement", harness={NO_RESUME})'),  # it asks: answers resume it
-    ],
-)
-def test_a_step_that_resumes_on_a_harness_without_resume_fails_naming_it(
-    tmp_path: Path, source: str, before: str, after: str
-) -> None:
-    code = source.replace(before, after).replace("import Interactive,", "import Interactive, harness,")
-    fact_dir = write_project(tmp_path, code.replace("import Agent,", "import Agent, harness,"))
-
-    step = "plan" if source is INTERACTIVE else "implement"
-    assert f"{step}: harness 'my-agent' cannot resume a session" in _messages(fact_dir)
-
-
-def test_a_harness_that_resumes_or_a_step_that_never_asks_passes(tmp_path: Path) -> None:
-    resumes = 'harness(command=["my-agent"], capabilities={"resume"})'
-    code = WORKFLOW.replace('Agent("Implement")', f'Agent("Implement", harness={resumes})')
-    code = code.replace("import Agent,", "import Agent, harness,")
-    code = code.replace(
-        "    async def steps", f'    review = Agent("Review", ask=False, harness={NO_RESUME})\n\n    async def steps'
-    )
-    fact_dir = write_project(tmp_path, code)
-    (fact_dir / "prompts" / "review.md").write_text("Review.\n", encoding="utf-8")
-
-    assert check.check(fact_dir) == []
 
 
 def test_project_yaml_must_name_a_defined_planning_workflow(tmp_path: Path) -> None:

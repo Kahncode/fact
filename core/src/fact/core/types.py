@@ -191,6 +191,7 @@ class SavedSession(_Model):
     run_id: str
     stage_id: str
     session_id: str
+    choice: str | None = None  # the step's choice it ran on (`Interactive(choices=...)`): the resumed draft's pick
 
 
 class RunInput(_Model):
@@ -232,6 +233,12 @@ class RunInput(_Model):
     # in the conversation and makes it its first turn's prompt (the restored session's, or after a new session's
     # context)
     resume_message: RunInstruction | None = None
+    # a chat's pick among its step's choices, sent with the message that starts it or resumes its draft
+    # (`fact.core.chat_choices`); None: the draft's own, else the step's default
+    choice: str | None = None
+    # by choice name, the secrets of the step's choices that the project's runner lacks, as the API last heard: the
+    # workflow refuses a pick of one (`fact.core.chat_choices.choice_refusal`)
+    choices_missing: dict[str, list[str]] = Field(default_factory=dict)
     # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
     instructions: list[RunInstruction] = Field(default_factory=list)
     # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI

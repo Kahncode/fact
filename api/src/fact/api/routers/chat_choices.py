@@ -1,0 +1,85 @@
+"""
+A chat's choices for the composer's model picker (`docs/spec/ui-chats.md`, The model picker; `fact.api.chat_choices`).
+
+`GET /projects/{project}/chat-choices` serves a new chat's: its project's planning workflow's (`workflows.plan`) step,
+every choice open but one whose secret the runner lacks, the pick the default. `GET /runs/{id}/chat/choices` serves an
+open or paused chat's: the pick it runs on (the session's, else the draft's saved one), and once it started on a
+harness the choices of another one off, "New chat only". A chat whose step offers no choice gets `step` null: no picker.
+"""
+
+from typing import Annotated
+
+from fact.api.auth import USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_project, by_run
+from fact.api.chat_choices import ChatChoices, chat_choices, step_choices
+from fact.api.deps import get_session
+from fact.api.planning_sessions import latest_draft
+from fact.api.pools import project_config
+from fact.api.projects import registered_ref
+from fact.api.routers.human import WORKER_TIMEOUT, run_handle
+from fact.core.config_files import ConfigError
+from fact.core.enums import RunStatus
+from fact.core.gates import STATUS, SessionStatus, WorkflowStatus
+from fact.core.logging import get_logger
+from fact.core.models import Project, Run
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from temporalio.client import WorkflowQueryFailedError
+from temporalio.service import RPCError
+
+log = get_logger(__name__)
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def _project(session: AsyncSession, name: str) -> Project:
+    row = await session.scalar(select(Project).where(Project.name == name))
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {name}")
+    return row
+
+
+@router.get("/projects/{project}/chat-choices", dependencies=[project("read", by_project())])
+async def new_chat_choices(project: str, request: Request, session: Session) -> ChatChoices:
+    """Return a new chat's choices: its planning workflow's step, the default picked; none without one."""
+    row, ref = await _project(session, project), await registered_ref(session, project)
+    if ref is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    try:
+        workflow = (await project_config(request.app.state.settings, ref)).workflows.plan
+    except ConfigError:  # its chat says why it cannot start
+        return ChatChoices()
+    return chat_choices(row, step_choices(row, workflow) if workflow else None, None, started=False)
+
+
+async def _live(request: Request, session: AsyncSession, run_id: str) -> SessionStatus | None:
+    """Return the open run's session as its workflow says; None when it is in none or does not answer."""
+    _, handle = await run_handle(request, session, run_id)
+    try:
+        live = await handle.query(STATUS, result_type=WorkflowStatus, rpc_timeout=WORKER_TIMEOUT)
+    except (WorkflowQueryFailedError, RPCError) as exc:
+        log.info("chat_choices_status_unread", run_id=run_id, error=str(exc))
+        return None
+    return live.session
+
+
+@router.get("/runs/{run_id}/chat/choices", dependencies=[project("read", by_run())])
+async def run_chat_choices(run_id: str, request: Request, session: Session) -> ChatChoices:
+    """Return an open or paused chat's choices, with the pick it runs on; another harness's are off once started."""
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    row = await session.get(Project, run.project_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    if run.status != RunStatus.FINISHED:  # it runs on its session's pick
+        live = await _live(request, session, run_id)
+        step = step_choices(row, run.workflow_type, live.stage_id if live is not None else None)
+        return chat_choices(row, step, live.choice if live is not None else None, started=True)
+    draft = await latest_draft(session, run.project_id, run.task_key)
+    saved = draft.saved if draft is not None and draft.run.id == run.id else None
+    step = step_choices(row, run.workflow_type, saved.stage_id if saved is not None else None)
+    return chat_choices(row, step, saved.choice if saved is not None else None, started=saved is not None)

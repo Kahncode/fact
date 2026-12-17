@@ -70,6 +70,9 @@ const NOT_TYPED = new Set([
   "StepUpdate.served_model",
   "VersionRepositories-Input.config_version", // a runner's, with the version it loaded
   "fact__api__run_schemas__OutputIn.state", // the worker's
+  "MessageIn.choice", // the model picker's pick, never typed
+  "PlanIn.choice",
+  "SessionIn.choice",
 ]);
 
 const SOURCES = import.meta.glob<string>(["/src/**/*.{ts,tsx}", "!/src/**/*.test.{ts,tsx}"], {

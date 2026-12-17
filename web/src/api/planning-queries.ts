@@ -55,12 +55,13 @@ function useRefetchRuns() {
 export function useNewTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: async (message: string) => {
+    /** `choice`: the model picker's pick, else the step's default. */
+    mutationFn: async ({ message, choice }: { message: string; choice?: string | undefined }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/planning-sessions",
         {
           params: { path: { project } },
-          body: { message },
+          body: { message, choice: choice ?? null },
         },
       );
       if (!response.ok || !data) throw refusal(error, response);
@@ -78,10 +79,19 @@ export function useNewTask(project: string) {
 export function usePlanTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: async ({ key, message = "" }: { key: string; message?: string }) => {
+    mutationFn: async ({
+      key,
+      message = "",
+      choice,
+    }: {
+      key: string;
+      message?: string;
+      /** The model picker's pick, else the draft's own. */
+      choice?: string | undefined;
+    }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/tasks/{key}/plan",
-        { params: { path: { project, key } }, body: { message } },
+        { params: { path: { project, key } }, body: { message, choice: choice ?? null } },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;
@@ -97,10 +107,11 @@ export function usePlanTask(project: string) {
 export function useSendMessage(runId: string) {
   const refetch = useRefetchRuns();
   return useMutation({
-    mutationFn: async (text: string) => {
+    /** `choice`: the model picker's pick, from this message's turn on; undefined: the chat's own. */
+    mutationFn: async ({ text, choice }: { text: string; choice?: string | undefined }) => {
       const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/messages", {
         params: { path: { run_id: runId } },
-        body: { text },
+        body: { text, choice: choice ?? null },
       });
       if (!response.ok || !data) throw refusal(error, response);
       return data;

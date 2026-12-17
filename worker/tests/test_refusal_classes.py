@@ -8,9 +8,10 @@ from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.version import VERSION
 from fact.worker.generation import Refused, load_projects
-from fact.worker.load_errors import git_error
+from fact.worker.load_errors import WorkflowLoadError, git_error
+from fact.worker.loader import load_checkout
 from fact.worker.runners import LocalRunner
-from home_repo import HELLO, HOME, HomeRepo, _project
+from home_repo import HELLO, HOME, HomeRepo, _project, with_route
 
 
 @pytest.fixture
@@ -102,3 +103,44 @@ async def test_a_secret_the_runner_cannot_supply_refuses_the_version_there_as_a_
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in item.error  # that one the runner has
     # the control worker runs no harness: it loads the version
     assert await load_projects(settings, runner, "f" * 40, refs, build_sandboxes=False)
+
+
+CHOICES_WORKFLOW = """
+from fact.sdk import Interactive, Workflow, claude_code, codex, workflow
+
+
+@workflow("talk")
+class Talk(Workflow):
+    talk = Interactive("Talk", choices={"Opus": claude_code(model="opus"), "GPT": codex()})
+
+    async def steps(self) -> None:
+        await self.talk()
+"""
+
+
+@pytest.mark.parametrize(
+    ("held", "lacking"),
+    [
+        ("CLAUDE_CODE_OAUTH_TOKEN", "CODEX_API_KEY"),  # another choice's: it loads, the choice reported missing
+        ("CODEX_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"),  # the default's: refused, as any harness's
+    ],
+)
+async def test_only_the_default_choice_s_secret_is_required_and_another_s_missing_is_reported(
+    settings: Settings, tmp_path: Path, held: str, lacking: str
+) -> None:
+    checkout = tmp_path / "home é"
+    project = "name: x\nfact: '~" + VERSION + "'\nrepositories: [{full_name: " + HOME + ", role: app}]\n"
+    files = {".fact/project.yaml": project, ".fact/workflows/talk.py": CHOICES_WORKFLOW, ".fact/prompts/talk.md": "x"}
+    for name, text in with_route(files).items():
+        (checkout / name).parent.mkdir(parents=True, exist_ok=True)
+        (checkout / name).write_text(text, encoding="utf-8")
+    shas = ("a" * 40 if held == "CODEX_API_KEY" else "c" * 40, "b" * 40, "f" * 40)  # each its own modules
+
+    load = load_checkout(_project(), HOME, checkout, shas, settings, build_sandboxes=False, secrets={held: "x"})
+
+    if lacking == "CODEX_API_KEY":
+        assert (await load).choices_missing == ("CODEX_API_KEY",)
+    else:
+        with pytest.raises(WorkflowLoadError, match="CLAUDE_CODE_OAUTH_TOKEN") as refused:
+            await load
+        assert refused.value.refusal_class == RefusalClass.MACHINE

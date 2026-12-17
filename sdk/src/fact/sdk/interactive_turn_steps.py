@@ -120,7 +120,9 @@ class InteractiveTurnSteps(Component):
                 await run.checkpoints.limit_to(step.paths)
                 limited = True
             try:
-                result = await run.agents.turn(step.id, prompt, message, session.session_id, turn, harness=step.harness)
+                result = await run.agents.turn(
+                    step.id, prompt, message, session.session_id, turn, harness=session.harness
+                )
             except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
                 run.raise_if_stopped()
                 result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")

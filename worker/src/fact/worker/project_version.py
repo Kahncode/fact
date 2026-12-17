@@ -36,6 +36,9 @@ class ProjectWorkflows:
     base: BaseVersion | None = None
     home_tree: str = ""
     home_checkout: Path | None = None
+    # the secrets its chats' choices reference that this runner lacks (`fact.worker.version_choices`); None: unchecked
+    # (the control worker)
+    choices_missing: tuple[str, ...] | None = None
 
     @property
     def home_clone(self) -> Path:
