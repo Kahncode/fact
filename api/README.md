@@ -90,7 +90,6 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 - The catalog of [telemetry](../docs/spec/telemetry.md) is the list of events. `AnalyticsEvent` holds exactly it: a new event changes the catalog first.
 - Capture an event with `analytics.capture` in the transaction that records its fact.
 - Properties are ids, enums, counts and durations. The person is a user id, never an email. A string outside `analytics.TEXT_PROPERTIES` is dropped.
-- The privacy notice at `/privacy` says what Sentry and PostHog receive: change it with what is sent.
 
 ## How it works
 

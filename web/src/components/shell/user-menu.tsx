@@ -10,15 +10,15 @@ import { Menu, MenuGroupTitle, MenuItem, MenuSeparator } from "@/components/ui/m
 import { Popover } from "@/components/ui/popover";
 import type { IconName } from "@/lib/icons";
 import { currentDemo } from "@/lib/demo";
-import { LOGIN_PATH, PRIVACY_PATH, signOut } from "@/lib/session";
+import { LOGIN_PATH, signOut } from "@/lib/session";
 import { openShortcutsHelp } from "@/lib/shortcuts";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 // The header's user menu: the avatar at the top right opens who is signed in, Admin (a factory admin's only, the local
 // `fact dev` session's too: `SessionOut.factory_admin`) with Invite someone under it (when the factory can invite:
-// `SessionOut.can_invite`), the theme (Light, Dark or System), the keyboard shortcuts, the
-// privacy notice and Sign out.
+// `SessionOut.can_invite`), the theme (Light, Dark or System), the keyboard shortcuts
+// and Sign out.
 // Its entries are lists, so one more (a user's own settings, say) is one more line.
 
 type Session = components["schemas"]["SessionOut"];
@@ -51,14 +51,7 @@ function groups(signedOut: boolean): MenuEntry[][] {
         },
       }
     : { label: "Sign out", icon: "signOut", onSelect: () => void signOut() };
-  const privacy: MenuEntry = {
-    label: "Privacy",
-    icon: "privacy",
-    onSelect: () => {
-      window.location.assign(PRIVACY_PATH);
-    },
-  };
-  return currentDemo() ? [[...SHORTCUTS, privacy]] : [[...SHORTCUTS, privacy], [session]];
+  return currentDemo() ? [SHORTCUTS] : [SHORTCUTS, [session]];
 }
 
 /** Who the session is, as the menu names them: a local `fact dev` session has no account. */

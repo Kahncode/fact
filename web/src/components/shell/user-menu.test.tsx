@@ -94,16 +94,3 @@ test.each([
     expect(router.state.location.pathname).toBe("/admin/pools");
   });
 });
-
-test("Privacy opens the privacy notice", async () => {
-  const assign = vi.fn();
-  const { href, origin } = window.location;
-  vi.stubGlobal("location", { href, origin, assign });
-  renderWithRouter(<UserMenu />);
-
-  fireEvent.click(await screen.findByRole("button", { name: /^Account menu/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Privacy" }));
-
-  expect(assign).toHaveBeenCalledWith("/privacy");
-  vi.unstubAllGlobals();
-});
