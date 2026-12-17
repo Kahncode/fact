@@ -1,20 +1,25 @@
 """
-The pools a runner serves, each with its own slots (`docs/spec/runner-pools.md`, Pools and runners).
+The pools a runner serves, sharing its machine's slots (`docs/spec/runner-pools.md`, Pools and runners).
 
 A pool is keyed `<project>/<pool>` (`fact.core.pools`). The runner serves exactly the pools its settings name
-(`runner.pools`, each with its pool token and slots: `fact runner --pool ... --token ...`, `FACT_RUNNER__POOLS`) and
+(`runner.pools`, each with its pool token: `fact runner --pool ... --token ...`, `FACT_RUNNER__POOLS`) and
 those the worker's `--pool` names, and reads nothing of a pool from the factory (`docs/spec/runner-pools.md`, A runner
 decides how it runs a pool): each runs as its entry says (`type`, `docker` or `local`, and for `docker` its sandbox
-limits; a bare `--pool` without an entry as a default entry, `docker`), with at most the entry's `slots`, else
-`--slots`, else 1. A runner with no pool to serve says so and exits. The pools never share slots: each has its own,
-held on disk under `<data_dir>/run/slots/<generation>-<project>.<pool>.json`.
+limits; a bare `--pool` without an entry as a default entry, `docker`). Together they hold at most the machine's slots
+(`runner.slots`, else `--slots`, else 1; `machine_slots.py`), each pool's workspaces on disk under
+`<data_dir>/run/slots/<generation>-<project>.<pool>.json`. A runner with no pool to serve says so and exits.
 
-The runner reads its settings again every minute (`reread`; `fact runner join` and `leave` edit the runner home,
-`fact.core.runner_home`): an entry added is served from then on, with its own slots, and one removed is no longer:
-its slots take no new run (held, so its workers send no poll), it leaves the heartbeat, and no version loaded since
-serves it. Its runs going on keep their workspaces until teardown, but no longer reach the API with the pool's
-token, so they fail: `fact runner leave` refuses while the pool has runs, unless `--force`. An entry joined again
-takes its slots back.
+The runner reads its settings again every minute (`reread`; `fact runner join`, `configure` and `leave` edit the runner
+home, `fact.core.runner_home`), and what changed applies without a restart:
+
+- the machine's slots, at once; fewer never stop a run, the machine takes no new one until it is under its new size;
+- an entry added is served from then on, and one removed is no longer: it takes no new run (on hold, so its workers
+  send no poll), it leaves the heartbeat, and no version loaded since serves it. Its runs going on keep their workspaces
+  until teardown, but no longer reach the API with the pool's token, so they fail: `fact runner leave` refuses while
+  the pool has runs, unless `--force`. An entry joined again takes its workspaces back;
+- an entry's sandbox limits, for the containers started from then on;
+- an entry's `type`: the pool is on hold until its runs going on here have ended, then runs the new way
+  (`switching`, done by `pool_switch.py`), as a workspace of one is no workspace of the other.
 """
 
 from collections.abc import Callable
@@ -25,6 +30,7 @@ from fact.core.pools import pool_owner, pool_slug
 from fact.core.runner_auth import NO_POOL
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
+from fact.worker.machine_slots import MachineSlots
 from fact.worker.namespaces import TemporalClients
 from fact.worker.slots import Slots
 from temporalio.client import Client
@@ -40,6 +46,14 @@ def wanted(settings: Settings, named: tuple[str, ...]) -> dict[str, RunnerPool]:
     for key in named:
         found.setdefault(key, RunnerPool(pool=key))
     return found
+
+
+def _set(keys: list[str], key: str, *, present: bool) -> None:
+    """Put `key` in `keys` or take it out, in place: others read the same list."""
+    if present and key not in keys:
+        keys.append(key)
+    elif not present and key in keys:
+        keys.remove(key)
 
 
 class RunnerPools:
@@ -58,19 +72,25 @@ class RunnerPools:
         named: tuple[str, ...] = (),
         slots: int | None = None,
         generation: str | None = None,
-        on_hold: Callable[[str], Callable[[], bool]] | None = None,
+        on_hold: Callable[[str], bool] = lambda _pool: False,
     ) -> None:
         self._clients = clients
         self._size = slots
         self._folder: Path = settings.data_dir / SLOTS_SUBDIR
         self._owner, self._on_hold = generation or "source", on_hold
         self._named = named
-        self._left: dict[str, Slots] = {}  # pools no longer served, their slots held: taken back if joined again
+        self._left: dict[str, tuple[Slots, RunnerPool]] = {}  # no longer served: taken back if joined again
         self.settings = settings  # as last read (`reread`)
+        self.machine = MachineSlots(self._machine_size())
         self.slots: dict[str, Slots] = {}
         self.pools: dict[str, RunnerPool] = {}
         self.served: list[str] = []  # the keys of `slots`, in the order served
         self.docker: list[str] = []  # the `docker` ones, which it holds while Docker is unavailable
+        self.switching: dict[str, str] = {}  # a pool changing its type, and why it is on hold
+        self._next: dict[str, RunnerPool] = {}  # the entry each of those changes to
+
+    def _machine_size(self) -> int:
+        return self.settings.runner.slots or self._size or 1
 
     def start(self) -> None:
         """Take the pools to serve; `ValueError` when it has none."""
@@ -79,26 +99,57 @@ class RunnerPools:
             raise ValueError(NO_POOL)
 
     def reread(self, settings: Settings) -> tuple[list[str], list[str]]:
-        """Serve the pools `settings` (read again) names and no others; return the keys added and those left."""
+        """Serve the pools `settings` (read again) names, as they say; return the keys added and those left."""
         self.settings = settings
+        if (size := self._machine_size()) != self.machine.size:
+            log.info("runner_slots_changed", before=self.machine.size, slots=size)
+            self.machine.size = size
         now = wanted(settings, self._named)
         left = [k for k in self.served if k not in now]
         for key in left:
             self._leave(key)
+        for key in self.served:
+            self._change(key, now[key])
         added = self._take(now)
         if left:
             log.info("runner_pools_left", pools=left)
         return added, left
 
     def _leave(self, key: str) -> None:
-        """Stop serving `key`: its slots take no new run and it leaves what the heartbeat and new versions read."""
+        """Stop serving `key`: it takes no new run and leaves what the heartbeat and new versions read."""
         slots = self.slots.pop(key)
         slots.on_hold = lambda: True
-        self._left[key] = slots
-        self.pools.pop(key, None)
+        self._left[key] = slots, self.pools.pop(key)
         self.served.remove(key)
-        if key in self.docker:
-            self.docker.remove(key)
+        self._forget_switch(key)
+        _set(self.docker, key, present=False)
+
+    def _change(self, key: str, entry: RunnerPool) -> None:
+        """Run `key` as `entry` says now: its limits at once, its `type` once no run here needs the old one."""
+        if entry.type == self.pools[key].type:
+            self._forget_switch(key)
+            self.pools[key] = entry
+        elif self._next.get(key) != entry:
+            self._next[key] = entry
+            self.switching[key] = f"Changing to run {entry.type} once its runs here have ended"
+            log.info("runner_pool_type_changing", pool=key, type=entry.type)
+
+    def _forget_switch(self, key: str) -> None:
+        self._next.pop(key, None)
+        self.switching.pop(key, None)
+
+    def ready_to_switch(self) -> dict[str, RunnerPool]:
+        """Return the pools changing their type with no run left here, and the entry each changes to."""
+        return {k: e for k, e in self._next.items() if not self.slots[k].held and not self.slots[k].starting()}
+
+    def switched(self, key: str, entry: RunnerPool) -> None:
+        """Run `key` as `entry` from now on, and take its runs again."""
+        if self._next.get(key) != entry:  # changed again, or left, meanwhile
+            return
+        self.pools[key] = entry
+        _set(self.docker, key, present=entry.type == "docker")
+        self._forget_switch(key)
+        log.info("runner_pool_type_changed", pool=key, type=entry.type)
 
     def namespaces(self, key: str) -> list[Client]:
         """Where the runs of pool `key` live: its project's namespace, then the factory's (AI edit on that pool)."""
@@ -107,24 +158,23 @@ class RunnerPools:
         found = [self._clients.of(pool_owner(key)), self._clients.factory]
         return found[:1] if found[0] is found[1] else found
 
+    def _hold(self, key: str) -> Callable[[], bool]:
+        return lambda: key in self.switching or self._on_hold(key)
+
     def _take(self, entries: dict[str, RunnerPool]) -> list[str]:
         added = [k for k in entries if k not in self.slots]
         for key in added:
             entry = entries[key]
-            size = entry.slots or self._size or 1
-            path = self._folder / f"{self._owner}-{pool_slug(key)}.json"
-            slots = self._left.pop(key, None)  # joined again: the slots its workers still hold
-            if slots is None:
-                slots = Slots(key, size, path, self.namespaces(key))
+            if (back := self._left.pop(key, None)) is not None:  # joined again: what its workers still hold
+                slots, entry = back
             else:
-                slots.size = size
-                slots.on_hold = lambda: False
-            if self._on_hold is not None:
-                slots.on_hold = self._on_hold(key)
+                path = self._folder / f"{self._owner}-{pool_slug(key)}.json"
+                slots = Slots(key, self.machine, path, self.namespaces(key))
+            slots.on_hold = self._hold(key)
             self.slots[key], self.pools[key] = slots, entry
             self.served.append(key)
-            if entry.type == "docker":
-                self.docker.append(key)
+            _set(self.docker, key, present=entry.type == "docker")
+            self._change(key, entries[key])
         if added and self.served != added:
             log.info("runner_pools_added", pools=added)
         return added

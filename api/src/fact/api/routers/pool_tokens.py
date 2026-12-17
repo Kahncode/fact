@@ -37,7 +37,7 @@ from fact.api.project_home import HomeError
 from fact.api.projects import is_onboarding
 from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.auth_models import PoolToken
-from fact.core.capacity import GONE_AFTER, RunnerSeen
+from fact.core.capacity import RunnerSeen
 from fact.core.models import Project, Run
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
@@ -81,8 +81,9 @@ class RunnerOut(BaseModel):
     machine_id: str
     connected: bool  # seen within the last two minutes; else it shows Disconnected
     type: RunType | None = None  # how it runs the pool, as its heartbeat said: `docker` or `local`
-    slots: int = 0
+    slots: int = 0  # the machine's
     free: int = 0
+    shared: bool = False  # other projects' pools use its slots too, never which
     last_seen: datetime | None = None  # None: bound, yet no heartbeat of this pool is kept
     version: str | None = None  # its fact version
     hold: str | None = None  # why it takes no new run (Docker not running)
@@ -152,20 +153,18 @@ def _connections(
             token_id=token.id if token else None,
             name=token.name if token else None,
             machine_id=machine_id,
-            connected=runner is not None and now - runner.last_seen < GONE_AFTER,
+            connected=runner is not None and runner.connected(now),
         )
         if runner is None:
             return found
         held = [runs.get(r, HeldRun(id=r)) for r in runner.runs]
-        return found.model_copy(update=runner.model_dump(exclude={"machine_id", "runs"}) | {"runs": held})
+        return found.model_copy(update=runner.model_dump(exclude={"machine_id", "runs", "stopped"}) | {"runs": held})
 
     by_machine = {r.machine_id: r for r in runners}
     bound = [r for r in rows if r.pool == pool and r.machine_id is not None]
     listed = [out(t, by_machine.get(t.machine_id or ""), t.machine_id or "") for t in bound]
     machines = {t.machine_id for t in bound}
-    return listed + [
-        out(None, r, r.machine_id) for r in runners if r.machine_id not in machines and now - r.last_seen < GONE_AFTER
-    ]
+    return listed + [out(None, r, r.machine_id) for r in runners if r.machine_id not in machines and r.connected(now)]
 
 
 async def _listed(request: Request, session: AsyncSession, owner: str | None) -> list[RunnerPoolOut]:

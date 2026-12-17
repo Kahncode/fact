@@ -27,7 +27,7 @@ POOL_REF = rf"^[A-Za-z0-9_][A-Za-z0-9._-]*{KEY_SEPARATOR}{POOL_NAME.removeprefix
 
 class RunnerPool(BaseModel):
     """
-    A pool this machine's runner serves (`fact runner`), with its own pool token, its own slots and how it runs it.
+    A pool this machine's runner serves (`fact runner`), with its own pool token and how it runs it.
 
     `type`: `docker` (one hardened container per run, with the limits `memory`, `cpus`, `pids` and the extra
     `docker run` arguments `run_args`) or `local` (on the host, no sandbox), where setting a limit is refused.
@@ -44,7 +44,6 @@ class RunnerPool(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     pool: str = Field(pattern=POOL_REF)  # `<project>/<pool>`
-    slots: int | None = Field(default=None, ge=1)  # None: `fact runner --slots`, else 1
     token: SecretStr | None = None
     token_env: str | None = Field(default=None, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")  # e.g. FACT_POOL_TOKEN_1
     type: RunType = "docker"
@@ -79,7 +78,7 @@ class RunnerPool(BaseModel):
         How it runs the pool goes only when set, so a runner of an older version, which knows no `type`, still reads
         an entry that leaves them to their defaults.
         """
-        fields = {"pool", "slots"} | (self.model_fields_set & ({"type"} | DOCKER_ONLY_FIELDS))
+        fields = {"pool"} | (self.model_fields_set & ({"type"} | DOCKER_ONLY_FIELDS))
         return self.model_dump(mode="json", include=fields)
 
     def pool_token(self) -> SecretStr | None:
@@ -96,12 +95,14 @@ class RunnerSettings(BaseModel):
     """
     What a runner on this machine serves (`fact runner`; runner-local, never read by the API or the control worker).
 
-    `pools`: the pools it serves, each with its token and slots, so one machine serves several projects without their
-    runs sharing slots. It serves exactly these (and those `fact runner --pool` names): empty, it serves none.
+    `slots`: how many runs the machine takes at once, shared fairly by every pool it serves
+    (`fact.worker.machine_slots`). `pools`: the pools it serves, each with its token. It serves exactly these (and those
+    `fact runner --pool` names): empty, it serves none.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    slots: int | None = Field(default=None, ge=1)  # None: `fact runner --slots`, else 1
     pools: list[RunnerPool] = []
 
     def entry(self, pool: str) -> RunnerPool | None:

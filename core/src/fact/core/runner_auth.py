@@ -29,6 +29,7 @@ from fact.core.settings import CONFIG_VAR, Settings, config_file, reads_runner_h
 MACHINE_HEADER = "X-Fact-Machine-Id"
 POOL_TOKENS_HEADER = "X-Fact-Pool-Tokens"  # the runner's other pools' tokens, beside its Bearer one
 API_URL_VAR = "FACT_API__URL"
+RUNNER_SLOTS_VAR = "FACT_RUNNER__SLOTS"
 RUNNER_POOLS_VAR = "FACT_RUNNER__POOLS"  # `runner.pools` as JSON, tokens resolved: how a child runner gets them
 # the factory's own secrets a runner never holds: the GitHub App key (or its path) and the service token
 FACTORY_SECRET_VARS = ("FACT_GITHUB_APP_PRIVATE_KEY", "FACT_GITHUB_APP_PRIVATE_KEY_PATH", "FACT_SERVICE_TOKEN")
@@ -80,8 +81,8 @@ def runner_env(settings: Settings) -> dict[str, str]:
     Return the variables that give a runner process started by this one the same API, pools and credentials.
 
     A followed version's runner runs from its own pin, whose `fact.yaml` and `.env` may differ: it gets them from
-    here, each pool's token resolved, in the environment only (never on a command line), with its slots, how it runs
-    the pool and its limits, so the followed version runs it the same.
+    here, each pool's token resolved, in the environment only (never on a command line), with how it runs the pool and
+    its limits, and the machine's slots, so the followed version runs them the same.
 
     A runner whose pools are the runner home's (`fact runner join`; none given on its command line) passes the home
     instead (`FACT_CONFIG`, `FACT_DATA_DIR`): each process reads its `fact.yaml` and `.env` itself, and again every
@@ -99,6 +100,8 @@ def runner_env(settings: Settings) -> dict[str, str]:
                 item["token"] = token.get_secret_value()
             entries.append(item)
         env[RUNNER_POOLS_VAR] = json.dumps(entries)
+    if settings.runner.slots is not None:
+        env[RUNNER_SLOTS_VAR] = str(settings.runner.slots)
     return env
 
 

@@ -4731,6 +4731,11 @@
             "title": "Runs",
             "type": "array"
           },
+          "shared": {
+            "default": false,
+            "title": "Shared",
+            "type": "boolean"
+          },
           "slots": {
             "maximum": 1000.0,
             "minimum": 0.0,
@@ -7971,6 +7976,11 @@
             "title": "Runs",
             "type": "array"
           },
+          "shared": {
+            "default": false,
+            "title": "Shared",
+            "type": "boolean"
+          },
           "slots": {
             "default": 0,
             "title": "Slots",
@@ -8229,6 +8239,22 @@
         "title": "RunnerRunStatus",
         "type": "object"
       },
+      "RunnerSecrets": {
+        "properties": {
+          "secrets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "title": "RunnerSecrets",
+        "type": "object"
+      },
       "RunnerSeen": {
         "description": "A connected runner of a pool, as its last heartbeat advertised it.",
         "properties": {
@@ -8270,9 +8296,19 @@
             "title": "Runs",
             "type": "array"
           },
+          "shared": {
+            "default": false,
+            "title": "Shared",
+            "type": "boolean"
+          },
           "slots": {
             "title": "Slots",
             "type": "integer"
+          },
+          "stopped": {
+            "default": false,
+            "title": "Stopped",
+            "type": "boolean"
           },
           "type": {
             "anyOf": [
@@ -18085,6 +18121,16 @@
       }
     },
     "/api/v1/runner/heartbeat": {
+      "delete": {
+        "description": "Count the caller's machine as gone from its pools now: its runner was stopped.",
+        "operationId": "runner_stopped_api_v1_runner_heartbeat_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runner Stopped"
+      },
       "put": {
         "description": "Record the runner's free slots on each pool it serves; fill each pool whose capacity came back.",
         "operationId": "runner_heartbeat_api_v1_runner_heartbeat_put",
@@ -18358,6 +18404,46 @@
           }
         },
         "summary": "Runner Release Route Holds"
+      }
+    },
+    "/api/v1/runner/projects/{project}/secrets": {
+      "get": {
+        "description": "Name the secrets a project of its pools needs on its runner, for `fact runner join` to ask for; never a value.\n\nRead from the project's workflow code (`fact.api.harness_secrets`). A project with none of its own yet (being\nonboarded, or taking fact's stock workflows) needs the stock ones'. One the code builds is missed here, and named\nin the runner's heartbeat once it loads the project.",
+        "operationId": "runner_secrets_api_v1_runner_projects__project__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerSecrets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Secrets"
       }
     },
     "/api/v1/runner/refusals/resolve": {

@@ -12,15 +12,15 @@ version beside the old and draining the old one; a project served by several run
 gives each task to one. It holds no GitHub App key and no service token: its settings and environment are checked at its
 start (`fact.core.runner_auth.factory_secrets_held`), and it refuses to start with any.
 
-A runner serves one or more runner pools, each keyed `<project>/<pool>` with its own pool token and its own slots:
+A runner serves one or more runner pools, each keyed `<project>/<pool>` with its own pool token:
 exactly those of `runner.pools` and `--pool`, each run as its entry says (`runner_pools.py`); with none it says so and
 exits. It builds each version's sandbox images (`docker`) and joins its build id: for each, every workspace activity on
 its machine's queue
 `runner-<project>.<pool>-<machine id>`, and `prepare_workspace` on the pool's `runner-<project>.<pool>`
 (`version_workers.py`). A run's later workspace activities name the machine's queue in their handle, so they stick to
-the machine that prepared its workspace until teardown. It holds at most its slots of a pool's workspaces at once (the
-entry's, else `--slots`, else 1), polls the pool's queue only while one is free, and
-frees it at teardown (`slots.py`): a full pool never stops another from taking a run. It advertises its free slots to the API every 30 s
+the machine that prepared its workspace until teardown. It holds at most its machine's slots of workspaces at once
+(`runner.slots`, else `--slots`, else 1), whatever pools they are of, polls the pools' queues only while one is free,
+the pool with the fewest workspaces first, and frees it at teardown (`machine_slots.py`, `slots.py`). It advertises its free slots to the API every 30 s
 (`capacity.py`); it watches its Claude account's usage from its agent steps (a draining generation's too; only the
 newest generation's reads the usage endpoint) and, once a window reaches its reserve, pauses every pool it serves until
 the window's reset (`usage_watch.py`). With `--generation` it starts only once the generation's control worker is
@@ -33,7 +33,7 @@ idle (`light_sessions.py`).
 
 It reads its settings again every `READ_AGAIN_S` (`runner_config.read_again`): a pool `fact runner join` added to the runner
 home is served from then on, with its token on every call and its project loaded at the next config round, and one
-`leave` removed is served no more (`runner_pools.py`), without a restart.
+`leave` removed is served no more (`runner_pools.py`), without a restart; new slots, limits or a new type too.
 
 Every token its commands need, and the identity its clones commit as, come from the API
 for its runs (`run_github.py`). Every call it makes to the API carries the pool token of each pool it serves and its
@@ -44,7 +44,7 @@ connects to Temporal with a JWT the API issues and replaces it before it expires
 
 import asyncio
 import os
-from collections.abc import Callable
+from collections import ChainMap
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -70,6 +70,7 @@ from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.light_sessions import LightSessions, runner_clients
 from fact.worker.loader import ProjectWorkflows, factory_sha
 from fact.worker.namespaces import TemporalClients
+from fact.worker.pool_switch import switch_pools
 from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task, version_ops
 from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
@@ -93,18 +94,13 @@ class GenerationGoneError(RuntimeError):
 @dataclass(frozen=True)
 class RunnerOptions:
     pools: tuple[str, ...] = ()  # `<project>/<pool>` each, beside `runner.pools`
-    slots: int | None = None  # per pool without its own; None: 1
+    slots: int | None = None  # the machine's, without `runner.slots`; None: 1
     machine_id: str | None = None  # None: this host's name
 
 
 def heartbeat_record(settings: Settings, generation: str | None) -> Path:
     """Where this runner process writes its last heartbeat (`capacity.Advertiser`), which `fact runner status` reads."""
     return settings.data_dir / HEARTBEATS_SUBDIR / f"{generation or 'source'}.json"
-
-
-def _held(holds: dict[str, str]) -> Callable[[str], Callable[[], bool]]:
-    """Whether a pool's slots take no new run: the pool held (Docker unavailable)."""
-    return lambda pool: lambda: pool in holds
 
 
 def runner_pools(
@@ -122,7 +118,7 @@ def runner_pools(
         named=options.pools,
         slots=options.slots,
         generation=generation,
-        on_hold=_held(holds),
+        on_hold=lambda pool: pool in holds,
     )
     pools.start()
     return pools
@@ -191,6 +187,13 @@ async def _make_current(
     return projects
 
 
+async def _refuse_now(http: httpx.AsyncClient, settings: Settings, served: Served, who: Who) -> None:
+    """Notify an older generation's `machine` refusals: it never watches, so no round would."""
+    if not served.current:
+        machine = [r for r in served.refused if r.refusal_class == RefusalClass.MACHINE]
+        await notify_refused(http, settings.api_url, machine, who)
+
+
 def _log_started(
     settings: Settings, generation: str | None, machine_: Machine, projects: list[ProjectWorkflows]
 ) -> None:
@@ -201,7 +204,7 @@ def _log_started(
         role="runner",
         generation=generation,
         machine=machine_.id,
-        slots={pool: s.size for pool, s in machine_.slots.items()},
+        slots=next((s.machine.size for s in machine_.slots.values()), 0),
         queues=queues,
         address=settings.temporal.address,
     )
@@ -242,7 +245,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             machine_.id,
             machine_.slots,
             usage,
-            holds=holds,
+            holds=ChainMap(holds, pools.switching),
             pools=pools.pools,
             missing=machine_.missing_secrets,
             record=heartbeat_record(settings, generation),
@@ -260,19 +263,21 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         refs = await (registry := ApiRegistry(http, settings.api_url, runner=True)).projects()
         bases = Bases.of(settings, local.remote_url, api_base_token(http, settings.api_url))  # one per process
         served = await serve(settings, local, generation, refs, bases=bases)
-        if not served.current:  # an older generation never watches: its `machine` refusals are notified now
-            machine = [r for r in served.refused if r.refusal_class == RefusalClass.MACHINE]
-            await notify_refused(http, settings.api_url, machine, runner_who(machine_))
+        await _refuse_now(http, settings, served, runner_who(machine_))
         usage.newest = lambda: still_newest(settings, served)  # a draining generation never reads the endpoint
         control = await run_scoped(stack, settings, http, github=run_github is not None)
         workers = VersionWorkers(clients, settings, http, local, None, machine_, run_github=run_github, control=control)
+
+        async def before_round() -> None:
+            await docker_watch.check()
+            await switch_pools(pools, [*versions.current.values(), *versions.draining.values()], machine_.images)
 
         ops = version_ops(
             workers,
             served,
             await factory_sha(),
             registry,
-            before_round=docker_watch.check,
+            before_round=before_round,
             settings_now=lambda: pools.settings,
             bases=bases,
             pushes=lambda: registry.pushes,

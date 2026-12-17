@@ -24,6 +24,7 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
+from typing import cast
 
 import httpx
 from fact.core.activity_contract import machine_queue, past_cap_queue, runner_queue
@@ -39,6 +40,7 @@ from fact.worker.deployments import deployment_config
 from fact.worker.hook_workflow import hook_workflow
 from fact.worker.loader import ProjectWorkflows, sandbox_runner
 from fact.worker.namespaces import TemporalClients, register_namespace
+from fact.worker.pool_switch import PoolRunner
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
 from fact.worker.secrets import runner_secrets
@@ -71,27 +73,31 @@ def served_pool(key: str) -> RunnerPoolSettings:
 
 
 def project_runner(
-    settings: Settings, project: ProjectWorkflows, local: LocalRunner, github: RunGitHub | None, machine: str
+    settings: Settings, project: ProjectWorkflows, local: LocalRunner, github: RunGitHub | None, machine: Machine
 ) -> Runner:
-    """Return the runner of a project version on `machine`: as its entry runs the pool, `docker` with images, else `local`."""
-    run = project.run_as
-    if run.type == "docker":
-        queue = machine_queue(run.name, machine)
-        return DockerRunner(
-            settings, project.sandbox_images, run, remote_url=local.remote_url, github=github, task_queue=queue
-        )
-    return local.on_pool(run.name, machine)
+    """Return the runner of a project version on `machine`: as its pool's entry says at each call (`PoolRunner`)."""
+    key = project.run_as.name
+
+    def make(run: RunnerPool) -> Runner:
+        if run.type == "docker":
+            images = project.sandbox_images or machine.images.get((project.project, project.version), {})
+            queue = machine_queue(key, machine.id)
+            return DockerRunner(settings, images, run, remote_url=local.remote_url, github=github, task_queue=queue)
+        return local.on_pool(key, machine.id)
+
+    return cast("Runner", PoolRunner(lambda: machine.pools.get(key, project.run_as), make))
 
 
 @dataclass(frozen=True)
 class Machine:
     """
-    A runner: its machine id and its slots on each pool it serves, by key (a pool it does not serve is not in `slots`).
+    A runner: its machine id and what it holds of each pool it serves, by key (one it does not serve is not in `slots`).
 
     `pools`: the entry of each pool it serves, by key: how it runs it (`fact.core.runner_settings.RunnerPool`).
     `on_usage`: what an agent step calls with the windows it saw (`fact.worker.capacity.Advertiser.after_step`).
     `missing_secrets`: by pool, the secret names its project's harnesses reference that this runner lacks, from the
     last load of its version (`fact.worker.secrets.check_secrets`), which its heartbeat carries; names only.
+    `images`: by project and build id, the sandbox images built since for a version loaded while its pool ran `local`.
     """
 
     id: str
@@ -99,6 +105,7 @@ class Machine:
     on_usage: OnUsage | None = None
     pools: Mapping[str, RunnerPool] = field(default_factory=dict)
     missing_secrets: dict[str, list[str]] = field(default_factory=dict)
+    images: dict[tuple[str, str], Mapping[str, str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -163,7 +170,7 @@ class VersionWorkers:
         if slots is None:
             log.info("pool_not_served", project=project.project, version=project.version, pool=pool)
             return []
-        runner = project_runner(self.settings, project, self.local, self.run_github, machine.id)
+        runner = project_runner(self.settings, project, self.local, self.run_github, machine)
         activities = factory_activities(
             self.settings,
             self.http,
