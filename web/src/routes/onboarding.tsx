@@ -27,7 +27,7 @@ function Setup({
 }: {
   project: string;
   problem: string | null | undefined;
-  onAbandoned: () => void;
+  onAbandoned: () => Promise<void>;
 }) {
   const { admin } = useAllowed();
   const edit = useQuery(editQuery(project));
@@ -70,7 +70,7 @@ export function OnboardingPage({
   onAbandoned,
 }: {
   project: string;
-  onAbandoned: () => void;
+  onAbandoned: () => Promise<void>;
 }) {
   const client = useQueryClient();
   const onboarding = useQuery(onboardingQuery(project));

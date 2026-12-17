@@ -188,7 +188,7 @@ export const projectOnboardingRoute = createRoute({
     const { project } = projectOnboardingRoute.useParams();
     const navigate = projectOnboardingRoute.useNavigate();
     return (
-      <OnboardingPage project={project} onAbandoned={() => void navigate({ to: "/projects" })} />
+      <OnboardingPage project={project} onAbandoned={() => navigate({ to: "/" })} />
     );
   },
 });
