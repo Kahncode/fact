@@ -71,7 +71,10 @@ export function ProjectLayout() {
         allowed.banner === "public" &&
         (currentDemo() ? <DemoBanner /> : <PublicViewBanner />)}
       {data && allowed.banner === "reader" && <ViewerBanner />}
-      {data?.status === "active" && <ProblemBanner project={project} />}
+      {/* the setup's page has none: its last step is Connect a runner, the banner's own action */}
+      {data?.status === "active" && !isOnboardingPath(pathname) && (
+        <ProblemBanner project={project} />
+      )}
       <Outlet />
     </>
   );
