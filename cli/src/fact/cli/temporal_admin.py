@@ -82,6 +82,19 @@ def _run[T](call: Callable[[Client], Awaitable[T]], settings: Settings) -> T:
         raise TemporalUnreachableError(str(exc) or type(exc).__name__) from exc
 
 
+def answers(settings: Settings) -> bool:
+    """Return whether Temporal serves requests: a just started one accepts connections before it knows its namespaces."""
+
+    async def count(client: Client) -> None:
+        await client.count_workflows()
+
+    try:
+        _run(count, settings)
+    except TemporalUnreachableError:
+        return False
+    return True
+
+
 def fact_schedules(settings: Settings) -> list[str]:
     """Return the id of every scheduled task's Schedule (`fact-schedule-*`); raise `TemporalUnreachableError`."""
 

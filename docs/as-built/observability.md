@@ -12,7 +12,7 @@ In `local` and `test` the output is for a console; elsewhere each line is JSON c
 
 Records from libraries (uvicorn, temporalio) go through the same processors. uvicorn runs without its own log configuration and access log, so one pipeline owns every line and no request is logged twice.
 
-`httpx`, `httpcore`, `hpack` and `aiosqlite` log only warnings and errors at any level: they otherwise write a line per request, connection step or query.
+`httpx`, `httpcore`, `hpack`, `aiosqlite` and `sse_starlette` log only warnings and errors at any level: they otherwise write a line per request, connection step, query or event sent.
 
 `log_level` sets the level. Unset, it is DEBUG in `local` and `dev` and INFO in `test` and `production`.
 

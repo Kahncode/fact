@@ -54,7 +54,7 @@ Why: it is the developer's workbench on their working copy, not part of the fact
 
 ## The supervisor and its records
 
-Each process runs detached from `fact dev` and has a record, `<data_dir>/run/<name>.json`: its role, its build, its pid, its start time, its port and its command. Its output goes to `run/<name>.log`, which `fact dev` prints with the name in front.
+Each process runs detached from `fact dev` and has a record, `<data_dir>/run/<name>.json`: its role, its build, its pid, its start time, its port and its command. Its output goes to `run/<name>.log`, which `fact dev` prints with the name in front. A log over 50 MB is set aside as `<name>.log.1`, replacing the one before, when its process next starts.
 
 Why: restarting `fact dev` must not interrupt running work, and parentage does not survive the parent. The start time means that a reused pid is never taken for the process.
 
@@ -69,6 +69,8 @@ Ctrl-C stops every process in that way. Killing `fact dev` otherwise leaves them
 ### Stopping the factory
 
 `fact shutdown` stops the processes from their records, with or without a `fact dev`: the workers first, then the API, then Temporal.
+
+It reads only `data_dir` from the settings (`fact.core.settings_data_dir`), so settings this version refuses never keep a factory running.
 
 It waits for no run. A running agent step ends `AGENT_INTERRUPTED`, the runs stay open in Temporal, and they carry on at the next `fact dev`.
 
@@ -174,6 +176,10 @@ It keeps the newest generation, each older one with a live worker or with a vers
 
 For the others it deletes the Temporal versions, then the generation record, then each pin that no kept generation, `pinned/current` or live process names. A pin is renamed `.trash-<sha>` before it is deleted.
 
+While the factory is off, cleanup starts Temporal itself on `temporal.db`, alone and on a free port, and stops it at the end (`fact.cli.cleanup_temporal`). It holds the `fact dev` lock meanwhile, as two servers must never open one database. `--dry-run` takes no lock and runs the server on a copy of the database in a temporary folder. When it cannot start one (`temporal` not on PATH, an address on another machine), it says why and keeps every older generation.
+
+A version with an open workflow pinned to it is kept whatever its drainage status. Why: Temporal refreshes the status every few minutes, and a server that just started may answer that it does not know a version.
+
 A version Temporal refuses to delete keeps its whole generation for the next cleanup. Temporal does so for about five minutes after the version's workers stopped polling.
 
 A generation whose versions are all the newest's loses its record and pins, but not the versions it shares ([upgrades](upgrades.md)).
@@ -182,13 +188,15 @@ A pin no generation names is kept for an hour, since `fact use` or a starting wo
 
 The records of processes that have exited are removed only while no `fact dev` runs: a running one stops everything when a child's record disappears.
 
+The worker logs of generations that are gone go too, with each `<name>.log.1` and a log over 50 MB whose process is not running (`fact.cli.cleanup_logs`).
+
 ### Ended runs
 
 It deletes the artifacts and the step logs of every ended run, and keeps every row of the database. A reference to a deleted artifact answers 404. It reads the database directly, so it works without the API, and never touches an open run.
 
 This is a factory on your own machine only. A hosted factory keeps its artifacts forever ([artifacts and streams](artifacts-and-streams.md)).
 
-It then removes what is left of those runs' sandboxes: their session folders, their containers and volumes, and each stopped shared light container whose session folders all belong to ended runs. A running one is left to its runner, which stops it once idle.
+It then removes what is left of those runs' workspaces and sandboxes: their folders in `workspaces/`, their containers and volumes, and each stopped shared light container whose session folders all belong to ended runs. A running one is left to its runner, which stops it once idle.
 
 ### Docker
 
@@ -197,6 +205,8 @@ It removes each sandbox image that no kept project pin names and no container us
 An image is fact's only with both its label and a `fact-sandbox/` name. Why both: the label follows the image under any other name and into every image built from it.
 
 Images are listed before the pins are read. A worker builds an image only once its pin exists, so a new image is never taken for an orphan.
+
+It also removes what an interrupted run of fact's own Docker tests left over an hour ago: the containers of a `fact-test/` image, their volumes and the image (`fact.cli.sandbox_test_leftovers`). The database does not know their run ids, and an unknown run's sandbox is otherwise kept.
 
 Docker's build cache is never pruned: its records carry no label, so a prune would also remove the cache of other projects.
 

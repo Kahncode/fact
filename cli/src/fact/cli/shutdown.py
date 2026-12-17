@@ -6,6 +6,7 @@ writes the stop file of every worker and waits for them to exit, then the API's 
 then stops Temporal, last (killed: it watches no stop file). A process still alive after `STOP_TIMEOUT_S` has its tree
 killed. The UI's Vite dev server is not recorded: it ends with the `fact dev` that started it. A worker's graceful stop
 ends a running agent step `AGENT_INTERRUPTED`, so the next `fact dev` resumes its session; runs stay open in Temporal.
+It reads only the data folder from the settings, so it works with settings this version refuses.
 A running `fact dev` sees a stop file it did not write, or a child exited with its record removed, and stops
 everything itself, then exits 0.
 """
@@ -14,10 +15,10 @@ from collections.abc import Callable
 
 import psutil
 import typer
-from fact.cli.dev import run_dir
 from fact.cli.processes import STOP_TIMEOUT_S, RunDir, kill_tree
+from fact.core import process_records
 from fact.core.process_records import ProcessRecord, find_process
-from fact.core.settings import get_settings
+from fact.core.settings_data_dir import read_data_dir
 
 TEMPORAL = "temporal"
 WORKER = "worker"
@@ -68,7 +69,7 @@ def stop_recorded(
 
 def shutdown() -> None:
     """Stop the workers, the API and Temporal now; open runs carry on at the next `fact dev`."""
-    stopped = stop_recorded(run_dir(get_settings()), typer.echo)
+    stopped = stop_recorded(RunDir(process_records.run_dir(read_data_dir())), typer.echo)
     if not stopped:
         typer.echo("No factory process is running; nothing to stop.")
         return

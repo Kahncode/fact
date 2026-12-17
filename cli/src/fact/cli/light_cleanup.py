@@ -1,10 +1,10 @@
 """
-`fact cleanup` and `fact reset` for the chats' sandboxes (`fact.core.light_sandbox`): shared containers and session folders.
+`fact cleanup` and `fact reset` for this machine's workspaces and the chats' shared containers (`fact.core.light_sandbox`).
 
-A chat's run deletes its session folder at its end and a runner that starts removes what a crash left; this removes
-anything still left, for the runs `fact.cli.retention.clean_ended_runs` names ended:
+A run deletes its workspace at its end, unless it failed or needs a person, and a runner that starts removes the chats'
+folders a crash left; this removes anything still left, for the runs `fact.cli.retention.clean_ended_runs` names ended:
 
-- a session folder of this machine (`<workspaces_dir>/<run_id>` holding `SESSION_MARKER`), its live processes ended
+- a workspace of this machine (`<workspaces_dir>/<run_id>`, a chat's session folder included), its live processes ended
   first (`fact.core.live_sessions.end_all`);
 - in Docker, a shared light container nothing uses: a stopped one (the runner stopped it, idle, or the machine
   restarted) whose session folders all belong to ended runs (listed by a throwaway container sharing its volume), with
@@ -21,7 +21,6 @@ from pathlib import Path
 
 from fact.cli.removal import Report, delete
 from fact.cli.sandbox_docker import DockerCli, DockerError, LightContainer
-from fact.core.light_sandbox import SESSION_MARKER
 from fact.core.live_sessions import end_all
 from fact.core.settings import Settings
 
@@ -41,14 +40,12 @@ def _call(action: Callable[[], None]) -> Callable[[], str | None]:
     return run
 
 
-def clean_local_sessions(settings: Settings, report: Report, ended: dict[str, str]) -> None:
-    """Remove the session folder of each ended chat on this machine, its live processes ended first."""
+def clean_local_workspaces(settings: Settings, report: Report, ended: dict[str, str]) -> None:
+    """Remove the workspace of each ended run on this machine, its live processes ended first."""
     for run_id, why in sorted(ended.items()):
         root = settings.workspaces_dir / run_id
-        if not (root / SESSION_MARKER).is_file():
-            continue
-
-        report.remove(f"session folder {root}", why, partial(_remove_folder, root))
+        if root.is_dir():
+            report.remove(f"workspace {root}", why, partial(_remove_folder, root))
 
 
 def _remove_folder(root: Path) -> str | None:

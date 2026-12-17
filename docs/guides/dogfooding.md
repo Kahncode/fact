@@ -104,7 +104,7 @@ uv run fact cleanup --dry-run
 uv run fact cleanup
 ```
 
-It removes the versions nothing uses and what ended runs left: workspaces' containers and volumes, unused sandbox images, repository caches no open run can use, artifacts and step logs. The runs' rows and costs stay. Open runs are never touched, so it is safe at any time.
+It removes the versions nothing uses and what ended runs left: workspaces, their containers and volumes, old process logs, unused sandbox images, repository caches no open run can use, artifacts and step logs. The runs' rows and costs stay. Open runs are never touched, so it is safe at any time, with the factory running or stopped.
 
 Add `--older-than 30d` to keep what more recent runs left: it only filters by time.
 

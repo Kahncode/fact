@@ -25,6 +25,7 @@ from fact.core.pools import pool_slug
 
 SANDBOXES_SUBDIR = Path(".fact") / "sandboxes"
 IMAGE_PREFIX = "fact-sandbox/"
+TEST_IMAGE_PREFIX = "fact-test/"  # the images fact's own Docker tests build: never a factory run's
 CONTAINER_PREFIX = "fact-run-"
 VOLUME_PREFIX = "fact-ws-"
 HASH_CHARS = 16
