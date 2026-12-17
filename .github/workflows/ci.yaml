@@ -117,7 +117,7 @@ jobs:
           RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || github.event_name == 'push' && format('{0}..{1}', github.event.before, github.sha) || '-1' }}
         run: |
           mkdir -p "$RUNNER_TEMP/no-ignore"
-          .tools/betterleaks/*/linux_x64/betterleaks git . --log-opts="$RANGE" --config .github/betterleaks.toml             --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-ignore" --redact --no-banner --verbose
+          ~/.fact/tools/betterleaks/*/linux_x64/betterleaks git . --log-opts="$RANGE" --config .github/betterleaks.toml             --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-ignore" --redact --no-banner --verbose
 
   lint:
     needs: paths

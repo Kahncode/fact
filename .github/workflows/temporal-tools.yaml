@@ -1,0 +1,38 @@
+# When Dependabot bumps `temporalio`, pin the Temporal servers the tests start to the new SDK's defaults, on the same pull
+# request (scripts/update_temporal_tools.py). Dependabot cannot: the pins are Python constants with their SHA-256s.
+name: Temporal tools
+
+on:
+  pull_request:
+    paths: [uv.lock]
+
+jobs:
+  update:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write  # the commit on Dependabot's branch
+      actions: write  # starting CI on it
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+          enable-cache: false
+      - run: uv run --no-project python -I scripts/update_temporal_tools.py
+      # GitHub starts no workflow for a push made with its own token, so CI is started by hand on the new commit.
+      # `[dependabot skip]` lets Dependabot still rebase its branch over the commit, after which this runs again.
+      - name: Commit the new pins and run CI on them
+        env:
+          BRANCH: ${{ github.head_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --message "chore(testing): pin the Temporal servers temporalio starts by default [dependabot skip]"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          gh workflow run ci.yaml --ref "$BRANCH"
