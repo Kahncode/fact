@@ -92,11 +92,12 @@ When you propose, say in your reply how the graph is shaped: how many tasks are 
 
 ### 6. The proposal
 
-Your answer's `output` is the whole current proposal: `create`, the tasks to create, `edit`, the edits to existing tasks, and `subject`, what becomes of the task you plan when it is a tracker task. Give it whole each time it changes; leave `output` out to keep the last one. fact stores it after every turn, and it is exactly what the commit writes.
+Your answer's `output` is the whole current proposal: `create`, the tasks to create, `edit`, the edits to existing tasks, `subject`, what becomes of the task you plan when it is a tracker task, and `commit_title`, the subject of the commit that lands the spec. Give it whole each time it changes; leave `output` out to keep the last one. fact stores it after every turn, and it is exactly what the commit writes.
 
 - A task to create has a `ref` naming it within the proposal (such as `parent`, `api`, `ui`); a sub-issue names its parent's ref in `parent`, a task the tasks it cannot be done before in `depends_on`. Either may name an existing task by its key instead (`gh:<owner>/<repo>#<n>`).
 - An edit names an existing task by its key and sets only what changes.
 - **The task you plan**, when it is a tracker task (its key starts `gh:`), must not stay an idea: set `subject` to `edit` and rewrite its description as the plan through an edit of its key (`body`, `acceptance_criteria`, and `ready` true or false, which marks it ready or planned), keeping the person's original text at the end in a collapsed `<details><summary>Original description</summary>` section; or set `subject` to `supersede` when the tasks you create replace it: fact closes it as not planned with a comment linking them. The commit refuses a proposal that leaves it an idea. A task key starting `fact:` (a planning session task or another internal task) is not in the tracker: leave `subject` out and propose new tasks instead of editing it.
+- `commit_title` is always set: your spec changes land as one commit and one PR under it, so it says in one line what was decided, as a conventional commit subject (`docs(spec): a daily budget holds its project`), readable in `git log` by someone who never saw this session. Never a task key, and never only that something was planned. Keep it true as the plan changes.
 - If a commit failed after it created tasks, keep their refs in the proposal so committing again updates them instead of creating them twice.
 
 $shared_docs

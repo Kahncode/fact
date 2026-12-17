@@ -7,7 +7,7 @@ the work reaches the default branch, only through a PR, whatever the workspace's
 - `open_plan_pr` (stage `plan_pr`) opens the work branch's PR, or reuses the session's open one, waits until GitHub shows
   it at the head `land_plan` pushed, and checks GitHub's list of its files (a rename as its two paths) against the
   planning paths: a path outside them refuses it (`outside`, said in `problem`), and nothing is merged.
-- `merge_plan_pr` (stage `merge_plan`) squash-merges it as one commit (`docs: plan <task key>`) at the head its files
+- `merge_plan_pr` (stage `merge_plan`) squash-merges it as one commit (the proposal's title) at the head its files
   were checked at (`sha`, so a push in between is refused by GitHub) once every check there passed, then deletes the
   work branch. A merge GitHub refuses (a ruleset, a required check, a conflict) is `problem`, saying why. An already
   merged PR counts as merged, so committing again after a later failure is safe.
