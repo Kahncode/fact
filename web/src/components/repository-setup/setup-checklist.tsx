@@ -38,9 +38,10 @@ export function SetupChecklist({
               href={check.link}
               target="_blank"
               rel="noreferrer"
-              className="self-start text-sm text-sage-ink hover:underline"
+              className="inline-flex items-center gap-1 self-start text-sm text-sage-ink hover:underline"
             >
-              Open on GitHub <Icon name="external" />
+              Open on GitHub
+              <Icon name="external" className="size-3.5" />
             </a>
           </div>
           {check.id === LABELS_CHECK && labelsAction}
