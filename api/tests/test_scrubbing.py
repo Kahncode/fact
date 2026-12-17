@@ -11,8 +11,9 @@ from http import HTTPStatus
 
 from fact.api import scrubbing
 from fact.core.access_models import User
+from fact.core.audit_models import AuditEntry
 from fact.core.db import Base
-from fact.core.models import AuditEntry, Step
+from fact.core.models import Step
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import JSON, Column, Integer, MetaData, Table, Text, select

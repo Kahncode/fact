@@ -95,7 +95,7 @@ class WorkspaceHandle(_Model):
     root: str
     task_queue: str  # its runner machine's `runner-<pool>-<machine id>`: every step on the workspace is sent there
     repos: dict[str, str] = Field(default_factory=dict)  # full name -> worktree path
-    # full name -> the branch checked out, which is the requested one or `<branch>-<n>` when another workspace holds it
+    # full name -> the branch checked out: always the requested task branch (a task has one active run at a time)
     branches: dict[str, str] = Field(default_factory=dict)
     # full names whose branch, as prepared, lacks its default branch's head: a resumed branch `main` moved past
     behind_base: list[str] = Field(default_factory=list)

@@ -7,7 +7,7 @@ from fact.api.auth.policy import listed, project, runner, service
 from fact.api.auth.resolvers import by_project, by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
-from fact.api.gate_chats import close_chats, end_chats
+from fact.api.gate_chats import answered_gate_chats, close_chats, end_chats
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import outputs_by_run
@@ -27,7 +27,7 @@ from fact.api.run_schemas import (
 from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
-from fact.api.step_writes import answered_gate_chats, existing_step, initial_status, require_own_refs
+from fact.api.step_writes import existing_step, initial_status, require_own_refs
 from fact.api.task_needs import run_needs
 from fact.core.artifacts import ArtifactStore
 from fact.core.enums import RunStatus

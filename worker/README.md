@@ -51,7 +51,7 @@ Run the tests of what you changed; the full suite is CI's. The rules for tests a
 - Every activity has an `ActivitySpec` in `core/src/fact/core/activity_specs.py`, or the worker refuses to register it. One with an effect outside its run says `external=True`.
 - Names and input models live in `fact.core`. Nothing in `fact.sdk` imports `fact.worker`.
 - An activity never heartbeats itself. It hands progress to `heartbeats.report`.
-- No activity runs longer than one poll. A wait is polls with timers or retries between them.
+- No activity runs longer than one poll. A wait is polls with timers or retries between them. The one exception is `wait_for_answer`, which polls inside one long activity until a maintainer answers.
 - No activity, harness or helper reads a run's experiments. Workflow code reads them and passes what a step needs.
 - A refusal or a failure the workflow handles is an `ApplicationError` or a returned outcome. Any other exception is reported as a bug.
 - A control activity that posts carries a hidden marker, so a retry never posts twice.

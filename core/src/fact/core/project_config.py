@@ -62,7 +62,7 @@ class WorkflowsConfig(_Model):
 
 class PlanningConfig(_Model):
     """
-    What a planning run may push straight to the default branch (`docs/spec/planning-sessions.md`, The planner).
+    What a planning run's commit may merge through its own PR (`docs/spec/planning-sessions.md`, The planner).
 
     `direct_paths` are globs over repository paths, matched whole (`PurePosixPath.full_match`): `*` stays within one
     folder, `**` spans any number, so `*.md` is a top-level file and `docs/**` everything under `docs/`.

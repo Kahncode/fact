@@ -113,7 +113,7 @@ export function YourTurnCount({ project }: { project: string | undefined }) {
   return (
     <span
       aria-label={`${String(count)} your turn`}
-      className="rounded-full bg-sage-soft px-1.5 font-mono text-xs font-bold text-sage-ink"
+      className="rounded-xs bg-sage-soft px-1.5 font-mono text-xs font-bold text-sage-ink"
     >
       {count}
     </span>

@@ -38,8 +38,9 @@ no setup command and nothing of the repository executed in a factory process.
   `needs_human`.
 - `ship` (`ChangeSet(on_green="wait")`) opens the onboarding PR on the home and waits for it on GitHub; a closed PR
   ends the run `stopped`. Once it is merged and `connect` answered, `activate` makes the project `active`, creates fact's labels on its task
-  repository when its tasks are GitHub issues and closes the task as completed; a `project.yaml` listing a repository
-  none of the project's admins is `admin` on leaves it `onboarding` and ends the run `needs_human` saying why.
+  repository when its tasks are GitHub issues and closes the task as completed; a repository `project.yaml` lists beyond
+  the home waits for an admin of it to confirm it (no run gets a token for it until then). A `project.yaml` the API
+  cannot read leaves the project `onboarding` and ends the run `needs_human` saying why.
 
 Neither agent session runs the repository: both read, search and edit files and run git, nothing else (`AGENT_TOOLS`, the
 tools of `write`'s harness and the only tools their sessions get). Their prompts are the factory's own (`../prompts/`), never the repository's.

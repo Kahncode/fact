@@ -11,8 +11,8 @@ task_source:
 # its own. Which workflow a task's run takes is the `route` hook's code (.fact/hooks/route.py).
 workflows:
   plan: plan
-# What a planning run commits straight to the default branch at each checkpoint (globs matched whole: `*` within one
-# folder, `**` across folders); a checkpoint touching anything else pushes nothing.
+# What a planning run's commit may land through the PR it squash-merges itself (globs matched whole: `*` within one
+# folder, `**` across folders); a plan PR touching anything else fails the commit and merges nothing.
 planning:
   direct_paths: ["docs/**", "*.md"]
 # The project's own runner pools (any number), each serving fact alone: its runners join it with a token of it

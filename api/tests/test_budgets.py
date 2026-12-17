@@ -18,8 +18,9 @@ from fact.api.project_problem_inbox import keep_project
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
+from fact.core.audit_models import AuditEntry
 from fact.core.enums import NotificationType, StepStatus
-from fact.core.models import AuditEntry, Notification, Project, Step
+from fact.core.models import Notification, Project, Step
 from fact.core.scheduler import Hold
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI

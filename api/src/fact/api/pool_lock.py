@@ -6,7 +6,7 @@ The API and the task sync pass are separate processes sharing one database, so a
 (`expires_at` passed). A call that finds the pool held sets `again` and returns at once: the holder sees it in
 `release`, which deletes the row only while `again` is unset, and runs once more for the caller it turned away, so no
 event is lost; one whose `again` lands on no row (the holder let go in between) tries again from the insert. The holder
-`renew`s the lease before each re-read and start, so a long `start_next` keeps it. Each statement commits on its own:
+`renew`s the lease before each slot grant, re-read and start, so a long `start_next` keeps it. Each statement commits on its own:
 no transaction stays open while `start_next` waits on GitHub or Temporal (SQLite has one writer at a time).
 
 That is the SQLite lease. On Postgres `pool_lease` hands out an `AdvisoryLease` instead (`fact.api.pool_advisory`,
@@ -23,7 +23,7 @@ from sqlalchemy import delete, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-LEASE = timedelta(minutes=5)  # longer than a `start_next` takes: ten re-reads and a start
+LEASE = timedelta(minutes=5)  # longer than one step of `start_next` (a grant, a re-read, a start), renewed before each
 
 
 class Lease(Protocol):
