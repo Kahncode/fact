@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { sessionQuery } from "@/api/queries";
 import type { components } from "@/api/schema";
 import { Icon } from "@/components/icons";
-import { InviteDialog } from "@/components/shell/invite-dialog";
 import { Menu, MenuGroupTitle, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import type { IconName } from "@/lib/icons";
@@ -16,8 +15,7 @@ import { setThemeChoice, useThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 // The header's user menu: the avatar at the top right opens who is signed in, Admin (a factory admin's only, the local
-// `fact dev` session's too: `SessionOut.factory_admin`) with Invite someone under it (when the factory can invite:
-// `SessionOut.can_invite`), the theme (Light, Dark or System), the keyboard shortcuts
+// `fact dev` session's too: `SessionOut.factory_admin`; inviting a beta-tester is one of its pages), the theme (Light, Dark or System), the keyboard shortcuts
 // and Sign out.
 // Its entries are lists, so one more (a user's own settings, say) is one more line.
 
@@ -158,7 +156,6 @@ function EntryGroup({ entries, onClose }: { entries: MenuEntry[]; onClose: () =>
 /** The avatar button at the header's top right and the menu it opens. */
 export function UserMenu() {
   const [open, setOpen] = useState(false);
-  const [inviting, setInviting] = useState(false);
   // a visitor of a public project is not signed in: the API refuses the session (401), so there is no retry
   const { data: session, isError: signedOut } = useQuery({ ...sessionQuery, retry: false });
   const close = useCallback(() => {
@@ -170,13 +167,6 @@ export function UserMenu() {
     label: "Admin",
     icon: "admin",
     onSelect: () => void navigate({ to: "/admin/pools" }),
-  };
-  const invite: MenuEntry = {
-    label: "Invite someone",
-    icon: "mail",
-    onSelect: () => {
-      setInviting(true);
-    },
   };
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -217,7 +207,7 @@ export function UserMenu() {
             </div>
           </div>
           {session?.factory_admin && !signedOut && (
-            <EntryGroup entries={session.can_invite ? [admin, invite] : [admin]} onClose={close} />
+            <EntryGroup entries={[admin]} onClose={close} />
           )}
           <MenuSeparator />
           <ThemeChoices />
@@ -228,16 +218,5 @@ export function UserMenu() {
       </div>
     </Popover>
   );
-  return (
-    <>
-      {popover}
-      {inviting && (
-        <InviteDialog
-          onClose={() => {
-            setInviting(false);
-          }}
-        />
-      )}
-    </>
-  );
+  return popover;
 }
