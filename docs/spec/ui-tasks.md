@@ -115,7 +115,9 @@ The Tasks tab has one Status filter, on these states.
 | `Running` | Open the run |
 | `Needs you` | Those of its [Needs you card](ui-inbox.md) |
 
-An idea is never marked ready. Plan reads **Chat** once the task is past `Planned`, and **Open draft** while the task holds a draft.
+An idea is never marked ready.
+
+The button that opens a session with the agent has one name per situation, on every page and card: **Plan** up to `Planned`, when there is work to plan; **Chat** once the task is past it, gates and held tasks included; **Open draft** while the task holds a draft.
 
 ## Task detail
 

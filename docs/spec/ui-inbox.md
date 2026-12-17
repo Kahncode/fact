@@ -102,7 +102,7 @@ Checks out of fixes offer Try again, not Answer, because an answer is required t
 
 A question that comes with choices shows them as buttons, one click answering, with the free-text answer under them. The formats a question can take are in [asking-a-person.md](asking-a-person.md).
 
-Every gate's card also has **Discuss**: it opens an interactive session about the task and the run beside the card, resuming the one that exists. Its outcome answers the gate.
+Every gate's card also has **Chat** (secondary): it opens a chat about the task and the run beside the card, resuming the one that exists. Its outcome answers the gate ([asking-a-person.md](asking-a-person.md#talking-it-through)).
 
 In the Inbox, `a` takes the card's primary action and `x` its Stop, each shown on its button. On a choice they are its first and second button. Request changes has no key. On onboarding's runner card `a` opens the onboarding view and `x` does nothing.
 
