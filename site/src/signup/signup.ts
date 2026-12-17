@@ -93,8 +93,8 @@ export async function subscribe(request: Request, deps: SignupDeps): Promise<Res
   return answer(request, "sent");
 }
 
-/** GET /api/confirm: a valid, unused link adds the address (or puts back one that left) and goes back to the page;
- * any other is refused. */
+/** GET /api/confirm: a valid, unused link adds the address (or puts back one that left) and redirects to the
+ * page that says so, so a reload never opens the used link again; any other is refused. */
 export async function confirm(request: Request, deps: SignupDeps): Promise<Response> {
   const token = new URL(request.url).searchParams.get("token") ?? "";
   const verified = await verifyToken(token, deps.secret, deps.now());
@@ -110,5 +110,5 @@ export async function confirm(request: Request, deps: SignupDeps): Promise<Respo
     console.error(error instanceof Error ? error.message : "adding the contact failed");
     return deps.page("failed", 502, request);
   }
-  return Response.redirect(new URL("/?subscribe=confirmed#community", request.url).toString(), 303);
+  return Response.redirect(new URL("/subscribe/confirmed/", request.url).toString(), 303);
 }

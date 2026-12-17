@@ -2,7 +2,7 @@
 // "Keep me posted": an email field and a button posting to /api/subscribe (the signup Function). Without JavaScript
 // it is a plain form post; with it, the post goes through `fetch` and the line under the field says where it stands:
 // sending, the confirmation to look for, or an error that says what to do. The Function's redirects come back with
-// `?subscribe=<sent|confirmed|invalid|failed>`, and the line says the same. `website` is a honeypot people never see:
+// `?subscribe=<sent|invalid|failed>`, and the line says the same. `website` is a honeypot people never see:
 // a post that fills it is answered as sent, and nothing is mailed (src/signup/signup.ts).
 interface Props {
   label: string;
@@ -10,25 +10,14 @@ interface Props {
   button: string;
   sending: string;
   success: string;
-  confirmed: string;
   error: string;
   privacy: string;
   privacy_link: string;
   privacyHref: string;
 }
 
-const {
-  label,
-  placeholder,
-  button,
-  sending,
-  success,
-  confirmed,
-  error,
-  privacy,
-  privacy_link,
-  privacyHref,
-} = Astro.props;
+const { label, placeholder, button, sending, success, error, privacy, privacy_link, privacyHref } =
+  Astro.props;
 ---
 
 <form
@@ -37,7 +26,6 @@ const {
   action="/api/subscribe"
   data-sending={sending}
   data-success={success}
-  data-confirmed={confirmed}
   data-error={error}
 >
   <div class="absolute -left-[9999px]" aria-hidden="true">
@@ -70,12 +58,11 @@ const {
 </form>
 
 <script>
-  type State = "sending" | "success" | "confirmed" | "error";
+  type State = "sending" | "success" | "error";
 
   // what the Function's redirect back (`?subscribe=...`) says, as the line's state
   const RETURNED: Record<string, State> = {
     sent: "success",
-    confirmed: "confirmed",
     invalid: "error",
     failed: "error",
   };
@@ -89,7 +76,7 @@ const {
     line.hidden = false;
     line.classList.remove("hidden");
     line.classList.toggle("text-status-failed", state === "error");
-    line.classList.toggle("text-sage-ink", state === "success" || state === "confirmed");
+    line.classList.toggle("text-sage-ink", state === "success");
     line.classList.toggle("text-ink-muted", state === "sending");
     button.disabled = state === "sending";
   }

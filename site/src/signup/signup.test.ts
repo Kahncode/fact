@@ -134,7 +134,7 @@ describe("confirm", () => {
 
     const first = await click(token);
     expect(first.status).toBe(303);
-    expect(first.headers.get("Location")).toBe(`${SITE}/?subscribe=confirmed#community`);
+    expect(first.headers.get("Location")).toBe(`${SITE}/subscribe/confirmed/`);
     expect([...list]).toEqual(["ada@example.com"]);
 
     const again = await click(token);
@@ -149,7 +149,7 @@ describe("confirm", () => {
     await post({ email: "ada@example.com" });
     const response = await click(tokenOf(sent[0]));
     expect(response.status).toBe(303);
-    expect(response.headers.get("Location")).toBe(`${SITE}/?subscribe=confirmed#community`);
+    expect(response.headers.get("Location")).toBe(`${SITE}/subscribe/confirmed/`);
     expect([...list, ...left]).toEqual(["ada@example.com"]);
     expect((await click(tokenOf(sent[0]))).status).toBe(409);
   });

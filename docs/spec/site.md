@@ -69,6 +69,7 @@ They and the logomark are drawn as masks the page fills with tokens, so they fol
 1. The form posts to the site's Worker, `/api/subscribe`, which checks the address and sends one confirmation email through Resend.
 2. The email's link is signed: an HMAC of the address and an expiry 48 hours on, with no database.
 3. `/api/confirm` verifies the link and adds the address as a contact of the Resend audience. A contact that had unsubscribed is put back.
+4. The person lands on a page of its own, `/subscribe/confirmed/`, which says they are on the list. A refused link gets its own page too.
 
 The double opt-in means nobody is added by someone else.
 
