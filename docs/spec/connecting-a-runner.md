@@ -55,7 +55,13 @@ The runner home is the platform's user data folder: `%LOCALAPPDATA%\fact` on Win
 
 A harness's secret is filled from the pool's env file, then `.env`, then the runner's environment, the first that has it winning.
 
-The runner reads these files again every minute, and any change to them applies without a restart: a pool joined or left, the machine's slots, and a pool's type or sandbox limits. Hand edits work too, and one that does not parse changes nothing.
+The runner reads these files again as soon as one changes, and any change to them applies without a restart: a pool joined or left, the machine's slots, and a pool's type or sandbox limits. Hand edits work too, and one that does not parse changes nothing.
+
+It looks at their modification times every second (`fact.yaml`, `.env`, `pools/*.env`), and also reads them every minute whatever the times say.
+
+Why times and not a signal from the CLI: a hand edit applies as fast as `join`, and the CLI needs no way to reach the runner. Why the minute too: a filesystem with coarse times can miss a change, and the cost is one read.
+
+A read that changed the pools, the slots, a type or limits is followed at once by a heartbeat, and, for a pool joined, by a config round that loads its project. A pool joined is connected and served within seconds, not at the runner's next heartbeat (30 s) and config round (30 s).
 
 Runs already going keep the type and limits they started with. Fewer slots never stop a run: the machine takes no new one until it is under its new size.
 
@@ -65,7 +71,7 @@ These commands operate one machine. Everything else is the UI.
 
 | Command | Does |
 | --- | --- |
-| `fact runner join --api <url> --pool <project>/<pool> --token <token>` | Adds the pool to the runner home, installs the service if missing and starts it. A runner already running takes the pool at its next read |
+| `fact runner join --api <url> --pool <project>/<pool> --token <token>` | Adds the pool to the runner home, installs the service if missing and starts it. A runner already running takes it within seconds, and `join` waits until it is connected |
 | `fact runner configure [<project>/<pool>]` | Asks `join`'s questions again for a pool already joined, its current settings as the defaults. It needs no token, and takes the same options |
 | `fact runner leave <project>/<pool>` | Removes the pool and revokes its token |
 | `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, and its missing secrets with the file to add them to |
@@ -87,6 +93,12 @@ These commands operate one machine. Everything else is the UI.
 `uninstall` prints the last step, `uv tool uninstall fact-cli`, since a running program cannot delete itself on Windows.
 
 `stop` tells the factory the runner is going, so Settings shows it disconnected at once.
+
+When a runner already runs, `join` waits until it is connected for the pool, up to 15 s, asking or not (`--yes`, no terminal), then shows the status. Past that it says the pool is not connected yet and names the runner's log. A script then sees the same as a person: the pool connected, or why not.
+
+`leave` waits for the runner to drop the pool, within seconds. `configure` says the runner applies the change now, and does not wait.
+
+Joining `_factory` still needs `fact runner stop` and `start`.
 
 ### What `join` asks
 
