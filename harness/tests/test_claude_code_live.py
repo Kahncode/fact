@@ -169,11 +169,10 @@ async def test_once_the_live_claude_is_gone_the_next_turn_resumes_the_saved_sess
     finally:
         bystander.kill()
         bystander.communicate(timeout=EXIT_TIMEOUT_S)  # its end, and its stdin closed
-    first, second = live.starts()
+    _, second = live.starts()  # a second process: its pid may be the first one's, reused
     assert second["argv"][second["argv"].index("--resume") + 1] == SESSION
-    assert second["pid"] != first["pid"]
     assert (result.end, result.session_id, result.answer) == ("answered", SESSION, {"turn": 1})
-    assert live.record().pid != record.pid  # the new one is live for the turn after
+    assert live.record().token != record.token  # the new one is live for the turn after
     assert result.live_reused is False  # a cold resume
 
 

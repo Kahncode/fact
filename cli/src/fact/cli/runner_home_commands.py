@@ -25,6 +25,7 @@ from fact.cli.runner_home_status import pool_runs, runner_running, status_lines,
 from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError
 from fact.cli.runner_service_posix import LaunchAgent, SystemdService
 from fact.cli.runner_service_windows import ScheduledTask
+from fact.cli.runner_version import api_url, outdated
 from fact.core.runner_home import runner_home
 
 
@@ -109,6 +110,8 @@ def status() -> None:
     home = Home(runner_home())
     for line in status_lines(home, service=SERVICE(home.folder).state()):
         typer.echo(line)
+    if notice := outdated(api_url(home)):
+        typer.echo(notice)
 
 
 def _installed_service() -> Service:

@@ -76,6 +76,8 @@ To try it, press **Run now** on a task of the project: its run page shows the st
 
 **Never upgrade a runner by hand.** Within a minute of the API running a new version, the runner starts it next to the one it runs, and stops the old one once its runs have drained.
 
+**The `fact` command is updated by hand.** `fact runner update` brings it to the factory's version. `fact runner status` says when it is needed, and so do `join` and `configure`. The runner stops a moment meanwhile, so it refuses while runs are going on, unless `--force`. A `fact` installed before this command existed needs the install line above once more, with `--force`.
+
 **A missing secret refuses the version.** A version whose harnesses reference a secret the runner lacks is refused on it, with a `machine` refusal in the Inbox naming the secret. Add it, and the next round loads the version.
 
 **Pool tokens are its only credentials.** It refuses to start while its `.env` or environment holds `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_PRIVATE_KEY` or `FACT_GITHUB_APP_PRIVATE_KEY_PATH`.

@@ -21,6 +21,7 @@ from fact.cli.runner_home_pools import add_pool, change_pool, check_join, copy_e
 from fact.cli.runner_home_status import runner_running, status_lines, wait_connected
 from fact.cli.runner_service import SERVICE_LOG, ServiceError
 from fact.cli.runner_setup import RunnerSetup
+from fact.cli.runner_version import api_url, warn_outdated
 from fact.core.runner_home import pool_env_file, runner_home
 from fact.core.runner_settings import RunType
 
@@ -62,6 +63,7 @@ def join(  # noqa: PLR0913 - its command-line options
     """
     home = Home(runner_home())
     asking = prompts.interactive() and not yes
+    warn_outdated(api)
     try:
         check_join(home, api=api, pool=pool, token=token)
         if asking:
@@ -134,6 +136,7 @@ def configure(
     try:
         if not given and not prompts.interactive():
             raise HomeError(NOTHING_GIVEN)  # noqa: TRY301 - said as every other problem
+        warn_outdated(api_url(home))
         if pool is not None or run_type is not None or env_file is not None or not given:
             pool = _joined(home, pool)
         if not given and pool is not None:
