@@ -53,7 +53,9 @@ A `user` route that names a project, run, task, gate, step or artifact declares 
 
 `admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, onboarding's restart and abandon, and starting an AI edit.
 
-`factory_admin()` guards the operator routes: the scheduler, versions, the list of all pools, insights across projects, the kill switch, and `POST /runs`, whose project is in its body.
+`factory_admin()` guards the operator routes: the scheduler, versions, the list of all pools, insights across projects and the kill switch.
+
+`POST /runs` names its project in its body, not its path: its resolver, `by_start`, reads the body's `project`, else its task's ([run start](run-start.md#who-starts-a-run)). A body naming none it can resolve passes only a factory admin or the service.
 
 `home_admin()` guards registering a project and the list of repositories to pick a home from. No role exists yet at that point, so GitHub is read at once with the person's login; no answer is a refusal. The list reads up to 8 repositories at a time on each request.
 
@@ -67,7 +69,7 @@ A factory admin skips the home check and sees every repository the App reaches.
 
 Whoever may not read a project gets 404, never 403, with the same text as for one that does not exist: a 403 would tell a probe that a private name exists. Whoever reads it but has too low a role gets 403.
 
-A resolver finds the project from the project's name, a run id, a task key, a gate or step through its run, or an artifact key's `runs/<run>/` prefix. A nested resource of another project than the path's is 404.
+A resolver finds the project from the project's name, a run id, a task key, a gate or step through its run, an artifact key's `runs/<run>/` prefix, or a start's body. A nested resource of another project than the path's is 404.
 
 An artifact key with an empty, `.` or `..` segment names no run. Why: the store would resolve `runs/a/../b/x` to run `b` while the prefix reads `a`, so the check would guard the wrong project.
 

@@ -3,11 +3,9 @@
 # ruff: noqa: F811 - fixtures imported from run_start_env by name
 
 import json
-from datetime import UTC, datetime
 from http import HTTPStatus
 
 import temporal_server
-from fact.api.auth.session import COOKIE, Identity
 from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id
 from fact.api.task_ref import TaskCheck
 from fact.core.access_models import User
@@ -20,9 +18,9 @@ from fact.core.project_config import ProjectConfig
 from fact.core.settings_sections import ProjectRef
 from fact.core.types import RunInput, Task
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from routing_env import BUILD_ID
-from run_start_env import Connection, FailingClient, app, settings, start  # noqa: F401 - fixtures
+from run_start_env import Connection, FailingClient, app, settings, start, with_role  # noqa: F401 - fixtures
 from sqlalchemy import select
 from task_repo import PROJECT
 from temporalio import workflow
@@ -111,24 +109,20 @@ async def test_start_refused_by_temporal_keeps_the_number(app: FastAPI, client: 
     ]
 
 
-async def test_a_person_s_start_records_them_and_the_service_s_does_not(app: FastAPI, client: AsyncClient) -> None:
+async def test_a_member_s_start_records_them_and_the_service_s_does_not(app: FastAPI, client: AsyncClient) -> None:
     app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
-    async with app.state.sessions() as session, session.begin():
-        ada = User(supabase_id="ada", factory_admin=True, created_at=datetime.now(UTC))
-        session.add(ada)
-    cookie = app.state.auth.sessions.issue(Identity(user_id=ada.id, supabase_id=ada.supabase_id))
-    headers = {"Cookie": f"{COOKIE}={cookie}", "Origin": "http://test"}
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers) as person:
-        mine = await start(person, task_key="gh:acme/app#6")
+    async with await with_role(app, "ada", "member") as member:  # Run now is a member's (`docs/spec/access.md`)
+        mine = await start(member, task_key="gh:acme/app#6")
     service = await start(client, task_key="gh:acme/app#7", override_deps=True)
 
     assert (mine.status_code, service.status_code) == (HTTPStatus.CREATED, HTTPStatus.CREATED), service.text
     async with app.state.sessions() as session:
+        ada = await session.scalar(select(User.id).where(User.supabase_id == "ada"))
         runs = await session.execute(select(Run.id, Run.started_by_user).order_by(Run.task_key))
-        assert [tuple(r) for r in runs] == [(mine.json()["run_id"], ada.id), (service.json()["run_id"], None)]
+        assert [tuple(r) for r in runs] == [(mine.json()["run_id"], ada), (service.json()["run_id"], None)]
         entries = await session.scalars(select(AuditEntry))
         assert [(e.actor, e.via, e.action, e.subject) for e in entries] == [
-            (ada.id, "factory_admin", "run.start", mine.json()["run_id"])
+            (ada, None, "run.start", mine.json()["run_id"])  # by their own role
         ]
 
 

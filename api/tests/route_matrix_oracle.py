@@ -205,7 +205,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/runner/runs/{run_id}/run-token"): Rule.POOL_RUNNER,
     ("POST", "/api/v1/runner/temporal-token"): Rule.POOL_TOKEN,
     ("GET", "/api/v1/runs"): Rule.LISTED,
-    ("POST", "/api/v1/runs"): Rule.ADMIN,
+    ("POST", "/api/v1/runs"): Rule.WRITE,
     ("GET", "/api/v1/runs/{run_id}"): Rule.ANON_READ,
     ("PATCH", "/api/v1/runs/{run_id}"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runs/{run_id}/conversation"): Rule.ANON_READ,

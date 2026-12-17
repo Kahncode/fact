@@ -161,6 +161,10 @@ class Policy:
             raise unauthorized(SIGNED_OUT)  # signed-in only: the class guard refused it already
         async with request.app.state.sessions() as session:
             resolved = await self.resolver(request, session)
+        if resolved is None:  # a start naming no project: searching every project's tasks is an operator's
+            if is_factory_admin(viewer):
+                return
+            raise not_found()
         found = resolved.project
         # a factory run's subject: only its admins act on it (its onboarding, its AI edit), its other people read
         action = Action.ADMIN if resolved.subject and self.action is Action.WRITE else self.action

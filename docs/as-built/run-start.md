@@ -6,12 +6,16 @@ What happens between a start and the first step: finding the task, the refusals,
 
 The scheduler, Run now (`POST /runs`), Plan, a chat, AI edit, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler calls it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
 
-`POST /runs` is open to factory admins alone. It takes `task_key`, and optionally:
+`POST /runs` is open to the task's project's `member` and `admin`, a factory admin and the service. It takes `task_key`, and optionally:
 
 - `project`, to name it when several share the issue;
 - `override_deps`, to ignore an ancestor not ready and unfinished dependencies;
 - `handoff: false`, for a start without the last run's note, as after a forced stop;
 - `instructions`, for this run ([instructions](task-holds.md#instructions-for-the-next-run)).
+
+Its policy is `project(write, by_start(project, task_key))`: the project is the body's `project`, else the task's (an internal key's own project, an issue's full mirror row). A `viewer` gets 403, a person who cannot read that project 404. The task is then looked for in that project alone, so a task of another project is 404.
+
+A body naming no project the mirror knows of searches every project, which only a factory admin or the service may do: anyone else gets 404. `override_deps`, `scheduled: true` and `handoff: false` are the factory's own (the upgrade's restarts, the scheduler) and Run now never sends them: for anyone else they are 403 (`FACTORY_FIELDS`).
 
 A run records what started it: its trigger (`manual`, `scheduler`, `plan`, `score` or `benchmark`) and `started_by`, a person or the scheduler.
 
