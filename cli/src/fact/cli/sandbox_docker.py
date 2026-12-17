@@ -6,6 +6,7 @@ It lists everything; which of it is fact's goes by its names and labels (`fact.c
 
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime
 
 from fact.core.light_sandbox import END_SESSION, LABEL_LIGHT, LIGHT_PREFIX, SESSIONS
 from fact.core.sandboxes import (
@@ -98,6 +99,15 @@ def _fields(line: str, count: int) -> list[str]:
     return [*line.split("\t"), *([""] * count)][:count]
 
 
+def _created(text: str) -> datetime:
+    """Parse Docker's `CreatedAt` (`2026-12-17 16:57:18 +0100 CET`), whose zone name only repeats the offset."""
+    try:
+        return datetime.strptime(" ".join(text.split()[:3]), "%Y-%m-%d %H:%M:%S %z")
+    except ValueError as exc:
+        msg = f"unreadable creation time {text!r}"
+        raise DockerError(msg) from exc
+
+
 class DockerCli:
     """The `docker` CLI: lists everything (callers keep only fact's), removes by name; errors as `DockerError`."""
 
@@ -140,6 +150,20 @@ class DockerCli:
             "ps", "--all", "--no-trunc", "--format", f'{{{{.Names}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Image}}}}'
         )
         return [Container(*_fields(line, 3)) for line in lines]
+
+    def created_containers(self, image_prefix: str) -> list[tuple[Container, datetime]]:
+        """Return each container, running or stopped, whose image starts with `image_prefix`, and when it was made."""
+        fmt = f'{{{{.Names}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Image}}}}\t{{{{.CreatedAt}}}}'
+        rows = [_fields(line, 4) for line in self._docker("ps", "--all", "--no-trunc", "--format", fmt)]
+        return [(Container(*row[:3]), _created(row[3])) for row in rows if row[2].startswith(image_prefix)]
+
+    def created_images(self, prefix: str) -> list[tuple[str, datetime]]:
+        """Return the `repository:tag` of each image starting with `prefix`, and when it was made."""
+        rows = [
+            _fields(line, 2)
+            for line in self._docker("image", "ls", "--format", "{{.Repository}}:{{.Tag}}\t{{.CreatedAt}}")
+        ]
+        return [(ref, _created(at)) for ref, at in rows if ref.startswith(prefix)]
 
     def volumes(self) -> list[Volume]:
         fmt = f'{{{{.Name}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Label "{LABEL_TOOLS}"}}}}\t{{{{.Label "{LABEL_REPOS}"}}}}'

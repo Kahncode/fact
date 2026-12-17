@@ -119,7 +119,7 @@ Never start, stop or re-pin the running factory while developing, unless the per
 
 The scheduler is on unless `fact scheduler off` turned it off; an API restart keeps the choice. The switch exists in dev only.
 
-`fact cleanup` is safe at any time and never touches an open run. It deletes the artifacts and step logs of every ended run and keeps their database rows, so costs stay. `--older-than` only keeps what more recent runs left.
+`fact cleanup` is safe at any time, with the factory running or stopped, and never touches an open run. It deletes the artifacts, step logs and workspaces of every ended run and keeps their database rows, so costs stay. `--older-than` only keeps what more recent runs left.
 
 `fact reset` refuses while `fact dev` runs. `.env`, the source tree and GitHub's labels stay, so a `fact:needs-human` issue stays held.
 

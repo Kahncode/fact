@@ -2,7 +2,7 @@
 Processes `fact dev` starts detached, each tracked by a record in `<data_dir>/run/`.
 
 A child runs in its own session (POSIX) or process group with a hidden console of its own (Windows), its output in
-`<name>.log`, so it outlives `fact dev`. `<name>.json` records its role, build, pid, process start time, port and
+`<name>.log` (the output before it in `<name>.log.1` once over `MAX_LOG_BYTES`), so it outlives `fact dev`. `<name>.json` records its role, build, pid, process start time, port and
 command; a restarted `fact dev` takes a live pid with the same start time for it (a reused pid never matches) and
 removes any other record. A graceful child stops once `<name>.stop` appears (`fact.core.stop_file`); any other, or
 one that outlives `STOP_TIMEOUT_S`, is stopped by killing its process tree.
@@ -26,6 +26,7 @@ IS_WINDOWS = sys.platform == "win32"
 STOP_TIMEOUT_S = 30.0  # a graceful stop's wait before the tree is killed
 KILL_TIMEOUT_S = 10.0
 POLL_S = 0.2
+MAX_LOG_BYTES = 50 * 2**20  # a log over this is set aside at its process's next start
 SOURCE_BUILD = "source"  # the build of processes run from the source tree; a pinned one is its SHA
 
 
@@ -58,6 +59,15 @@ class RunDir:
 
     def log_path(self, name: str) -> Path:
         return self.path / f"{name}.log"
+
+    def old_log_path(self, name: str) -> Path:
+        return self.path / f"{name}.log.1"
+
+    def rotate_log(self, name: str) -> None:
+        """Set a log over `MAX_LOG_BYTES` aside, replacing the one set aside before; call it before a start."""
+        with contextlib.suppress(OSError):  # no log yet, or still read by someone (Windows): the next start does it
+            if self.log_path(name).stat().st_size > MAX_LOG_BYTES:
+                self.log_path(name).replace(self.old_log_path(name))
 
     def records(self) -> dict[str, ProcessRecord]:
         """Every readable record by name; an unreadable one is removed."""

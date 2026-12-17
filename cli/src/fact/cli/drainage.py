@@ -1,8 +1,9 @@
 """
 Ask Temporal which worker deployment versions still need a worker.
 
-A version needs one while it is current or ramping (new runs go to it) or while its drainage status is `DRAINING`
-(runs are still pinned to it). One `DRAINED`, inactive or unknown to Temporal has nothing left to serve. Each version
+A version needs one while it is current or ramping (new runs go to it), while its drainage status is `DRAINING`
+(runs are still pinned to it), or while a workflow pinned to it is open: the status is refreshed every few minutes, and
+a server that just started may not know the version yet. Any other has nothing left to serve. Each version
 is asked in its project's namespace (`fact.core.temporal_namespaces`), its deployment named `wf-<project>`. Temporal is
 reached as the workers reach it: over TLS and with a Temporal JWT when the settings say so (a runner outside the cloud),
 the JWT asked of the API for each check.
@@ -19,6 +20,7 @@ from fact.core.temporal_namespaces import deployment_namespace
 from temporalio.api.deployment.v1 import WorkerDeploymentVersion
 from temporalio.api.enums.v1 import VersionDrainageStatus, WorkerDeploymentVersionStatus
 from temporalio.api.workflowservice.v1 import (
+    DescribeNamespaceRequest,
     DescribeWorkerDeploymentVersionRequest,
     DescribeWorkerDeploymentVersionResponse,
 )
@@ -50,10 +52,24 @@ async def _needs_worker(client: Client, version: Version) -> bool:
     try:
         response = await client.workflow_service.describe_worker_deployment_version(request)
     except RPCError as exc:
-        if exc.status == RPCStatusCode.NOT_FOUND:  # never polled: nothing is pinned to it
+        if exc.status != RPCStatusCode.NOT_FOUND:
+            raise
+    else:
+        if needs_worker(response):
+            return True
+    return await _has_open_workflows(client, version)
+
+
+async def _has_open_workflows(client: Client, version: Version) -> bool:
+    try:
+        await client.workflow_service.describe_namespace(DescribeNamespaceRequest(namespace=client.namespace))
+    except RPCError as exc:
+        if exc.status == RPCStatusCode.NOT_FOUND:  # its project was never served, or was deleted
             return False
         raise
-    return needs_worker(response)
+    deployment, build_id = version
+    query = f'ExecutionStatus="Running" AND TemporalWorkerDeploymentVersion="{deployment}:{build_id}"'
+    return (await client.count_workflows(query)).count > 0
 
 
 def in_namespace(base: Client, settings: Settings, version: Version) -> Client:

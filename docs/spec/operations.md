@@ -103,7 +103,8 @@ The hosted factory keeps everything forever: rows, logs, transcripts and artifac
 
 A local factory is cleaned by a command, `fact cleanup`, safe to run at any time:
 
-- It deletes the artifacts and step logs of every ended run, and the containers and volumes those runs left. Their database rows stay, so cost history survives.
+- It works whether or not the factory runs.
+- It deletes the artifacts and step logs of every ended run, and the workspaces, containers and volumes those runs left. Their database rows stay, so cost history survives.
 - It removes pinned checkouts, versions and sandbox images that nothing uses. Images go with the versions that built them.
 - It never touches an open run, or a container, volume or image that is not fact's.
 - `--older-than <duration>` keeps what runs that ended more recently left. No flag changes what is removed.

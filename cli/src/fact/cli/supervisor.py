@@ -142,6 +142,7 @@ class Supervisor:
                     self._not_before[name] = now + PREPARE_RETRY_S
                     continue
                 spec = replace(spec, env={**spec.env, **extra})  # noqa: PLW2901 - this start's spec
+            self.run_dir.rotate_log(name)
             offset = self._log_size(name)
             self._track(start(spec, self.run_dir), offset)
 
