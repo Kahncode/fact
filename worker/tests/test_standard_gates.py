@@ -13,6 +13,7 @@ from fact.core.activity_contract import (
     OPEN_CHANGE_SET,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
+    TEARDOWN_WORKSPACE,
     WAIT_FOR_ANSWER,
 )
 from fact.core.enums import RunOutcome, StepOutcome
@@ -20,7 +21,7 @@ from fact.core.gates import STATUS, STEER, GateDecision, WorkflowStatus
 from fact.core.types import RunResult
 from fact.sdk.steering import STEERING_HEADING
 from fact.worker.loader import sandbox_runner
-from gate_harness import answer, open_gate
+from gate_harness import answer, open_gate, until_status
 from standard_fakes import FakeActivities
 from standard_harness import STANDARD, finished, run_standard, started_standard
 from standard_question_fakes import blocked
@@ -165,6 +166,8 @@ async def test_a_gate_open_for_days_costs_nothing() -> None:
     fakes = FakeActivities(implement_script=[blocked(QUESTION)], gate_decisions=None)
     async with started_standard(fakes, "run-gate-days") as (env, handle):
         gate = await open_gate(handle)
+        # the gate opens before the run gives its slot and workspace back: the teardown is its last call before waiting
+        await until_status(handle, lambda _: bool(fakes.of(TEARDOWN_WORKSPACE)), idle=True)
         calls = len(fakes.calls)
         await env.sleep(timedelta(days=DAYS))
         assert len(fakes.calls) == calls  # no activity, no polling while it waits
