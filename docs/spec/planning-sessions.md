@@ -38,6 +38,16 @@ At most one message is queued: a second replaces it, and the person is told. It 
 
 Commit plan and Pause are refused while a turn runs. Interrupting a running turn is not offered.
 
+### Skills
+
+A person can start a session, or any message in it, with one of the repository's skills: `/<name>` and its arguments ([Commands](harnesses.md#commands)).
+
+The skill is a way of working inside the planner's rules, which win wherever the two disagree. A skill that says to push to the default branch, switch branches or write issues is followed up to that point: the spec edits stay on the work branch, the tasks go into the proposal, and the planner says so in its reply.
+
+Why: Commit plan is the only way anything lands, and the agent holds no token to do otherwise. Without the rule the skill would only fail there.
+
+`/compact` changes neither the proposal nor whether the plan is complete, so Commit plan stays as it was.
+
 ## Interactive sessions resume fast
 
 A person waits on every turn, and planning only reads the code, so resuming must cost seconds.

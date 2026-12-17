@@ -47,6 +47,25 @@ Pointing Claude Code at another endpoint is only its environment (`ANTHROPIC_BAS
 
 What a harness reports for cost is what is recorded, right or wrong. fact never corrects it, and an unreported cost stays unknown: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
 
+### A person picks among the choices a chat offers
+
+An interactive step may offer several harnesses by name, and the person picks one in the [composer](ui-chats.md#the-composer):
+
+```python
+plan = Interactive("Plan", prompt="plan", output=Proposal, choices={"Opus": opus, "Sonnet": sonnet, "GPT": codex()})
+```
+
+The first is the default and the one a new chat starts on. A step without `choices` runs on its harness, and its chat shows no picker.
+
+Why the code lists them, and not the harness: each choice carries its own endpoint, credentials and tools, so any provider works, and code stays the one place a harness or a model is named. The person only picks among what it offers.
+
+- **The pick belongs to the chat.** It is kept with the session, so it survives a pause and a resumed draft. A new chat starts on the default again: one expensive choice must not quietly become the norm.
+- **The model changes on any message, the harness never does.** A choice on the same harness as the session applies from the next turn. One on another harness is for a new chat only, because a harness cannot resume another's session.
+- **A choice whose secret the runner lacks is shown disabled**, naming the secret. Only the default's inputs are [required](#required-inputs) for the project's version to load.
+- **Steps of the factory project offer none.** AI edit and a gate's chat run there, on fact's own workflows.
+
+A harness value says how it is shown: its label ("Claude Code") and its icon, which the harnesses fact ships set. A harness with no icon of its own gets a generic one. Nothing in the UI branches on which harness it is.
+
 ### Tools are the harness's own
 
 Tool names and rules are the harness's: Claude Code's `Read` and `Bash(git:*)`, Pi's `read`, `grep` and `edit`. Each harness fact ships has defaults, and the project sets its own in the value.
@@ -87,7 +106,15 @@ The protocol is part of the SDK's API snapshot. Its model is `core/src/fact/core
 
 ### Request
 
-The request is a JSON file named by `FACT_HARNESS_REQUEST`: the prompt, the answer's JSON Schema, the model, the tools, the arguments, the turn limit, the session to resume and the working directory, the last two optional.
+The request is a JSON file named by `FACT_HARNESS_REQUEST`: the prompt, the answer's JSON Schema, the model, the tools, the arguments, the turn limit, the session to resume, the working directory and the instructions, the last three optional.
+
+### Instructions
+
+An interactive step gives its prompt, the rules the agent works by, as the request's *instructions*. The harness puts them in its agent's system prompt, on every turn. The request's prompt is then the person's message exactly as they wrote it.
+
+Why: an agent runs a command only when the message starts with it, so a first message wrapped in fact's prompt could not start a chat with a skill. In the system prompt the rules also outlive a compaction.
+
+A harness declares `instructions` when it supports them. One that does not gets the step's prompt and the person's message as a single prompt. Every other agent step keeps its single prompt.
 
 ### Where a session starts
 
@@ -114,6 +141,7 @@ The harness appends fact's transcript events to the JSON-lines file named by `FA
 | `tool_call`, `tool_result` | A tool's use and its result |
 | `usage`, `session`, `progress` | The tokens so far, the session, and what the agent is doing |
 | `notice` | Something that happened to the session rather than in its conversation |
+| `commands` | The commands a person can start a message with, each with its name, description and argument hint. Optional |
 
 A notice has a `notice_type` (`compaction`, `rate_limit`, `api_retry`, `background_task` or `unknown`), a severity (`info`, `warning`, `error`) and its text. A refused rate limit or a failed request is an `error`.
 
@@ -122,6 +150,20 @@ A native line that a harness neither translates nor drops as noise becomes an `u
 A subagent's events name the tool call they run under (`parent_id`), and the UI nests them there. `session` names the workspace root it runs in (`cwd`), so the files edited can be matched with the files changed. Both are optional: a harness without such a notion leaves them out.
 
 The UI renders only these events. The harness's native output is kept beside them as a raw transcript, for debugging.
+
+### Commands
+
+In an interactive session a person can start a message with `/<name>`, as in the agent's own terminal. The repository's skills are the commands that matter: the workflows a team already uses work in fact unchanged.
+
+fact never looks for skills itself. The harness asks its agent what it has and reports it in the `commands` event, since each agent reads its own folders. Claude Code answers this before any message and without calling the model.
+
+The harness reports the skills the session loaded and, of its agent's own commands, only `/compact`. It also turns `/<name>` into whatever its agent expects.
+
+Why not the others: they act on a terminal fact does not show, or on what fact decides, such as the model or which session goes on. A person who types one is told that it is not available in a chat.
+
+A name the agent does not know is an ordinary message. A harness that reports no commands still passes every message on.
+
+Only the skills the session can load count. A skill is committed in the repository; a plugin the repository enables is not installed.
 
 ### Result
 
@@ -148,6 +190,7 @@ The end is a field of the result, from a fixed set, never guessed from text by t
 | End | Counts as |
 | --- | --- |
 | `answered` | Judged by its structured answer |
+| `command` | In an interactive turn, the agent ran a command of its own, such as `/compact`, and the model gave no answer. Not a failure: the result's text is shown as a notice |
 | `no_answer` | The step fails |
 | `credential_error` | A factory error: not retried, not counted toward the failure cap, the task not held, one notification |
 | `rate_limited` | Saved, and resumed after the reset ([runner pools](runner-pools.md#a-refused-session-waits-and-resumes)) |
@@ -180,7 +223,7 @@ A run is pinned to its workflow version, so a session resumes on the harness tha
 
 ## Capabilities
 
-A harness value declares its capabilities, such as `resume` and `steer`. The project check and the worker's loader verify them.
+A harness value declares its capabilities, such as `resume`, `steer` and `instructions`. The project check and the worker's loader verify them.
 
 A step that needs a resume (an interactive step, a question's answer, a retried `blocked` session) refuses a harness without it.
 
@@ -207,6 +250,8 @@ A value never goes in the repository or a Temporal payload. It is given only to 
 Each harness value declares what it needs before any session can start: its CLI, on `PATH` on `local` or in the image on `docker`, and every secret it references.
 
 On `local`, Claude Code's credential is the person's own login.
+
+For an interactive step with [choices](#a-person-picks-among-the-choices-a-chat-offers), only the default's are required.
 
 fact checks these where checking is cheap, and never lets a missing one fail a task.
 

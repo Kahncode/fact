@@ -173,6 +173,7 @@ None of these has an issue.
 | Item | What |
 | --- | --- |
 | Organization config | Pools, defaults and budgets as files in an organization's config repository, loaded and versioned like project config. An organization with one repository keeps them there. Secrets stay with the runners, and live state in the database |
+| Skills from plugins in a run | The plugins a repository enables in `.claude/settings.json` work in fact's sandboxes. To settle: who installs them, since fact installs no tool at runtime. Until then a repository commits the skills it needs |
 | Several accounts of one harness provider | Fallback from one account to another on a runner, possibly through a proxy such as dario |
 | Billing | For other people's use of fact and for projects run for clients |
 | Mentions | Mentioning the App on an issue or a PR, outside a review, starts a session |
