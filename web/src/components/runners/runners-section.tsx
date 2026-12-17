@@ -3,7 +3,7 @@ import { useId } from "react";
 
 import type { Schemas } from "@/api/client";
 import { projectPoolsQuery } from "@/api/pool-queries";
-import { projectProblemsQuery, projectWorkflowsQuery } from "@/api/queries";
+import { projectProblemsQuery } from "@/api/queries";
 import { FixWithAi } from "@/components/home/banners";
 import { PoolCard } from "@/components/runners/pool-card";
 import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
@@ -38,7 +38,6 @@ export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] 
   const { admin } = useAllowed();
   const id = useId();
   const pools = useQuery({ ...projectPoolsQuery(project.name), enabled: admin });
-  const workflows = useQuery({ ...projectWorkflowsQuery(project.name), enabled: admin });
   if (!admin) return null;
   const lines = spanOf(["pools", "runner_pool"].map((key) => project.settings_lines?.[key]));
   return (
@@ -57,12 +56,7 @@ export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] 
       )}
       {pools.data?.length === 0 && <NoPools project={project.name} />}
       {pools.data?.map((pool) => (
-        <PoolCard
-          key={pool.name}
-          project={project.name}
-          pool={pool}
-          secrets={workflows.data?.secrets ?? []}
-        />
+        <PoolCard key={pool.name} project={project.name} pool={pool} />
       ))}
     </Section>
   );

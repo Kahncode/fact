@@ -44,9 +44,19 @@ def test_no_follow_runs_the_runner_with_the_api_its_pools_and_their_tokens(
     assert TOKEN not in " ".join(argv)
     assert env["FACT_API__URL"] == API
     assert json.loads(env[RUNNER_POOLS_VAR]) == [
-        {"pool": "fact/docker", "slots": None, "token": TOKEN},
-        {"pool": "_factory/docker", "slots": None, "token": OTHER},
+        {"pool": "fact/docker", "token": TOKEN},
+        {"pool": "_factory/docker", "token": OTHER},
     ]
+
+
+def test_the_settings_slots_go_to_the_version_run(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    entry = RunnerPool(pool="fact/docker", token=TOKEN)
+    configured = settings.model_copy(update={"runner": RunnerSettings(slots=4, pools=[entry])})
+    monkeypatch.setattr(runner, "get_settings", lambda: configured)
+    ran: list[list[str]] = []
+    monkeypatch.setattr(runner, "run_until_drained", lambda argv, _env: ran.append(argv) or 0)
+    CliRunner().invoke(app, ["runner", "--no-follow"])
+    assert ran[0][-2:] == ["--slots", "4"]
 
 
 def test_a_followed_versions_runner_gets_the_same_api_pools_and_tokens(settings: Settings, tmp_path: Path) -> None:
@@ -108,7 +118,7 @@ def test_a_followed_versions_runner_runs_each_pool_as_its_entry_says_and_a_token
 ) -> None:
     monkeypatch.setenv(ENV, OTHER)
     entries = [
-        RunnerPool(pool="fact/docker", slots=2, memory="2g", cpus=1, pids=64, run_args=["--network=none"]),
+        RunnerPool(pool="fact/docker", memory="2g", cpus=1, pids=64, run_args=["--network=none"]),
         RunnerPool(pool="acme/local", type="local", token_env=ENV),
     ]
     configured = settings.model_copy(update={"runner": RunnerSettings(pools=entries)})
@@ -117,14 +127,13 @@ def test_a_followed_versions_runner_runs_each_pool_as_its_entry_says_and_a_token
     passed = {p["pool"]: p for p in json.loads(child.env[RUNNER_POOLS_VAR])}
     assert passed["fact/docker"] == {
         "pool": "fact/docker",
-        "slots": 2,
         "memory": "2g",
         "cpus": 1.0,
         "pids": 64,
         "run_args": ["--network=none"],
         "token": TOKEN,
     }
-    assert passed["acme/local"] == {"pool": "acme/local", "slots": None, "type": "local", "token": OTHER}
+    assert passed["acme/local"] == {"pool": "acme/local", "type": "local", "token": OTHER}
     read = RunnerSettings.model_validate({"pools": list(passed.values())}).pools  # as the followed version reads them
     assert [(e.pool, e.type, e.memory) for e in read] == [
         ("acme/local", "local", "8g"),

@@ -17,10 +17,12 @@ class RunnerHeartbeat(Base):
     """
     What a runner last advertised on one pool (`PUT /api/v1/runner/heartbeat`): one row per pool and machine.
 
-    `free` is what it advertised; `taken` counts the starts `start_next` gave it since (`fact.api.capacity.take`), so
+    `slots` and `free` are the machine's, which the runner's other pools may share (`shared`: never which). `free` is
+    what it advertised; `taken` counts the starts `start_next` gave it since (`fact.api.capacity.take`), so
     the pool's capacity is `free - taken` until its next heartbeat says again. `runs` are the ids of the runs holding
     one of its slots, `version` the runner's fact version, `missing_secrets` the names of the secrets its project's
-    harnesses reference that it lacks (names only, never a value); None from a runner that predates them.
+    harnesses reference that it lacks (names only, never a value); None from a runner that predates them. `stopped`: the
+    runner said it stopped (`fact runner stop`), so it is gone before its heartbeat is too old.
     """
 
     __tablename__ = "runner_heartbeats"
@@ -36,6 +38,8 @@ class RunnerHeartbeat(Base):
     version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     runs: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     missing_secrets: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    shared: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # other pools use the machine's slots too
+    stopped: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # it said it stopped
 
 
 class PoolPause(Base):

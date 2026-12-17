@@ -150,15 +150,7 @@ function ConnectButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function PoolCard({
-  project,
-  pool,
-  secrets,
-}: {
-  project: string;
-  pool: Pool;
-  secrets: readonly string[];
-}) {
+export function PoolCard({ project, pool }: { project: string; pool: Pool }) {
   const [panel, setPanel] = useState<Panel>();
   const [pausing, setPausing] = useState(false);
   const name = poolName(pool.name);
@@ -212,7 +204,6 @@ export function PoolCard({
         <OpenPanel
           project={project}
           pool={name}
-          secrets={secrets}
           panel={open}
           runner={reconnecting}
           onPanel={setPanel}

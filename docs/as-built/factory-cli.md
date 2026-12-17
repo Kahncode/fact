@@ -60,7 +60,7 @@ Why: restarting `fact dev` must not interrupt running work, and parentage does n
 
 At its start `fact dev` adopts each live process whose command matches, stops one whose command differs (another build), removes the records of the others, and starts what is missing. A process that exits is started again after 5 s.
 
-One `fact dev` runs per data folder: it holds an OS file lock, `<data_dir>/fact-dev.lock`, and a second one, pinned or not, exits naming the pid of the first.
+One `fact dev` runs per data folder: it holds an OS file lock, `<data_dir>/fact-dev.lock`, and a second one, pinned or not, exits naming the pid of the first. A runner holds the same lock on its own folder, and the file says which of the two it is: `fact runner` while this machine's runner runs shows its status instead of an error.
 
 To stop a process, the supervisor writes its stop file `run/<name>.stop` ([workers](workers.md), Stop file). After 30 s its process tree is killed. Temporal watches no stop file and is killed at once, last.
 
@@ -116,7 +116,7 @@ It connects to the Temporal that `GET /api/v1/version` names (address, certifica
 
 The runner home is `FACT_DATA_DIR`, else `%LOCALAPPDATA%\fact` on Windows, `~/Library/Application Support/fact` on macOS, and `$XDG_DATA_HOME/fact` or `~/.local/share/fact` on Linux. An installed `fact` takes it as its data folder.
 
-- `fact.yaml`: the API's URL and `runner.pools`, each entry naming the variable of its token. It never holds a token.
+- `fact.yaml`: the API's URL, `runner.slots` for the whole machine, and `runner.pools`, each entry naming the variable of its token. It never holds a token.
 - `.env`: the pool tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares.
 - `pools/<project>.<pool>.env`: a pool's own secrets.
 
@@ -128,7 +128,13 @@ The runner reads the home again every minute, so hand edits work too, and one th
 
 `fact runner join` checks that the API takes the token for the pool's project, and that this machine reaches Temporal over TLS, before it writes anything. The API does not say which pool of the project a token is for: a token of another of its pools passes here, and the runner's calls are refused later.
 
+With a person at the terminal, and no `--yes`, it then asks how the machine runs the pool, its slots, its harnesses and their secrets (`runner_setup.py`; the prompts are Questionary's, `prompts.py`). The names of the secrets come from `GET /runner/projects/{project}/secrets`. Each secret is written as it is given; the pool only at the end, so Ctrl-C joins nothing.
+
+For Claude Code it runs `claude setup-token` in the same terminal, and the person pastes the token. Why not read it from the command: it draws its own screen, which another program reads badly, on Windows above all.
+
 It writes the token, then the entry, then installs and starts the user service. A runner already running takes the pool within a minute, and nothing is installed. `--no-service` runs the runner in the foreground.
+
+`fact runner configure` asks the same questions of a pool joined, with what is set as the defaults. With an option it changes that alone and asks nothing, as does `join` for what its options give.
 
 `fact runner leave` refuses while the pool has runs going on, unless `--force`, because they reach the API with its token and would fail.
 
@@ -136,13 +142,13 @@ It removes the entry first, waits up to 150 s until no heartbeat lists the pool,
 
 `leave` keeps the pool's env file, which may hold secrets a person wrote.
 
-`fact runner status` shows the service and, per pool, whether it is connected, its slots and runs, and the secrets it lacks, with the file to add them to. It reads the last heartbeats on disk, as no API route gives a runner its own connection.
+`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, and the secrets it lacks, with the file to add them to. It reads the last heartbeats on disk, as no API route gives a runner its own connection.
 
 ### The user service
 
 `join` installs the runner as a service of the user, never of the system, because Docker Desktop and the Claude login are the user's. It starts at sign-in and again about 10 s after each exit.
 
-It runs `fact runner --service-home <home>` and writes to `<home>/run/runner-service.log`, kept as `.log.1` past 10 MB. `fact runner start` and `stop` work it; a stopped one starts again at the next sign-in.
+It runs `fact runner --service-home <home>` and writes to `<home>/run/runner-service.log`, kept as `.log.1` past 10 MB. `fact runner start` and `stop` work it; a stopped one starts again at the next sign-in. `stop` waits for the runner to end, then tells the API (`DELETE /runner/heartbeat`), which shows it disconnected at once.
 
 - **Linux**: the `systemd --user` unit `fact-runner.service`, with lingering enabled, best effort, so it also runs without a session. After a `su` or `sudo -u`, `fact` points `systemctl` at the user's own systemd, or fails naming the `loginctl enable-linger` command to run. A failed install leaves no unit behind. Starting the service also starts the user's systemd and enables the unit, so one that an interrupted install left recovers.
 - **macOS**: the LaunchAgent `dev.sofact.runner`.

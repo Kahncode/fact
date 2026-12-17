@@ -1,0 +1,180 @@
+"""
+`fact runner join` and `configure`: set this machine up to run a pool, by asking (`connecting-a-runner.md`).
+
+`join` adds a pool to the runner home, after the API took its token, and `configure` changes one joined or the
+machine's slots. With a person at the terminal they ask what the options do not say (`fact.cli.runner_setup`); with
+`--yes`, or no terminal, they ask nothing, and `configure` changes what its options name alone. A runner running reads
+the home again every minute (`fact.worker.runner_config.read_again`), so neither needs a restart. With no runner
+running, `join` installs the runner's user service when missing and starts it (`fact.cli.runner_service`;
+`--no-service`: the runner in the foreground). Never prints a token or a secret.
+"""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from fact.cli import prompts, runner_home_commands
+from fact.cli.prompts import Option, Prompts, TerminalPrompts
+from fact.cli.runner_home import Home, HomeError
+from fact.cli.runner_home_pools import add_pool, change_pool, check_join, copy_env_file, needed_secrets
+from fact.cli.runner_home_status import runner_running, status_lines, wait_connected
+from fact.cli.runner_service import SERVICE_LOG, ServiceError
+from fact.cli.runner_setup import RunnerSetup
+from fact.core.runner_home import pool_env_file, runner_home
+from fact.core.runner_settings import RunType
+
+NOTHING_GIVEN = "without a terminal to ask in, name what to change: --slots, --type or --env-file"
+PROMPTS: Callable[[], Prompts] = TerminalPrompts  # tests put a stand-in here
+
+RunTypeOption = Annotated[RunType | None, typer.Option("--type", help="How this machine runs the pool.")]
+SlotsOption = Annotated[
+    int | None, typer.Option(min=1, help="Runs this machine takes at once, shared by every pool it serves.")
+]
+EnvFileOption = Annotated[
+    Path | None, typer.Option(help="A file of secrets for this pool alone, copied to the pool's env file.")
+]
+
+
+def _fail(message: object) -> typer.Exit:
+    typer.echo(f"error: {message}", err=True)
+    return typer.Exit(1)
+
+
+def join(  # noqa: PLR0913 - its command-line options
+    *,
+    api: Annotated[str, typer.Option(help="The factory API's URL.")],
+    pool: Annotated[str, typer.Option(help="The pool to join, <project>/<pool>.")],
+    token: Annotated[str, typer.Option(help="The pool's token, from its project's Settings, Runners.")],
+    run_type: RunTypeOption = None,
+    slots: SlotsOption = None,
+    env_file: EnvFileOption = None,
+    no_service: Annotated[
+        bool, typer.Option("--no-service", help="Run the runner in the foreground instead of as a user service.")
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Ask nothing: take the options and the defaults.")] = False,
+) -> None:
+    """
+    Join a pool, asking how this machine runs it; a running runner takes it within a minute.
+
+    Else the runner's user service is installed when missing and started (`--no-service`: the runner runs in the
+    foreground, until Ctrl-C).
+    """
+    home = Home(runner_home())
+    asking = prompts.interactive() and not yes
+    try:
+        check_join(home, api=api, pool=pool, token=token)
+        if asking:
+            typer.echo(f"The factory took the token of {pool}.\n")
+            setup = RunnerSetup(home, pool, PROMPTS())
+            answers = setup.ask(needed_secrets(api, pool, token), run_type=run_type, slots=slots)
+            run_type, slots = answers.run_type, answers.slots
+        add_pool(home, api=api, pool=pool, token=token, run_type=run_type, slots=slots, env_file=env_file)
+    except HomeError as exc:
+        raise _fail(exc) from None
+    except KeyboardInterrupt:
+        typer.echo(f"\nStopped: {pool} is not joined. The same command again asks what is left.", err=True)
+        raise typer.Exit(1) from None
+    running = runner_running(home.folder)
+    typer.echo(f"Joined {pool}." + (" The runner takes it within a minute." if running else ""))
+    if not asking:
+        _show(home, pool)
+    if not running:
+        _start(home, pool, no_service=no_service)
+    if asking:
+        _wait(home, pool)
+
+
+def _show(home: Home, pool: str) -> None:
+    for line in status_lines(home):
+        typer.echo(line)
+    typer.echo(
+        f"Secrets: add those its project needs to {home.dotenv} (for this pool alone: "
+        f"{pool_env_file(home.folder, pool)}), or run `fact runner configure {pool}`."
+    )
+
+
+def _start(home: Home, pool: str, *, no_service: bool) -> None:
+    if no_service:
+        runner_home_commands.start_runner(home.folder)
+        return
+    try:
+        runner_home_commands.start_service(home.folder)
+    except ServiceError as exc:
+        msg = (
+            f"{pool} is joined, but its runner is not running: {exc}\n"
+            "Or run it in the foreground with `fact runner join ... --no-service`."
+        )
+        raise _fail(msg) from None
+
+
+def _wait(home: Home, pool: str) -> None:
+    """Show the runner's status once it connected for `pool`, or what to look at."""
+    typer.echo("Waiting for the runner to connect; the first time, it installs its fact version...")
+    connected = wait_connected(home.folder, pool)
+    typer.echo("")
+    for line in status_lines(home):
+        typer.echo(line)
+    if connected:
+        typer.echo(f"\n{pool} is connected. `fact runner configure` changes any of this.")
+    else:
+        typer.echo(f"\nNot connected yet. See {home.folder / SERVICE_LOG}, then `fact runner status`.")
+
+
+def configure(
+    pool: Annotated[str | None, typer.Argument(help="The pool, <project>/<pool> (default: the one joined).")] = None,
+    *,
+    run_type: RunTypeOption = None,
+    slots: SlotsOption = None,
+    env_file: EnvFileOption = None,
+) -> None:
+    """Change how this machine runs a pool it joined, its slots, harnesses and secrets; an option changes that alone."""
+    home = Home(runner_home())
+    given = run_type is not None or slots is not None or env_file is not None
+    try:
+        if not given and not prompts.interactive():
+            raise HomeError(NOTHING_GIVEN)  # noqa: TRY301 - said as every other problem
+        if pool is not None or run_type is not None or env_file is not None or not given:
+            pool = _joined(home, pool)
+        if not given and pool is not None:
+            answers = RunnerSetup(home, pool, PROMPTS()).ask(_secrets(home, pool), again=True)
+            run_type, slots = answers.run_type, answers.slots
+        if env_file is not None and pool is not None:
+            copy_env_file(home, pool, env_file)
+        change_pool(home, pool, run_type=run_type, slots=slots)
+    except HomeError as exc:
+        raise _fail(exc) from None
+    except KeyboardInterrupt:
+        typer.echo("\nStopped: only the secrets already given are changed.", err=True)
+        raise typer.Exit(1) from None
+    applied = (
+        "The runner applies it within a minute." if runner_running(home.folder) else "`fact runner start` runs it."
+    )
+    typer.echo(f"Saved. {applied}")
+
+
+def _joined(home: Home, pool: str | None) -> str:
+    """Return the joined pool to configure: `pool`, the only one, or the one the person picks."""
+    pools = [str(e.get("pool")) for e in home.entries(home.read())]
+    if pool is not None:
+        if pool in pools:
+            return pool
+        msg = f"this runner does not serve {pool} (`fact runner status`)"
+        raise HomeError(msg)
+    if not pools:
+        msg = "this runner serves no pool yet: Connect a runner, in a project's Settings, gives the command to join"
+        raise HomeError(msg)
+    if len(pools) == 1:
+        return pools[0]
+    if not prompts.interactive():
+        msg = f"name the pool to change: {', '.join(pools)}"
+        raise HomeError(msg)
+    return PROMPTS().select("Which pool?", [Option(p, p) for p in pools], pools[0])
+
+
+def _secrets(home: Home, pool: str) -> list[str]:
+    """Return the secret names the pool's project needs, asked of the home's factory with the pool's token."""
+    data = home.read()
+    entry = next(e for e in home.entries(data) if e.get("pool") == pool)
+    api, token = (data.get("api") or {}).get("url"), home.token(entry)
+    return needed_secrets(api, pool, token) if api and token else []

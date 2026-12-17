@@ -80,8 +80,8 @@ def runner_env(settings: Settings) -> dict[str, str]:
     Return the variables that give a runner process started by this one the same API, pools and credentials.
 
     A followed version's runner runs from its own pin, whose `fact.yaml` and `.env` may differ: it gets them from
-    here, each pool's token resolved, in the environment only (never on a command line), with its slots, how it runs
-    the pool and its limits, so the followed version runs it the same.
+    here, each pool's token resolved, in the environment only (never on a command line), with how it runs the pool and
+    its limits, so the followed version runs it the same. The machine's slots go as its `--slots` (`fact.cli.runner`).
 
     A runner whose pools are the runner home's (`fact runner join`; none given on its command line) passes the home
     instead (`FACT_CONFIG`, `FACT_DATA_DIR`): each process reads its `fact.yaml` and `.env` itself, and again every

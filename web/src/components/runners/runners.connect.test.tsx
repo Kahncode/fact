@@ -56,7 +56,7 @@ test("Connect a runner shows the command with a new token once, then Connected a
   );
   expect(command.textContent).not.toContain("--type");
   expect(state.calls).toEqual(["token Runner 4"]); // made once, named past its runners and tokens
-  expect(within(panel).getByLabelText("The secrets").textContent).toBe("CLAUDE_CODE_OAUTH_TOKEN=");
+  expect(panel).toHaveTextContent("It then asks the rest in the terminal");
   expect(within(panel).getByRole("status")).toHaveTextContent("Waiting for the first heartbeat");
 
   state.pools = [
@@ -71,7 +71,7 @@ test("Connect a runner shows the command with a new token once, then Connected a
   expect(state.calls).toEqual(["token Runner 4"]);
 });
 
-test("a machine already running a runner gets the join line alone, and each OS names its own .env", async () => {
+test("a machine already running a runner gets the join line alone", async () => {
   const state: State = { pools: [pool()], calls: [] };
   serve(state);
   renderWithRouter(<RunnersSection project={PROJECT} />);
@@ -86,12 +86,6 @@ test("a machine already running a runner gets the join line alone, and each OS n
   );
   expect(within(panel).queryByRole("list", { name: "Requirements" })).not.toBeInTheDocument();
   expect(state.calls).toEqual(["token Runner 4"]); // the same token, not a second one
-
-  fireEvent.click(within(panel).getByRole("tab", { name: "Linux" }));
-  expect(panel).toHaveTextContent("~/.local/share/fact/.env");
-  fireEvent.click(within(panel).getByRole("tab", { name: "Windows" }));
-  expect(panel).toHaveTextContent("%LOCALAPPDATA%\\fact\\.env");
-  expect(panel).toHaveTextContent("%LOCALAPPDATA%\\fact\\pools\\acme.default.env");
 });
 
 test("a token waiting to connect opens Connect a runner from its row, a new token taking its place", async () => {
@@ -147,26 +141,8 @@ test("a Linux server gets the sudo block for the account named, then the install
   expect(within(panel).getByLabelText("The account switch").textContent).toBe("sudo -iu factor");
   const lines = within(panel).getByLabelText("The command").textContent.split("\n");
   expect(lines[1]).toContain("astral.sh/uv/install.sh");
-  expect(lines[2]).toContain("claude.ai/install.sh");
+  expect(lines[2]).toContain("uv tool install");
   expect(lines.at(-1)).toContain(`--token ${TOKEN}`);
-  expect(within(panel).getByLabelText("The secrets file").textContent).toBe(
-    "nano ~/.local/share/fact/.env",
-  );
-
-  // another agent adds its secret; the sandbox image has it, so the server installs nothing for it
-  fireEvent.click(within(panel).getByRole("checkbox", { name: "Codex" }));
-  expect(within(panel).getByLabelText("The secrets").textContent).toBe(
-    "CLAUDE_CODE_OAUTH_TOKEN=\nCODEX_API_KEY=",
-  );
-  expect(within(panel).getByLabelText("The command").textContent).not.toContain("codex");
-  expect(within(panel).getByRole("checkbox", { name: /Claude Code/ })).toBeDisabled();
-
-  // without a sandbox the machine itself needs the agents, and no Docker
-  fireEvent.click(within(panel).getByRole("checkbox", { name: "Run tasks without a sandbox" }));
-  expect(within(panel).getByLabelText("The server setup").textContent).not.toMatch(/docker/i);
-  const local = within(panel).getByLabelText("The command").textContent;
-  expect(local).toContain("chatgpt.com/codex/install.sh");
-  expect(local).toMatch(/--type local$/);
 
   // a name that is no account never reaches a command run with sudo
   fireEvent.change(account, { target: { value: "x; reboot" } });

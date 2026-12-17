@@ -16,6 +16,7 @@ reported as a `shell` step; it names what the merge changed of what `setup` read
 """
 
 from fact.core.activity_contract import PREPARE_WORKSPACE, SYNC_BASE, TEARDOWN_WORKSPACE
+from fact.core.activity_specs import INFRA_RETRY
 from fact.core.config_files import ConfigError
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.git_inputs import SyncBaseInput
@@ -33,6 +34,7 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 PREPARE_STAGE = "prepare"
+LAST_CLAIMS = INFRA_RETRY.maximum_attempts - 1  # the attempt from which a claim no longer waits for a free slot
 
 
 class WorkspaceActivities:
@@ -63,7 +65,8 @@ class WorkspaceActivities:
         attempt = activity.info().attempt if activity.in_activity() else 1
         if spec.sandbox is None:  # the workflow names none: its own version's default, never another's
             spec = spec.model_copy(update={"sandbox": self._default_sandbox})
-        claimed = self._claim(spec.run_id, past_cap=spec.light)
+        # on its last attempts past the size, as a light one: refusals alone never fail a run
+        claimed = self._claim(spec.run_id, past_cap=spec.light or attempt >= LAST_CLAIMS)
         try:
             return await self._prepare(spec, attempt)
         except BaseException:

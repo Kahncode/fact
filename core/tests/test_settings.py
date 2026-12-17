@@ -153,14 +153,14 @@ def test_a_runner_pool_is_named_with_its_project_and_its_token_comes_from_its_va
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "fact.yaml").write_text(
-        "runner:\n  pools:\n    - {pool: fact/docker, slots: 2, token_env: FACT_POOL_TOKEN_1}\n"
+        "runner:\n  slots: 2\n  pools:\n    - {pool: fact/docker, token_env: FACT_POOL_TOKEN_1}\n"
         "    - {pool: _factory/docker}\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("FACT_POOL_TOKEN_1", "fact_pool_one")
     first, second = Settings().runner.pools
 
-    assert (first.pool, first.slots, first.pool_token().get_secret_value()) == ("fact/docker", 2, "fact_pool_one")
+    assert (first.pool, first.pool_token().get_secret_value()) == ("fact/docker", "fact_pool_one")
     assert second.pool_token() is None  # the factory's own credential
     with pytest.raises(ValueError, match="pool"):
         Settings(runner={"pools": [{"pool": "docker"}]})  # no project

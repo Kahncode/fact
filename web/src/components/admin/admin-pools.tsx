@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 
 import { projectPoolsQuery } from "@/api/pool-queries";
-import { projectWorkflowsQuery } from "@/api/queries";
 import { PoolCard } from "@/components/runners/pool-card";
 import { ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
@@ -15,7 +14,6 @@ import { FACTORY_PROJECT } from "@/lib/factory";
 export function AdminPools() {
   const id = useId();
   const pools = useQuery(projectPoolsQuery(FACTORY_PROJECT));
-  const workflows = useQuery(projectWorkflowsQuery(FACTORY_PROJECT));
   return (
     <Section id={id} title="Pools">
       <div className="flex flex-col gap-1 text-sm text-muted-foreground">
@@ -32,12 +30,7 @@ export function AdminPools() {
         <ErrorState message="Could not load the pools." onRetry={() => void pools.refetch()} />
       )}
       {pools.data?.map((pool) => (
-        <PoolCard
-          key={pool.name}
-          project={FACTORY_PROJECT}
-          pool={pool}
-          secrets={workflows.data?.secrets ?? []}
-        />
+        <PoolCard key={pool.name} project={FACTORY_PROJECT} pool={pool} />
       ))}
     </Section>
   );

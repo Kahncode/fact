@@ -1,9 +1,11 @@
-import { agentsToInstall, type AgentId } from "@/lib/agents";
 import type { MachineOs, RunType } from "@/lib/runners";
 
 // What Connect a runner has a machine run before the runner itself (docs/spec/ui-settings.md, Connect a
 // runner): uv on any OS, and on a Linux server the block that needs sudo, for Debian and
 // Ubuntu. Each can run again without harm.
+
+/** The machine a person connects: their computer, a Linux server, or one whose runner joins another pool. */
+export type Where = "computer" | "server" | "existing";
 
 /** The Linux account the server steps suggest for the runner. */
 export const SERVER_ACCOUNT = "fact";
@@ -29,16 +31,17 @@ export function uvInstall(os: MachineOs): string {
 }
 
 /**
- * What a person with sudo runs on a server: git, Docker (a `local` pool: git LFS), the runner's account, and its
+ * What a person with sudo runs on a server: git, git LFS, Docker (but for a
+ * `local` pool), the runner's account, and its
  * services from boot. Safe to run again. One `&&` list, which the shell reads whole before it runs any of it: sudo's
  * password prompt cannot swallow pasted lines, and a failure stops the rest.
  */
 export function prepareServer(account: string, runType: RunType): string {
   const docker = runType === "docker";
   return [
-    `# ${docker ? "git and Docker" : "git and git LFS"}, if missing`,
+    `# git, git LFS${docker ? " and Docker" : ""}, if missing`,
     "sudo apt-get update &&",
-    `sudo apt-get install -y curl git nano${docker ? "" : " git-lfs"} &&`,
+    "sudo apt-get install -y curl git git-lfs &&",
     ...(docker
       ? ["{ command -v docker >/dev/null || curl -fsSL https://get.docker.com | sudo sh; } &&"]
       : []),
@@ -58,21 +61,13 @@ export function switchAccount(account: string): string {
 }
 
 /**
- * uv and the agents if missing, then the runner; one `&&` list, as an agent's installer may ask a question. The shell
+ * uv if missing, then the runner; one `&&` list, its last command asking its questions once the rest is done. The shell
  * may have started without their folder in its PATH, which the runner's service keeps: added first, once.
  */
-export function serverInstall(
-  install: string,
-  join: string,
-  agents: readonly AgentId[],
-  runType: RunType,
-): string {
+export function serverInstall(install: string, join: string): string {
   return [
     '{ [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"; }',
     `{ command -v uv >/dev/null || ${uvInstall("linux")}; }`,
-    ...agentsToInstall(agents, runType).map(
-      (agent) => `{ command -v ${agent.command} >/dev/null || ${agent.install.linux}; }`,
-    ),
     install,
     join,
   ].join(" &&\n");

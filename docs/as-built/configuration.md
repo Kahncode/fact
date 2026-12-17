@@ -68,7 +68,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `supabase` | `url`, `audience`, `publishable_key` of the hosted sign-in. |
 | `sentry`, `posthog` | Error reports and analytics; nothing is sent while they are unset ([observability](observability.md)). |
 | `claude` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05, `usage_source` `stream` or `login`. |
-| `runner` | `pools`: the pools this machine's runner serves, each with its token, its slots and how it runs them ([runners](runners.md)). |
+| `runner` | `slots`: how many runs this machine takes at once, 1 by default. `pools`: the pools its runner serves, each with its token and how it runs it ([runners](runners.md)). |
 
 There is no factory-wide cap on runs. Concurrency is each pool's `max_concurrent_runs` (default 2), and a pool belongs to one project.
 

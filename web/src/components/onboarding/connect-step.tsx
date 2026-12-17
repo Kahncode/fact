@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { useAllowed } from "@/lib/access";
 import type { WizardStage } from "@/lib/onboarding";
-import { STOCK_SECRETS } from "@/lib/runners";
 
 // The onboarding view's Connect a runner step (docs/spec/onboarding.md, A runner is connected during
 // onboarding): while the `connect` gate is open, beside the stage the agents are at, the Connect a runner panel with
@@ -55,7 +54,6 @@ export function ConnectStep({
             project={project}
             pool={pool}
             runType={choices?.runner_pool === "local" ? "local" : "docker"}
-            secrets={choices ? STOCK_SECRETS : []}
           />
           <div className="flex flex-wrap items-center gap-3">
             <Button

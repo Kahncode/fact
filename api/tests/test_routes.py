@@ -107,6 +107,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
     ],
+    ("/api/v1/runner/projects/{project}/secrets", "GET"): [
+        "test_runner_secrets.test_a_runner_reads_the_secret_names_its_pools_project_needs",
+    ],
+    ("/api/v1/runner/heartbeat", "DELETE"): [
+        "test_runner_capacity.test_a_runner_that_says_it_stopped_is_gone_at_once_and_back_at_its_next_heartbeat",
+    ],
     ("/api/v1/runner/token", "DELETE"): [
         "test_pool_tokens.test_a_runner_revokes_the_token_it_calls_with_and_nothing_else",
     ],

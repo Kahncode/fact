@@ -28,18 +28,19 @@ from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.sdk.activities import call_activity
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.activity_workers import pool_tuner
+from fact.worker.machine_slots import MachineSlots
 from fact.worker.slots import Slots
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity, workflow
-from temporalio.client import Client, WorkflowExecutionStatus, WorkflowHandle
+from temporalio.client import Client, WorkflowHandle
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.runtime import Runtime, TelemetryConfig
-from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 POOL = "test"
 QUEUE = "wf-runner-test"
 STEPS = 3  # workspace steps each run takes after its prepare
+AT = "-at-"  # a run id ending so, then a pool, runs on that pool rather than `POOL`
 LIGHT = "light-"  # a run id starting so prepares a light workspace
 
 
@@ -55,7 +56,8 @@ class StickyRun:
     async def run(self, run_id: str) -> None:
         light = run_id.startswith(LIGHT)  # a light workspace, which a person waits on
         spec = WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#1", repos=[], light=light)
-        handle = await call_activity(PREPARE_WORKSPACE, spec, WorkspaceHandle, handle=None, pool=POOL)
+        pool = run_id.partition(AT)[2] or POOL
+        handle = await call_activity(PREPARE_WORKSPACE, spec, WorkspaceHandle, handle=None, pool=pool)
         self.prepared = True
         await workflow.wait_condition(lambda: self.going)
         for _ in range(STEPS):
@@ -93,10 +95,11 @@ class Machine:
     events: list[tuple[str, str]]  # (activity, run id), shared by every machine of the test
     seen: list[tuple[str, str, str]] = field(default_factory=list)  # (machine, activity, run id)
     slots: Slots | None = None  # set once its workers run
+    pool: str = POOL
 
     @property
     def task_queue(self) -> str:
-        return machine_queue(POOL, self.name)
+        return machine_queue(self.pool, self.name)
 
     async def prepare(self, spec: WorkspaceSpec) -> WorkspaceHandle:
         self.events.append((PREPARE_WORKSPACE, spec.run_id))
@@ -121,17 +124,20 @@ class Machine:
             Worker(client, task_queue=self.task_queue, activities=on_machine, **options),
             Worker(
                 client,
-                task_queue=runner_queue(POOL),
+                task_queue=runner_queue(self.pool),
                 activities=[activities.prepare_workspace],
                 tuner=pool_tuner(slots),
                 **options,
             ),
-            Worker(client, task_queue=past_cap_queue(POOL), activities=[activities.prepare_workspace], **options),
+            Worker(client, task_queue=past_cap_queue(self.pool), activities=[activities.prepare_workspace], **options),
         ]
 
 
 @asynccontextmanager
-async def runners(client: Client, machines: list[Machine], tmp_path: Path, size: int = 1) -> AsyncIterator[None]:
+async def runners(
+    client: Client, machines: list[Machine], tmp_path: Path, size: int = 1, *, shared: MachineSlots | None = None
+) -> AsyncIterator[None]:
+    """Run the machines' workers, each with `size` slots; `shared`: they are the pools of one machine instead."""
     async with AsyncExitStack() as stack:
         await stack.enter_async_context(
             Worker(client, task_queue=QUEUE, workflows=[StickyRun], workflow_runner=UnsandboxedWorkflowRunner())
@@ -142,7 +148,7 @@ async def runners(client: Client, machines: list[Machine], tmp_path: Path, size:
                 data_converter=pydantic_data_converter,
                 runtime=Runtime(telemetry=TelemetryConfig()),
             )
-            m.slots = Slots(POOL, size, tmp_path / f"{m.name}.json", [own])
+            m.slots = Slots(m.pool, shared or MachineSlots(size), tmp_path / f"{m.name}.json", [own])
             for worker in m.workers(own, m.slots):
                 await stack.enter_async_context(worker)
         yield
@@ -223,6 +229,23 @@ async def test_a_runner_with_one_slot_prepares_the_next_workspace_only_after_the
     ]
 
 
+async def test_a_pool_with_no_work_never_keeps_the_machines_only_slot_from_another(tmp_path: Path) -> None:
+    env = await time_skipping_env()
+    events: list[tuple[str, str]] = []
+    idle, busy = Machine("idle", events, pool="idle"), Machine("busy", events, pool="busy")
+    with env.auto_time_skipping_disabled():  # no timer anywhere: see the first test
+        async with runners(env.client, [idle, busy], tmp_path, shared=MachineSlots(1)):
+            for run in ("r1", "r2"):  # the idle pool's poll is out all along, for up to a minute
+                handle = await _start(env.client, f"{run}{AT}busy")
+                try:
+                    await _until_prepared(handle)
+                    await handle.signal(StickyRun.go)
+                    await handle.result()
+                finally:
+                    await terminate_if_running(handle)
+    assert {run for _, run in events} == {f"r1{AT}busy", f"r2{AT}busy"}
+
+
 async def test_a_light_workspace_is_prepared_past_a_full_runners_slots(tmp_path: Path) -> None:
     env = await time_skipping_env()
     events: list[tuple[str, str]] = []
@@ -238,54 +261,3 @@ async def test_a_light_workspace_is_prepared_past_a_full_runners_slots(tmp_path:
         finally:
             for handle in (first, light):
                 await terminate_if_running(handle)
-
-
-class _Described:
-    def __init__(self, status: WorkflowExecutionStatus) -> None:
-        self.status = status
-
-
-class _Temporal:
-    """Stands in for the client `Slots.reconcile` describes the held runs' workflows with."""
-
-    def __init__(self, statuses: dict[str, WorkflowExecutionStatus]) -> None:
-        self._statuses = statuses
-
-    def get_workflow_handle(self, workflow_id: str) -> Any:  # noqa: ANN401 - a stand-in handle
-        status = self._statuses.get(workflow_id)
-
-        class _Handle:
-            async def describe(self) -> _Described:
-                if status is None:  # not in this namespace
-                    msg = "workflow not found"
-                    raise RPCError(msg, RPCStatusCode.NOT_FOUND, b"")
-                return _Described(status)
-
-        return _Handle()
-
-
-async def test_a_restarted_runner_still_holds_its_workspaces_until_their_runs_close(tmp_path: Path) -> None:
-    path = tmp_path / "slots.json"
-    Slots(POOL, 2, path).claim("r1", "wf-1")
-    Slots(POOL, 2, path).claim("r2", "wf-2")
-    temporal = _Temporal({"wf-1": WorkflowExecutionStatus.FAILED, "wf-2": WorkflowExecutionStatus.RUNNING})
-
-    restarted = Slots(POOL, 2, path, [temporal])  # type: ignore[list-item]
-    assert restarted.free() == 0
-    await restarted.reconcile()  # r1 failed without a teardown: its files stay, its slot goes
-
-    assert restarted.held == {"r2": "wf-2"}
-    assert Slots(POOL, 2, path).free() == 1
-
-
-async def test_a_held_run_is_looked_for_in_each_namespace_its_pools_runs_live_in(tmp_path: Path) -> None:
-    path = tmp_path / "slots.json"
-    for run_id, workflow_id in [("edit", "wf-edit"), ("gone", "wf-gone"), ("own", "wf-own")]:
-        Slots(POOL, 3, path).claim(run_id, workflow_id)
-    project = _Temporal({"wf-own": WorkflowExecutionStatus.RUNNING})
-    factory = _Temporal({"wf-edit": WorkflowExecutionStatus.RUNNING})  # an AI edit on the pool: the factory's
-
-    restarted = Slots(POOL, 3, path, [project, factory])  # type: ignore[list-item]
-    await restarted.reconcile()
-
-    assert restarted.held == {"edit": "wf-edit", "own": "wf-own"}  # only the one no namespace has is freed

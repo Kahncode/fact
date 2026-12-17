@@ -18,9 +18,9 @@ A project's admin reads its pools at `GET /pools/{project}`, a factory admin eve
 
 A new task starts only while a connected runner of its pool has a free slot. The pool's cap applies as well ([slots](scheduler.md#slots)).
 
-Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves, it says how it runs it, its slots and the free ones, the runs holding them, its fact version, and the names of the secrets it lacks, never a value. It says nothing about usage.
+Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves, it says how it runs it, its machine's slots and the free ones, whether other pools share them, the runs holding them, its fact version, and the names of the secrets it lacks, never a value. It says nothing about usage.
 
-A runner whose Docker is down advertises no free slot on a `docker` pool, with the reason as its hold. A runner unseen for 2 minutes is gone.
+A runner whose Docker is down advertises no free slot on a `docker` pool, with the reason as its hold. A runner unseen for 2 minutes is gone, and one that says it stopped (`DELETE /runner/heartbeat`) at once.
 
 A machine's first heartbeat on a pool, or its first after being gone, tells the open pages through `/stream`, so they show the runner connect. In an onboarding project, it also answers the gate waiting for a runner.
 

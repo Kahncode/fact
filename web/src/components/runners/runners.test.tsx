@@ -1,7 +1,14 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { PROJECT, pool, serve, type State } from "@/components/runners/runners.fixtures";
+import {
+  KRYOPC,
+  PROJECT,
+  STUDIO,
+  pool,
+  serve,
+  type State,
+} from "@/components/runners/runners.fixtures";
 import { RunnersSection } from "@/components/runners/runners-section";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -31,6 +38,7 @@ test("each runner shows how it runs the pool, its runs, version and hold; Remove
   expect(studio).toHaveTextContent("Missing CODEX_API_KEY");
 
   fireEvent.click(within(studio).getByRole("button", { name: "Remove" }));
+  await expect.poll(() => state.calls).toEqual(["revoke 2"]);
   fireEvent.click(within(waiting).getByRole("button", { name: "Cancel" }));
 
   await expect.poll(() => state.calls).toEqual(["revoke 2", "revoke 4"]);
@@ -95,4 +103,18 @@ test("a config fact cannot read leaves no pool: the section says so and leads to
   await expect
     .poll(() => router.state.location.state.message)
     .toContain("task_source.type: Field required");
+});
+
+test("a runner whose slots other projects use too says so, without naming them", async () => {
+  const state: State = {
+    pools: [pool({ connections: [{ ...KRYOPC, shared: true }, STUDIO] })],
+    calls: [],
+  };
+  serve(state);
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+
+  expect(await screen.findByRole("row", { name: /kryopc/ })).toHaveTextContent(
+    "shared with other projects",
+  );
+  expect(screen.getByRole("row", { name: /studio-mac/ })).not.toHaveTextContent("shared");
 });

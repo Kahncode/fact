@@ -42,7 +42,7 @@ The runner home is the platform's user data folder: `%LOCALAPPDATA%\fact` on Win
 
 | File | Holds |
 | --- | --- |
-| `fact.yaml` | The API's address and `runner.pools`, one entry per pool |
+| `fact.yaml` | The API's address, `runner.slots` for the whole machine, and `runner.pools`, one entry per pool |
 | `.env` | The pool tokens, and the secrets every pool shares |
 | `pools/<project>.<pool>.env` | Optional, any number of secrets for that pool alone, such as another Claude account |
 | `versions/` | The fact versions it runs |
@@ -51,7 +51,9 @@ The runner home is the platform's user data folder: `%LOCALAPPDATA%\fact` on Win
 
 A harness's secret is filled from the pool's env file, then `.env`, then the runner's environment, the first that has it winning.
 
-The runner reads these files again every minute, so joining or leaving a pool needs no restart. Hand edits work too, and one that does not parse changes nothing.
+The runner reads these files again every minute, and any change to them applies without a restart: a pool joined or left, the machine's slots, and a pool's type or sandbox limits. Hand edits work too, and one that does not parse changes nothing.
+
+Runs already going keep the type and limits they started with. Fewer slots never stop a run: the machine takes no new one until it is under its new size.
 
 ### Commands
 
@@ -60,8 +62,10 @@ These commands operate one machine. Everything else is the UI.
 | Command | Does |
 | --- | --- |
 | `fact runner join --api <url> --pool <project>/<pool> --token <token>` | Adds the pool to the runner home, installs the service if missing and starts it. A runner already running takes the pool at its next read |
+| `fact runner configure [<project>/<pool>]` | Asks `join`'s questions again for a pool already joined, its current settings as the defaults. It needs no token, and takes the same options |
 | `fact runner leave <project>/<pool>` | Removes the pool and revokes its token |
-| `fact runner status` | The service, and for each pool whether it is connected, its slots and runs, and its missing secrets with the file to add them to |
+| `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, and its missing secrets with the file to add them to |
+| `fact runner` | Runs the runner in the foreground. While one already runs on the home, it shows its status and how to stop it instead |
 | `fact runner start`, `stop`, `service install`, `service uninstall` | Operate the service |
 | `fact runner uninstall` | Stops and removes the service, revokes every pool token it holds, and deletes the runner home after asking |
 
@@ -74,6 +78,45 @@ These commands operate one machine. Everything else is the UI.
 `uninstall` also refuses while a runner still runs on the home after the service stopped, such as one in the foreground. It names any token it could not revoke, for the project's Settings.
 
 `uninstall` prints the last step, `uv tool uninstall fact-cli`, since a running program cannot delete itself on Windows.
+
+`stop` tells the factory the runner is going, so Settings shows it disconnected at once.
+
+### What `join` asks
+
+`join` sets the machine up by asking, in the terminal. Once the token is accepted, it asks in this order:
+
+1. how this machine runs the pool, `docker` or `local`;
+2. how many runs the machine takes at once, its slots, unless they are set already;
+3. which harnesses it runs, Claude Code, Codex or Pi: those the project uses are ticked and stay so, and the person may add others;
+4. each secret those harnesses need that the runner lacks.
+
+It ends with the same check as `fact runner status`.
+
+Why in the terminal and not in the UI: the answers are the machine's own, the terminal sees what is already installed and set, and the person is there already.
+
+Slots belong to the machine and every pool it serves [shares them](runner-pools.md#a-machines-slots-are-shared-fairly). Joining another pool says with how many projects they are shared instead of asking again, and `configure --slots` changes them.
+
+The number it suggests comes from the machine alone: one per CPU or one per 2 GB of memory, whichever is fewer, and at least 1. A pool's cap is the project's and counts every runner, so a runner may have more slots than it; the question says the cap still applies, and where it is set.
+
+Why not the sandbox limits (4 CPUs, 8 GB): they are ceilings, not what a run uses, and an agent mostly waits on its model. The person knows what their project's builds and tests need, and changes the number.
+
+A harness missing from the machine is installed only where it is needed: on a `local` pool, or Claude Code to make its token, since the sandbox image has them all. `join` shows the official install command and runs it once the person agrees.
+
+Docker missing or stopped is said with what to do about it, then Check again, Run without a sandbox, or Finish anyway. `join` never installs Docker.
+
+Quitting halfway keeps the secrets already given and joins no pool. The same command again asks only what is left.
+
+`configure` asks the same, so it is also how a person adds a harness later. Without a pool named, it takes the only one joined, or asks which. A harness unticked keeps its secrets.
+
+Every question has a default that Enter accepts, and an option already given is not asked. With `--yes`, or without a terminal, it asks nothing: scripts work as before, and slots never set are 1.
+
+A secret is typed or pasted hidden. For Claude Code, `join` first runs `claude setup-token`, which prints the token to paste. Only a secret's form is checked, such as a paste cut short: a call to the provider would need code for each one. It goes in the shared `.env` by default, or in the pool's own file when the person says it is for this project alone. A secret the shared file already has is named, and kept unless the person replaces it. No value leaves the machine ([ADR](../adr/2026-12-03-secrets-come-from-the-runner-fact-stores-none.md)).
+
+The API tells a runner the names of the secrets its pool's project needs, and fact's stock ones while the project has no config yet.
+
+The machine alone decides its slots. Settings shows them with the command that changes them, and cannot set them.
+
+`join` never asks for admin rights and creates no account: on a server, the UI gives those commands to copy.
 
 ### A user service
 
@@ -101,7 +144,7 @@ A runner may revoke only the token it sends, so `leave` and `uninstall` leave no
 
 ### The heartbeat
 
-Each pool in a heartbeat carries its slots, the ids of the runs holding one on that machine, how the runner runs the pool and the runner's fact version. Settings shows each runner's runs from it.
+A heartbeat carries the machine's slots and the free ones. Each pool in it carries the ids of its runs holding one on that machine, how the runner runs the pool and the runner's fact version. Settings shows each runner's runs from it.
 
 **The heartbeat says what is missing.** It names the secrets the project's harnesses reference that resolve in neither env file, by name and never by value. Settings shows them, such as "Missing `CODEX_API_KEY`".
 

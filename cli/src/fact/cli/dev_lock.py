@@ -1,8 +1,8 @@
 """
-`<data_dir>/fact-dev.lock`: one `fact dev` per data directory, pinned or from the source tree.
+`<data_dir>/fact-dev.lock`: one `fact dev`, runner or control worker per data directory.
 
-An OS file lock, so the OS releases it when its process dies however it dies; the file holds the holder's pid for the
-message a second `fact dev` prints. On Windows the lock covers one byte far past the pid, so the pid stays readable.
+An OS file lock, so the OS releases it when its process dies however it dies; the file holds the holder's pid and what
+it is (`fact dev`, `fact runner`), for the message a second one prints. On Windows the lock covers one byte far past the pid, so the pid stays readable.
 
 `<data_dir>/fact-dev.pin` names the pin a `fact dev --in-pin` holding the lock runs from (its code and `.venv`), so
 `fact cleanup` keeps that pin: it has no process record, and it stays on an older pin while newer ones leave `cli/`
@@ -18,14 +18,21 @@ from typing import IO
 
 LOCK_NAME = "fact-dev.lock"
 PIN_NAME = "fact-dev.pin"
+FACT_DEV, RUNNER, CONTROL = "fact dev", "fact runner", "fact control"  # what holds the lock
 _WINDOWS_LOCK_OFFSET = 1 << 20
 
 
 class AlreadyRunningError(RuntimeError):
-    def __init__(self, path: Path, pid: str) -> None:
-        self.pid = pid
-        holder = f"pid {pid}" if pid else "another process"
-        super().__init__(f"fact dev is already running ({holder}, holding {path})")
+    """Another process holds the lock: `holder`, what it is ("" when the file does not say)."""
+
+    def __init__(self, path: Path, pid: str, holder: str = "") -> None:
+        self.pid, self.holder = pid, holder
+        who = f"pid {pid}, holding {path}" if pid else f"holding {path}"
+        if holder == RUNNER:
+            msg = f"this machine's runner is already running ({who}): `fact runner status` shows it, `stop` stops it"
+        else:
+            msg = f"{holder or 'fact dev or a runner'} is already running ({who})"
+        super().__init__(msg)
 
 
 def _try_lock(fh: IO[bytes]) -> bool:
@@ -45,8 +52,8 @@ def _try_lock(fh: IO[bytes]) -> bool:
 
 
 class DevLock:
-    def __init__(self, path: Path) -> None:
-        self.path = path
+    def __init__(self, path: Path, holder: str = FACT_DEV) -> None:
+        self.path, self.holder = path, holder
         self._fh: IO[bytes] | None = None
 
     def acquire(self) -> None:
@@ -56,10 +63,10 @@ class DevLock:
         fh = self.path.open("r+b")
         if not _try_lock(fh):
             fh.close()
-            raise AlreadyRunningError(self.path, self._holder())
+            raise AlreadyRunningError(self.path, *self._held_by())
         fh.seek(0)
         fh.truncate()
-        fh.write(str(os.getpid()).encode())
+        fh.write(f"{os.getpid()}\n{self.holder}\n".encode())
         fh.flush()
         self._fh = fh
 
@@ -72,10 +79,12 @@ class DevLock:
         with fh:
             return not _try_lock(fh)  # closing the file releases a lock taken here
 
-    def _holder(self) -> str:
+    def _held_by(self) -> tuple[str, str]:
+        """Return the holder's pid and what it is, "" for what the file does not say."""
         with contextlib.suppress(OSError):
-            return self.path.read_text(encoding="utf-8").strip()
-        return ""
+            pid, _, holder = self.path.read_text(encoding="utf-8").strip().partition("\n")
+            return pid, holder
+        return "", ""
 
     def release(self) -> None:
         """Close the file, which releases the lock; the file stays (deleting it would race a new holder)."""

@@ -1,16 +1,14 @@
 """
-`fact runner join`, `leave`, `status`, `start`, `stop`, `service` and `uninstall`: this machine's runner and its home.
+`fact runner leave`, `status`, `start`, `stop`, `service` and `uninstall`: this machine's runner and its home.
 
 The runner home (`fact.core.runner_home`: the platform's user data folder, `FACT_DATA_DIR` overriding it) holds
-`fact.yaml` (`api.url` and `runner.pools`, each entry its pool, slots, the variable holding its token and how the
-runner runs it, never a token), `.env` (the tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares) and
-`pools/<project>.<pool>.env` (a pool's own, winning over `.env` for it alone). `join` adds a pool, after the API took
-its token, `leave` revokes the token (`DELETE /api/v1/runner/token`) and removes it: a runner running reads the home
-again every minute (`fact.worker.runner_config.read_again`), so neither needs a restart. With no runner running, `join`
-installs the runner's user service when missing and starts it (`fact.cli.runner_service`; `--no-service`: the runner
-in the foreground, `start_runner`). `status` shows the service and reads the last heartbeat each runner process wrote
+`fact.yaml` (`api.url`, the machine's `runner.slots` and `runner.pools`, each entry its pool, the variable holding its
+token and how the runner runs it, never a token), `.env` (the tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares) and
+`pools/<project>.<pool>.env` (a pool's own, winning over `.env` for it alone). `join` and `configure` are `fact.cli.runner_join`'s;
+`leave` revokes the token (`DELETE /api/v1/runner/token`) and removes the pool: a runner running reads the home
+again every minute (`fact.worker.runner_config.read_again`), so it needs no restart. `status` shows the service and reads the last heartbeat each runner process wrote
 (`<data_dir>/run/heartbeats/`, `fact.worker.capacity`). `start`, `stop` and `service install|uninstall` work the
-service; `uninstall` removes it, revokes every pool token of the home and deletes the home after asking. Each command
+service, `stop` telling the factory too (`DELETE /api/v1/runner/heartbeat`); `uninstall` removes it, revokes every pool token of the home and deletes the home after asking. Each command
 operates this machine alone (`docs/spec/ui.md`, The UI is the product). Never prints a token.
 """
 
@@ -22,13 +20,12 @@ from typing import Annotated
 
 import typer
 from fact.cli.runner_home import Home, HomeError, use_home
-from fact.cli.runner_home_pools import add_pool, remove_pool, revoke_all
+from fact.cli.runner_home_pools import remove_pool, revoke_all, tell_stopped
 from fact.cli.runner_home_status import pool_runs, runner_running, status_lines, wait_dropped, wait_stopped
 from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError
 from fact.cli.runner_service_posix import LaunchAgent, SystemdService
 from fact.cli.runner_service_windows import ScheduledTask
-from fact.core.runner_home import pool_env_file, runner_home
-from fact.core.runner_settings import RunType
+from fact.core.runner_home import runner_home
 
 
 def service_for(folder: Path, platform: str | None = None) -> Service:
@@ -66,59 +63,6 @@ def start_service(folder: Path) -> None:
 def _fail(exc: Exception) -> typer.Exit:
     typer.echo(f"error: {exc}", err=True)
     return typer.Exit(1)
-
-
-def join(  # noqa: PLR0913 - its command-line options
-    *,
-    api: Annotated[str, typer.Option(help="The factory API's URL.")],
-    pool: Annotated[str, typer.Option(help="The pool to join, <project>/<pool>.")],
-    token: Annotated[str, typer.Option(help="The pool's token, from its project's Settings, Runners.")],
-    run_type: Annotated[
-        RunType | None, typer.Option("--type", help="How this machine runs the pool (default: docker).")
-    ] = None,
-    slots: Annotated[
-        int | None, typer.Option(min=1, help="Runs of the pool at once on this machine (default 1).")
-    ] = None,
-    env_file: Annotated[
-        Path | None, typer.Option(help="A file of secrets for this pool alone, copied to the pool's env file.")
-    ] = None,
-    no_service: Annotated[
-        bool, typer.Option("--no-service", help="Run the runner in the foreground instead of as a user service.")
-    ] = False,
-) -> None:
-    """
-    Join a pool: add it to the runner home; a running runner takes it within a minute.
-
-    Else the runner's user service is installed when missing and started (`--no-service`: the runner runs in the
-    foreground, until Ctrl-C).
-    """
-    home = Home(runner_home())
-    try:
-        add_pool(home, api=api, pool=pool, token=token, run_type=run_type, slots=slots, env_file=env_file)
-    except HomeError as exc:
-        raise _fail(exc) from None
-    running = runner_running(home.folder)
-    typer.echo(f"Joined {pool}." + (" The runner takes it within a minute." if running else ""))
-    for line in status_lines(home):
-        typer.echo(line)
-    typer.echo(
-        f"Secrets: add those Connect a runner lists to {home.dotenv} (for this pool alone: "
-        f"{pool_env_file(home.folder, pool)}). `fact runner status` names any still missing."
-    )
-    if running:
-        return
-    if no_service:
-        start_runner(home.folder)
-        return
-    try:
-        start_service(home.folder)
-    except ServiceError as exc:
-        typer.echo(
-            f"error: {pool} is joined, but its runner is not running: {exc}\n"
-            "Or run it in the foreground with `fact runner join ... --no-service`.",
-            err=True,
-        )
-        raise typer.Exit(1) from None
 
 
 def leave(
@@ -187,12 +131,19 @@ def start() -> None:
 
 def stop() -> None:
     """Stop the runner's user service now; it starts again at the next sign-in (`fact runner service uninstall`: never)."""
+    home = Home(runner_home())
     service = _installed_service()
     try:
         service.stop()
     except ServiceError as exc:
         raise _fail(exc) from None
     typer.echo("Stopped the runner's service.")
+    if not wait_stopped(home.folder):
+        typer.echo(f"A runner still runs on {home.folder}, started in a terminal: stop it there with Ctrl-C.")
+    elif tell_stopped(home):
+        typer.echo("The factory shows it disconnected.")
+    else:
+        typer.echo("The factory did not answer: it shows it disconnected within 2 minutes.")
 
 
 def service_install() -> None:

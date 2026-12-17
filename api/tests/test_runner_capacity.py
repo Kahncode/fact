@@ -193,3 +193,27 @@ async def test_each_connected_runner_says_how_it_runs_the_pool(app: FastAPI, cli
         next(p for p in preview["pools"] if p["pool"] == POOL)["runners"],
     ):
         assert [(r["machine_id"], r["type"]) for r in runners] == [("m1", "docker"), ("m2", None)]
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_a_runner_that_says_it_stopped_is_gone_at_once_and_back_at_its_next_heartbeat(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    runner = await _runner(app)
+    beat = _heartbeat(free=0)
+    beat["pools"][0]["shared"] = True
+
+    async def shown() -> tuple[bool, bool]:
+        pools = (await client.get("/api/v1/pools")).json()
+        (row,) = next(p for p in pools if p["name"] == POOL)["connections"]
+        return row["connected"], row["shared"]
+
+    await client.put(HEARTBEAT, json=beat, headers=runner)
+    assert await shown() == (True, True)
+
+    assert (await client.delete(HEARTBEAT, headers=runner)).status_code == HTTPStatus.NO_CONTENT
+    assert await shown() == (False, True)
+    assert (await start_next(app.state, POOL)).reason == NONE_CONNECTED
+
+    await client.put(HEARTBEAT, json=beat, headers=runner)
+    assert (await shown())[0]

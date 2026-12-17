@@ -12,6 +12,7 @@ from fact.cli.runner_service import ServiceState
 from fact.core.capacity import GONE_AFTER
 from fact.core.runner_home import HEARTBEATS_SUBDIR, pool_env_file
 
+CONNECT_WAIT_S = 180.0  # how long `join` waits for its pool's first heartbeat: a first start installs a version
 LEAVE_WAIT_S = 150.0  # how long `leave` waits for a running runner to drop the pool: its next read and heartbeat
 LEAVE_POLL_S = 2.0
 STOP_WAIT_S = 60.0  # how long `uninstall` waits for the stopped service's runner to let the home go
@@ -28,6 +29,18 @@ def wait_dropped(folder: Path, pool: str, *, timeout_s: float = LEAVE_WAIT_S) ->
         beats = heartbeats(folder, datetime.now(UTC))
         if not any(p.get("pool") == pool for b in beats for p in b.get("pools", [])):
             return
+        time.sleep(LEAVE_POLL_S)
+
+
+def wait_connected(folder: Path, pool: str, *, timeout_s: float = CONNECT_WAIT_S) -> bool:
+    """Return whether a runner of `folder` got a heartbeat of `pool` through to the API, within `timeout_s`."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        beats = heartbeats(folder, datetime.now(UTC))
+        if any(b.get("ok") and any(p.get("pool") == pool for p in b.get("pools", [])) for b in beats):
+            return True
+        if time.monotonic() >= deadline:
+            return False
         time.sleep(LEAVE_POLL_S)
 
 
@@ -75,6 +88,7 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
         f"API: {(data.get('api') or {}).get('url') or 'none'}",
         *([f"Service: {service}"] if service is not None else []),
         f"Runner: {'running' if running else 'not running'}",
+        f"Slots: {(data.get('runner') or {}).get('slots') or 1}, shared by its pools",
         f"Error reports: {error_reports(data)}",
     ]
     if not entries:
@@ -83,10 +97,9 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
     for entry in entries:
         pool = entry.get("pool", "?")
         seen = [p for b in beats if b.get("ok") for p in b.get("pools", []) if p.get("pool") == pool]
-        slots = seen[0]["slots"] if seen else entry.get("slots") or 1
         runs = sorted({r for p in seen for r in p.get("runs", [])})
         lines.append(
-            f"{pool}: {'connected' if seen else 'not connected'}, {entry.get('type', 'docker')}, {slots} slot(s), "
+            f"{pool}: {'connected' if seen else 'not connected'}, {entry.get('type', 'docker')}, "
             f"{len(runs)} run(s){': ' + ', '.join(runs) if runs else ''}"
         )
         if home.token(entry) is None:

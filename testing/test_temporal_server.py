@@ -7,6 +7,7 @@ from pathlib import Path
 
 import psutil
 import pytest
+import server_guard
 import temporal_cli
 import temporal_server
 import temporal_test_server
@@ -105,6 +106,22 @@ def test_a_killed_test_process_leaves_no_server_running(source: str) -> None:
         test_process.kill()
     _, alive = psutil.wait_procs(servers, timeout=20)
     assert alive == []
+
+
+def test_a_process_the_system_refuses_to_kill_at_first_is_killed_with_the_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kill, refusals = psutil.Process.kill, [True]
+
+    def refused_once(process: psutil.Process) -> None:
+        if refusals and refusals.pop():
+            raise psutil.AccessDenied(process.pid)
+        kill(process)
+
+    monkeypatch.setattr(psutil.Process, "kill", refused_once)
+    sleeper = [sys.executable, "-c", "import time; time.sleep(300)"]
+    with subprocess.Popen(sleeper) as first, subprocess.Popen(sleeper) as second:  # noqa: S603 - this interpreter
+        assert server_guard.end([psutil.Process(first.pid), psutil.Process(second.pid)]) == []
 
 
 def test_the_sandbox_image_holds_the_pinned_servers() -> None:

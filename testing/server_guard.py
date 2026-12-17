@@ -7,6 +7,10 @@ folder and the test's output pipe. So `guard` names each server to a watcher, a 
 standard input to close, which the system does when the test process ends for any reason, then kills them.
 
 What a server started is killed with it: `temporal` on PATH may be a shim that starts the real one (scoop's is).
+
+The watcher runs while the test process is being torn down, when Windows may refuse to open a process for a moment: no
+refusal stops it from killing the others, and it tries again until all are gone. What it could not end it says on the
+test process's standard error.
 """
 
 import atexit
@@ -14,11 +18,13 @@ import contextlib
 import signal
 import subprocess
 import sys
+import time
 from collections.abc import Iterable, Iterator
 
 import psutil
 
 END_S = 10.0  # how long a killed process, or the watcher, has to end
+AGAIN_S = 0.5  # how long a killed process has before it is killed again
 
 _watcher: subprocess.Popen[str] | None = None
 
@@ -31,7 +37,6 @@ def _started_watcher() -> subprocess.Popen[str]:
             [sys.executable, __file__],
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
             text=True,
             start_new_session=True,  # a Ctrl-C or a signal to the tests' group is not for it
         )
@@ -72,14 +77,31 @@ def _watch() -> None:
             if process.create_time() == float(created):  # not another process that took its pid
                 guarded.add(process)
     for process in set(guarded):
-        with contextlib.suppress(psutil.NoSuchProcess):
+        with contextlib.suppress(psutil.Error):
             guarded.update(process.children(recursive=True))
     this = psutil.Process()
-    guarded -= {this, *this.parents()}  # a venv's python.exe starts the real one: it can pass for a new child
-    for process in guarded:
-        with contextlib.suppress(psutil.NoSuchProcess):
-            process.kill()
-    psutil.wait_procs(guarded, timeout=END_S)
+    guarded.discard(this)
+    with contextlib.suppress(psutil.Error):
+        guarded -= set(this.parents())  # a venv's python.exe starts the real one: it can pass for a new child
+    for problem in end(guarded):
+        sys.stderr.write(f"server guard: {problem}\n")
+
+
+def end(processes: Iterable[psutil.Process], timeout_s: float = END_S) -> list[str]:
+    """Kill `processes`, again until they are gone or `timeout_s` passed; return why each left is still there."""
+    alive, refused = list(processes), dict[int, str]()
+    deadline = time.monotonic() + timeout_s
+    while alive and time.monotonic() < deadline:
+        for process in alive:
+            try:
+                process.kill()
+                refused.pop(process.pid, None)
+            except psutil.NoSuchProcess:
+                pass
+            except psutil.Error as exc:
+                refused[process.pid] = str(exc)
+        _, alive = psutil.wait_procs(alive, timeout=AGAIN_S)
+    return [f"pid {p.pid} still runs: {refused.get(p.pid, 'killed, not gone')}" for p in alive]
 
 
 if __name__ == "__main__":

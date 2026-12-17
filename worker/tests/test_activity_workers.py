@@ -14,6 +14,7 @@ from fact.core.version import VERSION
 from fact.worker.activity_workers import activity_name, by_zone
 from fact.worker.factory_worker import FactoryActivities
 from fact.worker.loader import ProjectWorkflows
+from fact.worker.machine_slots import MachineSlots
 from fact.worker.namespaces import TemporalClients
 from fact.worker.runners import LocalRunner
 from fact.worker.slots import Slots
@@ -62,7 +63,10 @@ async def test_prepare_goes_to_the_pool_and_every_later_workspace_step_to_the_ha
 def test_a_versions_handles_name_its_machines_queue_on_its_pool(settings: Settings, run_type: str) -> None:
     pool, run = keyed("acme", RunnerPoolSettings(name="p")), RunnerPool(pool="acme/p", type=run_type)  # type: ignore[arg-type]
     project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool, run=run)
-    assert project_runner(settings, project, LocalRunner(settings), None, "m1").task_queue == "runner-acme.p-m1"
+    assert (
+        project_runner(settings, project, LocalRunner(settings), None, Machine("m1", {})).task_queue
+        == "runner-acme.p-m1"
+    )
 
 
 async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepares_from_the_pools(
@@ -70,7 +74,7 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
 ) -> None:
     env = await time_skipping_env()
     served = keyed("acme", RunnerPoolSettings(name="p"))
-    machine = Machine("m1", {"acme/p": Slots("acme/p", 1, tmp_path / "slots.json")})
+    machine = Machine("m1", {"acme/p": Slots("acme/p", MachineSlots(1), tmp_path / "slots.json")})
     async with httpx.AsyncClient() as http:
         workers = VersionWorkers(clients(env.client, settings), settings, http, LocalRunner(settings), None, machine)
 
@@ -90,7 +94,7 @@ async def test_a_runner_serves_the_factory_project_on_every_pool_it_serves(tmp_p
     entries = [RunnerPool(pool="a/e", type="local"), RunnerPool(pool="b/f", type="local")]
     settings = Settings(data_dir=tmp_path)
     env = await time_skipping_env()
-    slots = {e.pool: Slots(e.pool, 1, tmp_path / f"{e.pool.replace('/', '.')}.json") for e in entries}
+    slots = {e.pool: Slots(e.pool, MachineSlots(1), tmp_path / f"{e.pool.replace('/', '.')}.json") for e in entries}
     machine = Machine("m9", slots, pools={e.pool: e for e in entries})
     async with httpx.AsyncClient() as http:
         workers = VersionWorkers(clients(env.client, settings), settings, http, LocalRunner(settings), None, machine)

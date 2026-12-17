@@ -61,20 +61,19 @@ pools:
 factory:
   runner_pool: docker # the pool of `pools` above its runs execute on
 # The pools a runner on this machine serves (`fact runner`; runner-local), each `<project>/<pool>` with its own pool
-# token and slots, so one machine serves several projects without their runs sharing slots, and how it runs each:
+# token and how it runs each, sharing the machine's `slots` (how many runs it takes at once, 1 by default) fairly:
 # `type` `docker` (one hardened container per run, Docker Desktop; agent steps run with permission checks off; with
 # the limits `memory`, `cpus`, `pids`, `run_args`) or `local`. It serves exactly these, each with its token: the
 # factory's own credential is never a runner credential. `fact dev` makes a token of each factory pool for the runner
 # it starts and gives it these entries for them; a project's pool, fact's own `fact/docker` included, needs a token of
 # it, the variable holding it in .env:
 #     - pool: fact/docker
-#       slots: 2 # default 1 (or `fact runner --slots`)
 #       token_env: FACT_POOL_TOKEN_1
 runner:
+  slots: 3
   pools:
     - pool: _factory/docker
       type: docker
-      slots: 3
       memory: 8g
       cpus: 4
       pids: 4096
