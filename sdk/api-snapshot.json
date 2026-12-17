@@ -1842,7 +1842,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.proposal.SubjectFate | None = None) -> None"
+      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.proposal.SubjectFate | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')] = None) -> None"
     },
     "ProposedAnswer": {
       "entry_type": "class",
@@ -2490,5 +2490,5 @@
       "passed": 0
     }
   },
-  "version": "0.25.0"
+  "version": "0.25.1"
 }

@@ -12,8 +12,9 @@ proposal on the run (the `proposal` output). **Commit plan** is one operation, i
      `planning.direct_paths`), never the workspace's git. A path outside them fails the commit, naming the files, and
      nothing is merged: every PR is checked before any merges.
    - the required checks (`wait_for_ci`, stage `plan_ci`; a docs-only change runs none), then `merge_plan_pr`
-     (control, stage `merge_plan`): a squash merge as one commit `docs: plan <task key>`, only at the head checked,
-     and the work branch deleted. A merge GitHub refuses fails the commit, saying why.
+     (control, stage `merge_plan`): a squash merge as one commit, the proposal's `commit_title` (else
+     `docs: plan <task key>`), only at the head checked, and the work branch deleted. A merge GitHub
+     refuses fails the commit, saying why.
 2. **Write the tasks** (`apply_proposal`, a control activity): parents first, idempotent by marker; the session's own
    tracker task edited or superseded as the proposal says (`fact.core.proposal.subject_refusal` refuses one that
    leaves it an idea, before anything lands).
@@ -94,7 +95,7 @@ class PlanningSteps(Component):
         task_key = self.run.input.task.key
         if (problem := subject_refusal(proposal, task_key)) is not None:
             raise CommitError(problem)
-        await self.land()
+        await self.land(proposal.commit_title)
         try:
             return await self.write(proposal, task_key=task_key)
         except ActivityError as exc:
@@ -102,11 +103,11 @@ class PlanningSteps(Component):
             msg = f"the spec landed, but the tasks were not written: {exc.cause or exc}. Commit again to retry."
             raise CommitError(msg) from exc
 
-    async def land(self) -> list[PRRef]:
-        """Land every work branch through its PR, checked from GitHub and squash-merged; return the PRs merged."""
+    async def land(self, commit_title: str | None = None) -> list[PRRef]:
+        """Land every work branch through its PR, squash-merged as `commit_title`; return the PRs merged."""
         pushed = await self._push()
         task_key = self.run.input.task.key
-        title = f"docs: plan {task_key}" if task_key else "docs: plan"
+        title = commit_title or (f"docs: plan {task_key}" if task_key else "docs: plan")
         opened = [await self._open(repo, head, pushed.branches[repo], title) for repo, head in pushed.pushed.items()]
         if problems := [o.problem for o in opened if o.problem is not None]:
             msg = f"the commit stopped: {'; '.join(problems)}"

@@ -78,6 +78,7 @@ test("the planned/ready toggle stores the whole proposal, what becomes of the se
     create: [{ ...PROPOSAL.create[0], ready: true }, PROPOSAL.create[1]],
     edit: [],
     subject: "supersede",
+    commit_title: PROPOSAL.commit_title,
   });
 });
 
@@ -137,26 +138,53 @@ test("Commit plan stays off, saying why, until the planner says its plan is comp
   expect(screen.getByText(/still asking questions/)).toBeInTheDocument();
 });
 
-test("Commit plan opens the writes in order; its Commit plan commits, and a failure says why in the dialog", async () => {
-  const { calls } = serve({ ...COMPLETE, commit_error: "the plan changes src/app.py" });
+test("a complete plan lists what the commit writes, and Commit plan commits at once", async () => {
+  const { calls } = serve(COMPLETE);
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Commit plan 1 + 2" }));
-  const dialog = screen.getByRole("dialog", { name: "Commit plan" });
-  const writes = within(dialog)
-    .getAllByRole("listitem")
-    .map((item) => item.textContent);
-  expect(writes).toEqual([
-    "1Push the spec to the default branch: spec/12-integrations.md (+2 −1)",
-    "2Create 2 tasks: 1 Planned and 1 Ready, linked by their dependencies",
-    `3Close the session ${KEY} as done, pointing at the tasks it created`,
-  ]);
-  expect(within(dialog).getByRole("alert")).toHaveTextContent("the plan changes src/app.py");
+  const writes = await screen.findByLabelText("What the commit writes");
+  const values = within(writes)
+    .getAllByRole("definition")
+    .map((value) => value.textContent);
+  expect(values).toEqual([PROPOSAL.commit_title, "1 file", "2 new: 1 planned, 1 ready"]);
 
-  fireEvent.click(within(dialog).getByRole("button", { name: "Commit plan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Commit plan 1 + 2" }));
   await vi.waitFor(() => {
     expect(calls).toEqual(["commit"]);
   });
+});
+
+test("a plan replacing its tracker task says the commit closes it", async () => {
+  serve({ ...COMPLETE, output: { ...PROPOSAL, subject: "supersede" } });
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  expect(await screen.findByLabelText("What the commit writes")).toHaveTextContent(
+    "Closes" + KEY + " as not planned",
+  );
+});
+
+test("a failed commit says why above the composer, and Commit plan retries it", async () => {
+  const { calls } = serve({ ...COMPLETE, commit_error: "the plan changes src/app.py" });
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("the plan changes src/app.py");
+  fireEvent.click(screen.getByRole("button", { name: /Commit plan/ }));
+  await vi.waitFor(() => {
+    expect(calls).toEqual(["commit"]);
+  });
+});
+
+test("a commit the API refuses says why above the composer", async () => {
+  serve(COMPLETE);
+  server.use(
+    http.post("/api/v1/runs/{run_id}/session/commit", ({ response }) =>
+      response.untyped(Response.json({ detail: "the step is thinking" }, { status: 409 })),
+    ),
+  );
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Commit plan 1 + 2" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("the step is thinking");
 });
 
 test("a new message turns Commit plan off again", async () => {

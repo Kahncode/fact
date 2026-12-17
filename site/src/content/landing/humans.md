@@ -7,9 +7,7 @@ card_title: Your day with fact
 sample_label: sample data
 lanes: { fact: fact, you: you }
 # {runs}, {merged} and {asks} come from the sample day (src/samples/landing.yaml)
-# and double as the chart's key, each beside its mark; `asks` says what each mark in your lane was
-asks: [a question, a review]
-summary: { runs: "{runs} runs", merged: "{merged} merged", asks: "asked you {asks} times" }
+summary: "{runs} runs · {merged} PRs merged · asked you {asks} times"
 note: feed it. steer it. ship it.
 illustration:
   {

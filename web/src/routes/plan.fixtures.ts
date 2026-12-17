@@ -55,6 +55,7 @@ export const TASK: Schemas["TaskDetail"] = {
   runs: [RUN],
 };
 export const PROPOSAL = {
+  commit_title: "docs(spec): items export as CSV",
   create: [
     { ref: "parent", title: "feat: export items as CSV", labels: ["type:epic"], ready: false },
     {

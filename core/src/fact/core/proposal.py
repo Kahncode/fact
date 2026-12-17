@@ -95,6 +95,15 @@ class Proposal(BaseModel):
             "planned, linking the tasks created). Left out on a session task."
         ),
     )
+    commit_title: str | None = Field(
+        default=None,
+        pattern=r"^\S[^\r\n]*$",
+        max_length=256,
+        description=(
+            "A planning session only: the subject of the commit that lands the spec, and its PR's title. One line, a "
+            "conventional commit subject saying what was decided: `docs(spec): a daily budget holds its project`."
+        ),
+    )
 
     @model_validator(mode="after")
     def _references(self) -> Proposal:

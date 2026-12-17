@@ -1,9 +1,10 @@
 import type { Schemas } from "@/api/client";
+import type { KeyValueRow } from "@/components/ui/key-value";
 import type { FileChange } from "@/lib/plan-changes";
-import type { Proposal } from "@/lib/proposal";
+import { commitCounts, type Proposal } from "@/lib/proposal";
 
 // What the session page reads of its run, by variant (docs/spec/ui-chats.md, Planning view; AI edit):
-// an output's data, planning's plan in a few words, and why AI edit's Open PR is off.
+// an output's data, what planning's commit writes, and why AI edit's Open PR is off.
 
 type Run = Schemas["RunDetail"];
 type Session = Schemas["SessionStatus"];
@@ -18,17 +19,43 @@ export function plural(count: number, word: string): string {
   return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 }
 
-/** The plan in a few words: "1 spec file, 3 new tasks, 1 edited". */
-export function planSummary(changes: FileChange[], proposal: Proposal | undefined): string {
-  return [
-    changes.length > 0 ? plural(changes.length, "spec file") : "",
-    proposal?.create.length
-      ? `${String(proposal.create.length)} new task${proposal.create.length === 1 ? "" : "s"}`
-      : "",
-    proposal?.edit.length ? `${String(proposal.edit.length)} edited` : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
+/** What a commit writes, as the guide's rows: its commit, its spec files, its tasks, its own task when superseded. */
+export function commitRows(
+  changes: FileChange[],
+  proposal: Proposal | undefined,
+  sessionKey: string,
+): KeyValueRow[] {
+  const rows: KeyValueRow[] = [];
+  if (changes.length > 0 && proposal?.commit_title)
+    rows.push({ key: "Commit", value: proposal.commit_title });
+  rows.push({
+    key: "Spec",
+    value: changes.length > 0 ? plural(changes.length, "file") : "no change",
+    mono: false,
+  });
+  rows.push({ key: "Tasks", value: taskWords(proposal), mono: false });
+  if (proposal?.subject === "supersede")
+    rows.push({ key: "Closes", value: `${sessionKey} as not planned`, mono: false });
+  return rows;
+}
+
+/** "3 new: 1 planned, 2 ready; 1 edited". */
+function taskWords(proposal: Proposal | undefined): string {
+  if (!proposal) return "none";
+  const { create, planned, ready, idea } = commitCounts(proposal);
+  const states = [
+    planned > 0 && `${String(planned)} planned`,
+    ready > 0 && `${String(ready)} ready`,
+    idea > 0 && plural(idea, "idea"),
+  ].filter(Boolean);
+  return (
+    [
+      create > 0 && `${String(create)} new: ${states.join(", ")}`,
+      proposal.edit.length > 0 && `${String(proposal.edit.length)} edited`,
+    ]
+      .filter(Boolean)
+      .join("; ") || "none"
+  );
 }
 
 /** Why Open PR is off, or undefined when the session may open its PR. */

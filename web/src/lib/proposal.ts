@@ -38,6 +38,8 @@ export interface Proposal {
   create: ProposedTask[];
   edit: TaskEdit[];
   subject?: SubjectFate | null;
+  /** The subject of the commit that lands the spec, the planner's. */
+  commit_title?: string | null;
 }
 
 /** What a commit (or an Apply) wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited. */
@@ -57,8 +59,14 @@ export function asProposal(output: unknown): Proposal | undefined {
   const edit = Array.isArray(output.edit) ? (output.edit as TaskEdit[]) : [];
   const subject =
     output.subject === "edit" || output.subject === "supersede" ? output.subject : undefined;
-  // an edit sends the whole proposal back: what becomes of the session's task goes with it
-  return subject ? { create, edit, subject } : { create, edit };
+  const title = typeof output.commit_title === "string" ? output.commit_title : undefined;
+  // an edit sends the whole proposal back: what becomes of the session's task and the commit's title go with it
+  return {
+    create,
+    edit,
+    ...(subject && { subject }),
+    ...(title && { commit_title: title }),
+  };
 }
 
 export function asApplied(value: unknown): Applied | undefined {
@@ -98,16 +106,13 @@ export function proposalRows(proposal: Proposal): ProposalRow[] {
   ];
 }
 
-/** What a commit will write: the tasks to create by planned, ready or idea, and the edits of other tasks. */
-export function commitCounts(proposal: Proposal, sessionKey: string) {
-  const edits = proposal.edit.filter((edit) => edit.key.toLowerCase() !== sessionKey.toLowerCase());
+/** The tasks a commit creates, by planned, ready or idea. */
+export function commitCounts(proposal: Proposal) {
   return {
     ready: proposal.create.filter((task) => task.ready).length,
     idea: proposal.create.filter((task) => !task.ready && task.idea).length,
     planned: proposal.create.filter((task) => !task.ready && !task.idea).length,
     create: proposal.create.length,
-    edit: edits.length,
-    linked: proposal.create.some((task) => (task.depends_on ?? []).length > 0),
   };
 }
 

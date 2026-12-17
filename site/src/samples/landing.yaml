@@ -43,8 +43,7 @@ day:
   start_hour: 8
   end_hour: 18
   hour_step: 2
-  # the runs, spread over `lanes` rows: how many go on at once
-  lanes: 5
+  bars: 110
   runs: 37
   merged: 14
   # when fact asked for you, as a fraction of the day

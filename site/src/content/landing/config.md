@@ -8,9 +8,7 @@ code: |
   @workflow("standard")
   class Standard(Workflow):
       implement = Agent("Implement")
-      checks = Checks(
-          ["lint", "test"], fix=implement
-      )
+      checks = Checks(["lint", "test"])
       review = Agent("Review")
       ship = ChangeSet(on_green="merge")
 

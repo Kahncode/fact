@@ -54,7 +54,7 @@ The person may commit once the planner's last answer said `plan_complete`, which
 1. **`land_plan`**, in the workspace: each clone commits what it holds, fetches the default branch and merges it into the work branch. Then each work branch that adds something is pushed.
 2. **`open_plan_pr`**, per repository: opens the work branch's PR, or reuses its open one, and checks its files.
 3. **`wait_for_ci`**, in stage `plan_ci`: the PR's checks must pass.
-4. **`merge_plan_pr`**: squash-merges the PR as one commit, `docs: plan <task key>`, at the head that was checked, and deletes the work branch.
+4. **`merge_plan_pr`**: squash-merges the PR as one commit, at the head that was checked, and deletes the work branch. Its subject, the PR's title too, is the proposal's `commit_title`, which the planner writes; without one it is `docs: plan <task key>`.
 5. **`apply_proposal`**: writes the tasks.
 
 The run then ends `succeeded`, with the tasks as its `tasks` output.

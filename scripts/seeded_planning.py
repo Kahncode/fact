@@ -33,6 +33,7 @@ OPENING = (
 )
 REPLY = "Here is a first breakdown: a parent holding the plan and one sub-issue that builds the export."
 PROPOSAL: dict[str, Any] = {
+    "commit_title": "docs(spec): items export as CSV, archived ones left out",
     "create": [
         {
             "ref": "parent",

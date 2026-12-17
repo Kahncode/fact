@@ -105,7 +105,8 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
 
 
 async def test_commit_plan_merges_a_pr_from_the_work_branch_and_never_pushes_the_default_branch() -> None:
-    turns = [{"reply": "Proposed.", "output": PROPOSAL, "plan_complete": True}]
+    title = "docs(spec): widgets live in Postgres"  # the planner's, the PR's and the squashed commit's
+    turns = [{"reply": "Proposed.", "output": {**PROPOSAL, "commit_title": title}, "plan_complete": True}]
     planner, fakes = Planner(turns, []), FakeActivities()
     env = await time_skipping_env()
     async with workers(env.client, fakes, Plan, real=planner.real()):
@@ -122,9 +123,10 @@ async def test_commit_plan_merges_a_pr_from_the_work_branch_and_never_pushes_the
     assert planner.order == ["land", "open_pr", "plan_ci", "merge", "apply"]  # checked and merged before the tasks
     (opened,) = planner.opened
     assert (opened.repo, opened.branch, opened.head_sha) == (REPO, BRANCH, "work1")  # the work branch fact pushed
+    assert opened.title == title
     assert opened.planning_paths == run_input().planning_paths
     (merged,) = planner.merged
-    assert (merged.pr, merged.branch, merged.title) == (PR, BRANCH, f"docs: plan {run_input().task.key}")
+    assert (merged.pr, merged.branch, merged.title) == (PR, BRANCH, title)
     assert not fakes.of(PUSH_BRANCH)  # no push but the work branch's, by `land_plan`
 
 
