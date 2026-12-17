@@ -118,6 +118,12 @@ Why one commit: writing in the middle of a session could leave half a plan in th
 
 A proposal that leaves the session's tracker task an idea is refused.
 
+A proposal that edits a *started* task is refused too, before anything lands, naming each one. A task is started once a run that is not a planning run was started on it, whatever became of that run. The agent works from the text it was given at the start, so an edit would not reach it and would leave the issue saying something other than what is being built. New or different work is a new task; a correction goes to the run as an [instruction](asking-a-person.md#instructions), or the person stops it.
+
+The check runs again just before the tasks are written, because a task may start while the spec lands. Nothing is written then: the conversation says the spec landed and which edits to remove, and committing again writes the rest.
+
+A new task may still name a started one as its parent or its blocker. A session on a started task whose run ended supersedes it instead of editing it.
+
 The agent holds no write token for the tracker, so nothing reaches it until a person commits.
 
 Labels fact does not define, such as `type:security`, are dropped and said in the conversation ([Labels](task-tracker.md#labels)).
@@ -179,7 +185,7 @@ Discard is offered only while the task's last run is an uncommitted planning run
 
 ### After a commit
 
-**Continue** on a committed session starts a new session with the old conversation and the keys it created as context. It may propose edits to those tasks and never reopens the old session. **New task** beside it opens an empty planning page.
+**Continue** on a committed session starts a new session with the old conversation and the keys it created as context. It may propose edits to those of the tasks that have not [started](#commit-plan), and never reopens the old session. **New task** beside it opens an empty planning page.
 
 A task's page links the session that planned it.
 
