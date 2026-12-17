@@ -7,6 +7,7 @@ working directory: corepack picks the pnpm version from the `package.json` neare
 web/'s pinned version (`ERR_PNPM_BAD_PM_VERSION`) once a newer one is released.
 """
 
+import argparse
 import shlex
 import shutil
 import subprocess
@@ -16,7 +17,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STEPS: list[tuple[list[str], Path]] = [
     (["uv", "sync"], ROOT),
-    (["uv", "run", "pre-commit", "install", "--install-hooks"], ROOT),
+    # the hook every worktree shares (scripts/git_hook.py), and the tools its checks use
+    (["uv", "run", "python", "scripts/git_hook.py"], ROOT),
+    (["uv", "run", "pre-commit", "install-hooks"], ROOT),
     (["pnpm", "install", "--frozen-lockfile"], ROOT / "web"),
     # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py), as CI does:
     # a test never downloads it; once installed, it is reused
@@ -37,9 +40,11 @@ def run(argv: list[str], cwd: Path) -> int:
     return subprocess.run([program, *argv[1:]], cwd=cwd, check=False).returncode  # noqa: S603
 
 
-def main() -> int:
-    for argv, cwd in STEPS:
-        code = run(argv, cwd)
+def main(argv: list[str] | None = None) -> int:
+    # no arguments, so `--help` or a typo runs nothing
+    argparse.ArgumentParser(description=__doc__.strip().split("\n\n")[0]).parse_args(argv)
+    for step, cwd in STEPS:
+        code = run(step, cwd)
         if code != 0:
             print(f"command exited with {code}", file=sys.stderr)
             return code
