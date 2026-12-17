@@ -7,35 +7,32 @@ import { ErrorState, Loading } from "@/components/states";
 import { Field, Input } from "@/components/ui/input";
 import { overLimit } from "@/lib/limits";
 
-// Connect a runner's command, with the pool token made for it, and the runner's name: renaming it makes a new token.
-// The command is hidden meanwhile: clicking Copy right after typing a name would copy the token about to be revoked.
+// Connect a runner's command, with the pool token made for it, and the runner's name, which changes no token.
 
 export function RunnerCommand({
   command,
   token,
   firstName,
-  connected,
 }: {
   /** Undefined until the token and the factory's version are there. */
   command: string | undefined;
   token: ReturnType<typeof useConnectToken>;
   firstName: string;
-  connected: boolean;
 }) {
   const [name, setName] = useState(token.created?.record.name ?? firstName);
   const rename = () => {
-    if (!overLimit(name, LIMITS.PoolTokenCreate.name)) token.rename(name);
+    if (!overLimit(name, LIMITS.PoolTokenRename.name)) token.rename(name);
   };
   return (
     <>
       <Field
         label="Name this runner"
         className="max-w-60"
-        limit={{ value: name, max: LIMITS.PoolTokenCreate.name }}
+        limit={{ value: name, max: LIMITS.PoolTokenRename.name }}
       >
         <Input
           value={name}
-          disabled={connected || token.pending}
+          disabled={!token.created}
           onChange={(event) => {
             setName(event.target.value);
           }}
@@ -45,12 +42,15 @@ export function RunnerCommand({
           }}
         />
       </Field>
+      {token.renameError && (
+        <ErrorState message={`Could not rename it: ${token.renameError.message}`} />
+      )}
       {token.error ? (
         <ErrorState
           message={`Could not make the token: ${token.error.message}`}
           onRetry={token.retry}
         />
-      ) : command && !token.pending ? (
+      ) : command ? (
         <Code text={command} label="The command" />
       ) : (
         <Loading label="Making the token…" />

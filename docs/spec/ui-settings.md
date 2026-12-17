@@ -97,7 +97,7 @@ The runner's account uses Docker through the `docker` group, which is as powerfu
 
 Docker is the default in the terminal too, and the choice against it says what it exposes. Why: few projects need the machine's own tools (a game engine, Xcode, a GPU), but those cannot run in a container.
 
-The token is made when the panel opens. The person names it, "Runner 1" by default, and it is shown once, with Copy.
+The token is made when the panel opens. The person names it, "Runner 1" by default, and it is shown once, with Copy. Renaming it changes the name alone, at any time: the token and a command already copied keep working.
 
 The panel never asks for a secret's value: secrets are typed on the machine and stay there.
 
