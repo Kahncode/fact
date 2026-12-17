@@ -25,7 +25,7 @@ The apex serves the site, `app.sofact.dev` the app, and `api.sofact.dev` the API
 
 Every pull request gets a preview URL, so a change to the site, one it made to itself included, is reviewed on the page.
 
-It holds no server code except the Worker that answers the signup and the live figures.
+It holds no server code except the Worker that answers the signup.
 
 ### Content apart from layout
 
@@ -91,7 +91,8 @@ The privacy page, `/privacy`, says:
 - by whom: Resend and Cloudflare;
 - for what: news of fact, and access to the hosted service when it opens;
 - for how long;
-- how to leave: an unsubscribe link in every mail, and deletion on request.
+- how to leave: an unsubscribe link in every mail, and deletion on request;
+- that the landing page reads the commit count from GitHub, which sees the visitor's IP address.
 
 It names who runs the list and how to reach them, from the site's data. The live build fails while either is empty. A person reviews the text before it goes live.
 

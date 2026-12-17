@@ -1,6 +1,6 @@
 ---
 // "fact builds itself": the copy, the figures that src/data/facts.json holds (none when it has none), brought up to
-// date when the page opens (the days from today's date, the commits from /api/figures), the two calls to action; on the right the self-building arm illustration, large.
+// date when the page opens (the days from today's date, the commits from GitHub), the two calls to action; on the right the self-building arm illustration, large.
 import { z } from "astro/zod";
 import { Cta, Doodle, IllustrationSlot, facts, landing, links, resolve } from "../../lib/copy";
 import Button from "../Button.astro";
@@ -55,7 +55,12 @@ const shown = data.figures.flatMap((figure) => {
         ))}
       </div>
       {shown.length > 0 && (
-        <div class="flex flex-wrap gap-[26px]" data-figures data-first-commit={known.first_commit}>
+        <div
+          class="flex flex-wrap gap-[26px]"
+          data-figures
+          data-first-commit={known.first_commit}
+          data-repository={all.github}
+        >
           {shown.map((figure) => (
             <div class="font-mono text-[13px] text-ink-muted">
               <strong class="block font-mono text-2xl font-bold text-ink" data-figure={figure.key}>
@@ -74,6 +79,8 @@ const shown = data.figures.flatMap((figure) => {
 </Section>
 
 <script>
+  import { commitsOnMain } from "../../scripts/commits";
+
   const DAY = 24 * 60 * 60 * 1000;
   const root = document.querySelector<HTMLElement>("[data-figures]");
 
@@ -87,12 +94,13 @@ const shown = data.figures.flatMap((figure) => {
   const first = Date.parse(root?.dataset.firstCommit ?? "");
   if (!Number.isNaN(first)) show("days_since_first_commit", Math.floor((Date.now() - first) / DAY));
 
-  async function live() {
-    const response = await fetch("/api/figures");
-    if (!response.ok) return;
-    const found = (await response.json()) as { commits_on_main?: unknown };
-    show("commits_on_main", found.commits_on_main);
+  // no answer (GitHub down or blocked, its hourly limit reached): the built figure stays
+  const repository = root?.dataset.repository;
+  if (repository) {
+    commitsOnMain(repository)
+      .then((count) => {
+        show("commits_on_main", count);
+      })
+      .catch(() => undefined);
   }
-  // no answer (GitHub down, the dev server, which has no Worker): the built figure stays
-  live().catch(() => undefined);
 </script>

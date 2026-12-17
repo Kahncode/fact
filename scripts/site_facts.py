@@ -2,26 +2,20 @@
 Write the figures the site's proof section shows to `site/src/data/facts.json`, read from the repository.
 
 `uv run python scripts/site_facts.py` reads the fact version (the root `pyproject.toml`), the date of the repository's
-first commit and the days since, the commits on `main`, and, when `GITHUB_TOKEN` (or `GH_TOKEN`) is set, the merged
-pull requests. It never estimates: a figure it cannot read (no token, a shallow clone, no
-`main`) is left out of the file, never written as 0, and the page omits it. `site/src/data/facts.schema.json`
+first commit and the days since, and the commits on `main`. It never estimates: a figure it cannot read (a shallow
+clone, no `main`) is left out of the file, never written as 0, and the page omits it. `site/src/data/facts.schema.json`
 describes the file.
 """
 
 import argparse
 import json
-import os
 import subprocess
 import tomllib
-import urllib.parse
-import urllib.request
 from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "site" / "src" / "data" / "facts.json"
-# The repository on GitHub
-GITHUB_REPO = "Kahncode/fact"
 MAIN_REFS = ("origin/main", "main")
 
 
@@ -63,32 +57,9 @@ def history_facts(repo: Path, today: date) -> dict[str, str | int]:
     }
 
 
-def merged_pull_requests(token: str, repo: str = GITHUB_REPO) -> int:
-    """Count the merged pull requests of `repo` (GitHub's search, `total_count`), whoever opened them."""
-    query = urllib.parse.urlencode({"q": f"repo:{repo} is:pr is:merged", "per_page": "1"})
-    request = urllib.request.Request(
-        f"https://api.github.com/search/issues?{query}",
-        headers={
-            "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {token}",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-        body = json.load(response)
-    if body.get("incomplete_results"):
-        msg = "GitHub's search returned incomplete results; run again"
-        raise RuntimeError(msg)
-    return int(body["total_count"])
-
-
-def collect(repo: Path, today: date, token: str | None) -> dict[str, str | int]:
+def collect(repo: Path, today: date) -> dict[str, str | int]:
     """Every figure that can be read, in a fixed key order; the ones that cannot be are absent."""
-    facts: dict[str, str | int] = {"fact_version": fact_version(repo), "as_of": today.isoformat()}
-    facts |= history_facts(repo, today)
-    if token:
-        facts["merged_pull_requests"] = merged_pull_requests(token)
-    return facts
+    return {"fact_version": fact_version(repo), "as_of": today.isoformat()} | history_facts(repo, today)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -97,8 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=OUTPUT, help=argparse.SUPPRESS)
     parser.add_argument("--today", type=date.fromisoformat, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    facts = collect(args.repo, args.today or date.today(), token)  # noqa: DTZ011 - a calendar date
+    facts = collect(args.repo, args.today or date.today())  # noqa: DTZ011 - a calendar date
     args.output.write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {args.output}: {', '.join(facts)}")
     return 0

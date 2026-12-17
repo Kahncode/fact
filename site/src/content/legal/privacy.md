@@ -2,7 +2,7 @@
 title: Privacy
 description: What the fact site keeps about you, who holds it, and how to leave.
 back: ← Back to fact
-updated: Last updated 2 December 2026.
+updated: Last updated 17 December 2026.
 # {controller_name} and {privacy_contact} come from src/data/links.yaml.
 controller: "{controller_name} runs this site and the list, and answers for them. Write to {privacy_contact} about anything on this page."
 ---
@@ -41,3 +41,5 @@ We never sell your address or share it with anyone beyond the two providers abov
 ## Cookies and analytics
 
 This site sets no cookies and runs no analytics or tracking scripts. Like any web host, Cloudflare sees your IP address when it serves a page; we keep no logs of it.
+
+The landing page asks GitHub how many commits fact has, straight from your browser, so GitHub sees your IP address too. We send it nothing else about you.
