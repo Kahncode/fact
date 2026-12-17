@@ -115,7 +115,7 @@ The full table (the factory, runners, snapshots, the web UI and the site, seeded
 
 | Task | Command |
 | --- | --- |
-| Install | `uv sync`, then `uv run pre-commit install --install-hooks` |
+| Install | `uv run python scripts/setup.py` (never `pre-commit install`: its hook, shared by every worktree, stops working once this checkout is gone) |
 | Run the checks a change needs (lint and tests chosen from the diff) | `uv run python scripts/check.py` (`lint`, `test`; `--paths <path> ...`) |
 | Run one package's tests, one file, one test (`-n0`: in-process, for a debugger or `-s`) | `uv run pytest core/tests`, `uv run pytest path/to/test_file.py::test_name` |
 | Lint, format, package boundaries | `uv run ruff check . --fix`, `uv run ruff format .`, `uv run lint-imports` |
