@@ -5,11 +5,13 @@ An onboarding subject's are its registered rows; an AI edit's subject, and an ex
 alone, from its registered row, nothing of its `.fact/` read (it may be refused). A gate's chat's subject is the gated
 run's project, with all its repositories, checked out on the gated run's branch (`gated_run`); it runs on its subject's
 pool, but a factory run's (onboarding's: its subject has no `.fact/project.yaml` nor a runner yet) runs on the
-factory's, where its gated run runs (`FoundTask.factory_pool`).
+factory's, where its gated run runs (`FoundTask.factory_pool`). So does an AI edit whose subject's config does not parse
+or validate: such a project has no pool to connect a runner to, so the edit that fixes it cannot wait for one.
 """
 
 from fact.api.mirror.internal import task_of
 from fact.api.mirror.store import find
+from fact.api.pools import read_member
 from fact.api.project_home import HomeError
 from fact.api.project_schedules import read_prompt
 from fact.api.run_start import FoundTask, StartError, Subject, run_number
@@ -65,6 +67,8 @@ async def find_internal(
     chat = gate_of_chat(row.key)  # a gate's chat works for its subject too, on the gated run's branch
     subject = await _subject(settings, session, registered, row.subject, home_only=edit)
     branch, factory_pool = await gated_run(session, chat[0]) if chat is not None else (None, False)
+    if subject is not None and is_edit_task(row.key):
+        factory_pool = bool((await read_member(settings, subject.ref)).config_error)
     return FoundTask(
         ref,
         config,
@@ -86,7 +90,7 @@ async def gated_run(session: AsyncSession, run_id: str) -> tuple[str, bool]:
     Return the branch the gated run `run_id` works on, and whether it runs on the factory's pool.
 
     Its branch is its task's, or a scheduled task's own for that run. It runs on the factory's pool when it is a factory
-    run working for no project (onboarding), not an AI edit's, which runs on its subject's. 404 when the run is unknown.
+    run working for no project (onboarding), or one that started there (`Run.factory_pool`). 404 when it is unknown.
     """
     run = await session.get(Run, run_id)
     if run is None:
@@ -94,7 +98,8 @@ async def gated_run(session: AsyncSession, run_id: str) -> tuple[str, bool]:
     row = await find(session, run.task_key)
     scheduled = row is not None and row.cron is not None
     project = await session.get(Project, run.project_id)
-    factory_pool = run.for_project_id is None and project is not None and is_factory(project.name)
+    onboarding = run.for_project_id is None and project is not None and is_factory(project.name)
+    factory_pool = run.factory_pool or onboarding
     return branch_name(run.task_key, run_number(run.workflow_id) if scheduled else None), factory_pool
 
 

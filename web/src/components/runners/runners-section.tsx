@@ -3,17 +3,36 @@ import { useId } from "react";
 
 import type { Schemas } from "@/api/client";
 import { projectPoolsQuery } from "@/api/pool-queries";
-import { projectWorkflowsQuery } from "@/api/queries";
+import { projectProblemsQuery, projectWorkflowsQuery } from "@/api/queries";
+import { FixWithAi } from "@/components/home/banners";
 import { PoolCard } from "@/components/runners/pool-card";
 import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
-import { ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
 import { useAllowed } from "@/lib/access";
 import { spanOf } from "@/lib/github";
 
 // Settings' Runners section (docs/spec/ui-settings.md, Runners): one card per pool the project declares,
 // for its admins only (members, viewers and the public view never see it; `@/lib/access`). The pools are declared in
-// `.fact/project.yaml`, whose lines its pencil opens; the machines are connected from here.
+// `.fact/project.yaml`, whose lines its pencil opens; the machines are connected from here. While that file does not
+// read, no pool is known: the section says so and leads to Fix with AI, which needs no runner of the project's.
+
+/** No pool to connect a runner to, as fact cannot read the file that declares them: what fixes it. */
+function NoPools({ project }: { project: string }) {
+  const problems = useQuery(projectProblemsQuery(project)).data;
+  const refused = problems?.find((problem) => problem.case === "config_refused");
+  return (
+    <Empty title="No runner pool yet" sketch="factory">
+      <div className="flex flex-col items-center gap-3">
+        <span>
+          fact cannot read <code>{PROJECT_FILE}</code>, which declares the pools. Once it is fixed,
+          connect a runner here.
+        </span>
+        {refused && <FixWithAi project={project} problem={refused} />}
+      </div>
+    </Empty>
+  );
+}
 
 export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] }) {
   const { admin } = useAllowed();
@@ -36,6 +55,7 @@ export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] 
       {pools.isError && (
         <ErrorState message="Could not load the runners." onRetry={() => void pools.refetch()} />
       )}
+      {pools.data?.length === 0 && <NoPools project={project.name} />}
       {pools.data?.map((pool) => (
         <PoolCard
           key={pool.name}
