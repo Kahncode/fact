@@ -1,5 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterProvider,
+  type HistoryState,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { HttpResponse, sse } from "msw";
 import { expect, test } from "vitest";
@@ -28,7 +33,7 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
 
 const FACTORY = project(1, FACTORY_PROJECT);
 
-function renderHome(projects: Schemas["ProjectOut"][], path: string) {
+function renderHome(projects: Schemas["ProjectOut"][], path: string, state: HistoryState = {}) {
   server.use(
     http.untyped.get("/api/v1/auth/session", () =>
       HttpResponse.json({ auth_class: "user", name: "Ada" }),
@@ -43,9 +48,11 @@ function renderHome(projects: Schemas["ProjectOut"][], path: string) {
     // the rest of the shell and of the home: nothing to show
     http.untyped.get("/api/v1/*", () => new HttpResponse(null, { status: 404 })),
   );
+  const history = createMemoryHistory();
+  history.replace(path, state);
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: [path] }),
+    history,
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -57,7 +64,7 @@ function renderHome(projects: Schemas["ProjectOut"][], path: string) {
 }
 
 test("with only the factory project, home opens New project, without Home's tabs, keeping the deleted notice", async () => {
-  const router = renderHome([FACTORY], "/?deleted=shop");
+  const router = renderHome([FACTORY], "/", { deletedProject: "shop" });
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Start your first project" }),

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import type { Schemas } from "@/api/client";
 import { editQuery } from "@/api/edit-queries";
@@ -154,21 +155,26 @@ function EditSession({
  */
 export function EditChat({ project, chatKey }: { project: string; chatKey: string }) {
   const search = useSearch({ strict: false });
-  const { message } = useLocation().state;
+  // only this value: reading the whole location would render, so redirect, again on every navigation
+  const message = useLocation({ select: ({ state }) => state.message });
   const navigate = useNavigate();
   const edit = useQuery(editQuery(project)).data;
   const going = edit && edit.state !== "none" ? edit.key : undefined;
+  const moveTo = chatKey === EDIT_CHAT ? going : undefined;
+  const filter = filterOf(search);
+  // an effect on its values, not `Navigate`, which goes again on every render while the navigation is pending
+  useEffect(() => {
+    if (!moveTo) return;
+    void navigate({
+      to: "/projects/$project/chats/$key",
+      params: { project, key: moveTo },
+      search: asSearch(filter),
+      state: true,
+      replace: true,
+    });
+  }, [project, moveTo, filter, navigate]);
   return (
     <SessionVariantContext value="edit">
-      {chatKey === EDIT_CHAT && going && (
-        <Navigate
-          to="/projects/$project/chats/$key"
-          params={{ project, key: going }}
-          search={search}
-          state={true}
-          replace
-        />
-      )}
       <EditSession
         project={project}
         message={message}
@@ -177,7 +183,7 @@ export function EditChat({ project, chatKey }: { project: string; chatKey: strin
           void navigate({
             to: "/projects/$project/chats/$key",
             params: { project, key },
-            search: asSearch(filterOf(search)),
+            search: asSearch(filter),
             replace: true,
           })
         }

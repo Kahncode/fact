@@ -25,7 +25,8 @@ export function UserHome({
   onSearch: (search: HomeSearch) => void;
 }) {
   const { item } = search;
-  const { deletedProject } = useLocation().state;
+  // only this value: reading the whole location would render, so redirect, again on every navigation
+  const deletedProject = useLocation({ select: ({ state }) => state.deletedProject });
   const summaries = useProjectSummaries();
   const projects = summaries.projects.data;
   if (projects && noProjectYet(projects)) {

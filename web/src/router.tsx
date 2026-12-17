@@ -66,7 +66,7 @@ const newProjectRoute = createRoute({
     const navigate = newProjectRoute.useNavigate();
     return (
       <NewProjectPage
-        deleted={useLocation().state.deletedProject}
+        deleted={useLocation({ select: ({ state }) => state.deletedProject })}
         onDismiss={() => void navigate({ replace: true })}
         onRegistered={(project) =>
           navigate({ to: "/projects/$project/onboarding", params: { project } })

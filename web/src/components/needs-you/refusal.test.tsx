@@ -91,9 +91,9 @@ test("a project refusal leads with Fix with AI: AI edit opens with the whole err
   });
   fireEvent.click(fix);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/edit");
+    expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
   });
-  const message = (router.state.location.search as { message?: string }).message ?? "";
+  const message = router.state.location.state.message ?? "";
   expect(message).toContain("The factory runs fact 0.4.1.");
   expect(message).toContain(ERROR);
   expect(message).toContain(".fact/workflows/standard.py, line 12");
