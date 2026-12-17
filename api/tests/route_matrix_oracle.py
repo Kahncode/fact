@@ -126,6 +126,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/github/repositories/{owner}/{name}/config"): Rule.HOME_ADMIN,
     ("POST", "/api/v1/github/webhook"): Rule.WEBHOOK,
     ("GET", "/api/v1/insights"): Rule.ADMIN,
+    ("POST", "/api/v1/invitations"): Rule.ADMIN,
     ("GET", "/api/v1/chats"): Rule.LISTED,
     ("GET", "/api/v1/notifications"): Rule.LISTED,
     ("POST", "/api/v1/notifications"): Rule.RUN,

@@ -62,6 +62,7 @@ async def test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in_as_
         "avatar_url": "https://avatars.example/ada.png",
         "provider": "github",
         "factory_admin": True,
+        "can_invite": False,
         "halt": None,
     }  # who signed in, carried in the signed cookie
     await client.post("/api/v1/auth/session", headers={"Authorization": f"Bearer {token()}"})

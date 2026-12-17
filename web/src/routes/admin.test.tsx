@@ -38,7 +38,7 @@ function serve(factoryAdmin: boolean) {
   const asked: string[] = [];
   server.use(
     http.get("/api/v1/auth/session", ({ response }) =>
-      response(200).json({ auth_class: "user", factory_admin: factoryAdmin }),
+      response(200).json({ auth_class: "user", factory_admin: factoryAdmin, can_invite: false }),
     ),
     http.get("/api/v1/pools/{project}", ({ params, response }) => {
       asked.push(params.project);

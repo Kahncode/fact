@@ -2875,6 +2875,35 @@
         "title": "InstructionSource",
         "type": "string"
       },
+      "InvitationIn": {
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "InvitationIn",
+        "type": "object"
+      },
+      "InvitationOut": {
+        "properties": {
+          "account_created": {
+            "title": "Account Created",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account_created"
+        ],
+        "title": "InvitationOut",
+        "type": "object"
+      },
       "IssuedToken": {
         "properties": {
           "expires_at": {
@@ -9015,6 +9044,11 @@
             ],
             "title": "Avatar Url"
           },
+          "can_invite": {
+            "default": false,
+            "title": "Can Invite",
+            "type": "boolean"
+          },
           "email": {
             "anyOf": [
               {
@@ -13596,6 +13630,45 @@
           }
         },
         "summary": "Get Insights"
+      }
+    },
+    "/api/v1/invitations": {
+      "post": {
+        "description": "Create the person's account unless it exists, then email them fact's invitation.",
+        "operationId": "invite_api_v1_invitations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite"
       }
     },
     "/api/v1/notifications": {

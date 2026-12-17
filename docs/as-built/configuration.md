@@ -65,7 +65,8 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `upgrade` | `repository`, `poll_seconds` 60, `drain_limit` 2 h, `stop_limit` 10 min ([upgrades](upgrades.md)). |
 | `artifact_store` | `s3` (`endpoint_url`, `region`, `bucket`, `access_key_id`, `secret_access_key`) and `presign_seconds` 900. Without `s3`, the local folder. |
 | `github_runners` | `audience` `fact`, what a job's OIDC token must carry. |
-| `supabase` | `url`, `audience`, `publishable_key` of the hosted sign-in. |
+| `supabase` | `url`, `audience`, `publishable_key` of the hosted sign-in, and `secret_key`, with which an invitation creates the account ([auth](auth.md#invitations)). |
+| `email` | `resend_api_key` and `sender` (`fact <no-reply@sofact.dev>`) of the email fact sends itself, an invitation. Without the key, none. |
 | `sentry`, `posthog` | Error reports and analytics; nothing is sent while they are unset ([observability](observability.md)). |
 | `claude` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05, `usage_source` `stream` or `login`. |
 | `runner` | `pools`: the pools this machine's runner serves, each with its token, its slots and how it runs them ([runners](runners.md)). |

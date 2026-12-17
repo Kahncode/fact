@@ -114,6 +114,12 @@
     "policy": "factory_admin"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/invitations",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/notifications",
     "class": "user",

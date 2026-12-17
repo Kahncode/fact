@@ -9,6 +9,7 @@ from fact.api import analytics
 from fact.api.auth import authenticator, mount, url_signer
 from fact.api.events import Broker, session_class
 from fact.api.factory_versions import record_current
+from fact.api.invitations.inviter import inviter
 from fact.api.middleware import NoStoreMiddleware, RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.routers import (
@@ -29,6 +30,7 @@ from fact.api.routers import (
     human,
     insights,
     interactive,
+    invitations,
     notification_inbox,
     notifications,
     onboarding,
@@ -111,6 +113,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.held = held_from_settings(settings)  # scrubbed from what the API stores (`fact.api.scrubbing`)
         app.state.sessions = session_factory(engine, session_class(app.state.broker, app.state.held))
         app.state.auth = authenticator(settings, app.state.sessions)
+        app.state.inviter = inviter(settings)  # None: the factory cannot invite (`fact.api.routers.invitations`)
         app.state.artifacts = open_store(settings, url_signer(settings))
         app.state.temporal = TemporalConnection(settings)
         # Anonymous `/stream` connections open now: a plain count, as each request runs on this one event loop; a
@@ -207,6 +210,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         stream,
         github_webhook,
         session,
+        invitations,
     ):
         mount(app, module.router)
     if settings.is_dev_environment():

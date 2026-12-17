@@ -18,7 +18,12 @@ function serve(halt: Schemas["HaltOut"] | null, factoryAdmin: boolean) {
   const released: string[] = [];
   server.use(
     http.get("/api/v1/auth/session", ({ response }) =>
-      response(200).json({ auth_class: "user", factory_admin: factoryAdmin, halt }),
+      response(200).json({
+        auth_class: "user",
+        factory_admin: factoryAdmin,
+        can_invite: false,
+        halt,
+      }),
     ),
     http.delete("/api/v1/admin/halt", async ({ request, response }) => {
       released.push((await request.json()).reason);

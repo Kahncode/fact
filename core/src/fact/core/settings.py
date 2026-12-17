@@ -25,6 +25,7 @@ from fact.core.settings_sections import (
     ArtifactStoreSettings,
     ClaudeSettings,
     ConcurrencySettings,
+    EmailSettings,
     FactorySettings,
     GitHubRunnersSettings,
     InteractiveSettings,
@@ -159,6 +160,7 @@ class Settings(BaseSettings):
     # (`GET /api/v1/temporal/jwks`); a secret, `FACT_TEMPORAL_JWT_KEY`. None: the API issues none
     temporal_jwt_key: SecretStr | None = None
     supabase: SupabaseSettings = Field(default_factory=SupabaseSettings)
+    email: EmailSettings = Field(default_factory=EmailSettings)
     github_runners: GitHubRunnersSettings = Field(default_factory=GitHubRunnersSettings)
     temporal: TemporalSettings = Field(default_factory=TemporalSettings)
     ui: UiSettings = Field(default_factory=UiSettings)
