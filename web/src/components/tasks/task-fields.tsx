@@ -18,8 +18,8 @@ type Detail = Schemas["TaskDetail"];
 const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 const TYPES = ["feature", "bug", "chore"] as const;
 const COMPLEXITIES = ["trivial", "standard", "complex"] as const;
-/** The labels the fields show; `type:epic` is not a work type, so it stays with the others. */
-const SHOWN = /^(fact:ready|fact:planned|priority:|complexity:|type:(?!epic$))/i;
+/** The labels the fields show; `type:epic` and `type:human` are not work types, so they stay with the others. */
+const SHOWN = /^(fact:ready|fact:planned|priority:|complexity:|type:(?!(epic|human)$))/i;
 
 function canEdit(task: Detail): boolean {
   return task.key.startsWith("gh:") && task.state !== "closed";
