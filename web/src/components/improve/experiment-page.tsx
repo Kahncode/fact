@@ -13,6 +13,7 @@ import { Page } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
+import { EDIT_CHAT } from "@/lib/chats";
 import { formatUsd } from "@/lib/format";
 import { change, comparedArms, formatChange } from "@/lib/improve";
 
@@ -66,7 +67,8 @@ function Actions({ project, experiment }: { project: string; experiment: Detail 
   const decide = useDecideExperiment(project, experiment.name);
   const navigate = useNavigate();
   const variants = Object.keys(experiment.variants);
-  const openEdit = () => void navigate({ to: "/projects/$project/edit", params: { project } });
+  const openEdit = () =>
+    void navigate({ to: "/projects/$project/chats/$key", params: { project, key: EDIT_CHAT } });
   const ship = (variant?: string) => {
     decide.mutate({ decision: "ship", variant }, { onSuccess: openEdit });
   };

@@ -1,26 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { editQuery } from "@/api/edit-queries";
 import { useCommitPlan } from "@/api/planning-queries";
 import { EditChanges, EditEnded, EditGuide, PrLink } from "@/components/plan/edit-parts";
 import { CommitButton } from "@/components/plan/session-actions";
-import { SessionMain, SessionView } from "@/components/plan/session-view";
+import { SessionView } from "@/components/plan/session-view";
 import { useSession } from "@/components/plan/use-session";
 import { ErrorState, Loading } from "@/components/states";
+import { EDIT_CHAT } from "@/lib/chats";
+import { asSearch, filterOf } from "@/lib/chats-search";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges } from "@/lib/plan-changes";
 import { openPrWhy } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
-// AI edit's page (docs/spec/ui-chats.md, AI edit), `/projects/<project>/edit`: the session page's AI edit
-// variant (`SessionView`, shared with planning's), on the project's current edit (`GET /projects/{project}/edit`).
-// Its panel is the `.fact/` diff of the session's work branch, and its commit Open PR, off until the last `fact-check`
-// passed; once the PR is open the page links it. Settings' AI edit starts or continues the edit, then opens this page,
-// where the agent speaks first. `?message=` (Fix with AI, the deprecation notice) prefills the first message, editable,
-// and nothing starts before Send.
+// AI edit's chat (docs/spec/ui-chats.md, AI edit), opened beside the Chats list: the session page's AI edit variant
+// (`SessionView`, shared with planning's), on the project's current edit (`GET /projects/{project}/edit`). Its panel is
+// the `.fact/` diff of the session's work branch, and its commit Open PR, off until the last `fact-check` passed; once
+// the PR is open the chat links it. Every link to it is `/projects/<project>/chats/edit`, which needs no task key.
+// Settings' AI edit starts or continues the edit, then opens it, where the agent speaks first. `?message=` (Fix with AI,
+// the deprecation notice) prefills the first message, editable, and nothing starts before Send.
 
 type Edit = Schemas["CurrentEdit"];
 
@@ -57,7 +59,7 @@ function Editing({
   project: string;
   edit: Edit;
   message: string | undefined;
-  onStarted: () => void;
+  onStarted: (key: string) => void;
 }) {
   const model = useSession(
     edit.run_id ?? undefined,
@@ -118,7 +120,7 @@ function EditSession({
 }: {
   project: string;
   message: string | undefined;
-  onStarted: () => void;
+  onStarted: (key: string) => void;
 }) {
   const edit = useQuery(editQuery(project));
   return (
@@ -146,29 +148,38 @@ function EditSession({
   );
 }
 
-export function EditPage({
-  project,
-  message,
-  onStarted,
-}: {
-  project: string;
-  /** The first message to prefill, from the page's address. */
-  message: string | undefined;
-  /** The edit started or continued: the message is sent, the address forgets it. */
-  onStarted: () => void;
-}) {
-  return (
-    <SessionMain variant="edit">
-      <EditSession project={project} message={message} onStarted={onStarted} />
-    </SessionMain>
-  );
-}
-
-/** An AI edit's chat, opened beside the Chats list: the project's current edit (one at a time per project). */
-export function EditChat({ project }: { project: string }) {
+/**
+ * An AI edit's chat, opened beside the Chats list: the project's current edit (one at a time per project). At
+ * `chats/edit` it has no task yet, or goes to its task's own address, the message to prefill with it.
+ */
+export function EditChat({ project, chatKey }: { project: string; chatKey: string }) {
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const edit = useQuery(editQuery(project)).data;
+  const going = edit && edit.state !== "none" ? edit.key : undefined;
   return (
     <SessionVariantContext value="edit">
-      <EditSession project={project} message={undefined} onStarted={() => undefined} />
+      {chatKey === EDIT_CHAT && going && (
+        <Navigate
+          to="/projects/$project/chats/$key"
+          params={{ project, key: going }}
+          search={search}
+          replace
+        />
+      )}
+      <EditSession
+        project={project}
+        message={search.message}
+        onStarted={(key) =>
+          // the message is sent: the address forgets it
+          void navigate({
+            to: "/projects/$project/chats/$key",
+            params: { project, key },
+            search: asSearch(filterOf(search)),
+            replace: true,
+          })
+        }
+      />
     </SessionVariantContext>
   );
 }

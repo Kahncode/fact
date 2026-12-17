@@ -45,13 +45,17 @@ export function ProjectChatPage() {
       opened={{ project, key }}
       filter={filterOf(search)}
       onFilter={(filter) =>
-        void navigate({ search: asSearch(filter), replace: true, resetScroll: false })
+        void navigate({
+          search: { ...asSearch(filter), ...(search.message && { message: search.message }) },
+          replace: true,
+          resetScroll: false,
+        })
       }
       onOpen={(chat, replace = false) =>
         void navigate({
           to: "/projects/$project/chats/$key",
           params: { project, key: chat.key },
-          search,
+          search: asSearch(filterOf(search)),
           replace,
         })
       }

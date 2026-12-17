@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import { LIMITS } from "@/api/limits";
-import { FillMain } from "@/components/fill-main";
 import { Composer } from "@/components/plan/composer";
 import { Conversation } from "@/components/plan/conversation";
 import { PlanHeader } from "@/components/plan/plan-header";
@@ -10,27 +9,12 @@ import { ModelPicker } from "@/components/plan/model-picker";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
 import type { SessionModel } from "@/components/plan/use-session";
 import { Callout } from "@/components/ui/callout";
-import { SessionVariantContext, useSessionCopy, type SessionVariant } from "@/lib/session-variant";
+import { useSessionCopy } from "@/lib/session-variant";
 
 // The session page (docs/spec/ui-chats.md, Planning view; AI edit): a full-page conversation beside a
 // live side panel, every action docked beside Send (Discard, Pause, Send, then the commit), each with its icon, and the
 // header holding none. Planning, AI edit and a gate's chat are its variants (`SessionVariantContext`): each gives its panel, its
 // commit and its words, the rest is this. Once the run ended, the variant's next actions take the composer's place.
-
-/** The page itself, its variant given to every component in it. */
-export function SessionMain({
-  variant = "planning",
-  children,
-}: {
-  variant?: SessionVariant;
-  children: ReactNode;
-}) {
-  return (
-    <SessionVariantContext value={variant}>
-      <FillMain className="lg:flex-col">{children}</FillMain>
-    </SessionVariantContext>
-  );
-}
 
 interface Frame {
   project: string;

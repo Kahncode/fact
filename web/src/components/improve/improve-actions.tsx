@@ -8,6 +8,7 @@ import { Menu, MenuItem } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useAllowed } from "@/lib/access";
+import { EDIT_CHAT } from "@/lib/chats";
 import type { IconName } from "@/lib/icons";
 
 // The Improve tab's calls to action (docs/spec/experiments.md, The Improve tab): each a `Button`
@@ -48,8 +49,8 @@ export function AiEditButton({
           disabled={disabled}
           onClick={() =>
             void navigate({
-              to: "/projects/$project/edit",
-              params: { project },
+              to: "/projects/$project/chats/$key",
+              params: { project, key: EDIT_CHAT },
               search: { message },
             })
           }

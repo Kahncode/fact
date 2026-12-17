@@ -6,11 +6,12 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useAllowed } from "@/lib/access";
+import { EDIT_CHAT } from "@/lib/chats";
 
 // Settings' AI edit (docs/spec/ui-chats.md, AI edit): an admin's button that starts the project's edit,
-// or continues it (a draft resumes, an open PR gets a new session on its branch), then opens its page, where the agent
+// or continues it (a draft resumes, an open PR gets a new session on its branch), then opens its chat, where the agent
 // speaks first; a running edit is only opened. Beside it, the project's one edit while there is one: Edit in review:
-// PR #n (the PR on GitHub) or Draft edit (its page). The factory project's Settings have none of it.
+// PR #n (the PR on GitHub) or Draft edit (its chat). The factory project's Settings have none of it.
 
 /** Why AI edit is off for whoever is not an admin of the project: its tooltip. */
 export const AI_EDIT_ADMINS =
@@ -21,7 +22,8 @@ export function AiEdit({ project }: { project: string }) {
   const current = useQuery(editQuery(project)).data;
   const start = useStartEdit(project);
   const navigate = useNavigate();
-  const open = () => void navigate({ to: "/projects/$project/edit", params: { project } });
+  const open = () =>
+    void navigate({ to: "/projects/$project/chats/$key", params: { project, key: EDIT_CHAT } });
   const button = (
     <Button
       size="sm"
@@ -51,8 +53,8 @@ export function AiEdit({ project }: { project: string }) {
       ) : (
         (current?.state === "draft" || current?.state === "running") && (
           <Link
-            to="/projects/$project/edit"
-            params={{ project }}
+            to="/projects/$project/chats/$key"
+            params={{ project, key: EDIT_CHAT }}
             className="text-sm text-sage-ink hover:underline"
           >
             Draft edit

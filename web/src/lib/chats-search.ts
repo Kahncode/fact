@@ -1,10 +1,15 @@
 import type { ChatFilter } from "@/components/chats/model";
 
 // The Chats pages' search (`@/routes/chats`): the Your turn filter, `?filter=your_turn`, and on Home the chat opened
-// beside the list, `?project=&key=`.
+// beside the list, `?project=&key=`. A project's chat also takes `?message=`, the first message of its AI edit prefilled
+// (Fix with AI, the deprecation notice), sent only by Send.
 
 export interface ChatsSearch {
   filter?: "your_turn";
+}
+
+export interface ProjectChatSearch extends ChatsSearch {
+  message?: string;
 }
 
 export interface HomeChatsSearch extends ChatsSearch {
@@ -18,6 +23,11 @@ function text(value: unknown): string | undefined {
 
 export function chatsSearch(search: Record<string, unknown>): ChatsSearch {
   return search.filter === "your_turn" ? { filter: "your_turn" } : {};
+}
+
+export function projectChatSearch(search: Record<string, unknown>): ProjectChatSearch {
+  const message = text(search.message);
+  return { ...chatsSearch(search), ...(message && { message }) };
 }
 
 export function homeChatsSearch(search: Record<string, unknown>): HomeChatsSearch {

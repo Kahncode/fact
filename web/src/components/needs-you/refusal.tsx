@@ -12,6 +12,7 @@ import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useAllowed } from "@/lib/access";
+import { EDIT_CHAT } from "@/lib/chats";
 import { isFactory } from "@/lib/factory";
 import { sentence } from "@/lib/format";
 import { homeBranch } from "@/lib/github";
@@ -87,7 +88,11 @@ function FixWithAi({ project, message }: { project: string; message: string | un
       disabled={!admin || message === undefined}
       onClick={() => {
         if (message === undefined) return;
-        void navigate({ to: "/projects/$project/edit", params: { project }, search: { message } });
+        void navigate({
+          to: "/projects/$project/chats/$key",
+          params: { project, key: EDIT_CHAT },
+          search: { message },
+        });
       }}
     >
       <Icon name="ai" />

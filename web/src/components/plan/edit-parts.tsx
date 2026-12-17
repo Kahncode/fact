@@ -185,7 +185,7 @@ export function EditEnded({
   edit: Edit;
   run: Run | undefined;
   message: string | undefined;
-  onStarted: () => void;
+  onStarted: (key: string) => void;
 }) {
   const start = useStartEdit(project);
   const [composing, setComposing] = useState(message ?? "");
@@ -194,7 +194,12 @@ export function EditEnded({
   const continues = edit.state === "open_pr";
   const go = (text: string) => {
     // its page shows the new run at once, so this part is gone when the start answers: the promise still settles
-    start.mutateAsync(text).then(onStarted, () => undefined);
+    start.mutateAsync(text).then(
+      (started) => {
+        onStarted(started.key);
+      },
+      () => undefined,
+    );
   };
   const error = start.error && (
     <Callout tone="error" role="alert">
