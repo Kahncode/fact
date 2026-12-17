@@ -44,6 +44,7 @@ class GitHubIssueViews:
     _task: Callable[[httpx.AsyncClient, dict[str, Any]], Coroutine[Any, Any, Task]]
     _waiting_on: Callable[[Task], Coroutine[Any, Any, tuple[str, ...]]]
     not_ready_ancestor: Callable[[str], Coroutine[Any, Any, str | None]]
+    is_closed: Callable[[str], Coroutine[Any, Any, bool]]
 
     async def _open_issues(self, client: httpx.AsyncClient) -> AsyncIterator[dict[str, Any]]:
         owner, name = split_full_name(self.repo)
@@ -56,7 +57,7 @@ class GitHubIssueViews:
         task = await self._task(client, issue)
         gate = await self.not_ready_ancestor(task.key)
         blocked_by = (*([gate] if gate else []), *await self._waiting_on(task))
-        human = is_human_task(label_names(issue))  # never ready; read here, any dependency not done holds it
+        human = is_human_task(label_names(issue))  # never ready
         state = open_state(
             closed=issue.get("state") == "closed",
             needs_human=task.needs_human,
@@ -64,7 +65,7 @@ class GitHubIssueViews:
             ready=has_label(issue, READY_LABEL) and not human,
             blocked_by=blocked_by,
             idea=has_label(issue, IDEA_LABEL),
-            human_waits=human and bool(blocked_by),
+            human_waits=human and await self._human_waits(gate, blocked_by),
         )
         return TaskView(
             task=task,
@@ -75,6 +76,17 @@ class GitHubIssueViews:
             sub_issues=tuple(self._sub_issues.get(task.key.lower(), [])),
             url=issue_url(issue, self.repo),
         )
+
+    async def _human_waits(self, gate: str | None, blocked_by: tuple[str, ...]) -> bool:
+        """
+        Whether a human task is not due yet: an ancestor not ready, or a dependency still open.
+
+        A dependency closed without completing (not planned, a duplicate) no longer holds it, as in the mirror's
+        `human_waits_on` (`docs/spec/planning.md`, Human tasks): the person decides whether it still makes sense.
+        """
+        if gate:
+            return True
+        return any([not await self.is_closed(key) for key in blocked_by])
 
     async def list_open(self, running: Collection[str] = ()) -> list[TaskView]:
         """Every open issue of the repository carrying a `fact:*` label, in GitHub's order (newest first)."""
