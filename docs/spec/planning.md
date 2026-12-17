@@ -179,19 +179,19 @@ The new issue always sends one `task_filed` [notification](notifications.md), si
 
 ### Human actions
 
-The same sessions may also answer `human_actions`, each a title and a markdown body: a step only a person can take for the change to work once merged, which the plan did not foresee. A step the run cannot go past is not one: the session is `blocked` and [asks the person](asking-a-person.md).
+The same sessions may also answer `human_actions`, each a title and a markdown body: a step only a person can take for the task's result to work, which the plan did not foresee. A step the run cannot go past is not one: the session is `blocked` and [asks the person](asking-a-person.md).
 
 Most runs have none. The agent never leaves such a step as prose in the PR alone.
 
 The `follow_ups` step files each as its own [human task](#human-tasks), never inside the idea. Why: an idea asks to be planned, and this only needs doing. A human task never runs, so filing one gives an agent no way to start work.
 
-- It is blocked by the run's task, so it reaches the Inbox once the change merged.
+- It is blocked by the run's task, so it reaches the Inbox once that task is done: its change merged, or nothing was left to change. After a run that failed, it waits for the run that completes the task.
 - Its body opens with a line naming the task (linked), the run and its PRs, so the person sees that an agent wrote it, then holds the agent's body whole.
 - fact sets its labels. An answer with a status, a label or an unknown field is refused and listed on the step, as for a follow-up.
 - It is filed once per run and action, by a marker, and joins the run's `tasks` output.
 - It sends no `task_filed`: its `task_held` tells the person once it is due.
 
-Only a run with a change set files them. Without one there is nothing to make work, and the task's next run reports its own.
+They are filed whenever follow-ups are, whether or not the run has a change set. Why: a run may find that the code is right and only a person's step is missing, and that step must not be lost when its task closes.
 
 The `dedupe` session checks them too, against every open task, human tasks included, so a step the planner already filed is not filed twice. It answers `new` or `covered`, never `adds_to`. When it fails, each is filed as `new`.
 
