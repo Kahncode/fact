@@ -111,7 +111,7 @@ Why: [Access comes from GitHub, one way](../adr/2026-12-02-access-comes-from-git
 
 People sign in with GitHub, which gives their GitHub identity. The login page offers nothing else.
 
-**Factory admins have a page of their own**, `/admin/login`, with GitHub and a sign-in link by email. A signed-out browser that opens any page under `/admin` goes there. Only a factory admin's email sign-in is accepted: anyone else's is refused, even when their account has a GitHub identity, with a message asking them to sign in with GitHub.
+**Factory admins have a page of their own**, `/admin/login`, with GitHub and a sign-in link by email. A signed-out browser that opens any page under `/admin` goes there.
 
 Why: whoever runs the factory must be able to get in when GitHub sign-in is broken, and an email field on everyone's login page leads invited people into a sign-in that is refused.
 
