@@ -60,13 +60,31 @@ describe("checking the session on each navigation", () => {
 
 describe("an error Supabase sends back", () => {
   it("is read from the query or the fragment", () => {
-    const description = "Signups not allowed for this instance";
-    const query = `?error=access_denied&error_description=${encodeURIComponent(description)}`;
-    expect(returnedError({ search: query, hash: "" })).toBe(description);
-    expect(returnedError({ search: "?redirect=%2F", hash: `#${query.slice(1)}` })).toBe(
-      description,
-    );
+    const description = "Unable to exchange external code";
+    const query = `?error=server_error&error_description=${encodeURIComponent(description)}`;
+    expect(returnedError({ search: query, hash: "" })).toEqual({ message: description });
+    expect(returnedError({ search: "?redirect=%2F", hash: `#${query.slice(1)}` })).toEqual({
+      message: description,
+    });
     expect(returnedError({ search: "?redirect=%2F", hash: "" })).toBeUndefined();
+  });
+
+  it("is a refusal of an account nobody invited only when sign-ups are off", () => {
+    const hash =
+      "#error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed+for+this+instance";
+    expect(returnedError({ search: "", hash })).toBe("not_invited");
+  });
+});
+
+describe("exchanging Supabase's token for the session", () => {
+  it.each([
+    [204, "started"],
+    [403, "not_invited"],
+    [500, 500],
+  ])("an API answering %i gives %s", async (status, expected) => {
+    server.use(http.untyped.post("/api/v1/auth/session", () => new Response(null, { status })));
+    const { startSession } = await import("@/lib/session");
+    expect(await startSession("token")).toBe(expected);
   });
 });
 

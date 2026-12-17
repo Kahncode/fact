@@ -135,6 +135,8 @@ export function notificationsQuery(query: NotificationQuery) {
 /** Every repository the GitHub App can reach: where a new project's home is picked from. */
 export const reachableRepositoriesQuery = queryOptions({
   queryKey: ["github", "repositories"],
+  // read again whenever the page gets the focus: the person may have just installed the App in another tab
+  refetchOnWindowFocus: "always",
   queryFn: async () => {
     // The schema declares no error answer for this route, so look at the status, not `error`.
     const { data, response } = await api.GET("/api/v1/github/repositories");

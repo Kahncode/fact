@@ -116,3 +116,25 @@ test("a home with .fact/ says it is used as it is, and still asks where its task
     screen.getByText("You connect the machine while fact sets the project up."),
   ).toBeInTheDocument();
 });
+
+test("an empty list is told apart from a filter that matches nothing", async () => {
+  serve();
+  const { unmount } = renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  fireEvent.change(await screen.findByRole("searchbox", { name: "Filter repositories" }), {
+    target: { value: "nothing" },
+  });
+  expect(screen.getByText(/No repository matches/)).toHaveTextContent("nothing");
+  unmount();
+
+  server.use(
+    http.get("/api/v1/github/repositories", ({ response }) =>
+      response(200).json({ ...REACHABLE, repositories: [] }),
+    ),
+  );
+  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  expect(await screen.findByRole("link", { name: "Install it on one" })).toHaveAttribute(
+    "href",
+    REACHABLE.install_url,
+  );
+  expect(screen.queryByRole("searchbox")).toBeNull();
+});
