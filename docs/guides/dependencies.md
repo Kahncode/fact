@@ -4,7 +4,12 @@ Where a dependency comes from: the image, or an install step ahead of the work. 
 
 ## The rule
 
-**The code that uses a dependency never fetches it.** It finds it already there, or fails at once with the command that installs it.
+**Setup installs; work never does.**
+
+- **Setup** is any step whose job is to prepare a machine: building an image, `scripts/setup.py`, the install step at the start of a CI job, a person running `fact runner join` or `configure`. Installing is its purpose.
+- **Work** is everything after it: a run's steps, a test, a CI job's checks, the API, a worker or a runner serving. It finds its tools already there, or fails at once with the command that installs them.
+
+To tell them apart, ask what happens if the network is down. Setup failing then is expected, and whoever started it sees why. Work failing then is a sound change turned red.
 
 It is provided ahead, in the first of these places that fits:
 
@@ -14,7 +19,7 @@ It is provided ahead, in the first of these places that fits:
 | A hosted service | Its image in `docker/`, at build |
 | CI | The image the job runs in or, without one, the install step at the start of the job, from GitHub's cache |
 | A developer's machine | `scripts/setup.py`, once, into `.tools/` |
-| A runner's host | Its setup, checked when the runner starts |
+| A runner's host | Its setup: `fact runner join` and `configure` run a harness's official installer once the person agrees. Checked when the runner starts |
 
 ## The antipattern: live downloads
 
@@ -28,6 +33,8 @@ On 17 Dec 2026 eight CI jobs each downloaded the Temporal CLI and betterleaks on
 A CI job is a machine of its own, so each one installs its tools: once, before all of its tests. That is fine. What the step must have is a cache, so an unchanged pin reaches no release server, and retries for when it does.
 
 ## How an install step downloads
+
+This is for setup nobody watches: CI and images. A person at a terminal sees a failed installer and runs it again.
 
 - **Pinned**: an exact version and its SHA-256, checked before the file is used.
 - **Retried**: several attempts with growing delays on a network error, a timeout, a 429 or a 5xx. Another 4xx fails at once.

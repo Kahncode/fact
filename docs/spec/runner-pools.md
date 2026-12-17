@@ -14,11 +14,22 @@ A project declares any number of pools by name, for machines in two places for e
 
 A pool is keyed `<project>/<pool>` everywhere: its pause, capacity, heartbeats, tokens and queues. A name is unique within its project.
 
-A pool takes any number of runners, one per machine, each with its own machine id and slots. Adding a machine scales the pool, and the cap covers all of them together.
+A pool takes any number of runners, one per machine, each with its own machine id. Adding a machine scales the pool, and the cap covers all of them together.
 
-A runner is one process that serves one or more pools. Each pool has its own token and its own slots there, and pools never share slots. One machine therefore runs one runner for every project it serves.
+A runner is one process that serves one or more pools, each with its own token. One machine therefore runs one runner for every project it serves.
 
-A runner runs up to each pool's slots' worth of that pool's runs at once, each in a sandbox of its own.
+### A machine's slots are shared fairly
+
+A runner has one number of slots, the runs its machine takes at once, each in a sandbox of its own. Every pool it serves uses any free one, so no slot is idle while one of them has work.
+
+- When several pools have work, the next free slot goes to the pool with the fewest runs on that machine, then to the one that has waited longest.
+- A run going on is never interrupted for another pool. A pool that gets work again waits for a run to end, or to give its slot back in a long wait.
+- Each pool's `max_concurrent_runs` still applies.
+- A pool with no work never delays another's.
+
+Why shared: slots say what the machine can hold, and a person's projects are rarely all busy at once. A number per pool left slots idle beside waiting work, and had to be divided again with each project added.
+
+Why no guaranteed slot: one would stay empty whenever its project is quiet. A project whose neighbours all have long runs waits for the first of them, which is accepted until someone needs more.
 
 A pool's tokens are stored hashed in the database.
 
@@ -30,13 +41,12 @@ A project runs only while a long-lived runner of its pools is connected, since i
 
 A project's pool says only what the factory needs to schedule it: its name and its cap. A pool of [GitHub runners](github-runners.md), which no machine serves, also says so, with its runner workflow and its job deadline margin.
 
-Everything about running the pool on a machine is the runner's, in its own settings, one entry per pool it serves (`runner.pools` in the machine's `fact.yaml`):
+Everything about running the pool on a machine is the runner's, in its own settings. `runner.slots` in the machine's `fact.yaml` is the machine's slots, 1 by default. `runner.pools` has one entry per pool it serves:
 
 | Setting | Meaning |
 | --- | --- |
 | The pool | `<project>/<pool>` |
 | Its token | The name of the variable holding it, never the token |
-| Slots | How many of the pool's runs this machine takes at once, 1 by default |
 | `type` | `docker` (the default: one hardened container per run) or `local` (on the host, with no sandbox and no sandbox image) |
 | Sandbox limits | `memory`, `cpus`, `pids` and `run_args`, for `docker` |
 
@@ -56,7 +66,7 @@ The project does not declare how machines run its pool for the factory to refuse
 
 A runner reads no setting of a pool from the factory, and no route offers one. It serves exactly the pools its entries name, and asks the API only for its pools' projects.
 
-Its heartbeat says, per pool, how it runs the pool, and Settings shows it in the runner's row.
+Its heartbeat says its slots and the free ones, and per pool how it runs the pool and the pool's own runs. Settings shows them in the runner's row. A project sees that other projects use the rest of the slots, never which: its admins may have no access to them.
 
 A runner always presents pool tokens. The factory's own credential is never a runner credential and serves no pool: the factory would otherwise serve projects' pools, against [project isolation](project-isolation.md).
 
