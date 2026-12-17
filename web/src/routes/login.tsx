@@ -10,25 +10,26 @@ import { supabase } from "@/lib/supabase";
 
 // `/login`, outside the app shell: every other page sends a signed-out browser here (`router.tsx`). Hosted, people
 // sign in with GitHub through Supabase Auth, and nothing else (docs/spec/access.md, Sign-in is GitHub, by
-// invitation); back from Supabase, the page exchanges its access token for the API's session cookie. An account
-// nobody invited is refused twice over: Supabase sends it back with an `error_code` (sign-ups are off), or the API
-// answers 403; either way the page says so and offers to ask to join the beta. Locally there is no Supabase: the
-// one-time link `fact dev` prints signs in.
+// invitation); back from Supabase, the page exchanges its access token for the API's session cookie. Supabase sends
+// back a GitHub account nobody invited (sign-ups are off): the page says so, with a link to the landing page's Keep me
+// posted. A person who came through a link in an email is asked to sign in with GitHub instead. Locally there is no
+// Supabase: the one-time link `fact dev` prints signs in.
 
-/** The landing page's form, with its private beta box ticked (docs/spec/site.md, signup). */
-export const JOIN_BETA_URL = "https://sofact.dev/?beta=yes#community";
+/** The landing page's last section: Keep me posted, by email and on Discord (docs/spec/site.md, Signup). */
+const KEEP_ME_POSTED_URL = "https://sofact.dev/#community";
 
 type Status =
   | { loginPhase: "idle" }
   | { loginPhase: "working" }
   | { loginPhase: "not_invited" }
+  | { loginPhase: "needs_github" }
   | { loginPhase: "error"; message: string };
 
 async function exchange(accessToken: string): Promise<Status | "started"> {
   try {
     const started = await startSession(accessToken);
     if (started === "started") return started;
-    if (started === "not_invited") return { loginPhase: "not_invited" };
+    if (started === "needs_github") return { loginPhase: "needs_github" };
     return {
       loginPhase: "error",
       message: `Could not sign in: the API answered ${String(started)}.`,
@@ -51,8 +52,10 @@ function useSignInOnArrival(target: string, onSignedIn: (to: string) => void) {
       const session = supabase ? (await supabase.auth.getSession()).data.session : null;
       if (!session) {
         const error = returnedError(window.location);
-        if (error === "not_invited") return { loginPhase: "not_invited" };
-        return error ? { loginPhase: "error", message: error.message } : { loginPhase: "idle" };
+        if (!error) return { loginPhase: "idle" };
+        return typeof error === "string"
+          ? { loginPhase: error }
+          : { loginPhase: "error", message: error.message };
       }
       const next = await exchange(session.access_token);
       if (next === "started") {
@@ -99,6 +102,11 @@ export function LoginPage({
         </p>
       )}
       {status.loginPhase === "not_invited" && <NotInvited />}
+      {status.loginPhase === "needs_github" && (
+        <Callout tone="error" role="alert">
+          Sign in with GitHub to continue. fact doesn&apos;t accept sign-in links sent by email.
+        </Callout>
+      )}
       {status.loginPhase === "error" && (
         <Callout tone="error" role="alert">
           {status.message}
@@ -118,7 +126,7 @@ function NotInvited() {
       role="alert"
       actions={
         <Button variant="secondary" size="sm" asChild>
-          <a href={JOIN_BETA_URL}>Ask to join the beta</a>
+          <a href={KEEP_ME_POSTED_URL}>Keep me posted</a>
         </Button>
       }
     >
