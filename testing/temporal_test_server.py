@@ -17,14 +17,14 @@ from pathlib import Path
 
 from fact.core.release_download import fetch, write_executable
 
-VERSION = "1.41.1"
+VERSION = "1.42.0"
 # each release archive's, from the release's `SHA256SUMS`
 SHA256 = {
-    "linux_amd64": "f577ffaa80e775a854a68ef47768f97337ecdf4a3f16dfd8d51cb3aa73bd9056",
-    "linux_arm64": "8b9813a69405869953c7f2e7d9df013f4460a073b4f6b0efeb2b8b643cd71c7c",
-    "macOS_amd64": "0feca672941379cd92265e1b6ef99384915bbff7f3384fa0ce8ef9d4e5279778",
-    "macOS_arm64": "ab048e92e846e062adbebbb8e7c825f17bef1fa8d89c2bc2d1c419e775b68a22",
-    "windows_amd64": "b642528373cf5b7195d3e6889a9bc534af83ca0d27be991f0da3997a836997ed",
+    "linux_amd64": "ccef8814fe9207483ffd21db3588455f85f5cbf47b53c43e66e87d7afd0fd334",
+    "linux_arm64": "59394bb97827df1f34be0a12000ddc76e20ac9c1a8a494a6999a4369047985ab",
+    "macOS_amd64": "9082a2f4da7321bd75ae549b724fab2306ce53ac38ab2c5b9802d355a8dbe86e",
+    "macOS_arm64": "73d4fb53b41ea93a999caf5f9bbc7ebc7b349c94c0bfe13a60e2497344ed639a",
+    "windows_amd64": "1787975f03a37e869cc107cf6d4171563fc693df9b6b424f9be73a3e101f8232",
 }
 PREINSTALLED = Path("/opt/temporal/temporal-test-server")  # fact's sandbox image's: nothing to install there
 RELEASE_URL = f"https://github.com/temporalio/sdk-java/releases/download/v{VERSION}"
