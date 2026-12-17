@@ -68,12 +68,18 @@ export async function openSignedOut(pathname: string): Promise<boolean> {
   }
 }
 
-/** Exchange a Supabase access token for the session cookie; false when the API refuses it. */
-export async function startSession(accessToken: string): Promise<boolean> {
+/**
+ * Exchange a Supabase access token for the session cookie: `started`, `not_invited` when the API refuses the account
+ * (403: no invitation, `docs/spec/access.md`), else the status the API answered.
+ */
+export async function startSession(
+  accessToken: string,
+): Promise<"started" | "not_invited" | number> {
   const { response } = await api.POST("/api/v1/auth/session", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  return response.ok;
+  if (response.ok) return "started";
+  return response.status === 403 ? "not_invited" : response.status;
 }
 
 /** End both sessions, the API's cookie and Supabase's, then go to the login page. */
@@ -84,13 +90,26 @@ export async function signOut(): Promise<void> {
   window.location.assign(LOGIN_PATH);
 }
 
-/** The error Supabase sent back in the URL (`?error_description=` or `#error_description=`), if any. */
-export function returnedError(location: { search: string; hash: string }): string | undefined {
+/** Supabase's `error_code` for a GitHub account with no Supabase account: sign-ups are off, so it was not invited. */
+const NOT_INVITED_CODES = new Set(["signup_disabled"]);
+
+/**
+ * The error Supabase sent back in the URL (`?error_description=` or `#error_description=`), if any: `not_invited` for
+ * an account nobody invited, else its message.
+ */
+export function returnedError(location: {
+  search: string;
+  hash: string;
+}): "not_invited" | { message: string } | undefined {
   for (const part of [location.search, location.hash.replace(/^#/, "")]) {
     const params = new URLSearchParams(part);
+    const code = params.get("error_code");
+    if (code && NOT_INVITED_CODES.has(code)) {
+      return "not_invited";
+    }
     const message = params.get("error_description") ?? params.get("error");
     if (message) {
-      return message;
+      return { message };
     }
   }
   return undefined;
