@@ -4,7 +4,7 @@ The UI's session, hosted or local (`docs/spec/access.md`, Auth).
 - `POST /api/v1/auth/session`: the Supabase Auth access token, as the Bearer token, is verified once against the
   project's JWKS (issuer, audience, expiry) and exchanged for the session cookie (`fact.api.auth.session`), once the
   account's `users` row is made (its GitHub identity read from Supabase Auth) and its roles are read from GitHub
-  (`fact.api.project_access.sign_in`); an account with no role on any project and no factory admin flag gets 403 and
+  (`fact.api.project_access.sign_in`); an account with no GitHub identity and no factory admin flag gets 403 and
   no cookie
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
   carried in the cookie; all null for a local sign-in or a service token), and whether they are a factory admin (the
@@ -41,7 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1/auth")
 NOT_SET_UP = "Supabase sign-in is not set up on this factory"
-NO_ACCESS = "this account has no role on any project: a GitHub permission on a project's home gives one"
+NO_ACCESS = "this account has no GitHub identity: sign in with GitHub"
 
 
 class SessionOut(BaseModel):

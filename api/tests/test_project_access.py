@@ -1,7 +1,7 @@
 """
 Project access read from GitHub (`docs/spec/access.md`, Access comes from GitHub, one way).
 
-Read at sign-in, by webhooks and by the task sync, stored in `project_access`; no role anywhere gets no session.
+Read at sign-in, by webhooks and by the task sync, stored in `project_access`; no role anywhere still gets a session.
 
 A production API with the test Supabase project (`supabase_env`), where `ada` signed in with GitHub, and a fake GitHub
 (`access_github`) where `ada` has a role on `acme/app`, the home of project `app`.
@@ -113,13 +113,18 @@ async def test_sign_in_stores_the_role_from_the_permission_on_the_home(
     github.private[HOME], github.roles[HOME, "ada"] = private, role
     response = await _sign_in(client)
     assert await _roles(app) == ({"app": expected} if expected else {})
-    if expected:
-        assert response.status_code == HTTPStatus.NO_CONTENT
-        assert "set-cookie" in response.headers
-        assert (await client.get("/api/v1/auth/session")).json()["factory_admin"] is False  # no Admin entry
-    else:  # no role anywhere and no admin flag: no session
-        assert response.status_code == HTTPStatus.FORBIDDEN
-        assert "set-cookie" not in response.headers
+    # a person with no role gets a session too, to register their first project: their account is the approval
+    assert response.status_code == HTTPStatus.NO_CONTENT
+    assert (await client.get("/api/v1/auth/session")).json()["factory_admin"] is False  # no Admin entry
+
+
+async def test_an_account_without_a_github_identity_or_the_admin_flag_gets_no_session(
+    hosted: tuple[FastAPI, AsyncClient],
+) -> None:
+    _, client = hosted
+    response = await _sign_in(client, {"sub": "email-id", "app_metadata": {"provider": "email"}})
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert "set-cookie" not in response.headers
 
 
 async def test_a_factory_admin_without_a_github_identity_gets_a_cookie_without_github_read(
@@ -144,9 +149,7 @@ async def test_the_github_login_comes_from_the_supabase_identity_never_from_user
     github.roles[HOME, "ada"] = "admin"
     # the person writes `user_metadata` (`supabase.auth.updateUser({data})`): naming ada there gains nothing
     spoofed = {**MALLORY, "user_metadata": {"user_name": "ada", "provider_id": "101"}}
-    response = await _sign_in(client, spoofed)
-    assert response.status_code == HTTPStatus.FORBIDDEN
-    assert "set-cookie" not in response.headers
+    await _sign_in(client, spoofed)
     assert await _roles(app) == {}
     async with app.state.sessions() as session:
         mallory = await session.scalar(select(User).where(User.supabase_id == MALLORY["sub"]))
@@ -159,8 +162,7 @@ async def test_a_missing_permission_leaves_the_role_unresolved_never_granted(
 ) -> None:
     app, client = hosted
     github.roles[HOME, "ada"], github.refuse = "admin", True
-    response = await _sign_in(client)
-    assert response.status_code == HTTPStatus.FORBIDDEN
+    await _sign_in(client)
     assert await _roles(app) == {}
 
 

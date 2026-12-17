@@ -16,7 +16,7 @@ from fact.api.project_access.refresh import (
     stale_pairs,
 )
 from fact.api.project_access.rows import effective_role, record
-from fact.api.project_access.users import github_identity, has_role, local_user, signed_in_user, uses_github
+from fact.api.project_access.users import github_identity, local_user, signed_in_user, uses_github
 
 __all__ = [
     "AccessUnresolvedError",
@@ -26,7 +26,6 @@ __all__ = [
     "due_projects",
     "effective_role",
     "github_identity",
-    "has_role",
     "local_user",
     "record",
     "refresh_pairs",

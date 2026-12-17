@@ -11,7 +11,7 @@ How to set up what the hosted factory needs outside Railway: Supabase, Resend, t
 
 Use the session pooler, never the direct connection, which is IPv6 only: Railway has no outbound IPv6. Never use the transaction pooler (port 6543), which breaks the scheduler's advisory locks.
 
-The API sends the publishable key when it reads a signing-in account's GitHub identity from Supabase. Without it Supabase refuses that read, so a GitHub account gets no role, and no session unless it is a factory admin.
+The API sends the publishable key when it reads a signing-in account's GitHub identity from Supabase. Without it Supabase refuses that read, so a new GitHub account gets no role, and no session unless it is a factory admin.
 
 ### Artifacts: Supabase Storage
 
@@ -32,7 +32,7 @@ If the project still signs with the legacy shared secret, open **Project Setting
 
 ### Sign-in: sign-ups off
 
-Accounts are created only on the Supabase dashboard. Sign-ups are off, so the accounts that exist are the allowlist, and the UI never creates one. How a session works is in [Auth](../as-built/auth.md).
+Accounts are created only on the Supabase dashboard. Sign-ups are off, so the accounts that exist are the allowlist, and the UI never creates one. Nothing else approves a person: with sign-ups on, anyone with a GitHub account could sign in. How a session works is in [Auth](../as-built/auth.md).
 
 1. In **Authentication > Sign In / Providers**, turn off **Allow new users to sign up**. Keep **Confirm email** on.
 2. Enable the **Email** provider: it sends the sign-in links.

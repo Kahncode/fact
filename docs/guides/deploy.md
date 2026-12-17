@@ -96,17 +96,17 @@ Then read [Operate the hosted factory](operate-hosted.md): the kill switch, back
 
 ## Accounts and signing in
 
-1. Create the account in Supabase, **Authentication > Users > Add user > Send invitation** (or **Create new user** with **Auto Confirm User**), with the person's email address. Accounts are created only there.
+1. Create the account in Supabase, **Authentication > Users > Add user > Create new user** with **Auto Confirm User**, with the primary email address of the person's GitHub account. Accounts are created only there. Not **Send invitation**: its link signs in by email, without a GitHub identity, which fact refuses for anyone but a factory admin.
 2. For a factory admin, who may sign in without GitHub and reaches every project, set the flag in **SQL Editor**. Only the dashboard can write it, never the person, and it counts from their next sign-in:
 
    ```sql
    update auth.users set raw_app_meta_data = raw_app_meta_data || '{"factory_admin": true}' where email = '<email>';
    ```
 
-3. Anyone else needs a GitHub role on a project's home: `write` or `maintain` makes them a `member`, `admin` an `admin`, and `read` a `viewer` when the home is private.
+3. Anyone else signs in with GitHub and can add a project of their own: the GitHub App must be public for them to install it on their repository. To work on an existing project they need a GitHub role on its home: `write` or `maintain` makes them a `member`, `admin` an `admin`, and `read` a `viewer` when the home is private.
 4. Open `https://app.sofact.dev/login` and sign in with GitHub, whose email must be the account's; a factory admin may use an email link instead.
 
-fact reads the person's role on every project from GitHub when they sign in. An account with no role on any project and no admin flag is refused (403) and gets no session.
+fact reads the person's role on every project from GitHub when they sign in. An account with no role sees only public projects until it adds its own. One with no GitHub identity and no admin flag is refused (403) and gets no session.
 
 To remove someone, delete the user in Supabase. A session cookie already set stays valid until it expires (30 days), or until `FACT_SESSION_SECRET` is replaced, which signs everyone out.
 
