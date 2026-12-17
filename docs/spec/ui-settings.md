@@ -54,6 +54,13 @@ The Runners section has one card per pool the project declares. Only the project
 
 A connection made but never joined is a row "Waiting to connect", with **Cancel**.
 
+A row of a runner that is not connected is clickable anywhere and opens what connects it:
+
+- **Waiting to connect** opens [Connect a runner](#connect-a-runner) with a new token under the same name, and the earlier token is revoked. Why: fact keeps only a token's hash, so the first command cannot be shown again.
+- **Disconnected** says how to start the runner again on its machine, since its token still works. **Set it up again** opens Connect a runner with a new token in place of the old one, for a machine that was reset or lost it.
+
+A token never expires: one that never joined stays listed until Cancel.
+
 **The card's actions** are **Connect a runner**, and **Pause** or **Resume**. Pause takes a reason and has no timer, as Pause project has none. Resume also clears the pause a runner set for its usage reserve.
 
 A pool with no runner shows an empty state with Connect a runner.

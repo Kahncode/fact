@@ -94,6 +94,40 @@ test("a machine already running a runner gets the join line alone, and each OS n
   expect(panel).toHaveTextContent("%LOCALAPPDATA%\\fact\\pools\\acme.default.env");
 });
 
+test("a token waiting to connect opens Connect a runner from its row, a new token taking its place", async () => {
+  const state: State = { pools: [pool()], calls: [] };
+  serve(state);
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+
+  fireEvent.click(await screen.findByText("Waiting to connect")); // anywhere in the row
+
+  const panel = await screen.findByRole("region", { name: "Connect a runner to acme / default" });
+  expect((await within(panel).findByLabelText("The command")).textContent).toContain(TOKEN);
+  expect(panel).toHaveTextContent("The one made before no longer works.");
+  await expect.poll(() => state.calls).toEqual(["token Runner 4", "revoke 4"]);
+});
+
+test("a Disconnected runner's row says how to start it; its token is replaced only by Set it up again", async () => {
+  const gone = { ...STUDIO, connected: false };
+  const state: State = { pools: [pool({ connections: [KRYOPC, gone] })], calls: [] };
+  serve(state);
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+
+  expect(await screen.findByText("kryopc")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "kryopc" })).not.toBeInTheDocument(); // connected
+  fireEvent.click(screen.getByRole("button", { name: "studio-mac" }));
+
+  const panel = await screen.findByRole("region", { name: "Reconnect studio-mac" });
+  expect(panel).toHaveTextContent("fact runner start");
+  expect(state.calls).toEqual([]);
+  fireEvent.click(within(panel).getByRole("button", { name: "Set it up again" }));
+
+  const connect = await screen.findByRole("region", { name: "Connect a runner to acme / default" });
+  const command = await within(connect).findByLabelText("The command");
+  expect(command.textContent).toMatch(/--type local$/); // as the machine ran the pool
+  await expect.poll(() => state.calls).toEqual(["token Studio", "revoke 2"]);
+});
+
 test("a Linux server gets the sudo block for the account named, then the install as that account", async () => {
   const state: State = { pools: [pool()], calls: [] };
   serve(state);
