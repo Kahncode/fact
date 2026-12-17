@@ -27,6 +27,7 @@ from fact.core import betterleaks, migrate, secrets
 from fact.core.db import render
 from fact.core.logging import QUIET_LIBRARIES
 from fact.core.migrate import upgrade
+from fact.core.release_download import tools_dir
 from fact.core.settings_sections import S3Settings
 from filelock import FileLock
 from moto.server import ThreadedMotoServer
@@ -228,8 +229,8 @@ def local_s3(_s3_server: str) -> S3Settings:
 
 
 # Where the tests find betterleaks when no image installed it: CI installs it here before the tests
-# (`python -I scripts/install_tools.py .tools`), and so can a developer, once.
-TEST_TOOLS = Path(__file__).parent / ".tools"
+# (`python -I scripts/install_tools.py`), and so can a developer, once.
+TEST_TOOLS = tools_dir()
 
 
 def _preinstalled_betterleaks() -> Path:
@@ -241,7 +242,7 @@ def _preinstalled_betterleaks() -> Path:
             return path
     msg = (
         f"betterleaks {betterleaks.VERSION} is not installed for the tests, which never download it:"
-        " run `uv run --no-project python -I scripts/install_tools.py .tools` once"
+        " run `uv run --no-project python -I scripts/install_tools.py` once"
     )
     raise betterleaks.BetterleaksError(msg)
 
@@ -271,7 +272,7 @@ def _restore_logging() -> Iterator[None]:
 @pytest.fixture(autouse=True, scope="session")
 def _preinstalled_betterleaks_only() -> Iterator[None]:
     """
-    Scan with the betterleaks an image installed (`/opt/fact/tools`, fact's sandbox) or CI did (`.tools`), never a download.
+    Scan with the betterleaks an image installed (`/opt/fact/tools`, fact's sandbox) or CI did (`~/.fact/tools`), never a download.
 
     Network is localhost fakes only (the testing guide): a scan without either fails, saying how to install it.
     """

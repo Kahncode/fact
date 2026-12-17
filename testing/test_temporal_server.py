@@ -18,7 +18,7 @@ TESTING = Path(__file__).resolve().parent
 
 @pytest.fixture
 def clis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
-    """Where each CLI would be, none of them there yet: the image's, the one in `.tools/`, the one on PATH."""
+    """Where each CLI would be, none of them there yet: the image's, the one in `~/.fact/tools/`, the one on PATH."""
     on_path = tmp_path / "bin" / ("temporal.exe" if os.name == "nt" else "temporal")
     monkeypatch.setattr(temporal_server, "DEV_SERVER", tmp_path / "opt" / "temporal")
     monkeypatch.setattr(temporal_server, "TOOLS", tmp_path / "tools")
@@ -43,7 +43,7 @@ async def test_without_a_cli_a_test_fails_saying_how_to_install_it(
 ) -> None:
     assert not any(path.exists() for path in clis.values())
     monkeypatch.setattr(WorkflowEnvironment, "start_local", None)  # never reached: it would download one
-    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py \.tools"):
+    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py"):
         await temporal_server.start_local()
 
 
@@ -64,7 +64,7 @@ async def test_without_a_time_skipping_server_a_test_fails_saying_how_to_install
     monkeypatch.setattr(temporal_server, "TEST_SERVER", tmp_path / "opt" / "temporal-test-server")
     monkeypatch.setattr(temporal_server, "TOOLS", tmp_path / "tools")
     monkeypatch.setattr(WorkflowEnvironment, "start_time_skipping", None)  # never reached: it would download one
-    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py \.tools"):
+    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py"):
         await temporal_server.start_time_skipping()
 
 

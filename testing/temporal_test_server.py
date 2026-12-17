@@ -1,7 +1,7 @@
 """
 The pinned Temporal time-skipping test server (`temporal_server.start_time_skipping`), installed ahead of the tests.
 
-`uv run --no-project python -I scripts/install_tools.py .tools` puts it at `.tools/temporal-test-server/<version>/`,
+`uv run --no-project python -I scripts/install_tools.py` puts it at `~/.fact/tools/temporal-test-server/<version>/`,
 downloaded by the shared downloader (`fact.core.release_download`), its SHA-256 checked before it is extracted; once
 there, it is reused. CI's install step (`.github/actions/tools`) and `scripts/setup.py` run it, so a test never
 downloads it, nor lets temporalio download one. fact's sandbox image holds the same version already
@@ -15,7 +15,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from fact.core.release_download import fetch
+from fact.core.release_download import fetch, write_executable
 
 VERSION = "1.41.1"
 # each release archive's, from the release's `SHA256SUMS`
@@ -62,11 +62,7 @@ def unpack(archive: bytes, release: str, path: Path) -> None:
                 msg = f"{member} is not a file of {name}"
                 raise RuntimeError(msg)
             executable = extracted.read()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_suffix(".partial")
-    partial.write_bytes(executable)
-    partial.chmod(0o755)
-    partial.replace(path)
+    write_executable(path, executable)
 
 
 def install(root: Path) -> Path:

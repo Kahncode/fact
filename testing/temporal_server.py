@@ -5,9 +5,9 @@ Every test that starts a `WorkflowEnvironment` comes here. fact's sandbox image 
 `SERVERS_DIR` (`.fact/sandboxes/python/Dockerfile`), so a run's tests never depend on the network or the container's
 clock to fetch one.
 
-- `start_local`, the Temporal CLI's dev server: the image's, else the pinned one in `.tools/` (`temporal_cli.py`), else
+- `start_local`, the Temporal CLI's dev server: the image's, else the pinned one in `~/.fact/tools/` (`temporal_cli.py`), else
   the `temporal` on PATH. Without any it fails, saying how to install one: a test never downloads it nor skips.
-- `start_time_skipping`, the Java test server: the image's, else the pinned one in `.tools/` (`temporal_test_server.py`).
+- `start_time_skipping`, the Java test server: the image's, else the pinned one in `~/.fact/tools/` (`temporal_test_server.py`).
   Without either it fails, saying how to install it: temporalio never downloads its default one.
 
 A server never outlives the test process, even one that is killed (`server_guard`).
@@ -20,13 +20,14 @@ from pathlib import Path
 import server_guard
 import temporal_cli
 import temporal_test_server
+from fact.core.release_download import tools_dir
 from temporalio.converter import DataConverter
 from temporalio.testing import WorkflowEnvironment
 
 SERVERS_DIR = Path("/opt/temporal")
 TEST_SERVER = temporal_test_server.PREINSTALLED  # for `start_time_skipping`
 DEV_SERVER = temporal_cli.PREINSTALLED  # for `start_local`
-TOOLS = Path(__file__).resolve().parent.parent / ".tools"
+TOOLS = tools_dir()
 
 
 def dev_server() -> str:
@@ -38,7 +39,7 @@ def dev_server() -> str:
         return on_path
     msg = (
         "the Temporal CLI is not installed for the tests, which never download it:"
-        " run `uv run --no-project python -I scripts/install_tools.py .tools` once"
+        " run `uv run --no-project python -I scripts/install_tools.py` once"
     )
     raise RuntimeError(msg)
 
@@ -50,7 +51,7 @@ def test_server() -> str:
             return str(path)
     msg = (
         "Temporal's time-skipping test server is not installed for the tests, which never download it:"
-        " run `uv run --no-project python -I scripts/install_tools.py .tools` once"
+        " run `uv run --no-project python -I scripts/install_tools.py` once"
     )
     raise RuntimeError(msg)
 

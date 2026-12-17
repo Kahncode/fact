@@ -1,7 +1,7 @@
 """
 The pinned Temporal CLI, whose dev server the tests start (`temporal_server.start_local`), installed ahead of them.
 
-`uv run --no-project python -I scripts/install_tools.py .tools` puts it at `.tools/temporal/<version>/`, downloaded by
+`uv run --no-project python -I scripts/install_tools.py` puts it at `~/.fact/tools/temporal/<version>/`, downloaded by
 the shared downloader (`fact.core.release_download`), its SHA-256 checked before it is extracted; once there, it is
 reused. CI's install step (`.github/actions/tools`) and `scripts/setup.py` run it, so a test never downloads it. fact's
 sandbox image holds the same version already (`.fact/sandboxes/python/Dockerfile`). Standard library only, as it runs
@@ -13,7 +13,7 @@ import platform
 import tarfile
 from pathlib import Path
 
-from fact.core.release_download import fetch
+from fact.core.release_download import fetch, write_executable
 
 VERSION = "1.10.1"
 # each release archive's, from the release's `checksums.txt`
@@ -49,9 +49,5 @@ def install(root: Path) -> Path:
             msg = f"{path.name} is not a file of {asset}"
             raise RuntimeError(msg)
         executable = member.read()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_suffix(".partial")
-    partial.write_bytes(executable)
-    partial.chmod(0o755)
-    partial.replace(path)  # whole or not there at all
+    write_executable(path, executable)
     return path

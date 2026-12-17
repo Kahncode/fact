@@ -37,6 +37,7 @@ from demo_snapshot_tables import SnapshotError, copy_database, keep_project
 from fact.api.demo.bundle import ARTIFACTS, DATABASE, HOME, Manifest, write_manifest
 from fact.core import betterleaks, secrets
 from fact.core.models import Project, Run
+from fact.core.release_download import tools_dir
 from fact.core.settings import REPO_ROOT
 from sqlalchemy import URL, create_engine, select
 from sqlalchemy.orm import Session
@@ -68,10 +69,10 @@ def _find_betterleaks(data_dir: Path) -> Path:
     """Find the pinned betterleaks, installed ahead: never downloaded here, and never into the factory's data folder."""
     platform = betterleaks.host_platform()
     name = "betterleaks.exe" if platform.startswith("windows") else "betterleaks"
-    for root in (betterleaks.PREINSTALLED, data_dir / "tools", REPO_ROOT / ".tools"):
+    for root in (betterleaks.PREINSTALLED, data_dir / "tools", tools_dir()):
         if (path := betterleaks.install_dir(root, platform) / name).is_file():
             return path
-    msg = "betterleaks is not installed: run `uv run --no-project python -I scripts/install_tools.py .tools` once"
+    msg = "betterleaks is not installed: run `uv run --no-project python -I scripts/install_tools.py` once"
     raise SnapshotError(msg)
 
 
