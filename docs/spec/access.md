@@ -113,9 +113,13 @@ People sign in with GitHub, which gives their GitHub identity.
 
 Sign-ups are off, and accounts are created only on Supabase's dashboard. fact builds no sign-up or account UI, until a sign-up flow ships.
 
-An account with no role on any project and no factory admin flag gets no session, so it sees nothing.
+The account is the approval: whoever has one and signs in with GitHub gets a session, with or without a role on a project. Without a role they see only public projects, and may register a project of their own, which needs `admin` on its home.
 
-A new collaborator therefore needs an account created on the dashboard before GitHub's access shows them their projects.
+Why: a newcomer has no project yet, so asking for a role first would keep them from ever adding one.
+
+An account with neither a GitHub identity nor the factory admin flag gets no session.
+
+A new collaborator also needs an account created on the dashboard before GitHub's access shows them their projects.
 
 Factory admins may also sign in by email link, with no GitHub identity.
 
