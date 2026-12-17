@@ -10,7 +10,7 @@ Code and snapshot are deployed by hand, together. The demo is not in `.railway/r
 
 Work on the machine the factory runs on, from a checkout of fact. The factory keeps running: the script only reads its data folder, through a read-only copy of the database, and writes nothing there.
 
-1. Install betterleaks ahead, once: `uv run python -I core/src/fact/core/betterleaks.py .tools`.
+1. Install betterleaks ahead, once: `uv run --no-project python -I scripts/install_tools.py .tools betterleaks`.
 2. Fill `scripts/demo_edits.yaml`, whose header documents the format:
    - the runs to leave out, each with its reason. Only mishaps that say nothing about a real project: fact breaking because fact was changing it, a Claude limit or outage;
    - the runs to stage, for a state the moment lacks.

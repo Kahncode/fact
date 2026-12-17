@@ -40,9 +40,6 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python \
     UV_LINK_MODE=copy \
     PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1
-ARG FACT_FACTORY_SHA=""
-ARG RAILWAY_GIT_COMMIT_SHA=""
-ENV FACT_FACTORY_SHA=${FACT_FACTORY_SHA:-$RAILWAY_GIT_COMMIT_SHA}
 WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 COPY core/pyproject.toml core/
@@ -54,10 +51,14 @@ COPY harness/pyproject.toml harness/
 RUN uv sync --locked --no-dev --package fact-api --no-install-workspace
 # The pinned betterleaks, which the API's writes scrub with (its start records the project and the version): installed
 # here, never fetched at run time
-COPY core/src/fact/core/betterleaks.py /tmp/betterleaks.py
-RUN python -I /tmp/betterleaks.py /opt/fact/tools && rm /tmp/betterleaks.py
+COPY core/src/fact/core/betterleaks.py core/src/fact/core/release_download.py /tmp/fact-tools/
+RUN python -I /tmp/fact-tools/betterleaks.py /opt/fact/tools && rm -r /tmp/fact-tools
 COPY . .
 RUN uv sync --locked --no-dev --package fact-api
+# The commit the image is built from, below every step that does not need it, so a new commit reuses the layers above
+ARG FACT_FACTORY_SHA=""
+ARG RAILWAY_GIT_COMMIT_SHA=""
+ENV FACT_FACTORY_SHA=${FACT_FACTORY_SHA:-$RAILWAY_GIT_COMMIT_SHA}
 COPY --from=ui /app/web/dist web/dist
 EXPOSE 8000
 CMD ["python", "-m", "fact.api.demo", "--bundle", "/bundle", "--host", "::", "--port", "8000"]

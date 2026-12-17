@@ -21,13 +21,10 @@ STEPS: list[tuple[list[str], Path]] = [
     (["uv", "run", "python", "scripts/git_hook.py"], ROOT),
     (["uv", "run", "pre-commit", "install-hooks"], ROOT),
     (["pnpm", "install", "--frozen-lockfile"], ROOT / "web"),
-    # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py), as CI does:
-    # a test never downloads it; once installed, it is reused
-    (["uv", "run", "--no-project", "python", "-I", "core/src/fact/core/betterleaks.py", ".tools"], ROOT),
-    # the pinned Temporal CLI, the same way: the tests' dev server (testing/temporal_server.py)
-    (["uv", "run", "--no-project", "python", "-I", "testing/temporal_cli.py", ".tools"], ROOT),
-    # and the pinned time-skipping test server (`start_time_skipping`), which temporalio would otherwise download
-    (["uv", "run", "--no-project", "python", "-I", "testing/temporal_test_server.py", ".tools"], ROOT),
+    # the pinned tools, through the shared downloader (retried, checked against their SHA-256), where the tests find
+    # them, as CI's install step does: betterleaks for their scans (conftest.py), the Temporal CLI's dev server and the
+    # time-skipping server (testing/temporal_server.py); a test never downloads them, and once installed they are reused
+    (["uv", "run", "--no-project", "python", "-I", "scripts/install_tools.py", ".tools"], ROOT),
 ]
 HINTS = {"uv": "install uv", "pnpm": "corepack enable"}
 
