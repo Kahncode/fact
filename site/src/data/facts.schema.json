@@ -32,11 +32,6 @@
       "type": "integer",
       "minimum": 1
     },
-    "merged_pull_requests": {
-      "description": "Merged pull requests, whoever opened them (GitHub's API; only with a token).",
-      "type": "integer",
-      "minimum": 0
-    },
     "cost_per_pr_usd": {
       "description": "Reserved: the public instance's cost per merged PR, once it exists.",
       "type": "number",

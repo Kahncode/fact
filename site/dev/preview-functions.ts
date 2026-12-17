@@ -6,7 +6,6 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { figures } from "../src/figures.ts";
 import { memoryRecentSends } from "../src/signup/recent.ts";
 import { resendClient } from "../src/signup/resend.ts";
 import { confirm, subscribe, type RefusedPage, type SignupDeps } from "../src/signup/signup.ts";
@@ -15,8 +14,6 @@ import { consoleMailer, fileContacts, readDevVars } from "./local.ts";
 const SITE = resolve(import.meta.dirname, "..");
 const DIST = join(SITE, "dist");
 const PORT = Number(process.env.PORT ?? 8788);
-// the live figures are read from GitHub on each visit here
-const NO_CACHE = { match: () => Promise.resolve(undefined), put: () => Promise.resolve() };
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css",
@@ -104,8 +101,6 @@ function main(): void {
         response = await subscribe(request, signup);
       else if (pathname === "/api/confirm" && request.method === "GET")
         response = await confirm(request, signup);
-      else if (pathname === "/api/figures" && request.method === "GET")
-        response = await figures(NO_CACHE);
       else response = fileResponse(asset(pathname));
       await send(response, out);
     })().catch((error: unknown) => {

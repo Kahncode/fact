@@ -95,8 +95,6 @@ CI fails on a stale generated file, the site's figures aside. Never edit one by 
 
 Move fact's [version](development.md#versions) before `sdk_snapshot.py`: it refuses while the version has not moved far enough.
 
-`site_facts.py` counts the PRs merged by fact only with `GITHUB_TOKEN` or `GH_TOKEN` set.
-
 The pre-commit hook runs `pencil_masks.py` when a source or the script changes, and fails when a mask changed: commit again with the masks.
 
 ## Run the factory

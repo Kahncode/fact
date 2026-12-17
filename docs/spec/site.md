@@ -25,7 +25,7 @@ The apex serves the site, `app.sofact.dev` the app, and `api.sofact.dev` the API
 
 Every pull request gets a preview URL, so a change to the site, one it made to itself included, is reviewed on the page.
 
-It holds no server code except the Worker that answers the signup and the live figures.
+It holds no server code except the Worker that answers the signup.
 
 ### Content apart from layout
 
@@ -69,6 +69,7 @@ They and the logomark are drawn as masks the page fills with tokens, so they fol
 1. The form posts to the site's Worker, `/api/subscribe`, which checks the address and sends one confirmation email through Resend.
 2. The email's link is signed: an HMAC of the address and an expiry 48 hours on, with no database.
 3. `/api/confirm` verifies the link and adds the address as a contact of the Resend audience. A contact that had unsubscribed is put back.
+4. The person lands on a page of its own, `/subscribe/confirmed/`, which says they are on the list. A refused link gets its own page too.
 
 The double opt-in means nobody is added by someone else.
 
@@ -90,7 +91,8 @@ The privacy page, `/privacy`, says:
 - by whom: Resend and Cloudflare;
 - for what: news of fact, and access to the hosted service when it opens;
 - for how long;
-- how to leave: an unsubscribe link in every mail, and deletion on request.
+- how to leave: an unsubscribe link in every mail, and deletion on request;
+- that the landing page reads the commit count from GitHub, which sees the visitor's IP address.
 
 It names who runs the list and how to reach them, from the site's data. The live build fails while either is empty. A person reviews the text before it goes live.
 
