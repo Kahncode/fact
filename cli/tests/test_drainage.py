@@ -6,6 +6,7 @@ Needs the `temporal` CLI (dev server): the time-skipping test server has no Work
 
 from contextlib import AsyncExitStack
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -15,7 +16,9 @@ from fact.cli import drainage
 from fact.core.activity_contract import workflow_queue
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
+from temporalio.api.enums.v1 import WorkerDeploymentVersionStatus
 from temporalio.client import Client
+from temporalio.service import RPCError, RPCStatusCode
 from versioned_workflow import FAST_DRAINAGE, make_current, pinned, until, worker
 
 
@@ -83,3 +86,42 @@ def test_a_runner_outside_the_cloud_asks_over_tls_with_a_jwt_of_its_credential(
     ]
     assert (connected["address"], connected["api_key"]) == ("temporal.example:40123", "a-jwt")
     assert (connected["tls"].server_root_ca_cert, connected["tls"].domain) == (b"the CA", "t.example")
+
+
+FAILURES = 2  # the passing errors before Temporal answers
+
+
+class _Busy:
+    """A Temporal that just started: each call fails with `status` the first `times` times, then answers."""
+
+    def __init__(self, status: RPCStatusCode, times: int) -> None:
+        self.status, self.times, self.calls = status, times, 0
+        self.namespace = "fact-x"
+        self.workflow_service = self
+
+    async def describe_worker_deployment_version(self, _request: object) -> object:
+        self.calls += 1
+        if self.calls <= self.times:
+            msg = "the deployment workflow is closing"
+            raise RPCError(msg, self.status, b"")
+        info = SimpleNamespace(status=WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT)
+        return SimpleNamespace(worker_deployment_version_info=info)
+
+
+@pytest.mark.parametrize("status", sorted(drainage.TRANSIENT))
+async def test_a_passing_error_is_asked_again_rather_than_taken_for_cannot_tell(
+    status: RPCStatusCode, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(drainage, "RETRY_S", 0)
+    busy = _Busy(status, times=FAILURES)
+
+    assert await drainage._needs_worker(busy, ("wf-x", "b"))  # type: ignore[arg-type]  # noqa: SLF001
+    assert busy.calls == FAILURES + 1
+
+
+async def test_any_other_error_is_not_asked_again() -> None:
+    busy = _Busy(RPCStatusCode.PERMISSION_DENIED, times=1)
+
+    with pytest.raises(RPCError):
+        await drainage._needs_worker(busy, ("wf-x", "b"))  # type: ignore[arg-type]  # noqa: SLF001
+    assert busy.calls == 1
