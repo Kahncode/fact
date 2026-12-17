@@ -4,7 +4,7 @@ import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
 // A project's runner pools for Settings' Runners section and Connect a runner (docs/spec/ui-settings.md,
-// Runners): the pools read, a project admin's, and its writes: a token made (Connect a runner), revoked (Remove,
+// Runners): the pools read, a project admin's, and its writes: a token made and named (Connect a runner), revoked (Remove,
 // Cancel), the pool paused and resumed. The key starts with `projects`, so a project hint refetches it
 // (`@/lib/live-updates`): a runner's first heartbeat sends one, and Connect a runner turns Connected.
 
@@ -41,6 +41,22 @@ export function useCreatePoolToken(project: string, pool: string) {
         params: { path: { project, pool } },
         body: { name },
       });
+      if (error) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: refetch,
+  });
+}
+
+/** Name a token, its runner's name; the token itself stays as it is. */
+export function useRenamePoolToken(project: string, pool: string) {
+  const refetch = useRefetchPools(project);
+  return useMutation({
+    mutationFn: async ({ tokenId, name }: { tokenId: number; name: string }) => {
+      const { data, error, response } = await api.PATCH(
+        "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
+        { params: { path: { project, pool, token_id: tokenId } }, body: { name } },
+      );
       if (error) throw refusal(error, response);
       return data;
     },

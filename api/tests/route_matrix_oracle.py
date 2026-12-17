@@ -136,6 +136,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("DELETE", "/api/v1/pools/{project}/{pool}/pause"): Rule.POOL_PERSON,
     ("PUT", "/api/v1/pools/{project}/{pool}/pause"): Rule.POOL_WRITER,
     ("POST", "/api/v1/pools/{project}/{pool}/tokens"): Rule.PROJECT_ADMIN,
+    ("PATCH", "/api/v1/pools/{project}/{pool}/tokens/{token_id}"): Rule.PROJECT_ADMIN,
     ("DELETE", "/api/v1/pools/{project}/{pool}/tokens/{token_id}"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/presigned/{key:path}"): Rule.PRESIGNED,
     ("PUT", "/api/v1/presigned/{key:path}"): Rule.PRESIGNED,

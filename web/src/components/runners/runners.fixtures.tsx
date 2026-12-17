@@ -97,6 +97,14 @@ export function serve(state: State) {
       const record = { ...WAITING, id: 9, name };
       return response(201).json({ record, token: TOKEN });
     }),
+    http.patch(
+      "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
+      async ({ params, request, response }) => {
+        const { name } = await request.json();
+        state.calls.push(`rename ${params.token_id} ${name}`);
+        return response(200).json({ ...WAITING, id: Number(params.token_id), name });
+      },
+    ),
     http.put("/api/v1/pools/{project}/{pool}/pause", async ({ request, response }) => {
       const body = await request.json();
       state.calls.push(`pause ${JSON.stringify(body)}`);

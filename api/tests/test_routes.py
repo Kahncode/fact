@@ -210,6 +210,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/pools/{project}/{pool}/tokens", "POST"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
     ],
+    ("/api/v1/pools/{project}/{pool}/tokens/{token_id}", "PATCH"): [
+        "test_pool_tokens.test_a_renamed_token_keeps_working",
+    ],
     ("/api/v1/pools/{project}/{pool}/tokens/{token_id}", "DELETE"): [
         "test_pool_tokens.test_a_used_token_records_when_and_a_revoked_one_is_refused",
     ],

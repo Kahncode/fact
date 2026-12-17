@@ -111,6 +111,20 @@ async def test_a_used_token_records_when_and_a_revoked_one_is_refused(app: FastA
     assert (await client.delete(f"/api/v1/pools/fact/docker/tokens/{row.id}")).status_code == HTTPStatus.NOT_FOUND
 
 
+async def test_a_renamed_token_keeps_working(app: FastAPI, client: AsyncClient) -> None:
+    token = await _token(app, FACT_POOL)
+    (row,) = await _rows(app)
+
+    renamed = await client.patch(f"/api/v1/pools/fact/docker/tokens/{row.id}", json={"name": " liquid "})
+
+    assert (renamed.status_code, renamed.json()["name"]) == (HTTPStatus.OK, "liquid")
+    ((listed,),) = [_tokens((await client.get("/api/v1/pools/fact")).json(), FACT_POOL)]
+    assert (listed["id"], listed["name"]) == (row.id, "liquid")
+    assert (await client.get("/api/v1/runner/projects", headers=_as_runner(token))).status_code == HTTPStatus.OK
+    other = await client.patch(f"/api/v1/pools/acme/docker/tokens/{row.id}", json={"name": "x"})  # not acme's
+    assert other.status_code == HTTPStatus.NOT_FOUND
+
+
 async def test_a_token_reaches_only_its_own_pools_runs(app: FastAPI, client: AsyncClient) -> None:
     run_id = await _run(client)
     other = _as_runner(await _token(app, FACTORY_POOL))
