@@ -11,8 +11,9 @@ from http import HTTPStatus
 
 import pytest
 from fact.core.gates import GateAnswer, GateDecision
+from fact.core.tasks import branch_name
 from httpx import AsyncClient
-from onboarding_env import HOME, NAME
+from onboarding_env import HOME, KEY, NAME
 from task_repo import PROJECT_YAML
 from test_onboarding_choices import FakeTemporal, LabelledHome, ada, github, temporal  # noqa: F401 - fixtures
 
@@ -75,3 +76,19 @@ async def test_a_home_with_its_own_project_yaml_connects_the_pool_it_names(
     assert template.status_code == HTTPStatus.NOT_FOUND
     assert own.status_code == HTTPStatus.CREATED, own.text
     assert own.json()["record"]["pool"] == f"{NAME}/local"
+
+
+async def test_chat_on_an_onboarding_gate_runs_on_the_factorys_pool_as_its_run(
+    client: AsyncClient,
+    ada: AsyncClient,  # noqa: F811 - the fixture
+    temporal: FakeTemporal,  # noqa: F811 - the fixture
+) -> None:
+    run_id = await _register(ada)
+    await _open_connect(client, run_id)  # open because no runner of the project's pool joined yet
+
+    opened = await ada.post(f"/api/v1/runs/{run_id}/gates/connect-1/chat")
+
+    assert opened.status_code == HTTPStatus.CREATED, opened.text  # no `.fact/project.yaml` merged, no pool of its own
+    onboarding, chat = temporal.started
+    assert (chat.subject, chat.runner_pool) == (NAME, onboarding.runner_pool)
+    assert {repo.branch for repo in chat.repos} == {branch_name(KEY)}  # the onboarding run's branch

@@ -44,18 +44,18 @@ Its buttons are always on a line of their own, at its left, and the action it as
 
 | Card | Buttons |
 | --- | --- |
-| An action gate | **Done** (primary, `done`), **Stop** (destructive, `stop`) |
-| A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop** |
-| Checks out of fixes | **Try again** (primary, `retry`), **Stop** |
-| A gate that is a choice | **Approve** (primary, `approve`), **Decline** (secondary, `decline`), or the names its workflow gave them |
-| Onboarding's review | **Open PR** (primary, `pr`; or **Activate project**, `start`, when the home's `.fact/` needed no change), **Request changes** (secondary, `edit`, off until **What should change?** has text), **Stop** |
-| Onboarding's connect | **Connect a runner** (primary, `add`, a link to the onboarding view), **Connect later** (secondary, `time`); no note |
+| An action gate | **Done** (primary, `done`), **Stop** (destructive, `stop`), **Chat** (secondary, `ai`) |
+| A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop**, **Chat** |
+| Checks out of fixes | **Try again** (primary, `retry`), **Stop**, **Chat** |
+| A gate that is a choice | **Approve** (primary, `approve`), **Decline** (secondary, `decline`), or the names its workflow gave them, **Chat** |
+| Onboarding's review | **Open PR** (primary, `pr`; or **Activate project**, `start`, when the home's `.fact/` needed no change), **Request changes** (secondary, `edit`, off until **What should change?** has text), **Stop**, **Chat** |
+| Onboarding's connect | **Connect a runner** (primary, `add`, a link to the onboarding view), **Connect later** (secondary, `time`), **Chat**; no note |
 | A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
 | A task held by a run's end | **Reschedule** (primary, `retry`), **Open the last run** (secondary, `runs`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
 | A red default branch | **Plan** (secondary, `ai`) |
 | A refused project version | **Fix with AI** (destructive, `ai`), **Open** the file (secondary, `external`) |
 
-Stop opens the run's Stop form inside the card. Request changes has no key. On onboarding's connect, `a` opens the onboarding view and `x` does nothing.
+Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats. Request changes has no key. On onboarding's connect, `a` opens the onboarding view and `x` does nothing.
 
 When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
 
@@ -160,7 +160,7 @@ A transcript's opened edit call shows its diff in it too, whole, on `paper-sunke
 
 `chats/`. The list has a heading with New chat (`ai`, primary, `sm`; on Home a `Menu` asking **Which project?** among those the person may write), then a `Segmented` All / Your turn with mono counts, the rows with the newest message first, and a `Kbd` footer (`j` `k` move, `c` new chat).
 
-A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan` or `AI edit`), with the project's `Tag` beside it on Home.
+A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan`, `AI edit` or `gate`), with the project's `Tag` beside it on Home.
 
 | State | Tone |
 | --- | --- |
@@ -183,6 +183,8 @@ Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is
 There is one primary: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`). An action that is off for a reason says why in its tooltip.
 
 AI edit's commit is **Open PR** (`pr`), off until the last `fact-check` passed, and its panel shows the `.fact/` changes with no Tasks.
+
+A gate's chat has no Discard and no commit beside Send. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`).
 
 Once a session ended, a draft keeps the composer, with Discard draft before Send; Send resumes it with the message. Otherwise a `Callout` takes the composer's place, with what comes next:
 

@@ -14,3 +14,12 @@ export const ShowProjectContext = createContext(false);
 export function isEditKey(key: string): boolean {
   return /^fact:_factory\/edit-[1-9]\d*$/.test(key);
 }
+
+/**
+ * The run and gate a gate's chat is about, from its task key (`fact:_factory/gate-<run id>.<gate id>`); none for any
+ * other key.
+ */
+export function gateOfChatKey(key: string): { runId: string; gateId: string } | undefined {
+  const found = /^fact:_factory\/gate-([A-Za-z0-9]+)\.([a-z][a-z0-9_]*-\d+)$/.exec(key);
+  return found?.[1] && found[2] ? { runId: found[1], gateId: found[2] } : undefined;
+}

@@ -7,6 +7,7 @@ from fact.api.auth.policy import listed, project, runner, service
 from fact.api.auth.resolvers import by_project, by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
+from fact.api.gate_chats import close_chats, end_chats
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import outputs_by_run
@@ -28,7 +29,7 @@ from fact.api.scheduler import run_ended
 from fact.api.slots import clear
 from fact.api.task_needs import run_needs
 from fact.core.artifacts import ArtifactStore, InvalidArtifactKeyError, run_prefix, validate_key
-from fact.core.enums import RunStatus, StepStatus
+from fact.core.enums import RunStatus, StepExecutor, StepStatus
 from fact.core.models import Project, Run, Step
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
@@ -122,8 +123,11 @@ async def update_run(
     await run_changed(session, run, was)
     await session_run_ended(session, run, was)
     await analytics_runs.run_ended(session, run, was)
+    ended = run.status == RunStatus.FINISHED and was != RunStatus.FINISHED
+    chats = [chat.id for chat in await close_chats(session, run.id)] if ended else []  # its gates closed with it
     await session.commit()
-    if run.status == RunStatus.FINISHED and was != RunStatus.FINISHED:
+    if ended:
+        background.add_task(end_chats, request.app.state, chats)
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
         if project is not None:
             background.add_task(run_ended, request.app.state, project, run.task_key)
@@ -264,7 +268,9 @@ async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -
 
 
 @router.patch("/steps/{step_id}", dependencies=[RUNNER, runner(run=True)])
-async def update_step(step_id: str, body: StepUpdate, session: Session, request: Request) -> StepOut:
+async def update_step(
+    step_id: str, body: StepUpdate, session: Session, request: Request, background: BackgroundTasks
+) -> StepOut:
     step = await _step_or_404(session, step_id)
     await require_run_pool(request, session, await _run_or_404(session, step.run_id))
     _require_own_refs(step.run_id, body)
@@ -280,5 +286,16 @@ async def update_step(step_id: str, body: StepUpdate, session: Session, request:
     # Always recompute: a step moving out of finished must also leave the totals.
     await recompute_totals(session, run)
     await gate_step_changed(session, step, was)  # an answered gate's `gate_waiting` is resolved
+    chats = await _answered_gate_chats(session, step, was)
     await session.commit()
+    if chats:
+        background.add_task(end_chats, request.app.state, chats)
     return StepOut.model_validate(step)
+
+
+async def _answered_gate_chats(session: AsyncSession, step: Step, was: str) -> list[str]:
+    """Close the chat of a gate whose step just finished (`fact.api.gate_chats`); return its open runs to stop."""
+    gate_id = (step.outputs or {}).get("gate_id")
+    if step.executor != StepExecutor.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED:
+        return []
+    return [chat.id for chat in await close_chats(session, step.run_id, gate_id)] if isinstance(gate_id, str) else []

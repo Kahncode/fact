@@ -210,6 +210,8 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("PATCH", "/api/v1/runs/{run_id}"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runs/{run_id}/conversation"): Rule.ANON_READ,
     ("POST", "/api/v1/runs/{run_id}/gates/{gate_id}"): Rule.WRITE,
+    ("GET", "/api/v1/runs/{run_id}/gates/{gate_id}/chat"): Rule.ANON_READ,
+    ("POST", "/api/v1/runs/{run_id}/gates/{gate_id}/chat"): Rule.WRITE,
     ("PUT", "/api/v1/runs/{run_id}/github-dispatch"): Rule.SERVICE,
     ("POST", "/api/v1/runs/{run_id}/instructions"): Rule.WRITE,
     ("PUT", "/api/v1/runs/{run_id}/messages/{key}"): Rule.POOL_RUNNER,

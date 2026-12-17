@@ -1,0 +1,135 @@
+import { useId, useState } from "react";
+
+import { useAnswerGate } from "@/api/run-actions";
+import { Icon } from "@/components/icons";
+import { Asked } from "@/components/needs-you/gate-fields";
+import { PlanPanel } from "@/components/plan/plan-panel";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { Heading } from "@/components/ui/heading";
+import { Field } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
+import { Textarea } from "@/components/ui/textarea";
+import { Writes } from "@/components/read-only";
+import type { Proposal } from "@/lib/gate-answer";
+import { GATE_NOTE_MAX, noteTooLong } from "@/lib/gate-note";
+
+// A gate's chat's panel (docs/spec/asking-a-person.md, Talking it through): what the gate asks, and the answer the
+// agent proposes, its decision and its instructions for the run, which the person edits and sends as their own answer
+// to the gate (`POST /runs/{id}/gates/{gate}`, as the gate's card does). The proposal fills the fields until the person
+// edits them; a newer proposal then waits, offered with Use the new proposal. Sending answers the gate, which ends the chat.
+
+export function AnswerPanel({
+  gateRunId,
+  gateId,
+  question,
+  open,
+  proposal,
+  live,
+}: {
+  gateRunId: string;
+  gateId: string;
+  question: string;
+  /** The gate still waits for its answer. */
+  open: boolean;
+  proposal: Proposal | undefined;
+  /** Thinking: the proposal may change; false: up to date; undefined: the session ended. */
+  live: boolean | undefined;
+}) {
+  const answer = useAnswerGate(gateRunId);
+  const form = useId();
+  // the person's own once they edit it; until then the agent's latest
+  const [edited, setEdited] = useState<Proposal | undefined>(undefined);
+  const draft = edited ?? proposal ?? { decision: "approve", instructions: "" };
+  const edit = (next: Proposal) => {
+    setEdited(next);
+  };
+  const newer =
+    edited !== undefined &&
+    proposal !== undefined &&
+    (proposal.decision !== draft.decision || proposal.instructions !== draft.instructions);
+  const blocked = !open || answer.isSuccess || noteTooLong(draft.instructions);
+  return (
+    <PlanPanel
+      label="Answer"
+      head={<Heading level="section">The gate's answer</Heading>}
+      live={live}
+    >
+      <Asked text={question} />
+      {!open || answer.isSuccess ? (
+        <Callout role="status">
+          This gate is answered: the run goes on, and this chat is over.
+        </Callout>
+      ) : (
+        <form
+          id={form}
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (blocked) return;
+            answer.mutate({ gateId, decision: draft.decision, note: draft.instructions.trim() });
+          }}
+        >
+          {!proposal && (
+            <p className="text-sm text-muted-foreground">
+              The agent proposes an answer here once it has one. You can write your own.
+            </p>
+          )}
+          <Segmented
+            label="Decision"
+            segments={[
+              { id: "approve", label: "Go on" },
+              { id: "reject", label: "Decline" },
+            ]}
+            value={draft.decision}
+            onChange={(decision: Proposal["decision"]) => {
+              edit({ ...draft, decision });
+            }}
+          />
+          <Field
+            label="Instructions for the run"
+            limit={{ value: draft.instructions, max: GATE_NOTE_MAX }}
+          >
+            <Writes className="flex w-full flex-col">
+              {(readOnly) => (
+                <Textarea
+                  value={draft.instructions}
+                  disabled={readOnly}
+                  rows={8}
+                  placeholder="What the run's next session should do"
+                  onChange={(event) => {
+                    edit({ ...draft, instructions: event.target.value });
+                  }}
+                />
+              )}
+            </Writes>
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button writes type="submit" size="sm" disabled={blocked} pending={answer.isPending}>
+              <Icon name="send" />
+              Send answer
+            </Button>
+            {newer && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setEdited(undefined);
+                }}
+              >
+                <Icon name="ai" />
+                Use the new proposal
+              </Button>
+            )}
+          </div>
+          {answer.error && (
+            <p role="alert" className="text-sm text-status-failed">
+              Could not answer the gate: {answer.error.message}
+            </p>
+          )}
+        </form>
+      )}
+    </PlanPanel>
+  );
+}

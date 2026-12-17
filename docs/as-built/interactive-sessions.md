@@ -123,9 +123,9 @@ A turn's agent step reads the harness's events every 100 ms and pushes them to t
 
 ## Chats
 
-A chat is a task whose last run is a session run, planning or AI edit, and which is not settled. It is settled once that run succeeded or its draft was discarded.
+A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded or its draft was discarded. A gate's chat is settled once its task closed, when its gate closed ([Factory project](factory-project.md#a-gates-chat)).
 
-`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits.
+`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit` or `gate`.
 
 | State | When |
 | --- | --- |
