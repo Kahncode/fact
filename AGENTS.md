@@ -51,6 +51,7 @@ Read this file whole: the rules first, then the everyday commands, then where to
 
 - Never auto-deploy, even if the fix seems simple.
 - Wait for explicit confirmation ("yes, deploy this").
+- **Never bump the version to make a deploy happen, and never offer to.** A bump of the root `pyproject.toml` on `main` deploys to production, so it is made only when the change itself calls for a new version. To get a commit that kept the version into production, tell the person to run the `Deploy` workflow themselves: GitHub Actions, **Deploy**, **Run workflow**, with the commit's full SHA, its CI on `main` green (`docs/guides/deploy-railway.md`, Deploying by hand). Never run it for them.
 
 #### 2. Quality gates
 
