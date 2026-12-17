@@ -97,3 +97,6 @@ export function pauseLabel(pause: NonNullable<Pool["pause"]>): string {
   const until = pause.paused_until ? ` until ${formatExact(apiDate(pause.paused_until))}` : "";
   return `Paused by runner ${who}'s usage reserve${until}`;
 }
+
+/** Settings' Runners section's anchor: `settings#runners` opens Settings scrolled to it (Connect a runner's links). */
+export const RUNNERS_ANCHOR = "runners";
