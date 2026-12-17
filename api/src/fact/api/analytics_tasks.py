@@ -35,7 +35,7 @@ class Resolution(StrEnum):
 
 def project_registered(session: AsyncSession, project: Project, person: int | None, choices: OnboardingChoices) -> None:
     """Capture `project_registered`: New project's choices."""
-    properties = {"task_source": choices.task_source, "runner_pool": choices.runner_pool}
+    properties = {"task_source": choices.task_source}
     analytics.capture(
         session, AnalyticsEvent.PROJECT_REGISTERED, person=person, project=project.id, properties=properties
     )
@@ -54,7 +54,6 @@ async def project_activated(session: AsyncSession, project: Project, choices: di
     choices = choices or {}
     properties = {
         "task_source": choices.get("task_source"),
-        "runner_pool": choices.get("runner_pool"),
         "seconds_since_registered": seconds_between(project.created_at, utcnow()),
     }
     analytics.capture(

@@ -52,7 +52,7 @@ The route hook sends a task of work type `onboard` to `onboard` and refuses any 
 
 Creating a project opens the task `fact:_factory/onboard-<name>` and starts its run. The routes around it, and the reasons behind its stages, are in [onboarding](onboarding.md).
 
-New project's two choices are stored on the task and reach every run of it, a restarted one included: the task source (`github` or `internal`) and how the runner runs the pool (`docker` or `local`). How the project merges and which agent it uses are the stock workflows'. A request naming another choice is refused; a retired choice stored on an older task is ignored.
+New project's one choice, the task source (`github` or `internal`), is stored on the task and reaches every run of it, a restarted one included. How the project merges and which agent it uses are the stock workflows'. A request naming another choice is refused; a retired choice stored on an older task is ignored.
 
 `detect` reads GitHub. A home that is unreachable, archived, read-only for the App or registered already ends the run `needs_human` with the reason. An onboarding PR left open by an earlier run is taken up again, and nothing is written.
 

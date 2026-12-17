@@ -120,7 +120,7 @@ In the task page's header the state is a `default` chip. In the Tasks tables it 
 
 `ui/radio-cards`. One choice among a few, each explained: a subsection heading naming the radio group, then one card per option (`card`, border, 6 px, `px-4 py-3`). Each card has the `Radio` beside its title (medium) over a muted line saying what it means.
 
-The chosen card is `sage-soft` with a `sage-ink` border, as a pressed `FilterChip`. It is used for New project's Tasks and Where its tasks run, and for Connect a runner's Where.
+The chosen card is `sage-soft` with a `sage-ink` border, as a pressed `FilterChip`. It is used for New project's Tasks and for Connect a runner's Where.
 
 ### Heading
 

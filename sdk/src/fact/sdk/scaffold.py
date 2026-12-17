@@ -57,8 +57,8 @@ def project_yaml(spec: ScaffoldInput) -> str:
         config["task_source"] = {"type": "github", "repo": tasks}
     config["workflows"] = {"plan": "plan"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
-    # the project's own pool, which onboarding's `connect` gets a runner for; how it runs is the runner's own (the
-    # `runner_pool` choice is Connect a runner's `--type`, never the project's)
+    # the project's own pool, which onboarding's `connect` gets a runner for; how it runs is the runner's own,
+    # which `fact runner join` asks
     config["pools"] = [{"name": SCAFFOLD_POOL, "max_concurrent_runs": 2}]
     config["runner_pool"] = SCAFFOLD_POOL
     config["classify"] = {}  # the project's own classify paths (`always_review_paths`, `review_before_merge_paths`)

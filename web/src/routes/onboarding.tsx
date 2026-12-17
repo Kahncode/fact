@@ -89,7 +89,6 @@ function Wizard({ run, onboarding }: { run: Run; onboarding: Onboarding }) {
             runId={run.id}
             stage={connect}
             pool={onboarding.connect_pool}
-            choices={onboarding.choices}
           />
         )}
         <CurrentStage run={run} stage={current} />
