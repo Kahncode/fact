@@ -90,6 +90,16 @@ test.each(["/", "/projects/secret/runs", "/projects"])(
   },
 );
 
+test.each(["/admin", "/admin/pools"])(
+  "signed out, %s goes to the factory admins' login page",
+  async (path) => {
+    serve("anonymous");
+    const router = renderAt(path);
+    await expect.poll(() => router.state.location.pathname).toBe("/admin/login");
+    expect(router.state.location.search).toEqual({ redirect: path });
+  },
+);
+
 test("signed out, a public project's page shows read only: the banner, its Inbox, Chats and Improve, no Settings or switcher", async () => {
   serve("anonymous");
   const router = renderAt("/projects/demo/runs");
