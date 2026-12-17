@@ -22,7 +22,7 @@ def _launch() -> int:
     config = sys.stdin.buffer.read()
     if sys.platform == "win32":
         detach: dict[str, Any] = {
-            "creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS,
+            "creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW,
         }
     else:
         detach = {"start_new_session": True}
