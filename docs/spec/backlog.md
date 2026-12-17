@@ -43,7 +43,7 @@ How we work with fact rather than a feature, and in 1.0 all the same ([upgrades]
 **Project isolation blocks external users** ([project isolation](project-isolation.md)). Two parts are left:
 
 - AI edit still runs in the factory's Temporal namespace, the last path from one project's runner to another's work (#887).
-- The inference proxy and the run token limit for the factory's own sessions, such as onboarding ([sandboxes](sandboxes.md)). They come before onboarding anyone else's project.
+- The inference proxy and the run token limit for the factory's own sessions, such as onboarding ([sandboxes](sandboxes.md)). They come before onboarding anyone else's project (#1155, #1156).
 
 The rest of the bar for a hosted, publicly readable factory that runs maintainers' issues:
 
