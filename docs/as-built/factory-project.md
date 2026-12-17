@@ -1,6 +1,6 @@
 # The factory project
 
-`_factory` is the project for the work fact does for itself: onboarding a project, editing a project's `.fact/` with an agent (AI edit), and analysing an experiment. This page covers how it is registered and loaded, and its three workflows. The design is in [onboarding](../spec/onboarding.md), [ui-chats](../spec/ui-chats.md) (AI edit) and [experiments](../spec/experiments.md).
+`_factory` is the project for the work fact does for itself: onboarding a project, editing a project's `.fact/` with an agent (AI edit), analysing an experiment, and talking a gate through (a gate's chat). This page covers how it is registered and loaded, and its four workflows. The design is in [onboarding](../spec/onboarding.md), [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat).
 
 ## Registration
 
@@ -26,7 +26,7 @@ Its config version is the git tree hash of `factory/.fact`, so its build id is `
 
 The worker's config polling skips it: a new version comes only with a new worker generation ([workflow versions](workflow-versions.md)).
 
-Every runner serves it on every pool it serves, because AI edit and analyses run on the pool of the project they work for. A runner builds fact's stock light image for it when a `docker` pool may run it. Without Docker the image is left out with a warning, and only an edit on that pool fails.
+Every runner serves it on every pool it serves, because AI edit, analyses and a gate's chat run on the pool of the project they work for. A runner builds fact's stock light image for it when a `docker` pool may run it. Without Docker the image is left out with a warning, and only an edit on that pool fails.
 
 A factory run reads its prompts from the worker's own copy of `factory/.fact/prompts/`, never from the workspace.
 
