@@ -53,6 +53,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash,
+  Mail,
   ListPlus,
   Monitor,
   Moon,
@@ -138,6 +139,7 @@ export const Icons = {
   makePublic: Globe, // Make public: anyone reads the project
   makePrivate: Lock, // Make private
   download: Download,
+  mail: Mail, // sends an email: Invite someone, Send invitation
   latest: ArrowDown, // brings a log or a transcript back to its last row, and follows it again (`VirtualList`)
   // the user menu's theme choice
   themeLight: Sun,
