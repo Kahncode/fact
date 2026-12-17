@@ -134,9 +134,9 @@ After the run ended, a draft keeps its composer, where Send resumes the session.
 
 A task created by a plan links the session that planned it.
 
-An AI edit's run belongs to the factory, so the project's stream carries no hint of it: its page polls.
+An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. Its run belongs to the factory, so the project's stream carries no hint of it: its page polls.
 
-A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its run belongs to the factory too, so its page polls. Once its session ended while the gate waits, Chat starts it again. A message in the address (`?message=`) prefills the composer and is sent only by Send.
+A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its run belongs to the factory too, so its page polls. Once its session ended while the gate waits, Chat starts it again.
 
 ## Insights
 
@@ -158,13 +158,13 @@ A benchmark's timeline marks the points before which something changed: the conf
 
 An experiment compares its default arm with its first variant, and shows "too few" instead of a change while either arm has fewer than 5 exposed runs.
 
-New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. The first two only prefill its message.
+New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. The first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send.
 
 ## Settings
 
 Settings shows a project's config read-only, because it is code in the home's `.fact/`. Each section's pencil opens its file on GitHub at its lines, and the header edits `.fact/project.yaml` there or starts AI edit. A config fact cannot read shows its error.
 
-AI edit's button starts or continues the project's edit, then opens its page; a running edit is only opened.
+AI edit's button starts or continues the project's edit, then opens its chat; a running edit is only opened.
 
 A repository named by the config but confirmed by no admin shows first. Confirm is on only for someone GitHub says is an admin of that repository.
 

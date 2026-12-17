@@ -198,7 +198,7 @@ A project's Inbox tab is one grid: its sidebar (13rem), a clamped list column an
 
 ### Full-window pages
 
-The Chats tab (a project's, and Home's at `/chats`) and the AI edit page take the whole window under the header (`FillMain`, `web/src/components/fill-main.tsx`), past the 1280 px page. Each pane is as tall as the rest of the window (`--fill`) and scrolls on its own.
+The Chats tab (a project's, and Home's at `/chats`) takes the whole window under the header (`FillMain`, `web/src/components/fill-main.tsx`), past the 1280 px page. Each pane is as tall as the rest of the window (`--fill`) and scrolls on its own.
 
 - The chat list is the left sidebar: 18% of the window until dragged, from 240 px to 25%.
 - The opened chat is the session page: its header, conversation and docked composer centred in their room, 1280 px wide at most.
