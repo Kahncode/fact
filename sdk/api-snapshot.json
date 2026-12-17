@@ -1178,11 +1178,6 @@
       "fact": {
         "type": "string"
       },
-      "merge_policy": {
-        "const": "human",
-        "default": "human",
-        "type": "string"
-      },
       "name": {
         "type": "string"
       },
@@ -2495,5 +2490,5 @@
       "passed": 0
     }
   },
-  "version": "0.24.5"
+  "version": "0.25.0"
 }

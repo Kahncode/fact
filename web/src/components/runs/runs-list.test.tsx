@@ -244,6 +244,7 @@ test("a run its pool's pause holds says so, and until when", async () => {
     pool: "demo/local",
     paused_until: null,
     detail: "pool demo/local is paused by person ada",
+    held_by: "pool_pause" as const,
   };
   server.use(
     http.get("/api/v1/projects/{project}/runs", ({ response }) =>

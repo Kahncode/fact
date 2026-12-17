@@ -37,6 +37,8 @@ class Hold(StrEnum):
     """Why a ready task does not start now."""
 
     PAUSED = "paused"  # its project is paused (`POST /projects/{p}/pause`): resume it, or start it with Run now
+    # its project spent its daily budget (`fact.core.budget`): until 00:00 UTC, or an admin's Lift for today
+    BUDGET = "budget"
     NEEDS_HUMAN = "needs_human"  # an issue carrying `fact:needs-human`: a person removes it or starts it with Run now
     DEPENDENCY = "dependency"  # a dependency is not done
     PARENT = "parent"  # an ancestor (parent issue) is not marked ready: its label gates the task
@@ -70,10 +72,10 @@ class ReadyTask(_Model):
     failed_runs: int = 0  # failed runs in a row, counted since the last run a person started
     last_run_id: str | None = None  # its newest counted run, if any
     hold: Hold | None = (
-        None  # PAUSED, FACTORY, INCOMPATIBLE, NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP, from the mirror
+        None  # PAUSED, BUDGET, FACTORY, INCOMPATIBLE, NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP, from the mirror
     )
     # the task's own hold (NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP), whatever holds its whole project: `hold`
-    # names the project's first (PAUSED, FACTORY, INCOMPATIBLE), which is what the scheduler reads; this is for display
+    # names the project's first (PAUSED, BUDGET, FACTORY, INCOMPATIBLE), which is what the scheduler reads; this is for display
     task_hold: Hold | None = None
     incompatible: str = ""  # why this fact cannot run its project (`project_config.incompatible`), with INCOMPATIBLE
 
@@ -173,6 +175,7 @@ _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
     Hold.PAUSED: lambda t: (
         f"project {t.project} is paused: resume it, or start the task with Run now on its Tasks page"
     ),
+    Hold.BUDGET: lambda t: f"project {t.project} spent its daily budget: held until 00:00 UTC, or an admin lifts it",
     Hold.INCOMPATIBLE: lambda t: t.incompatible,
     Hold.FACTORY: lambda _: FACTORY_HELD,
     Hold.NEEDS_HUMAN: lambda _: f"carries `{NEEDS_HUMAN}`: {RELEASE_HINT}",

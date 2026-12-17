@@ -254,6 +254,7 @@ export function heldGroup(task: Task): (typeof HELD_GROUPS)[number] {
     case "parent":
       return "Parent not ready";
     case "paused":
+    case "budget":
       return "Paused";
     case "incompatible":
       return "Incompatible fact version";

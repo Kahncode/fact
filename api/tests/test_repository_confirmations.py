@@ -14,11 +14,12 @@ import httpx
 import pytest
 from fact.api import organizations
 from fact.api.run_start import FoundTask, admitted_workspace
+from fact.core.audit_models import AuditEntry
 from fact.core.enums import ProjectStatus
 from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
-from fact.core.models import AuditEntry, Project, Repository
+from fact.core.models import Project, Repository
 from fact.core.project_config import ProjectConfig, RepositoryConfig
 from fact.core.settings_sections import ProjectRef
 from fastapi import FastAPI
@@ -28,7 +29,7 @@ from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
 HOME_ONLY = f"""name: acme
-fact: "~0.24"
+fact: "~0.25"
 runner_pool: local
 repositories:
   - full_name: {HOME}

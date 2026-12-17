@@ -93,7 +93,6 @@ class ProjectConfig(_Model):
     # the sandbox (`.fact/sandboxes/<name>/`) of a workflow naming none, where a runner runs the pool `docker`
     default_sandbox: str | None = Field(default=None, pattern=SANDBOX_NAME)
     budget_usd_per_day: float | None = Field(default=None, ge=0)
-    merge_policy: Literal["human"] = "human"
     workflows: WorkflowsConfig = WorkflowsConfig()
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
     experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one

@@ -13,6 +13,9 @@ an open run (`open_runs`), which the person pauses and waits for.
 Run now still starts one); `resume` lets it start them again, at once. Each project says whether its new runs are
 held and why (`held`: paused); each also keeps its project's Inbox item (`project_paused`) after the response.
 
+`POST /projects/{project}/budget/lift` (an admin's Lift for today) lifts the hold of a project that spent its daily
+budget for the rest of the UTC day (`projects.budget_lifted_at`, `fact.api.budgets`): its held runs and tasks go on.
+
 `GET /projects/{project}/problems` lists what stops or weakens the whole project, most severe first
 (`fact.api.project_problems`): the UI's one banner shows the first, and each is an item of its Inbox.
 """
@@ -24,6 +27,7 @@ from fact.api.auth import USER
 from fact.api.auth.access import Viewer, access_of, listed_ids
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
+from fact.api.budgets import now, spends
 from fact.api.config_lines import section_lines
 from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
@@ -37,6 +41,7 @@ from fact.api.projects import is_onboarding, ref_of
 from fact.api.scheduler import start_project_pool
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
 from fact.api.temporal_namespaces import delete_namespace
+from fact.core.budget import DaySpend
 from fact.core.db import byte_order
 from fact.core.models import Project, Repository
 from fact.core.project_config import project_pool
@@ -105,8 +110,10 @@ async def get_project(project: str, request: Request, session: Session) -> Proje
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
     pool = await project_pool_load(request.app.state.settings, session, project_pool(row.name, config).name)
+    spend = (await spends(session, {row.name: config.budget_usd_per_day})).get(row.name)
+    lines = section_lines(text)
     return ProjectDetail(
-        **out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=section_lines(text), pool=pool
+        **out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=lines, pool=pool, spend=spend
     )
 
 
@@ -171,3 +178,20 @@ async def resume_project(project: str, request: Request, session: Session, backg
     background.add_task(start_project_pool, request.app.state, project)
     background.add_task(keep_soon, request.app.state.settings, request.app.state.sessions, [project])
     return await project_out(session, row, request.state.viewer, request.app.state.settings)
+
+
+@router.post("/projects/{project}/budget/lift", dependencies=[project("admin", by_project())])
+async def lift_budget(project: str, request: Request, session: Session, background: BackgroundTasks) -> DaySpend | None:
+    """Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response."""
+    row = await find_project(session, project)
+    row.budget_lifted_at = now()
+    await audit.record(session, request, "project.budget_lift", project, project=row)
+    await session.commit()
+    state = request.app.state
+    background.add_task(start_project_pool, state, project)
+    background.add_task(keep_soon, state.settings, state.sessions, [project])
+    try:
+        config, _ = await project_settings_text(state.settings, ref_of(row))
+    except HomeError:
+        return None
+    return (await spends(session, {project: config.budget_usd_per_day})).get(project)

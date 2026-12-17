@@ -1115,6 +1115,73 @@
         "title": "DayRuns",
         "type": "object"
       },
+      "DaySpend": {
+        "description": "A project's spend of the day against its budget, as the scheduler, the banner and Settings read it.",
+        "properties": {
+          "budget_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Usd"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "held": {
+            "description": "Whether the budget holds the project now: reached today, and not lifted.",
+            "readOnly": true,
+            "title": "Held",
+            "type": "boolean"
+          },
+          "lifted": {
+            "default": false,
+            "title": "Lifted",
+            "type": "boolean"
+          },
+          "reached_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached At"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "spent_usd": {
+            "title": "Spent Usd",
+            "type": "string"
+          },
+          "unknown_steps": {
+            "title": "Unknown Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "budget_usd",
+          "spent_usd",
+          "unknown_steps",
+          "resets_at",
+          "held"
+        ],
+        "title": "DaySpend",
+        "type": "object"
+      },
       "DemoOut": {
         "description": "The demo a snapshot serves (`fact.api.demo`): the UI opens its project and takes its moment as now.",
         "properties": {
@@ -2393,6 +2460,7 @@
         "description": "Why a ready task does not start now.",
         "enum": [
           "paused",
+          "budget",
           "needs_human",
           "dependency",
           "parent",
@@ -3456,7 +3524,9 @@
           "runner_problem",
           "pool_paused",
           "project_paused",
-          "default_branch_red"
+          "default_branch_red",
+          "budget_reached",
+          "budget_warning"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -4569,6 +4639,7 @@
           "runner_problem",
           "deprecated_config",
           "pool_reserve",
+          "budget_reached",
           "project_paused",
           "pool_paused",
           "default_branch_red"
@@ -4906,6 +4977,16 @@
             },
             "title": "Settings Lines",
             "type": "object"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DaySpend"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "default": "active",
@@ -6651,11 +6732,15 @@
         "type": "string"
       },
       "RunHold": {
-        "description": "What holds a run going on: its pool's pause, until when (None: until a person resumes it) and why.",
+        "description": "What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why.",
         "properties": {
           "detail": {
             "title": "Detail",
             "type": "string"
+          },
+          "held_by": {
+            "$ref": "#/components/schemas/RunHoldCause",
+            "default": "pool_pause"
           },
           "paused_until": {
             "anyOf": [
@@ -6681,6 +6766,15 @@
         ],
         "title": "RunHold",
         "type": "object"
+      },
+      "RunHoldCause": {
+        "description": "What holds a run going on (`RunHold.held_by`).",
+        "enum": [
+          "pool_pause",
+          "daily_budget"
+        ],
+        "title": "RunHoldCause",
+        "type": "string"
       },
       "RunOut": {
         "properties": {
@@ -9765,7 +9859,6 @@
           "failed_checks",
           "failed_error",
           "needs_human",
-          "over_budget",
           "stopped_by_monitor",
           "stopped"
         ],
@@ -14286,6 +14379,54 @@
           }
         },
         "summary": "Benchmark Task Points"
+      }
+    },
+    "/api/v1/projects/{project}/budget/lift": {
+      "post": {
+        "description": "Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response.",
+        "operationId": "lift_budget_api_v1_projects__project__budget_lift_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DaySpend"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Lift Budget Api V1 Projects  Project  Budget Lift Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lift Budget"
       }
     },
     "/api/v1/projects/{project}/chats": {

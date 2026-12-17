@@ -27,9 +27,10 @@ from fact.api.run_schemas import (
 from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
+from fact.api.step_writes import existing_step, initial_status, require_own_refs
 from fact.api.task_needs import run_needs
-from fact.core.artifacts import ArtifactStore, InvalidArtifactKeyError, run_prefix, validate_key
-from fact.core.enums import RunStatus, StepStatus
+from fact.core.artifacts import ArtifactStore
+from fact.core.enums import RunStatus
 from fact.core.models import Project, Run, Step
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
@@ -219,16 +220,16 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
     """
     await require_run_pool(request, session, await _run_or_404(session, run_id))
     run = await _locked_run_or_404(session, run_id)
-    existing = await _existing_step(session, run_id, body)
+    existing = await existing_step(session, run_id, body)
     if existing is None:
-        step = Step(run_id=run_id, status=_initial_status(body), **body.model_dump())
+        step = Step(run_id=run_id, status=initial_status(body), **body.model_dump())
         session.add(step)
         try:
             await session.commit()
         except IntegrityError:  # the same step posted at the same moment: take over the row that won
             await session.rollback()
             run = await _locked_run_or_404(session, run_id)  # the rollback expired it and let the lock go
-            existing = await _existing_step(session, run_id, body)
+            existing = await existing_step(session, run_id, body)
             if existing is None:
                 raise
         else:
@@ -236,35 +237,11 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
     response.status_code = status.HTTP_200_OK
     for field, value in body.model_dump().items():
         setattr(existing, field, value)
-    existing.status, existing.outcome, existing.ended_at = _initial_status(body), None, None
+    existing.status, existing.outcome, existing.ended_at = initial_status(body), None, None
     await session.flush()
     await recompute_totals(session, run)  # a step that was finished leaves the totals until it finishes again
     await session.commit()
     return StepOut.model_validate(existing)
-
-
-def _require_own_refs(run_id: str, body: StepUpdate) -> None:
-    """Refuse (422) an artifact ref (log, transcript, changes) outside `runs/<the step's run>/`: no other run's file."""
-    prefix = run_prefix(run_id) + "/"
-    refs = (("log_ref", body.log_ref), ("transcript_ref", body.transcript_ref), ("changes_ref", body.changes_ref))
-    for field, ref in refs:
-        if ref is None:
-            continue
-        try:
-            validate_key(ref)
-        except InvalidArtifactKeyError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field}: {exc}") from exc
-        if not ref.startswith(prefix):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field} must be under {prefix}")
-
-
-def _initial_status(body: StepCreate) -> StepStatus:
-    return StepStatus.RUNNING if body.started_at else StepStatus.QUEUED
-
-
-async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -> Step | None:
-    query = select(Step).where(Step.run_id == run_id, Step.stage_id == body.stage_id, Step.attempt == body.attempt)
-    return await session.scalar(query)
 
 
 @router.patch("/steps/{step_id}", dependencies=[RUNNER, runner(run=True)])
@@ -273,7 +250,7 @@ async def update_step(
 ) -> StepOut:
     step = await _step_or_404(session, step_id)
     await require_run_pool(request, session, await _run_or_404(session, step.run_id))
-    _require_own_refs(step.run_id, body)
+    require_own_refs(step.run_id, body)
     run = await _locked_run_or_404(session, step.run_id)
     await session.refresh(step)  # as it stands now the run is ours: a writer we waited for may have changed it
     was = step.status

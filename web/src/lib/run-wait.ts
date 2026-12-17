@@ -6,8 +6,15 @@ type Live = Schemas["WorkflowStatus"];
 
 type Hold = Schemas["RunHold"];
 
-/** What holds a run waiting for a slot: its pool's pause, and until when (a person's pause has no end). */
+/**
+ * What holds a run waiting for a slot: its pool's pause (a person's has no end) or its project's daily budget, and
+ * until when.
+ */
 export function holdText(hold: Hold): string {
+  if (hold.held_by === "daily_budget") {
+    const until = hold.paused_until ? ` until ${formatDateTime(apiDate(hold.paused_until))}` : "";
+    return `Held${until}: the project spent its daily budget`;
+  }
   const until = hold.paused_until
     ? `until ${formatDateTime(apiDate(hold.paused_until))}`
     : "until a person resumes its pool";

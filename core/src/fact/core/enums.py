@@ -130,7 +130,6 @@ class StepOutcome(StrEnum):
     FAILED_CHECKS = "failed_checks"
     FAILED_ERROR = "failed_error"
     NEEDS_HUMAN = "needs_human"
-    OVER_BUDGET = "over_budget"
     STOPPED_BY_MONITOR = "stopped_by_monitor"
     STOPPED = "stopped"
 
@@ -172,6 +171,8 @@ class NotificationType(StrEnum):
     POOL_PAUSED = "pool_paused"  # the project's pool is paused: by its usage reserve, or by a person
     PROJECT_PAUSED = "project_paused"  # the project is paused: the scheduler starts none of its tasks
     DEFAULT_BRANCH_RED = "default_branch_red"  # a repository's default branch head has a failed check: informs
+    BUDGET_REACHED = "budget_reached"  # the project spent its daily budget: held until 00:00 UTC or a lift
+    BUDGET_WARNING = "budget_warning"  # the project spent 80% of its daily budget: once a day, it informs
 
 
 # Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a
@@ -186,6 +187,7 @@ INFORMATIONAL_NOTIFICATION_TYPES: frozenset[str] = frozenset(
         NotificationType.RUN_FAILED,
         NotificationType.SECRET_SCRUBBED,
         NotificationType.TASK_FILED,
+        NotificationType.BUDGET_WARNING,
     }
 )
 
@@ -212,4 +214,6 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.RUNNER_PROBLEM: NotificationSeverity.WARNING,
     NotificationType.POOL_PAUSED: NotificationSeverity.INFO,  # a usage reserve's pause says warning
     NotificationType.PROJECT_PAUSED: NotificationSeverity.INFO,
+    NotificationType.BUDGET_REACHED: NotificationSeverity.WARNING,
+    NotificationType.BUDGET_WARNING: NotificationSeverity.WARNING,
 }

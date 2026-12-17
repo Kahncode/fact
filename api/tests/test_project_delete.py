@@ -9,11 +9,12 @@ from fact.api.events import Topic
 from fact.api.project_delete import delete_schedules
 from fact.core.access_models import User
 from fact.core.artifacts import STEP_LOGS, run_prefix
+from fact.core.audit_models import AuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, Step
+from fact.core.models import Notification, Project, Repository, Run, RunOutputRow, Step
 from fact.core.score_models import RunScore
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor

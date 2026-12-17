@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { useNewTask } from "@/api/planning-queries";
 import { CodeSpans } from "@/components/home/banners";
-import { Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
+import { LiftBudget, Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import type { Need } from "@/components/needs-you/need";
@@ -89,6 +89,12 @@ export function ProblemCard({ need, project }: { need: Need; project: string }) 
       return (
         <NeedsYouCard reason="The project is paused: no new task starts until it is resumed.">
           {admin && <Resume project={project} paused="project_paused" />}
+        </NeedsYouCard>
+      );
+    case "budget_reached":
+      return (
+        <NeedsYouCard reason="The project spent its daily budget: nothing of it runs until 00:00 UTC, unless an admin lifts it for today.">
+          {admin && <LiftBudget project={project} />}
         </NeedsYouCard>
       );
     case "default_branch_red":

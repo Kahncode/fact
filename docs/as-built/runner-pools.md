@@ -61,6 +61,26 @@ The run's status says `held:` with the pause's detail. The runs list and the run
 
 The check adds no breaking change: older workers never call the new route, and the routes they call answer as before (`API_COMPAT` unchanged). An older generation's run asking for a slot in a paused pool now waits for the pause to end, as a new run does.
 
+### Daily budget
+
+A project that sets `budget_usd_per_day` is held by the same mechanism, alone in its pool, once it has spent it (`core/src/fact/core/budget.py`, `api/src/fact/api/budgets.py`).
+
+Its spend of the day is read from state on each read, never stored: the costs its runs' steps reported, by the step's end, since 00:00 UTC. A run's cost counts for the project it works for (`for_project_id`) when it has one. An agent step with no reported cost (NULL) adds nothing and is counted as unknown; a step without a harness has no cost and is not counted.
+
+The budget is reached at the end of the step whose cost crossed it (`reached_at`). From then until the next 00:00 UTC:
+
+- the project's ready tasks hold `budget`, so `start_next` starts none of them, and no background run either;
+- `GET /runs/{id}/pool-hold` answers a hold with `held_by: daily_budget`, until the next 00:00 UTC, so a run going holds at its next runner step as for a pause;
+- `start_next` grants no slot to a run the budget holds.
+
+It spares the same runs as a pause: one a person started at or after `reached_at`, and a planning or onboarding session. Another project, even on the same machine, is not affected: each project has its own pools.
+
+Nothing ticks at midnight: the next scheduling pass reads a new day, whose spend starts at 0, and grants the held runs first.
+
+An admin's **Lift for today** (`POST /projects/{project}/budget/lift`) sets `projects.budget_lifted_at`, which lifts the hold for the rest of that UTC day, writes `project.budget_lift` to the audit log and fills the pool at once. A lift from an earlier day lifts nothing.
+
+`GET /projects/{project}` carries the day's spend (`spend`: the budget, the spent amount, the unknown steps, whether it holds and since when), which Settings shows under Daily budget.
+
 ### Who pauses
 
 | | A runner of the pool | A person (an admin of the project, or a factory admin) |

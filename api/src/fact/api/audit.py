@@ -14,8 +14,9 @@ from typing import Any
 
 from fact.api.auth.access import Viewer
 from fact.core.access_models import ProjectAccess, User
+from fact.core.audit_models import AuditEntry
 from fact.core.enums import AuditVia
-from fact.core.models import AuditEntry, Project
+from fact.core.models import Project
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
