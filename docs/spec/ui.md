@@ -53,7 +53,7 @@ At the root there are only fixed words:
 | `/chats` | Home's Chats: every project's chats |
 | `/projects` | Every project |
 | `/new/project` | New project; `/new/<resource>` for what is created later, such as an organization |
-| `/admin` | Factory admin pages: `/admin/pools`, `/admin/kill-switch`; `/admin/login`, the [admins' sign-in](access.md#sign-in-is-github-by-invitation), open signed out |
+| `/admin` | Factory admin pages: `/admin/pools`, `/admin/danger-zone`; `/admin/login`, the [admins' sign-in](access.md#sign-in-is-github-by-invitation), open signed out |
 | `/login`, `/privacy` | Sign in; the privacy notice |
 | `/api`, `/auth`, `/health` | The API's own |
 | `/orgs/<org>`, `/settings` | Kept for organizations and a user's own settings |

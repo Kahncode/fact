@@ -103,7 +103,7 @@ Registering a project requires `admin` on its home, or anyone could claim a repo
 
 New project lists only the repositories the person is `admin` on.
 
-A factory admin skips that check and sees every repository the App reaches.
+A factory admin is never refused and sees every repository the App reaches. GitHub is still asked whether they are `admin` on the home, and their role on the new project is recorded when it confirms it, so a project they registered is listed for them as for anyone.
 
 Why: [Access comes from GitHub, one way](../adr/2026-12-02-access-comes-from-github-one-way.md).
 

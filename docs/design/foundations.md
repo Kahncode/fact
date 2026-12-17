@@ -164,7 +164,7 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `compare` | GitCompareArrows | Compares an experiment's variants. |
 | `needsHuman` | Hand | **Needs human action**: a person does what is asked, then chooses Done. |
 | `question` | MessageCircleQuestionMark | **Needs instruction**: a person answers or says how to go on. |
-| `killSwitch` | Power | Admin's Kill switch page, in its sidebar. |
+| `dangerZone` | OctagonAlert | Admin's Danger zone page, in its sidebar. |
 | `queue`, `scheduled`, `tasks`, `finished` | ListOrdered, CalendarClock, SquareCheck, ListChecks | The Tasks tab's views: Queue, Scheduled, All tasks, Finished. |
 | `improve`, `benchmark`, `scorer` | FlaskConical, Gauge, Star | The Improve tab and its Experiments; Benchmarks; Scorers. |
 | `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker. |

@@ -112,7 +112,7 @@ Closing a panel or a dialog is the close icon alone. Copying is the copy icon al
 
 ### Danger zone
 
-Rare, critical settings, pausing the project among them, sit in a red Danger zone at the end of Settings, as GitHub's.
+Rare, critical settings, pausing the project among them, sit in a red Danger zone at the end of Settings, as GitHub's. Admin's, which halts the factory and stops its runs, is a page of its own with the same frame ([DangerSection](components-product.md#dangersection)).
 
 ## Actions
 

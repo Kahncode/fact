@@ -89,7 +89,7 @@ The factory project is listed too, with its runs, tasks and cost. Its state is B
 
 `/new/project` asks for:
 
-1. the home repository, from those the GitHub App reaches, with a link to install the App on another;
+1. the home repository, from those the GitHub App reaches, with a link to install the App on another. One that is already a project's home cannot be picked, and links to that project;
 2. the project's name;
 3. for a home without `.fact/project.yaml`, **Tasks**, under **Set up the project**.
 
