@@ -69,17 +69,19 @@ describe("an error Supabase sends back", () => {
     expect(returnedError({ search: "?redirect=%2F", hash: "" })).toBeUndefined();
   });
 
-  it("is a refusal of an account nobody invited only when sign-ups are off", () => {
-    const hash =
-      "#error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed+for+this+instance";
-    expect(returnedError({ search: "", hash })).toBe("not_invited");
+  it.each([
+    ["signup_disabled", "not_invited"], // sign-ups are off: nobody invited this GitHub account
+    ["otp_expired", "needs_github"], // a link in an email, used or too old
+  ])("coded %s is %s", (code, expected) => {
+    const hash = `#error=access_denied&error_code=${code}&error_description=Refused`;
+    expect(returnedError({ search: "", hash })).toBe(expected);
   });
 });
 
 describe("exchanging Supabase's token for the session", () => {
   it.each([
     [204, "started"],
-    [403, "not_invited"],
+    [403, "needs_github"],
     [500, 500],
   ])("an API answering %i gives %s", async (status, expected) => {
     server.use(http.untyped.post("/api/v1/auth/session", () => new Response(null, { status })));

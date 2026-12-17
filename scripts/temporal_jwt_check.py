@@ -14,8 +14,8 @@ The script signs its own test JWTs with a local RSA key, so it needs nothing fro
    - a call without a JWT, and one with a JWT signed by another key, are refused;
    - a `<namespace>:worker` JWT completes an activity: a `<namespace>:write` client (standing in for the control
      worker) runs a workflow whose one activity a worker polling with the worker JWT runs;
-   - the same worker JWT is refused when it polls a queue not named `runner-*`, and when it starts, signals or
-     terminates a workflow;
+   - the same worker JWT is refused when it polls a queue that is no runner's (`runner-*`, `past-cap-*`), and when it starts,
+     signals or terminates a workflow;
    - a worker JWT of another namespace (`--other-namespace`, a project's `fact-<project>`, which need not exist) is
      refused polling a `runner-*` queue of `--namespace`: a runner reaches only its own projects' namespaces.
    It prints one line per check and exits 1 if any failed.
@@ -137,7 +137,7 @@ class Checker:
         writer = await self.connect([f"{ns}:write"])
         runner = await self.connect([f"{ns}:worker"])
         await self.activity_through_worker_jwt(writer, runner)
-        await self.expect_refused("worker JWT: poll a queue not named runner-*: refused", lambda: self.poll(runner))
+        await self.expect_refused("worker JWT: poll a queue that is no runner's: refused", lambda: self.poll(runner))
         stranger = await self.connect([f"{self.args.other_namespace}:worker"])
         await self.expect_refused(
             "worker JWT of another namespace: poll a runner-* queue: refused",

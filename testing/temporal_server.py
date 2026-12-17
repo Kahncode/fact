@@ -1,5 +1,5 @@
 """
-Start a Temporal test environment, and end its server with the test process.
+Start a Temporal test environment.
 
 Every test that starts a `WorkflowEnvironment` comes here. fact's sandbox image holds both server binaries at
 `SERVERS_DIR` (`.fact/sandboxes/python/Dockerfile`), so a run's tests never depend on the network or the container's
@@ -10,14 +10,15 @@ clock to fetch one.
 - `start_time_skipping`, the Java test server: the image's, else the pinned one in `.tools/` (`temporal_test_server.py`).
   Without either it fails, saying how to install it: temporalio never downloads its default one.
 
-A server never outlives the test process, even one that is killed (`server_guard`).
+The test that starts a server shuts it down. On Windows it also ends with a test process that is killed (the job in the
+root `conftest.py`); elsewhere a test process killed outright (`kill -9`) leaves it running, on a port of its own.
 """
 
 import shutil
 from collections.abc import Sequence
+from datetime import timedelta
 from pathlib import Path
 
-import server_guard
 import temporal_cli
 import temporal_test_server
 from temporalio.converter import DataConverter
@@ -27,6 +28,8 @@ SERVERS_DIR = Path("/opt/temporal")
 TEST_SERVER = temporal_test_server.PREINSTALLED  # for `start_time_skipping`
 DEV_SERVER = temporal_cli.PREINSTALLED  # for `start_local`
 TOOLS = Path(__file__).resolve().parent.parent / ".tools"
+# temporalio's default is 5 s, which a server outlasts when the other test processes hold CI's 2 CPUs; under pytest's 60 s
+STARTUP_TIMEOUT = timedelta(seconds=45)
 
 
 def dev_server() -> str:
@@ -58,11 +61,12 @@ def test_server() -> str:
 async def start_time_skipping(
     *, data_converter: DataConverter = DataConverter.default, identity: str | None = None
 ) -> WorkflowEnvironment:
-    server = test_server()
-    with server_guard.guarding_new_children():
-        return await WorkflowEnvironment.start_time_skipping(
-            data_converter=data_converter, identity=identity, test_server_existing_path=server
-        )
+    return await WorkflowEnvironment.start_time_skipping(
+        data_converter=data_converter,
+        identity=identity,
+        test_server_existing_path=test_server(),
+        test_server_startup_timeout=STARTUP_TIMEOUT,
+    )
 
 
 async def start_local(
@@ -72,11 +76,10 @@ async def start_local(
     dev_server_extra_args: Sequence[str] = (),
 ) -> WorkflowEnvironment:
     """Start a dev server holding `namespace`, which the environment's client is in."""
-    cli = dev_server()
-    with server_guard.guarding_new_children():
-        return await WorkflowEnvironment.start_local(
-            data_converter=data_converter,
-            namespace=namespace,
-            dev_server_existing_path=cli,
-            dev_server_extra_args=list(dev_server_extra_args),
-        )
+    return await WorkflowEnvironment.start_local(
+        data_converter=data_converter,
+        namespace=namespace,
+        dev_server_existing_path=dev_server(),
+        dev_server_extra_args=list(dev_server_extra_args),
+        dev_server_startup_timeout=STARTUP_TIMEOUT,
+    )

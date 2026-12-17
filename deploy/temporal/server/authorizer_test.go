@@ -49,6 +49,7 @@ func TestWorkerPollsAndCompletesRunnerActivities(t *testing.T) {
 	}{
 		{"PollActivityTaskQueue", poll("runner-docker")},
 		{"PollActivityTaskQueue", poll("runner-docker-pc1")},
+		{"PollActivityTaskQueue", poll("past-cap-docker")},
 		{"RespondActivityTaskCompleted", &workflowservice.RespondActivityTaskCompletedRequest{}},
 		{"RecordActivityTaskHeartbeat", &workflowservice.RecordActivityTaskHeartbeatRequest{}},
 		{"DescribeNamespace", &workflowservice.DescribeNamespaceRequest{}},

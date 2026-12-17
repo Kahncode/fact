@@ -135,7 +135,7 @@ Temporal verifies it with the public key at `GET /api/v1/temporal/jwks`. That ro
 
 The hosted Temporal server runs with fact's own authorizer (`deploy/temporal/server/authorizer.go`). Why: [Temporal server with its own authorizer](../adr/2026-11-30-temporal-server-with-own-authorizer.md).
 
-A `worker` role may poll, heartbeat and complete activity tasks on `runner-*` queues, in the namespaces its JWT names and no other.
+A `worker` role may poll, heartbeat and complete activity tasks on `runner-*` and `past-cap-*` queues, in the namespaces its JWT names and no other.
 
 With `TEMPORAL_RUNNER_WORKFLOWS=true` it may also run workflow tasks, poll the `control` queue and make worker versions current, in a project's namespace (`fact-*`) only. The setting is off by default and on in the hosted factory. Every command a workflow task carries stays inside that namespace.
 

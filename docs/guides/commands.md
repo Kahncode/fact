@@ -76,7 +76,7 @@ Playwright needs its browser once: `pnpm exec playwright install --only-shell ch
 
 All but the last exist in both `web/` and `site/`; the site's `pnpm test` covers its signup. More in [`site/README.md`](../../site/README.md).
 
-`pnpm preview:functions` needs no account: without `RESEND_API_KEY` in `site/.dev.vars` the confirmation link prints, as does the owner's mail for a beta request, and a confirmed address goes to `site/.dev-contacts.json`.
+`pnpm preview:functions` needs no account: without `RESEND_API_KEY` in `site/.dev.vars` the confirmation link prints, and a confirmed address goes to `site/.dev-contacts.json`.
 
 ## Regenerate generated files
 
