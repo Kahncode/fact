@@ -11,6 +11,7 @@ from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_detail import run_extras
+from fact.api.run_holds import with_holds
 from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, ProjectRunFilter, RunFilter, count_rows, list_rows
 from fact.api.run_schemas import (
     RunCreate,
@@ -155,12 +156,14 @@ async def list_runs(  # noqa: PLR0913 - the route's parameters
     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
-    Each row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects
+    Each row adds its task's title, its current stage, its PRs and what holds it (its pool's pause). Only the runs of
+    the viewer's own projects
     (`listed`).
     """
     listed_projects = listed_ids(request.state.viewer)
     response.headers[TOTAL_HEADER] = str(await count_rows(session, scope, listed_projects))
-    return await list_rows(session, scope, limit, offset, listed_projects)
+    rows = await list_rows(session, scope, limit, offset, listed_projects)
+    return await with_holds(request.app.state.settings, session, rows)
 
 
 @router.get(
@@ -168,6 +171,7 @@ async def list_runs(  # noqa: PLR0913 - the route's parameters
 )
 async def list_project_runs(  # noqa: PLR0913 - the route's parameters
     project: str,
+    request: Request,
     response: Response,
     session: Session,
     scope: Annotated[ProjectRunFilter, Query()],
@@ -178,7 +182,8 @@ async def list_project_runs(  # noqa: PLR0913 - the route's parameters
     """Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project."""
     scope_of_project = RunFilter(**scope.model_dump(), project=project)
     response.headers[TOTAL_HEADER] = str(await count_rows(session, scope_of_project))
-    return await list_rows(session, scope_of_project, limit, offset)
+    rows = await list_rows(session, scope_of_project, limit, offset)
+    return await with_holds(request.app.state.settings, session, rows)
 
 
 @router.get("/runs/{run_id}", dependencies=[USER, project("read", by_run(), anonymous=True)])

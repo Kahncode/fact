@@ -13,7 +13,8 @@ deterministic. Each project's candidates are ordered on their own; the projects 
 active runs first (then by name), each offering its next task into its runner pool's free slots: projects naming the
 same pool share its `max_concurrent_runs`, and a new task starts only within the free slots the pool's connected
 runners advertise (`fact.core.capacity`), and never while the pool is paused (POOL_PAUSED, `fact.core.pool_pause`).
-A run asking for a slot is granted it whatever pauses its pool.
+A run asking for a slot is listed by its pool's cap alone: which of them a paused pool holds is the API's to decide
+when it grants them (`fact.api.run_holds`).
 """
 
 from collections import deque

@@ -2082,7 +2082,8 @@ export interface paths {
          *     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
          *     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
          *     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
-         *     Each row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects
+         *     Each row adds its task's title, its current stage, its PRs and what holds it (its pool's pause). Only the runs of
+         *     the viewer's own projects
          *     (`listed`).
          */
         get: operations["list_runs_api_v1_runs_get"];
@@ -2306,6 +2307,26 @@ export interface paths {
          *     A change set recorded `merged` or `closed` resolves the run's `prs_ready`.
          */
         put: operations["record_output_api_v1_runs__run_id__outputs__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/pool-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Pool Hold
+         * @description Say what holds the run before its next step that needs the runner: its pool's pause; none when it may go on.
+         */
+        get: operations["read_pool_hold_api_v1_runs__run_id__pool_hold_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4752,6 +4773,13 @@ export interface components {
             median: number;
         };
         /**
+         * PoolHoldAnswer
+         * @description `GET /api/v1/runs/{id}/pool-hold`, and the `read_pool_hold` activity's result: the run's hold, None: none.
+         */
+        PoolHoldAnswer: {
+            hold?: components["schemas"]["RunHold"] | null;
+        };
+        /**
          * PoolLoad
          * @description A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project.
          */
@@ -4798,6 +4826,8 @@ export interface components {
             set_at: string;
             /** Set By */
             set_by: string;
+            /** Since */
+            since?: string | null;
         };
         /** PoolSlots */
         PoolSlots: {
@@ -5575,6 +5605,7 @@ export interface components {
             outcome: string | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
+            pool_hold?: components["schemas"]["RunHold"] | null;
             /** Project Id */
             project_id: number;
             /** Prs */
@@ -5630,6 +5661,18 @@ export interface components {
          * @enum {string}
          */
         RunEndCause: "out_of_attempts" | "timed_out" | "not_passed";
+        /**
+         * RunHold
+         * @description What holds a run going on: its pool's pause, until when (None: until a person resumes it) and why.
+         */
+        RunHold: {
+            /** Detail */
+            detail: string;
+            /** Paused Until */
+            paused_until: string | null;
+            /** Pool */
+            pool: string;
+        };
         /** RunOut */
         RunOut: {
             /** Cache Read Tokens */
@@ -5752,6 +5795,7 @@ export interface components {
             outcome: string | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
+            pool_hold?: components["schemas"]["RunHold"] | null;
             /** Project Id */
             project_id: number;
             /** Prs */
@@ -11590,6 +11634,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_pool_hold_api_v1_runs__run_id__pool_hold_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolHoldAnswer"];
                 };
             };
             /** @description Validation Error */

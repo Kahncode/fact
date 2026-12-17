@@ -140,6 +140,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
         """
         if self._skipped_when_dry(run):
             return self.dry_output(), StepResult(outcome=StepOutcome.PASSED, summary=f"{self.id}: skipped in a dry run")
+        await run.pool_holds.before_step()  # a paused pool holds the run here
         handle = await run.workspace() if self.workspace else await run.runner()
         since = await run.checkpoints.heads() if self.writes else None  # for what the step changed
         spec = ScriptStepInput(

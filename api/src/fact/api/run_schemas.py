@@ -18,6 +18,7 @@ from fact.core.enums import (
     StepOutcome,
     StepStatus,
 )
+from fact.core.pool_pause import RunHold
 from fact.core.run_end import RunEnd
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -234,6 +235,8 @@ class RunRow(RunOut):
     task_url: str | None = None  # the task's page in its tracker; None for an internal task
     current_stage: CurrentStage | None = None  # None for a finished run, or one with no step yet
     prs: list[RunPR] = Field(default_factory=list)
+    # what holds the run while it waits for a slot: its pool's pause, until when (`fact.api.run_holds`); None: nothing
+    pool_hold: RunHold | None = None
 
 
 class TaskNeeds(BaseModel):
@@ -275,3 +278,4 @@ class RunDetail(RunOut):
     prs: list[RunPR] = Field(default_factory=list)
     handoff_ref: str | None = None  # the artifact key of the handoff note the run left at its end, once written
     needs: TaskNeeds | None = None  # what the run needs from a person; None when nothing asks
+    pool_hold: RunHold | None = None  # what holds the run while it waits for a slot, as on its row

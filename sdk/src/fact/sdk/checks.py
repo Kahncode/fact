@@ -105,6 +105,7 @@ async def fact_dir_changed(run: Run, handle: WorkspaceHandle, repo: str) -> bool
 
 async def run_checks(checks: Checks, run: Run) -> list[Failure]:
     """Run every check in every repository (the default `run` slot); the run keeps the results for the PR."""
+    await run.pool_holds.before_step()  # a paused pool holds the run here
     handle = await run.workspace()
     results: list[Failure] = []
     repos = list(handle.repos)

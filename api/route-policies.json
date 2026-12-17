@@ -763,6 +763,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/runs/{run_id}/pool-hold",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/runs/{run_id}/scores",
     "class": "user",
     "policy": "project(read, by_run(run_id), anonymous)"

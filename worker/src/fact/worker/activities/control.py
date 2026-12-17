@@ -7,6 +7,8 @@ Control activities: bookkeeping a workflow needs around its steps.
   run's activities run on its build.
 - `record_run_slot`: give the run's pool slot back before a long wait, or ask for one once it has work again
   (`POST /runs/{id}/slot`); it returns whether the run holds one now (else the `slot_granted` signal brings it).
+- `read_pool_hold`: before a step that needs the runner, whether the run's pool's pause holds it
+  (`GET /runs/{id}/pool-hold`, `fact.sdk.pool_holds`); it returns the hold, none when the run may go on.
 - `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
   replaces it, so a retry is harmless.
 - `record_message`: a message joins the task's conversation (`fact.core.conversation`), by run and key; recording it
@@ -24,6 +26,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import (
+    READ_POOL_HOLD,
     RECORD_MESSAGE,
     RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
@@ -32,10 +35,17 @@ from fact.core.activity_contract import (
     RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
 )
-from fact.core.activity_inputs import RecordOutputInput, RunFinishedInput, RunSlotInput, RunStartedInput
+from fact.core.activity_inputs import (
+    PoolHoldInput,
+    RecordOutputInput,
+    RunFinishedInput,
+    RunSlotInput,
+    RunStartedInput,
+)
 from fact.core.conversation import RecordMessageInput
 from fact.core.enums import RunStatus
 from fact.core.logging import bind_run, get_logger
+from fact.core.pool_pause import PoolHoldAnswer
 from fact.core.step_inputs import StepInstructionsInput, StepOutcomeInput
 from fact.core.turn_timings import TIMING_EVENT, TIMINGS_KEY
 from fact.core.version import VERSION
@@ -96,6 +106,15 @@ class ControlActivities:
             log.info("run_slot_asked" if spec.ask else "run_slot_released", holds_slot=holds)
         return holds
 
+    @activity.defn(name=READ_POOL_HOLD)
+    async def read_pool_hold(self, spec: PoolHoldInput) -> PoolHoldAnswer:
+        response = await self._send(spec.run_id, "get", f"{self._base}/runs/{spec.run_id}/pool-hold")
+        answer = PoolHoldAnswer.model_validate(response.json())
+        if answer.hold is not None:
+            with bind_run(spec.run_id):
+                log.info("run_held_by_pool", pool=answer.hold.pool, detail=answer.hold.detail)
+        return answer
+
     @activity.defn(name=RECORD_OUTPUT)
     async def record_output(self, spec: RecordOutputInput) -> None:
         output = spec.output
@@ -141,7 +160,7 @@ class ControlActivities:
         with bind_run(run_id):
             log.info("run_recorded", **{k: str(v) for k, v in body.items()})
 
-    async def _send(self, run_id: str, method: str, url: str, body: dict[str, Any]) -> httpx.Response:
+    async def _send(self, run_id: str, method: str, url: str, body: dict[str, Any] | None = None) -> httpx.Response:
         """Send `body`; a 4xx will not get better on retry, anything else is left to the activity's retry policy."""
         try:
             response = await self._http.request(method, url, json=body)

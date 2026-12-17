@@ -16,7 +16,9 @@ runner process on a machine, a draining generation's included, learns its accoun
 When a window reaches `1 - claude.reserve` (`fact.core.usage_reserve`: five-hour 90%, weekly 95% by default) it writes
 a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
 window's reset plus `RESET_MARGIN`, with the windows and their utilization as the reason, then sleeps until the pause
-ends: it neither reads nor writes meanwhile. Several runners writing is harmless: a runner only moves a pause's end
+ends: it neither reads nor writes meanwhile. A session the account refused (`refused`, a `Refusal` from any harness that
+reports one) pauses them too, until the limit's reset plus `RESET_MARGIN`, else for `REFUSED_PAUSE`; the run waits for
+it and resumes the session (`fact.sdk.pool_holds`). A pause not written to every pool is written again each round. Several runners writing is harmless: a runner only moves a pause's end
 later, never earlier. With `ANTHROPIC_API_KEY` set the harness bills the API: nothing is read.
 Pools served by other runners on the same subscription are paused by those runners, which see the same windows in
 their own steps (A runner pool can be paused).
@@ -24,7 +26,8 @@ their own steps (A runner pool can be paused).
 
 import asyncio
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -33,7 +36,7 @@ from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageUnavaila
 from fact.core.logging import get_logger
 from fact.core.runner_auth import MACHINE_HEADER
 from fact.core.settings_sections import ClaudeSettings
-from fact.core.usage_reserve import full_reason, paused_until, reserve_windows
+from fact.core.usage_reserve import RESET_MARGIN, full_reason, paused_until, reserve_windows
 
 log = get_logger(__name__)
 
@@ -41,6 +44,19 @@ API_KEY_VAR = "ANTHROPIC_API_KEY"
 API_PREFIX = "/api/v1"
 READ_INTERVAL = timedelta(minutes=5)  # the usage endpoint is read at most this often
 MAX_BACKOFF = timedelta(hours=1)  # the longest wait after refused reads
+REFUSED_PAUSE = timedelta(hours=1)  # how long a refused session pauses the pools when its harness gave no reset
+REFUSED_REASON = "the account's usage limit refused a session"
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """A session the account's usage limit refused (`rate_limited`): when the limit resets, when its harness said."""
+
+    resets_at: datetime | None = None
+
+
+# what an agent step hands the runner: the windows its session saw, and its refusal (None: it was not refused)
+type OnUsage = Callable[[ClaudeUsage, Refusal | None], Awaitable[None]]
 
 
 def read_login_usage() -> ClaudeUsage:
@@ -82,6 +98,7 @@ class UsageWatch:
         self.newest = newest  # whether it reads the endpoint, set once it knows its generation (`still_newest`)
         self.usage = ClaudeUsage()
         self.paused_until: datetime | None = None  # the pause it wrote: no read nor write before then
+        self._refused_until: datetime | None = None  # a refused session's pause, until written and over
         self._next_read: datetime | None = None
         self._failures = 0
 
@@ -92,7 +109,7 @@ class UsageWatch:
         if self.paused_until is not None and now < self.paused_until:
             return False
         if self.paused_until is not None:  # the pause ended: what it saw before is stale
-            self.paused_until, self.usage = None, ClaudeUsage()
+            self.paused_until, self.usage, self._refused_until = None, ClaudeUsage(), None
         return True
 
     async def observe(self, usage: ClaudeUsage) -> None:
@@ -100,6 +117,22 @@ class UsageWatch:
         if not usage.windows or not self._active(self._clock()):
             return
         self.usage = self.usage.merge(usage)
+        await self._decide()
+
+    async def refused(self, refusal: Refusal) -> None:
+        """
+        Pause the pools after a session the account refused: until its reset (plus the margin), else `REFUSED_PAUSE`.
+
+        Even inside its own pause, which only moves later: the account refused before the reset it expected.
+        """
+        if not self._enabled:
+            return
+        now = self._clock()
+        resets = refusal.resets_at
+        until = resets + RESET_MARGIN if resets is not None and resets + RESET_MARGIN > now else now + REFUSED_PAUSE
+        if self.paused_until is not None and until <= self.paused_until:
+            return
+        self._refused_until = max(until, self._refused_until or until)
         await self._decide()
 
     async def round(self) -> None:
@@ -127,10 +160,13 @@ class UsageWatch:
 
     async def _decide(self) -> None:
         now = self._clock()
-        until = paused_until(self.usage, self._claude, now)
-        if until is None:
+        full = paused_until(self.usage, self._claude, now)
+        refused = self._refused_until if self._refused_until is not None and self._refused_until > now else None
+        if full is None and refused is None:
             return
-        reason = full_reason(reserve_windows(self.usage, self._claude))
+        until = max(at for at in (full, refused) if at is not None)
+        reasons = [full_reason(reserve_windows(self.usage, self._claude))] if full is not None else []
+        reason = "; ".join([*reasons, *([REFUSED_REASON] if refused is not None else [])])
         written = [await self._write(pool, until, reason) for pool in self._pools]
         if all(written):  # one not written: the next round writes again (a runner only moves the end later)
             self.paused_until = until

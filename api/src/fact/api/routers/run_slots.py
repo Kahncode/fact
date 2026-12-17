@@ -6,6 +6,10 @@ filled (`start_project_pool`): a freed slot goes to the oldest run asking for on
 asking gets one at once when a slot is free. A run a person waits on (`past_cap`: an interactive session resuming, as
 onboarding and planning do) holds one at once, past its pool's cap, as its start did. Both are idempotent, so an
 activity's retry changes nothing more.
+
+`GET /runs/{id}/pool-hold`: before a step that needs the runner, the run's `read_pool_hold` activity asks whether its
+pool's pause holds it (`fact.api.run_holds`); held, the run gives its slot and workspace back and asks for a slot,
+which `start_next` grants once the pause ends (`fact.sdk.pool_holds`).
 """
 
 from typing import Annotated
@@ -14,11 +18,13 @@ from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
+from fact.api.run_holds import run_hold
 from fact.api.run_totals import lock_run
 from fact.api.scheduler import start_project_pool
 from fact.core.enums import RunStatus
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
+from fact.core.pool_pause import PoolHoldAnswer
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -63,3 +69,13 @@ async def change_slot(
     if project is not None and run.status != RunStatus.FINISHED:
         background.add_task(start_project_pool, request.app.state, project)
     return out
+
+
+@router.get("/runs/{run_id}/pool-hold", dependencies=[RUNNER, runner(run=True)])
+async def read_pool_hold(run_id: str, request: Request, session: Session) -> PoolHoldAnswer:
+    """Say what holds the run before its next step that needs the runner: its pool's pause; none when it may go on."""
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    await require_run_pool(request, session, run)
+    return PoolHoldAnswer(hold=await run_hold(request.app.state.settings, session, run))
