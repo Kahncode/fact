@@ -11,6 +11,11 @@ A scheduled task's start, by the scheduler or Run now, consumes its fire: the tr
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
 while it is due.
 
+A project's `member` starts its runs (Run now): the route's policy is `write` on the project its body names
+(`fact.api.auth.resolvers.by_start`), and the start looks for the task in that project alone, so a task of another
+project is not found. The fields only the factory's own processes set (`FACTORY_FIELDS`: a scheduled start, overriding
+dependencies, no handoff note) are a factory admin's or the service's alone.
+
 Every start takes the task's pending instructions for its next run (`fact.api.run_instructions`), a Run now's own
 `instructions` stored first: the run gets them in `RunInput.instructions`, and they are taken only once Temporal took it.
 """
@@ -20,7 +25,9 @@ from typing import Annotated, Any
 
 from fact.api import analytics_runs, audit, run_instructions
 from fact.api.auth import USER
-from fact.api.auth.policy import factory_admin
+from fact.api.auth.access import is_factory_admin
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_start
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input, forcing
@@ -64,7 +71,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError
 
 log = get_logger(__name__)
-router = APIRouter(prefix="/api/v1", dependencies=[USER, factory_admin()])
+router = APIRouter(prefix="/api/v1", dependencies=[USER, project("write", by_start())])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
@@ -82,6 +89,15 @@ class RunStart(BaseModel):
     # a person's instructions for this run (Run now): stored pending just before the start, which takes them with any
     # a release left (`fact.api.run_instructions`)
     instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
+
+
+# each field only the factory's own processes set, with the value a person's start has (the UI's Run now sends it)
+FACTORY_FIELDS: dict[str, object] = {"override_deps": False, "scheduled": False, "handoff": True}
+
+
+def factory_fields(body: RunStart) -> list[str]:
+    """Return the fields of `body` set away from a person's start: only a factory admin or the service may set them."""
+    return [name for name, value in FACTORY_FIELDS.items() if getattr(body, name) != value]
 
 
 class RunStarted(BaseModel):
@@ -120,11 +136,21 @@ async def _routed(  # noqa: PLR0913 - the start's facts
 
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
 async def start_run(body: RunStart, request: Request, session: Session) -> RunStarted:
-    """Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`)."""
-    viewer = request.state.viewer.user_id
-    started = await start_task(request.app.state, body, session, user=viewer, author=await author_of(request, session))
-    project = await session.scalar(select(Project).where(Project.name == started.project))
-    await audit.record(session, request, "run.start", started.run_id, project=project)
+    """
+    Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`).
+
+    The task is looked for in the project the policy resolved alone (an operator naming none: in every project); a
+    field only the factory sets is 403 for anyone but a factory admin or the service.
+    """
+    viewer = request.state.viewer
+    if not is_factory_admin(viewer) and (reserved := factory_fields(body)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Only a factory admin may set {', '.join(reserved)}")
+    if (resolved := getattr(request.state, "project", None)) is not None:  # none: an operator's start by key alone
+        body = body.model_copy(update={"project": resolved.name})
+    author = await author_of(request, session)
+    started = await start_task(request.app.state, body, session, user=viewer.user_id, author=author)
+    project_row = await session.scalar(select(Project).where(Project.name == started.project))
+    await audit.record(session, request, "run.start", started.run_id, project=project_row)
     await session.commit()
     return started
 

@@ -6,13 +6,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fact.api import organizations
 from fact.api.app import create_app
 from fact.core.activity_contract import workflow_queue
+from fact.core.factory_project import DEFAULT_ORGANIZATION
+from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
+from people import cookie_headers, person
 from routing_env import FakeRoute, pin_of
+from sqlalchemy import select
 from task_repo import PROJECT, PROJECT_YAML, write
 from temporalio.client import Client
 
@@ -93,6 +98,21 @@ class FailingClient(FakeRoute):
 
 async def start(client: AsyncClient, **body: Any) -> Any:  # noqa: ANN401
     return await client.post("/api/v1/runs", json={"project": PROJECT, **body})
+
+
+async def with_role(app: FastAPI, name: str, role: str) -> AsyncClient:
+    """
+    Return a client signed in as a new person with `role` on `PROJECT`; close it after use.
+
+    `PROJECT` moves to the `default` organization first: in a dev environment every project is internal, where no role
+    counts.
+    """
+    async with app.state.sessions() as session, session.begin():
+        row = await session.scalar(select(Project).where(Project.name == PROJECT))
+        assert row is not None
+        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+    headers = cookie_headers(await person(app, name, {PROJECT: role}), "http://test")
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers)
 
 
 async def finish(client: AsyncClient, run_id: str, outcome: str = "succeeded") -> None:

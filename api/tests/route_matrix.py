@@ -1,8 +1,8 @@
 """
 The route matrix: every route, sent by every principal about each sort of project, against `route_matrix_oracle`.
 
-A route about a project (a path naming one of its resources, or the stream's topic) is sent once per project; any
-other once. A few routes get the request their handler needs to reach its own pool check (`REQUESTS`); every other
+A route about a project (a path naming one of its resources, the stream's topic, or a start's body) is sent once per
+project; any other once. A few routes get the request their handler needs to reach its own pool check (`REQUESTS`); every other
 request is `{}`, which a route that takes a body refuses (422) after auth let it through.
 """
 
@@ -20,6 +20,7 @@ STEP = '{"stage_id": "implement", "executor": "agent", "attempt": 2, "queued_at"
 # (method, path) -> (query, body), `{project}` replaced by the project's name
 REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
     ("GET", "/api/v1/stream"): ("topic=project:{project}", ""),
+    ("POST", "/api/v1/runs"): ("", '{"project": "{project}"}'),  # no task: an allowed start is refused (422)
     ("HEAD", "/api/v1/artifacts/{key:path}"): ("", ""),
     ("PUT", "/api/v1/artifacts/{key:path}"): ("", "log"),
     ("PATCH", "/api/v1/artifacts/{key:path}"): ("offset=0", "log"),
@@ -79,7 +80,9 @@ def app_routes(app: FastAPI) -> list[tuple[str, str]]:
 
 def projects_of(method: str, path: str) -> list[str]:
     """Return the projects a route is sent about: all three when it names one, else the public one's values."""
-    about_one = bool(set(fixture_names(path)) & OWNED) or "{project}" in REQUESTS.get((method, path), ("", ""))[0]
+    about_one = bool(set(fixture_names(path)) & OWNED) or any(
+        "{project}" in each for each in REQUESTS.get((method, path), ())
+    )
     return list(CASE_OF) if about_one else [PUBLIC]
 
 

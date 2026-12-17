@@ -687,7 +687,7 @@
     "method": "POST",
     "path": "/api/v1/runs",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "project(write, by_start(project, task_key))"
   },
   {
     "method": "GET",

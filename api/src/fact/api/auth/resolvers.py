@@ -2,7 +2,10 @@
 Resolvers: how a project policy finds the project a request is about (`docs/spec/access.md`, Auth).
 
 Each reads the path: the project's name, a run id, a task key, a gate (through its run), a step (through its run) or
-an artifact key (its `runs/<run>/` prefix), and returns the project or answers 404.
+an artifact key (its `runs/<run>/` prefix), and returns the project or answers 404. A start (`POST /runs`) names its
+project in its body instead (`by_start`): its `project`, else its task's (an internal key's own project, any other the
+project of its full mirror row). A start naming no project the mirror knows of resolves to none, which only an operator
+passes (`fact.api.auth.policy`): it searches every project's task source.
 
 A factory run with a subject project takes its access from the subject (`docs/spec/onboarding.md`, Onboarding a project,
 Who acts on it; `docs/spec/ui-chats.md`, AI edit): the project it works for (`Run.for_project_id`, an AI edit), else its
@@ -22,6 +25,7 @@ from fact.api.mirror import store as mirror_store
 from fact.core.factory_project import is_factory
 from fact.core.models import Project, Run, Step
 from fact.core.task_mirror_models import MirroredTask
+from fact.core.tasks import is_internal, parse_key
 from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,6 +46,7 @@ class By(StrEnum):
     GATE = "gate"
     ARTIFACT = "artifact"
     STEP = "step"
+    START = "start"
 
 
 @dataclass(frozen=True)
@@ -62,10 +67,13 @@ class Resolver:
 
     def __str__(self) -> str:
         """Write the resolver as the route snapshot does: `by_run(run_id)`, `by_gate(gate_id, run_id)`."""
+        if self.by is By.START:  # the body's fields, not the path's
+            return f"by_start({PROJECT_PARAM}, {self.param})"
         params = f"{self.param}, {self.run_param}" if self.by is By.GATE else self.param
         return f"by_{self.by}({params})"
 
-    async def __call__(self, request: Request, session: AsyncSession) -> Resolved:
+    async def __call__(self, request: Request, session: AsyncSession) -> Resolved | None:
+        """Return the request's project; None only for a start naming none (`_by_start`), which an operator may make."""
         value = str(request.path_params.get(self.param, ""))
         named = request.path_params.get(PROJECT_PARAM)
         if self.by is By.PROJECT:
@@ -74,6 +82,11 @@ class Resolver:
             found = _plain(await _by_task(session, value, named))
         elif self.by is By.STEP:
             found = await _by_step(session, value)
+        elif self.by is By.START:
+            named_by_body = await _by_start(request, session, self.param)
+            if named_by_body is None:
+                return None
+            found = _plain(named_by_body.project)
         else:
             found = await _by_run(session, self._run_id(request, value))
         if found is None or (named is not None and found.project.name != named):
@@ -156,6 +169,46 @@ async def _by_task(session: AsyncSession, key: str, named: str | None) -> Projec
     return await _by_name(session, named) if named is not None and key else None
 
 
+@dataclass(frozen=True)
+class _Named:
+    project: Project | None  # None: the name the body gives is no project's
+
+
+async def _by_start(request: Request, session: AsyncSession, key_field: str) -> _Named | None:
+    """
+    Return the project a start's JSON body names: its `project`, else its task's; None when it names none.
+
+    An internal task is its key's project's (`fact:<project>/<name>`), any other its full mirror row's. A start naming
+    no project the mirror knows of searches every project's task source, which only an operator may do.
+    """
+    named, key = await _start_fields(request, key_field)
+    if named:
+        return _Named(await _by_name(session, named))
+    if not key:
+        return None
+    if is_internal(key):
+        try:
+            return _Named(await _by_name(session, parse_key(key).project or ""))
+        except ValueError:
+            return None
+    row = await mirror_store.find(session, key)
+    if row is None or row.minimal or row.project is None:
+        return None
+    return _Named(await _by_name(session, row.project))
+
+
+async def _start_fields(request: Request, key_field: str) -> tuple[str, str]:
+    """Return a start body's project and task key, each "" when it is not a string (the route refuses the body)."""
+    try:
+        body = await request.json()
+    except ValueError:  # not JSON: the route refuses it (422) once the caller may start runs at all
+        return "", ""
+    if not isinstance(body, dict):
+        return "", ""
+    named, key = body.get(PROJECT_PARAM), body.get(key_field)
+    return (named if isinstance(named, str) else ""), (key if isinstance(key, str) else "")
+
+
 async def find_project(session: AsyncSession, name: str) -> Project | None:
     """Return the project named `name`, or None."""
     return await _by_name(session, name)
@@ -183,3 +236,8 @@ def by_artifact(param: str = "key") -> Resolver:
 
 def by_step(param: str = "step_id") -> Resolver:
     return Resolver(By.STEP, param)
+
+
+def by_start(key_field: str = "task_key") -> Resolver:
+    """Find a start's project from its body: its `project`, else the project of its task `key_field` (`_by_start`)."""
+    return Resolver(By.START, key_field)
