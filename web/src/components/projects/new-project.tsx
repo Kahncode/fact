@@ -17,16 +17,15 @@ import { suggestedName } from "@/lib/factory";
 import { overLimit } from "@/lib/limits";
 
 // New project (docs/spec/ui-home.md, Projects and New project): pick a repository the GitHub App
-// reaches, name the project and, for a home without `.fact/project.yaml`, choose where its tasks come from; Where its
-// tasks run is always asked. The project extends fact's stock workflows, so how it merges and which agent it runs are
-// theirs. Creating it starts its onboarding run with those choices
+// reaches, name the project and, for a home without `.fact/project.yaml`, choose where its tasks come from. Where they
+// run is the onboarding view's Connect a runner. The project extends fact's stock workflows, so how it merges and
+// which agent it runs are theirs. Creating it starts its onboarding run with that choice
 // (docs/spec/onboarding.md, Onboarding a project, Start).
 
 type Choices = Schemas["OnboardingChoices"];
 
 const DEFAULT_CHOICES: Choices = {
   task_source: "github",
-  runner_pool: "docker",
 };
 
 function taskOptions(home: string): RadioCardOption<Choices["task_source"]>[] {
@@ -56,19 +55,6 @@ function taskOptions(home: string): RadioCardOption<Choices["task_source"]>[] {
     },
   ];
 }
-
-const WHERE: RadioCardOption<Choices["runner_pool"]>[] = [
-  {
-    value: "docker",
-    title: "Docker on your machine",
-    help: "Each task runs in its own container. Needs Docker Desktop.",
-  },
-  {
-    value: "local",
-    title: "On your machine without a sandbox",
-    help: "Tasks run directly on the machine. Faster to set up; the agent can reach everything you can.",
-  },
-];
 
 /** Tasks for a home without `.fact/project.yaml`; the note for one that has it. */
 function ConfigOptions({
@@ -103,8 +89,8 @@ function ConfigOptions({
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        fact writes its config into <code>{home}</code>, following fact&apos;s own workflows, and
-        opens a PR for you to merge. You can change any of this later with AI edit in Settings.
+        fact writes its config into <code>{home}/.fact</code>, following fact&apos;s own workflows,
+        and opens a PR for you to merge. You can change any of this later with AI edit in Settings.
       </p>
       <RadioCards
         title="Tasks"
@@ -171,19 +157,10 @@ function Create({
       </Section>
       <Section title="Set up the project">
         <ConfigOptions home={home} choices={choices} onChange={setChoices} />
-        <div className="flex flex-col gap-2">
-          <RadioCards
-            title="Where its tasks run"
-            value={choices.runner_pool}
-            options={WHERE}
-            onChange={(runner_pool) => {
-              setChoices({ ...choices, runner_pool });
-            }}
-          />
-          <p className="text-sm text-muted-foreground">
-            You connect the machine while fact sets the project up.
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          While fact sets it up, you connect a runner for its tasks: your computer or a cloud
+          server.
+        </p>
       </Section>
       <div className="flex flex-col gap-3">
         <Button

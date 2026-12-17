@@ -133,7 +133,7 @@ for (const theme of THEMES) {
 
   test(`New project's options render in the ${theme} theme`, async ({ page }) => {
     const errors = await withSystemTheme(page, theme);
-    // a home without `.fact/project.yaml` asks Tasks and where they run as radio cards
+    // a home without `.fact/project.yaml` asks Tasks as radio cards
     await page.goto("/new/project");
     await page.getByRole("radio", { name: "example/no-config" }).check();
     const tasks = page.getByRole("radiogroup", { name: "Tasks", exact: true });

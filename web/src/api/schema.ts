@@ -4802,12 +4802,6 @@ export interface components {
          */
         OnboardingChoices: {
             /**
-             * Runner Pool
-             * @default docker
-             * @enum {string}
-             */
-            runner_pool: "docker" | "local";
-            /**
              * Task Source
              * @default github
              * @enum {string}

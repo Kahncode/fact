@@ -22,7 +22,9 @@ export function FirstSteps({ installUrl }: { installUrl: string | null | undefin
         <p className="text-muted-foreground">Pick it and name the project</p>
       </Step>
       <Step n={3}>
-        <p className="text-muted-foreground">Connect your machine, where its tasks run</p>
+        <p className="text-muted-foreground">
+          Connect a runner for its tasks: your computer or a cloud server
+        </p>
       </Step>
       <Step n={4}>
         <p className="text-muted-foreground">Merge the setup PR</p>

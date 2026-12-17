@@ -40,7 +40,7 @@ const WHERE = [
   {
     value: "server",
     title: "A Linux server",
-    help: "A VPS or a dedicated machine. The runner gets an account of its own and starts at boot.",
+    help: "A cloud VM or a dedicated machine. The runner gets an account of its own and starts at boot.",
   },
   {
     value: "existing",
@@ -84,7 +84,7 @@ export function ConnectRunner({
   project: string;
   /** The pool's own name, such as `default`. */
   pool: string;
-  /** `local`: chosen already (onboarding, a runner set up again), so the command says it; else the terminal asks. */
+  /** `local`: known already (a runner set up again), so the command says it; else the terminal asks. */
   runType?: RunType;
   /** The token this one takes the place of: a runner's row opened it. */
   replaces?: ReplacedToken | undefined;

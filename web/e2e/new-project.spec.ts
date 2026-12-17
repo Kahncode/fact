@@ -9,11 +9,10 @@ test("a new project is created onboarding and opens on its onboarding view", asy
   await page.getByRole("link", { name: "New project" }).click();
   await expect(page).toHaveURL(/\/new\/project$/);
 
-  // a home with `.fact/` is used as it is: no Tasks, but where its tasks run
+  // a home with `.fact/` is used as it is: no Tasks
   await page.getByRole("radio", { name: "example/shop" }).check();
   await expect(page.getByText(/already has a .fact\/ folder/)).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "Tasks", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("radiogroup", { name: "Where its tasks run" })).toBeVisible();
 
   // a home without one asks where its tasks come from, nothing of how it merges or which agent it runs
   await page.getByRole("radio", { name: "example/no-config" }).check();

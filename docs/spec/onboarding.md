@@ -21,13 +21,14 @@ New project asks for:
 - **The home repository**, from those the GitHub App reaches, with a link to install it on another.
 - **The project's name.** The suggested one is the repository's, without leading underscores. A name starting with `_` is a system name and never available.
 - **Tasks**, when the home's default branch has no `.fact/project.yaml`: the home's GitHub issues (the default) or fact's own tasks.
-- **Where its tasks run**, always: Docker on the person's machine (the default), or the machine without a sandbox.
 
 A project starts with one repository. A home that already has `.fact/project.yaml` is used as it is, and the form says so instead of asking for Tasks.
 
-The form offers no model, harness, merge policy or other knob, as a newcomer has no basis to choose them. They are the stock's, which the project extends, and AI edit changes them later. GitHub runners are not among the choices of where tasks run.
+The form offers no model, harness, merge policy or other knob, as a newcomer has no basis to choose them. They are the stock's, which the project extends, and AI edit changes them later.
 
-The choices are asked before the run because a list of choices needs no run.
+It does not ask where tasks run: the person connects a runner while the project is set up, with the same panel as in Settings. Why: the machine may be their computer or a cloud server, or come later, and its terminal already asks how it runs the pool. The form only says that a runner is needed.
+
+The choice is asked before the run because it needs no run.
 
 Only a person with `admin` on the home registers a project, and becomes its admin.
 
@@ -113,7 +114,7 @@ A project brings its own compute, so onboarding connects it ([Connecting a runne
 
 The run has a `connect` stage that opens when the run starts and goes on beside the others. It is awaited only before `activate`, so the person sets the machine up while the agents work.
 
-The onboarding view shows **Connect a runner** as one of its steps, with a command to run on the machine and a token made when the step opens. **Where its tasks run** sets the command's `--type`. It is not written to the project's config: how a machine runs a pool is the runner's choice.
+The onboarding view shows **Connect a runner** as one of its steps, with a command to run on the machine and a token made when the step opens. It is the panel of Settings, and the command asks in the terminal whether the machine runs the pool in Docker or without a sandbox. That is not written to the project's config: how a machine runs a pool is the runner's choice.
 
 The pool it joins is `default`, or the one a home with its own `.fact/project.yaml` declares. The token is accepted before any config of the project is merged.
 

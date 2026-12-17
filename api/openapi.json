@@ -3806,15 +3806,6 @@
         "additionalProperties": false,
         "description": "New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a task are read with `stored`.",
         "properties": {
-          "runner_pool": {
-            "default": "docker",
-            "enum": [
-              "docker",
-              "local"
-            ],
-            "title": "Runner Pool",
-            "type": "string"
-          },
           "task_source": {
             "default": "github",
             "enum": [

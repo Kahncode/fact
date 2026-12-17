@@ -456,7 +456,7 @@ wheels = [
 
 [[package]]
 name = "fact"
-version = "0.25.3"
+version = "0.26.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
