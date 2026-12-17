@@ -16,7 +16,7 @@ ARG PYTHON_VERSION=3.15
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends ca-certificates curl git git-lfs gnupg \
-    && curl --fail --silent --show-error --location "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash - \
+    && curl --fail --silent --show-error --location --retry 5 --retry-connrefused "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash - \
     && apt-get install --yes --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
@@ -47,15 +47,18 @@ RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps --only-shel
 # and testing/temporal_test_server.py's `VERSION` (testing/test_temporal_server.py checks they match): change them together.
 ARG TEMPORAL_TEST_SERVER_VERSION=1.41.1
 ARG TEMPORAL_CLI_VERSION=1.10.1
+# Each archive is downloaded to a file, retried on a network error or a 5xx, then extracted: a retry never appends to a
+# half-read pipe.
 RUN arch="$(dpkg --print-architecture)" \
     && mkdir /opt/temporal \
-    && curl --fail --silent --show-error --location \
+    && curl --fail --silent --show-error --location --retry 5 --retry-connrefused --output /tmp/test-server.tar.gz \
         "https://github.com/temporalio/sdk-java/releases/download/v${TEMPORAL_TEST_SERVER_VERSION}/temporal-test-server_${TEMPORAL_TEST_SERVER_VERSION}_linux_${arch}.tar.gz" \
-        | tar --extract --gzip --directory /opt/temporal --strip-components=1 \
-            "temporal-test-server_${TEMPORAL_TEST_SERVER_VERSION}_linux_${arch}/temporal-test-server" \
-    && curl --fail --silent --show-error --location \
+    && tar --extract --gzip --file /tmp/test-server.tar.gz --directory /opt/temporal --strip-components=1 \
+        "temporal-test-server_${TEMPORAL_TEST_SERVER_VERSION}_linux_${arch}/temporal-test-server" \
+    && curl --fail --silent --show-error --location --retry 5 --retry-connrefused --output /tmp/temporal-cli.tar.gz \
         "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/temporal_cli_${TEMPORAL_CLI_VERSION}_linux_${arch}.tar.gz" \
-        | tar --extract --gzip --directory /opt/temporal temporal
+    && tar --extract --gzip --file /tmp/temporal-cli.tar.gz --directory /opt/temporal temporal \
+    && rm /tmp/test-server.tar.gz /tmp/temporal-cli.tar.gz
 
 # The pinned betterleaks (`fact.core.secrets`), so the tests' scans never download it (conftest.py), at /opt/fact/tools,
 # where `fact.core.betterleaks.binary` looks first. This folder is the image's whole build context, so it cannot run
@@ -72,7 +75,7 @@ RUN case "$(dpkg --print-architecture)" in \
     esac \
     && target="/opt/fact/tools/betterleaks/${BETTERLEAKS_VERSION}/${platform}" \
     && mkdir -p "${target}" \
-    && curl --fail --silent --show-error --location --output /tmp/betterleaks.tar.gz \
+    && curl --fail --silent --show-error --location --retry 5 --retry-connrefused --output /tmp/betterleaks.tar.gz \
         "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/betterleaks_${BETTERLEAKS_VERSION}_${platform}.tar.gz" \
     && echo "${sha256}  /tmp/betterleaks.tar.gz" | sha256sum --check --strict \
     && tar --extract --gzip --file /tmp/betterleaks.tar.gz --directory "${target}" betterleaks \

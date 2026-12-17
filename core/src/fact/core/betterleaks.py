@@ -3,15 +3,17 @@ The pinned betterleaks binary (`docs/spec/secrets.md`, Secrets are scrubbed on w
 
 `VERSION` and `SHA256` (each release asset fact uses, from the release's `checksums.txt`) are the one place that names
 them. `binary(platform, data_dir)` returns the binary for a platform: the one an image installed under `PREINSTALLED`
-when it is there, else `<data_dir>/tools/betterleaks/<version>/<platform>/`, downloaded on first use, its SHA-256
-checked before it is extracted (a mismatch raises and leaves nothing behind), and reused after. A `linux` platform can
+when it is there, else `<data_dir>/tools/betterleaks/<version>/<platform>/`, downloaded on first use through the shared
+downloader (`fact.core.release_download`: retried, its SHA-256 checked before it is extracted, a mismatch raises and
+leaves nothing behind), and reused after. A `linux` platform can
 be asked for on any host (`linux_platform()`), for the binaries a sandbox needs.
 
-Standard library only: the images run this file alone at build, before the workspace is installed
-(`python betterleaks.py /opt/fact/tools`, see `docker/api.Dockerfile`).
+Standard library only: the images run this file alone at build, with `release_download.py` beside it, before the
+workspace is installed (`python betterleaks.py /opt/fact/tools`, see `docker/api.Dockerfile`). `scripts/install_tools.py`
+installs it for the tests and a developer.
 """
 
-import hashlib
+import importlib.util
 import io
 import platform as host
 import shutil
@@ -19,9 +21,27 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.request
 import zipfile
 from pathlib import Path
+from types import ModuleType
+
+
+def _downloader() -> ModuleType:
+    """`fact.core.release_download`; run alone (an image's build), the file of that name beside this one."""
+    if __package__:
+        from fact.core import release_download  # noqa: PLC0415 - imported here so the script form can load it by path
+
+        return release_download
+    spec = importlib.util.spec_from_file_location("release_download", Path(__file__).with_name("release_download.py"))
+    if spec is None or spec.loader is None:
+        msg = "betterleaks: release_download.py is not beside betterleaks.py"
+        raise ImportError(msg)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+release_download = _downloader()
 
 VERSION = "1.10.1"
 SHA256 = {
@@ -35,7 +55,6 @@ SHA256 = {
 RELEASE_URL = f"https://github.com/betterleaks/betterleaks/releases/download/v{VERSION}"
 # Where an image installs the binary at build (the same layout as `<data_dir>/tools`)
 PREINSTALLED = Path("/opt/fact/tools")
-DOWNLOAD_TIMEOUT_S = 120
 
 _ARCHES = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}
 _SYSTEMS = {"linux": "linux", "darwin": "darwin", "windows": "windows"}
@@ -83,18 +102,6 @@ def install_dir(root: Path, platform: str) -> Path:
     return root / "betterleaks" / VERSION / platform
 
 
-def _download(url: str) -> bytes:
-    if not url.startswith(("https://", "file:")):
-        msg = f"betterleaks: refusing to download from {url}"
-        raise BetterleaksError(msg)
-    try:
-        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_S) as response:  # noqa: S310 (checked above)
-            return response.read()
-    except OSError as exc:
-        msg = f"betterleaks: downloading {url} failed: {exc}"
-        raise BetterleaksError(msg) from exc
-
-
 def _extract(archive: bytes, platform: str) -> bytes:
     """Return the executable's bytes from the release archive; only that member is read, nothing is written."""
     name = _executable(platform)
@@ -118,12 +125,11 @@ def install(root: Path, platform: str) -> Path:
     path = target / _executable(platform)
     if path.is_file():
         return path
-    asset = _asset(platform)
-    archive = _download(f"{RELEASE_URL}/{asset}")
-    digest = hashlib.sha256(archive).hexdigest()
-    if digest != SHA256[platform]:
-        msg = f"betterleaks: {asset} has SHA-256 {digest}, not the pinned {SHA256[platform]}"
-        raise BetterleaksError(msg)
+    try:
+        archive = release_download.fetch(f"{RELEASE_URL}/{_asset(platform)}", SHA256[platform])
+    except release_download.ReleaseDownloadError as exc:
+        msg = f"betterleaks: {exc}"
+        raise BetterleaksError(msg) from exc
     executable = _extract(archive, platform)
     # Built aside and renamed into place, so a half-written binary is never found and two processes may race
     target.parent.mkdir(parents=True, exist_ok=True)

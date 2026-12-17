@@ -71,7 +71,7 @@ def _find_betterleaks(data_dir: Path) -> Path:
     for root in (betterleaks.PREINSTALLED, data_dir / "tools", REPO_ROOT / ".tools"):
         if (path := betterleaks.install_dir(root, platform) / name).is_file():
             return path
-    msg = "betterleaks is not installed: run `uv run python -I core/src/fact/core/betterleaks.py .tools` once"
+    msg = "betterleaks is not installed: run `uv run --no-project python -I scripts/install_tools.py .tools` once"
     raise SnapshotError(msg)
 
 

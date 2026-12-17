@@ -92,31 +92,32 @@ jobs:
               - "pyproject.toml"
               - "uv.lock"
               - ".github/workflows/ci.yaml"
+              - ".github/actions/tools/**"
 
   secrets:
     # Every change, docs included, is scanned for secrets with betterleaks over the commits it adds: the PR's, the push's,
     # or the last commit when run by hand. fact's config only (.github/betterleaks.toml, which waits for a person), with
     # `betterleaks:allow` comments and ignore files disregarded, so a committed allowlist cannot pass a secret.
     runs-on: ubuntu-latest
-    env:
-      BETTERLEAKS_VERSION: "1.10.1"
-      BETTERLEAKS_SHA256: c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Install betterleaks
-        run: |
-          asset="betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -fsSL -o "$RUNNER_TEMP/$asset" "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/$asset"
-          echo "${BETTERLEAKS_SHA256}  $RUNNER_TEMP/$asset" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP" betterleaks
+      # uv runs the install step's script; this job syncs nothing, so it keeps no package cache
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+          enable-cache: false
+      # the pinned betterleaks (fact.core.betterleaks), from the cache or downloaded and checked
+      - uses: ./.github/actions/tools
+        with:
+          tools: betterleaks
       - name: Scan the added commits
         env:
           RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || github.event_name == 'push' && format('{0}..{1}', github.event.before, github.sha) || '-1' }}
         run: |
           mkdir -p "$RUNNER_TEMP/no-ignore"
-          "$RUNNER_TEMP/betterleaks" git . --log-opts="$RANGE" --config .github/betterleaks.toml             --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-ignore" --redact --no-banner --verbose
+          .tools/betterleaks/*/linux_x64/betterleaks git . --log-opts="$RANGE" --config .github/betterleaks.toml             --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-ignore" --redact --no-banner --verbose
 
   lint:
     needs: paths
@@ -132,6 +133,10 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
+          # the wheels too (by default it keeps only what it built), so an unchanged uv.lock downloads no package; a
+          # pull request only reads the cache, `main` writes it
+          prune-cache: false
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: uv sync --locked
       # --no-fix: pyproject.toml's `fix = true` would fix a violation in the runner and pass
       - run: uv run ruff check --no-fix .
@@ -145,6 +150,9 @@ jobs:
       - run: uv run python scripts/process_liveness.py
       # docs/ is inert (AGENTS.md): nothing outside it reads a path under it
       - run: uv run python scripts/docs_inert.py
+      # tools come from the shared install step (scripts/install_tools.py), never a new release download
+      # (docs/guides/dependencies.md)
+      - run: uv run python scripts/release_downloads.py
       # every pencil mask matches its source under brand/pencil/ (the pre-commit hook makes them)
       - run: uv run python scripts/pencil_masks.py --check
       # fact's own workflows against this checkout's SDK; projects use .github/actions/check (fact `main` via uvx)
@@ -171,14 +179,17 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
+          # the wheels too (by default it keeps only what it built), so an unchanged uv.lock downloads no package; a
+          # pull request only reads the cache, `main` writes it
+          prune-cache: false
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: uv sync --locked
-      # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py): a test
-      # never downloads it
-      - run: uv run --no-project python -I core/src/fact/core/betterleaks.py .tools
-      # the pinned Temporal CLI, the same way, where testing/temporal_server.py finds its dev server
-      - run: uv run --no-project python -I testing/temporal_cli.py .tools
-      # and the pinned time-skipping test server, which temporalio would otherwise download on first use
-      - run: uv run --no-project python -I testing/temporal_test_server.py .tools
+      # the pinned tools, from the cache or downloaded and checked, where the tests find them: betterleaks for their
+      # scans (conftest.py), the Temporal CLI's dev server and the time-skipping server (testing/temporal_server.py),
+      # which a test never downloads
+      - uses: ./.github/actions/tools
+        with:
+          tools: betterleaks temporal-cli temporal-test-server
       # 4 xdist workers on the runner's 2 CPUs: the tests wait mostly on subprocesses (git) and the disk, not the CPU.
       # pytest-timeout fails a single deadlocked test after 60 s (pyproject.toml), but only once the test's thread is
       # back in Python: a test stuck past 120 s (in native code, say) gets every thread's stack dumped to the log by
@@ -210,14 +221,17 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
+          # the wheels too (by default it keeps only what it built), so an unchanged uv.lock downloads no package; a
+          # pull request only reads the cache, `main` writes it
+          prune-cache: false
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: uv sync --locked
-      # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py): a test
-      # never downloads it
-      - run: uv run --no-project python -I core/src/fact/core/betterleaks.py .tools
-      # the pinned Temporal CLI, the same way, where testing/temporal_server.py finds its dev server
-      - run: uv run --no-project python -I testing/temporal_cli.py .tools
-      # and the pinned time-skipping test server, which temporalio would otherwise download on first use
-      - run: uv run --no-project python -I testing/temporal_test_server.py .tools
+      # the pinned tools, from the cache or downloaded and checked, where the tests find them: betterleaks for their
+      # scans (conftest.py), the Temporal CLI's dev server and the time-skipping server (testing/temporal_server.py),
+      # which a test never downloads
+      - uses: ./.github/actions/tools
+        with:
+          tools: betterleaks temporal-cli temporal-test-server
       # As `test`'s, with Windows' slower tests: a shard's pytest takes 3.5 to 4 min (more shards rather than a longer
       # cap keep the run within 10 min); `--durations=30` names the slowest tests in the log.
       - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30 -o faulthandler_timeout=120
@@ -247,14 +261,17 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
+          # the wheels too (by default it keeps only what it built), so an unchanged uv.lock downloads no package; a
+          # pull request only reads the cache, `main` writes it
+          prune-cache: false
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: uv sync --locked
-      # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py): a test
-      # never downloads it
-      - run: uv run --no-project python -I core/src/fact/core/betterleaks.py .tools
-      # the pinned Temporal CLI, the same way, where testing/temporal_server.py finds its dev server
-      - run: uv run --no-project python -I testing/temporal_cli.py .tools
-      # and the pinned time-skipping test server, which temporalio would otherwise download on first use
-      - run: uv run --no-project python -I testing/temporal_test_server.py .tools
+      # the pinned tools, from the cache or downloaded and checked, where the tests find them: betterleaks for their
+      # scans (conftest.py), the Temporal CLI's dev server and the time-skipping server (testing/temporal_server.py),
+      # which a test never downloads
+      - uses: ./.github/actions/tools
+        with:
+          tools: betterleaks temporal-cli temporal-test-server
       - run: uv run pytest core/tests api/tests
         timeout-minutes: 10
 
@@ -275,13 +292,33 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
+          # the wheels too (by default it keeps only what it built), so an unchanged uv.lock downloads no package; a
+          # pull request only reads the cache, `main` writes it
+          prune-cache: false
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: uv sync --locked
       - uses: actions/setup-node@v7
         with:
           node-version: 22
       # corepack installs the pnpm version web/package.json pins
       - run: corepack enable
+      # pnpm's store from GitHub's cache, per lockfile, so an unchanged one downloads no package: a pull request only
+      # reads it, `main` writes it on a miss
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - id: pnpm-cache
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-web-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
+      - if: steps.pnpm-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-web-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
       # no code file over 300 lines (AGENTS.md, Quality gates), for a change under web/ alone
       - run: uv run --no-project python ../scripts/file_lengths.py
       - run: pnpm lint
@@ -294,16 +331,24 @@ jobs:
       - run: uv run python ../scripts/design_system.py --check
       - run: pnpm build
       # The browser download is most of this job's time: cache it per Playwright version (a new one is a new key; a
-      # miss is a normal install). The system libraries are installed on every run.
+      # miss is a normal install). The system libraries are installed on every run. A pull request only reads the
+      # cache, `main` writes it.
       - id: playwright
         run: echo "version=$(pnpm exec playwright --version)" >> "$GITHUB_OUTPUT"
       - id: browsers
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
+        continue-on-error: true
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
       - run: pnpm e2e
@@ -360,12 +405,29 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
+          enable-cache: false  # it syncs nothing: an empty cache must not take the key of the jobs that do
       - uses: actions/setup-node@v7
         with:
           node-version: 22
       # corepack installs the pnpm version site/package.json pins
       - run: corepack enable
+      # pnpm's store from GitHub's cache, per lockfile, so an unchanged one downloads no package: a pull request only
+      # reads it, `main` writes it on a miss
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - id: pnpm-cache
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-site-${{ runner.os }}-${{ hashFiles('site/pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
+      - if: steps.pnpm-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-site-${{ runner.os }}-${{ hashFiles('site/pnpm-lock.yaml') }}
       # no code file over 300 lines (AGENTS.md, Quality gates), for a change under site/ alone
       - run: uv run --no-project python ../scripts/file_lengths.py
       - run: pnpm lint
@@ -377,7 +439,8 @@ jobs:
 
   images:
     # The Railway images (docs/guides/deploy.md) build, and the api image migrates and serves /health and the UI on
-    # SQLite. Layers come from GitHub's build cache, so a rebuild costs only what changed.
+    # SQLite. Layers come from GitHub's build cache, so a rebuild costs only what changed. A pull request only reads
+    # it (its layers would serve no other PR): `main` writes it.
     needs: paths
     if: needs.paths.outputs.images == 'true'
     runs-on: ubuntu-latest
@@ -388,6 +451,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
+          enable-cache: false  # it syncs nothing: an empty cache must not take the key of the jobs that do
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
@@ -397,20 +461,20 @@ jobs:
           tags: fact-api:ci
           load: true
           cache-from: type=gha,scope=api
-          cache-to: type=gha,scope=api,mode=max,ignore-error=true
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=api,mode=max,ignore-error=true' || '' }}
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/control-worker.Dockerfile
           tags: fact-control-worker:ci
           cache-from: type=gha,scope=control-worker
-          cache-to: type=gha,scope=control-worker,mode=max,ignore-error=true
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=control-worker,mode=max,ignore-error=true' || '' }}
       - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
         timeout-minutes: 5
 
   temporal-image:
     # The Temporal server with fact's authorizer; its build runs the authorizer's Go tests (5 minutes uncached, and
-    # nothing else changes it): a PR builds it only when its inputs changed.
+    # nothing else changes it): a PR builds it only when its inputs changed, reading the cache `main` writes.
     needs: paths
     if: needs.paths.outputs.temporal == 'true'
     runs-on: ubuntu-latest
@@ -423,7 +487,7 @@ jobs:
           file: docker/temporal.Dockerfile
           tags: fact-temporal:ci
           cache-from: type=gha,scope=temporal
-          cache-to: type=gha,scope=temporal,mode=max,ignore-error=true
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=temporal,mode=max,ignore-error=true' || '' }}
 
   ci-ok:
     # The one check a branch ruleset requires: it always runs, and passes when every job it waits on passed or was
@@ -454,6 +518,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
+          enable-cache: false  # it syncs nothing: an empty cache must not take the key of the jobs that do
       - id: changes
         run: uv run --no-project python scripts/deploy_changes.py ${{ github.event.before }} ${{ github.sha }} >> "$GITHUB_OUTPUT"
 
@@ -487,6 +552,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
+          cache-suffix: deploy  # the deploy group's packages, apart from the tests'
       - run: uv sync --locked --group deploy
       # the Railway CLI evaluates .railway/railway.py with the `python3` on PATH: this environment's, with railway_sdk
       - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
@@ -532,6 +598,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           python-version: "3.15"
+          cache-suffix: deploy  # the deploy group's packages, apart from the tests'
       - if: ${{ !cancelled() }}
         run: uv sync --locked --group deploy
       - if: ${{ !cancelled() }}

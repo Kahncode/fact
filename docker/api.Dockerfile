@@ -51,14 +51,8 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python \
     PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     FACT_ENV=production
-# The commit the image is built from (the image has no `.git`): `GET /api/v1/version` names it, and the control worker
-# and the runners follow it. Railway passes its own RAILWAY_GIT_COMMIT_SHA to the build; FACT_FACTORY_SHA (CI's
-# `images` job) takes precedence.
-ARG FACT_FACTORY_SHA=""
-ARG RAILWAY_GIT_COMMIT_SHA=""
-ENV FACT_FACTORY_SHA=${FACT_FACTORY_SHA:-$RAILWAY_GIT_COMMIT_SHA}
 WORKDIR /app
-# Dependencies first, from the lock alone, so a code change reuses this layer
+# Dependencies first, from the lock alone, so a code change reuses this layer (and the commit's SHA comes after them)
 COPY pyproject.toml uv.lock .python-version ./
 COPY core/pyproject.toml core/
 COPY api/pyproject.toml api/
@@ -68,11 +62,19 @@ COPY cli/pyproject.toml cli/
 COPY harness/pyproject.toml harness/
 RUN uv sync --locked --no-dev --package fact-api --no-install-workspace
 # The pinned betterleaks (`fact.core.secrets`), downloaded and checked against its SHA-256 by the module that pins it,
-# alone (standard library only), at /opt/fact/tools, where `fact.core.betterleaks.binary` looks first
-COPY core/src/fact/core/betterleaks.py /tmp/betterleaks.py
-RUN python -I /tmp/betterleaks.py /opt/fact/tools && rm /tmp/betterleaks.py
+# alone (standard library only, with the shared downloader beside it), at /opt/fact/tools, where
+# `fact.core.betterleaks.binary` looks first
+COPY core/src/fact/core/betterleaks.py core/src/fact/core/release_download.py /tmp/fact-tools/
+RUN python -I /tmp/fact-tools/betterleaks.py /opt/fact/tools && rm -r /tmp/fact-tools
 COPY . .
 RUN uv sync --locked --no-dev --package fact-api
+# The commit the image is built from (the image has no `.git`): `GET /api/v1/version` names it, and the control worker
+# and the runners follow it. Railway passes its own RAILWAY_GIT_COMMIT_SHA to the build; FACT_FACTORY_SHA (CI's
+# `images` job) takes precedence. Set below every step that does not need it, so a new commit reuses the dependency
+# and betterleaks layers above.
+ARG FACT_FACTORY_SHA=""
+ARG RAILWAY_GIT_COMMIT_SHA=""
+ENV FACT_FACTORY_SHA=${FACT_FACTORY_SHA:-$RAILWAY_GIT_COMMIT_SHA}
 COPY --from=ui /app/web/dist web/dist
 RUN mkdir -p /data
 EXPOSE 8000

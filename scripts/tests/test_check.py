@@ -31,6 +31,7 @@ LINT = [
     "uv run ruff format .",
     "uv run lint-imports",
     "uv run python scripts/docs_inert.py",
+    "uv run python scripts/release_downloads.py",
     "uv run python scripts/process_liveness.py",
 ]
 FACT_CHECK = ["uv run python -m fact.sdk.check .fact", "uv run python -m fact.sdk.check factory/.fact"]

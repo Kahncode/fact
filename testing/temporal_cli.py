@@ -1,20 +1,19 @@
 """
 The pinned Temporal CLI, whose dev server the tests start (`temporal_server.start_local`), installed ahead of them.
 
-`uv run --no-project python -I testing/temporal_cli.py .tools` puts it at `.tools/temporal/<version>/`, its SHA-256
-checked before it is extracted; once there, it is reused. CI and `scripts/setup.py` run it, so a test never downloads
-it. fact's sandbox image holds the same version already (`.fact/sandboxes/python/Dockerfile`). Standard library only,
-as it runs before the workspace is installed.
+`uv run --no-project python -I scripts/install_tools.py .tools` puts it at `.tools/temporal/<version>/`, downloaded by
+the shared downloader (`fact.core.release_download`), its SHA-256 checked before it is extracted; once there, it is
+reused. CI's install step (`.github/actions/tools`) and `scripts/setup.py` run it, so a test never downloads it. fact's
+sandbox image holds the same version already (`.fact/sandboxes/python/Dockerfile`). Standard library only, as it runs
+before the workspace is installed.
 """
 
-import hashlib
 import io
 import platform
-import subprocess
-import sys
 import tarfile
-import urllib.request
 from pathlib import Path
+
+from fact.core.release_download import fetch
 
 VERSION = "1.10.1"
 # each release archive's, from the release's `checksums.txt`
@@ -29,7 +28,6 @@ SHA256 = {
 PREINSTALLED = Path("/opt/temporal/temporal")  # fact's sandbox image's: nothing to install there
 RELEASE_URL = f"https://github.com/temporalio/cli/releases/download/v{VERSION}"
 ARCHES = {"x86_64": "amd64", "amd64": "amd64", "arm64": "arm64", "aarch64": "arm64"}
-DOWNLOAD_TIMEOUT_S = 120
 
 
 def installed_path(root: Path) -> Path:
@@ -44,12 +42,7 @@ def install(root: Path) -> Path:
         return path
     host = f"{platform.system().lower()}_{ARCHES[platform.machine().lower()]}"
     asset = f"temporal_cli_{VERSION}_{host}.tar.gz"
-    with urllib.request.urlopen(f"{RELEASE_URL}/{asset}", timeout=DOWNLOAD_TIMEOUT_S) as response:  # noqa: S310 - https
-        archive = response.read()
-    digest = hashlib.sha256(archive).hexdigest()
-    if digest != SHA256[host]:
-        msg = f"{asset} has SHA-256 {digest}, not the pinned {SHA256[host]}"
-        raise RuntimeError(msg)
+    archive = fetch(f"{RELEASE_URL}/{asset}", SHA256[host])
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tarred:
         member = tarred.extractfile(path.name)
         if member is None:
@@ -62,8 +55,3 @@ def install(root: Path) -> Path:
     partial.chmod(0o755)
     partial.replace(path)  # whole or not there at all
     return path
-
-
-if __name__ == "__main__":
-    cli = PREINSTALLED if PREINSTALLED.is_file() else install(Path(sys.argv[1]))
-    subprocess.run([cli, "--version"], check=True)  # noqa: S603 - the binary just checked
