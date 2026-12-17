@@ -732,6 +732,18 @@
     "policy": "project(write, by_gate(gate_id, run_id))"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
+    "class": "user",
+    "policy": "project(read, by_gate(gate_id, run_id), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
+    "class": "user",
+    "policy": "project(write, by_gate(gate_id, run_id))"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/github-dispatch",
     "class": "service",

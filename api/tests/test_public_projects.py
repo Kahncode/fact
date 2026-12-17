@@ -59,7 +59,9 @@ class _Temporal:
 @pytest.fixture
 async def seeded(app: FastAPI) -> FastAPI:
     """
-    Projects `pub`, `priv` and `inner` (internal), each with a run, its step, an output, a task and an Inbox item.
+    Projects `pub`, `priv` and `inner` (internal), each with a run, its steps, an output, a task and an Inbox item.
+
+    One of each run's steps is a gate, whose chat a visitor of a public project reads.
 
     Each task is also a benchmark task, and each run is exposed to an experiment, for the Improve tab's reads.
     """
@@ -97,6 +99,8 @@ async def seeded(app: FastAPI) -> FastAPI:
                     ended_at=now,
                 )
             )
+            gate = {"gate_id": "needs_human-1", "details": {"summary": "Ship it?"}}  # `_url` names it
+            session.add(Step(run_id=run_id, stage_id="needs_human", executor="gate", attempt=1, outputs=gate))
             session.add(RunOutputRow(run_id=run_id, key="k", output_type="proposal"))  # `_url` names an output `k`
             session.add(MirroredTask(key=_task(name), project=name, title="t", state="open", body="b"))
             session.add(BenchmarkTask(project_id=row.id, task_key=_task(name)))  # the task is a benchmark task too
@@ -149,6 +153,7 @@ def _url(path: str, name: str) -> str:
         "workflow_type": "standard",
         "stage_id": "implement",
         "attempt": "1",
+        "gate_id": "needs_human-1",
         "name": "log",
         "notification_id": str(NOTIFICATION_IDS.get(name, 0)),
     }

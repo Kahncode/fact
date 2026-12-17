@@ -111,6 +111,8 @@ On `local` the cache is `<data_dir>/repos/cache/<owner>.<repo>.git`. On `docker`
 
 Why one volume per set of repositories: a run then cannot read one it has no token for.
 
+Each volume carries the label `fact.repos=true`. `fact cleanup` removes those no container mounts and no open run of their project can use, and `fact reset` all of them ([factory CLI](factory-cli.md)).
+
 ### The repository cache is read-only to sandboxes
 
 Only fact writes the cache, in a step of its own with no agent session. A run's container mounts it read-only.

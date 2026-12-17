@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 import typer
 from fact.cli.removal import Report
-from fact.cli.retention import clean_ended_runs, parse_duration
+from fact.cli.retention import clean_ended_runs, open_projects, parse_duration
 from fact.core import migrate
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.enums import RunStatus
@@ -90,6 +90,10 @@ def test_the_files_of_ended_runs_go_and_open_runs_stay(
     }
     assert with_files == set(RUNS) - gone
     assert asyncio.run(_rows(seeded)) == dict.fromkeys(RUNS, Decimal("1.25"))  # cost history survives
+
+
+def test_open_projects_names_the_projects_of_open_runs(seeded: Settings) -> None:
+    assert open_projects(seeded) == {"fact"}  # the cleanup keeps their repository caches
 
 
 @pytest.mark.parametrize(

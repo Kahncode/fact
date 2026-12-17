@@ -742,7 +742,8 @@
           "workflow": {
             "enum": [
               "plan",
-              "edit"
+              "edit",
+              "gate"
             ],
             "title": "Workflow",
             "type": "string"
@@ -1776,6 +1777,77 @@
         ],
         "title": "GateCard",
         "type": "string"
+      },
+      "GateChat": {
+        "description": "A gate's chat: its task, the project it is about, its last run, and its gate.",
+        "properties": {
+          "gate_id": {
+            "title": "Gate Id",
+            "type": "string"
+          },
+          "gate_open": {
+            "title": "Gate Open",
+            "type": "boolean"
+          },
+          "gate_project": {
+            "title": "Gate Project",
+            "type": "string"
+          },
+          "gate_run_id": {
+            "title": "Gate Run Id",
+            "type": "string"
+          },
+          "human_need": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Human Need"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "running": {
+            "default": false,
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "project",
+          "gate_run_id",
+          "gate_project",
+          "gate_id",
+          "gate_open",
+          "question"
+        ],
+        "title": "GateChat",
+        "type": "object"
       },
       "GateDecision": {
         "enum": [
@@ -18955,6 +19027,102 @@
           }
         },
         "summary": "Answer Gate"
+      }
+    },
+    "/api/v1/runs/{run_id}/gates/{gate_id}/chat": {
+      "get": {
+        "description": "Read the gate's chat: its task, project and last run (none before Chat opened it), and its gate.",
+        "operationId": "read_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "gate_id",
+            "required": true,
+            "schema": {
+              "title": "Gate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateChat"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Gate Chat"
+      },
+      "post": {
+        "description": "Open the gate's chat (module docstring): resume its open run, else start one; 409 once the gate is closed.",
+        "operationId": "open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "gate_id",
+            "required": true,
+            "schema": {
+              "title": "Gate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateChat"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Gate Chat"
       }
     },
     "/api/v1/runs/{run_id}/github-dispatch": {

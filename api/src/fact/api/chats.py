@@ -2,9 +2,11 @@
 Chats (`docs/spec/ui-chats.md`, Chats): every interactive session not settled yet, newest message first.
 
 A chat is a task whose last run (open, or one that started: a start that never reached Temporal is skipped) is a
-session run (trigger `plan`: a planning session, or an AI edit, whose runs are the factory project's and work for their
-subject, `Run.for_project_id`). It is settled, and left out, once that run succeeded (a plan committed, an AI edit's PR
-opened) or its draft was discarded (its `proposal` output `discarded`); a later run of another kind settles it too.
+session run (trigger `plan`: a planning session, an AI edit or a gate's chat, whose runs are the factory project's and
+work for their subject, `Run.for_project_id`). It is settled, and left out, once that run succeeded (a plan committed,
+an AI edit's PR opened) or its draft was discarded (its `proposal` output `discarded`); a later run of another sort
+settles it too. A gate's chat is settled once its task closed: its gate was answered, or its run ended
+(`fact.api.gate_chats`).
 
 Its state (`ChatState`) comes from that run and the task's conversation: `draft` once the run ended; while it is open,
 `answering` until the agent spoke last in it (no message of this run yet, or the person's), then `your_turn`, or
@@ -30,7 +32,7 @@ from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
-from fact.core.tasks import is_edit_task
+from fact.core.tasks import is_edit_task, is_gate_chat_task
 from fastapi import Request
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
@@ -39,7 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 log = get_logger(__name__)
 
 ChatState = Literal["answering", "your_turn", "ready_to_commit", "draft"]
-ChatWorkflow = Literal["plan", "edit"]
+ChatWorkflow = Literal["plan", "edit", "gate"]
 LINE_CHARS = 300  # of the last message a row shows: its first lines
 STATUS_TIMEOUT = 3.0  # seconds a chat's status query may take before it reads `your_turn`
 
@@ -50,7 +52,7 @@ class ChatOut(BaseModel):
     key: str  # its task: a session task, an issue being planned, an AI edit's `fact:_factory/edit-<n>`
     title: str
     project: str  # the project it is about: an AI edit's subject
-    workflow: ChatWorkflow  # `plan`, or `edit` (an AI edit)
+    workflow: ChatWorkflow  # `plan`, `edit` (an AI edit) or `gate` (a gate's chat)
     state: ChatState
     run_id: str  # its last run: the open one, or the draft's
     last_message: str  # the last message's first characters (the task's body before any)
@@ -152,11 +154,24 @@ def _agent_spoke(run: Run, last: TaskMessage | None) -> bool:
     return last is not None and last.run_id == run.id and last.author_type != AuthorType.PERSON
 
 
+def _workflow(key: str) -> ChatWorkflow:
+    if is_edit_task(key):
+        return "edit"
+    return "gate" if is_gate_chat_task(key) else "plan"
+
+
+def _settled_gate(run: Run, tasks: dict[str, MirroredTask]) -> bool:
+    """Whether the run is a gate's chat whose task is closed: its gate was answered, or its run ended."""
+    task = tasks.get(run.task_key.lower())
+    return is_gate_chat_task(run.task_key) and (task is None or task.state != "open")
+
+
 async def list_chats(request: Request, session: AsyncSession, projects: frozenset[int] | None) -> list[ChatOut]:
     """Return the unsettled chats of `projects` (None: every project), newest message first, read as the viewer."""
     runs = await _last_runs(session, projects)
-    messages = await _last_messages(session, runs)
     tasks = await _tasks(session, runs)
+    runs = [run for run in runs if not _settled_gate(run, tasks)]
+    messages = await _last_messages(session, runs)
     reader = request.state.viewer.user_id
     reads = await _reads(session, reader, runs)
     names = dict((await session.execute(select(Project.id, Project.name))).all())
@@ -184,7 +199,7 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
                 key=run.task_key,
                 title=task.title if task is not None and task.title else run.task_key,
                 project=names.get(run.for_project_id or run.project_id, ""),
-                workflow="edit" if is_edit_task(run.task_key) else "plan",
+                workflow=_workflow(run.task_key),
                 state=state,
                 run_id=run.id,
                 last_message=(last.body if last is not None else (task.body if task is not None else "") or "")[

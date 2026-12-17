@@ -5,6 +5,7 @@ The workflows of `_factory`, the project for the work fact does for itself (`*.p
 - `onboard.py`: takes a repository in any state to an active project. The route hook (`../hooks/route.py`) sends it every onboarding task and refuses any other.
 - `edit.py`: AI edit, an interactive session in which a project's admin changes the project's `.fact/` with an agent and gets a PR to merge. Its tasks name it, so they never route.
 - `analyze.py`: an experiment's analysis. One read-only session reads the exposed runs and answers the report. Its tasks name it too.
+- `chat.py`: a gate's chat. A person talks a gate through with a read-only agent on the gated run's branch, which proposes the gate's answer. Its tasks name it too.
 
 ## Rules
 

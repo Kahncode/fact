@@ -9,7 +9,7 @@ import pytest
 from fact.cli.removal import Report
 from fact.cli.sandbox_cleanup import clean_sandboxes, reset_sandboxes
 from fact.cli.sandbox_docker import Container, DockerCli, Image, Volume
-from fact.core.sandboxes import LABEL_RUN, LABEL_SANDBOX, container_name, image_tag, volume_name
+from fact.core.sandboxes import LABEL_REPOS, LABEL_RUN, LABEL_SANDBOX, container_name, image_tag, volume_name
 from fact.core.settings import Settings
 
 
@@ -59,6 +59,8 @@ def key() -> Iterator[str]:
     for run in (f"{key}-old", f"{key}-open", f"{key}-other"):
         _docker("rm", "--force", container_name(run), check=False)
         _docker("volume", "rm", "--force", volume_name(run), check=False)
+    for cache in (f"fact-repos-{key}-unused", f"fact-repos-{key}-mounted", f"fact-repos-{key}-unlabeled"):
+        _docker("volume", "rm", "--force", cache, check=False)
     images = _docker("image", "ls", "--format", "{{.Repository}}:{{.Tag}}", check=False).split()
     mine = [i for i in images if key in i]
     if mine:
@@ -75,9 +77,10 @@ def _build(settings: Settings, project: str, sha: str, marker: str) -> str:
     return tag
 
 
-def _sandbox(run: str, image: str) -> None:
+def _sandbox(run: str, image: str, cache: str) -> None:
     _docker("volume", "create", "--label", f"{LABEL_RUN}={run}", volume_name(run))
-    _docker("create", "--name", container_name(run), "--label", f"{LABEL_RUN}={run}", image, "/marker.txt")
+    mount = ["--mount", f"type=volume,source={cache},target=/repos,readonly"]
+    _docker("create", "--name", container_name(run), "--label", f"{LABEL_RUN}={run}", *mount, image, "/marker.txt")
 
 
 def _exists(*args: str) -> bool:
@@ -90,8 +93,12 @@ def test_cleanup_and_reset_with_real_docker(settings: Settings, key: str) -> Non
     new = _build(settings, project, "2" * 40, "new")
     other = f"{project}-not-facts:1"
     _docker("tag", new, other)  # the same image (and label) under a name fact did not make
-    for run in (f"{key}-old", f"{key}-open"):
-        _sandbox(run, new)
+    unused, mounted, unlabeled = (f"fact-repos-{key}-{name}" for name in ("unused", "mounted", "unlabeled"))
+    for cache in (unused, mounted):
+        _docker("volume", "create", "--label", f"{LABEL_REPOS}=true", cache)
+    _docker("volume", "create", unlabeled)
+    _sandbox(f"{key}-old", new, unused)  # its container goes first, so its cache is left unused
+    _sandbox(f"{key}-open", new, mounted)
     report = Report(dry_run=False, echo=lambda _line: None)
     report.removed.append(f"pinned/projects/{project}/{'1' * 40}")
 
@@ -104,6 +111,8 @@ def test_cleanup_and_reset_with_real_docker(settings: Settings, key: str) -> Non
     assert not _exists("volume", "inspect", volume_name(f"{key}-old"))
     assert _exists("container", "inspect", container_name(f"{key}-open"))
     assert _exists("volume", "inspect", volume_name(f"{key}-open"))
+    assert not _exists("volume", "inspect", unused)
+    assert _exists("volume", "inspect", mounted)
 
     reset_sandboxes(report, Scoped(key))
 
@@ -112,3 +121,5 @@ def test_cleanup_and_reset_with_real_docker(settings: Settings, key: str) -> Non
     assert not _exists("container", "inspect", container_name(f"{key}-open"))
     assert not _exists("volume", "inspect", volume_name(f"{key}-open"))
     assert _exists("image", "inspect", other)
+    assert not _exists("volume", "inspect", mounted)
+    assert _exists("volume", "inspect", unlabeled)
