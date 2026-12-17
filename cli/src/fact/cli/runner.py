@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from fact.cli import runner_home, runner_home_commands, runner_join, runner_service, version_venvs
+from fact.cli import runner_home, runner_home_commands, runner_join, runner_service, runner_update, version_venvs
 from fact.cli.dev_commands import plain_env
 from fact.cli.dev_lock import LOCK_NAME, RUNNER, AlreadyRunningError, DevLock
 from fact.cli.relaunch import launch
@@ -129,6 +129,7 @@ app.command("status")(runner_home_commands.status)
 app.command("start")(runner_home_commands.start)
 app.command("stop")(runner_home_commands.stop)
 app.command("uninstall")(runner_home_commands.uninstall)
+app.command("update")(runner_update.update)
 service_app = typer.Typer(help="Install or remove the runner's user service (it starts at sign-in).")
 service_app.command("install")(runner_home_commands.service_install)
 service_app.command("uninstall")(runner_home_commands.service_uninstall)
