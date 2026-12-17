@@ -8,8 +8,6 @@ export interface Env {
   SUBSCRIBE_SECRET?: string;
   RESEND_API_KEY?: string;
   RESEND_AUDIENCE_ID?: string;
-  /** Who is told of each request to join the beta: the owner's own address, never in the repository. */
-  OWNER_EMAIL?: string;
   /** The static build, the Worker's assets binding (wrangler.jsonc). */
   ASSETS: { fetch(input: Request | string): Promise<Response> };
 }
@@ -27,18 +25,12 @@ export function assetPage(assets: Env["ASSETS"]) {
 
 /** The signup's dependencies, or undefined (and a log line naming what is missing) when a variable is not set. */
 export function cloudflareDeps(env: Env): SignupDeps | undefined {
-  const {
-    SUBSCRIBE_SECRET: secret,
-    RESEND_API_KEY: apiKey,
-    RESEND_AUDIENCE_ID: audienceId,
-    OWNER_EMAIL: owner,
-  } = env;
-  if (!secret || !apiKey || !audienceId || !owner) {
+  const { SUBSCRIBE_SECRET: secret, RESEND_API_KEY: apiKey, RESEND_AUDIENCE_ID: audienceId } = env;
+  if (!secret || !apiKey || !audienceId) {
     const missing = Object.entries({
       SUBSCRIBE_SECRET: secret,
       RESEND_API_KEY: apiKey,
       RESEND_AUDIENCE_ID: audienceId,
-      OWNER_EMAIL: owner,
     })
       .filter(([, value]) => !value)
       .map(([name]) => name);
@@ -48,7 +40,6 @@ export function cloudflareDeps(env: Env): SignupDeps | undefined {
   const resend = resendClient(apiKey, audienceId);
   return {
     secret,
-    owner,
     mailer: resend,
     contacts: resend,
     recent: cacheRecentSends(),
