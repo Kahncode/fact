@@ -60,6 +60,7 @@ __all__ = [
     "REPORT_STATUS",
     "REPOSITORY_SETUP",
     "REQUEST_REVIEW",
+    "RERUN_CI",
     "RESTORE_SESSION",
     "SAVE_SESSION",
     "SCRIPT_STEP",
@@ -131,6 +132,8 @@ OPEN_CHANGE_SET = "open_change_set"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
 # the failed jobs' whole logs, from the artifact store into the run's workspace, for the CI fix to read
 WRITE_CI_LOGS = "write_ci_logs"
+# the failed jobs of the head commit's Actions runs, re-run once for a cause outside the change (`fact.sdk.ci_reruns`)
+RERUN_CI = "rerun_ci"
 DESCRIBE_CHANGE_SET = "describe_change_set"
 WAIT_FOR_REVIEW = "wait_for_review"  # one round of polls per attempt, retried until something happens
 MERGE_CHANGE_SET = "merge_change_set"

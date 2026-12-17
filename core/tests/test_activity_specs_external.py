@@ -19,6 +19,7 @@ EXTERNAL = {
     names.OPEN_CHANGE_SET,
     names.LABEL_CHANGE_SET,
     names.MERGE_CHANGE_SET,
+    names.RERUN_CI,  # starts CI jobs again on GitHub
     names.NOTIFY,
     names.WRITE_HANDOFF,
     names.REPORT_STATUS,

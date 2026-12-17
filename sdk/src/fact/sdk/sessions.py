@@ -17,9 +17,14 @@ missing or refused (`outputs.session_end` `credential_error`) is a factory error
 A session that answered `blocked` with a `question` or a `blocker` is resumed once a person answered it (`fact.sdk.asking`, through
 `AgentSteps.session`), as many times as it asks; this is not a resume these rules count.
 
+A caller may take a blocked answer back before either (`hand_back`, a CI fix's temporary cause: `fact.sdk.ci_reruns`):
+the session is then neither resumed nor asked about, and its result marked `handed_back` goes to the caller. The hand
+back may instead return the result with a note for the person (why it could not take it): it is asked at once.
+
 Everything else (the turn limit, a timeout, a blocked answer that is neither retryable nor asks a person) is final.
 """
 
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
 
 from temporalio import workflow
@@ -38,6 +43,14 @@ RESUME_DELAY = timedelta(minutes=2)  # a durable timer: a temporary problem gets
 INTERRUPTED = "the fact worker running it stopped."
 # the session ends no error retry takes: a factory error, and a usage limit (it waits for the reset instead)
 FINAL_OR_WAITING = ("credential_error", "rate_limited")
+HANDED_BACK = "handed_back"  # a blocked result its caller took back: no resume, no person asked
+# what a caller does with a blocked result: None leaves it to the session's rules; a result replaces it, never resumed
+HandBack = Callable[[StepResult], Awaitable[StepResult | None]]
+
+
+def handed_back(result: StepResult) -> bool:
+    """Return whether the caller took this blocked result back (`HandBack`): no person is asked about it."""
+    return result.outputs.get(HANDED_BACK) is True
 
 
 def interrupted_session(exc: ActivityError) -> str | None:

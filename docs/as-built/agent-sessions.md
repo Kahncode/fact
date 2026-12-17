@@ -110,6 +110,8 @@ Temporal never retries an agent step. `AgentSteps.session` decides (`sdk/src/fac
 - **Usage limit** (`session_end: rate_limited`): no retry; the run waits for the reset and resumes the session, as often as it is refused ([usage](#usage)).
 - **The turn limit, a timeout, any other block**: final.
 
+A caller may take a blocked answer back first (`hand_back`): it is then neither resumed nor asked about, and goes to the caller marked `handed_back`. Or the caller returns it with a note added to the question, and the person is asked at once, with no resume. The CI fix's slot uses it to re-run the failed jobs when the session found a cause outside the change ([CI and review](ci-and-review.md)).
+
 An interrupted worker is fact's failure, not the agent's, so it must not cost the task. Only the agent knows whether its block is temporary, so it says so, but the workflow caps it, since agents are optimistic about their failures.
 
 One more try of a failed step costs far less than a run started again from a fresh clone. Runaways and timeouts usually repeat, so retrying them would mostly spend money.

@@ -28,6 +28,7 @@ from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.activities.change_set import ChangeSetActivities
 from fact.worker.activities.ci import CIActivities
 from fact.worker.activities.ci_logs import CILogActivities
+from fact.worker.activities.ci_rerun import CIRerunActivities
 from fact.worker.activities.classify import ClassifyActivities
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.conversation import ConversationActivities
@@ -111,6 +112,7 @@ def _control_activities(c: _Control) -> list[Activity]:
         change_set.open_change_set,
         change_set.label_change_set,
         CIActivities(github, reporter).wait_for_ci,
+        CIRerunActivities(github, reporter).rerun_ci,
         ReviewWaitActivities(github).wait_for_review,
         conversation.collect_comments,
         conversation.post_replies,

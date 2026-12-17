@@ -120,7 +120,7 @@ class FollowUpSteps(Component):
         decisions = parse_dedupe(result, len(follow_ups), open_tasks)
         if isinstance(decisions, str):
             return all_new(follow_ups, decisions)
-        origin = _origin_link(run.input)
+        origin = origin_link(run.input)
         return sort_follow_ups(follow_ups, decisions, open_tasks, run_id=run.input.run_id, origin=origin)
 
 
@@ -151,7 +151,7 @@ def follow_up_proposal(follow_ups: list[FollowUp], run_input: RunInput, prs: lis
     return Proposal(create=[idea])
 
 
-def _origin_link(run_input: RunInput) -> str:
+def origin_link(run_input: RunInput) -> str:
     """Return the run (linked) on the task (linked when it has a URL): `[run-7](url) on [T (`key`)](url)`."""
     task = run_input.task
     url = _task_url(task.key)
@@ -163,7 +163,7 @@ def _origin_link(run_input: RunInput) -> str:
 
 def _origin(run_input: RunInput, prs: list[PRRef]) -> str:
     """Return the body's first line: the task (linked when it has a URL), the run (linked) and its PRs."""
-    line = f"Left by fact run {_origin_link(run_input)}."
+    line = f"Left by fact run {origin_link(run_input)}."
     if prs:
         line += f" {'PR' if len(prs) == 1 else 'PRs'}: " + ", ".join(pr.url for pr in prs) + "."
     return line

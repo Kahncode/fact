@@ -78,6 +78,8 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
         fakes.fact_dir_changed,
         fakes.workspace_changed,
         fakes.read_open_tasks,
+        fakes.rerun_ci,
+        fakes.file_follow_ups,
     ]
     replaced = {activity_name(fn) for fn in real}
     activities = [fn for fn in activities if activity_name(fn) not in replaced] + list(real)

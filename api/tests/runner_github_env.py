@@ -8,7 +8,7 @@ are on `sys.path`, so a test importing helpers from that name may get the worker
 from datetime import UTC, datetime, timedelta
 
 from fact.api.auth import pool_tokens
-from fact.core.github import BotIdentity, Installation, InstallationToken
+from fact.core.github import BotIdentity, GitHubError, Installation, InstallationToken
 from fastapi import FastAPI
 
 REPO = "Kahncode/fact"
@@ -17,13 +17,17 @@ T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 class FakeApp:
-    def __init__(self) -> None:
+    def __init__(self, ungranted: frozenset[str] = frozenset()) -> None:
         self.minted: list[tuple[list[str], dict[str, str]]] = []
         self.fresh: list[bool] = []
+        self.ungranted = ungranted  # "<permission>:<level>" the installation lacks: GitHub refuses them with a 422
 
     async def repositories_token(
         self, full_names: list[str], permissions: dict[str, str], *, fresh: bool = False
     ) -> InstallationToken:
+        if any(f"{name}:{level}" in self.ungranted for name, level in permissions.items()):
+            msg = "The permissions requested are not granted to this installation."
+            raise GitHubError(msg, 422)
         self.minted.append((list(full_names), dict(permissions)))
         self.fresh.append(fresh)
         return InstallationToken(TOKEN, T0 + timedelta(hours=1), Installation(7, "Kahncode"))

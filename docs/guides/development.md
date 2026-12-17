@@ -47,7 +47,7 @@ fact reaches GitHub through a GitHub App, a local factory too. Create one under 
 | Contents, Pull requests, Issues | Read and write |
 | Workflows | Read and write: agents may change any file, `.github/workflows/` included |
 | Checks, Commit statuses | Read-only |
-| Actions | Read-only; read and write when a project uses a `github` pool ([GitHub runner setup](github-runner-setup.md)) |
+| Actions | Read and write: failed jobs' logs, re-running the jobs a CI fix found failed outside the change, and dispatching a `github` pool's runner ([GitHub runner setup](github-runner-setup.md)). Read-only works, but a person then re-runs those jobs |
 | Metadata | Read-only (mandatory) |
 | Every other permission, `Administration` included | No access |
 | Installable by | Only this account |

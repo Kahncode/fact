@@ -86,6 +86,9 @@ class WaitForCIInput(_Input):
     timeout_s: float = 3600.0  # give up waiting for checks still running after this long
     no_checks_grace_s: float = 300.0  # no check or status at all after this long: the repository has no CI
     own_heads: list[str] = Field(default_factory=list)  # the run's own commits: a PR head outside them was taken over
+    # Actions jobs (their check runs' ids) re-run before this wait: still listed until the new attempt's appear, they
+    # count as pending, so the wait never ends on the old failure
+    rerun_jobs: list[int] = Field(default_factory=list)
 
 
 class CIPoll(_Input):

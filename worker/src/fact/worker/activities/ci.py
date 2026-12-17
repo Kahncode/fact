@@ -18,6 +18,8 @@ gets no `pull_request` workflow from GitHub, so the step fails at once with `out
 own commits (`own_heads`, `fact.worker.pr_heads`) ends the wait `needs_human` at once, CI green or red, and the poll
 returns that head, for the workflow to end the run (`fact.sdk.heads`). Unchanged checks are read with their ETag across polls
 (`fact.worker.poll_cache`).
+Jobs re-run before the wait (`rerun_jobs`, `fact.sdk.ci_reruns`) are still listed with their failure until GitHub lists
+their new attempt, under a new id: the poll counts them as pending, so the wait never ends on the previous attempt.
 A job held by a deployment protection rule (`fact.worker.ci_checks.approval_waits`) waits for a person, not for CI: it
 never keeps the wait open nor counts toward `timeout_s`. The wait ends once every other check is complete, as usual,
 with `outputs["awaiting_approval"]` (`[{check, environment, url}]`, the Actions run where a person reviews the
@@ -25,6 +27,8 @@ deployment) on top of what it found, so the change set goes on to a person's rev
 check whose summary names the environment and who rejected it.
 """
 
+from collections.abc import Collection
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -59,6 +63,11 @@ def _summary(failures: list[dict[str, Any]], total: int, sha: str) -> str:
     for f in failures:
         text += f"\n\n{f['name']}:\n{f['log_excerpt']}"
     return limit_text(text, SUMMARY_MAX_BYTES)
+
+
+def _awaiting_rerun(checks: list[CICheck], rerun_jobs: Collection[int]) -> list[CICheck]:
+    """Return the checks with each re-run job's previous attempt pending: its new attempt has not been listed yet."""
+    return [replace(c, status="queued", conclusion=None) if c.job_id in rerun_jobs else c for c in checks]
 
 
 def _taken_over(head: BranchHead) -> Ending:
@@ -108,6 +117,8 @@ class CIActivities(CIPolls):
             return (await self._end(spec, notes, _taken_over(head))).model_copy(update={"head": head})
         polled = await self._poll(github, pr, notes, etags)
         checks, waits = polled if polled is not None else (None, [])
+        if checks is not None and spec.rerun_jobs:
+            checks = _awaiting_rerun(checks, set(spec.rerun_jobs))
         done = spec.done_before
         if checks is not None:
             awaiting = {w.check for w in waits}  # waiting for a person's approval, not for CI
@@ -199,6 +210,8 @@ class CIActivities(CIPolls):
     ) -> dict[str, Any]:
         """Describe a failed check for the fix session: an excerpt of its job log (whole as an artifact), else its output."""
         failure: dict[str, Any] = {"name": check.name, "conclusion": check.conclusion, "url": check.url}
+        if check.job_id is not None:  # an Actions job: one a re-run can start again (`fact.sdk.ci_reruns`)
+            failure["job_id"] = check.job_id
         text = check.output
         if fetch and check.job_id is not None and (rejected := await self._rejection(client, spec, step, check)):
             failure["rejected"] = rejected

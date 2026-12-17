@@ -17,9 +17,11 @@ It is installed on selected repositories only. Installation tokens are short-liv
 | Issues | Read and write | Task write-backs and fact's labels |
 | Workflows | Read and write | Agents may change any file, `.github/workflows/` included |
 | Checks, Commit statuses | Read | Waiting for CI |
-| Actions | Read; read and write with a `github` runner pool | Failing jobs' logs; a [`github` pool](github-runners.md) dispatches its runner workflow |
+| Actions | Read and write | Failing jobs' logs; re-running the jobs that failed outside a change ([Change sets](change-sets.md), Fixing CI); a [`github` pool](github-runners.md) dispatches its runner workflow |
 | Metadata | Read | Mandatory |
 | Everything else, organization and account included | None | |
+
+Each token asks only for what its call needs. `actions: write` is asked for the re-run alone, so an App installed with Actions read-only keeps every other call working: a CI failure outside the change then waits for a person, and the question says the permission is missing. The setup checklist says so as advice.
 
 OAuth during installation and the device flow are off.
 
@@ -85,7 +87,7 @@ No check is `failed` and none blocks a run. A run that cannot go on because of a
 
 The checks:
 
-- The App reaches the repository with the permissions fact needs.
+- The App reaches the repository with the permissions fact needs. Actions read-only is `advice`, since fact then cannot re-run a job that failed outside the change.
 - The project's merge method is allowed on the repository, and auto-merge is allowed when a workflow's change set merges by itself.
 - Head branches are deleted on merge.
 - fact's labels exist on the task repository. This is the one fix fact makes itself, since the App already writes issues: **Sync labels** is an action on the check's row.

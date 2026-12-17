@@ -53,6 +53,21 @@ A red CI starts a fresh `ci_fix` session with an excerpt of each failed job's lo
 - A fix whose question was answered after the branch took its base is not resumed on the stale failure. CI is read on the new head, that fix is not counted, and the person's answer goes to the next session.
 - The loop gives up when its fixes are used, a fix session does not pass, or CI never finishes. The run ends `needs_human` with its PRs open and no gate.
 
+#### CI that failed outside the change
+
+A fix session that finds CI failed for a reason outside the change answers `blocked` and says which temporary cause it found: `infrastructure` (an outage, a network or registry error) or `flaky_test`, with each test's id, its error and its job's link. When it is not sure, it treats the failure as a problem in the change. A test the change added or edited, or whose tested code it changed, is fixed, never called flaky.
+
+- `ChangeSet` then re-runs the failed jobs of the head commit's failed GitHub Actions runs, and waits for CI again. The session is not resumed, no person is asked, and the re-run is not counted as a fix.
+- At most one re-run per head commit, and no setting changes it. A new head commit may be re-run once more.
+- The wait reads the new attempt of each re-run job, never the old failure still listed just after the request.
+- CI red again on that commit starts a fix session with the new logs, told the jobs were re-run already. If it blocks, it asks a person as any blocked session does.
+- A flaky test is filed at once, before the re-run ends: one `fact:idea` per test, naming the test, its error, the job, the PR and the run, the CI output quoted as data. An open idea that already covers the test gets the occurrence added instead, and an open planned or ready task that covers it means nothing is filed, which the step says. Once the re-run ends, its idea says whether the test's job passed. A failure to file never blocks the run.
+- The re-run is its own step, `rerun_ci`, showing the cause, the jobs and their links. Its outputs record the cause, the jobs and whether CI passed afterwards (`ci_passed`), so re-runs can be counted per project and cause.
+- Re-running needs the App's `actions: write`, asked for this call alone ([GitHub](github.md)). Without it, or when a failed check is not a GitHub Actions job, the session asks a person at once, and the question says what is missing.
+- A dry run never reaches CI: it re-runs and files nothing.
+
+Why: a fix session had no way to re-run a job, so it blocked, was resumed 2 minutes later on the same red CI, blocked again and asked a person. Up to 17 Dec 2026, 11 of the 12 runs that blocked this way stopped at that gate, and CI was green at its first read again in 6 of the 8 that read it. It was decided on 17 Dec 2026, as a trial to see whether it makes PRs more stable, that fact re-runs once itself; CI still runs each test once, and a flaky test is still fixed at its cause.
+
 ### Taking the base
 
 A run merges the base into its branch only when GitHub reports a conflict or refuses the merge as out of date, never because the base moved. It is a merge commit: a pushed branch is never rebased.
