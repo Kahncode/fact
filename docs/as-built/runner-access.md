@@ -81,6 +81,7 @@ A dry run's token writes no task. `POST /api/v1/tasks/{key}/fire` takes the serv
 | `write` | `contents` and `workflows: write` | the push alone |
 | `control` | `contents: read`; `pull_requests` and `issues: write`; `checks`, `statuses` and `actions: read` | a run's control activities |
 | `merge` | `control` plus `contents` and `workflows: write` | merging a PR |
+| `rerun` | `control` plus `actions: write` | re-running a PR's failed Actions jobs (`rerun_ci`) |
 
 `workflows` comes with `contents: write` because GitHub refuses an App's push that touches `.github/workflows/` without it.
 
@@ -88,7 +89,7 @@ Each named repository must be listed by the project's config and [confirmed](pro
 
 The runner names the repositories so that a token is never wider than the command needs.
 
-The answer is 403 for another pool's run, 409 once the run has ended, and 503 while the API has no App. `control` and `merge` are still minted within 30 minutes of the run's end; a push token never is.
+The answer is 403 for another pool's run, or for a permission the App's installation lacks (GitHub refuses the token with a 422, such as `actions: write` for `rerun`), 409 once the run has ended, and 503 while the API has no App. `control` and `merge` are still minted within 30 minutes of the run's end; a push token never is.
 
 A dry run gets no token, except `read` for its runner's pool token, which refreshes the repository cache. So nothing of a dry run can push, comment or merge even if a step ignores dry mode.
 

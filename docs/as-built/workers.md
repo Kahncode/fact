@@ -153,7 +153,7 @@ A project's control activities run on credentials of the run they act for, never
 
 Each API call carries a run token of the acting run. The runner asks the API for it, naming the project and the workflow, so a workflow that lies about its run id gets nothing. A token is kept until 10 minutes before it expires and asked again after a 401.
 
-Each GitHub call uses a token the API mints for the acting run, narrowed to the project's repositories. Its permissions are the `control` ones, and the `merge` ones for `merge_change_set` and `merge_plan_pr` alone.
+Each GitHub call uses a token the API mints for the acting run, narrowed to the project's repositories. Its permissions are the `control` ones, the `merge` ones for `merge_change_set` and `merge_plan_pr` alone, and the `rerun` ones for `rerun_ci` alone.
 
 Both caches are keyed by the whole acting run, so a warm cache never hands a token to a workflow the API would refuse.
 
