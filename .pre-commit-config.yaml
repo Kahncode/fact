@@ -52,6 +52,13 @@ repos:
         entry: uv run python scripts/docs_inert.py
         language: system
         pass_filenames: false
+      # Tools come from the shared install step (scripts/install_tools.py, docs/guides/dependencies.md): no workflow,
+      # script or test downloads a release of its own.
+      - id: release-downloads
+        name: release-downloads
+        entry: uv run python scripts/release_downloads.py
+        language: system
+        pass_filenames: false
       # The pencil masks follow their sources (docs/design/pencil-images.md, Pencil images): when a source under
       # brand/pencil/ or the script changes, it writes the masks that changed and fails, so the commit is made again
       # with them.

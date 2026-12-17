@@ -93,7 +93,7 @@ A check that cannot run fails the push: nothing is pushed unchecked. The rest of
 
 ## The betterleaks binary
 
-`core/src/fact/core/betterleaks.py` pins the version and the checksum of each release file in one place.
+`core/src/fact/core/betterleaks.py` pins the version and the checksum of each release file in one place. It downloads through the shared downloader, `fact.core.release_download` (retried, checked against the SHA-256), which the images copy beside it at build.
 
 The hosted images and fact's sandbox image carry the binary under `/opt/fact/tools`, installed at build.
 
@@ -103,4 +103,4 @@ One exception is left: where no preinstalled copy exists, fact downloads the pin
 
 In a sandbox, the push check uses a Linux binary from a Docker volume mounted read-only, filled once per version.
 
-Tests never download it: they use the copy `scripts/setup.py` or CI installed in `.tools/`, or the image's, and fail without one.
+Tests never download it: they use the copy `scripts/install_tools.py` installed in `.tools/` (run by `scripts/setup.py` and CI's install step), or the image's, and fail without one.

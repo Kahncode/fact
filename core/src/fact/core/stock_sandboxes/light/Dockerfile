@@ -17,7 +17,7 @@ ARG PYTHON_VERSION=3.15
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends ca-certificates curl git git-lfs gnupg \
-    && curl --fail --silent --show-error --location "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash - \
+    && curl --fail --silent --show-error --location --retry 5 --retry-connrefused "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash - \
     && apt-get install --yes --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 

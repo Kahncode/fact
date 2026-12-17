@@ -1,0 +1,43 @@
+# Install the pinned tools a CI job needs into `.tools/` (docs/guides/dependencies.md), once, before its work. In a job
+# of fact's own CI, after `actions/checkout` and `astral-sh/setup-uv`:
+#
+#   - uses: ./.github/actions/tools
+#     with:
+#       tools: betterleaks temporal-cli temporal-test-server
+#
+# `.tools/` comes from GitHub's cache, keyed on the platform, the tools and the files that pin their versions and
+# SHA-256s, so an unchanged pin downloads no release. `scripts/install_tools.py` installs only what is missing, through
+# the shared downloader (`fact.core.release_download`: retried, checked). A pull request only reads the cache; `main`
+# (a push, a run by hand) writes it on a miss. A cache that cannot be reached is a miss, never a failure: the tools are
+# downloaded instead.
+name: fact tools
+description: Install fact's pinned tools (betterleaks, the Temporal CLI, the time-skipping server) from the cache.
+inputs:
+  tools:
+    description: The tools to install, separated by spaces (scripts/install_tools.py's names).
+    required: true
+  path:
+    description: The folder to install into.
+    default: .tools
+runs:
+  using: composite
+  steps:
+    - id: restore
+      uses: actions/cache/restore@v6
+      continue-on-error: true
+      with:
+        path: ${{ inputs.path }}
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.tools }}-${{ hashFiles('core/src/fact/core/betterleaks.py', 'testing/temporal_cli.py', 'testing/temporal_test_server.py') }}
+    - name: Install what is missing
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+        TOOLS_DIR: ${{ inputs.path }}
+      # $TOOLS unquoted: one argument per tool
+      run: uv run --no-project python -I scripts/install_tools.py "$TOOLS_DIR" $TOOLS
+    - if: steps.restore.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v6
+      continue-on-error: true
+      with:
+        path: ${{ inputs.path }}
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.tools }}-${{ hashFiles('core/src/fact/core/betterleaks.py', 'testing/temporal_cli.py', 'testing/temporal_test_server.py') }}

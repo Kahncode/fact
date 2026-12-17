@@ -55,7 +55,7 @@ A revised mockup replaces the file; git keeps the old one.
 
 ## Labels
 
-Every issue that runs gets exactly one of each of the first three groups.
+Every issue that runs gets exactly one of each of the first three groups. A [human task](#work-only-a-person-can-do) never runs and gets none of them.
 
 | Group | Values | Notes |
 | --- | --- | --- |
@@ -64,6 +64,7 @@ Every issue that runs gets exactly one of each of the first three groups.
 | `complexity:*` | `trivial`, `standard`, `complex` | `standard` unless the size says otherwise |
 | `priority:*` | `urgent`, `high`, `medium`, `low` | Optional; none means `medium` |
 | `type:epic` | | On parents that hold a plan |
+| `type:human` | | With `fact:needs-human`, on work only a person can do |
 
 `priority:*` orders the scheduler's starts within the project, and raises the issues it waits on.
 
@@ -79,9 +80,17 @@ An issue waiting on an answer from the person stays `fact:planned`, with a comme
 
 ### Work only a person can do
 
-`fact:needs-human` means fact will not touch the issue until a person answers. The factory sets it and only a person clears it.
+**Every step only a person can take is its own issue**, a [human task](../spec/planning.md#human-tasks): a repository setting, an account, a secret, a manual check in another service. Never leave it as a line in the spec, under another issue's `## Out of scope` or in a PR body, where nothing tracks it.
 
-Add it yourself only to an issue a person must do, when the person you work with agreed: it holds the issue, which keeps `fact:ready`. Never remove it. The same work may instead be left without `fact:ready` and assigned to the person (`--add-assignee Kahncode`).
+- **Look for them in every breakdown**: for each task, ask what a person must do before it can be done, and what a person must do after it merged for it to work. List them with the tasks the person confirms.
+- **Labels**: `type:human` and `fact:needs-human`, optionally a `priority:*`. Never `fact:ready`, a work type or a `complexity:*`: with `fact:ready`, releasing the hold would start an agent on it. Status Todo.
+- **Body**: `## Goal` (what it unlocks, and what fails without it), `## Do` (numbered steps with the exact page, setting, value or command) and `## Acceptance criteria` (how the person checks it worked). Write it for someone who did not follow the session. Never write a secret's value.
+- **Links**: it blocks a task that cannot be done without it. A step that only makes sense after a merge is blocked by the task that merges.
+- **Do it instead** when the session can: a setting the person agrees you change now with `gh` is not filed.
+
+The person closes it as completed once it is done, which unblocks what depends on it.
+
+`fact:needs-human` on any other issue is the factory's hold: the factory sets it, only a person clears it, and you never add or remove it.
 
 fact never writes `fact:running`; a person may delete that label from the repository.
 
@@ -153,7 +162,7 @@ Touching the same files or area, a natural reading order, or "it would be tidier
 
 Keep the dependency graph wide and shallow, so most issues are ready at once. Give the first issue of the longest chain `priority:high`, so the chain starts first.
 
-An issue likely to wait on a person (an open design question, a review, a human action, a risky change) holds everything that depends on it. Nothing depends on it unless it truly must; split out the part that does not need its outcome.
+An issue likely to wait on a person (an open design question, a review, a human task, a risky change) holds everything that depends on it. Nothing depends on it unless it truly must; split out the part that does not need its outcome.
 
 Link leaves with GitHub's blocked-by links. If you cannot add them, write a `Depends on #3, #4` line in the body. An issue runs only once everything it depends on is closed as completed.
 
@@ -172,6 +181,7 @@ Write a body to a file in the scratchpad and pass it with `--body-file`.
 | Do | Command |
 | --- | --- |
 | Create | `gh issue create --title "..." --body-file <file> --label fact:ready --label type:feature --label complexity:standard` |
+| Create a human task | `gh issue create --title "..." --body-file <file> --label type:human --label fact:needs-human` |
 | Read | `gh issue view <n> --json number,title,body,labels,comments,state,stateReason` |
 | List | `gh issue list --state open --label <label> --json number,title,labels` |
 | Comment | `gh issue comment <n> --body-file <file>` |

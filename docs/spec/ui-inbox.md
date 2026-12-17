@@ -110,7 +110,7 @@ In the Inbox, `a` takes the card's primary action and `x` its Stop, each shown o
 
 A task held by `fact:needs-human` with no run going shows one of two cards:
 
-- **Needs human action**, when no run held it: a task for a person, a hold set by hand, or untrusted text. The person does what the task says, then chooses Done.
+- **Needs human action**, when no run held it: a [human task](#a-human-task), a hold set by hand, or untrusted text. The person does what the task says, then chooses Done.
 - **Needs instruction**, when a run's end held it: it failed up to the failure cap, needed a person, was stopped, ran out of fixes, or ended with its PR open or closed. A stopped run's card shows its handoff note.
 
 **Done** and **Reschedule** release the hold: the label is removed, the item resolves, and the scheduler may start the task again. Their optional instructions go to the task's next run ([asking-a-person.md](asking-a-person.md)).
@@ -128,6 +128,12 @@ When one of the framework's loops ended the run, the card writes the reason from
 Held cards show only while no run is going. During a run, a request for a person is the agent's question, whose answer goes to that run.
 
 **Run now** is off while a task is held, and no card points to it: starting by hand is not how a person answers a hold.
+
+### A human task
+
+A [human task](planning.md#human-tasks) is in the Inbox once everything it depends on is done and every ancestor is ready, never before. One whose blocker closed without completing is there too, saying so: the person decides whether it still makes sense.
+
+Its card is **Needs human action** and shows the task's text. **Done** closes the task as completed, where on any other held task it releases the hold, and takes no instructions, since no run follows. **Drop** closes it as not planned. There is no Reschedule, and Chat stays.
 
 ### Nothing that needs a person is dismissed
 

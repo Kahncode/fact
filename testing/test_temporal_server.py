@@ -42,7 +42,7 @@ async def test_without_a_cli_a_test_fails_saying_how_to_install_it(
 ) -> None:
     assert not any(path.exists() for path in clis.values())
     monkeypatch.setattr(WorkflowEnvironment, "start_local", None)  # never reached: it would download one
-    with pytest.raises(RuntimeError, match=r"testing/temporal_cli\.py \.tools"):
+    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py \.tools"):
         await temporal_server.start_local()
 
 
@@ -63,15 +63,8 @@ async def test_without_a_time_skipping_server_a_test_fails_saying_how_to_install
     monkeypatch.setattr(temporal_server, "TEST_SERVER", tmp_path / "opt" / "temporal-test-server")
     monkeypatch.setattr(temporal_server, "TOOLS", tmp_path / "tools")
     monkeypatch.setattr(WorkflowEnvironment, "start_time_skipping", None)  # never reached: it would download one
-    with pytest.raises(RuntimeError, match=r"testing/temporal_test_server\.py \.tools"):
+    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py \.tools"):
         await temporal_server.start_time_skipping()
-
-
-def test_a_test_server_download_whose_sha256_differs_is_refused(tmp_path: Path) -> None:
-    path = tmp_path / "tools" / "temporal-test-server"
-    with pytest.raises(RuntimeError, match="SHA-256"):
-        temporal_test_server.unpack(b"not the release", "linux_amd64", path)
-    assert not path.parent.exists()  # nothing written, not even a partial file
 
 
 # A test process that started a server and then hangs; it prints `pids`, its own and the server's.

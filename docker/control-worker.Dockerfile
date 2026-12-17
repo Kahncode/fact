@@ -27,9 +27,10 @@ COPY cli/pyproject.toml cli/
 COPY harness/pyproject.toml harness/
 RUN uv sync --locked --no-dev --package fact-cli --no-install-workspace
 # The pinned betterleaks (`fact.core.secrets`), downloaded and checked against its SHA-256 by the module that pins it,
-# alone (standard library only), at /opt/fact/tools, where `fact.core.betterleaks.binary` looks first
-COPY core/src/fact/core/betterleaks.py /tmp/betterleaks.py
-RUN python -I /tmp/betterleaks.py /opt/fact/tools && rm /tmp/betterleaks.py
+# alone (standard library only, with the shared downloader beside it), at /opt/fact/tools, where
+# `fact.core.betterleaks.binary` looks first
+COPY core/src/fact/core/betterleaks.py core/src/fact/core/release_download.py /tmp/fact-tools/
+RUN python -I /tmp/fact-tools/betterleaks.py /opt/fact/tools && rm -r /tmp/fact-tools
 COPY . .
 RUN uv sync --locked --no-dev --package fact-cli
 RUN mkdir -p /data

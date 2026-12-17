@@ -12,9 +12,7 @@ Every command of fact's repository, by what you are doing. Run Python commands f
 | Python packages | `uv sync` |
 | The git hook, and the tools its checks use | `uv run python scripts/git_hook.py`, then `uv run pre-commit install-hooks` |
 | The web UI's dependencies | `pnpm install --frozen-lockfile` in `web/` |
-| The pinned betterleaks the tests scan with, once | `uv run python -I core/src/fact/core/betterleaks.py .tools` |
-| The pinned Temporal CLI the tests start, once | `uv run --no-project python -I testing/temporal_cli.py .tools` |
-| The pinned Temporal time-skipping test server the tests start, once | `uv run --no-project python -I testing/temporal_test_server.py .tools` |
+| The pinned tools the tests use (betterleaks, the Temporal CLI, the time-skipping test server), once | `uv run --no-project python -I scripts/install_tools.py .tools` (name tools after `.tools` for only those) |
 
 Never run `pre-commit install`. Every worktree of a clone shares one hook, and that command ties it to the checkout it ran in: once that checkout is deleted, no commit works. `scripts/git_hook.py` writes a hook that runs `uv run pre-commit` in the checkout being committed in.
 

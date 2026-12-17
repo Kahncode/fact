@@ -38,7 +38,7 @@ def dev_server() -> str:
         return on_path
     msg = (
         "the Temporal CLI is not installed for the tests, which never download it:"
-        " run `uv run --no-project python -I testing/temporal_cli.py .tools` once"
+        " run `uv run --no-project python -I scripts/install_tools.py .tools` once"
     )
     raise RuntimeError(msg)
 
@@ -50,7 +50,7 @@ def test_server() -> str:
             return str(path)
     msg = (
         "Temporal's time-skipping test server is not installed for the tests, which never download it:"
-        " run `uv run --no-project python -I testing/temporal_test_server.py .tools` once"
+        " run `uv run --no-project python -I scripts/install_tools.py .tools` once"
     )
     raise RuntimeError(msg)
 
