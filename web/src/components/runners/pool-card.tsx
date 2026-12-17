@@ -91,6 +91,7 @@ function PauseForm({
       </Button>
       <Button
         type="submit"
+        variant="destructive"
         size="sm"
         writes
         pending={pause.isPending}
@@ -116,7 +117,7 @@ function PauseButton({
   const resume = useResumePool(project, pool.name);
   if (!pool.pause) {
     return (
-      <Button variant="secondary" size="sm" writes onClick={onPause}>
+      <Button variant="destructive" size="sm" writes onClick={onPause}>
         <Icon name="held" />
         Pause
       </Button>
