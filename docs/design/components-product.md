@@ -241,7 +241,7 @@ The table has a row per runner: its machine id over its token's name, Runs as (D
 
 `runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and in onboarding's Connect step (without). It has numbered steps, each a mono number in a bordered square and a subsection title. The first decides the others:
 
-1. Where will it run?: `RadioCards`.
+1. Where will it run?: `RadioCards`, and a `Checkbox` under them to run tasks without a sandbox.
 2. Which agents will it run?: a `Checkbox` per agent, the project's own disabled, and a `Select` for Pi's provider.
 3. What the machine needs: on a computer, `ContentTabs` for Windows, macOS and Linux; on a server, the account's `Field` and the block of `sudo` commands. No such step for a machine that already runs a runner.
 4. The command, under the runner's name in a `Field`.

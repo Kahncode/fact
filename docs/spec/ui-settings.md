@@ -66,7 +66,7 @@ One panel, the same in Settings and in onboarding. It takes a person from a bare
 
 Why: on a server, the install and join lines alone fail, because an account, its access to Docker and a service that outlives the sign-in all have to exist first, and only an admin can set them up.
 
-1. **Where will it run?** My computer, A Linux server (a VPS or a dedicated machine), or A machine already running a fact runner. The answer decides the steps that follow.
+1. **Where will it run?** My computer, A Linux server (a VPS or a dedicated machine), or A machine already running a fact runner. The answer decides the steps that follow. Under it, **Run tasks without a sandbox** is unticked unless onboarding's choice was the machine without one: each machine says how it runs the pool, and the steps and `--type local` follow.
 2. **Which agents will it run?** Claude Code, Codex and Pi, any number of them. Those the project's harnesses use are ticked and cannot be unticked; the person may add others, to have the machine ready for them. Pi asks for its model provider.
 3. **What the machine needs**:
    - on a computer, per OS (Windows, macOS, Linux): Docker running for a `docker` pool, or git LFS for a `local` one, git, then uv and the agents with their official one-line installs;
@@ -85,6 +85,8 @@ A `local` pool gets every agent picked installed on the machine. A `docker` pool
 Every command of the panel can run again without harm: it skips or repeats what is already done. Why: people retry a setup that stopped halfway.
 
 The runner's account uses Docker through the `docker` group, which is as powerful as root on that machine, so the panel says to use a server that holds nothing else. Rootless Docker would be safer, but takes more setup.
+
+Docker is the default and the choice against it is a quiet one, with what it exposes. Why: few projects need the machine's own tools (a game engine, Xcode, a GPU), but those cannot run in a container.
 
 The token is made when the panel opens. The person names it, "Runner 1" by default, and it is shown once, with Copy.
 

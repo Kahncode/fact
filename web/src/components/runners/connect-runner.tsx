@@ -8,6 +8,7 @@ import { PrepareServer } from "@/components/runners/prepare-server";
 import { Requirements } from "@/components/runners/requirements";
 import { RunnerCommand } from "@/components/runners/runner-command";
 import { RunnerSecrets, type Where } from "@/components/runners/runner-secrets";
+import { SandboxChoice } from "@/components/runners/sandbox-choice";
 import { RunnerWaiting } from "@/components/runners/runner-waiting";
 import { Code, Step } from "@/components/runners/setup-parts";
 import { useConnectToken } from "@/components/runners/use-connect-token";
@@ -93,14 +94,15 @@ function BeforeCommand({
 export function ConnectRunner({
   project,
   pool,
-  runType,
+  runType: firstRunType = "docker",
   secrets,
   onClose,
 }: {
   project: string;
   /** The pool's own name, such as `default`. */
   pool: string;
-  runType: RunType;
+  /** How the machine runs the pool until the person says otherwise: onboarding's choice, else Docker. */
+  runType?: RunType;
   /** The secret names the project's harnesses reference. */
   secrets: readonly string[];
   /** Settings' Close; onboarding has none. */
@@ -113,6 +115,8 @@ export function ConnectRunner({
   const [where, setWhere] = useState<Where>("computer");
   const [pickedOs, setOs] = useState<MachineOs>(thisOs);
   const [account, setAccount] = useState(SERVER_ACCOUNT);
+  const [pickedRunType, setRunType] = useState<RunType>();
+  const runType = pickedRunType ?? firstRunType;
   // the project's own agents come with its secrets, which may load after the panel opens
   const [added, setAdded] = useState<AgentId[]>([]);
   const [piKey, setPiKey] = useState<string>(PI_PROVIDERS[0].secret);
@@ -146,7 +150,15 @@ export function ConnectRunner({
     {
       id: "where",
       content: (
-        <RadioCards title="Where will it run?" value={where} options={WHERE} onChange={setWhere} />
+        <>
+          <RadioCards
+            title="Where will it run?"
+            value={where}
+            options={WHERE}
+            onChange={setWhere}
+          />
+          <SandboxChoice runType={runType} onRunType={setRunType} />
+        </>
       ),
     },
     {
