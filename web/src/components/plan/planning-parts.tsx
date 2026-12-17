@@ -9,6 +9,7 @@ import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { KeyValue, type KeyValueRow } from "@/components/ui/key-value";
 import { NEW_CHAT } from "@/lib/chats";
 import { hasDraft, isDiscarded, planLabel } from "@/lib/planning-draft";
 import { asApplied } from "@/lib/proposal";
@@ -25,11 +26,15 @@ type Session = Schemas["SessionStatus"];
 export function PlanGuide({
   session,
   ready,
-  summary,
+  refused,
+  rows,
 }: {
   session: Session | undefined;
   ready: boolean;
-  summary: string;
+  /** Why the API refused the last Commit plan. */
+  refused: string | undefined;
+  /** What the commit writes (`commitRows`), shown once the plan is complete. */
+  rows: KeyValueRow[];
 }) {
   if (session?.commit_error) {
     return (
@@ -46,11 +51,18 @@ export function PlanGuide({
       </Callout>
     );
   }
+  if (ready && refused) {
+    return (
+      <Callout tone="error" role="alert">
+        <b>Could not commit:</b> {refused} Commit plan again to retry.
+      </Callout>
+    );
+  }
   if (ready) {
     return (
       <Callout tone="success">
-        <b>The plan is complete{summary ? ":" : "."}</b> {summary && `${summary}. `}Look it over on
-        the right, ask for changes, or commit.
+        <b>The plan is complete.</b> Look it over on the right, ask for changes, or commit.
+        <KeyValue label="What the commit writes" rows={rows} className="mt-1" />
       </Callout>
     );
   }

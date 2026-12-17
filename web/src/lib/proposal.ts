@@ -106,16 +106,13 @@ export function proposalRows(proposal: Proposal): ProposalRow[] {
   ];
 }
 
-/** What a commit will write: the tasks to create by planned, ready or idea, and the edits of other tasks. */
-export function commitCounts(proposal: Proposal, sessionKey: string) {
-  const edits = proposal.edit.filter((edit) => edit.key.toLowerCase() !== sessionKey.toLowerCase());
+/** The tasks a commit creates, by planned, ready or idea. */
+export function commitCounts(proposal: Proposal) {
   return {
     ready: proposal.create.filter((task) => task.ready).length,
     idea: proposal.create.filter((task) => !task.ready && task.idea).length,
     planned: proposal.create.filter((task) => !task.ready && !task.idea).length,
     create: proposal.create.length,
-    edit: edits.length,
-    linked: proposal.create.some((task) => (task.depends_on ?? []).length > 0),
   };
 }
 

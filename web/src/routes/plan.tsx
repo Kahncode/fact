@@ -5,7 +5,6 @@ import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
 import { useCommitPlan, useNewTask } from "@/api/planning-queries";
 import { useTask } from "@/api/task-queries";
-import { CommitDialog } from "@/components/plan/commit-dialog";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import { PlanPanel, PlanTabs, type PlanTab } from "@/components/plan/plan-panel";
 import { PlanEnded, PlanGuide } from "@/components/plan/planning-parts";
@@ -19,15 +18,16 @@ import { Empty, ErrorState, Loading } from "@/components/states";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges, type FileChange } from "@/lib/plan-changes";
 import { asApplied, asProposal, type Proposal } from "@/lib/proposal";
-import { outputData, planSummary } from "@/lib/session-outputs";
+import { commitRows, outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
 // The planning chat (docs/spec/ui-chats.md, Planning view), the session page's planning variant
 // (`SessionView`, shared with AI edit's), opened beside the Chats list: its panel is the plan, Spec and Tasks, and its
-// commit Commit plan, through its dialog. `/projects/<project>/chats/<key>` is a task's latest planning run (a session
-// task's page opens on it); once that run ended, a draft keeps its composer, Send resuming it (`PlanEnded`).
+// commit Commit plan, which commits at once: the guide above the composer lists what it writes.
+// `/projects/<project>/chats/<key>` is a task's latest planning run (a session task's page opens on it); once that run
+// ended, a draft keeps its composer, Send resuming it (`PlanEnded`).
 // `/projects/<project>/chats/new` is a new chat before its first message: nothing exists until Send creates the
 // session task and opens its chat.
 
@@ -107,7 +107,6 @@ function Planning({ project, task }: { project: string; task: Task }) {
   const { run, live, waiting, stale } = model;
   const commit = useCommitPlan(model.runId);
   const [tab, setTab] = useState<PlanTab>("tasks");
-  const [reviewing, setReviewing] = useState(false);
 
   // the live session's proposal, else the one stored on the run (an ended session reopens where it stopped)
   const proposal = asProposal(live?.output) ?? asProposal(outputData(run, "proposal"));
@@ -124,63 +123,54 @@ function Planning({ project, task }: { project: string; task: Task }) {
           ? undefined
           : NOT_COMPLETE;
   return (
-    <>
-      <SessionView
-        project={project}
-        title={task.title}
-        crumbs={<TaskCrumbs project={project} taskKey={task.key} />}
-        model={model}
-        opening={isSessionTaskKey(task.key) ? task.body : undefined}
-        guide={<PlanGuide session={live} ready={ready} summary={planSummary(changes, proposal)} />}
-        placeholder={ready ? "Ask for a change to the plan…" : "Answer the planner…"}
-        sendPrimary={!ready}
-        discardKey={task.key}
-        onPaused={() => {
-          setTab("tasks");
-        }}
-        commit={
-          <CommitButton
-            why={commitWhy}
-            count={`${String(changes.length)} + ${String(taskCount)}`}
-            onOpen={() => {
-              setReviewing(true);
-            }}
-          />
-        }
-        ended={<PlanEnded project={project} task={task} run={run} />}
-        panel={
-          <Plan
-            project={project}
-            runId={model.runId}
-            sessionKey={task.key}
-            tab={tab}
-            onTabChange={setTab}
-            changes={changes}
-            proposal={proposal}
-            written={asApplied(outputData(run, "tasks"))}
-            committed={run?.outcome === "succeeded"}
-            editable={waiting && !stale}
-            live={model.going ? live?.state === "thinking" : undefined}
-            onAsk={model.append}
-          />
-        }
-      />
-      {reviewing && model.going && proposal && (
-        <CommitDialog
-          taskKey={task.key}
-          proposal={proposal}
-          changes={changes}
-          error={commit.error?.message ?? live?.commit_error}
-          pending={commit.isPending || live?.state === "committing"}
+    <SessionView
+      project={project}
+      title={task.title}
+      crumbs={<TaskCrumbs project={project} taskKey={task.key} />}
+      model={model}
+      opening={isSessionTaskKey(task.key) ? task.body : undefined}
+      guide={
+        <PlanGuide
+          session={live}
+          ready={ready}
+          refused={commit.error?.message}
+          rows={commitRows(changes, proposal, task.key)}
+        />
+      }
+      placeholder={ready ? "Ask for a change to the plan…" : "Answer the planner…"}
+      sendPrimary={!ready}
+      discardKey={task.key}
+      onPaused={() => {
+        setTab("tasks");
+      }}
+      commit={
+        <CommitButton
+          why={commitWhy}
+          count={`${String(changes.length)} + ${String(taskCount)}`}
+          pending={commit.isPending}
           onCommit={() => {
             commit.mutate();
           }}
-          onClose={() => {
-            setReviewing(false);
-          }}
         />
-      )}
-    </>
+      }
+      ended={<PlanEnded project={project} task={task} run={run} />}
+      panel={
+        <Plan
+          project={project}
+          runId={model.runId}
+          sessionKey={task.key}
+          tab={tab}
+          onTabChange={setTab}
+          changes={changes}
+          proposal={proposal}
+          written={asApplied(outputData(run, "tasks"))}
+          committed={run?.outcome === "succeeded"}
+          editable={waiting && !stale}
+          live={model.going ? live?.state === "thinking" : undefined}
+          onAsk={model.append}
+        />
+      }
+    />
   );
 }
 
@@ -238,7 +228,7 @@ export function NewPlanningChat({ project }: { project: string }) {
           </Callout>
         }
         placeholder="An idea, a problem, a feature"
-        commit={<CommitButton why={NOT_COMPLETE} count={undefined} onOpen={() => undefined} />}
+        commit={<CommitButton why={NOT_COMPLETE} count={undefined} onCommit={() => undefined} />}
         panel={
           <Plan
             project={project}

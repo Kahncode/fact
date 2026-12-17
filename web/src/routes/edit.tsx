@@ -85,7 +85,7 @@ function Editing({
           why={why}
           count={undefined}
           pending={commit.isPending}
-          onOpen={() => {
+          onCommit={() => {
             commit.mutate();
           }}
         />

@@ -125,19 +125,19 @@ export function PauseButton({
   );
 }
 
-/** The session's commit: Commit plan (opening its dialog) or Open PR (at once), by the page's variant. */
+/** The session's commit: Commit plan or Open PR, by the page's variant, at once. */
 export function CommitButton({
   why,
   count,
   pending = false,
-  onOpen,
+  onCommit,
 }: {
   /** Why it is off; undefined when the session may commit and waits. */
   why: string | undefined;
   /** `1 + 3`: the spec files and the tasks it writes. */
   count: string | undefined;
   pending?: boolean;
-  onOpen: () => void;
+  onCommit: () => void;
 }) {
   const copy = useSessionCopy();
   return (
@@ -147,7 +147,7 @@ export function CommitButton({
         variant={why ? "secondary" : "default"}
         disabled={why !== undefined}
         pending={pending}
-        onClick={onOpen}
+        onClick={onCommit}
       >
         <Icon name={copy.commitIcon} />
         {copy.commit}
