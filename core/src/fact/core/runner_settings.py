@@ -7,15 +7,19 @@ decides how it runs a pool), so a project's config never reaches another person'
 """
 
 import os
+from collections.abc import Sequence
 from typing import Literal, Self
 
 from fact.core.pools import KEY_SEPARATOR, POOL_NAME
+from fact.core.sandbox_args import RefusedArg, SandboxLimits, refused_sandbox_args
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 RunType = Literal["docker", "local"]  # how a runner runs a pool: one hardened container per run, or on the host
 MEMORY = r"^[0-9]+[bkmgBKMG]?$"  # a container's `docker run --memory`, such as `8g`
 DEFAULT_MEMORY, DEFAULT_CPUS, DEFAULT_PIDS = "8g", 4, 4096  # a `docker` run's limits unless its runner says others
-DOCKER_ONLY_FIELDS = frozenset({"memory", "cpus", "pids", "run_args"})  # the run's container: `docker` only
+DOCKER_ONLY_FIELDS = frozenset(
+    {"memory", "cpus", "pids", "run_args", "allow_unsafe_sandbox_args"}
+)  # the run's container: `docker` only
 
 # a pool a runner serves, `<project>/<pool>`: the project's name (`fact.core.factory_project.PROJECT_NAME`), a pool's
 POOL_REF = rf"^[A-Za-z0-9_][A-Za-z0-9._-]*{KEY_SEPARATOR}{POOL_NAME.removeprefix('^')}"
@@ -27,6 +31,8 @@ class RunnerPool(BaseModel):
 
     `type`: `docker` (one hardened container per run, with the limits `memory`, `cpus`, `pids` and the extra
     `docker run` arguments `run_args`) or `local` (on the host, no sandbox), where setting a limit is refused.
+    A workflow's `sandbox_args` that weaken the isolation are refused (`fact.core.sandbox_args`) unless the pool's owner
+    allows them, `allow_unsafe_sandbox_args`: a project's config never opens the machine by itself.
     The token is `token`, or the variable `token_env` names (the environment, else `.env`): a runner always presents
     its pools' tokens, never the factory's own credential (`fact dev` makes the factory's pools' tokens for the runner
     it starts, `fact.cli.dev_pool_tokens`). Never in `fact.yaml`: `token` comes from `fact runner --token` or
@@ -46,6 +52,7 @@ class RunnerPool(BaseModel):
     cpus: float = Field(default=DEFAULT_CPUS, gt=0)  # `docker run --cpus`
     pids: int = Field(default=DEFAULT_PIDS, ge=1)  # `docker run --pids-limit`
     run_args: list[str] = []  # after fact's own `docker run` arguments, before the workflow's
+    allow_unsafe_sandbox_args: bool = False  # the owner lets a workflow's `sandbox_args` weaken the isolation
 
     @model_validator(mode="after")
     def _limits_only_on_docker(self) -> Self:
@@ -58,6 +65,12 @@ class RunnerPool(BaseModel):
     def name(self) -> str:
         """The pool's key, `<project>/<pool>`: what a queue, a slot file and a cache volume are named by."""
         return self.pool
+
+    def refused_sandbox_args(self, sandbox_args: Sequence[str]) -> list[RefusedArg]:
+        """Return the workflow arguments this pool's runner refuses: none when its owner allows them all."""
+        if self.allow_unsafe_sandbox_args:
+            return []
+        return refused_sandbox_args(sandbox_args, SandboxLimits(self.memory, self.cpus, self.pids))
 
     def env_entry(self) -> dict[str, object]:
         """
