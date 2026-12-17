@@ -15,6 +15,7 @@ const TYPED: Record<string, string[]> = {
   "EditIn.message": ["/src/components/plan/edit-parts.tsx"],
   "GateAnswerIn.note": ["/src/lib/gate-note.ts"],
   "InstructionIn.text": ["/src/components/run/run-actions.tsx"],
+  "InvitationIn.email": ["/src/components/shell/invite-dialog.tsx"],
   "KillSwitchIn.reason": ["/src/components/admin/admin-kill-switch.tsx"],
   "MessageIn.text": ["/src/components/plan/session-view.tsx"],
   "PlanIn.message": ["/src/components/plan/planning-parts.tsx"],
