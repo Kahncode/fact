@@ -38,7 +38,7 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 1. The factory is halted: nothing starts and no slot is granted.
 2. Take the pool's lease. If another call holds it, ask the holder to run again and return.
 3. The pool is at its cap: nothing.
-4. Grant a slot to the oldest run asking for one that the pool's pause does not hold. One that cannot be signaled is skipped for the next.
+4. Grant a slot to the oldest run asking for one that no hold holds: the pool's pause, or its project's [daily budget](runner-pools.md#daily-budget). One that cannot be signaled is skipped for the next.
 5. In dev, the scheduler switch is off: no new task.
 6. The pool's project is paused: no new task.
 7. The pool is paused: no new task, hold `pool_paused`.
