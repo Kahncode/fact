@@ -162,8 +162,8 @@ class AgentActivities:
 
     async def _start(self, spec: AgentStepInput, step: StepContext) -> tuple[HarnessRequest, str]:
         """Render the prompt, record the step's inputs and write the request; return it and the attempt's folder."""
-        prompt, schema, values = await self._prompts.prompt(spec, await self._prompts.handoff(spec, step))
-        await record_agent(step, spec, values, prompt)  # the step's Inputs
+        prompt, schema, values, instructions = await self._prompts.prompt(spec, await self._prompts.handoff(spec, step))
+        await record_agent(step, spec, values, prompt, instructions)  # the step's Inputs
         isolation = "none" if self._runner.capabilities().isolation == "none" else "container"
         request = HarnessRequest(
             prompt=prompt,
@@ -177,6 +177,7 @@ class AgentActivities:
             isolation=isolation,
             keep_alive_s=spec.keep_alive_s,
             working_directory=session_folder(spec),
+            instructions=instructions,
         )
         folder = harness_files.attempt_folder(self._runner, spec.handle, spec.stage_id, spec.attempt)
         try:
@@ -245,6 +246,9 @@ class AgentActivities:
             refusal = Refusal(result.limit_resets_at) if result.end == "rate_limited" else None
             await self._on_usage(result.usage_windows, refusal)
         progress.session_id = result.session_id or progress.session_id
+        if progress.commands is not None and session_folder(spec) is not None:  # the skills of the home's clone
+            commands = [c.model_dump(mode="json") for c in progress.commands]
+            await step.report_commands(home(spec)[0], spec.harness.name, commands)
         step.harness_version, step.served_model = result.harness_version, result.served_model
         if result.harness_version or result.served_model:
             step.log(
@@ -271,5 +275,5 @@ class AgentActivities:
             step.log(line)
         outcome, summary, outputs = judge(result, request.answer_schema)
         step.finish(outcome, summary, outputs, result.usage)
-        if result.end == "answered" and step.result is not None:  # an interactive turn's reply
+        if result.end in {"answered", "command"} and step.result is not None:  # an interactive turn's reply, or notice
             step.result = step.result.model_copy(update={"final_message": final_text(step.scrub(result.final_message))})

@@ -77,6 +77,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `factory_versions` | The versions the API ran, and when each stopped being current. |
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |
 | `branch_checks` | Each repository's default branch head and whether its checks failed. |
+| `reported_commands` | The commands (skills, `/compact`) each repository's sessions last reported, per harness: a chat's command menu. |
 | `webhook_deliveries` | The ids of the webhook deliveries received. |
 | `usage_gate` | Retired: nothing reads or writes it, and it stays until a breaking migration drops it. |
 

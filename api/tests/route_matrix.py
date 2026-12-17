@@ -45,6 +45,7 @@ REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
     ("POST", "/api/v1/runs/{run_id}/slot"): ("", '{"ask": false}'),
     ("PUT", "/api/v1/runs/{run_id}/outputs/{key}"): ("", '{"output_type": "change_set", "state": "open"}'),
     ("PUT", "/api/v1/runs/{run_id}/scores"): ("", '[{"name": "quality", "value": 0.5}]'),
+    ("PUT", "/api/v1/runs/{run_id}/reported-commands"): ("", '{"repository": "o/{project}", "harness": "claude-code"}'),
     ("PUT", "/api/v1/runs/{run_id}/exposures/{experiment}"): ("", '{"variant": "default"}'),
     ("PUT", "/api/v1/runs/{run_id}/messages/{key}"): (
         "",

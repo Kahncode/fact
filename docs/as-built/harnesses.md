@@ -38,6 +38,7 @@ The harness itself always runs in the workspace root and keeps its session files
 | `session` | the session's id, as soon as it is known, and the folder the agent runs in |
 | `progress` | a line for the step's log |
 | `notice` | something that happened to the session: a compaction, a limit, a retry, a background task |
+| `commands` | the commands the session offers in a chat: the repository's skills and the session commands (`/compact`) |
 
 A native line a harness neither translates nor drops as noise gives one `unknown` notice per native name and session, and a `harness_unknown_message` warning in the step's log. What the transcript does not cover therefore shows.
 
@@ -45,7 +46,7 @@ A native line a harness neither translates nor drops as noise gives one `unknown
 
 ### Result
 
-`end` says how the session ended, from a fixed set: `answered`, `no_answer`, `credential_error`, `rate_limited`, `interrupted`, `error`. The runner never guesses it from text.
+`end` says how the session ended, from a fixed set: `answered`, `no_answer`, `credential_error`, `rate_limited`, `interrupted`, `error`, and `command` for a turn that ran a session command (`/compact`) or was refused one. The runner never guesses it from text.
 
 The result also holds the structured answer, the final text, the session id and the paths that hold the session, the usage, the denied tools, a limit's reset when known, the subscription windows, and the version and model that ran.
 
@@ -64,6 +65,7 @@ A harness that declares `steer` follows the instructions file while the session 
 | `resume` | resume a session it started | yes | yes | yes |
 | `live_session` | keep an interactive session's agent alive between turns | yes | no | no |
 | `steer` | give a running session a person's instructions | yes | no | no |
+| `instructions` | take the request's `instructions` as standing rules every turn (a system prompt), apart from its prompt, and report the session's commands | yes | no | yes |
 
 ## How `fact-harness` is started
 

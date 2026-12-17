@@ -15,6 +15,7 @@ SCRUBBED = frozenset({
     "notifications.refusal",  # a refused version's error, from the project's code
     "pending_instructions.body",
     "pool_pauses.reason",
+    "reported_commands.commands",  # the descriptions of a repository's skills, from its files
     "projects.chat_choices",  # names and labels from the project's code
     "run_outputs.url",
     "run_outputs.data",  # outputs and proposals
@@ -79,6 +80,8 @@ EXEMPT: dict[str, str] = {
     "projects.base_repo": _NAME,
     "projects.base_ref": _NAME,
     "projects.base_pushed_sha": "a git SHA",
+    "reported_commands.full_name": _NAME,
+    "reported_commands.harness": _NAME,
     "projects.choices_missing": "the names of secrets, never their values",
     "repositories.full_name": _NAME,
     "repositories.role": _NAME,

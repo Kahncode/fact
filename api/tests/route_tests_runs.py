@@ -126,6 +126,9 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_start_next.test_a_run_ending_starts_the_next_candidate_at_once",
     ],
     ("/api/v1/runs/{run_id}/steps", "POST"): ["test_runs.test_steps_lifecycle_and_order"],
+    ("/api/v1/runs/{run_id}/reported-commands", "PUT"): [
+        "test_reported_commands.test_a_report_replaces_the_last_list_of_its_repository_and_another_projects_is_refused"
+    ],
     ("/api/v1/steps/{step_id}", "PATCH"): ["test_runs.test_steps_lifecycle_and_order"],
     ("/api/v1/runs/{run_id}/gates/{gate_id}", "POST"): [
         "test_human.test_gate_steer_and_status",

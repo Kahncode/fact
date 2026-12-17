@@ -11,6 +11,7 @@ from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, Sess
 from fact.core.git_inputs import CheckpointResult
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
+from fact.sdk.interactive_prompts import OPENING
 from gate_harness import until_status
 from interactive_env import Turns, _act, _waiting
 from interactive_workflows import OwnHarnessPlanning, Planning
@@ -22,6 +23,12 @@ from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 from temporalio.client import WorkflowUpdateFailedError
 from temporalio.exceptions import ApplicationError
+
+
+def _assert_same_instructions(specs: list[AgentStepInput], context: str) -> None:
+    """Claude Code takes the step's context as its instructions, the same on every turn."""
+    (rules,) = {spec.instructions_context or "" for spec in specs}
+    assert context in rules
 
 
 async def test_an_interactive_step_converses_applies_and_returns_the_last_output_at_finish() -> None:
@@ -52,8 +59,8 @@ async def test_an_interactive_step_converses_applies_and_returns_the_last_output
 
     assert result.summary == "a,b,c"
     opening, *replies = turns.specs
-    assert (opening.prompt_name, opening.resume_session_id, opening.message) == ("plan", None, False)
-    assert "an idea" in opening.context
+    assert (opening.prompt_name, opening.resume_session_id, opening.context) == ("plan", None, OPENING)
+    _assert_same_instructions(turns.specs, "an idea")
     assert "output" in (opening.output_schema or {})["properties"]
     assert [(t.resume_session_id, t.message) for t in replies] == [("s-1", True)] * 3
     # Claude Code keeps the session's agent alive for the idle window, from the opening turn on
@@ -193,3 +200,7 @@ async def test_a_harness_that_keeps_no_session_alive_runs_each_turn_as_a_batch_s
         ("my-agent", None, None),
         ("my-agent", "s-1", None),
     ]
+    # it declares no `instructions`: the prompt holds the step's context, then each message alone
+    assert [t.instructions_context for t in turns.specs] == [None, None]
+    assert turns.specs[0].context == "an idea"
+    assert turns.specs[1].context == "Plan the widget"

@@ -122,6 +122,8 @@ A session's page is the conversation beside what the session changes, with every
 
 The running turn streams live in the place its recorded reply then takes. The planner's numbered questions can be answered with one click.
 
+In a planning chat, a message starting with `/` opens the command menu above the field: the project's home repository's commands (`GET /projects/{project}/commands`), which a chat of that repository and harness last reported, so it shows before a new chat's first message too. AI edit and a gate's chat have none. A turn that ran a command (`/compact`, or one a chat does not offer) shows its text as a notice row, not a reply ([interactive sessions](interactive-sessions.md), Commands).
+
 Every change to a proposed task stores the whole proposal at once, and the planner hears of it on its next turn.
 
 Commit plan is on only while the session may commit and no message was sent since it was read. It commits at once. The callout above the composer lists what it will write (`commitRows`): the commit's subject, the spec files, the tasks, and the tracker task it closes when the plan replaces it. A failed or refused commit says why in the same callout, and committing again retries.

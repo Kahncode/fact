@@ -31,6 +31,10 @@ One action runs at a time. While a turn, its checkpoint, an apply or a commit ru
 
 The person's message is the resumed session's prompt, as is. Notes fact has for the agent go before it: an edit, what an apply did, an output that did not validate, a failed commit.
 
+On a harness declaring `instructions` (Claude Code, Pi), the step's context, rendered into its prompt as a new session's (the task block, a continued session's proposal, the run's instructions), is the session's instructions on every turn, in the agent's system prompt (`AgentStepInput.instructions_context`, `fact.sdk.interactive_prompts`). Every prompt is then the person's message as written, the opening turn's too: the message that resumed a draft, else a new session task's first message (its body), else a short fixed prompt. A message starting with `/<name>` goes alone: that turn's notes go into its instructions, under `## Since your last turn`. The step's `prompt.md` holds the instructions, then the prompt. On any other harness the opening prompt is the context, then the message, as before.
+
+A turn that ended `command` (the agent ran `/compact`, or the harness refused a command a chat does not offer) is no failure: its text joins the conversation as a `fact` message of source `command`, which the page shows as a notice row, and the output and whether the plan is complete stay as they were.
+
 The turn's answer is structured: a required `reply`, first, then an optional `output` of the step's model. An `output` that does not validate leaves the previous one standing, and both sides are told.
 
 The reply is a field of the answer, and not the text the agent writes before it, because a model may return that text as a short progress summary in a thinking block. A tool's input is never summarised. It comes first so that it is written, and streamed to the person, before the output.
@@ -110,6 +114,10 @@ Each message is a row of `task_messages`, by run and key, with its author and so
 Recording is best effort: the agent's own session stays whole if the API was down. A person's message holds at most 16,000 characters; an agent's reply is kept whole. A new message hints the run's stream, which makes an open page read the conversation again.
 
 A person's name there is their GitHub login, `factory admin` for someone without one, or `you` for a local sign-in, never an email.
+
+## Commands
+
+The harness reports the commands a message can start with (`commands` event). The worker keeps the last list of a session that ran in the home's clone, per repository and harness, through `PUT /runs/{id}/reported-commands`: a row of `reported_commands`, replaced at each report, shared by every project registering the repository. `GET /projects/{project}/commands` reads the home's (`harness=`, else the latest reported), which the composer of a planning chat shows as its menu, before the chat's first message too. AI edit and a gate's chat run at the workspace root, where the repository's skills do not load, so they have no menu.
 
 ## Routes
 

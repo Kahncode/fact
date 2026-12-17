@@ -21,6 +21,7 @@ from typing import Any
 from fact.core.claude_usage import LIMIT_TEXT_RE, ClaudeUsage, parse_rate_limit_info
 from fact.core.harness_protocol import HarnessResult, SessionEnd, ToolDenial
 from fact.core.types import Usage
+from fact.harness.claude_code.notices import compaction
 from fact.harness.claude_code.usage import StreamUsage, process_usage, result_cost
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -59,6 +60,7 @@ class ClaudeResult(_Model):
     model_ms: float | None = None  # `duration_api_ms` summed over every `result`
     harness_version: str | None = None  # Claude Code's version, from its `init` message
     served_model: str | None = None  # the model the main session's last assistant message names
+    compacted: str | None = None  # the last compaction's notice text (`/compact`'s, for a command turn)
 
 
 class Collector:
@@ -84,6 +86,7 @@ class Collector:
         self._texts: list[str] = []  # the main session's text since its last tool call
         self.harness_version: str | None = None
         self.served_model: str | None = None
+        self.compacted: str | None = None
 
     def add(self, message: dict[str, Any]) -> None:
         if isinstance(sid := message.get("session_id"), str):
@@ -95,6 +98,8 @@ class Collector:
             self._take_model(message)
         if message.get("type") == "result":
             self.results.append(message)
+        elif message.get("type") == "system" and message.get("subtype") == "compact_boundary":
+            self.compacted = compaction(message).text
         elif message.get("type") == "rate_limit_event" and isinstance(info := message.get("rate_limit_info"), dict):
             self.windows = self.windows.merge(parse_rate_limit_info(info))
             self.rejected = self.rejected or info.get("status") == "rejected"
@@ -141,6 +146,7 @@ class Collector:
                 "model_ms": sum(api) if api else None,
                 "harness_version": self.harness_version,
                 "served_model": self.served_model,
+                "compacted": self.compacted,
             }
         )
 
@@ -233,15 +239,23 @@ def session_end(result: ClaudeResult) -> SessionEnd:
     return "answered" if result.structured_output is not None else "no_answer"
 
 
-def protocol_result(result: ClaudeResult, session_files: list[str]) -> HarnessResult:
-    """Return the protocol's result of a session; a usage limit's reset is the latest of the windows that refused it."""
+def protocol_result(result: ClaudeResult, session_files: list[str], command: str | None = None) -> HarnessResult:
+    """
+    Return the protocol's result of a session; a usage limit's reset is the latest of the windows that refused it.
+
+    `command` names the command the prompt started with: a turn that ran it without the model (no turn, no answer,
+    `/compact`) ends `command`, its compaction's notice as its text, else the `result`'s own, else that it ran.
+    """
     resets = max((w.resets_at for w in result.usage_windows.blocked(1.0) if w.resets_at), default=None)
     end = session_end(result)
+    final = result.final_message
+    if command is not None and end == "no_answer" and result.num_turns == 0 and result.stop_reason != "no_result":
+        end, final = "command", result.compacted or final.strip() or f"Ran /{command}"
     peak = result.usage.peak_context_tokens
     return HarnessResult(
         end=end,
         answer=result.structured_output,
-        final_message=result.final_message,
+        final_message=final,
         session_id=result.session_id,
         session_files=session_files,
         usage=result.usage,

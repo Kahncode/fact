@@ -139,7 +139,7 @@ async def _open_turn(record: LiveRecord, request: HarnessRequest, message_id: st
     return _Turn(reader, writer, message_id, float(api_ms) if isinstance(api_ms, int | float) else 0.0)
 
 
-def _forget(root: Path, record: LiveRecord) -> None:
+def forget(root: Path, record: LiveRecord) -> None:
     """Stop a live process that cannot take the turn, if it is still the one recorded, and remove its records."""
     request_stop(record)
     relay_record(root, record.pid).unlink(missing_ok=True)
@@ -216,7 +216,7 @@ async def _reach(  # noqa: PLR0913 - the turn's parts
             return turn
         why = "another launch or too old" if not fresh else "gone or busy"
         events.write(ProgressEvent(text=f"live session {sid}: {why}; resuming it in a new claude"))
-        await asyncio.to_thread(_forget, root, found)
+        await asyncio.to_thread(forget, root, found)
     if sid:
         config = sessions.config_dir(root, in_container=request.isolation == "container")
         sessions.put_in_place(config, cwd, sid)
@@ -225,7 +225,7 @@ async def _reach(  # noqa: PLR0913 - the turn's parts
         return started
     turn = await _open_turn(started, request, message_id)
     if turn is None:
-        await asyncio.to_thread(_forget, root, started)
+        await asyncio.to_thread(forget, root, started)
         return "the live session's relay started but refused the turn"
     events.write(ProgressEvent(text=f"live session: a new claude (relay pid {started.pid}) takes the turn"))
     return turn

@@ -3,7 +3,8 @@ Stands in for `pi` in tests: records each call, keeps session files as Pi does, 
 
 Driven by environment variables: FAKE_RECORD (a JSON-lines file: one line per call, its argv and prompt),
 FAKE_STREAMS (JSON: a list of streams, each a list of events; the n-th call replays the n-th, the last once they run
-out), FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_VERSION (what `--version` prints).
+out), FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_VERSION (what `--version` prints). In `--mode rpc` it
+answers `get_commands` with Pi 1.10's answer listing a skill and an extension's command, never recorded as a call.
 
 Like Pi, it starts with the session header: a new session (`--session-id`) gets its file `<session dir>/<time>_<id>.jsonl`
 holding that header; `--session <file>` reads the id from the file's header and fails as Pi does when the header's
@@ -14,6 +15,17 @@ import json
 import os
 import sys
 from pathlib import Path
+
+COMMANDS = [
+    {
+        "name": "skill:hello",
+        "description": "Say hello to someone",
+        "source": "skill",
+        "sourceInfo": {"scope": "project"},
+    },
+    {"name": "fix-tests", "description": "Fix failing tests", "source": "prompt", "sourceInfo": {"scope": "project"}},
+    {"name": "plan", "description": "Plan mode", "source": "extension", "sourceInfo": {"scope": "user"}},
+]
 
 
 def _arg(argv: list[str], flag: str) -> str | None:
@@ -41,6 +53,10 @@ def main() -> int:
         print(os.environ.get("FAKE_VERSION", "0.74.0"))  # noqa: T201
         return 0
     prompt = sys.stdin.read()
+    if _arg(argv, "--mode") == "rpc" and '"get_commands"' in prompt:
+        answer = {"type": "response", "command": "get_commands", "success": True, "data": {"commands": COMMANDS}}
+        sys.stdout.write(json.dumps(answer) + "\n")
+        return 0
     record = Path(os.environ["FAKE_RECORD"])
     calls = len(record.read_text(encoding="utf-8").splitlines()) if record.exists() else 0
     with record.open("a", encoding="utf-8") as f:

@@ -1,5 +1,6 @@
 """The harness side of the protocol's files: read the request, append events, write the result, each at its path."""
 
+import hashlib
 import json
 import os
 from datetime import UTC, datetime
@@ -55,6 +56,26 @@ def agent_folder(root: Path, request: HarnessRequest) -> Path:
         msg = f"working directory {raw!r} is not a folder under the workspace root"
         raise ValueError(msg)
     return root.joinpath(*relative.parts)
+
+
+INSTRUCTIONS_DIR = (".fact-harness", "instructions")  # under the workspace root, outside every clone
+
+
+def instructions_file(root: Path, text: str) -> Path:
+    """
+    Write the request's instructions to a file under the workspace root, named by their content; return its path.
+
+    The agent CLI reads them from there (a command line is too short for them on Windows). The name follows the text,
+    so the same instructions give the same command line, and a live agent started with others does not take the turn.
+    """
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
+    path = root.joinpath(*INSTRUCTIONS_DIR, f"{digest}.md")
+    if not path.is_file():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_name(f"{path.name}.partial")
+        partial.write_text(text, encoding="utf-8", newline="")
+        partial.replace(path)
+    return path
 
 
 def steering_file() -> Path | None:

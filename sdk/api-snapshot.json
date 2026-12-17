@@ -7,6 +7,65 @@
       "FACT_HARNESS_STEERING"
     ],
     "events": {
+      "commands": {
+        "$defs": {
+          "AgentCommand": {
+            "properties": {
+              "argument_hint": {
+                "default": "",
+                "type": "string"
+              },
+              "description": {
+                "default": "",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "origin": {
+                "default": "skill",
+                "enum": [
+                  "skill",
+                  "session"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "commands": {
+            "items": {
+              "$ref": "#/$defs/AgentCommand"
+            },
+            "type": "array"
+          },
+          "event": {
+            "const": "commands",
+            "default": "commands",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "message": {
         "properties": {
           "at": {
@@ -433,6 +492,17 @@
           },
           "type": "array"
         },
+        "instructions": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "isolation": {
           "default": "none",
           "enum": [
@@ -661,6 +731,7 @@
         "end": {
           "enum": [
             "answered",
+            "command",
             "no_answer",
             "credential_error",
             "rate_limited",
@@ -764,6 +835,7 @@
     },
     "session_ends": [
       "answered",
+      "command",
       "no_answer",
       "credential_error",
       "rate_limited",
@@ -2492,5 +2564,5 @@
       "passed": 0
     }
   },
-  "version": "0.25.2"
+  "version": "0.25.3"
 }

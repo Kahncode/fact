@@ -48,7 +48,7 @@ uv run alembic -c core/alembic.ini upgrade head
 
 - Import a new model module in `fact.core.models`, which `migrations/env.py` reads, or autogenerate does not see its table.
 - Use only column types SQLite and Postgres both have, and `_ts` (`UTCDateTime`) for every timestamp.
-- A new text or JSON column goes in the scrubbed or the exempt list of `api/src/fact/api/scrubbing.py`.
+- A new text or JSON column goes in the scrubbed or the exempt list of `api/src/fact/api/scrubbed_columns.py`.
 - An unknown cost is NULL, never 0, and usage is only what a harness reported.
 
 ### Types and payloads

@@ -101,8 +101,8 @@ async def test_a_message_resumes_the_draft_restoring_the_last_runs_agent_session
     if saved:  # the agent's own session, resumed with the message as its prompt
         assert (opening.resume_session_id, opening.message) == ("s-0", True)
         assert opening.context == said.text
-    else:  # a new session from the stored proposal, the message after it
-        assert (opening.resume_session_id, opening.message) == (None, False)
-        assert "Your proposal from the last session" in opening.context
-        assert opening.context.endswith(said.text)
+    else:  # a new session from the stored proposal, in its instructions, with the message as its prompt
+        assert (opening.resume_session_id, opening.message) == (None, True)
+        assert "Your proposal from the last session" in (opening.instructions_context or "")
+        assert opening.context == said.text
     assert [(m.author_type, m.author, m.body) for m in planner.messages[:1]] == [("person", "bea", said.text)]

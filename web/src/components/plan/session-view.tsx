@@ -110,6 +110,7 @@ export function SessionView({
       composer={
         model.going ? (
           <Composer
+            project={project}
             guide={guide}
             value={model.composing}
             max={LIMITS.MessageIn.text}
@@ -230,6 +231,7 @@ export function FirstMessage({
       }
       composer={
         <Composer
+          project={project}
           guide={guide}
           value={value}
           max={max}

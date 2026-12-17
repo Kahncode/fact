@@ -61,6 +61,10 @@ class AgentStepInput(_Input):
     # every instruction a person gave that this session gets in its context (`fact.core.conversation`), oldest first:
     # the step records them on its row (`steps.instructions`)
     instructions: list[StepInstruction] = Field(default_factory=list)
+    # an interactive turn on a harness declaring `instructions`: the context its prompt is rendered with, as a new
+    # session's, given to the harness as the request's `instructions` on every turn; `context` is then the person's
+    # message as they wrote it, the whole prompt. None: the prompt holds everything, as for any other step
+    instructions_context: str | None = None
 
 
 class DeliverSteeringInput(_Input):

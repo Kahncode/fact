@@ -109,6 +109,10 @@ class Session:
     applied: dict[str, Any] | None = None  # what the last Apply wrote, when its result is a model
     notes: list[str] = field(default_factory=list)  # for the agent, with the next message: Applies, bad outputs
     plan_complete: bool = False  # the agent's last answer said its plan is complete; a person's message clears it
+    complete_before: bool = False  # `plan_complete` before the last message cleared it: a command turn puts it back
+    # the step's context, given as the session's instructions on every turn (a harness declaring `instructions`,
+    # `fact.sdk.interactive_prompts`); None: each turn's prompt holds what the agent needs
+    instructions: str | None = None
     commit_error: str | None = None  # why the last commit failed, until the next action
     check_passed: bool | None = None  # the last check after a turn passed (`Interactive.check`); None: not run yet
     check_summary: str | None = None

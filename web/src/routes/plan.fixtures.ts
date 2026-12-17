@@ -139,6 +139,9 @@ export function serve(
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(run)),
     http.get("/api/v1/runs/{run_id}/session", ({ response }) => response(200).json(session)),
     http.get("/api/v1/runs/{run_id}/conversation", ({ response }) => response(200).json(MESSAGES)),
+    http.get("/api/v1/projects/{project}/commands", ({ response }) =>
+      response(200).json({ harness: null, commands: [] }),
+    ),
     http.put("/api/v1/runs/{run_id}/session/output", async ({ request, response }) => {
       edits.push(((await request.json()) as { output: unknown }).output);
       return response(200).json(OK);

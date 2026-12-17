@@ -5,6 +5,9 @@ Driven by environment variables: FAKE_STREAM (fixture to replay), FAKE_RECORD (f
 FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_HANG (sleep forever after the first line),
 FAKE_SKIP_STDIN (exit at once without reading stdin), FAKE_LONG_LINE (print a line of that many bytes first).
 
+Given the stream-json control request `initialize` on stdin, it answers with FAKE_INITIALIZE (a fixture of Claude
+Code's answer) and exits, recording nothing: the commands a session lists before it runs.
+
 With CLAUDE_CONFIG_DIR set it keeps a session store there, as Claude Code does: each session id it replays is saved
 as `projects/<cwd, every character but letters and digits as ->/<id>.jsonl`, and `--resume <id>` fails as Claude Code
 does when that session is not in the store.
@@ -45,6 +48,9 @@ def main() -> int:
     if os.environ.get("FAKE_SKIP_STDIN"):
         return 1
     prompt = sys.stdin.read()
+    if '"control_request"' in prompt and "--input-format" in sys.argv:
+        sys.stdout.write(Path(os.environ["FAKE_INITIALIZE"]).read_text(encoding="utf-8"))
+        return 0
     if record := os.environ.get("FAKE_RECORD"):
         recorded = {
             "argv": sys.argv[1:],

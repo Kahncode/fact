@@ -24,6 +24,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.conversation import AuthorType, MessageSource, RecordMessageInput
     from fact.core.enums import StepOutcome
     from fact.core.gates import SessionAction, SessionPhase, SessionState
+    from fact.core.harness_protocol import SESSION_END_OUTPUT
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.turn_timings import TIMINGS_KEY, TurnTimings
     from fact.core.types import StepResult
@@ -88,7 +89,9 @@ class InteractiveTurnSteps(Component):
         if session.commit is not None and session.output is not None:
             await self.run.lifecycle.record_output(turns.proposal_output(session.output))
 
-    async def _turn(self, session: Session, message: str, clock: TurnClock | None = None) -> None:
+    async def _turn(
+        self, session: Session, message: str, clock: TurnClock | None = None, rules: str | None = None
+    ) -> None:
         """
         Run one turn (the opening one without a session), take its reply and output, then checkpoint.
 
@@ -96,18 +99,21 @@ class InteractiveTurnSteps(Component):
         it without waiting for git. The state stays `thinking` until the checkpoint is done: no Send or Commit plan
         runs against an unpushed work branch. A failed or stopped turn checkpoints too (shielded, in the `finally`).
         A turn with a person's message (`clock`, from it) records its phase timings on its agent step once it ended.
+        `rules` replaces the session's instructions for this turn (`fact.sdk.interactive_prompts.turn_message`).
         """
         self._clock = clock
         try:
-            result = await self._turn_steps(session, message, clock)
+            result = await self._turn_steps(session, message, clock, rules or session.instructions)
             if clock is not None and result is not None:
                 await self._record_timings(clock, result)
         finally:
             self._clock = None
 
-    async def _turn_steps(self, session: Session, message: str, clock: TurnClock | None) -> StepResult | None:
+    async def _turn_steps(
+        self, session: Session, message: str, clock: TurnClock | None, rules: str | None
+    ) -> StepResult | None:
         """Run the turn, its checkpoint and its check; return the agent step's result (None if it never returned)."""
-        step, run = session.step, self.run
+        step, run, notes = session.step, self.run, session.notes
         session.state, session.notes, session.phase = SessionState.THINKING, [], SessionPhase.STARTING_AGENT
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
         message_at = None if clock is None else clock.message_at
@@ -121,7 +127,7 @@ class InteractiveTurnSteps(Component):
                 limited = True
             try:
                 result = await run.agents.turn(
-                    step.id, prompt, message, session.session_id, turn, harness=session.harness
+                    step.id, prompt, message, session.session_id, turn, harness=session.harness, instructions=rules
                 )
             except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
                 run.raise_if_stopped()
@@ -131,7 +137,7 @@ class InteractiveTurnSteps(Component):
             session.turns += 1
             session.session_id = result.session_id or session.session_id
             session.phase = SessionPhase.ANSWERING  # its reply is recorded
-            await self._take(session, result)
+            await self._take(session, result, notes)
         finally:
             session.phase = SessionPhase.CHECKPOINTING
             checkpoint_at = workflow.now()
@@ -209,8 +215,20 @@ class InteractiveTurnSteps(Component):
         session.notes.append(note)
         await self._message(session, AuthorType.FACT, "fact", note)
 
-    async def _take(self, session: Session, result: StepResult) -> None:
-        """Record a turn's reply (its answer's `reply`) and keep its output if valid; a failed turn is said."""
+    async def _take(self, session: Session, result: StepResult, notes: list[str]) -> None:
+        """
+        Record a turn's reply (its answer's `reply`) and keep its output if valid; a failed turn is said.
+
+        A turn in which the agent ran a command of its own (`/compact`) is a notice: the output, and whether the plan is
+        complete, stay as they were. No model read that turn's `notes` (moved into its instructions), so they go with the
+        next message again.
+        """
+        if result.outputs.get(SESSION_END_OUTPUT) == "command":
+            session.notes = [*notes, *session.notes]
+            session.plan_complete = session.complete_before
+            notice = result.final_message or result.summary
+            await self._message(session, AuthorType.FACT, "fact", notice, MessageSource.COMMAND)
+            return
         if result.outcome not in {StepOutcome.PASSED, StepOutcome.NEEDS_HUMAN}:
             session.plan_complete = False
             await self._message(session, AuthorType.FACT, "fact", f"The turn ended {result.outcome}: {result.summary}")
@@ -230,14 +248,21 @@ class InteractiveTurnSteps(Component):
                 await self._message(session, AuthorType.FACT, "fact", note)
         await self._store_proposal(session)
 
-    async def _message(self, session: Session, author_type: AuthorType, author: str, body: str) -> None:
+    async def _message(
+        self,
+        session: Session,
+        author_type: AuthorType,
+        author: str,
+        body: str,
+        source: MessageSource = MessageSource.SESSION,
+    ) -> None:
         self._messages += 1
         message = RecordMessageInput(
             run_id=self.run.input.run_id,
             key=f"m{self._messages}",
             author_type=author_type,
             author=author,
-            source=MessageSource.SESSION,
+            source=source,
             body=body,
             stage_id=session.step.id,
             at=workflow.now(),

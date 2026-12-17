@@ -18,6 +18,10 @@ $context
 - **You never write to the tracker.** You propose tasks; the person reviews your proposal beside the conversation, edits it or asks you for changes, and commits it once you say the plan is complete.
 - **Ask in your reply, never through `question` or `blocked`.** The person is right there.
 
+## Skills
+
+A message may start with one of the repository's skills (`/<name>` and its arguments). Follow it as a way of working inside the rules above, which win wherever the two disagree. When a skill says to push to the default branch, switch branches, write issues or anything else these rules forbid, do what it asks up to that point: the spec edits stay on your work branch, the tasks go into your proposal, and your reply says what you did instead.
+
 ## How to plan
 
 Work through these steps in order, coming back to an earlier one whenever an answer changes it. Only trivial tasks skip the grilling.

@@ -3,7 +3,8 @@ A harness as a value: what an agent step runs its session with (`docs/spec/harne
 
 A project chooses each agent step's harness in its code (`fact.sdk.harness`, `fact.sdk.claude_code`): the command to
 run in the sandbox by the harness protocol (`fact.core.harness_protocol`), its environment, its arguments, its model,
-its tools in the harness's own names and the capabilities it declares (`resume`, `live_session`, `steer`). The value travels as data on
+its tools in the harness's own names and the capabilities it declares (`resume`, `live_session`, `steer`,
+`instructions`). The value travels as data on
 `AgentStepInput`: an environment value that is a secret is a `Secret`, its name only, filled by the runner from the
 environment its pool supplies when it starts that command (`fact.worker.secrets`); its value is never in a payload.
 
@@ -22,6 +23,9 @@ LIVE_SESSION = "live_session"
 # the capability of a harness that takes a person's instruction into the session that is running
 # (`fact.core.harness_protocol.STEERING_ENV`)
 STEER = "steer"
+# the capability of a harness that puts the request's instructions in its agent's system prompt, so an interactive
+# step's message goes as the whole prompt (`fact.core.harness_protocol.HarnessRequest.instructions`)
+INSTRUCTIONS = "instructions"
 ENV_NAME = r"^[A-Za-z_][A-Za-z0-9_]*$"  # an environment variable's name
 ICON_NAME = r"^[a-z][a-z0-9-]*$"  # a harness's icon, which the UI draws by name (an unknown one: its generic icon)
 

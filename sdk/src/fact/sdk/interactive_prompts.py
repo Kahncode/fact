@@ -1,0 +1,57 @@
+"""
+What an interactive step's turn sends (`docs/spec/harnesses.md`, Instructions): its prompt, and its instructions.
+
+On a harness declaring `instructions`, the step's context (its prompt's `$context`, a continued session's proposal
+included) is the session's instructions on every turn, in its agent's system prompt, and each turn's prompt is the
+person's message exactly as they wrote it, so a message starting with `/<name>` runs that command
+(`docs/spec/planning-sessions.md`, Skills). The opening turn's message is the one that resumed a draft, else a new
+session task's first message (its body), else `OPENING`. Notes fact has for the agent (an edit, a failed commit) come
+before the next message, as on any harness, but before a command they go into that turn's instructions instead: a
+message must start with the command for it to run.
+
+On any other harness the opening turn's prompt is the context (then the message that resumed a draft), and each later
+one the notes then the message, as before.
+"""
+
+from collections.abc import Sequence
+
+from fact.core.harness_commands import command_name
+from fact.core.tasks import is_session_task
+from fact.core.types import RunInput
+from fact.sdk.interactive_turns import RESUMED_SESSION, with_message
+from fact.sdk.run_instructions import with_run_instructions
+
+OPENING = "Start on this session's task, as your instructions say."  # a session opened on a task without a message
+NOTES = "## Since your last turn"  # the notes, in a command turn's instructions
+
+
+def opening_prompt(run_input: RunInput, context: str, *, takes: bool, restored: bool, planning: bool) -> str:
+    """
+    Return the opening turn's prompt: `takes`, the harness takes the context as its instructions.
+
+    `restored`: a planning draft's own session resumes, which never got the run's instructions (they are in a new
+    session's context, and in instructions); `planning`: a planning session, whose message follows a new one's context.
+    """
+    message = run_input.resume_message
+    if takes:
+        if message is not None:
+            return message.text
+        return RESUMED_SESSION if restored else _opening_message(run_input)
+    if restored:
+        opening = message.text if message is not None else RESUMED_SESSION
+        return with_run_instructions(opening, run_input.instructions)
+    return with_message(context, message.text) if planning and message is not None else context
+
+
+def _opening_message(run_input: RunInput) -> str:
+    """Return a new session task's first message (its body), on its first run; else `OPENING`."""
+    task = run_input.task
+    first = is_session_task(task.key) and run_input.proposal is None and not run_input.opening_context
+    return task.body if first and task.body.strip() else OPENING
+
+
+def turn_message(notes: Sequence[str], text: str, instructions: str | None) -> tuple[str, str | None]:
+    """Return a later turn's prompt and its instructions (None: the harness takes none): notes, then the message."""
+    if instructions is not None and notes and command_name(text) is not None:
+        return text, f"{instructions}\n\n{NOTES}\n\n" + "\n\n".join(notes)
+    return "\n\n".join([*notes, text]), instructions

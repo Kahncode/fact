@@ -64,6 +64,7 @@ class _Options:
     harness: Harness | None = None  # the step's own (`Agent(harness=...)`); None: its workflow's, else the SDK's
     set_up: bool = True  # False: the checkout without the repositories' setup (`Run.checkout`)
     hand_back: HandBack | None = None  # takes a blocked result back before it is resumed or asked (`fact.sdk.sessions`)
+    instructions: str | None = None  # an interactive turn's step context, as the harness's instructions on every turn
 
 
 class AgentSteps(Component):
@@ -146,14 +147,18 @@ class AgentSteps(Component):
         turn: Turn,
         *,
         harness: Harness | None = None,
+        instructions: str | None = None,
     ) -> StepResult:
         """
         One turn of an interactive step (`fact.sdk.interactive`): resume session `resume` with the person's `message`.
 
-        Without a session to resume, the prompt starts one, `message` its context (the opening turn). The turn is
-        resumed and retried as any session is (`_resumed`), but never asks a person: one is already there.
+        Without a session to resume, the prompt starts one, `message` its context (the opening turn). With
+        `instructions` (a harness declaring them), the prompt rendered on them, and the run's instructions, is the
+        session's instructions on every turn, and `message` the whole prompt. The turn is resumed and retried as any
+        session is (`_resumed`), but never asks a person: one is already there.
         """
-        options = _Options(writes=turn.writes, turn=turn, message=resume is not None, harness=harness)
+        as_is = resume is not None or instructions is not None  # `message` is the prompt as it is
+        options = _Options(writes=turn.writes, turn=turn, message=as_is, harness=harness, instructions=instructions)
         return await self._resumed(stage_id, prompt, message, resume, options)
 
     async def _resumed(
@@ -220,7 +225,10 @@ class AgentSteps(Component):
         # any other session takes a person's instructions while it runs, where the harness can
         steering = options.turn is None and harness.can(STEER)
         attempt = self.run.next_attempt(stage_id)
-        own = context if resume else with_run_instructions(context, run.instructions)
+        own = (
+            context if resume or options.instructions is not None else with_run_instructions(context, run.instructions)
+        )
+        rules = None if options.instructions is None else with_run_instructions(options.instructions, run.instructions)
         steered = await self.run.human.take_steering(stage_id, attempt)
         spec = AgentStepInput(
             run_id=run.run_id,
@@ -244,6 +252,7 @@ class AgentSteps(Component):
             keep_alive_s=run.idle_stop.total_seconds() if live else None,
             steering=steering,
             instructions=[*([] if resume else received(run.instructions)), *steered],
+            instructions_context=rules,
         )
         duration = timedelta(seconds=timeout_s(limits))
         call = self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)

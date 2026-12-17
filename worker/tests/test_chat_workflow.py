@@ -79,7 +79,7 @@ async def test_a_gates_chat_reads_only_proposes_the_answer_and_ends_silently_whe
 
     assert proposed == PROPOSAL  # the person edits it and sends it as their answer
     opening = session.turns[0]
-    assert CONTEXT in opening.context
+    assert CONTEXT in (opening.instructions_context or "")  # Claude Code takes the context as its instructions
     assert all(turn.harness.tools == ("Read", "Glob", "Grep") and not turn.writes for turn in session.turns)
     assert result.outcome == RunOutcome.STOPPED
     assert fakes.of(NOTIFY) == []  # its end notifies no one

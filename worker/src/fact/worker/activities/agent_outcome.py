@@ -4,6 +4,7 @@ An agent step's outcome from its harness's result: how the session ended, then i
 | End | Outcome |
 | --- | --- |
 | `answered` | judged by the answer, validated against the step's schema: `done` passes; `nothing_to_do` passes with its `reason` as the summary (`failed_error` without one); else `needs_human` |
+| `command` | `passed`, its text the summary, marked `outputs.session_end`: an interactive turn in which the agent ran a command of its own (`/compact`), shown as a notice |
 | `no_answer` | `failed_error`; `stopped_by_monitor` at the turn limit (final, not tried again) |
 | `credential_error` | `failed_error`, marked `outputs.session_end` so the session is not tried again |
 | `rate_limited` | `failed_error`, naming the limit and its reset when known, marked `outputs.session_end` (and `limit_resets_at`, when known): the run waits for the reset and resumes the session, counting no failure (`fact.sdk.pool_holds`) |
@@ -89,14 +90,17 @@ def judge(result: HarnessResult, schema: dict[str, Any] | None = None) -> tuple[
     An answer over `OUTPUTS_MAX_BYTES` fails a step that would pass. Denied tool calls are in the outputs, and in the
     summary of a step that did not pass.
     """
-    outcome, summary = _judge_end(result, schema)
+    if result.end == "command":  # no failure: its text is the notice the conversation shows
+        outcome, summary = StepOutcome.PASSED, result.final_message
+    else:
+        outcome, summary = _judge_end(result, schema)
     outputs = dict(result.answer or {}) if result.end == "answered" else {}
     if (size := len(json.dumps(outputs).encode("utf-8"))) > OUTPUTS_MAX_BYTES:
         outputs = {}
         if outcome == StepOutcome.PASSED:
             outcome = StepOutcome.FAILED_ERROR
             summary = f"structured answer is {size} bytes, over the {OUTPUTS_MAX_BYTES} byte limit"
-    if result.end in {"credential_error", "rate_limited"}:
+    if result.end in {"credential_error", "rate_limited", "command"}:
         outputs[SESSION_END_OUTPUT] = result.end
     if result.end == "rate_limited" and result.limit_resets_at is not None:
         outputs[LIMIT_RESETS_OUTPUT] = result.limit_resets_at.astimezone(UTC).isoformat()

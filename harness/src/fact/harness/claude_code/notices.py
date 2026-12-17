@@ -64,7 +64,7 @@ class NoticeTranslator:
         notice: NoticeEvent | None
         match native:
             case "system/compact_boundary":
-                notice = _compaction(message)
+                notice = compaction(message)
             case "rate_limit_event":
                 notice = _rate_limit(message)
             case "system/api_retry":
@@ -105,7 +105,8 @@ def _task_text(status: str, description: str, task_id: str) -> str:
     return f"{text} (task {task_id})" if task_id else text
 
 
-def _compaction(message: dict[str, Any]) -> NoticeEvent:
+def compaction(message: dict[str, Any]) -> NoticeEvent:
+    """Say a `system` `compact_boundary`: its tokens before and after (`Context compacted · 182K → 2.7K tokens`)."""
     meta = message.get("compact_metadata")
     meta = meta if isinstance(meta, dict) else {}
     before, after = meta.get("pre_tokens"), meta.get("post_tokens")

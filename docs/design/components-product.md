@@ -144,6 +144,8 @@ It is one mono 12 px line with its glyph:
 | Error | `status-failed` tint (10%), in `status-failed` |
 | `unknown`: a native line the harness does not translate | No fill, dashed border, naming its native type |
 
+A command the planner ran by itself (`/compact`), or one a chat does not offer, is a notice row in the conversation, without its glyph (`glyph={null}`): `Context compacted · 182K → 2.7K tokens`.
+
 ### DiffBlock
 
 `plan/spec-changes`. A file's diff in a `Surface` with no padding. A sunken header row holds the path in mono and a muted `Tag` (`+14 −2`). The lines follow in mono 12/18, without git's headers.
@@ -183,6 +185,13 @@ Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is
 There is one primary: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`). An action that is off for a reason says why in its tooltip.
 
 AI edit's commit is **Open PR** (`pr`), off until the last `fact-check` passed, and its panel shows the `.fact/` changes with no Tasks.
+
+In a planning chat, `/` at the start of the message opens the **command menu** (`plan/command-menu`): the repository's commands the harness last reported ([chats](../spec/ui-chats.md), The composer).
+
+- It sits above the field and as wide as it, on the popover's surface and the dropdown layer, a combobox's list whose focus stays in the field.
+- Its groups are Label-style titles: **Skills of the repository**, then **Session**.
+- A row is the popover's row: the name in mono 14 (`/fact-diagnose`), the argument hint in mono 12 muted, the description in Small muted, cut with an ellipsis. The active row is `accent`.
+- Typing filters by name; the arrows move, Enter or Tab puts the command in the field, Escape closes it (`plan/use-command-menu`).
 
 A gate's chat has no Discard and no commit beside Send. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`).
 

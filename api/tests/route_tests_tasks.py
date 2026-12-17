@@ -60,6 +60,9 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_planning_drafts.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
         "test_planning_drafts.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
     ],
+    ("/api/v1/projects/{project}/commands", "GET"): [
+        "test_reported_commands.test_a_report_replaces_the_last_list_of_its_repository_and_another_projects_is_refused"
+    ],
     ("/api/v1/projects/{project}/chats", "GET"): [
         "test_chats.test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_settled_out",
         "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",

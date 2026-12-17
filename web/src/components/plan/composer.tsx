@@ -1,6 +1,9 @@
 import { useState, type ReactNode, type RefObject } from "react";
 
+import { useChatCommands } from "@/api/command-queries";
 import { Icon } from "@/components/icons";
+import { CommandMenu } from "@/components/plan/command-menu";
+import { useCommandMenu } from "@/components/plan/use-command-menu";
 import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
@@ -17,6 +20,8 @@ import { useSessionCopy } from "@/lib/session-variant";
 // beside Send: what comes before it (Discard, Pause) at its left, what comes after it (Commit plan) at its right. Enter
 // sends, Shift+Enter starts a new line. The field grows with its text up to 40% of the window, then scrolls. Docked at
 // the bottom, it is resized from its top edge and top right corner (`HeightHandle`), up to 45% of the window, so the bar under it stays in view.
+// In a planning chat, `/` at the start of the message opens the menu of the repository's commands above the field
+// (`CommandMenu`), with the keyboard of `useCommandMenu`.
 
 const MIN_PX = 60; // two rows
 const MAX_SHARE = 0.45;
@@ -35,6 +40,7 @@ export function Composer({
   before,
   after,
   fieldRef,
+  project,
 }: {
   /** The callout above the field. */
   guide?: ReactNode;
@@ -53,10 +59,13 @@ export function Composer({
   before?: ReactNode;
   after?: ReactNode;
   fieldRef?: RefObject<HTMLTextAreaElement | null>;
+  /** The chat's project: its home repository's commands make the menu (a planning chat's alone). */
+  project?: string;
 }) {
   const copy = useSessionCopy();
   const readOnlyPage = useReadOnly();
   const [height, setHeight] = useState<number>(); // the dragged one; its text's own until then
+  const menu = useCommandMenu(useChatCommands(project), value, onChange);
   const sendable = canSend && Boolean(value.trim()) && !overLimit(value, max);
   const send = () => {
     if (sendable) onSend(value);
@@ -78,6 +87,10 @@ export function Composer({
               <Textarea
                 ref={fieldRef}
                 rows={2}
+                aria-autocomplete={menu.open ? "list" : undefined}
+                aria-expanded={menu.open || undefined}
+                aria-controls={menu.open ? menu.id : undefined}
+                aria-activedescendant={menu.open ? `${menu.id}-${String(menu.active)}` : undefined}
                 value={value}
                 disabled={readOnly}
                 placeholder={placeholder}
@@ -87,9 +100,11 @@ export function Composer({
                   height === undefined ? "field-sizing-content max-h-[40vh]" : "max-h-[45vh]",
                 )}
                 onChange={(event) => {
+                  menu.onChange(event.target.value);
                   onChange(event.target.value);
                 }}
                 onKeyDown={(event) => {
+                  if (menu.onKeyDown(event)) return;
                   if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                     event.preventDefault();
                     send();
@@ -99,6 +114,15 @@ export function Composer({
             )}
           </Writes>
         </Field>
+        {menu.open && (
+          <CommandMenu
+            id={menu.id}
+            commands={menu.options}
+            active={menu.active}
+            onHover={menu.setActive}
+            onChoose={menu.choose}
+          />
+        )}
         {/* outside the field's label, which would take its name for the message's */}
         {!readOnlyPage && (
           <HeightHandle

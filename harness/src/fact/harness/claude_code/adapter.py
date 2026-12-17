@@ -11,11 +11,20 @@ stdout as it comes (the raw transcript), translated into fact's events, and read
 which gets each message whole.
 
 A request with `keep_alive_s` (an interactive turn) goes to the session's live `claude` instead, started when there is
-none (`fact.harness.claude_code.live`); its result, events and raw transcript are the same. A session given
+none (`fact.harness.claude_code.live`); its result, events and raw transcript are the same.
+
+A request's `instructions` go into the system prompt on every turn (`--append-system-prompt-file`, a file under the
+workspace root named by its content: `fact.harness.protocol_io.instructions_file`), and its prompt is the person's
+message. Such a turn lists its commands (`fact.harness.claude_code.commands`) when it starts the session or its message
+starts with `/<name>`, reports them in a `commands` event, and refuses a built-in that does not work in a chat (ended
+`command`). A message starting with `/<name>` runs as a batch `claude -p`, the session's live `claude` stopped first
+(it would answer the next turn from before the command); a turn that ran its command without the model ends
+`command`. A session given
 `FACT_HARNESS_STEERING` (a person's instructions while it runs) keeps `claude`'s stdin open in stream-json and sends
 each instruction as a user message (`fact.harness.claude_code.steered`).
 """
 
+import asyncio
 import json
 import os
 import shutil
@@ -23,6 +32,7 @@ import sys
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
+from fact.core.harness_commands import CommandsEvent, command_name
 from fact.core.harness_protocol import (
     EVENTS_ENV,
     REQUEST_ENV,
@@ -32,13 +42,15 @@ from fact.core.harness_protocol import (
     HarnessResult,
     MessageEvent,
 )
+from fact.core.live_sessions import read_record, session_record
 from fact.harness.claude_code import sessions
 from fact.harness.claude_code.collector import Collector, parse_line, protocol_result
+from fact.harness.claude_code.commands import list_argv, list_commands, refusal, reported
 from fact.harness.claude_code.events import EventTranslator, is_partial
-from fact.harness.claude_code.live import run_live_turn
+from fact.harness.claude_code.live import forget, run_live_turn
 from fact.harness.claude_code.steered import SteeredSession
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args
-from fact.harness.protocol_io import Events, agent_folder, steering_file
+from fact.harness.protocol_io import Events, agent_folder, instructions_file, steering_file
 
 # Runs must not read or write Claude Code's per-project auto-memory, which would carry notes between runs and projects.
 _ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
@@ -100,8 +112,14 @@ def _binary() -> list[str]:
     return [binary]
 
 
-def build_argv(request: HarnessRequest, command: Sequence[str] | None = None) -> list[str]:
-    """Return the `claude` command line; `command` replaces the `claude` binary (tests use a fake). Never the prompt."""
+def build_argv(
+    request: HarnessRequest, command: Sequence[str] | None = None, instructions: Path | None = None
+) -> list[str]:
+    """
+    Return the `claude` command line; `command` replaces the `claude` binary (tests use a fake). Never the prompt.
+
+    `instructions` is the file of the request's instructions, appended to Claude Code's system prompt.
+    """
     # Headless: nothing may wait on an approval; whatever would prompt is denied and listed in the result.
     argv = [
         *(command or _binary()),
@@ -122,6 +140,8 @@ def build_argv(request: HarnessRequest, command: Sequence[str] | None = None) ->
         argv += ["--max-turns", str(request.max_turns)]
     if request.resume_session_id:
         argv += ["--resume", request.resume_session_id]
+    if instructions is not None:
+        argv += ["--append-system-prompt-file", str(instructions)]
     if request.tools:  # only these tools exist; their rules (`Bash(git:*)`) say what each may do
         argv += ["--tools", *available_tools(request.tools)]
     argv += ["--disallowedTools", *DISALLOWED_TOOLS]  # takes several values: another flag follows
@@ -170,17 +190,29 @@ async def run_claude_code(
     root = root or Path.cwd()
     try:
         cwd = agent_folder(root, request)
-        argv = build_argv(request, command)
+        instructions = None if request.instructions is None else instructions_file(root, request.instructions)
+        argv = build_argv(request, command, instructions)
         env = build_env(request, root)
     except CredentialError as exc:
         return HarnessResult(end="credential_error", final_message=str(exc))
-    except (HarnessError, ValueError) as exc:
+    except (HarnessError, ValueError, OSError) as exc:
         return HarnessResult(end="error", final_message=str(exc))
     config = sessions.config_dir(root, in_container=_in_container(request))
     events.write(MessageEvent(role="user", text=request.prompt))
-    if request.keep_alive_s:
+    name = command_name(request.prompt) if request.instructions is not None else None
+    if request.instructions is not None and (name is not None or not request.resume_session_id):
+        listed = await list_commands(list_argv(command or _binary(), request.arguments), cwd, env)
+        if listed is not None:
+            events.write(CommandsEvent(commands=reported(listed)))
+            if (why := refusal(request.prompt, listed)) is not None:
+                return HarnessResult(end="command", final_message=why, session_id=request.resume_session_id)
+    if request.keep_alive_s and name is None:
         return await run_live_turn(request, events, argv, env, root=root, cwd=cwd, config=config)
-    return await _run_batch(request, events, argv, env, cwd=cwd, config=config)
+    if request.keep_alive_s and request.resume_session_id:  # its live `claude` would not know of the command
+        found = read_record(session_record(root, request.resume_session_id))
+        if found is not None:
+            await asyncio.to_thread(forget, root, found)
+    return await _run_batch(request, events, argv, env, cwd=cwd, config=config, command=name)
 
 
 async def _run_batch(  # noqa: PLR0913 - the session's parts
@@ -191,8 +223,13 @@ async def _run_batch(  # noqa: PLR0913 - the session's parts
     *,
     cwd: Path,
     config: Path,
+    command: str | None = None,
 ) -> HarnessResult:
-    """Run a batch `claude -p` to its end: the prompt on stdin, its stdout read whole (with a person's instructions)."""
+    """
+    Run a batch `claude -p` to its end: the prompt on stdin, its stdout read whole (with a person's instructions).
+
+    `command` names the command the prompt starts with, in an interactive turn: run without the model, it ends `command`.
+    """
     if request.resume_session_id:
         sessions.put_in_place(config, cwd, request.resume_session_id)
     if (inbox := steering_file()) is not None:
@@ -221,4 +258,4 @@ async def _run_batch(  # noqa: PLR0913 - the session's parts
         child.kill()
         raise
     result = collector.build(code, child.stderr_tail)
-    return protocol_result(result, sessions.files_of(config, cwd, result.session_id))
+    return protocol_result(result, sessions.files_of(config, cwd, result.session_id), command)

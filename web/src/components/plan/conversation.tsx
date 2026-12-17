@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { AgentTurn } from "@/components/plan/agent-turn";
 import { endedTurn } from "@/lib/ended-turn";
 import { LiveTurn } from "@/components/plan/live-turn";
+import { NoticeRow } from "@/components/output/notice-row";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
@@ -16,6 +17,7 @@ import {
   type FileChange,
 } from "@/lib/plan-changes";
 import { questionIds } from "@/lib/proposal";
+import type { Notice } from "@/lib/transcript-notices";
 import { useSessionCopy } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +25,7 @@ import { cn } from "@/lib/utils";
 // runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
 // live (what it does folded into one line above its reply, which grows as it is written, in the place its recorded
 // message then takes), and the planner's
-// numbered questions as one-click answers. It scrolls; the composer is docked under it.
+// numbered questions as one-click answers. A command the agent ran by itself (`/compact`) is a notice row. It scrolls; the composer is docked under it.
 
 type Message = Schemas["MessageOut"];
 type Session = Schemas["SessionStatus"];
@@ -89,6 +91,11 @@ function QueuedMessage({
       }
     />
   );
+}
+
+/** A command the agent ran by itself (`/compact`), or one refused in a chat: a notice, never a failed turn. */
+function commandNotice(text: string): Notice {
+  return { noticeType: "compaction", severity: "info", text, nativeType: undefined };
 }
 
 /** A line of what happened (`fact`'s own message, what a checkpoint edited): mono 12 px, muted. */
@@ -211,6 +218,10 @@ export function Conversation({
               author={item.message.author}
               body={item.message.body}
             />
+          ) : item.message.source === "command" ? (
+            <li key={item.message.id}>
+              <NoticeRow notice={commandNotice(item.message.body)} glyph={null} className="py-0" />
+            </li>
           ) : item.message.author_type === "agent" || endedTurn(item.message) ? (
             <AgentTurn key={item.message.id} message={item.message} run={run} project={project} />
           ) : (
