@@ -12,7 +12,7 @@ Tokens and JWTs never go in a Temporal payload or a log.
 
 A pool token (`fact_pool_...`) is the long-lived key of one runner for one pool, `<project>/<pool>`. It is random, shown once when it is created, and stored only as its SHA-256.
 
-A project's admins create and revoke the tokens of its pools in Settings; a factory admin does so for the factory's own pools. The routes are `POST /api/v1/pools/{project}/{pool}/tokens` and `DELETE .../tokens/{id}`.
+A project's admins create and revoke the tokens of its pools in Settings; a factory admin does so for the factory's own pools. The routes are `POST /api/v1/pools/{project}/{pool}/tokens` and `DELETE .../tokens/{id}`. `PATCH .../tokens/{id}` renames one: a token's name is its runner's and is checked nowhere, so the token keeps working.
 
 A token is made only for a pool the project declares, 404 otherwise. An onboarding project declares none yet: its token is for the pool [onboarding](onboarding.md) connects, 502 when its home cannot be read.
 

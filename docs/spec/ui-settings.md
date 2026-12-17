@@ -75,7 +75,7 @@ One panel, the same in Settings and in onboarding. It takes a person from a bare
 
 Why: on a server, the install and join lines alone fail, because an account, its access to Docker and a service that outlives the sign-in all have to exist first, and only an admin can set them up.
 
-1. **Where will it run?** My computer, A Linux server (a VPS or a dedicated machine), or A machine already running a fact runner. The answer decides the commands that follow.
+1. **Where will it run?** My computer, A Linux server (a cloud VM or a dedicated machine), or A machine already running a fact runner. The answer decides the commands that follow.
 2. **What the machine needs**:
    - on a computer, per OS (Windows, macOS, Linux): git and uv, with their official installs;
    - on a server, **Prepare the server**: one block of `sudo` commands, the only step with admin rights (below);
@@ -85,7 +85,7 @@ Why: on a server, the install and join lines alone fail, because an account, its
 
 The terminal asks the rest: Docker or not, slots, harnesses and their secrets ([what `join` asks](connecting-a-runner.md#what-join-asks)). The panel says so beside the command, and asks none of it itself.
 
-Onboarding's choice of a machine without a sandbox still puts `--type local` in the command.
+Onboarding shows the same panel. Only a runner set up again, already known to run without a sandbox, has `--type local` in its command.
 
 **Prepare the server** installs git, git LFS, and Docker when missing, makes an account for the runner without sudo, lets it use Docker, and keeps its services running from boot. The person names the account, `fact` by default. The commands are for Debian and Ubuntu.
 
@@ -97,7 +97,7 @@ The runner's account uses Docker through the `docker` group, which is as powerfu
 
 Docker is the default in the terminal too, and the choice against it says what it exposes. Why: few projects need the machine's own tools (a game engine, Xcode, a GPU), but those cannot run in a container.
 
-The token is made when the panel opens. The person names it, "Runner 1" by default, and it is shown once, with Copy.
+The token is made when the panel opens. The person names it, "Runner 1" by default, and it is shown once, with Copy. Renaming it changes the name alone, at any time: the token and a command already copied keep working.
 
 The panel never asks for a secret's value: secrets are typed on the machine and stay there.
 

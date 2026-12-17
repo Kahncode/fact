@@ -28,7 +28,11 @@ The runner does not run in a container of its own. A container would have no `lo
 
 ### A thin launcher
 
-The installed `fact` is a launcher and is never upgraded.
+The installed `fact` is a launcher: what the runner runs is never its own code, so the runner follows the factory's version with nobody at the machine.
+
+The commands a person types do run the launcher's own code. They change with fact like everything else, so `fact runner update` brings the launcher to the factory's version, and `join`, `configure` and `status` say when it is not there. Why a command and not an update by itself: it is simple, the runner needs none, and a person is at the terminal whenever it matters.
+
+On such a machine `fact --help` lists `runner` alone. The other commands need a checkout of fact.
 
 Each fact version the runner runs is a virtual environment of its own in the runner home, holding the four packages at that version's commit. It is installed when the runner follows the API to it and removed once drained: [upgrades](upgrades.md).
 
@@ -67,6 +71,7 @@ These commands operate one machine. Everything else is the UI.
 | `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, and its missing secrets with the file to add them to |
 | `fact runner` | Runs the runner in the foreground. While one already runs on the home, it shows its status and how to stop it instead |
 | `fact runner start`, `stop`, `service install`, `service uninstall` | Operate the service |
+| `fact runner update` | Brings the installed `fact` to the factory's version, stopping the service meanwhile. From a checkout it refuses: git updates that one |
 | `fact runner uninstall` | Stops and removes the service, revokes every pool token it holds, and deletes the runner home after asking |
 
 `join` takes `--type docker\|local`, `--slots`, `--env-file <path>` (copied to the pool's env file) and `--no-service` (runs in the foreground). It writes `type` only when the option is given.
@@ -74,6 +79,8 @@ These commands operate one machine. Everything else is the UI.
 `join` first checks the token with the API and that this machine reaches Temporal over TLS with its certificate checked. When the token is refused, or is not that pool's, nothing is written.
 
 `leave` and `uninstall` refuse while a pool has runs going, unless `--force`. Those runs reach the API with the pool's token, so revoking it fails them.
+
+`update` refuses while a pool has runs going, unless `--force`. No run is lost: the step each is at starts again.
 
 `uninstall` also refuses while a runner still runs on the home after the service stopped, such as one in the foreground. It names any token it could not revoke, for the project's Settings.
 

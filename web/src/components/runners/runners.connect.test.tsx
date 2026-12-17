@@ -101,6 +101,22 @@ test("a token waiting to connect opens Connect a runner from its row, a new toke
   await expect.poll(() => state.calls).toEqual(["token Runner 4", "revoke 4"]);
 });
 
+test("renaming the runner keeps the token its command has", async () => {
+  const state: State = { pools: [pool()], calls: [] };
+  serve(state);
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Connect a runner" }));
+  const panel = await screen.findByRole("region", { name: "Connect a runner to acme / default" });
+  await within(panel).findByLabelText("The command");
+
+  const name = within(panel).getByLabelText("Name this runner");
+  fireEvent.change(name, { target: { value: "liquid" } });
+  fireEvent.blur(name);
+
+  await expect.poll(() => state.calls).toEqual(["token Runner 4", "rename 9 liquid"]);
+  expect(within(panel).getByLabelText("The command").textContent).toContain(TOKEN);
+});
+
 test("a Disconnected runner's row says how to start it; its token is replaced only by Set it up again", async () => {
   const gone = { ...STUDIO, connected: false };
   const state: State = { pools: [pool({ connections: [KRYOPC, gone] })], calls: [] };

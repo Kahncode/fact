@@ -64,7 +64,6 @@ TEXT_PROPERTIES: Final = frozenset(
         "outcome",  # `RunOutcome`
         "pool_type",  # a runner pool's type (`docker`, `local`, `github`)
         "run_id",  # fact's run id
-        "runner_pool",  # `OnboardingChoices.runner_pool`
         "task_source",  # `OnboardingChoices.task_source`
         "trigger",  # `RunTrigger`
         "workflow",  # the workflow's registered name, code a project declares

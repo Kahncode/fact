@@ -91,7 +91,9 @@ The factory project is listed too, with its runs, tasks and cost. Its state is B
 
 1. the home repository, from those the GitHub App reaches, with a link to install the App on another;
 2. the project's name;
-3. for a home without `.fact/project.yaml`, its options under **Set up the project**: Tasks, and **Where its tasks run**, which is always asked.
+3. for a home without `.fact/project.yaml`, **Tasks**, under **Set up the project**.
+
+Where its tasks run is not asked: the form says that a runner, the person's computer or a cloud server, is connected while fact sets the project up.
 
 Nothing is asked about merging or agents, because a new project extends the stock configuration ([onboarding.md](onboarding.md)).
 

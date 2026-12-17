@@ -104,9 +104,15 @@ A runner installed with uv needs no checkout. Each fact version it runs is a ven
 
 Why: the machine then holds only what a runner needs, with no API, UI or LFS files.
 
-The installed `fact` is a thin launcher that is never upgraded. It runs `fact runner --in-version` from the current version's venv, which exits when another version becomes current; the launcher starts it again from the new one, and it adopts the workers.
+The installed `fact` is a thin launcher. It runs `fact runner --in-version` from the current version's venv, which exits when another version becomes current; the launcher starts it again from the new one, and it adopts the workers.
 
 Before any version is installed, the launcher supervises by itself. Every process it starts reads the launcher's settings (`FACT_CONFIG`).
+
+`fact runner update` (`runner_update.py`) replaces the launcher itself. It stops the service, installs the API's version as one of those venvs, and that version's `fact` runs `uv tool install` and starts the service again. Why from another venv: Windows locks a running program's files, so on Windows the command also exits first, and the rest goes on in the same window. It reads `fact.yaml` as plain YAML, since a file this older `fact` refuses is a reason to update.
+
+`join`, `configure` and `status` compare the commit uv recorded (`direct_url.json`) with the one `GET /api/v1/version` names, and say so when they differ (`runner_version.py`). An API that does not answer says nothing.
+
+`fact --help` hides every command but `runner` where fact is installed without a checkout (`main.py`). Hidden commands still run, as the control worker's image needs `fact control`.
 
 A version is installed in `.installing-<sha>` and renamed once complete, so a half install is never taken for a version. The folder carries the whole SHA uv installed, so a version named by a build id's 12 characters is found again.
 

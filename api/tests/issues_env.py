@@ -18,7 +18,7 @@ from task_repo import write
 
 PROJECT = "issues"
 PROJECT_YAML = """name: issues
-fact: "~0.25"
+fact: "~0.26"
 repositories:
   - full_name: acme/app
     role: app

@@ -86,6 +86,17 @@ async def revoke(session: AsyncSession, pool: str, token_id: int, now: datetime 
     return True
 
 
+async def rename(session: AsyncSession, pool: str, token_id: int, name: str) -> PoolToken | None:
+    """Name the pool's token, used or not; None when it has no such token not revoked. The token itself stays."""
+    row = await session.scalar(
+        select(PoolToken).where(PoolToken.id == token_id, PoolToken.pool == pool, PoolToken.revoked_at.is_(None))
+    )
+    if row is not None:
+        row.name = name
+        await session.commit()
+    return row
+
+
 async def bind(session: AsyncSession, token_ids: list[int], machine_id: str) -> list[PoolToken]:
     """
     Bind each of the tokens not bound yet to `machine_id` (a heartbeat's); return those bound to another machine.

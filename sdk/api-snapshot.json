@@ -1839,7 +1839,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, task_source: typing.Literal['github', 'internal'] = 'github', runner_pool: typing.Literal['docker', 'local'] = 'docker') -> None"
+      "signature": "(*, task_source: typing.Literal['github', 'internal'] = 'github') -> None"
     },
     "PRDescription": {
       "entry_type": "class",
@@ -2564,5 +2564,5 @@
       "passed": 0
     }
   },
-  "version": "0.25.3"
+  "version": "0.26.0"
 }

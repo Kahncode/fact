@@ -3806,15 +3806,6 @@
         "additionalProperties": false,
         "description": "New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a task are read with `stored`.",
         "properties": {
-          "runner_pool": {
-            "default": "docker",
-            "enum": [
-              "docker",
-              "local"
-            ],
-            "title": "Runner Pool",
-            "type": "string"
-          },
           "task_source": {
             "default": "github",
             "enum": [
@@ -4862,6 +4853,21 @@
           "last_used_at"
         ],
         "title": "PoolTokenOut",
+        "type": "object"
+      },
+      "PoolTokenRename": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PoolTokenRename",
         "type": "object"
       },
       "ProblemCase": {
@@ -14142,6 +14148,71 @@
           }
         },
         "summary": "Revoke Pool Token"
+      },
+      "patch": {
+        "operationId": "rename_pool_token_api_v1_pools__project___pool__tokens__token_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pool",
+            "required": true,
+            "schema": {
+              "title": "Pool",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "title": "Token Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PoolTokenRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Pool Token"
       }
     },
     "/api/v1/presigned/{key}": {
