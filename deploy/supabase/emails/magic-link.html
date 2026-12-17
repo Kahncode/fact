@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Sign in to fact</title>
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  @media (prefers-color-scheme: dark) {
+    .fact-page { background-color: #1d1c19 !important; }
+    .fact-card { background-color: #272622 !important; border-color: #3c3a34 !important; }
+    .fact-ink { color: #ece7da !important; }
+    .fact-muted { color: #a49e91 !important; }
+    .fact-button { background-color: #86a28b !important; }
+    .fact-button a { color: #1d1c19 !important; }
+  }
+</style>
+</head>
+<body class="fact-page" style="margin:0;padding:0;background-color:#f0ece1;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fact-page" style="background-color:#f0ece1;"><tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fact-card" style="max-width:520px;background-color:#f8f6ef;border:1px solid #d5cebf;border-radius:10px;"><tr><td style="padding:32px;"><h1 class="fact-ink" style="font-family:Fraunces, Georgia, 'Times New Roman', serif;font-size:24px;line-height:30px;font-weight:600;color:#2f2e2b;margin:0 0 14px;">Sign in to fact</h1><p class="fact-ink" style="font-family:'DM Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;font-size:15px;line-height:24px;color:#2f2e2b;margin:0 0 16px;">Open this link in the browser you asked for it from.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0;"><tr><td class="fact-button" style="background-color:#5a7560;border-radius:6px;"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:10px 20px;font-family:'DM Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;font-size:15px;font-weight:600;line-height:20px;color:#f8f6ef;text-decoration:none;border-radius:6px;">Sign in</a></td></tr></table><p class="fact-muted" style="font-family:'DM Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#66625b;margin:16px 0 0;">The link works once and expires soon. If you did not ask for it, ignore this email.</p></td></tr></table>
+</td></tr></table>
+</body>
+</html>

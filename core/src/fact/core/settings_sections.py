@@ -156,6 +156,16 @@ class SupabaseSettings(_Section):
     # The project's publishable (or legacy `anon`) key, public: sent as `apikey` when the session exchange reads the
     # account's GitHub identity from `<url>/auth/v1/user` (Supabase's gateway refuses a call without it)
     publishable_key: str | None = None
+    # The project's secret (or legacy `service_role`) key: inviting creates an account with Supabase's admin API
+    # (`fact.api.invitations`); `FACT_SUPABASE__SECRET_KEY` in `.env`. None: the factory cannot invite
+    secret_key: SecretStr | None = None
+
+
+class EmailSettings(_Section):
+    """The email fact sends itself (an invitation), through Resend's API; no API key: fact sends none."""
+
+    resend_api_key: SecretStr | None = None  # `FACT_EMAIL__RESEND_API_KEY` in `.env`
+    sender: str = "fact <no-reply@sofact.dev>"  # the `From`, on a domain Resend verified
 
 
 class S3Settings(_Section):

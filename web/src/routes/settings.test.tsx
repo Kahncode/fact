@@ -85,7 +85,7 @@ test("the factory project's settings are read-only: no edit action and no danger
   serve({ name: "_factory", paused: false, calls: [] });
   server.use(
     http.get("/api/v1/auth/session", ({ response }) =>
-      response(200).json({ auth_class: "user", factory_admin: true }),
+      response(200).json({ auth_class: "user", factory_admin: true, can_invite: false }),
     ),
   );
   renderWithRouter(<SettingsPage project="_factory" onDeleted={NO_DELETE} />);

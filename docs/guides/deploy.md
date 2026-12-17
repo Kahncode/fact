@@ -96,7 +96,7 @@ Then read [Operate the hosted factory](operate-hosted.md): the kill switch, back
 
 ## Accounts and signing in
 
-1. Create the account in Supabase, **Authentication > Users > Add user > Create new user** with **Auto Confirm User**, with the primary email address of the person's GitHub account. Accounts are created only there. Not **Send invitation**: its link signs in by email, without a GitHub identity, which fact refuses for anyone but a factory admin.
+1. Invite the person: **Invite someone** in a factory admin's user menu, with the primary email address of their GitHub account. It creates their account on Supabase, confirmed, and sends them fact's invitation, whose button opens `https://app.sofact.dev/login`. Inviting an address again sends the email again. The entry shows once the factory can invite: `FACT_SUPABASE__SECRET_KEY` and `FACT_EMAIL__RESEND_API_KEY` set ([Email through Resend](deploy-accounts.md#email-through-resend)). The first factory admin, whom nobody can invite, is created in Supabase, **Authentication > Users > Add user > Create new user** with **Auto Confirm User**. Never use the dashboard's **Send invitation**: Supabase's link signs in by email, without a GitHub identity, which fact refuses for anyone but a factory admin; with fact's templates in place, its button opens the login page instead.
 2. For a factory admin, who reaches every project, set the flag in **SQL Editor**. Only the dashboard can write it, never the person, and it counts from their next sign-in:
 
    ```sql

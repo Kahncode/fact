@@ -32,7 +32,7 @@ If the project still signs with the legacy shared secret, open **Project Setting
 
 ### Sign-in: sign-ups off
 
-Accounts are created only on the Supabase dashboard. Sign-ups are off, so the accounts that exist are the allowlist, and the UI never creates one. Nothing else approves a person: with sign-ups on, anyone with a GitHub account could sign in. How a session works is in [Auth](../as-built/auth.md).
+Sign-ups are off, so the accounts that exist are the allowlist: a factory admin creates one by inviting the person from the UI ([Accounts and signing in](deploy.md#accounts-and-signing-in)), or on the Supabase dashboard. Nothing else approves a person: with sign-ups on, anyone with a GitHub account could sign in. How a session works is in [Auth](../as-built/auth.md).
 
 1. In **Authentication > Sign In / Providers**, turn off **Allow new users to sign up**. Keep **Confirm email** on.
 2. Enable the **Email** provider: it sends the sign-in links.
@@ -43,11 +43,12 @@ With sign-ups off, a GitHub sign-in works only for an account that already exist
 
 ## Email through Resend
 
-Supabase's built-in email is rate-limited and for testing only, so its emails go through Resend's SMTP.
+fact sends its own invitations through Resend's API. Supabase's built-in email is rate-limited and for testing only, so its own emails go through Resend's SMTP.
 
 1. In Resend, add the domain `sofact.dev`. In Cloudflare, **DNS > Records**, create the records Resend lists (DNS only, not proxied), and wait until Resend shows the domain verified.
-2. Create a Resend API key with **Sending access** only.
-3. In Supabase, **Authentication > Emails > SMTP Settings**, enable custom SMTP:
+2. Create a Resend API key with **Sending access** only. It is `FACT_EMAIL__RESEND_API_KEY` on `api`, and the SMTP password below.
+3. In Supabase, **Project Settings > API Keys**, create a secret key (or use the legacy `service_role` key). It is `FACT_SUPABASE__SECRET_KEY` on `api`: inviting creates the account with Supabase's admin API. Never put it anywhere else: it bypasses every rule of that project.
+4. In Supabase, **Authentication > Emails > SMTP Settings**, enable custom SMTP:
 
    | Field | Value |
    | --- | --- |
@@ -58,7 +59,13 @@ Supabase's built-in email is rate-limited and for testing only, so its emails go
    | Sender address | Such as `no-reply@sofact.dev` |
    | Sender name | `fact` |
 
-4. Optionally edit the **Magic Link** template under **Authentication > Emails > Templates**.
+5. In Supabase, **Authentication > Emails > Templates**, replace the HTML of **Invite user** with [`deploy/supabase/emails/invite-user.html`](../../deploy/supabase/emails/invite-user.html) and of **Magic Link** with [`magic-link.html`](../../deploy/supabase/emails/magic-link.html). Set their subjects to `You're invited to fact` and `Sign in to fact`.
+
+The invitation's sender is `fact <no-reply@sofact.dev>` (`email.sender`, `FACT_EMAIL__SENDER` to change it), on the domain Resend verified.
+
+fact's invitation and the two templates share one layout (`fact.api.invitations.emails`); `uv run python scripts/supabase_emails.py` writes the templates from it, and a test fails when the committed ones differ. *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link: a person invited from the dashboard by mistake still lands on the GitHub sign-in. *Magic Link* is the factory admins' email sign-in, so its button carries Supabase's link. The **Site URL** is `https://app.sofact.dev` ([Sign-in](#sign-in-sign-ups-off)).
+
+Without the two keys, fact cannot invite: the user menu has no **Invite someone**, `POST /api/v1/invitations` answers 503, and everything else works.
 
 ## The GitHub App
 
