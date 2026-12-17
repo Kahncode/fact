@@ -145,6 +145,9 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
 - **Workspace**: the folder of one run, with a git clone per repository.
 - **Sandbox**: where a run's coding work happens. Nothing in it is trusted.
+- **Inference proxy**: the container through which a factory pool's sandboxes reach the model. It holds the harness's credential, so they do not.
+- **Inference token**: what such a sandbox holds instead of the credential: good for one run, on one runner, while it is active.
+- **Run token limit**: the most model tokens a run on a factory pool may use. Not a limit on *run tokens*, the credentials a run calls the API with.
 - **Sandbox image**: the environment a sandbox starts from: the project's toolchain and the harness.
 
 ### Agents

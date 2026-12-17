@@ -43,13 +43,13 @@ How we work with fact rather than a feature, and in 1.0 all the same ([upgrades]
 **Project isolation blocks external users** ([project isolation](project-isolation.md)). Two parts are left:
 
 - AI edit still runs in the factory's Temporal namespace, the last path from one project's runner to another's work (#887).
-- The inference proxy for the factory's own sessions, such as onboarding, is not designed. It comes before onboarding anyone else's project. `no issue`
+- The inference proxy and the run token limit for the factory's own sessions, such as onboarding ([sandboxes](sandboxes.md)). They come before onboarding anyone else's project.
 
 The rest of the bar for a hosted, publicly readable factory that runs maintainers' issues:
 
 | Item | Issue |
 | --- | --- |
-| Egress allowlist: a proxy with a default list that each project extends in `.fact/project.yaml`, which also refuses host and LAN addresses | no issue |
+| Egress allowlist for a project's own pools: a proxy with a default list that each project extends in `.fact/project.yaml`, which also refuses host and LAN addresses. The factory's pools have theirs ([sandboxes](sandboxes.md)) | no issue |
 | Edge protection: rate limits on anonymous traffic, bot management, managed firewall rules, Turnstile on the signup form, caching of anonymous reads of public projects. Research best practices, then spec | no issue |
 | Run Cloudflare's security skills over the site and the deployment before the public release, and fix what they find | no issue |
 | Dependency and secret scanning on fact's repository | no issue |
