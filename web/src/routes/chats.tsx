@@ -46,7 +46,8 @@ export function ProjectChatPage() {
       filter={filterOf(search)}
       onFilter={(filter) =>
         void navigate({
-          search: { ...asSearch(filter), ...(search.message && { message: search.message }) },
+          search: asSearch(filter),
+          state: true, // an AI edit's prefilled message stays
           replace: true,
           resetScroll: false,
         })
@@ -55,7 +56,7 @@ export function ProjectChatPage() {
         void navigate({
           to: "/projects/$project/chats/$key",
           params: { project, key: chat.key },
-          search: asSearch(filterOf(search)),
+          search,
           replace,
         })
       }

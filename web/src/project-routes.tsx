@@ -6,7 +6,7 @@ import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
 import { rootRoute } from "@/root-route";
 import { inboxSearch } from "@/route-search";
-import { chatsSearch, projectChatSearch } from "@/lib/chats-search";
+import { chatsSearch } from "@/lib/chats-search";
 import { ProjectChatPage, ProjectChatsPage } from "@/routes/chats";
 import { ProjectHomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
@@ -121,7 +121,7 @@ export const projectChatsRoute = createRoute({
 export const projectChatRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "chats/$key",
-  validateSearch: projectChatSearch,
+  validateSearch: chatsSearch,
   component: ProjectChatPage,
 });
 

@@ -51,7 +51,7 @@ export function AiEditButton({
             void navigate({
               to: "/projects/$project/chats/$key",
               params: { project, key: EDIT_CHAT },
-              search: { message },
+              state: { message },
             })
           }
         >

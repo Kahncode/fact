@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { editQuery } from "@/api/edit-queries";
@@ -21,8 +21,8 @@ import { cn } from "@/lib/utils";
 // (`SessionView`, shared with planning's), on the project's current edit (`GET /projects/{project}/edit`). Its panel is
 // the `.fact/` diff of the session's work branch, and its commit Open PR, off until the last `fact-check` passed; once
 // the PR is open the chat links it. Every link to it is `/projects/<project>/chats/edit`, which needs no task key.
-// Settings' AI edit starts or continues the edit, then opens it, where the agent speaks first. `?message=` (Fix with AI,
-// the deprecation notice) prefills the first message, editable, and nothing starts before Send.
+// Settings' AI edit starts or continues the edit, then opens it, where the agent speaks first. The navigation's `message`
+// (`HistoryState`; Fix with AI, the deprecation notice) prefills the first message, editable, and nothing starts before Send.
 
 type Edit = Schemas["CurrentEdit"];
 
@@ -154,6 +154,7 @@ function EditSession({
  */
 export function EditChat({ project, chatKey }: { project: string; chatKey: string }) {
   const search = useSearch({ strict: false });
+  const { message } = useLocation().state;
   const navigate = useNavigate();
   const edit = useQuery(editQuery(project)).data;
   const going = edit && edit.state !== "none" ? edit.key : undefined;
@@ -164,14 +165,15 @@ export function EditChat({ project, chatKey }: { project: string; chatKey: strin
           to="/projects/$project/chats/$key"
           params={{ project, key: going }}
           search={search}
+          state={true}
           replace
         />
       )}
       <EditSession
         project={project}
-        message={search.message}
+        message={message}
         onStarted={(key) =>
-          // the message is sent: the address forgets it
+          // the message is sent: the history entry forgets it
           void navigate({
             to: "/projects/$project/chats/$key",
             params: { project, key },

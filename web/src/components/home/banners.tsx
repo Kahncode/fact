@@ -60,7 +60,7 @@ function FixWithAi({ project, problem }: { project: string; problem: Problem }) 
         void navigate({
           to: "/projects/$project/chats/$key",
           params: { project, key: EDIT_CHAT },
-          search: { message },
+          state: { message },
         });
       }}
     >

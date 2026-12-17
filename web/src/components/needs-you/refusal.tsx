@@ -91,7 +91,7 @@ function FixWithAi({ project, message }: { project: string; message: string | un
         void navigate({
           to: "/projects/$project/chats/$key",
           params: { project, key: EDIT_CHAT },
-          search: { message },
+          state: { message },
         });
       }}
     >
