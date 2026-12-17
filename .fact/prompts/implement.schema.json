@@ -34,6 +34,28 @@
         ],
         "additionalProperties": false
       }
+    },
+    "human_actions": {
+      "type": "array",
+      "description": "Rare: a step only a person can take for the task's result to work (a repository setting, a secret, an account), also when nothing in the repository needs changing; never a step you cannot go past, which is blocked instead. fact files each as its own human task, blocked by this task. Most runs answer [].",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The step, in the imperative."
+          },
+          "body": {
+            "type": "string",
+            "description": "Markdown for a person who did not follow the run: the exact page, setting or command, what to set, and how to check it worked. Never a secret's value."
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": ["spec_ambiguous", "assumptions"]

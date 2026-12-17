@@ -5,7 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.follow_ups import FileFollowUpsInput
+from fact.core.follow_ups import CoveredFollowUp, FileFollowUpsInput
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit
 from fact.worker.activities import task_status
 from follow_ups_env import IDEA, FakeWriter, _activities, _file_twice, _spec, _step
@@ -55,8 +55,8 @@ async def test_a_failure_to_create_is_a_warning_on_a_passed_step(
     ],
     ids=["ready", "planned", "two_ideas", "edit", "empty"],
 )
-def test_its_input_refuses_anything_but_one_idea(proposal: Proposal) -> None:
-    with pytest.raises(ValidationError, match="exactly one idea"):
+def test_its_input_refuses_anything_but_one_idea_and_human_tasks(proposal: Proposal) -> None:
+    with pytest.raises(ValidationError, match="at most one idea"):
         FileFollowUpsInput(run_id="r", project="acme", stage_id="follow_ups", attempt=1, proposal=proposal)
 
 
@@ -127,3 +127,41 @@ async def test_a_failed_notification_leaves_the_step_passed(
     step = await _step(client, run_id)
     assert step["outcome"] == "passed"
     assert step["outputs"]["created"] == {"follow-ups": "gh:acme/widget#11"}
+
+
+HUMANS = Proposal(
+    create=[
+        *IDEA.create,
+        *(
+            ProposedTask(
+                ref=f"human-{n}", title=f"Step {n}", body=f"Do {n}.", human=True, depends_on=["gh:acme/widget#3"]
+            )
+            for n in (1, 2)
+        ),
+    ]
+)
+
+
+async def test_each_human_action_is_a_human_task_blocked_by_the_run_s_task_sending_no_task_filed(
+    tmp_path: Path, client: httpx.AsyncClient, run_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer = MarkedWriter()
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: writer)
+    covered = [CoveredFollowUp(title="Step 3", key="gh:acme/widget#8", why="#8 asks for it.")]
+    spec = _spec(run_id, HUMANS, rejected_actions=["Label it (labels: extra)"], covered_actions=covered)
+
+    sent = await _file_twice(tmp_path, client, spec)
+
+    assert writer.created == [["fact:idea"], ["type:human", "fact:needs-human"], ["type:human", "fact:needs-human"]]
+    assert len(writer.made) == 3  # the retry created nothing twice  # noqa: PLR2004
+    assert {(key, blocker) for key, blocker in writer.blockers} == {
+        ("gh:acme/widget#12", "gh:acme/widget#3"),
+        ("gh:acme/widget#13", "gh:acme/widget#3"),
+    }
+    assert {n["task_key"] for n in sent} == {"gh:acme/widget#11"}  # the idea's alone
+    step = await _step(client, run_id)
+    assert step["outputs"]["human_actions"] == {"Step 1": "gh:acme/widget#12", "Step 2": "gh:acme/widget#13"}
+    assert step["outputs"]["tasks"]["created"] == ["gh:acme/widget#11", "gh:acme/widget#12", "gh:acme/widget#13"]
+    assert step["outputs"]["covered_actions"] == {"Step 3": {"key": "gh:acme/widget#8", "why": "#8 asks for it."}}
+    assert step["outputs"]["rejected_actions"] == ["Label it (labels: extra)"]
+    assert "Label it" in step["outputs"]["warning"]

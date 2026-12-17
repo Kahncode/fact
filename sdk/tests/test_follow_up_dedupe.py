@@ -2,7 +2,7 @@
 
 import pytest
 from fact.core.enums import StepOutcome
-from fact.core.follow_ups import FollowUp, OpenTask, OpenTasks
+from fact.core.follow_ups import FollowUp, HumanAction, OpenTask, OpenTasks
 from fact.core.payload_text import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from fact.core.types import StepResult
 from fact.sdk.follow_up_dedupe import dedupe_context, parse_dedupe, sort_follow_ups
@@ -12,8 +12,10 @@ TASKS = OpenTasks(
     tasks=[
         OpenTask(key="gh:acme/widget#5", title="An idea", state="idea", body_start="Split it."),
         OpenTask(key="gh:acme/widget#6", title="Planned", state="planned", body_start="Do it."),
+        OpenTask(key="gh:acme/widget#8", title="Turn on Pages", state="human", body_start="Settings."),
     ]
 )
+ACTIONS = [HumanAction(title=f"Step {n}", body=f"Do {n}.") for n in (1, 2, 3)]
 
 
 def _answer(*decisions: dict[str, object], outcome: StepOutcome = StepOutcome.PASSED) -> StepResult:
@@ -73,6 +75,33 @@ def test_adding_to_a_task_that_is_not_an_idea_files_the_follow_up_as_new() -> No
     assert (plan.new, plan.appends) == (FOLLOW_UPS, [])
     assert plan.warning is not None
     assert "`gh:acme/widget#6` is planned" in plan.warning
+
+
+def test_a_human_action_is_new_or_covered_never_added_to_an_idea() -> None:
+    answer = _answer(
+        _decided(1, "new"),
+        _decided(2, "covered", "gh:acme/widget#8", why="#8 asks for it."),
+        _decided(3, "new"),
+        _decided(4, "adds_to", "gh:acme/widget#5", text="t"),
+    )
+    decisions = parse_dedupe(answer, 4, TASKS)
+    assert not isinstance(decisions, str)
+
+    plan = sort_follow_ups(FOLLOW_UPS[:1], decisions, TASKS, run_id="r", origin="o", actions=ACTIONS)
+
+    assert (plan.new, plan.appends) == (FOLLOW_UPS[:1], [])
+    assert [a.title for a in plan.new_actions] == ["Step 2", "Step 3"]
+    [covered] = plan.covered_actions
+    assert (covered.title, covered.key) == ("Step 1", "gh:acme/widget#8")
+    assert plan.warning is not None
+    assert "Step 3 (a human action is never added to an idea)" in plan.warning
+
+
+def test_the_human_actions_are_numbered_after_the_follow_ups() -> None:
+    text = dedupe_context(FOLLOW_UPS[:2], TASKS, ACTIONS[:1])
+
+    assert "### Follow-up 2: Item 2" in text
+    assert "## The run's human actions\n\n### Human action 3: Step 1\n\nDo 1." in text
 
 
 @pytest.mark.parametrize(

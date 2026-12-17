@@ -1,13 +1,14 @@
-"""Follow-ups: what an agent answers, the one idea they make, and the answer schemas that express nothing else."""
+"""Follow-ups and human actions: what an agent answers, the tasks they make, and the schemas that allow no more."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from fact.core.enums import StepOutcome
-from fact.core.follow_ups import FollowUp
+from fact.core.follow_ups import FollowUp, HumanAction
 from fact.core.types import PRRef, RunInput, StepResult, Task
-from fact.sdk.follow_ups import follow_up_proposal, follow_ups_output
+from fact.sdk.follow_ups import follow_up_proposal, follow_ups_output, human_actions_output, human_task
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMAS = [f".fact/prompts/{name}.schema.json" for name in ("implement", "fix_checks", "fix_ci", "address_review")]
@@ -16,21 +17,23 @@ RUN = RunInput(
 )
 
 
-def _answered(*follow_ups: object) -> StepResult:
-    return StepResult(outcome=StepOutcome.PASSED, outputs={"follow_ups": list(follow_ups)})
+@pytest.mark.parametrize(
+    ("field", "read", "model"),
+    [("follow_ups", follow_ups_output, FollowUp), ("human_actions", human_actions_output, HumanAction)],
+)
+def test_an_answer_with_a_status_labels_or_an_unknown_field_is_refused(
+    field: str, read: Callable[[StepResult], tuple[list[FollowUp | HumanAction], list[str]]], model: type
+) -> None:
+    items = [
+        {"title": "Ready", "body": "b", "status": "ready"},
+        {"title": "Labelled", "body": "b", "labels": ["type:chore"]},
+        {"title": "Odd", "body": "b", "due": "now"},
+        {"title": "Fine", "body": "b"},
+    ]
+    kept, rejected = read(StepResult(outcome=StepOutcome.PASSED, outputs={field: items}))
 
-
-def test_a_follow_up_with_a_status_or_labels_is_refused() -> None:
-    kept, rejected = follow_ups_output(
-        _answered(
-            {"title": "Ready", "body": "b", "status": "ready"},
-            {"title": "Labelled", "body": "b", "labels": ["type:chore"]},
-            {"title": "Fine", "body": "b"},
-        )
-    )
-
-    assert kept == [FollowUp(title="Fine", body="b")]
-    assert [r.split(" (")[0] for r in rejected] == ["Ready", "Labelled"]
+    assert kept == [model(title="Fine", body="b")]
+    assert [r.split(" (")[0] for r in rejected] == ["Ready", "Labelled", "Odd"]
 
 
 def test_every_follow_up_is_a_section_of_one_idea_naming_the_task_the_run_and_the_prs() -> None:
@@ -66,9 +69,33 @@ def test_an_untitled_internal_task_is_named_by_its_key() -> None:
     assert idea.body == "Left by fact run [run-7](http://ui/r) on `fact:acme/nightly`.\n\n## A"
 
 
+def test_a_human_task_is_blocked_by_the_run_s_task_and_names_it_the_run_and_the_prs() -> None:
+    pr = PRRef(repo="acme/widget", number=4, url="https://github.com/acme/widget/pull/4", head_sha="abc")
+    body = "Open **Settings > Pages**.\n\n" + "detail " * 2000  # never cut
+
+    task = human_task(2, HumanAction(title="Turn on  Pages", body=body), RUN, [pr])
+
+    assert (task.ref, task.title, task.human, task.idea, task.ready, task.labels) == (
+        "human-2",
+        "Turn on Pages",
+        True,
+        False,
+        False,
+        [],
+    )
+    assert task.depends_on == ["gh:acme/widget#3"]  # due once the run's task is done
+    origin, rest = task.body.split("\n\n", 1)
+    assert origin == (
+        "Left by fact run [run-7](http://ui/r) on [T (`gh:acme/widget#3`)](https://github.com/acme/widget/issues/3)."
+        " PR: https://github.com/acme/widget/pull/4."
+    )
+    assert rest == body.strip()
+
+
 @pytest.mark.parametrize("path", SCHEMAS)
-def test_the_answer_schemas_express_only_a_title_and_a_body(path: str) -> None:
-    item = json.loads((ROOT / path).read_text(encoding="utf-8"))["properties"]["follow_ups"]["items"]
+@pytest.mark.parametrize("field", ["follow_ups", "human_actions"])
+def test_the_answer_schemas_express_only_a_title_and_a_body(path: str, field: str) -> None:
+    item = json.loads((ROOT / path).read_text(encoding="utf-8"))["properties"][field]["items"]
 
     assert set(item["properties"]) == {"title", "body"}
     assert item["required"] == ["title", "body"]

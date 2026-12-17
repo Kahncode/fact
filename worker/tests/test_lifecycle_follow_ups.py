@@ -3,11 +3,12 @@
 import asyncio
 
 import pytest
-from fact.core.activity_contract import AGENT_STEP, FILE_FOLLOW_UPS, READ_OPEN_TASKS, REPORT_STATUS
+from fact.core.activity_contract import AGENT_STEP, READ_OPEN_TASKS, REPORT_STATUS
 from fact.core.enums import RunOutcome, StepOutcome
-from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, OpenTask, OpenTasks
+from fact.core.follow_ups import OpenTask, OpenTasks
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
+from follow_ups_env import Filer
 from gate_harness import POLL_S, WAIT_S
 from lifecycle_workflows import LeavesFollowUps, LeavesFollowUpsThenFails, LeavesFollowUpsThenStops
 from standard_env import WORKFLOW_QUEUE
@@ -26,23 +27,6 @@ FOLLOW_UPS = [
     *({"title": f"Idea {i}", "body": f"Maybe {i}."} for i in range(1, 3)),
     {"title": "refactor(sdk):  the PROPER fix", "body": "Again."},  # the same title: kept once
 ]
-
-
-class Filer:
-    """`file_follow_ups`: records each call, creates a key per task, or fails with `fail`."""
-
-    def __init__(self, fail: Exception | None = None) -> None:
-        self.calls: list[FileFollowUpsInput] = []
-        self.fail = fail
-
-    @activity.defn(name=FILE_FOLLOW_UPS)
-    async def file_follow_ups(self, spec: FileFollowUpsInput) -> FileFollowUpsResult:
-        self.calls.append(spec)
-        if self.fail is not None:
-            raise self.fail
-        tasks = spec.proposal.create if spec.proposal is not None else []
-        created = {t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(tasks)}
-        return FileFollowUpsResult(created=created, appended=list(dict.fromkeys(a.key for a in spec.appends)))
 
 
 class SecondSessionWorks(FakeActivities):

@@ -2,8 +2,9 @@
 `GET /projects/{project}/open-tasks`: the project's open tasks from the mirror, for the worker's `read_open_tasks`.
 
 The framework's `follow_ups` step checks a run's follow-ups against them in a read-only `dedupe` session before it
-files any (`fact.sdk.follow_up_dedupe`). Each is an open issue of the project carrying `fact:idea`, `fact:planned` or
-`fact:ready` (its state, the most binding label winning), with its key, title and the start of its body
+files any (`fact.sdk.follow_up_dedupe`), its human actions too. Each is an open issue of the project carrying
+`type:human` (a human task, state `human`, whatever else it carries), `fact:idea`, `fact:planned` or `fact:ready` (its
+state, the most binding label winning), with its key, title and the start of its body
 (`BODY_START_CHARS`, `body_cut` saying the body goes on): enough to tell whether a follow-up is the same work. Most
 recently updated first, at most `MAX_TASKS` of them, `omitted` counting the rest, so the answer fits the activity's
 payload. Internal tasks (`fact:<project>/<name>`) are left out: a follow-up never adds to one. The worker only, as the
@@ -19,7 +20,7 @@ from fact.api.auth.scope import require_run_project
 from fact.api.deps import get_session
 from fact.core.follow_ups import OpenTask, OpenTasks, OpenTaskState
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
+from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,8 +31,10 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 BODY_START_CHARS = 600  # of each task's body: the start the `dedupe` session reads
 MAX_TASKS = 300  # listed, most recently updated first; the rest are counted in `omitted`
-# the state a label gives, the most binding first: a task labelled ready and idea is ready, and is never appended to
+# the state a label gives, the most binding first: a task labelled ready and idea is ready, and is never appended to;
+# a human task is one whatever else it carries, as it is never ready
 _STATES: tuple[tuple[str, OpenTaskState], ...] = (
+    (HUMAN_LABEL, "human"),
     (READY_LABEL, "ready"),
     (PLANNED_LABEL, "planned"),
     (IDEA_LABEL, "idea"),
