@@ -107,6 +107,7 @@ Temporal never retries an agent step. `AgentSteps.session` decides (`sdk/src/fac
 - **Interrupted worker**: the worker stopped or died during the session. The session is resumed, at most once. The heartbeats carry the session id, so a dead worker's session is found.
 - **Retryable block**: the agent answered `blocked` with `retryable: true`. The session is resumed after a durable 2 minute timer, under the same limit of one resume.
 - **`failed_error`**: tried once more, counted apart, resuming the session when there is one. A credential error is not.
+- **Usage limit** (`session_end: rate_limited`): no retry; the run waits for the reset and resumes the session, as often as it is refused ([usage](#usage)).
 - **The turn limit, a timeout, any other block**: final.
 
 An interrupted worker is fact's failure, not the agent's, so it must not cost the task. Only the agent knows whether its block is temporary, so it says so, but the workflow caps it, since agents are optimistic about their failures.
@@ -123,7 +124,7 @@ A step records what its own process consumed, not a resumed session's running to
 
 The subscription windows a session saw go to the runner's usage watch, which pauses its pools before the limit ([runner-pools.md](runner-pools.md)).
 
-A session the usage limit refused is no failure (`sdk/src/fact/sdk/pool_holds.py`). Its step is recorded `failed_error`, naming the limit, and marked `outputs.session_end: rate_limited` with `limit_resets_at` when the harness gave the reset. The runner pauses its pools until that reset plus 90 seconds, or for an hour ([runner-pools.md](runner-pools.md#usage-watch)). The run saves the session, gives its slot and workspace back, sleeps on a durable timer until the reset (an hour when it is unknown), asks for a slot, then resumes the same session with its context. A session refused again waits again.
+A session the usage limit refused is no failure (`sdk/src/fact/sdk/pool_holds.py`). Its step is recorded `failed_error`, naming the limit, and marked `outputs.session_end: rate_limited` with `limit_resets_at` when the harness gave the reset. The runner pauses its pools until that reset plus 90 seconds, or for an hour ([runner-pools.md](runner-pools.md#usage-watch)). The run saves the session, gives its slot and workspace back, sleeps on a durable timer until the reset plus 90 seconds (an hour when it is unknown), asks for a slot, then resumes the same session with its context. A session refused again waits again.
 
 The refusal takes no error retry and no resume, counts toward no failure cap and sends no notification. Every harness that reports `rate_limited` goes through it, so no workflow handles usage.
 
