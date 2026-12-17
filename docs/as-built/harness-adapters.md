@@ -74,6 +74,7 @@ A session cut short before any `result` records the tokens of the messages recei
 - `rate_limited`: the run failed, and an event said the limit refused it or the text reads as a limit. Claude Code may go on after such an event, so a successful result is never a limit.
 - `no_answer` with the turn limit reached: Claude Code stopped at `--max-turns`.
 - `error`: an error result, a non-zero exit, or no result at all. A `claude` killed by the OOM killer is one.
+- `command`: a turn whose message starts with `/<name>` that ran without the model (0 turns, no structured answer: `/compact`). Its text is the compaction's notice (`Context compacted · 182K → 2.7K tokens`), else the result's, else that it ran.
 - `answered` with a structured answer, else `no_answer`.
 
 ### Session files
@@ -89,6 +90,18 @@ The harness counts it delivered when Claude Code echoes the message or names it 
 An instruction sent but never acknowledged is left undelivered once Claude Code has written nothing for 120 s after a `result`.
 
 Interactive turns go through a live process instead ([harnesses.md](harnesses.md)).
+
+### Instructions and commands
+
+A request's `instructions` go to `--append-system-prompt-file`, on every turn: a file under `<root>/.fact-harness/instructions/`, outside every clone, named by a hash of its text. A command line is too short for them on Windows. The same text gives the same command line, so a live `claude` started with other instructions does not take the turn (its fingerprint differs) and a new one resumes the session.
+
+An interactive turn (one with instructions) asks `claude` for its commands when it starts the session or when its message starts with `/<name>`: a short `claude -p --input-format stream-json`, in the agent's folder with the session's config, gets the control request `initialize` on stdin and answers it before any message, without the model, then exits once stdin closes (about half a second). The harness reports a `commands` event: every command not built in (the skills the session loaded, their `descriptionEnding` such as ` (project)` left out), then `/compact`. MCP's commands (`mcp__...`) and the other built-ins are left out.
+
+A message starting with another built-in, by its name or an alias (`/clear`, `/reset`), ends `command` before `claude` runs, saying it is not available in a chat; the session goes on as it was.
+
+A message starting with `/<name>` runs as a batch `claude -p` with `--resume`, never through the live process. The session's live `claude` is stopped first, or it would answer the next turn from before the command; that turn starts a new one.
+
+Why: a skill and `/compact` were checked by hand in `claude -p` with the message as its prompt. The live process's stream-json input was not checked with a command, and its turn starts at the echo of its own message, which a command might not give.
 
 ## Codex
 
@@ -157,6 +170,10 @@ The session is one file, `sessions/<yyyy>/<mm>/<dd>/rollout-<time>-<id>.jsonl` i
 
 The version comes from `codex --version`, and the model from the session file's last `turn_context`.
 
+### Instructions and commands
+
+Codex declares no `instructions` and reports no commands: its interactive step gets the prompt and the message as one prompt. Its app server has a `skills/list` request, but the harness drives `codex exec`, and Codex was not installed where this was built, so nothing of it was tried.
+
 ## Pi
 
 `pi(provider=, model=)` runs `fact-harness pi`. Both are required: `--provider` needs a model, and a step should say what it runs. It drives `pi --mode json`.
@@ -168,6 +185,14 @@ Pi reads its provider's key from that provider's own variable. `pi()` references
 Pi has no permission checks, so `permission_mode` and `isolation` change nothing. A project that uses Pi on a `local` pool gives it the runner's machine.
 
 `--approve` is set when Pi runs in a clone: without it, Pi skips the repository's skills outside its interactive mode.
+
+### Instructions and commands
+
+Pi declares `instructions`: they are appended to its system prompt with `--append-system-prompt <file>` (the same file as Claude Code's, which Pi reads because the path exists).
+
+An interactive turn that starts the session or whose message starts with `/` asks `pi --mode rpc -ne --no-session` (with `--approve` in a clone) for `get_commands`, which Pi answers without a model. The harness reports its skills (`skill:<name>`, run as `/skill:<name> args`, which Pi expands in json mode too) and its prompt templates. Pi's own commands, `/compact` among them, work only in its terminal and are not listed: such a message goes to the model as text.
+
+Both were checked on Pi 1.10 in this sandbox, without a model: `get_commands` lists a project skill under `.agents/skills/`, and the source shows `/skill:` expanded for every prompt and `--append-system-prompt` reading a file.
 
 ### The answer
 

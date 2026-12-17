@@ -121,6 +121,11 @@ class StepApi:
             body["instructions"] = instructions
         await self._send("record step inputs", "PATCH", f"/steps/{step_id}", json=body)
 
+    async def send_commands(self, run_id: str, repository: str, harness: str, commands: list[dict[str, Any]]) -> None:
+        """Keep the commands a session reported for the repository it ran in, replacing the last ones (the menu's)."""
+        body = {"repository": repository, "harness": harness, "commands": commands}
+        await self._send("report commands", "PUT", f"/runs/{run_id}/reported-commands", json=body)
+
     async def download_text(self, key: str) -> str | None:
         """Read a UTF-8 artifact through a presigned URL; None (after one retry) if refused or unreachable."""
         data = await self.download(key)

@@ -73,6 +73,41 @@
         "title": "ActiveRuns",
         "type": "object"
       },
+      "AgentCommand": {
+        "description": "One command: `/<name>` and its arguments, with what it does and the arguments it takes (a hint).",
+        "properties": {
+          "argument_hint": {
+            "default": "",
+            "title": "Argument Hint",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "default": "skill",
+            "enum": [
+              "skill",
+              "session"
+            ],
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AgentCommand",
+        "type": "object"
+      },
       "ArmRun": {
         "description": "One exposed, ended live run: its arm, where it was exposed, its task's sort and its measures and scores.",
         "properties": {
@@ -775,6 +810,37 @@
           }
         },
         "title": "Closing",
+        "type": "object"
+      },
+      "CommandsReport": {
+        "description": "What an interactive turn's harness reported: the whole list, for the repository the agent ran in.",
+        "properties": {
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/AgentCommand"
+            },
+            "maxItems": 500,
+            "title": "Commands",
+            "type": "array"
+          },
+          "harness": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Harness",
+            "type": "string"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "harness"
+        ],
+        "title": "CommandsReport",
         "type": "object"
       },
       "ConfigPushes": {
@@ -2924,7 +2990,8 @@
         "enum": [
           "session",
           "instructions",
-          "steering"
+          "steering",
+          "command"
         ],
         "title": "MessageSource",
         "type": "string"
@@ -4704,6 +4771,31 @@
           "merged_days"
         ],
         "title": "ProjectActivity",
+        "type": "object"
+      },
+      "ProjectCommands": {
+        "description": "The last commands reported for the project's home repository, and the harness that reported them.",
+        "properties": {
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/AgentCommand"
+            },
+            "title": "Commands",
+            "type": "array"
+          },
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness"
+          }
+        },
+        "title": "ProjectCommands",
         "type": "object"
       },
       "ProjectCreate": {
@@ -14523,6 +14615,62 @@
         "summary": "Project Chats"
       }
     },
+    "/api/v1/projects/{project}/commands": {
+      "get": {
+        "description": "Return the last commands reported for the project's home repository: `harness`'s, else the latest.",
+        "operationId": "project_commands_api_v1_projects__project__commands_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "harness",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Harness"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCommands"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Commands"
+      }
+    },
     "/api/v1/projects/{project}/edit": {
       "get": {
         "description": "Read the project's current AI edit: none, a draft, an open PR, or running.",
@@ -19577,6 +19725,49 @@
           }
         },
         "summary": "Read Pool Hold"
+      }
+    },
+    "/api/v1/runs/{run_id}/reported-commands": {
+      "put": {
+        "description": "Keep the commands the run's harness reported for one of its project's repositories, replacing the last ones.",
+        "operationId": "report_commands_api_v1_runs__run_id__reported_commands_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandsReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Commands"
       }
     },
     "/api/v1/runs/{run_id}/scores": {

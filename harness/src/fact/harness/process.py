@@ -9,7 +9,7 @@ import asyncio
 import contextlib
 import re
 import sys
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from pathlib import Path
 
 LINE_LIMIT = 1 << 26  # one line of a stream-json carries a whole tool result
@@ -166,4 +166,46 @@ async def cli_version(binary: Sequence[str], cwd: Path, env: Mapping[str, str]) 
     return match.group(0) if match else None
 
 
-__all__ = ["DROPPED_LINE", "LINE_LIMIT", "Child", "UnsafeBatchArgumentError", "check_batch_args", "cli_version"]
+async def ask_once[T](  # noqa: PLR0913 - the question's parts
+    argv: Sequence[str],
+    cwd: Path,
+    env: Mapping[str, str],
+    question: bytes,
+    answer: Callable[[str], T | None],
+    *,
+    within_s: float,
+) -> T | None:
+    """
+    Start `argv`, give it `question` on stdin (then closed) and return the first of its lines `answer` reads.
+
+    None when it cannot start, answers nothing, or takes over `within_s` seconds: then it is killed, and waited for.
+    """
+    try:
+        child = await Child.start(argv, cwd, env, question)
+    except OSError:
+        return None
+    found: T | None = None
+    try:
+        async with asyncio.timeout(within_s):
+            async for line in child.stdout():
+                if found is None:
+                    found = answer(line)
+            await child.wait()
+    except TimeoutError:
+        child.kill()
+        await child.wait()
+    except BaseException:
+        child.kill()
+        raise
+    return found
+
+
+__all__ = [
+    "DROPPED_LINE",
+    "LINE_LIMIT",
+    "Child",
+    "UnsafeBatchArgumentError",
+    "ask_once",
+    "check_batch_args",
+    "cli_version",
+]

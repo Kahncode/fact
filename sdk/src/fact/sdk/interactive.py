@@ -56,6 +56,9 @@ the session. Each turn records how long each of its phases took, from the person
 the run's start), on its agent step (`outputs.timings`, `fact.sdk.turn_clock`). A planning checkpoint finding
 a commit's merge still stopped is said, and every message is recorded through `record_message`, best effort; the
 session's state is `fact.sdk.interactive_session`, its draft's stop and restore `fact.sdk.interactive_drafts`.
+On a harness declaring `instructions`, the context is the session's instructions on every turn and each prompt the
+person's message as written, so `/<name>` runs a command; a turn that ran one of the agent's own (`/compact`) is a
+notice, leaving the output and `plan_complete` as they were (`fact.sdk.interactive_prompts`).
 """
 
 from pydantic import BaseModel
@@ -72,12 +75,13 @@ with workflow.unsafe.imports_passed_through():
         SessionState,
         SessionStatus,
     )
+    from fact.core.harness_spec import INSTRUCTIONS
     from fact.sdk import interactive_turns as turns
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
+    from fact.sdk.interactive_prompts import opening_prompt, turn_message
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
     from fact.sdk.interactive_turn_steps import InteractiveTurnSteps
     from fact.sdk.planning import CommitError
-    from fact.sdk.run_instructions import with_run_instructions
     from fact.sdk.turn_clock import TurnClock
 
 
@@ -92,8 +96,7 @@ class InteractiveSteps(InteractiveTurnSteps):
         # the opening turn answers the request that started the run: its draft's restore counts in it
         opening = TurnClock(workflow.info().workflow_start_time)
         self._clock = opening
-        if commit is not None:  # a continued planning session starts from its stored proposal
-            context = await self._continued(session, context)
+        context = await self._opening(session, context)
         try:
             if message is not None:
                 await self._message(session, AuthorType.PERSON, message.author or "person", message.text)
@@ -117,29 +120,32 @@ class InteractiveSteps(InteractiveTurnSteps):
                     await self._pause(session)
                     continue
                 session.state = SessionState.THINKING  # before recording it: no second action meanwhile
-                session.plan_complete = False  # a new message: the agent says again whether the plan is complete
+                # a new message: the agent says again whether the plan is complete (a command turn puts it back)
+                session.complete_before, session.plan_complete = session.plan_complete, False
                 clock = TurnClock(workflow.now())  # the turn is timed from here (`fact.sdk.turn_clock`)
                 await self._message(session, AuthorType.PERSON, action.author or "person", action.text)
-                await self._turn(session, "\n\n".join([*session.notes, action.text]), clock)
+                prompt, rules = turn_message(session.notes, action.text, session.instructions)
+                await self._turn(session, prompt, clock, rules)
         finally:
             self._session = None
             self._clock = None
 
-    async def _continued(self, session: Session, context: str) -> str:
+    async def _opening(self, session: Session, context: str) -> str:
         """
-        Return a planning session's opening context, from its stored proposal and the draft it may resume.
+        Return the opening turn's prompt (`fact.sdk.interactive_prompts`); a planning session starts from its proposal.
 
-        A restored session gets the person's message (`RunInput.resume_message`) as its prompt, else a word that it was
-        resumed; a new one its context, then the message.
+        A restored draft resumes the agent's own session. A harness declaring `instructions` takes the context as them,
+        on every turn (`Session.instructions`).
         """
         run = self.run
-        message = run.input.resume_message
-        session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
-        if await restore_draft(run, session):  # a draft resumed: the agent picks up its own session
-            # what people said for this run reaches it here: a resumed session never gets the run's instructions
-            opening = message.text if message is not None else turns.RESUMED_SESSION
-            return with_run_instructions(opening, run.input.instructions)
-        return turns.with_message(context, message.text) if message is not None else context
+        restored = False
+        if session.commit is not None:  # a continued planning session starts from its stored proposal
+            session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
+            restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
+        takes = run.harness(session.step.harness).can(INSTRUCTIONS)
+        session.instructions = context if takes else None
+        planning = session.commit is not None
+        return opening_prompt(run.input, context, takes=takes, restored=restored, planning=planning)
 
     def status(self) -> SessionStatus | None:
         if self._session is None:

@@ -27,6 +27,7 @@ from collections.abc import Mapping, Sequence
 from typing import IO
 
 from fact.core.gates import SessionPhase
+from fact.core.harness_commands import AgentCommand, CommandsEvent
 from fact.core.harness_protocol import (
     HarnessEvent,
     MessageEvent,
@@ -70,6 +71,7 @@ class Progress:
         self.session_id: str | None = None
         self.usage: Usage | None = None  # the last the harness reported: a cut-short session's
         self.phase = SessionPhase.STARTING_AGENT
+        self.commands: list[AgentCommand] | None = None  # the last list the harness reported, if any
 
     def on_event(self, event: HarnessEvent) -> None:
         self.timing.on_event(event)
@@ -78,6 +80,8 @@ class Progress:
         elif isinstance(event, UsageEvent):
             self.usage = event.usage
             self.turns = event.usage.turns or self.turns
+        elif isinstance(event, CommandsEvent):
+            self.commands = event.commands
         phase = _phase_after(self.phase, event)
         changed, self.phase = phase != self.phase, phase
         self.report()

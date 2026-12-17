@@ -28,6 +28,8 @@ class MessageSource(StrEnum):
     SESSION = "session"  # an interactive step
     INSTRUCTIONS = "instructions"  # instructions for the next run, given on Done, Reschedule or Run now
     STEERING = "steering"  # Add instruction on a running run: delivered to its running agent session, or its next
+    # a command the agent ran by itself in an interactive turn (`/compact`), or one refused in a chat: shown as a notice
+    COMMAND = "command"
 
 
 class RecordMessageInput(BaseModel):

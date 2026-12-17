@@ -21,6 +21,7 @@ from fact.core.audit_models import AuditEntry  # noqa: F401 (registers its table
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.benchmarks import BenchmarkTask  # noqa: F401 (registers the benchmark tables on Base.metadata)
 from fact.core.branch_check_models import BranchChecks  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.command_models import ReportedCommands  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base
 from fact.core.enums import (

@@ -3,7 +3,7 @@
 import asyncio
 from pathlib import Path, PurePosixPath
 from string import Template
-from typing import Any
+from typing import Any, NamedTuple
 
 from fact.core.shared_prompts import shared_placeholders
 from fact.core.step_inputs import AgentStepInput
@@ -26,6 +26,15 @@ from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.workspace_read import read_text
 from temporalio.exceptions import ApplicationError
+
+
+class Rendered(NamedTuple):
+    """An agent step's rendered prompt, its answer schema, the values it was made from, and its instructions if any."""
+
+    prompt: str
+    schema: dict[str, Any]
+    values: dict[str, str]
+    instructions: str | None = None
 
 
 def non_retryable(exc: Exception) -> ApplicationError:
@@ -55,37 +64,45 @@ class Prompts:
         step.log(f"handoff note {spec.handoff_ref}: {'unavailable, left out' if note is None else 'in the task block'}")
         return note or ""
 
-    async def prompt(self, spec: AgentStepInput, handoff: str = "") -> tuple[str, dict[str, Any], dict[str, str]]:
+    async def prompt(self, spec: AgentStepInput, handoff: str = "") -> Rendered:
         """
-        Return the rendered prompt, the output schema and the values it was made from.
+        Return the rendered prompt, the output schema, the values it was made from and the instructions, if any.
 
         Both files come from the home's `.fact/prompts/`, or, for a factory run, the factory's own (`_read_prompt`).
         A new session's prompt starts with the task block (`first_prompt`); a resumed one already has it. `$sdk_api`
         and each `$shared_<name>` are filled only in a prompt that names them, and recorded as a note: the step's
-        `prompt.md` holds the text.
+        `prompt.md` holds the text. An interactive turn on a harness that takes instructions (`instructions_context`)
+        gets the prompt rendered as a new session's, on every turn, as its instructions, and the person's message as
+        its prompt.
         """
         try:
             schema_path = schema_file(spec.prompt_name)  # a resumed session still owes the original answer
             schema = merge_schema(await self._read_prompt(spec, schema_path), schema_path)
             if spec.output_schema is not None:
                 schema = extend_schema(schema, spec.output_schema, f"the {spec.stage_id} step's output schema")
+            if spec.instructions_context is not None:
+                instructions, values = await self._first(spec, spec.instructions_context, handoff)
+                resumed = spec.resume_session_id and not spec.message  # woken by fact: why, in the resume prompt
+                prompt = render_resume(spec.context) if resumed else spec.context
+                return Rendered(prompt, schema, {**values, "message": spec.context}, instructions)
             if spec.resume_session_id:
                 prompt = spec.context if spec.message else render_resume(spec.context)
-                return prompt, schema, {"context": spec.context}
-            template = await self._template(spec)
-            values = variables(spec.context, spec.handle.root, spec.stage_id)
-            texts = await self._shared(spec, template)
-            notes = {
-                name: f"({shared_path(name)}, {len(text)} characters, in the prompt)" for name, text in texts.items()
-            }
-            if SDK_API in Template(template).get_identifiers():
-                texts[SDK_API] = sdk_api_text()
-                notes[SDK_API] = f"(fact's SDK API snapshot, {len(texts[SDK_API])} characters, in the prompt)"
-            prompt = first_prompt(template, {**values, **texts}, spec.task, handoff)
-            values |= notes
+                return Rendered(prompt, schema, {"context": spec.context})
+            prompt, values = await self._first(spec, spec.context, handoff)
         except PromptError as exc:
             raise non_retryable(exc) from exc
-        return prompt, schema, values
+        return Rendered(prompt, schema, values)
+
+    async def _first(self, spec: AgentStepInput, context: str, handoff: str) -> tuple[str, dict[str, str]]:
+        """Render a new session's prompt from `context`: the task block, the template, its shared texts; and its values."""
+        template = await self._template(spec)
+        values = variables(context, spec.handle.root, spec.stage_id)
+        texts = await self._shared(spec, template)
+        notes = {name: f"({shared_path(name)}, {len(text)} characters, in the prompt)" for name, text in texts.items()}
+        if SDK_API in Template(template).get_identifiers():
+            texts[SDK_API] = sdk_api_text()
+            notes[SDK_API] = f"(fact's SDK API snapshot, {len(texts[SDK_API])} characters, in the prompt)"
+        return first_prompt(template, {**values, **texts}, spec.task, handoff), values | notes
 
     async def _template(self, spec: AgentStepInput) -> str:
         template = await self._read_prompt(spec, prompt_file(spec.prompt_name))

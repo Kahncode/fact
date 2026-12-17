@@ -129,6 +129,7 @@ function DraftComposer({ project, task, run }: { project: string; task: Task; ru
   const [composing, setComposing] = useState("");
   return (
     <Composer
+      project={project}
       guide={<Callout>{endedWords(task, run, undefined)}</Callout>}
       value={composing}
       max={LIMITS.PlanIn.message}

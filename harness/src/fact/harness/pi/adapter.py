@@ -8,6 +8,9 @@ project's skills when it does not run interactively), else in the root. Every ex
 workspace root, outside every clone (`fact.harness.pi.sessions`), given as `--session-dir`; a new session takes an id the harness picks (`--session-id`),
 a resumed one is opened by its file (`--session`). The provider's key comes from the harness's environment (the
 pool's secrets the step's harness value names): Pi reads `OPENROUTER_API_KEY`, `OPENAI_API_KEY` and the like itself.
+A request's `instructions` are appended to Pi's system prompt on every turn (`--append-system-prompt` with the file
+`fact.harness.protocol_io.instructions_file` wrote, which Pi reads), and an interactive turn that starts the session or
+whose message starts with `/` reports Pi's commands (`fact.harness.pi.commands`): `/skill:<name> args` runs a skill.
 
 Every line of Pi's stream is printed on stdout as it comes (the raw transcript), translated into fact's events and
 read into the result. A session that ends without calling `submit_answer` gets one corrective turn, the same session
@@ -25,6 +28,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from fact.core.harness_commands import CommandsEvent, command_name
 from fact.core.harness_protocol import (
     EVENTS_ENV,
     REQUEST_ENV,
@@ -36,9 +40,10 @@ from fact.core.harness_protocol import (
     SessionEnd,
 )
 from fact.harness.pi import extension, sessions
+from fact.harness.pi.commands import list_argv, list_commands
 from fact.harness.pi.stream import Stream, error_end, limit_resets_at, parse_line
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args, cli_version
-from fact.harness.protocol_io import Events, agent_folder
+from fact.harness.protocol_io import Events, agent_folder, instructions_file
 
 NOT_INHERITED = frozenset({REQUEST_ENV, EVENTS_ENV, RESULT_ENV})  # the protocol's variables are the harness's alone
 CORRECTIVE_PROMPT = (
@@ -62,6 +67,7 @@ class Session:
     in_clone: bool = False  # `cwd` is a repository's clone, not the workspace root: its skills are approved
     max_turns: int | None = None  # Pi is stopped once the session took this many turns without an answer
     resume: Path | None = None  # the file `--session` opens; None for a new session
+    instructions: Path | None = None  # the file of the request's instructions, appended to Pi's system prompt
     stream: Stream = field(default_factory=Stream)
     exit_code: int = 0
     stderr: str = ""
@@ -91,6 +97,8 @@ def build_argv(request: HarnessRequest, session: Session, command: Sequence[str]
         argv += ["--tools", ",".join([*request.tools, extension.SUBMIT_TOOL])]
     if session.in_clone:  # the repository's own skills, which Pi skips in json mode without it
         argv.append("--approve")
+    if session.instructions is not None:  # Pi reads the file a path names
+        argv += ["--append-system-prompt", str(session.instructions)]
     argv += request.arguments
     argv += ["--session", str(session.resume)] if session.resume else ["--session-id", session.session_id]
     try:
@@ -178,12 +186,18 @@ async def run_pi(
     root = root or Path.cwd()
     try:
         session = open_session(request, root)
+        if request.instructions is not None:
+            session.instructions = instructions_file(root, request.instructions)
         argv = build_argv(request, session, command)
-    except HarnessError as exc:
+    except (HarnessError, OSError) as exc:
         return HarnessResult(end="error", final_message=str(exc))
     cwd = session.cwd
     version = await cli_version(list(command or _binary()), cwd, build_env())
     events.write(MessageEvent(role="user", text=request.prompt))
+    if request.instructions is not None and (not request.resume_session_id or command_name(request.prompt)):
+        listing = list_argv(command or _binary(), request.arguments, in_clone=session.in_clone)
+        if (listed := await list_commands(listing, cwd, build_env())) is not None:
+            events.write(CommandsEvent(commands=listed))
     try:
         await _run_pi(argv, request.prompt, session, events)
         if _needs_correction(session):

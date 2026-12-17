@@ -134,6 +134,10 @@ class StepContext:
         if self.step_id is not None:
             await self._reporter.send_inputs(self.step_id, inputs, instructions)
 
+    async def report_commands(self, repository: str, harness: str, commands: list[dict[str, Any]]) -> None:
+        """Keep the commands the session reported for `repository`, replacing the last ones; best effort."""
+        await self._reporter.send_commands(self.run_id, repository, harness, commands)
+
     async def attach_transcript(self, path: Path) -> str | None:
         """Upload the agent transcript and record it as the step's `transcript_ref`; None if the upload failed."""
         key = step_key(self.run_id, self.stage_id, self.attempt, TRANSCRIPT_NAME)

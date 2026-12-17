@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fact.core.harness_commands import AgentCommand, CommandsEvent
 from fact.core.harness_protocol import HarnessRequest, HarnessResult, UsageEvent, parse_event
 from fact.harness.pi import adapter
 from fact.harness.pi.adapter import CORRECTIVE_PROMPT, run_pi
@@ -53,10 +54,11 @@ class Run:
     def streams(self, *streams: list[dict[str, Any]]) -> None:
         self.monkeypatch.setenv("FAKE_STREAMS", json.dumps(list(streams)))
 
-    async def __call__(self, **request: Any) -> HarnessResult:  # noqa: ANN401
+    async def __call__(self, prompt_override: str = "do it", **request: Any) -> HarnessResult:  # noqa: ANN401
         events = Events(self.events_path.open("a", encoding="utf-8"))
         try:
-            return await run_pi(HarnessRequest(prompt="do it", answer_schema=SCHEMA, **request), events, FAKE, self.cwd)
+            harness_request = HarnessRequest(prompt=prompt_override, answer_schema=SCHEMA, **request)
+            return await run_pi(harness_request, events, FAKE, self.cwd)
         finally:
             events.close()
 
@@ -219,3 +221,21 @@ async def test_the_turn_limit_stops_pi_without_a_corrective_turn(run: Run) -> No
     result = await run(max_turns=2)
     assert (result.end, result.turn_limit_reached, result.usage.turns) == ("no_answer", True, 2)
     assert len(run.calls()) == 1
+
+
+async def test_an_interactive_turn_appends_its_instructions_and_reports_the_skills_and_prompts(run: Run) -> None:
+    (run.cwd / "répo one").mkdir()
+    run.streams(submit(ANSWER))
+
+    await run(instructions="Plan, never push.", working_directory="répo one", prompt_override="/skill:hello Ada")
+
+    (call,) = run.calls()  # the listing is no session
+    file = Path(call["argv"][call["argv"].index("--append-system-prompt") + 1])
+    assert file.read_text(encoding="utf-8") == "Plan, never push."  # noqa: ASYNC240 - one small file
+    assert not file.is_relative_to(run.cwd / "répo one")
+    assert call["prompt"] == "/skill:hello Ada"
+    (listed,) = [e for e in run.events() if isinstance(e, CommandsEvent)]
+    assert listed.commands == [
+        AgentCommand(name="skill:hello", description="Say hello to someone"),
+        AgentCommand(name="fix-tests", description="Fix failing tests"),
+    ]

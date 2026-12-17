@@ -22,6 +22,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fact.core.claude_usage import ClaudeUsage
+from fact.core.harness_commands import CommandsEvent
 from fact.core.types import Usage
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
@@ -36,17 +37,20 @@ STEERING_ENV = "FACT_HARNESS_STEERING"
 # one (`turn_limit_reached` when its turn limit cut it short); `credential_error`: the harness's credential is missing
 # or refused; `rate_limited`: a usage or rate limit refused it (`limit_resets_at` when known); `interrupted`: it was
 # cut short by something other than the agent (the harness stopping), resumed on the next attempt; `error`: anything
-# else.
-SessionEnd = Literal["answered", "no_answer", "credential_error", "rate_limited", "interrupted", "error"]
+# else; `command`: in an interactive turn, the agent ran a command of its own (`/compact`) and the model gave no answer,
+# or the harness refused one that does not work in a chat: no failure, its `final_message` is shown as a notice.
+SessionEnd = Literal["answered", "command", "no_answer", "credential_error", "rate_limited", "interrupted", "error"]
 SESSION_ENDS: tuple[SessionEnd, ...] = (
     "answered",
+    "command",
     "no_answer",
     "credential_error",
     "rate_limited",
     "interrupted",
     "error",
 )
-# The output key an agent step whose session ended `credential_error` or `rate_limited` carries (its value that end):
+# The output key an agent step whose session ended `credential_error`, `rate_limited` or `command` carries (its value
+# that end; a `command` turn passed, its final message the notice the conversation shows):
 # the first is a factory error, which `fact.sdk.sessions` does not try again; the second waits for the account's reset
 # and resumes the session (`fact.sdk.pool_holds`)
 SESSION_END_OUTPUT = "session_end"
@@ -79,6 +83,10 @@ class HarnessRequest(_Model):
     harness to keep the session's agent alive this long after the turn, for the next turn to reach instead of resuming
     it (`fact.core.live_sessions`); None runs the session as a batch, as every other step does. Either way the result,
     events and session files are the same.
+
+    `instructions` (an interactive turn, on a harness declaring `instructions`) are the rules the agent works by: the
+    harness puts them in its agent's system prompt on every turn, and `prompt` is then the person's message exactly as
+    they wrote it, so a message starting with `/<name>` runs that command. None: the prompt holds everything.
     """
 
     prompt: str
@@ -92,6 +100,7 @@ class HarnessRequest(_Model):
     isolation: Isolation = "none"
     keep_alive_s: float | None = Field(default=None, gt=0)
     working_directory: str | None = None  # relative to the workspace root; None: the root
+    instructions: str | None = None
 
 
 class _Event(_Model):
@@ -202,11 +211,12 @@ HarnessEvent = Annotated[
     | UsageEvent
     | SessionEvent
     | ProgressEvent
-    | NoticeEvent,
+    | NoticeEvent
+    | CommandsEvent,
     Field(discriminator="event"),
 ]
 EVENT_ADAPTER: TypeAdapter[HarnessEvent] = TypeAdapter(HarnessEvent)
-EVENT_MODELS: dict[str, type[_Event]] = {
+EVENT_MODELS: dict[str, type[BaseModel]] = {
     "message": MessageEvent,
     "text_delta": TextDeltaEvent,
     "tool_call": ToolCallEvent,
@@ -215,6 +225,7 @@ EVENT_MODELS: dict[str, type[_Event]] = {
     "session": SessionEvent,
     "progress": ProgressEvent,
     "notice": NoticeEvent,
+    "commands": CommandsEvent,  # what a person can start a message with (`fact.core.harness_commands`)
 }
 
 

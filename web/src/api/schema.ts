@@ -743,6 +743,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Commands
+         * @description Return the last commands reported for the project's home repository: `harness`'s, else the latest.
+         */
+        get: operations["project_commands_api_v1_projects__project__commands_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/edit": {
         parameters: {
             query?: never;
@@ -2398,6 +2418,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/reported-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Report Commands
+         * @description Keep the commands the run's harness reported for one of its project's repositories, replacing the last ones.
+         */
+        put: operations["report_commands_api_v1_runs__run_id__reported_commands_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/scores": {
         parameters: {
             query?: never;
@@ -3166,6 +3206,30 @@ export interface components {
             active: number;
         };
         /**
+         * AgentCommand
+         * @description One command: `/<name>` and its arguments, with what it does and the arguments it takes (a hint).
+         */
+        AgentCommand: {
+            /**
+             * Argument Hint
+             * @default
+             */
+            argument_hint: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Name */
+            name: string;
+            /**
+             * Origin
+             * @default skill
+             * @enum {string}
+             */
+            origin: "skill" | "session";
+        };
+        /**
          * ArmRun
          * @description One exposed, ended live run: its arm, where it was exposed, its task's sort and its measures and scores.
          */
@@ -3499,6 +3563,18 @@ export interface components {
              * @default completed
              */
             reason: string;
+        };
+        /**
+         * CommandsReport
+         * @description What an interactive turn's harness reported: the whole list, for the repository the agent ran in.
+         */
+        CommandsReport: {
+            /** Commands */
+            commands?: components["schemas"]["AgentCommand"][];
+            /** Harness */
+            harness: string;
+            /** Repository */
+            repository: string;
         };
         /**
          * ConfigPushes
@@ -4421,7 +4497,7 @@ export interface components {
          * @description Where a message was given; the Inbox, the issue and approval notes join later.
          * @enum {string}
          */
-        MessageSource: "session" | "instructions" | "steering";
+        MessageSource: "session" | "instructions" | "steering" | "command";
         /** MirroredTaskOut */
         MirroredTaskOut: {
             /** Blockers */
@@ -5046,6 +5122,16 @@ export interface components {
              * @default 0
              */
             running: number;
+        };
+        /**
+         * ProjectCommands
+         * @description The last commands reported for the project's home repository, and the harness that reported them.
+         */
+        ProjectCommands: {
+            /** Commands */
+            commands?: components["schemas"]["AgentCommand"][];
+            /** Harness */
+            harness?: string | null;
         };
         /** ProjectCreate */
         ProjectCreate: {
@@ -9202,6 +9288,39 @@ export interface operations {
             };
         };
     };
+    project_commands_api_v1_projects__project__commands_get: {
+        parameters: {
+            query?: {
+                harness?: string | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCommands"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_edit_api_v1_projects__project__edit_get: {
         parameters: {
             query?: never;
@@ -11960,6 +12079,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PoolHoldAnswer"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_commands_api_v1_runs__run_id__reported_commands_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommandsReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

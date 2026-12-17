@@ -25,6 +25,9 @@ from fact.worker.prompts import prompt_file
 from fact.worker.reporting import StepContext
 
 PROMPT_NAME = "prompt.md"
+# `prompt.md` of a session given instructions: they come first, then its prompt (the person's message)
+INSTRUCTIONS_HEADING = "# Instructions, in the agent's system prompt"
+PROMPT_HEADING = "# Prompt"
 INPUT_NAME = "input.json"
 INPUT_MAX_BYTES = 64 * 1024  # a Script input over this goes to an artifact instead of the row
 
@@ -45,9 +48,18 @@ def cut_warnings(values: dict[str, str]) -> list[str]:
     ]
 
 
-async def record_agent(step: StepContext, spec: AgentStepInput, values: dict[str, str], prompt: str) -> None:
-    """Store the rendered prompt as `prompt.md` and record the agent step's inputs on its row."""
-    key = await attach_text(step, PROMPT_NAME, prompt)
+async def record_agent(
+    step: StepContext, spec: AgentStepInput, values: dict[str, str], prompt: str, instructions: str | None = None
+) -> None:
+    """
+    Store the rendered prompt as `prompt.md` and record the agent step's inputs on its row.
+
+    A session given instructions (in its system prompt) has them in `prompt.md` too, whole, before its prompt.
+    """
+    shown = (
+        prompt if instructions is None else f"{INSTRUCTIONS_HEADING}\n\n{instructions}\n\n{PROMPT_HEADING}\n\n{prompt}"
+    )
+    key = await attach_text(step, PROMPT_NAME, shown)
     template = prompt_file(spec.prompt_name)
     inputs: dict[str, Any] = {
         "harness": spec.harness.name,

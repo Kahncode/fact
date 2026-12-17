@@ -20,11 +20,14 @@ export function NoticeRow({
   notice,
   className,
   mark,
+  glyph,
 }: {
   notice: Notice;
   className?: string;
   /** Renders its text (a search's matches marked). */
   mark?: ((text: string) => ReactNode) | undefined;
+  /** Replaces its type's glyph; null shows none (a command's notice in a chat's conversation). */
+  glyph?: string | null;
 }) {
   const unknown = notice.noticeType === "unknown";
   const text =
@@ -45,7 +48,7 @@ export function NoticeRow({
                 : "bg-paper-sunken text-muted-foreground",
         )}
       >
-        <span aria-hidden="true">{GLYPHS[notice.noticeType]}</span>
+        {glyph !== null && <span aria-hidden="true">{glyph ?? GLYPHS[notice.noticeType]}</span>}
         <span className="min-w-0">{mark ? mark(text) : text}</span>
       </div>
     </div>

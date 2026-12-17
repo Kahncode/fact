@@ -289,6 +289,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/projects/{project}/commands",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/{project}/edit",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
@@ -788,6 +794,12 @@
   {
     "method": "GET",
     "path": "/api/v1/runs/{run_id}/pool-hold",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/runs/{run_id}/reported-commands",
     "class": "runner",
     "policy": "runner(run)"
   },

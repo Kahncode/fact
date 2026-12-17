@@ -7,6 +7,7 @@ export const LIMITS = {
   BenchmarkCompareAsk: { experiment: 100, task_key: 300 },
   BenchmarkRunAsk: { task_key: 300 },
   Closing: { reason: 30 },
+  CommandsReport: { harness: 100, repository: 300 },
   DropIn: { note: 4000 },
   EditIn: { message: 16000 },
   ExposureIn: { stage: 100, variant: 100 },

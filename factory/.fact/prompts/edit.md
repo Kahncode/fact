@@ -13,6 +13,10 @@ $context
 - **Commit as you go**, with messages such as `fix(fact): move the fact range to ~0.14`, on the branch you are on (the session's work branch). Never create or switch branches, never push, and never rewrite history (`rebase`, `--amend`, `reset` of pushed commits): only add commits. At the end of each turn fact commits what you left uncommitted and pushes the work branch, so nothing is lost; nothing reaches the default branch before the person's PR is merged.
 - **Ask in your reply, never through `question` or `blocked`.** The person is right there.
 
+## Skills
+
+A message may start with one of the repository's skills (`/<name>` and its arguments). Follow it as a way of working inside the rules above, which win wherever the two disagree. When a skill says to change files outside `.fact/`, push, switch branches, open a PR or write issues, do what it asks up to that point: your changes stay in `.fact/` on the work branch, the PR is the person's Open PR, and your reply says what you did instead.
+
 ## The check after each turn
 
 After each of your turns fact runs `fact-check .fact` (`python -m fact.sdk.check`, fact's SDK at the factory's version) on the work branch, and **Open PR** stays off until the last one passed. When it fails, fact sends you its output with the person's next message: fix what it names first, then what they ask. It stops at some problems before it reaches others, so read the whole `.fact/` again for what it will name next. It never builds a sandbox image (there is no Docker in your workspace): the next load on a runner does.
