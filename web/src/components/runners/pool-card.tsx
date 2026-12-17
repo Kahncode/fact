@@ -3,8 +3,8 @@ import { useState } from "react";
 import { LIMITS } from "@/api/limits";
 import { usePausePool, useResumePool } from "@/api/pool-queries";
 import { Icon } from "@/components/icons";
-import { ConnectRunner } from "@/components/runners/connect-runner";
-import { RunnerTable } from "@/components/runners/runner-table";
+import { OpenPanel, type Panel } from "@/components/runners/open-panel";
+import { RunnerTable, type OpenRunner } from "@/components/runners/runner-table";
 import { Empty, ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
@@ -16,7 +16,9 @@ import { connectedLabel, pauseLabel, poolLoad, poolName, type Pool } from "@/lib
 
 // One pool of Settings' Runners section (docs/spec/ui-settings.md, Runners): its name, its status line
 // (runners connected, slots free of total, its pause with who set it), Pause or Resume (no timer: a person's pause
-// lasts until a person resumes), Connect a runner, then its runners, or the empty state with the `factory` sketch.
+// lasts until a person resumes), Connect a runner, then its runners, or the empty state with the `factory` sketch. The
+// row of a token waiting to connect opens Connect a runner with a new token in its place; a Disconnected runner's opens
+// how to start it again.
 
 function StatusLine({ pool }: { pool: Pool }) {
   const load = poolLoad(pool);
@@ -156,12 +158,21 @@ export function PoolCard({
   pool: Pool;
   secrets: readonly string[];
 }) {
-  const [connecting, setConnecting] = useState(false);
+  const [panel, setPanel] = useState<Panel>();
   const [pausing, setPausing] = useState(false);
   const name = poolName(pool.name);
   const empty = (pool.connections ?? []).length === 0 && (pool.waiting ?? []).length === 0;
+  const reconnecting = pool.connections?.find(
+    (runner) => runner.token_id !== null && runner.token_id === panel?.reconnect,
+  );
+  // a runner removed while its panel was open closes it
+  const open = panel && (panel.reconnect === undefined || reconnecting) ? panel : undefined;
   const connect = () => {
-    setConnecting(true);
+    setPanel({});
+  };
+  const openRow: OpenRunner = ({ runner, token }) => {
+    if (token) setPanel({ replaces: { id: token.id, name: token.name } });
+    else if (runner.token_id !== null) setPanel({ reconnect: runner.token_id });
   };
   return (
     <Surface aria-label={`Pool ${name}`} role="region" className="flex flex-col gap-3">
@@ -180,7 +191,7 @@ export function PoolCard({
             }}
           />
         )}
-        {!empty && !connecting && <ConnectButton onClick={connect} />}
+        {!empty && !open && <ConnectButton onClick={connect} />}
       </div>
       {pausing && !pool.pause && (
         <PauseForm
@@ -196,17 +207,17 @@ export function PoolCard({
           Paused: &ldquo;{pool.pause.reason}&rdquo; Runs already going carry on; no new run starts.
         </p>
       )}
-      {connecting && (
-        <ConnectRunner
+      {open && (
+        <OpenPanel
           project={project}
           pool={name}
           secrets={secrets}
-          onClose={() => {
-            setConnecting(false);
-          }}
+          panel={open}
+          runner={reconnecting}
+          onPanel={setPanel}
         />
       )}
-      {empty && !connecting && (
+      {empty && !open && (
         <Empty title="No runner yet" sketch="factory">
           <div className="flex flex-col items-center gap-3">
             <span>Nothing runs until a machine joins.</span>
@@ -216,7 +227,7 @@ export function PoolCard({
       )}
       {!empty && (
         <>
-          <RunnerTable project={project} pool={pool} />
+          <RunnerTable project={project} pool={pool} onOpen={open ? undefined : openRow} />
           <p className="text-xs text-muted-foreground">
             Remove disconnects that machine from this pool: its token stops working, and the runner
             drops the pool within a minute.

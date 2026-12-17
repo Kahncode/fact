@@ -11,7 +11,7 @@ import { RunnerSecrets, type Where } from "@/components/runners/runner-secrets";
 import { SandboxChoice } from "@/components/runners/sandbox-choice";
 import { RunnerWaiting } from "@/components/runners/runner-waiting";
 import { Code, Step } from "@/components/runners/setup-parts";
-import { useConnectToken } from "@/components/runners/use-connect-token";
+import { useConnectToken, type ReplacedToken } from "@/components/runners/use-connect-token";
 import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
 import { RadioCards } from "@/components/ui/radio-cards";
@@ -96,6 +96,7 @@ export function ConnectRunner({
   pool,
   runType: firstRunType = "docker",
   secrets,
+  replaces,
   onClose,
 }: {
   project: string;
@@ -105,6 +106,8 @@ export function ConnectRunner({
   runType?: RunType;
   /** The secret names the project's harnesses reference. */
   secrets: readonly string[];
+  /** The token this one takes the place of: a runner's row opened it. */
+  replaces?: ReplacedToken | undefined;
   /** Settings' Close; onboarding has none. */
   onClose?: () => void;
 }) {
@@ -123,8 +126,10 @@ export function ConnectRunner({
   const agents = [...new Set([...agentsOf(secrets), ...added])];
   const needed = agentSecrets(secrets, agents, piKey);
   const os = where === "server" ? "linux" : pickedOs;
-  const [firstName] = useState(() => nextRunnerName(pools.data?.find((p) => p.name === key)));
-  const token = useConnectToken(project, pool, firstName);
+  const [firstName] = useState(
+    () => replaces?.name ?? nextRunnerName(pools.data?.find((p) => p.name === key)),
+  );
+  const token = useConnectToken(project, pool, firstName, replaces);
   const record = token.created?.record;
   const runner = pools.data
     ?.find((p) => p.name === key)
@@ -195,6 +200,11 @@ export function ConnectRunner({
     content: (
       <>
         <BeforeCommand where={where} account={account} runType={runType} />
+        {replaces && token.created && (
+          <p className="text-sm">
+            This command has a new token. The one made before no longer works.
+          </p>
+        )}
         <RunnerCommand
           command={command()}
           token={token}

@@ -2,18 +2,21 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { useRevokePoolToken } from "@/api/pool-queries";
-import { DataTable } from "@/components/data-table";
+import { DataTable, followRowLink } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
+import { FOCUSED_ROW } from "@/lib/row-keys";
 import type { Column } from "@/lib/table";
 import { runnerState, runTypeLabel, type Pool, type Runner } from "@/lib/runners";
+import { cn } from "@/lib/utils";
 
 // A pool card's runners (docs/spec/ui-settings.md, Runners): one row per runner, which is one connection
 // and its token (its name, machine id, how it runs the pool, slots, the runs it holds, last seen, fact version, its
-// state and Remove), then one per token made and never joined, "Waiting to connect", with Cancel.
+// state and Remove), then one per token made and never joined, "Waiting to connect", with Cancel. The row of one not
+// connected opens what connects it (`onOpen`), from anywhere in it but its own button.
 
 type Token = Schemas["PoolTokenOut"];
 
@@ -24,11 +27,33 @@ type Row =
 
 const MUTED = <span className="text-muted-foreground">—</span>;
 
-function RunnerName({ row }: { row: Row }) {
-  if (row.token) return <span className="text-muted-foreground">{row.token.name}</span>;
+/** What a row of a runner not connected opens, given its token; undefined while a panel is open. */
+export type OpenRunner = ((row: Row) => void) | undefined;
+
+function opens(row: Row, onOpen: OpenRunner): boolean {
+  return onOpen !== undefined && !row.runner?.connected;
+}
+
+function RunnerName({ row, onOpen }: { row: Row; onOpen: OpenRunner }) {
+  const name = row.token ? row.token.name : row.runner.machine_id;
+  const shown = opens(row, onOpen) ? (
+    <Button
+      variant="link"
+      className={cn("h-auto p-0", row.runner && "font-mono")}
+      data-row-link=""
+      onClick={() => {
+        onOpen?.(row);
+      }}
+    >
+      {name}
+    </Button>
+  ) : (
+    <span className={row.runner ? "font-mono" : "text-muted-foreground"}>{name}</span>
+  );
+  if (row.token) return shown;
   return (
-    <div className="flex flex-col">
-      <span className="font-mono">{row.runner.machine_id}</span>
+    <div className="flex flex-col items-start">
+      {shown}
       {row.runner.name && <span className="text-xs text-muted-foreground">{row.runner.name}</span>}
     </div>
   );
@@ -78,9 +103,9 @@ function RowAction({ project, pool, row }: { project: string; pool: string; row:
   );
 }
 
-function columns(project: string, pool: string): Column<Row>[] {
+function columns(project: string, pool: string, onOpen: OpenRunner): Column<Row>[] {
   return [
-    { id: "runner", header: "Runner", cell: (row) => <RunnerName row={row} /> },
+    { id: "runner", header: "Runner", cell: (row) => <RunnerName row={row} onOpen={onOpen} /> },
     {
       id: "type",
       header: "Runs as",
@@ -136,7 +161,15 @@ function columns(project: string, pool: string): Column<Row>[] {
   ];
 }
 
-export function RunnerTable({ project, pool }: { project: string; pool: Pool }) {
+export function RunnerTable({
+  project,
+  pool,
+  onOpen,
+}: {
+  project: string;
+  pool: Pool;
+  onOpen: OpenRunner;
+}) {
   const rows: Row[] = [
     ...(pool.connections ?? []).map((runner) => ({
       id: `runner-${runner.machine_id}-${String(runner.token_id)}`,
@@ -147,9 +180,14 @@ export function RunnerTable({ project, pool }: { project: string; pool: Pool }) 
   return (
     <DataTable
       label={`Runners of ${pool.name}`}
-      columns={columns(project, pool.name)}
+      columns={columns(project, pool.name, onOpen)}
       rows={rows}
       rowKey={(row) => row.id}
+      rowProps={(row) =>
+        opens(row, onOpen)
+          ? { onClick: followRowLink, className: cn("cursor-pointer", FOCUSED_ROW) }
+          : {}
+      }
       minWidth="min-w-[48rem]"
     />
   );
