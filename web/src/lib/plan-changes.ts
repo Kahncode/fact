@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 
-// What a planning session's work branch changes against the default branch (docs/spec/08-planning.md, Spec and backlog
-// edits stay in the session until its commit): each planning checkpoint records every file with its diff
+// What a planning session's work branch changes against the default branch (docs/spec/planning-sessions.md, Spec and
+// backlog edits stay in the session until its commit): each planning checkpoint records every file with its diff
 // (`outputs.changes`, `fact.worker.plan_changes`), the whole of the branch's change each time. The Spec tab shows the
 // latest; the conversation notes what each checkpoint changed.
 

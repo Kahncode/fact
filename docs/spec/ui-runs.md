@@ -1,0 +1,136 @@
+# Runs
+
+The Runs tab, the run page with its graph, steps and actions, and how a step's output is shown. What a run is and how it ends is in [runs.md](runs.md).
+
+## Runs
+
+The Runs tab lists every run of the project, those in progress first, one row per run.
+
+- Filters: status, outcome, started by, workflow, date, workflow version, stage reached, attempts at a stage, failed stage, needed a person, and how its change set merged (auto merged or human review).
+- It sorts by date, cost or duration.
+- The filtered list is paged on the server, so any number of runs works.
+- Opened from a count on [Insights](ui-insights.md), it shows that filter as a removable "From Insights" chip row, and its total is the number that was clicked.
+
+One Status column says where the run stands: the status's dot, then its stage while it goes, or its outcome once it ended. Who started a run is on its page only.
+
+A run's status reads the same everywhere: queued, running or waiting while it goes, else its outcome.
+
+## Run graph
+
+The run page shows the workflow's main steps as a left-to-right node graph, like a GitHub Actions run, drawn from the workflow's recorded stages.
+
+- Each node shows its status (queued, running, passed, failed, skipped, waiting on you) and its duration.
+- A loop shows as an attempt count on its node and a back arrow, never as extra nodes.
+- The edges the run took are drawn in another colour.
+- Stages are laid out in layers, so branches and loops use vertical space. The layers wrap into rows like text, as many as fit the canvas, so a long workflow fills it instead of running off in one line.
+- An edge to the next row runs through the gutter between rows, and a loop back to an earlier row runs up the left margin.
+
+**Moving in it.** The graph is a canvas to pan and zoom, with no scrollbars. It stays at a readable zoom and never zooms to fit, since graphs grow large. It follows the run by panning only, and never while a person pans or works in it.
+
+A click on a node opens the step panel. Selecting a step in the steps table selects its node and pans to it.
+
+There is no timeline: the steps table shows the steps in order, and Temporal's UI has its own.
+
+## Run detail
+
+The run page leads with what the run is for and what it produced. From top to bottom:
+
+1. **The header**, shared with the task's page: the task, the run's status and why it waits, total time and cost, and the actions at its right with their forms opening under it.
+2. **The Needs you card**, when the run waits on a person ([ui-inbox.md](ui-inbox.md)).
+3. **Its outputs**: a change set's PRs with their state, and once merged whether it was auto merged or had a human review; a deployment's URL; the tasks it created.
+4. **Instructions waiting** for an agent step, one card each.
+5. **The graph**, then **the steps table**: each step attempt in order with its outcome, time and cost. A row opens the same panel as its node.
+6. **Usage**, then **Scores** when the run has some.
+7. **The handoff note** the run left at its end, and the assumptions its agent steps wrote, folded.
+8. **Previous runs**: the task's earlier runs, in the task page's table.
+
+The task's conversation shows here as on the [task's page](ui-tasks.md).
+
+How a workflow decided to ask for a review is that workflow's own step, so its reasons are in that step's panel and not in a section of the page.
+
+**The run's details** are who or what started it, its workflow and build, when it started and ended, machine time and time waiting on you, and its id with a copy button. Factory admins have Open in Temporal under it. They sit as a sidebar in the window's right margin when there is room and no step is open, otherwise under the usage.
+
+A run over three repositories shows three PRs on its open-PRs stage and three CI runs on its CI stage, each labelled with its repository.
+
+### Actions
+
+- **Stop** asks for a reason, or terminates at once.
+- **Add instruction** sends text to the run's agent.
+- **Run now** shows on a failed run that is its task's newest: the [task page](ui-tasks.md)'s button, with its rules.
+
+**Where an instruction goes.** The agent step running now gets it as a new message as soon as its harness allows; otherwise the next agent step gets it with its context.
+
+Until an agent step takes it, an instruction is listed in the main column as queued, oldest first. It then shows in that step's **Instructions** tab, which lists every instruction the session received, those for the next run and those added, each with its author, time, where it was given and how it reached the session.
+
+That record is data on the step, never read back from the prompt.
+
+An instruction keeps its lines as written: a line wider than its card scrolls sideways and is never broken.
+
+### The step panel
+
+An open step splits the run page over the whole window: the page on the left, the panel on the right at about half the width. The panel is as tall as the window, its output scrolling inside it like code.
+
+Its width is resized by hand (480 px to 75% of the window) and remembered. Below 1280 px it is a sheet from the right.
+
+The panel shows, per attempt:
+
+- its state, attempt n of max, start, duration and wait on a person;
+- its output, below;
+- its tokens and cost;
+- for an interactive turn, how its agent started (warm, cold start, cold resume) and how long each phase took ([observability.md](observability.md));
+- links, grouped by repository: branch, PR, CI run; the issue and any preview URL.
+
+When the step waits on a person, its Needs you card is in the panel.
+
+### Usage
+
+Usage shows the run's time, turns, peak context, tokens and cost in one table.
+
+- **Per step**, the default, has one row per step attempt that used an agent or reported tokens or a cost: stage, attempt, harness and model, duration, turns, peak context, uncached input, cache read, cache write, output and cost.
+- **Per harness / model** has the same totals per harness and model. It is offered only when the run used more than one.
+
+Its total row adds the columns, except peak context, which is the largest step's.
+
+A cost the harness did not report reads unknown, never $0. The total adds the known costs and says how many are unknown. A step that was cut short says so. Why: [unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+
+Each column, the four token types included, is explained once, in its header's tooltip.
+
+### Scores
+
+Scores lists the run's scores: the name, with the scorer's note in a tooltip, the value, the scorer with its version, and a link to the scoring run ([experiments.md](experiments.md)).
+
+## Step output
+
+Every step attempt has a log, and an agent step also has its transcript. The output is tabs, from what the step received to what it gave. A tab with nothing to show is left out.
+
+| Tab | Holds |
+| --- | --- |
+| **Prompt** | An agent step's rendered prompt, whole, as plain text, as the agent got it |
+| **Inputs** | The values the step recorded: an agent's harness, model and context values, a script's input |
+| **Instructions** | The instructions its session received |
+| **Transcript** | An agent step's, the tab shown first |
+| **Log** | The step's log |
+| **Files edited** | One row per file the step changed in git, with the lines added and removed, opening to its diff |
+| **Answer** | The agent's final answer, or another step's outputs |
+
+Files edited is read from git at the step's checkpoint, whatever tool or command made the change, so every harness shows it alike.
+
+A step that filed tasks lists them in a **Tasks** section above its output, **Created** and **Edited** apart: the task's title linking to its page, its key and its tracker link. A key the mirror no longer has shows alone.
+
+### Reading a transcript
+
+- Between the agent's messages, consecutive tool calls fold into one line that opens: "Worked 7 s · ran 2 commands · read 3 files".
+- A subagent is one line (name, task, status, duration) that opens its transcript in a pane beside its parent's, or in the parent's place when the panel is narrow. A breadcrumb shows deeper levels, so which agent started which stays visible.
+- An edit call of any harness shows as a diff, with its lines added and removed.
+- The harness's notices show as rows: a compaction, a rate limit, a retry, a background task. One fact does not know yet is dashed and names its native type.
+- A call that only starts background work returns at once, so the work's own status shows beside it.
+
+**Errors are never hidden.** A failed call, an error notice and the step's own failure are red, and a folded line counts its failed calls in red. When there are errors, a stepper (`3 errors ‹ ›`) moves to each, opens the line or subagent that holds it and highlights it.
+
+### Log and transcript
+
+The log and the transcript number their rows (a subagent's pane numbers its own) and share one search box, with Enter and Shift+Enter between matches. A match inside a folded line or a subagent opens it.
+
+There is no Follow toggle: at the bottom the view follows, and scrolling up or jumping to a match stops it. A button then says how many rows are new (`↓ 12 new`, or `↓ Latest` once the step ended); it scrolls down and follows again.
+
+The raw transcript is in the Download menu.

@@ -1,5 +1,5 @@
 """
-What the run page shows beyond the run's own row (`GET /api/v1/runs/{id}`, `docs/spec/11-ui-and-notifications.md`).
+What the run page shows beyond the run's own row (`GET /api/v1/runs/{id}`, `docs/spec/ui-runs.md`).
 
 Its task's title and tracker link, its link in Temporal's UI (for a factory admin alone: Temporal's UI is behind
 Cloudflare Access, which only they pass), its change set's PRs and the handoff note the run left. Why it waits and the instructions still queued come from the workflow itself (`GET /runs/{id}/status`).

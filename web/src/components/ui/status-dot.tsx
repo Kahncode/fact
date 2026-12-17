@@ -1,7 +1,7 @@
 import { STATUS_FILL, type Status } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
-// A status dot (docs/web/design/DESIGN.md, Components): one of the round marks the design allows. Never the only
+// A status dot (docs/design/components.md, Components): one of the round marks the design allows. Never the only
 // carrier: pair it with its word or a tooltip.
 
 const SIZES = { 8: "size-2", 10: "size-2.5", 12: "size-3" } as const;

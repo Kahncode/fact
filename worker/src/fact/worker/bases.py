@@ -9,7 +9,7 @@ starts a round), and its commit fetched into the store once per SHA. The store i
 cache, `<data_dir>/repos/bases/`: one bare repository per base repository (`<owner>.<name>.git`) and each base tree
 extracted once, by its tree hash (`trees/<tree>/`), which nothing writes again.
 
-Access (`docs/spec/06-workflow-authoring.md`, Shared workflows): git runs with no credential of the machine (no helper,
+Access (`docs/spec/project-config.md`, Shared workflows): git runs with no credential of the machine (no helper,
 no prompt), so a public base is read without one; when git is refused, `token` asks the API for a read token of the
 App installation of the home's own account, narrowed to the base (`POST /api/v1/runner/projects/{project}/base-token`,
 `fact.worker.base_token`),

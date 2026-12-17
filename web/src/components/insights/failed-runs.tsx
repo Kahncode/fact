@@ -7,7 +7,7 @@ import { useRunsPreview } from "@/components/runs/use-runs";
 import { Section } from "@/components/ui/heading";
 import { drillSearch, type DrillScope } from "@/lib/drill";
 
-// The stage panel's Failed runs (docs/spec/11-ui-and-notifications.md, Insights navigation, drill-down and numbers):
+// The stage panel's Failed runs (docs/spec/ui-insights.md, Insights navigation, drill-down and numbers):
 // the 5 newest runs that failed at the stage within the window and version, read from the Runs list, in the Runs
 // page's table without its Workflow, Duration and PRs columns (the panel is narrow and every row is of this workflow);
 // a row opens its run, and the heading's "View all N in Runs" opens them all. Nothing when none failed there.

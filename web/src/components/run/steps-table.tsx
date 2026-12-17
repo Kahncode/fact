@@ -12,7 +12,7 @@ import { StatusDot } from "@/components/ui/status-dot";
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
-// The run's step attempts in the order they ran (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail):
+// The run's step attempts in the order they ran (docs/spec/ui-runs.md, Run detail: Run detail):
 // a row opens the attempt's side panel, as a click on its node in the graph does (`?step=<id>`).
 
 /** What runs each step, for its icon's tooltip. */

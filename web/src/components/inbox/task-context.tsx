@@ -8,7 +8,7 @@ import { TaskSidebar } from "@/components/tasks/task-sidebar";
 import { Heading } from "@/components/ui/heading";
 import { useNow } from "@/lib/use-now";
 
-// The task an inbox item is about, under what it asks (docs/spec/11-ui-and-notifications.md, Inbox): what a person
+// The task an inbox item is about, under what it asks (docs/spec/ui-inbox.md, Inbox): what a person
 // needs to decide or answer, from the task page's own parts: its title, key and tracker link, its description whole,
 // its runs and a compact sidebar. Shown at once from fact's copy of the task, then refreshed from its tracker.
 

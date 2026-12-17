@@ -1,5 +1,5 @@
 """
-Benchmark fills (`docs/spec/21-experiments-and-benchmarks.md`, Benchmarks): what runs a project's missing points.
+Benchmark fills (`docs/spec/benchmarks.md`, Benchmarks): what runs a project's missing points.
 
 A fill names points (`BenchmarkFill.points`) and runs their missing repetitions as background runs
 (`fact.api.benchmark_starts`), one at a time per task, until every one is full. A project has at most one open: a

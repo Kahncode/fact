@@ -10,7 +10,7 @@ event is lost; one whose `again` lands on no row (the holder let go in between) 
 no transaction stays open while `start_next` waits on GitHub or Temporal (SQLite has one writer at a time).
 
 That is the SQLite lease. On Postgres `pool_lease` hands out an `AdvisoryLease` instead (`fact.api.pool_advisory`,
-`19-cloud.md`): a transaction-level advisory lock keyed by the pool, with the same `again`.
+`docs/spec/hosting.md`): a transaction-level advisory lock keyed by the pool, with the same `again`.
 """
 
 import uuid

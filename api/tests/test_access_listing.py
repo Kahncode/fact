@@ -1,5 +1,5 @@
 """
-What a person's pages list, and what each role may do, on the route matrix's world (`19-cloud.md`, Auth).
+What a person's pages list, and what each role may do, on the route matrix's world (`docs/spec/access.md`, Auth).
 
 A person lists only their own projects (`listed`): projects, search, the Inbox, Home and the stream show nothing of a
 project they have no role on, a factory admin's included (who lists the factory's own, internal, projects too), though

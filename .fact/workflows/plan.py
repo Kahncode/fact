@@ -1,5 +1,5 @@
 """
-Plan: a person and the planning agent turn an idea or a task into a plan and its tasks (`docs/spec/08-planning.md`).
+Plan: a person and the planning agent turn an idea or a task into a plan and its tasks (`docs/spec/planning.md`).
 
 One `Interactive` step on `.fact/prompts/plan.md`. The workspace is light: every repository checked out, no setup
 command, nothing of the repositories executed. Each turn ends with a planning checkpoint: the spec and backlog edits

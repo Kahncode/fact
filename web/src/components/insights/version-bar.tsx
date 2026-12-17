@@ -6,7 +6,7 @@ import { CloseButton } from "@/components/ui/close-button";
 import { cn } from "@/lib/utils";
 import { versionChanges, versionDays } from "@/lib/workflow-versions";
 
-// The version bar of a workflow's dashboard (docs/spec/11-ui-and-notifications.md, Workflow dashboard): above the
+// The version bar of a workflow's dashboard (docs/spec/ui-insights.md, Workflow dashboard): above the
 // headline numbers, pinned to the top of the window while the page scrolls. A picker of every version or one; with one
 // picked it is highlighted and says which days and how many runs the version covers and what changed, with a close
 // button back to every version. The range switch sits at its right (`ranges`), so it follows the page too; the

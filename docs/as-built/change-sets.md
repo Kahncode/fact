@@ -1,0 +1,161 @@
+# Change sets
+
+How the `ChangeSet` step takes a run's change from its PR to the merge: the description, the PR, classify, the merge and deployment approvals. Waiting for CI, the fix loop, base merges and the review rounds are in [CI and review](ci-and-review.md). How commits reach GitHub is in [Pushes](pushes.md).
+
+## The step
+
+```python
+ship = ChangeSet(ci_fix=Agent("Fix CI", prompt="fix_ci"), on_green="merge", rework=implement)
+...
+await self.ship(review=review)
+```
+
+A call runs the framework's path to its end and returns the change set output, `merged` or `closed`. The workflow declares what varies; the path itself is the framework's. Why: [The framework owns the lifecycle, the project owns the graph](../adr/2026-11-27-framework-owns-the-lifecycle-project-owns-the-graph.md).
+
+1. Describe the change, push it and open the PR; report `prs_opened` to the task.
+2. Loop CI until it is green.
+3. Classify, unless `on_green` is `wait`.
+4. Merge, or ask for a review and follow it until every PR is merged or closed.
+
+A loop out of attempts ends the run `needs_human` with the PRs open and no gate. The run's end names the stage and the cause.
+
+A change set holds one repository: the PR activity refuses a workspace with several. The model holds several PRs.
+
+### Arguments
+
+| Argument | Default | What it does |
+| --- | --- | --- |
+| `on_green` | `merge` | `merge`, `merge_all` or `wait` (below) |
+| `auto_merge` | on | off: a change set classified `auto_merge` waits for review too |
+| `merge_method` | `squash` | `squash`, `merge` or `rebase` |
+| `classify` | no path | the `ClassifyRules` |
+| `max_ci_fixes` | 2 | fix sessions per CI loop; the workflow file's `max_fixes` for `wait_for_ci` wins |
+| `max_base_syncs` | 2 | base merges per loop |
+| `max_approved_syncs` | 5 | base merges after an approval |
+| `rework` | none | the stage a review's rework goes back to, shown in the run graph |
+
+A workflow whose `ChangeSet` can be asked for changes implements `rework(context)`; the default ends the run `needs_human`.
+
+### Slots
+
+A slot is a callable the project can replace: `describe`, `open`, `ci_fix` (an `Agent` or a callable that returns whether the fix passed) and `merge`. `describe` also takes a `Script`, whose input is the run's `ChangeSetFacts` and whose output is the `PRDescription`.
+
+## A run without a change
+
+A run has a change when a clone has an uncommitted or untracked file, or a commit ahead of `origin/<default branch>`. A resumed branch's own commits count. A clone git cannot read counts as changed, so no step is skipped on a doubt.
+
+Without a change, `ChangeSet` pushes nothing, opens no PR and returns None. `Checks` runs nothing, unless declared `needs_change=False`, and an `Agent(needs_change=True)` is skipped. A skipped step records no row.
+
+Each of these steps asks again until the answer is yes, which the run then keeps.
+
+A dry run stops after `describe`, with the described change as its `result` output ([Experiments and benchmarks](experiments-and-benchmarks.md)).
+
+## The description
+
+The default `describe` slot fills the home repository's `.fact/templates/pr_body.md`, read from the run's branch, else fact's default template. The placeholders are `$summary`, `$title`, `$assumptions`, `$task`, `$task_id`, `$task_title`, `$acceptance_criteria` and `$checks`. `$$` is a literal `$`, and an unknown placeholder fails the step without a retry.
+
+`$acceptance_criteria` is the review's table (criterion, met or not, evidence), else the task's checklist.
+
+Agent sessions report `assumptions` and `spec_ambiguous`, and the `## Assumptions` section lists them. Fix sessions may add some, since they too make choices the task did not settle. The PR's description becomes the squash commit's body, so assumptions stay in git history with no other storage.
+
+### Title and summary
+
+They come from a passed session allowed to write the PR text, the default for an `Agent` (`pr_text`). A session's `summary` replaces the PR's only together with a non-empty `title`. Every session must answer a summary of its own step, so without that rule each fix would overwrite the PR summary with its fix notes.
+
+With no title from a session, it is `<type>: <task title>`, without a scope: workflow code cannot know which area of the code a change touches.
+
+### The framework's part
+
+Whatever the slot wrote, fact adds `## Review` once the change set is classified, then the footer: the `<!-- fact:footer -->` marker, the issue's line and the run's link.
+
+The issue's line is `Closes owner/repo#n` when the PR is the whole change set. A closing keyword is GitHub's only way to link a PR to an issue, and it closes the issue on merge even when the run stopped or failed first. A change set of several PRs would say `Part of owner/repo#n`, which must not close the issue on its first merge.
+
+A body over GitHub's 65,536 characters fails the step; fact never cuts it.
+
+Every push is described again, so the text follows the latest checks, criteria and assumptions.
+
+## Opening the PR
+
+`open_change_set` reads the branch's head from GitHub, and that commit is the one CI and merges are checked against. It refuses the default branch.
+
+It reuses the branch's open PR into the default branch and replaces its body, but not its title; else it creates one. A 401, 404 or 422 is not retried.
+
+Each push records the change set output `open` at its new heads.
+
+## Classify
+
+Once CI is green, classify routes the change set to `auto_merge` or `human_review`. It labels the PR `fact:auto-merge` or `fact:needs-review`, exactly one of the two, and writes the `## Review` section. The classification is in the outputs of the `label_prs` step.
+
+Two sources feed it, and `fact.sdk.classification.decide` combines them with no LLM. Any reason at all means `human_review`:
+
+- a signal from the rules;
+- the read-only `classify` session: high risk, a one-way door, or a security finding;
+- an ambiguous spec, while the rules' `review_spec_ambiguous` is on (the default);
+- signals that could not be read, or a session that failed or gave no valid answer, so nothing unjudged merges.
+
+Assumptions alone never force a review.
+
+When a base merge, a conflict resolution or a CI fix moves the PR's head, classify runs again, so the label describes what merges. A review round's rework is never classified: the person decides.
+
+### Classify signals
+
+The `classify_signals` control activity matches the globs of the step's `ClassifyRules`, with the paths of the project's `classify:` section added, against the files GitHub lists for the PR. A rename counts as both its paths.
+
+| Signal | Raised when |
+| --- | --- |
+| `schema_change` | a file matches `schema_paths` |
+| `api_change` | a file matches `api_paths` |
+| `api_breaking` | a JSON file under `api_paths` lost or changed a key, an array element or a value; additions alone are `api_change` |
+| `always_review` | a file matches `always_review_paths` |
+| `review_before_merge` | a file matches `review_before_merge_paths` |
+| `task_closed` | the task was closed during the run |
+
+The globs come from the run's workflow version, and the files from GitHub. Nothing is read from the run's branch or its workspace, where the agent controls git: a run must not edit the rules it is judged by.
+
+A PR with more files than GitHub lists (3,000) is an error, since a check must not pass on part of it. When signals cannot be read and the rules list `review_before_merge_paths`, that signal is raised, because the unknown files may touch one.
+
+`api_breaking` compares the file at the PR's head with the one at its merge base, as plain JSON. A new entry in a `required` list is therefore an `api_change` and not a break.
+
+## Merge
+
+`merge_change_set` merges a PR only at the commit CI passed on. It checks again that the PR's head is still that commit and that every check there is complete and passing. The merge call names the commit too, so GitHub refuses a push in between. This closes the window between the wait for CI and the merge.
+
+| Result | When | What follows |
+| --- | --- | --- |
+| `merged` | every PR merged; one already merged counts | the run ends |
+| `out_of_date` | the PR conflicts with or is behind its base, or GitHub says the base was modified during the merge | take the base, CI again, merge again |
+| `refused` | anything else: branch protection, a moved head, CI not green | a person decides |
+
+A change set fact does not merge after all (`auto_merge` off, a refusal, still out of date after `max_base_syncs`) is relabelled `fact:needs-review` with the reason added, so a PR that waits for a person never reads `fact:auto-merge`.
+
+A run whose change set fact merged notifies no one. fact never queues merges of its own.
+
+### `on_green`
+
+- `merge`: merges a change set classified `auto_merge`; any other waits for review.
+- `wait`: never classifies; every change set waits for review.
+- `merge_all`: merges a `human_review` change set too, then comments on the PR, mentioning the repository owner with classify's reasons, for a review after the merge. One touching `review_before_merge_paths`, or waiting for a deployment approval, still waits for a person. fact's own `Standard` uses it.
+
+### How it merged
+
+A merged change set output records `merge_review`. It is `human_review` once the run acted on a maintainer's approval, or when a person merged a PR; else it is `auto_merged`.
+
+It records what happened, not what classify predicted: under `merge_all`, fact merges change sets classify wanted reviewed. An approval counts from the moment the run acts on it, so a PR approved, refused by GitHub and then merged by a person is a human review.
+
+A merged change set that records nothing counts as `human_review`: only what fact recorded merging alone is auto-merged. The field sits in the output's data, so a project's own workflow that returns the output gets it too. Insights and the Runs filter read it alone ([Insights](insights.md)).
+
+### After the run has ended
+
+A run that ends with its change set open, however it ended, leaves nothing to follow its PRs. The task sync reads them on GitHub and records `merged` or `closed` once none is open ([Task mirror](task-mirror.md)).
+
+It copies the `merge_review` of another run of the task that merged the same PR, and leaves a PR the App merged for that run to record. Any other merge was a person's.
+
+## Deployment approvals
+
+A CI job held by a GitHub environment's required reviewers waits for a person, not for CI. [The wait for CI](ci-and-review.md) settles without it and reports it in `awaiting_approval`: the check, the environment and the Actions run's link.
+
+When the rest is green, such a change set goes to `human_review` whatever `on_green` says. Its reasons, its `prs_ready` and its `## Review` name the environment and link the run where a person chooses Review deployments. fact never approves a deployment.
+
+An approval of the PR merges it only once CI is green with no job waiting. Until then fact comments on the PR that it waits, and holds the approval.
+
+Once a waiting job finishes, the review wait returns `approval_settled` and CI is read again. Green merges a held approval. Red takes the CI fix path; a rejected deployment is a failed check that names the environment and who rejected it. A review that requests changes drops a held approval.

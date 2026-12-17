@@ -25,7 +25,7 @@ log = get_logger(__name__)
 
 _UNPROCESSABLE = 422
 
-# GitHub's native issue statuses by name (`12-integrations.md`, "Issue status"), compared case-insensitively.
+# GitHub's native issue statuses by name (`docs/spec/task-tracker.md`, "Issue status"), compared case-insensitively.
 NATIVE_STATUSES = {
     "backlog": TaskStatus.backlog,
     "todo": TaskStatus.todo,

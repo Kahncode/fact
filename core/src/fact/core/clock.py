@@ -1,5 +1,5 @@
 """
-The API's now, frozen in the demo (`docs/spec/20-site.md`, The demo: a frozen clock).
+The API's now, frozen in the demo (`docs/spec/demo.md`, The demo: a frozen clock).
 
 `now()` is the current UTC time, except while the demo's server has frozen it at its snapshot's moment (`freeze`,
 `fact.api.demo`): then every relative time, open duration and "last N days" range the API computes reads as it did at

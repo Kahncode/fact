@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 
 type Detail = Schemas["TaskDetail"];
 
-// A task's page (docs/spec/11-ui-and-notifications.md, Pages, refined: Task detail), laid out like a GitHub pull
+// A task's page (docs/spec/ui-tasks.md, Task detail: Task detail), laid out like a GitHub pull
 // request: a full-width header (`DetailHeader`, as a run's page: the key over the title, its state and its runs' time
 // and cost, the actions at its right; priority, type and complexity are in the sidebar), a thin rule, then the main
 // column (what it needs from a person, its open PR, its description shown whole as the tracker has it, never parsed,

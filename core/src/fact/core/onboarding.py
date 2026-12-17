@@ -1,5 +1,5 @@
 """
-What the factory's `onboard` workflow reads, decides with and writes (`12-integrations.md`, Onboarding a project).
+What the factory's `onboard` workflow reads, decides with and writes (`docs/spec/onboarding.md`, Onboarding a project).
 
 - `Home`: what `detect` read of the subject's home repository on GitHub (`HomeState`).
 - `OnboardingChoices`: New project's options, stored on the onboarding task (`MirroredTask.onboarding_choices`) and

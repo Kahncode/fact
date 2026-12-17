@@ -222,7 +222,7 @@ jobs:
   postgres:
     needs: paths
     if: needs.paths.outputs.python == 'true'
-    # The core and API database tests again, on Postgres (the hosted factory DB, docs/spec/19-cloud.md); `test` runs
+    # The core and API database tests again, on Postgres (the hosted factory DB, docs/spec/hosting.md); `test` runs
     # them on SQLite. FACT_TEST_DATABASE_URL gives each test a fresh database of its own (conftest.py).
     runs-on: ubuntu-latest
     services:
@@ -312,7 +312,7 @@ jobs:
           retention-days: 7
 
   site-changes:
-    # Whether the push or PR touches the site (docs/spec/20-site.md): its folder (its images' masks included), the tokens
+    # Whether the push or PR touches the site (docs/spec/site.md): its folder (its images' masks included), the tokens
     # it builds its CSS from, or the scripts that write its files. Run by hand, the site is always checked.
     runs-on: ubuntu-latest
     permissions:
@@ -370,8 +370,8 @@ jobs:
       - run: pnpm build
 
   images:
-    # The Railway images (docs/deploy.md) build, and the api image migrates and serves /health and the UI on SQLite.
-    # Layers come from GitHub's build cache, so a rebuild costs only what changed.
+    # The Railway images (docs/guides/deploy.md) build, and the api image migrates and serves /health and the UI on
+    # SQLite. Layers come from GitHub's build cache, so a rebuild costs only what changed.
     needs: paths
     if: needs.paths.outputs.images == 'true'
     runs-on: ubuntu-latest
@@ -430,8 +430,8 @@ jobs:
         run: exit 1
       - run: echo "every job passed or was skipped"
 
-  # Deploying to Railway (docs/deploy.md §4, docs/spec/19-cloud.md, Upgrades): until 1.0 a version bump of `main` is a
-  # deploy. Railway deploys nothing by itself (no service has a branch trigger), so these jobs and the
+  # Deploying to Railway (docs/guides/deploy-railway.md, docs/spec/upgrades.md, Upgrades): until 1.0 a version bump of
+  # `main` is a deploy. Railway deploys nothing by itself (no service has a branch trigger), so these jobs and the
   # `Deploy` workflow (deploy.yaml, by hand) are the only ways one starts, and only once every job above is green.
   changes:
     # What the push asks for: the root pyproject.toml's version moved (a patch included), `.railway/` changed

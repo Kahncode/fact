@@ -1,5 +1,5 @@
 """
-A run's scores: named numbers about it, written any time after it ended (`21-experiments-and-benchmarks.md`, Measures).
+A run's scores: named numbers about it, written any time after it ended (`docs/spec/experiments.md`, Measures).
 
 A scorer's scoring run writes them with its run token, which reaches any run of its own project (never another
 project's), or the service does; a pool token never. One row per run, name, scorer and scorer version: writing the

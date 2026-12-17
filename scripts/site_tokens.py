@@ -2,7 +2,7 @@
 Build the site's token CSS from the web app's design tokens, so `site/` and the app cannot drift.
 
 `uv run python scripts/site_tokens.py` writes `site/src/styles/tokens.css` from `web/design/tokens.json`: the
-light theme's custom properties on `:root` (the site is light only, `docs/spec/20-site.md`) and a Tailwind `@theme`
+light theme's custom properties on `:root` (the site is light only, `docs/spec/site.md`) and a Tailwind `@theme`
 block naming them as the web app does (`bg-card`, `text-ink-muted`, `border-border`).
 `--check` writes nothing and exits 1 when that file is out of date.
 """

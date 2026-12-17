@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// Chats (docs/spec/11-ui-and-notifications.md, Chats): a project's unsettled chats, or every project's, newest message
+// Chats (docs/spec/ui-chats.md, Chats): a project's unsettled chats, or every project's, newest message
 // first, and marking one read as it is opened. The list's key starts with `runs`, so a
 // run hint, a step hint (a turn's reply, `@/lib/live-updates`) and every session action read it again.
 

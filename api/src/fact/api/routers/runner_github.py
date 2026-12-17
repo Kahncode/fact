@@ -1,5 +1,5 @@
 """
-GitHub for runners (`docs/spec/19-cloud.md`, Credentials stay where they belong): the App's key stays with the API.
+GitHub for runners (`docs/spec/secrets.md`, Credentials stay where they belong): the App's key stays with the API.
 
 `POST /api/v1/runner/runs/{id}/github-token` (`runner`) mints an installation token reaching only the repositories the
 caller names, each one of the run's project (`repositories` in its `.fact/project.yaml` the API admitted,

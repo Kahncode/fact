@@ -2,7 +2,7 @@ import { getCollection, getEntry, render } from "astro:content";
 import { z } from "astro/zod";
 
 // Reading the page's copy, links, figures and samples. Components place what these return and type no words, URLs or
-// numbers of their own (docs/spec/20-site.md, Content apart from layout).
+// numbers of their own (docs/spec/site.md, Content apart from layout).
 
 /** A call to action: its words and where it goes (a key of src/data/links.yaml, or an in-page `#anchor`). */
 export const Cta = z.object({

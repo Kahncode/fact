@@ -1,0 +1,139 @@
+# Sandboxes
+
+The container the `docker` runner gives each run: its image, its limits, what it may reach, and how a workspace of several repositories is laid out. Which steps run in it is in [runners](runners.md); what it protects is in [security](security.md).
+
+## `docker`
+
+The worker stays on the host and drives one container per run through the `docker` CLI. No fact process that holds a credential runs inside, so the sandbox never reaches Temporal, the API or the factory's secrets.
+
+Docker Desktop is a prerequisite on Windows and macOS.
+
+Every step on the workspace runs inside: agent sessions, checks, `Script` steps, the base sync and the push.
+
+Why: [The worker never runs where the agent runs](../adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md).
+
+### Container
+
+`prepare` creates the run's container, idle under an init process, with the run's own volume at `/workspace`. It clones each repository inside, full history and LFS included.
+
+A command starts the container first when it is stopped, as after a reboot.
+
+Each command runs in its own process group. A timeout or a cancel kills that group with a second `docker exec`, since killing the `docker` client does not stop what runs inside.
+
+`teardown` removes the container and its volume. A run that failed or needs a person keeps both for inspection ([runs](runs.md)), until `fact cleanup` removes those of ended runs.
+
+### Hardening
+
+The container runs a non-root user, drops every capability, sets `no-new-privileges`, and by default is limited to 8 GB of memory, 4 CPUs and 4096 processes.
+
+It gets no Docker socket and no bind mount, so nothing of the host's disk is visible.
+
+The root filesystem stays writable. An agent installs tools into its home (uv, npm, pipx), not with `apt`.
+
+The limits and the extra `docker run` arguments of a machine are its owner's settings, per pool: [runner pools](runner-pools.md). An owner may loosen any of fact's defaults on their own machine.
+
+### What a workflow may change
+
+A workflow chooses its image and may add its own `docker run` arguments.
+
+Arguments apply in order: fact's, then the runner's, then the workflow's, so the most specific wins.
+
+The runner refuses a workflow's arguments that weaken the isolation (`--privileged`, host mounts and the like), unless the runner's owner allows it.
+
+A machine's risk and resources are its owner's, so a project's config cannot by itself open another person's machine.
+
+### Git in the sandbox
+
+Git runs as in any clone, so the repository's `pre-commit` hooks run at each commit of an agent.
+
+The push sends the branch's LFS objects first, then pushes with `--no-verify`, so the repository's pre-push hooks never run. A project's checks belong in `pre-commit` hooks or check steps.
+
+Tokens reach one command at a time: [secrets](secrets.md).
+
+### fact's own commands in the sandbox cannot be taken over
+
+The agent controls its container. It can put a program named `git` early on `PATH`, change its user's git config, or change a clone's hooks.
+
+Every command fact runs there itself (the push, the base sync, the checkpoint, reading the PR template) calls git by its absolute path, with the user's and system git config and the hooks turned off for that command, and the credential passed to it alone.
+
+The write token is revoked through GitHub's API as soon as the push ends, so a token caught in the container is worth nothing afterwards.
+
+What fact decides from a change (the files it touches, the planning paths, classification's path signals) is read from GitHub, never from the clone.
+
+### Network
+
+Containers use Docker's default bridge, with open egress until the egress proxy: [security](security.md).
+
+## Sandbox images
+
+A workflow class names its sandbox, else the project's default applies. A sandbox is `.fact/sandboxes/<name>/Dockerfile` in the project's home repository.
+
+An image is Ubuntu with `git`, `git-lfs` and its harness's CLI on `PATH`, a non-root user `fact` (uid 1000), and the workspace under `/workspace`.
+
+A runner builds the images when it loads a project version, from the pinned home checkout its workflows load from. It builds one image per distinct folder, tags it with the folder's hash, labels it as fact's and reuses it while the hash is unchanged.
+
+The control worker never builds one, so it needs no Docker.
+
+A version whose image fails to build is refused, so it never becomes current.
+
+A run is given its image's tag and never builds or picks its own. A PR that edits a Dockerfile takes effect once it is merged and loaded.
+
+### Sandbox registry
+
+A project may name a container registry, `sandbox_registry: ghcr.io/<owner>` in `.fact/project.yaml`. GitHub's registry comes first, any other later.
+
+With a registry, the project's own CI builds each image once, with a GitHub Actions workflow fact provides, on each push to the default branch that changes `.fact/sandboxes/`. A Dockerfile is project code, so it then builds on GitHub's machines, never on the control plane or a runner.
+
+A project version becomes current only once every image it names exists in the registry. The check is a manifest lookup and needs no Docker.
+
+Runners pull with a credential from the API, granted for an active run of their pool and narrowed to the project's images, and never push.
+
+Tags that no pinned version names are pruned.
+
+Images are `linux/amd64` until a runner of another architecture joins.
+
+Without a registry each runner builds the images itself. That suits a pool on one machine and offline development. A version whose image does not build is then refused only by the runner that tried, which notifies, and runs pinned to that version wait until a fixed version is current.
+
+## Refused versions
+
+A worker that cannot load a project version refuses it and keeps serving every other one. The refusal's class says where it is fixed: [project problems](project-problems.md).
+
+Whatever a commit settles is settled once per home commit: a failed check, an invalid `.fact/project.yaml`, a missing `.fact/`, a sandbox without its folder, a `fact` range, a pool. It is notified at once and not tried again before the next commit.
+
+A sandbox that fails to build is settled per commit on the runner that built it, never rebuilt every round.
+
+A machine's failure (Docker, the network, the file system) is tried again each config round, and notified once the same commit has failed 3 rounds in a row.
+
+A runner that finds Docker unavailable, at start or later, does not exit. It stays connected, advertises no free slot with the reason in its heartbeat, sends one `machine` refusal for itself, checks Docker again each round, and resolves the refusal once Docker answers.
+
+## The repository cache is read-only to sandboxes
+
+A light workspace (planning, onboarding, AI edit) clones each repository from the runner's repository cache, sharing its objects, so a session starts in seconds.
+
+The cache is one volume per pool and repository set. It is mounted read-only in every sandbox.
+
+Only fact writes the cache, in a step of its own with no agent: it fetches with that run's read token, setting the remote URL, the refspec and the config again and emptying the hooks each time.
+
+Each run's own clone is writable, in its own volume, and sessions commit and push from it. Nothing one sandbox writes reaches another run, so a steered agent cannot plant a hook or a remote for the next one.
+
+A light workspace is a clone, not a git worktree: runs sharing a cache would take over each other's worktree registrations.
+
+### Chats of one pool share a container
+
+A project's chats (planning, AI edit) on a `docker` pool share one long-lived container per pool, each session in a folder of its own: [planning sessions](planning-sessions.md).
+
+This is the one exception to sandboxes sharing nothing writable. Projects never share a container.
+
+## How multi-repo works
+
+A project's config lists its repositories. A run clones each one it needs side by side, so one agent sees the backend and the mobile app together.
+
+`WORKSPACE.md` at the workspace root describes the repositories and how they relate. Every prompt names it by its path.
+
+An agent session starts in the clone when the workspace holds one repository, and at the workspace root when it holds several: [harnesses](harnesses.md).
+
+A run opens one PR per repository it changed, links them to each other in their descriptions, and records a merge order, such as backend before mobile, that the UI shows: [change sets](change-sets.md).
+
+## Testing the sandbox
+
+Tests against a real Docker skip on a machine without it. CI on Linux always runs them.

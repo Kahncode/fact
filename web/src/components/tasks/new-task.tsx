@@ -7,7 +7,7 @@ import { NEW_CHAT } from "@/lib/chats";
 import { usePageActions } from "@/lib/page-actions";
 import { useShortcuts } from "@/lib/shortcuts";
 
-// New task, the Tasks tab's main action (docs/spec/11-ui-and-notifications.md, New task): it opens the new chat
+// New task, the Tasks tab's main action (docs/spec/ui-tasks.md, New task): it opens the new chat
 // (`/projects/<project>/chats/new`, the Chats tab), where the person's first message creates the planning session task
 // (`fact:<project>/plan-<n>`) and starts its run. Nothing starts before that message, so the command box may offer it
 // ("New task", on the Tasks tab) and `c` opens it there.

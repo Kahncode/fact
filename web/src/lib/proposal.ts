@@ -1,5 +1,5 @@
-// A planning proposal as the planning view shows and edits it (docs/spec/08-planning.md, Proposal and commit): the
-// session's current `output`, stored as the run's `proposal` output (`fact.core.proposal.Proposal`, JSON data the
+// A planning proposal as the planning view shows and edits it (docs/spec/planning-sessions.md, Proposal and commit):
+// the session's current `output`, stored as the run's `proposal` output (`fact.core.proposal.Proposal`, JSON data the
 // schema leaves untyped), the tasks to create named by `ref`, the edits to existing tasks by key, and what becomes of
 // the session's own tracker task (`subject`). The person's edits replace the whole output
 // (`PUT /runs/{id}/session/output`), so every change here returns a new proposal.

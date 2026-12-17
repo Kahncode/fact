@@ -1,11 +1,11 @@
 """
 What a step does when the GitHub client scrubbed what it posted (`fact.core.github.scrubbing`).
 
-`19-cloud.md`, Posts to GitHub: the text went out scrubbed, the step gets a warning on its outputs (`outputs.warning`, saying where) and the
-run's project one `secret_scrubbed` notification per run and step, dedupe `<run id>:secret_scrubbed:<step id>`, so a
-retried activity sends no second one (`11-ui-and-notifications.md`). Both say where and what matched (a held secret by
-name, or the betterleaks rule), never the value, and that a real secret should be rotated. Severity `error` when a
-secret the process holds matched, `warning` for a rule's finding alone.
+`docs/spec/secrets.md`, Posts to GitHub: the text went out scrubbed, the step gets a warning on its outputs
+(`outputs.warning`, saying where) and the run's project one `secret_scrubbed` notification per run and step, dedupe
+`<run id>:secret_scrubbed:<step id>`, so a retried activity sends no second one (`docs/spec/ui.md`). Both say where and
+what matched (a held secret by name, or the betterleaks rule), never the value, and that a real secret should be
+rotated. Severity `error` when a secret the process holds matched, `warning` for a rule's finding alone.
 
 `fact.worker.reporting` does it for every reported step; an activity posting for a step it does not report (the
 replies of a conversation) calls `report_scrubbed` itself. An activity that posts for no step at all (`apply_proposal`,

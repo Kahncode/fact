@@ -9,7 +9,7 @@ import { BENCH, PROJECT, serveImprove } from "@/components/improve/improve.fixtu
 import { ScorersView } from "@/components/improve/scorers-view";
 import { renderWithRouter } from "@/test/render";
 
-// Improve's views render what the API gives (docs/spec/21-experiments-and-benchmarks.md, The Improve tab): the
+// Improve's views render what the API gives (docs/spec/experiments.md, The Improve tab): the
 // fixtures' benchmark tasks, a task's timeline, the experiments and one, and the scorers.
 
 function rowOf(table: string, name: string | RegExp) {

@@ -16,7 +16,7 @@ import type { FileChange } from "@/lib/plan-changes";
 import { isDiscarded } from "@/lib/planning-draft";
 import { CHECK } from "@/lib/session-outputs";
 
-// The AI edit variant of the session page (docs/spec/11-ui-and-notifications.md, AI edit): its panel, the `.fact/`
+// The AI edit variant of the session page (docs/spec/ui-chats.md, AI edit): its panel, the `.fact/`
 // diff of the session's work branch; its commit, Open PR, off with its reason until the last turn's `fact-check`
 // passed; its guide; and, once the run ended, what takes the composer's place: the PR's link, a draft's composer (Send
 // resumes it) beside Discard draft, or a start, and a message from the page's address, prefilled and editable, that

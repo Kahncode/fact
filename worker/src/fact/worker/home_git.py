@@ -27,7 +27,7 @@ async def _git(args: list[str], cwd: Path) -> str:
     return "\n".join(lines).strip()
 
 
-FACTORY_SHA_VAR = "FACT_FACTORY_SHA"  # the SHA an image was built from, which has no `.git` (`docs/deploy.md`)
+FACTORY_SHA_VAR = "FACT_FACTORY_SHA"  # the SHA an image was built from, which has no `.git` (`docs/guides/deploy.md`)
 
 
 async def factory_sha(root: Path = REPO_ROOT) -> str:

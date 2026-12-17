@@ -4,17 +4,18 @@ A runner's credential: the pool token of each pool it serves and its machine id,
 `fact runner --api <url> --pool <project>/<pool> --token <pool token>` (repeatable, one token per pool; or
 `runner.pools` in its `fact.yaml`, each entry naming the variable holding its token, `FACT_POOL_TOKEN_<n>` in its
 `.env`) joins the hosted factory with its pool tokens alone: no service token and no GitHub App key on that machine
-(`docs/spec/19-cloud.md`, How a runner connects). Each call then carries `Authorization: Bearer <first token>`, the
-others in `X-Fact-Pool-Tokens` (comma-separated), and `X-Fact-Machine-Id` (`--machine-id`, default the host name),
-which the API checks (`fact.api.auth`). A runner always presents its pools' tokens: the factory's own credential (the
-local token, the service token) is never a runner credential, and the runner routes refuse it. Never log or print a
+(`docs/spec/connecting-a-runner.md`, How a runner connects). Each call then carries `Authorization: Bearer <first
+token>`, the others in `X-Fact-Pool-Tokens` (comma-separated), and `X-Fact-Machine-Id` (`--machine-id`, default the host
+name), which the API checks (`fact.api.auth`). A runner always presents its pools' tokens: the factory's own credential
+(the local token, the service token) is never a runner credential, and the runner routes refuse it. Never log or print a
 token.
 
-A runner hosts its projects' workflow code, so it holds none of the factory's own secrets (`docs/spec/16-decisions.md`,
-Project isolation): `factory_secrets_held` names those its settings or environment carry, and the runner refuses to
-start with any (`fact.worker.runner_role`); `fact dev` starts its runner without the variables (`FACTORY_SECRET_VARS`).
-The App key's path, which `fact dev`'s runner reads from the checkout's `.env` beside the factory's own processes, is
-dropped from its settings instead (`without_factory_secrets`): it is a path, never read by a runner.
+A runner hosts its projects' workflow code, so it holds none of the factory's own secrets
+(`docs/spec/project-isolation.md`, Project isolation): `factory_secrets_held` names those its settings or environment
+carry, and the runner refuses to start with any (`fact.worker.runner_role`); `fact dev` starts its runner without the
+variables (`FACTORY_SECRET_VARS`). The App key's path, which `fact dev`'s runner reads from the checkout's `.env` beside
+the factory's own processes, is dropped from its settings instead (`without_factory_secrets`): it is a path, never read
+by a runner.
 """
 
 import json

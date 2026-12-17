@@ -1,0 +1,198 @@
+# Harness adapters
+
+How each harness fact ships drives its agent's CLI: Claude Code, Codex and Pi. They implement the protocol of [harnesses.md](harnesses.md) and live in the package `harness/`, one folder per harness.
+
+## What they share
+
+The agent's CLI runs as a child in the harness's process group, so killing the harness's tree stops it too. The prompt goes on stdin, never in the arguments, since Windows limits a command line's length.
+
+Every native line is printed on stdout as it comes, for the raw transcript. An output line over 64 MiB is replaced by a marker.
+
+No session waits on an approval.
+
+### Windows batch wrappers
+
+An npm install on Windows gives a `.cmd` wrapper, and `cmd.exe` parses a command line again. A harness refuses to start one with an argument that holds `"&|<>^%!` or a line break, and says to install the native binary.
+
+Refusing is safer than escaping: a mistake in the escaping would be a command injection.
+
+The runner applies the same rule to every command it starts. It also looks a bare command name up on the command's own `PATH`, because Windows adds only `.exe` to one; its own folder is never searched.
+
+## Claude Code
+
+`claude_code()` runs `fact-harness claude-code`, on sonnet unless the value names a model. It drives `claude -p` with stream-json output.
+
+### Sign-in and configuration
+
+In a container, `CLAUDE_CODE_OAUTH_TOKEN` must be set, else the session ends `credential_error`. The configuration folder is `.claude-config` under the workspace root, on the run's volume, so a session resumes after the container restarted.
+
+On the runner's own machine, Claude Code uses that machine's login and configuration. An `ANTHROPIC_API_KEY` in the environment `fact dev` starts from wins over the login and bills the API instead of the subscription.
+
+Auto-memory is off, so no notes carry from one run or project to another. `CLAUDE_CODE_ENTRYPOINT` is not passed on: a worker started from a Claude Code session would label every session with it.
+
+### Permissions and tools
+
+| Case | Permission mode |
+| --- | --- |
+| the harness value lists `tools` | `dontAsk`, whatever the step asks |
+| the step sets a mode | that mode |
+| in a container | `bypassPermissions`: the container is the boundary |
+| on the runner's own machine | `auto`: a classifier approves or denies each call |
+
+`bypassPermissions` outside a container ends the session `error`.
+
+With `tools`, only the tools named exist, and a call that no rule allows is denied. `Bash(git:*)` gives no general shell. Any other mode would let a tool outside its rules run.
+
+A call that would prompt is denied and listed in the result.
+
+The self-timers and outside triggers (`ScheduleWakeup`, the `Cron` tools, `RemoteTrigger`, `PushNotification`) are always off. They wake a session after it answered, and a last part in plain text would hide the answer. Background commands and subagents stay: the schema tells the agent to answer only once they have finished.
+
+### The answer
+
+`--json-schema` makes the answer a tool call's input. A session can send several `result` messages, because Claude Code wakes a stopped session when a background task finishes. The answer comes from the last `result` that has one, so a later part in plain text does not undo it.
+
+The final text is the main session's text between its last other tool call and the answer, else the `result`'s own. A model may write none, which is why an interactive turn's reply is a field of its answer.
+
+While the answer is written, the part of it that is the `reply` field is sent as text deltas, and nothing of its other fields.
+
+### Usage
+
+A `result`'s totals are the session's, not the process's: a resumed session continues from the totals its transcript saved, and a live process adds each turn to them. A step records only what its own process counted, by summing each `result`'s `model_usage_since_last_result`, cost included.
+
+That field is Claude Code's own per-process figure, so nothing is estimated. Subtracting a baseline read from the session file would depend on an internal format, and a wrong baseline counts twice.
+
+When a `result` lacks the field, a fresh session takes the final totals as its own. A resumed one, or a live turn, records the tokens of its own messages with no cost, marked partial.
+
+Tokens in include cache writes and reads: most input arrives as cache tokens, so `input_tokens` alone understates it.
+
+Turns are summed over every `result`. Peak context is the largest input of any message of the main session.
+
+A session cut short before any `result` records the tokens of the messages received, partial and with no cost.
+
+### How it ends
+
+- `rate_limited`: the run failed, and an event said the limit refused it or the text reads as a limit. Claude Code may go on after such an event, so a successful result is never a limit.
+- `no_answer` with the turn limit reached: Claude Code stopped at `--max-turns`.
+- `error`: an error result, a non-zero exit, or no result at all. A `claude` killed by the OOM killer is one.
+- `answered` with a structured answer, else `no_answer`.
+
+### Session files
+
+The session is `<config>/projects/<folder name>/<id>.jsonl`, where the folder name comes from the folder `claude` ran in. Before a resume, a file saved under another folder is copied under the current one, so a planning draft resumes in the next run's workspace.
+
+### Instructions while it runs
+
+A batch session that takes instructions runs with stream-json input and keeps stdin open. Each instruction is written as a further user message, which Claude Code gives to the agent once the tool calls in flight finish.
+
+The harness counts it delivered when Claude Code echoes the message or names it in a later line. Stdin closes at the first `result` with every instruction acknowledged and no turn queued.
+
+An instruction sent but never acknowledged is left undelivered once Claude Code has written nothing for 120 s after a `result`.
+
+Interactive turns go through a live process instead ([harnesses.md](harnesses.md)).
+
+## Codex
+
+`codex()` runs `fact-harness codex`, on Codex's default model unless the value names one. It drives `codex exec --json`, and `codex exec resume <id>` for a resume. `--skip-git-repo-check` is set because the workspace root, where a session of several repositories starts, is no git repository.
+
+### Sign-in and configuration
+
+Codex signs in with `CODEX_API_KEY`. A session without it, and without an `auth.json` in its own home, ends `credential_error` before it starts.
+
+`CODEX_HOME` is `.codex-home` under the workspace root, on every pool, the runner's own machine included. No session reads that machine's Codex login or configuration, or another run's. The harness makes the folder first, because Codex refuses a missing one.
+
+### The sandbox mode
+
+Codex takes no list of tools, so a harness value's `tools` choose its sandbox. The first that applies wins:
+
+1. The mode the value's `args` name.
+2. The step's `permission_mode`, when it is one of Codex's modes.
+3. With `tools`: `workspace-write` when they include `apply_patch`, else `read-only`.
+4. `danger-full-access` in a container, `workspace-write` on the runner's own machine.
+
+`danger-full-access` outside a container ends the session `error`, as `bypassPermissions` does for Claude Code.
+
+With `tools`, web search is off unless they include `web_search`. Codex always has its shell, confined by its sandbox.
+
+The mode is passed as `-c sandbox_mode=...`, since `codex exec resume` takes no `--sandbox`. Approvals are always `never`.
+
+### The answer
+
+The answer comes through `--output-schema`, which Codex sends to the model in strict mode. Strict mode takes only objects that require every property and allow no others, so fact's schema cannot go as it is.
+
+The harness rewrites it: every property is required, and the optional ones accept null. It drops those nulls from the answer, and the runner then validates the answer against the step's own schema.
+
+The last agent message is the answer, so the final text is the message before it, when there is one.
+
+### Events
+
+Each Codex item becomes one tool call and, once completed, one result: a command is `shell`, a file change `apply_patch`, an MCP call `<server>.<tool>`, a web search `web_search`. Its plan is a line of the step's log. A command Codex declined is a denied tool.
+
+An error gives a log line and a notice. One Codex retries itself is a warning, and a usage or rate limit says so. Codex sends no text deltas.
+
+### Usage
+
+Codex reports tokens and no cost, so the cost stays unknown.
+
+Tokens come from the last completed turn. Its events give only totals, so turns (model calls) and peak context come from the `token_count` records of the session file. A count repeated unchanged is no new call.
+
+A resume appends to the session's file, and its totals are the whole thread's. The harness reads what the file held before it starts, counts only what comes after, and subtracts the earlier totals, so each step records its own usage.
+
+A session cut short records the tokens its file counted, marked partial.
+
+Codex has no turn limit, so `max_turns` is not applied.
+
+### How it ends
+
+- `answered`: a turn completed and its answer parses as JSON.
+- `credential_error`: what stopped it reads as a refused or missing key (`401 Unauthorized`, `invalid_api_key`, not logged in).
+- `rate_limited`: it reads as a usage limit, an exhausted quota or a 429. The reset stays unknown: Codex gives it only as a sentence in local time.
+- `no_answer`: a turn completed with no usable answer.
+- `error`: anything else, a missing `codex` included.
+
+An error that Codex recovered from stops nothing: a completed turn clears it.
+
+### Session files
+
+The session is one file, `sessions/<yyyy>/<mm>/<dd>/rollout-<time>-<id>.jsonl` in the Codex home. Codex finds it by its id, so that file alone, put back at its path in a fresh workspace, resumes the session with its context.
+
+The version comes from `codex --version`, and the model from the session file's last `turn_context`.
+
+## Pi
+
+`pi(provider=, model=)` runs `fact-harness pi`. Both are required: `--provider` needs a model, and a step should say what it runs. It drives `pi --mode json`.
+
+### Sign-in and permissions
+
+Pi reads its provider's key from that provider's own variable. `pi()` references it as the secret of the same name for the providers it knows (`OPENROUTER_API_KEY` for `openrouter`). Any other provider's key goes in `env`.
+
+Pi has no permission checks, so `permission_mode` and `isolation` change nothing. A project that uses Pi on a `local` pool gives it the runner's machine.
+
+`--approve` is set when Pi runs in a clone: without it, Pi skips the repository's skills outside its interactive mode.
+
+### The answer
+
+Pi has no answer schema, so the harness adds one as a tool. Every extension is off but fact's own, which registers `submit_answer` with the step's schema as its parameters. Pi checks the arguments, so a wrong answer goes back to the model, and the call ends the session.
+
+With `tools`, Pi gets those and `submit_answer`. Without, it keeps its default tools.
+
+A session that ends with neither an answer nor an error gets one corrective turn: a second Pi process resumes it with a prompt asking for the answer. After that it ends `no_answer`. A second process is simpler to test than a hook in the extension, and Pi exits once its prompts are done.
+
+### The turn limit
+
+Pi has no turn limit of its own. The harness counts its turns and stops it at `max_turns` without an answer: `no_answer`, with the turn limit reached and no corrective turn.
+
+### Usage
+
+Each step sums every model call of its own processes: tokens in include cache reads and writes, and the cost is what Pi reports. Peak context is the largest input of one call.
+
+### How it ends
+
+Pi exits 0 after an error it reports in its last message, and non-zero for a key it cannot find. The text of either decides the end: `credential_error` for a missing or refused key, `rate_limited` for a limit, a quota or missing credits, else `error`.
+
+A limit's reset is read from the text when it gives one: a timestamp, or a wait such as `try again in 2h 30m`.
+
+### Session files
+
+Each session has its own folder, `<root>/.pi-sessions/<id>/`, with Pi's session file and fact's extension. The result names both. The harness chooses the session's id, so the folder and the extension exist before Pi starts.
+
+Pi resumes a session in the folder its header names, and exits when that folder is gone. The harness first rewrites the header to the folder Pi now runs in.

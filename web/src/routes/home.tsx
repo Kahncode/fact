@@ -6,7 +6,7 @@ import { Page } from "@/components/page";
 
 const route = getRouteApi("/");
 
-// The user home at `/` (docs/spec/11-ui-and-notifications.md, Home): its search holds the opened item (`?item=`).
+// The user home at `/` (docs/spec/ui-home.md, Home): its search holds the opened item (`?item=`).
 export function HomePage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();

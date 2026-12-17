@@ -14,7 +14,7 @@ import { hasDraft, isDiscarded, planLabel } from "@/lib/planning-draft";
 import { asApplied } from "@/lib/proposal";
 import { outputData, plural } from "@/lib/session-outputs";
 
-// The planning variant of the session page (docs/spec/11-ui-and-notifications.md, Planning view): its words around
+// The planning variant of the session page (docs/spec/ui-chats.md, Planning view): its words around
 // the shared parts, the guide above the composer and, once the run ended, what takes the composer's place.
 
 type Task = Schemas["TaskDetail"];

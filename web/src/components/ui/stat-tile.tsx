@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-// A headline number (docs/web/design/DESIGN.md, Components: StatTile): its label (Label style), its value (Stat
+// A headline number (docs/design/components.md, Components: StatTile): its label (Label style), its value (Stat
 // style), a note under it (Small; `change` colours a rise or a fall). A card of its own, named by its label. Pages
 // show tiles through `StatTiles` (`components/insights/stat-tiles`), never with classes of their own: it takes no
 // `className`, so a tile looks the same wherever it is.

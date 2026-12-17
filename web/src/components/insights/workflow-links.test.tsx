@@ -9,7 +9,7 @@ import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 import { WORKFLOW, WORKFLOWS } from "@/test/workflow-insights";
 
-// A workflow's counts as links to the runs behind them (docs/spec/11-ui-and-notifications.md, Insights navigation,
+// A workflow's counts as links to the runs behind them (docs/spec/ui-insights.md, Insights navigation,
 // drill-down and numbers), and the stage panel's Failed runs, against seeded numbers (`test/workflow-insights.ts`).
 
 /** v2's runs of `standard` in the 30 days: what every link of the dashboard carries. */

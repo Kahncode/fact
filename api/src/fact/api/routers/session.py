@@ -1,5 +1,5 @@
 """
-The UI's session, hosted or local (`docs/spec/19-cloud.md`, Auth).
+The UI's session, hosted or local (`docs/spec/access.md`, Auth).
 
 - `POST /api/v1/auth/session`: the Supabase Auth access token, as the Bearer token, is verified once against the
   project's JWKS (issuer, audience, expiry) and exchanged for the session cookie (`fact.api.auth.session`), once the

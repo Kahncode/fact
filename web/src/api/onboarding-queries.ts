@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// An onboarding project's reads and actions (docs/spec/12-integrations.md, Onboarding a project): its task in the
+// An onboarding project's reads and actions (docs/spec/onboarding.md, Onboarding a project): its task in the
 // factory project with the task's latest run, Restart and Abandon (both the project's admins': the run is the
 // factory's, but takes its access from the project it onboards). The key starts with `runs`, so a run hint refetches
 // it (`@/lib/live-updates`): Restart's new run shows once started.

@@ -1,7 +1,7 @@
 """
-The factory project: `_factory`, the project for the work the factory does for itself (`06-workflow-authoring.md`).
+The factory project: `_factory`, the project for the work the factory does for itself (`docs/spec/workflow-sdk.md`).
 
-System names start with `_` (`docs/spec/16-decisions.md`): a name a person chooses may not, which `check_chosen_name`
+System names start with `_` (`docs/spec/README.md`): a name a person chooses may not, which `check_chosen_name`
 decides for every entry point, so the factory project's name can never be taken and no list of reserved names exists.
 
 Its `.fact/` ships in the factory repository (`factory/.fact/`), so it changes only with the factory: the API

@@ -1,5 +1,5 @@
 """
-Nothing crosses projects, an anonymous visitor writes nothing and no read writes (`19-cloud.md`, Auth, Tests).
+Nothing crosses projects, an anonymous visitor writes nothing and no read writes (`docs/spec/access.md`, Auth, Tests).
 
 On the matrix's three projects (`route_matrix_seed`): a project's task asked through another project's path is not
 found; every route an anonymous visitor may read, the change stream's hints included, shows nothing of the private or

@@ -3,11 +3,11 @@ import type { CSSProperties } from "react";
 import { type PencilName, pencilMask, type PencilLayer } from "@/lib/pencil";
 import { cn } from "@/lib/utils";
 
-// A generated pencil image (docs/spec/20-site.md, Illustrations): two masks `scripts/pencil_masks.py` made from its
-// source, stacked, the accent filled with `--sage` and the pencil over it with `--ink`. The page's tokens colour it, so
-// it follows the theme (in dark, light pencil on dark paper) and any token change, with no square behind it. The masks
-// are framed to the drawing, so each is fitted whole in its box (`contain`) and centred: the drawing touches the box on
-// its longer side, with no generated margin around it.
+// A generated pencil image (docs/design/pencil-images.md, Pencil images): two masks `scripts/pencil_masks.py` made from
+// its source, stacked, the accent filled with `--sage` and the pencil over it with `--ink`. The page's tokens colour
+// it, so it follows the theme (in dark, light pencil on dark paper) and any token change, with no square behind it. The
+// masks are framed to the drawing, so each is fitted whole in its box (`contain`) and centred: the drawing touches the
+// box on its longer side, with no generated margin around it.
 
 const FILL: Record<PencilLayer, string> = { accent: "var(--sage)", line: "var(--ink)" };
 

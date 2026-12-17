@@ -1,5 +1,5 @@
 """
-The audit log (`16-decisions.md`, Factory admins reach everything, listed nowhere): every action records its actor.
+The audit log (`docs/spec/access.md`, Factory admins reach everything, listed nowhere): every action records its actor.
 
 Every `user`-class route that writes records through `fact.api.audit.record`, or is in `UNRECORDED` with why not;
 a person's action records their user id, and `via: factory_admin` when they are a factory admin without a role on

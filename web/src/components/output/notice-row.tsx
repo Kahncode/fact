@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 // Something that happened to an agent session rather than in its conversation (a compaction, a rate limit, a retry, a
 // background task), one mono 12 px line on a sunken fill: a warning on the waiting tint, an error in the failed colour,
 // and an `unknown` one (a native line the harness does not translate yet) dashed, naming its native type. The one
-// notice row of the transcript and of planning's live turn (docs/web/design/DESIGN.md, Components).
+// notice row of the transcript and of planning's live turn (docs/design/components.md, Components).
 
 const GLYPHS: Record<NoticeType, string> = {
   compaction: "⟲",

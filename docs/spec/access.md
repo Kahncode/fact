@@ -1,0 +1,200 @@
+# Access
+
+Who may call what: the credential each route takes, how a person gets a role, what a factory admin sees, and what anyone reads of a public project.
+
+## Auth
+
+The deployment is on the public internet and starts code on people's machines, so every route is authenticated, deny by default.
+
+Each route declares exactly one class:
+
+| Class | Who | Credential |
+| --- | --- | --- |
+| `user` | A person signed in to the UI | A session cookie, or Supabase Auth's token |
+| `runner` | A runner, on its own pools' runs only | A pool token, or a credential limited to one run |
+| `service` | The factory's own processes | The service token |
+| `webhook` | GitHub | The App's webhook signature |
+| `pool` | A runner of the path's pool, an admin of its project, or a factory admin: a pool's pause only | Its pool token, or the person's credential |
+| `presigned` | A runner, on the local artifact store only | The URL's own expiry and signature, for one method and key |
+| `public` | Anyone | None: health, the version, and the keys Temporal reads, all read-only and with no side effect |
+
+A GitHub runners job has no pool token. It exchanges its OIDC token for credentials limited to the one run it was dispatched for: [GitHub runners](github-runners.md).
+
+Pool and service tokens are random, stored hashed, scoped and revocable.
+
+A project's admin makes and revokes its pools' tokens, a factory admin the factory's pools'. A runner revokes its own.
+
+The CLI has no token: its commands operate the local machine, and everything else is the UI.
+
+Admins reach Temporal through its UI behind Cloudflare Access, or its CLI with an admin token. Neither is public.
+
+### The browser uses a session cookie
+
+The cookie is `HttpOnly`, `Secure` and `SameSite=Strict`, and writes check their `Origin`. `EventSource` streams therefore authenticate like every other call.
+
+A Bearer token with a stream client of our own would be more code for the same security. A ticket in each stream's URL is not needed either.
+
+Hosted, the UI exchanges its Supabase token for the cookie. Locally, `fact dev` opens a one-time sign-in URL that sets it.
+
+A cookie names its account. One whose account is gone, or is now another's, is refused like any invalid credential, never read as a person with no access or with another person's roles. Only sign-out accepts it, to clear it.
+
+### The change stream is per subscription
+
+A client of the stream names the topics its page shows, a project or a run, and receives only their hints.
+
+A topic of a project the person may not read is not found. One of a project they may read but that is neither listed for them nor public is refused.
+
+Hints about no project go to factory admins.
+
+### Local dev
+
+`fact dev` runs the same checks against a local provider: it generates a token and gives it to the control worker and the UI's sign-in URL.
+
+That token is a factory admin, and nothing is resolved from GitHub.
+
+Auth is never switched off, and local dev needs no Supabase.
+
+## Every route declares a policy
+
+Beside its class, each route declares one policy, which says what the caller may do: read, write or administer a project, run the factory, or only be signed in.
+
+Every decision is one function, `can(viewer, project, action)`.
+
+| Action | Needs |
+| --- | --- |
+| Read a project | `viewer`, or a public project |
+| Act in it: start runs, answer gates, plan | `member` |
+| Pause and resume it, set its visibility, delete it, check GitHub and sync labels, abandon onboarding | `admin` |
+| Register a project | `admin` on the home repository, read from GitHub at that moment |
+| Operate the factory | A factory admin, or the service |
+
+**A hidden resource is not found.** A project, run, task or artifact the viewer may not read answers 404, never 403, which would tell a probe which private names exist. Someone who may read it but whose role is too low gets 403.
+
+A resource requested through another project's path answers 404 too. A mismatch between the path and the resource is the likeliest hole, and one declaration per route closes it.
+
+A person's own session and the change stream need only a signed-in account. Under a factory-admin policy, roles would lock everyone else out of signing in.
+
+The policies and classes of every route are held in a snapshot a test compares, so a new or loosened route is a reviewed change.
+
+## Access comes from GitHub, one way
+
+A person's role on a project is their effective permission on the project's home repository, read from GitHub and stored in fact's database. The project's other repositories are ignored.
+
+| On GitHub | In fact |
+| --- | --- |
+| `admin` | `admin` |
+| `write` or `maintain` | `member` |
+| `read`, on a private home | `viewer` |
+| `read`, on a public home | No role: everyone has it, and public access is the project's visibility |
+
+A member may do in fact whatever a maintainer may do on GitHub, and fact never grants more than GitHub does.
+
+Every check reads the stored table, never GitHub.
+
+GitHub is asked at sign-in, by webhooks about members and teams, when a project is registered, and by a background refresh of rows past their time to live. The refresh is there because a delivery can be lost and some changes send none.
+
+A removal deletes the row at once.
+
+Access fails closed: a `member` or `admin` row past its maximum age with no successful refresh stops counting. A GitHub outage then locks people out of acting, and never lets a revoked person in. A `viewer` row keeps its last known role.
+
+There is no role UI, no invite flow and no teams: GitHub's collaborators and teams are those. Each row records its source, so roles managed in fact could come later without changing the checks.
+
+Registering a project requires `admin` on its home, or anyone could claim a repository the App reaches. An email sign-in, or GitHub not answering, is a refusal. The person's role on the new project is recorded as `admin`.
+
+New project lists only the repositories the person is `admin` on.
+
+A factory admin skips that check and sees every repository the App reaches.
+
+Why: [Access comes from GitHub, one way](../adr/2026-12-02-access-comes-from-github-one-way.md).
+
+## Sign-in is GitHub; accounts stay on the dashboard
+
+People sign in with GitHub, which gives their GitHub identity.
+
+Sign-ups are off, and accounts are created only on Supabase's dashboard. fact builds no sign-up or account UI, until a sign-up flow ships.
+
+An account with no role on any project and no factory admin flag gets no session, so it sees nothing.
+
+A new collaborator therefore needs an account created on the dashboard before GitHub's access shows them their projects.
+
+Factory admins may also sign in by email link, with no GitHub identity.
+
+## Factory admins reach everything, listed nowhere
+
+A factory admin may open any project of any organization by link.
+
+Home, the Inbox, notifications, search, the runs list and the stream list only the projects they have a role on, plus the internal ones. Their UI stays theirs.
+
+Every write records the person who did it, by user id and never anonymized, in an audit log. The service and runners are never actors.
+
+An action by a factory admin on a project they have no role on also records that it was done as a factory admin.
+
+Factory problems go to factory admins.
+
+## Organizations are rows, not a UI
+
+There are two organizations: `_factory`, for the factory's own projects, and `default`, for every other.
+
+There is no organization page, switcher or invite, no teams and no organization config. A project's config stays in its `.fact/`.
+
+A project of `_factory` is internal: it can never be public, and every route answers 404 for anyone who is not a factory admin. In a local environment every project is also internal.
+
+Project names share one namespace across organizations, as GitHub's owner names do. A project's URL stays `/projects/<name>` for good, and several tenants change no URL. An organization's own pages go under `/orgs/<org>`.
+
+The rows exist before the feature because organization admins replace the factory admin flag later, and adding the owner once the policies exist would rewrite every caller.
+
+## Public projects
+
+A project can be public: anyone, signed in or not, reads it, read only. An open source project's factory can then be followed by anyone, and fact's own is the showcase.
+
+An admin sets the visibility from the Danger zone. It is never in `.fact/project.yaml`, so a merged PR cannot publish a project.
+
+A project can be made public only while every one of its repositories is public on GitHub. That is checked then and only then. A repository made private later is not tracked, and the admin who made the project public owns that.
+
+### What is public
+
+Everything project-scoped and read-only is public, its whole history included: tasks, runs, step logs, agent transcripts, chats, the Improve tab and the Inbox with its gates and notifications.
+
+The Inbox shows how fact works with people, and holds nothing that the issues, conversations and transcripts do not already show.
+
+Agents echo whatever they read or run, so a secret may reach a log. The confirmation says so, and that making the project private again cannot recall what was already seen. Scrubbing is a safety net, not a guarantee: [secrets](secrets.md).
+
+Never public: Settings, onboarding, usage, the runners' machines, and any raw artifact, such as a download, a session file, a handoff note or a raw diff.
+
+A person is shown by their GitHub login, never by an email. A factory admin who signed in by email is shown as "factory admin".
+
+### What an anonymous visitor may do
+
+An anonymous visitor passes only reads with no side effect on a public project. A private, internal or unknown project answers 404 whatever the route.
+
+Nothing global is anonymous: no project list, Home or search. Only direct links to a project work.
+
+An anonymous read never makes fact call GitHub. It is served from what fact already holds, and only a member's read refreshes a task.
+
+Nothing is marked read or unread by a visitor.
+
+A visitor reads logs and transcripts through routes that name a step, never through the raw artifact route. An artifact's key is no secret, since the run's id is in every URL, so the project check is the protection.
+
+A visitor's stream names one public project, receives only its hints, and closes once the project is private again. Anonymous connections are capped, and Cloudflare limits requests per address.
+
+Responses for a public project are never cached, so making it private takes effect at once.
+
+### Public view
+
+Every page of a public project carries a banner for a visitor: "Public view, read only. Sign in to interact."
+
+Every action stays visible but disabled, with a tooltip saying why. Settings, onboarding and the project switcher are absent. The demo's own banner is in [demo](demo.md).
+
+A signed-in person never sees less than a visitor does.
+
+A signed-in `viewer` reads as a visitor does, but keeps the project switcher and notifications. Their banner says that access comes from GitHub and that write access to the repository lets them act.
+
+A `member` has every action and the Inbox. Settings, the Danger zone and the admin actions need `admin`.
+
+The search box lists no action or page the role cannot use.
+
+## fact is never an admin
+
+The GitHub App has no `Administration` permission and never asks for one, so fact changes no repository setting, only reads them and advises: [GitHub](github.md).
+
+A run that a GitHub rule stops ends `needs_human`. fact writes only its own labels on the task repository.

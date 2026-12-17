@@ -22,7 +22,7 @@ import {
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
-// The run's usage (docs/spec/11-ui-and-notifications.md, Run detail), from the same computation as Insights
+// The run's usage (docs/spec/ui-runs.md, Run detail), from the same computation as Insights
 // (`@/lib/usage`, mirroring `fact.core.step_usage`). One row per step attempt with usage and a total row, or (a toggle, shown when the run used more than one) the same totals per harness and model, each naming what ran
 // under it where that differs from what was asked (the models served, the harness versions). A cost the harness did not report is unknown, never $0; the total
 // adds the known costs and says how many are unknown. Each column's meaning is in its header's tooltip.

@@ -8,7 +8,7 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 
-// The halted factory's banner (docs/spec/19-cloud.md, Kill switch): one on every page while the kill switch holds,
+// The halted factory's banner (docs/spec/operations.md, Kill switch): one on every page while the kill switch holds,
 // under the header, saying since when, by whom and why; Release, a factory admin's, opens its reason form under it.
 // Signed out there is no session to read it from, and nothing to show.
 

@@ -4,7 +4,7 @@ The inbox: notifications listed, read one by one and marked read (`fact.api.rout
 A person sees only the notifications of their own projects (`listed`), and a factory admin those about no project too
 (the factory's problems); one outside that is not found. The service sees every one. One project's Inbox is also read
 under the project (`GET /projects/{project}/notifications`, and one item of it): a project read, so a `viewer` and,
-on a public project, an anonymous visitor read the same items a member sees (`docs/spec/16-decisions.md`, Public
+on a public project, an anonymous visitor read the same items a member sees (`docs/spec/access.md`, Public
 projects). Marking an item read changes it for everyone, so it is a write: a person who may not write its project
 gets 403.
 """
@@ -44,7 +44,7 @@ class ResolvedFilter(StrEnum):
 
 
 class NotificationFilter(BaseModel):
-    """The inbox's scope: one view, filtered (`docs/spec/11-ui-and-notifications.md`, Inbox)."""
+    """The inbox's scope: one view, filtered (`docs/spec/ui-inbox.md`, Inbox)."""
 
     project: str | None = None  # a project's name: only the notifications addressed to it
     resolved: ResolvedFilter = ResolvedFilter.UNRESOLVED

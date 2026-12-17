@@ -1,5 +1,5 @@
 """
-Product analytics (`docs/spec/10-observability.md`, Product analytics): fact's product events, sent to PostHog.
+Product analytics (`docs/spec/telemetry.md`, Product analytics): fact's product events, sent to PostHog.
 
 `capture(session, event, person=, project=, properties=)` queues an event of the catalog (`AnalyticsEvent`) on the
 session's transaction; the session class (`fact.api.events.session_class`, through `listen`) sends what a commit
@@ -36,7 +36,7 @@ GROUP = "project"  # PostHog group type of every event
 
 
 class AnalyticsEvent(StrEnum):
-    """The catalog: the only events fact sends (`docs/spec/10-observability.md`, Product analytics)."""
+    """The catalog: the only events fact sends (`docs/spec/telemetry.md`, Product analytics)."""
 
     PROJECT_REGISTERED = "project_registered"
     PROJECT_ACTIVATED = "project_activated"

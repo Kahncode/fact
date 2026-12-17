@@ -1,5 +1,5 @@
 """
-GitHub's webhook deliveries, once hosted (`19-cloud.md`, Webhooks): they wake things up, and GitHub stays the state.
+GitHub's webhook deliveries, once hosted (`github.md`, Webhooks): they wake things up, and GitHub stays the state.
 
 `POST /api/v1/github/webhook` (`fact.api.routers.github_webhook`) verifies a delivery's signature, stores its id so a
 duplicate does nothing, and hands it here after the response: `issues` refreshes the task mirror from GitHub for the

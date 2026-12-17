@@ -1,5 +1,5 @@
 """
-The seeded API's chats (`docs/spec/11-ui-and-notifications.md`, Chats): one planning chat of `demo` in each state.
+The seeded API's chats (`docs/spec/ui-chats.md`, Chats): one planning chat of `demo` in each state.
 
 Each is a planning session task (`fact:demo/plan-<n>`, made as New task makes one) with a planning run and its
 conversation, seeded through the API's own routes: `answering` (the run open, the person spoke last), `your_turn` (the

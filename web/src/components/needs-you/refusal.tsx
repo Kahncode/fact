@@ -16,7 +16,7 @@ import { isFactory } from "@/lib/factory";
 import { sentence } from "@/lib/format";
 import { homeBranch } from "@/lib/github";
 
-// A refused version's card (docs/spec/11-ui-and-notifications.md, Refusals): whose problem it is and how to fix it,
+// A refused version's card (docs/spec/project-problems.md, Refusals): whose problem it is and how to fix it,
 // by its `refusal.class`. A project's problem leads to the file to fix at the refused SHA; access to the project's
 // Settings. A project's problem leads with Fix with AI: its AI edit, the first message prefilled from the refusal and
 // sent only by Send (an admin's, as Settings' AI edit). A factory problem (`factory`, `machine`) says no change in a project fixes it and who does, and never

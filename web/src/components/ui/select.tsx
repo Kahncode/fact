@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { fieldVariants } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
-// The UI's one dropdown (docs/web/design/DESIGN.md, Components): a native select (keyboard, screen readers and the
+// The UI's one dropdown (docs/design/components.md, Components): a native select (keyboard, screen readers and the
 // open list come with it) drawn the same everywhere, with our own caret. `field`: a form or filter field, the field
 // recipe (32 px, `size="default"` 36 px in a form); `ghost`: a quiet control inside a toolbar (the inbox's sort).
 

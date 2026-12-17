@@ -1,7 +1,7 @@
 import type { CommandContext, CommandItem } from "@/lib/commands";
 import { shortKey, taskRepo } from "@/lib/task-key";
 
-// The search box's Sync from GitHub (docs/spec/11-ui-and-notifications.md, Keyboard and search): when the text names
+// The search box's Sync from GitHub (docs/spec/ui.md, Keyboard and search): when the text names
 // an issue, one action syncs it from its tracker now rather than at the task sync's next pass. It only reads the
 // tracker, so the box may offer it.
 

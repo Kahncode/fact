@@ -12,7 +12,7 @@ import (
 const workflowService = "/temporal.api.workflowservice.v1.WorkflowService/"
 
 // RunnerQueuePrefix is the only task queue prefix a worker JWT may poll: a runner's `runner-<pool>` and its machine
-// queues `runner-<pool>-<machine id>` (`docs/spec/19-cloud.md`, Control and runners).
+// queues `runner-<pool>-<machine id>` (`docs/spec/project-isolation.md`, Control and runners).
 const RunnerQueuePrefix = "runner-"
 
 // ProjectNamespacePrefix starts the name of each project's namespace, `fact-<project>`
@@ -40,7 +40,7 @@ var workerAPIs = map[string]bool{
 // workflowTaskAPIs are the calls a workflow worker makes beyond an activity worker's: poll and complete workflow tasks,
 // answer queries, read a history its cache lost. Allowed to a worker JWT only in a project's namespace, and only with
 // `projectWorkflows` on (`TEMPORAL_RUNNER_WORKFLOWS`): once a project's workflows run on its runners, every command a
-// workflow task carries stays inside the project's own namespace (`docs/spec/16-decisions.md`, Project isolation).
+// workflow task carries stays inside the project's own namespace (`docs/spec/project-isolation.md`, Project isolation).
 // The runner of a project's newest generation also makes its versions current and reads their drainage
 // (`fact.worker.deployments`): the worker deployment calls, which reach only that project's own namespace.
 var workflowTaskAPIs = map[string]bool{

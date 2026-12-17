@@ -1,9 +1,9 @@
 """
 Temporal's public frontend, as the API gives it to an installed runner (`GET /api/v1/version`, `temporal`).
 
-A runner joins with its pool token alone (`docs/spec/19-cloud.md`, How a runner connects): where Temporal is, the name
-its certificate carries and the CA that signed it are public, so the API says them and nobody copies them to the
-machine. `resolved` gives the runner's settings with them, read at each start of its supervisor, so a new version's
+A runner joins with its pool token alone (`docs/spec/connecting-a-runner.md`, How a runner connects): where Temporal is,
+the name its certificate carries and the CA that signed it are public, so the API says them and nobody copies them to
+the machine. `resolved` gives the runner's settings with them, read at each start of its supervisor, so a new version's
 runner reads them again. A `temporal.address` of the runner's own settings wins, and an API that gives none (a factory
 on this machine) leaves them as they are. `check_reachable` is `fact runner join`'s: a machine whose network does not
 let it reach Temporal is told at once, not by a runner waiting for it.

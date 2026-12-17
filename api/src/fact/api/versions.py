@@ -6,7 +6,7 @@ one this reads whether its worker process runs (its record `worker-<id>` in `<da
 same start time), each project version's state in Temporal (the `wf-<project>` worker deployment: current, ramping,
 `DRAINING`, `DRAINED`) and the runs still open on it (queued, running or waiting, by `Run.worker_version`). It also
 lists the pins on disk no generation names and the SHA in `pinned/current`
-(`docs/spec/14-dogfooding-and-safety.md`, Upgrading while it runs).
+(`docs/spec/upgrades.md`, Upgrading while it runs).
 """
 
 import asyncio

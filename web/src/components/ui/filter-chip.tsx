@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-// A filter toggle (docs/web/design/DESIGN.md, Components): square, 32 px, bordered on the card; pressed it takes the
+// A filter toggle (docs/design/components.md, Components): square, 32 px, bordered on the card; pressed it takes the
 // selected row's `sage-soft` with a `sage-ink` border. An optional count follows in mono.
 
 export function FilterChip({

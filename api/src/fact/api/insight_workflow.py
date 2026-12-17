@@ -1,5 +1,5 @@
 """
-One workflow's Insights (`docs/spec/11-ui-and-notifications.md`, Workflow dashboard).
+One workflow's Insights (`docs/spec/ui-insights.md`, Workflow dashboard).
 
 Over the window's runs, as the project's (`fact.api.insights`), plus its workflow versions (`fact.api.insight_versions`),
 its headline numbers and its time day by day (`fact.api.insight_figures`). With `version`, the headline numbers, the

@@ -1,5 +1,5 @@
 """
-Experiments, a component of the run (`docs/spec/21-experiments-and-benchmarks.md`, Experiments).
+Experiments, a component of the run (`docs/spec/experiments.md`, Experiments).
 
 Workflow code reads an experiment only through `self.experiment(name)` (`ExperimentSteps.experiment`), called where it
 branches: it returns the run's `Assignment` (variant and payload) or None for the default, from `RunInput.experiments`.

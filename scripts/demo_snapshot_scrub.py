@@ -1,5 +1,5 @@
 """
-The demo snapshot's scrub (`docs/spec/20-site.md`, The demo: scrubbed twice): what a machine and a person leave in text.
+The demo snapshot's scrub (`docs/spec/demo.md`, The demo: scrubbed twice): what a machine and a person leave in text.
 
 `Scrubber.scrub` takes texts and returns them clean, in two layers:
 

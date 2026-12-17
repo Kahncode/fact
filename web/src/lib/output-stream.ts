@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 
 import { stepOutputUrl, type OutputName, type StepAttempt } from "@/api/run-queries";
 
-// A step's output, followed live (docs/spec/10-observability.md, How data flows):
+// A step's output, followed live (docs/spec/observability.md, How data flows):
 // `GET /api/v1/runs/<run>/stages/<stage>/attempts/<n>/output/<name>/stream?offset=N` (`stepOutputUrl`; the name is
 // `log`, `transcript` or `raw_transcript`) sends the file from the offset, then each chunk appended to it (`output`, data `{offset, text}`, the offset also the event id), `reset` when a retried attempt
 // emptied it, and `end` once the step ended and the whole file was sent. The browser reconnects by itself with

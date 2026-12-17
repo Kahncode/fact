@@ -9,7 +9,7 @@ import { renderWithQuery } from "@/test/render";
 import { serveOutput } from "@/test/output";
 import { server } from "@/test/server";
 
-// Errors in plain sight, row numbers, the error stepper and search (docs/spec/11-ui-and-notifications.md, Step
+// Errors in plain sight, row numbers, the error stepper and search (docs/spec/ui-runs.md, Step
 // output): the session is refused by a usage limit, then its subagent's tests fail inside its folded line, and the
 // step itself fails.
 

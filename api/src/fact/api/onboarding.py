@@ -1,5 +1,5 @@
 """
-Onboarding a project (`docs/spec/12-integrations.md`, Onboarding a project): its task, its home, its PRs, activating it.
+Onboarding a project (`docs/spec/onboarding.md`, Onboarding a project): its task, its home, its PRs, activating it.
 
 New project (`POST /api/v1/projects`, `fact.api.routers.project_onboarding`) registers the project `onboarding` with
 its home as its one repository (its default branch read from GitHub, nothing of its `.fact/` read), opens the factory

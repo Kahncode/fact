@@ -3,8 +3,8 @@ import { createContext, createElement, useContext, type ReactNode } from "react"
 
 import { projectQuery, sessionQuery } from "@/api/queries";
 
-// What the viewer may do to the open project (docs/spec/11-ui-and-notifications.md, Public view;
-// docs/spec/16-decisions.md, Access comes from GitHub, one way). The API says it (`ProjectOut.access`, from its one
+// What the viewer may do to the open project (docs/spec/ui.md, Public view;
+// docs/spec/access.md, Access comes from GitHub, one way). The API says it (`ProjectOut.access`, from its one
 // `can`): `admin`, `write` (a `member`), or `read` (a signed-in `viewer`, or an anonymous visitor of a public project).
 // The shell reads it once, with whether anyone is signed in (`useProjectAccess`), and hands it down (`AccessContext`);
 // `allowed` turns the two into what the page shows. This is the one place either is looked at: a component asks

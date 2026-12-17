@@ -1,5 +1,5 @@
 """
-An experiment's analyses (`docs/spec/21-experiments-and-benchmarks.md`, Experiments: Analysis is an agent).
+An experiment's analyses (`docs/spec/experiments.md`, Experiments: Analysis is an agent).
 
 Each experiment of a project has an *analysis task*, an internal task of the factory project,
 `fact:_factory/analyze-<project>.<experiment>` (`fact.core.tasks.analyze_task_name`), made at its first analysis, its

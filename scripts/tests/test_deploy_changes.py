@@ -1,5 +1,5 @@
 """
-scripts/deploy_changes.py decides what a push to `main` deploys (`docs/spec/19-cloud.md`, Upgrades 1).
+scripts/deploy_changes.py decides what a push to `main` deploys (`docs/spec/upgrades.md`, Upgrades 1).
 
 A version bump, a patch included, deploys; a push that keeps the version deploys nothing; a `.railway/` change is
 reported apart, so a push carrying both applies once.

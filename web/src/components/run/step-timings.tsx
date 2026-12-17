@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { DetailRow } from "@/components/run/detail-row";
 import { formatDuration } from "@/lib/format";
 
-// An interactive turn's phase timings, in its step's details (docs/spec/11-ui-and-notifications.md, Run graph): how
+// An interactive turn's phase timings, in its step's details (docs/spec/ui-runs.md, Run graph): how
 // the agent started and how long each phase took from the person's message, as the turn's agent step records them in
 // `outputs.timings` (`fact.core.turn_timings`). Only the phases that applied; nothing for any other step.
 

@@ -8,7 +8,7 @@ import { formatDuration, formatUsd } from "@/lib/format";
 import { runtimeLabels, shortVersion } from "@/lib/improve";
 import type { Column } from "@/lib/table";
 
-// A benchmark task's points (docs/spec/21-experiments-and-benchmarks.md, Benchmarks), newest first: the key each ran
+// A benchmark task's points (docs/spec/benchmarks.md, Benchmarks), newest first: the key each ran
 // (config version, fact version, and the variant a comparison forced), how full it is and how its runs went, the
 // median of each measure and score, what ran behind the harness (recorded, not keyed) and when it was made, with a link
 // to each of its runs.

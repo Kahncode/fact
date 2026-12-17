@@ -7,7 +7,7 @@ import { PROJECT, WORKFLOWS } from "@/test/project-insights";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// The project overview's counts as links to the runs behind them (docs/spec/11-ui-and-notifications.md, Insights
+// The project overview's counts as links to the runs behind them (docs/spec/ui-insights.md, Insights
 // navigation, drill-down and numbers), against its seeded numbers (`test/project-insights.ts`).
 
 const WINDOW = { path: "/projects/acme/runs", range: "7d" };

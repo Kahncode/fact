@@ -1,5 +1,5 @@
 """
-A project's task tracker, for the Tasks page (`11-ui-and-notifications.md`, Tasks).
+A project's task tracker, for the Tasks page (`docs/spec/ui-tasks.md`, Tasks).
 
 Where its tasks are, and the tracker's own search for what the page searches in fact's copy (`fact.api.tracker_links`).
 

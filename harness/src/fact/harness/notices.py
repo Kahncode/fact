@@ -2,7 +2,7 @@
 What every harness does with a native line it does not translate yet: one `unknown` notice per native type a session.
 
 The notice names the native type in the transcript, and a `harness_unknown_message` warning names it in the step's
-log, so what the transcript does not cover yet shows, and coverage grows from it (`docs/spec/09-runners-and-harnesses.md`,
+log, so what the transcript does not cover yet shows, and coverage grows from it (`docs/spec/harnesses.md`,
 Events). Each harness keeps its own set of native types it drops as noise and never passes those here.
 """
 

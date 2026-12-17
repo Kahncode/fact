@@ -1,5 +1,5 @@
 """
-What each route allows each caller, written from the policies (`docs/spec/19-cloud.md`, Auth; `16-decisions.md`).
+What each route allows each caller, written from the policies (`docs/spec/access.md`, Auth; `docs/spec/README.md`).
 
 `TABLE` names every route's rule by hand, never read from the app or from `can()`: a route missing here fails the
 matrix, and a route looser than its row fails it too. `expect` says what each rule lets each principal do to each

@@ -1,5 +1,5 @@
 """
-Which Temporal namespace a project's runs live in (`docs/spec/16-decisions.md`, Project isolation).
+Which Temporal namespace a project's runs live in (`docs/spec/project-isolation.md`, Project isolation).
 
 Each project has its own namespace on the factory's one Temporal server, `fact-<project>`, so a runner's Temporal JWT
 (`<namespace>:worker`) reaches only the projects whose pools it serves. The factory project (`_factory`: onboarding,

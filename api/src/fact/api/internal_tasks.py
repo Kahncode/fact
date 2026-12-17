@@ -1,5 +1,5 @@
 """
-Internal tasks fact creates itself (`05-domain-model.md`, internal task): a body, a work type, a priority, a subject.
+Internal tasks fact creates itself (`docs/spec/glossary.md`, Tasks): a body, a work type, a priority, a subject.
 
 `create_internal_task` adds one to a project's task mirror as `fact:<project>/<name>`, its row its truth. It is ready
 from its creation until it is closed (`fact.api.mirror.compute.is_ready`), and has no cron, which is what tells it from

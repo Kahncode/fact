@@ -13,7 +13,7 @@ import type { TurnWork } from "@/lib/turn-transcript";
 import { callLabel, workSummary } from "@/lib/work-summary";
 import { cn } from "@/lib/utils";
 
-// What a chat's agent did in one turn (docs/spec/11-ui-and-notifications.md, Planning view), from its step's transcript
+// What a chat's agent did in one turn (docs/spec/ui-chats.md, Planning view), from its step's transcript
 // and with the step transcript's own rows: one folded line above the reply ("Worked 41s · ran 3 commands · ● 1
 // failed"), opening to the calls, each opening to its input and result. A failed call only counts on the line, which
 // stays folded; a warning of the session shows under it, never folded. What it started in the background is a list of its

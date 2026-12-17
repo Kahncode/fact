@@ -1,5 +1,5 @@
 """
-A planning draft's work branch on GitHub, for Discard (`08-planning.md`, Drafts): refused while it has an open PR.
+A planning draft's work branch on GitHub, for Discard (`planning-sessions.md`, Drafts): refused while it has an open PR.
 
 The work branch is the task branch, `fact/<safe key>` (`fact.core.tasks.branch_name`), in each of the project's
 repositories where a checkpoint pushed it. Discard first reads every repository's open PRs from it (`open_prs`: one

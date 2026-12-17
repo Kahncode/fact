@@ -10,7 +10,7 @@ import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 
-// Home's Running (docs/spec/11-ui-and-notifications.md, Home): the tasks with a run going, one row per task with what
+// Home's Running (docs/spec/ui-home.md, Home): the tasks with a run going, one row per task with what
 // its run does now and for how long it has gone; a row opens the task's page. A project's Queue lists every one.
 
 function status(entry: InFlight): Status {

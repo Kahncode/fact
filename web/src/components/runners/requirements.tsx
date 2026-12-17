@@ -2,7 +2,7 @@ import { Code, External, OsTabs } from "@/components/runners/setup-parts";
 import { uvInstall } from "@/lib/runner-setup";
 import type { MachineOs, RunType } from "@/lib/runners";
 
-// Connect a runner's step 2 on the person's own computer (docs/spec/11-ui-and-notifications.md, Connect a runner): what
+// Connect a runner's step 2 on the person's own computer (docs/spec/ui-settings.md, Connect a runner): what
 // it needs per OS, Docker running when each task runs in a container, git, then uv with its official one-line install.
 
 const GIT: Record<MachineOs, string> = {
@@ -43,6 +43,11 @@ export function Requirements({
         <li>
           <External href={GIT[os]}>git</External>
         </li>
+        {runType === "local" && (
+          <li>
+            <External href="https://git-lfs.com">git LFS</External>
+          </li>
+        )}
         <li>uv, which installs the runner:</li>
       </ul>
       <Code text={uvInstall(os)} label="The uv install" />

@@ -4,7 +4,7 @@ import { POPOVER_SURFACE } from "@/components/ui/surface";
 import { useDismiss } from "@/lib/use-dismiss";
 import { cn } from "@/lib/utils";
 
-// The one popover (docs/web/design/DESIGN.md, Components: Popover, Menu, Dialog): the floating surface under its
+// The one popover (docs/design/components.md, Components: Popover, Menu, Dialog): the floating surface under its
 // trigger, on the dropdown layer (z 30). Escape and a click outside close it; Escape gives the focus back to the
 // trigger. A menu, a switcher, a multi-select and a small form all open in it.
 

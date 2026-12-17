@@ -13,7 +13,7 @@ import { rangeStart } from "@/lib/insights";
 import { NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
-// The demo (docs/spec/20-site.md, The demo): the API names it in `GET /version`, and the UI opens its project from `/`
+// The demo (docs/spec/demo.md, The demo): the API names it in `GET /version`, and the UI opens its project from `/`
 // and `/login`, shows the demo's banner with no sign-in, and takes the snapshot's moment as now, months later too.
 
 const MOMENT = "2026-12-13T05:30:00Z";

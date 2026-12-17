@@ -10,7 +10,7 @@ import type { Column } from "@/lib/table";
 
 type Score = Schemas["ScoreOut"];
 
-// The run's Scores (docs/spec/21-experiments-and-benchmarks.md, Measures): the named numbers its scorers wrote about
+// The run's Scores (docs/spec/experiments.md, Measures): the named numbers its scorers wrote about
 // it, any time after it ended, under its Usage and only when it has any. One row per score: its name (the judge's
 // note in a tooltip), its value, the scorer and its version (a `.fact/` tree hash, shortened), the scoring run.
 

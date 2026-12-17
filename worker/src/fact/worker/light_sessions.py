@@ -1,14 +1,14 @@
 """
 The chats' sandboxes on a runner (`fact.core.light_sandbox`): what a start removes, and the shared containers it stops.
 
-`docs/spec/16-decisions.md`, Light sessions share a sandbox per pool, and nothing waits on disk. A run's teardown ends
-its session and deletes its folder; what a crash left is removed by the next runner that starts (`LightSessions.sweep`):
-every chat's session folder whose run ended, on this machine (`<workspaces_dir>/<run_id>` holding `SESSION_MARKER`) and
-in the shared light containers of the `docker` pools it serves. A run has ended unless a runner of this machine holds its
-slot (any generation's slots file, `<data_dir>/run/slots/`) and Temporal says its workflow is still running: a run claims
-its slot before it makes its folder and frees it only after its teardown. Then, every `IDLE_CHECK_S`, it stops each of
-those containers that holds no session and that no session used for `interactive.idle_stop`
-(`docker_light.stop_idle`); the next session starts it again.
+`docs/spec/planning-sessions.md`, Light sessions share a sandbox per pool, and nothing waits on disk. A run's teardown
+ends its session and deletes its folder; what a crash left is removed by the next runner that starts
+(`LightSessions.sweep`): every chat's session folder whose run ended, on this machine (`<workspaces_dir>/<run_id>`
+holding `SESSION_MARKER`) and in the shared light containers of the `docker` pools it serves. A run has ended unless a
+runner of this machine holds its slot (any generation's slots file, `<data_dir>/run/slots/`) and Temporal says its
+workflow is still running: a run claims its slot before it makes its folder and frees it only after its teardown. Then,
+every `IDLE_CHECK_S`, it stops each of those containers that holds no session and that no session used for
+`interactive.idle_stop` (`docker_light.stop_idle`); the next session starts it again.
 """
 
 import asyncio

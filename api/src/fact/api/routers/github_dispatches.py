@@ -1,5 +1,5 @@
 """
-A `github` pool's dispatch record (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: Dispatch).
+A `github` pool's dispatch record (`docs/spec/github-runners.md`, GitHub runners: Dispatch).
 
 `PUT /api/v1/runs/{run_id}/github-dispatch` (`service`: the factory project's `dispatch_github_runner`; a project run's
 job is recorded by `routers.runner_github_jobs`, which its runner calls with the run's token) records the Actions run

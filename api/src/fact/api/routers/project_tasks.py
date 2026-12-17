@@ -1,5 +1,5 @@
 """
-The Tasks page over HTTP: a project's tasks, one task's detail, Mark ready and Release (`11-ui-and-notifications.md`).
+The Tasks page over HTTP: a project's tasks, one task's detail, Mark ready and Release (`docs/spec/ui.md`).
 
 The list reads the task mirror (`fact.api.task_queue`), never the tracker: its open tasks, or with `scope` its closed
 ones too, each with its place in the queue (the scheduler's preview). A task's page reads the mirror too, its body
@@ -235,7 +235,7 @@ async def get_task(
     source, an issue hydrated before the answer. Only one who may write the project (a member, an admin, a factory
     admin) makes fact read the tracker: anyone else (an anonymous visitor, a viewer, a person with no role on a public
     project) reads an issue from the mirror only, never hydrates one, and gets 404 for one the mirror does not hold
-    (`19-cloud.md`, Public projects).
+    (`access.md`, Public projects).
     """
     _check_key(key)
     state = request.app.state

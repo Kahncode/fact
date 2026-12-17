@@ -1,5 +1,5 @@
 """
-The git of a planning session's commit (`docs/spec/08-planning.md`, The planner) in its clone, before its PRs.
+The git of a planning session's commit (`docs/spec/planning-sessions.md`, The planner) in its clone, before its PRs.
 
 `commit_pending` commits what the clone holds, `fetch_default` brings `origin/<default branch>` up to date and
 `merge_default` merges it into the work branch (a conflict stays in progress for the agent: `stopped_merge`).
@@ -17,7 +17,7 @@ from fact.worker.git_token import push_env, redactor
 from fact.worker.runners.base import RunnerError
 from fact.worker.workspace_git import WorkspaceGit
 
-# A planning session (`docs/spec/08-planning.md`, The planner): its work reaches the default branch at its commit.
+# A planning session (`docs/spec/planning-sessions.md`, The planner): its work reaches the default branch at its commit.
 PLANNING_COMMIT_MESSAGE = "docs: planning checkpoint"
 
 

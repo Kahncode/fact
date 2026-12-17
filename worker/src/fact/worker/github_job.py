@@ -1,5 +1,5 @@
 """
-A GitHub runners job's credentials and its run's end (`docs/spec/09-runners-and-harnesses.md`, GitHub runners).
+A GitHub runners job's credentials and its run's end (`docs/spec/github-runners.md`, GitHub runners).
 
 The job (`github_job_role.py`) asks GitHub for its OIDC token with fact's audience (`github_runners.audience`),
 through the variables a job with `id-token: write` gets (`ACTIONS_ID_TOKEN_REQUEST_URL` and `..._TOKEN`), and

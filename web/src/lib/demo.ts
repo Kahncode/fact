@@ -2,7 +2,7 @@ import { api } from "@/api/client";
 import { freezeClock } from "@/lib/clock";
 import { apiDate } from "@/lib/format";
 
-// Whether this UI is the demo (docs/spec/20-site.md, The demo): a static snapshot of one project, read only, served by
+// Whether this UI is the demo (docs/spec/demo.md, The demo): a static snapshot of one project, read only, served by
 // `python -m fact.api.demo`, which names the project and the snapshot's moment in `GET /api/v1/version`'s `demo`.
 // The root route asks once before the first page (`loadDemo`): in the demo the clock is frozen at that moment, `/`
 // and `/login` open the project, and its pages show the demo's banner instead of the public view's.

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 // A scrolling list that renders only the rows in view, so a large log or transcript stays smooth. Rows are measured
 // as they render (folded rows grow when opened). It follows while the view is at the bottom: the last row stays in
 // view as rows arrive. Scrolling up, or a jump to a row (`scrollTo`), stops following; reaching the bottom again
-// follows again (docs/spec/11-ui-and-notifications.md, Step output). While it does not follow and there is more
+// follows again (docs/spec/ui-runs.md, Step output). While it does not follow and there is more
 // below, a button at the bottom says what arrived since (`↓ 6 new`, `↓ Latest` once nothing more can arrive) and
 // brings the view back to the last row.
 

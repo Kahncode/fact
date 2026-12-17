@@ -3,8 +3,8 @@ The Temporal workers of one project version in this process, by its role, all of
 
 The control worker (`VersionWorkers.machine` None) serves the factory project alone (`_factory`): its version's
 workflow worker and its control activities, with the GitHub App and the process's own credential; it refuses any
-other project's version, which runs on that project's runners (`docs/spec/16-decisions.md`, Project isolation). Each
-version's workflow worker also serves its `fact.hook` workflow (`hook_workflow.py`). A
+other project's version, which runs on that project's runners (`docs/spec/project-isolation.md`, Project isolation).
+Each version's workflow worker also serves its `fact.hook` workflow (`hook_workflow.py`). A
 runner (`Machine`: its id, and its slots and entry per pool it serves, by key `<project>/<pool>`) runs, for each
 project version of its pools but the factory's, the version's workflow worker on `wf-<project>` and its control
 activities on the `control` queue of the project's namespace, on the credentials of the run each acts for (`control`,

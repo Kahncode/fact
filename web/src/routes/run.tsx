@@ -28,7 +28,7 @@ import { useRemember } from "@/lib/recent";
 
 type Run = Schemas["RunDetail"];
 
-// The run page at `/<project>/runs/<id>` (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): outcome
+// The run page at `/<project>/runs/<id>` (docs/spec/ui-runs.md, Run detail: Run detail): outcome
 // and outputs first, its actions at the header's right, then the graph, the steps table, their usage and the run's scores, the details
 // (in the window's right margin when it has room and no step is open), and lower the folded assumptions. The
 // selected step attempt is in the URL (`?step=<id>`), so a link opens its panel; with a step open the page splits across

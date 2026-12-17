@@ -1,4 +1,4 @@
-"""fact's own routing: every task runs `standard` (`docs/spec/09-runners-and-harnesses.md`, The `route` hook)."""
+"""fact's own routing: every task runs `standard` (`docs/spec/workflow-routing.md`, The `route` hook)."""
 
 from fact.sdk import TaskInfo, Workflow, route
 

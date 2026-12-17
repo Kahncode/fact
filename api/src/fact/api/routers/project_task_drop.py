@@ -1,5 +1,5 @@
 """
-Drop: a person closes a task they will not do, from its page or a filed idea's inbox item (`11-ui-and-notifications.md`, Drop).
+Drop: a person closes a task they will not do, from its page or a filed idea's inbox item (`ui-tasks.md`, Drop).
 
 `POST /projects/{project}/tasks/{key}/drop` (`{note}`, optional) reads the task afresh and refuses (409) one it is not
 offered on: anything but an open `idea`, `planned` or `ready` task (`blocked` is a ready task with a hold), so never a

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useAllowed } from "@/lib/access";
 
-// Settings' AI edit (docs/spec/11-ui-and-notifications.md, AI edit): an admin's button that starts the project's edit,
+// Settings' AI edit (docs/spec/ui-chats.md, AI edit): an admin's button that starts the project's edit,
 // or continues it (a draft resumes, an open PR gets a new session on its branch), then opens its page, where the agent
 // speaks first; a running edit is only opened. Beside it, the project's one edit while there is one: Edit in review:
 // PR #n (the PR on GitHub) or Draft edit (its page). The factory project's Settings have none of it.

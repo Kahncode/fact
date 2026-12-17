@@ -1,0 +1,164 @@
+# Project settings and Admin
+
+A project's Settings tab: its configuration read from git, its runners, and the Danger zone. Also the Admin pages, for whoever operates the factory.
+
+## Project settings
+
+A project's configuration lives in git, in its `.fact/` folder, so Settings shows it and is read-only ([project-config.md](project-config.md)).
+
+Only the project's admins see the tab. The factory project's Settings are read-only for everyone, with no AI edit and no Danger zone rows that remove or publish it.
+
+### Editing config
+
+Three ways lead to a change, and each ends in git:
+
+- **Edit on GitHub**, in the header, opens the file's edit view.
+- **AI edit**, in the header, has an agent make the change and open a PR ([ui-chats.md](ui-chats.md)).
+- **A pencil on each section** opens the file on GitHub at that section's lines, or its edit view when the section is not in the file.
+
+fact never writes the default branch from here.
+
+### Sections
+
+| Section | Shows |
+| --- | --- |
+| General | The project's name, task source and project-wide parameters |
+| Repositories | The repositories and their commands |
+| Repositories to confirm | Shown only while one waits: each repository no admin of it has confirmed, whom it waits for, and **Confirm** |
+| Repository setup | A checklist per repository |
+| Workflows | Each workflow and its settings |
+| Runners | The pools and their runners |
+| Experiments | The experiments the project declares |
+| Danger zone | Rare, critical actions |
+
+**Confirm** is on only for a viewer who is `admin` on that repository on GitHub now. For anyone else it is disabled, and the reason shows under the name and in its tooltip. Why a repository is confirmed is in [project-isolation.md](project-isolation.md).
+
+**Repository setup** is advice only and never blocks anything. Each check reads Passed, Advice or Unknown, never failed, with the GitHub page to change it on. The one action fact does itself is **Sync labels** ([github.md](github.md)).
+
+**Workflows** shows, per workflow, the task types and complexities it takes, the harness and model per stage, prompts, limits and other parameters, and each change set step's merge method and auto-merge, as its code declares them. Workflows have no tab of their own: how they perform is on [Insights](ui-insights.md).
+
+## Runners
+
+The Runners section has one card per pool the project declares. Only the project's admins see it; a public view never does. What a pool and a runner are is in [runner-pools.md](runner-pools.md).
+
+**A card's status line** says how many runners are connected, how many slots are free of the total, and, when the pool is paused, why and who set it.
+
+**A row per runner** (one connection and its token) shows:
+
+- its name and machine id;
+- how it runs the pool, Docker or Local, from its heartbeat;
+- its slots and those free, when it was last seen, its fact version;
+- its hold, such as "Docker is not running", or "Missing `CODEX_API_KEY`" for each secret its harnesses need and it lacks; a runner unseen for 2 minutes shows Disconnected;
+- the runs it holds, each a link;
+- **Remove**, which revokes its token; the runner drops the pool at its next call.
+
+A connection made but never joined is a row "Waiting to connect", with **Cancel**.
+
+**The card's actions** are **Connect a runner**, and **Pause** or **Resume**. Pause takes a reason and has no timer, as Pause project has none. Resume also clears the pause a runner set for its usage reserve.
+
+A pool with no runner shows an empty state with Connect a runner.
+
+The factory project's pool is on Admin's Pools page, not in its Settings, which give a factory admin **Open Pools**.
+
+## Connect a runner
+
+One panel, the same in Settings and in onboarding. It takes a person from a bare machine to a connected runner, with commands to copy in order, each saying which account runs it.
+
+Why: on a server, the install and join lines alone fail, because an account, its access to Docker and a service that outlives the sign-in all have to exist first, and only an admin can set them up.
+
+1. **Where will it run?** My computer, A Linux server (a VPS or a dedicated machine), or A machine already running a fact runner. The answer decides the steps that follow.
+2. **What the machine needs**:
+   - on a computer, per OS (Windows, macOS, Linux): Docker running for a `docker` pool, or git LFS for a `local` one, git, and uv with its official one-line install;
+   - on a server, **Prepare the server**: one block that root runs once, the only step with admin rights (below);
+   - no such step for a machine that already runs a runner.
+3. **The command**: install fact at the factory's version, then `fact runner join` with a new pool token in it. On a server it comes after the switch to the runner's account, and installs uv first. A machine that already runs a runner gets the join line alone.
+4. **Add your agent's secrets**: how to make the Claude token, the file the secrets go in, and the secrets the project's harnesses need as lines to fill in.
+5. **Waiting for your runner**, with what to check when nothing comes. It turns into "Connected: `<machine id>`" live, once the first heartbeat arrives.
+
+**Prepare the server** installs git, and Docker when missing, makes an account for the runner without sudo, lets it use Docker, and keeps its services running from boot. The person names the account, `fact` by default. The commands are for Debian and Ubuntu.
+
+The runner's account uses Docker through the `docker` group, which is as powerful as root on that machine, so the panel says to use a server that holds nothing else. Rootless Docker would be safer, but takes more setup.
+
+The token is made when the panel opens. The person names it, "Runner 1" by default, and it is shown once, with Copy.
+
+The secrets go in the runner home's `.env`, or in the pool's own file for a key only this project uses. Each file's path is written whole for the chosen OS. fact never asks for a secret's value.
+
+What happens on the machine is in [connecting-a-runner.md](connecting-a-runner.md).
+
+## Danger zone
+
+Rare, critical settings sit in a red Danger zone at the end of Settings, as on GitHub: pausing the project, making it public, deleting it.
+
+### Pause project
+
+Pausing stops new runs of the project; runs already going continue. Every page of a paused project shows it in the [problem banner](project-problems.md), where an admin can Resume.
+
+### Make public
+
+A row of every active project, absent for the factory project. What a public project shows is in [access.md](access.md).
+
+**Make public** opens a dialog that lists what becomes readable by anyone:
+
+- step logs and agent transcripts, prompts and handoff notes;
+- task bodies, comments and answers;
+- run costs and tokens;
+- the whole run history, past runs included.
+
+It also says:
+
+- agents echo whatever they read or run: environment values, file contents, command output;
+- secrets are scrubbed on a best-effort basis, with no guarantee;
+- making the project private again stops access, but cannot recall what was already seen or cached elsewhere.
+
+Its button is enabled once the person types the project's name.
+
+The project's repositories must all be public on GitHub. That is checked when the dialog is submitted, and a refusal shows which one is not.
+
+A public project's row becomes **Make private**, with no name to type.
+
+### Deleting a project
+
+The Danger zone's last row, absent for the factory project, which is never deleted.
+
+With no run open, **Delete project** opens a dialog that says what goes (the project's runs and tasks with their counts, its costs, its notifications) and that nothing on GitHub changes. Its button is enabled once the person types the project's name.
+
+While a run is open the row's action is **Pause project** instead, disabled once paused, with the line "You can only delete a project when it no longer has active runs."
+
+Why a delete never stops runs itself: it stays one transaction. The person pauses the project and waits.
+
+Deleting is a hard delete. At once, it removes from fact:
+
+- the project and its repositories;
+- its runs with their steps, outputs, artifacts and step logs;
+- its notifications;
+- its mirrored tasks and task sync state;
+- its scheduled tasks' schedules.
+
+Why there is no archived state: before 1.0 there is no history worth a state every reader must filter, and GitHub keeps the real record. Suspending a project, hidden with its history kept, is in the [backlog](backlog.md).
+
+This is the only action that removes history. Why: [history is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
+
+GitHub stays as it is: issues, `fact:*` labels, PRs, branches and the App's installation. Adding the repository again makes a new project with no history, which picks the issues up.
+
+The control worker then cleans up what it held for the project: it stops its workers, deletes its worker deployment versions in Temporal and removes its pins. Nothing drains, as no run is open.
+
+Once deleted, the UI goes Home. The project leaves the switcher and Home's cards, and its pages answer as any unknown project's do: not found.
+
+Onboarding's Abandon is the same delete.
+
+## Admin
+
+**Admin** is in the user menu, for factory admins and in a local `fact dev`. It opens `/admin`: pages for operating the factory, picked in a left sidebar.
+
+**Pools** (`/admin/pools`) shows the factory's own pools in the Runners section's cards: pause, resume, runners, Connect a runner.
+
+**Kill switch** (`/admin/kill-switch`) says whether the factory is halted, by whom, since when and why, with:
+
+- **Halt** or **Release**, each with a required reason;
+- **Stop all open runs**, with a reason; its answer says how many runs were asked to stop.
+
+They open a reason form as Stop does, with no confirmation dialog, since nothing is deleted.
+
+While the factory is halted, every signed-in page shows one banner saying so, with Release on it for a factory admin. What halting does is in [operations.md](operations.md).
+
+Versions and the scheduler join later ([backlog](backlog.md)).

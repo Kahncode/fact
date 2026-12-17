@@ -1,5 +1,5 @@
 """
-Each scheduled task's Temporal Schedule, kept in step with its mirror row (`12-integrations.md`, Scheduled tasks).
+Each scheduled task's Temporal Schedule, kept in step with its mirror row (`scheduled-tasks.md`, Scheduled tasks).
 
 The file is the only source and the Temporal Schedule a derived copy: once the task sync has upserted and deleted the
 scheduled tasks' rows (`fact.api.sync.schedules`), `sync_schedules` makes Temporal hold one Schedule per row,
@@ -8,7 +8,7 @@ factory queue. A missing one is created, one whose cron, key or format changed i
 Schedule already in step costs one describe; `SCHEDULE_FORMAT` goes up with any change to the action or spec built
 here, so existing Schedules take it at the next pass), and every `fact-schedule-*` Schedule without a row is deleted: a file gone or
 disabled, a renamed one, or one a failed pass left behind. Temporal out of reach changes nothing; the next pass catches
-up. The API never fires anything itself (`16-decisions.md`, No timers in the API).
+up. The API never fires anything itself (`docs/spec/scheduling.md`, No timers in the API).
 """
 
 from dataclasses import dataclass, field

@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// A project's runner pools for Settings' Runners section and Connect a runner (docs/spec/11-ui-and-notifications.md,
+// A project's runner pools for Settings' Runners section and Connect a runner (docs/spec/ui-settings.md,
 // Runners): the pools read, a project admin's, and its writes: a token made (Connect a runner), revoked (Remove,
 // Cancel), the pool paused and resumed. The key starts with `projects`, so a project hint refetches it
 // (`@/lib/live-updates`): a runner's first heartbeat sends one, and Connect a runner turns Connected.

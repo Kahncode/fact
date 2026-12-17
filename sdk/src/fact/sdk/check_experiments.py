@@ -1,5 +1,5 @@
 """
-A base carries no experiment: its files never call `self.experiment` (`21-experiments-and-benchmarks.md`).
+A base carries no experiment: its files never call `self.experiment` (`docs/spec/experiments.md`).
 
 Experiments are the project's own `.fact/`, never shared or inherited: a project declares them in its `project.yaml`
 and branches on them in its own files, overriding a base's file to experiment on it. `base_problems` reads a base's

@@ -1,7 +1,8 @@
 name: Deploy
 
-# Deploys a commit of `main` to an environment by hand, an older one included (docs/deploy.md §4, Deploying by hand).
-# CI's `deploy` job deploys every version bump by itself; this is for going back, or for a commit that kept the version.
+# Deploys a commit of `main` to an environment by hand, an older one included (docs/guides/deploy-railway.md, Deploying
+# by hand). CI's `deploy` job deploys every version bump by itself; this is for going back, or for a commit that kept
+# the version.
 on:
   workflow_dispatch:
     inputs:

@@ -1,7 +1,7 @@
 name: Railway plan
 
 # A PR touching .railway/ gets the plan of what its merge applies as a comment (railwayapp/config); CI's
-# `railway-apply` job applies that pinned plan once the PR is merged and CI is green (docs/deploy.md §4).
+# `railway-apply` job applies that pinned plan once the PR is merged and CI is green (docs/guides/deploy-railway.md).
 on:
   pull_request:
     paths: [".railway/**"]

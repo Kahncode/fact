@@ -1,4 +1,4 @@
-"""Drop (`11-ui-and-notifications.md`, Drop): a person closes an idea, planned or ready task as not planned from fact."""
+"""Drop (`docs/spec/ui-tasks.md`, Drop): a person closes an idea, planned or ready task as not planned from fact."""
 
 from collections.abc import Iterator
 from http import HTTPStatus

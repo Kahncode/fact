@@ -1,5 +1,5 @@
 """
-The header's search box over HTTP: `GET /search?q=` finds projects, tasks and runs (`11-ui-and-notifications.md`).
+The header's search box over HTTP: `GET /search?q=` finds projects, tasks and runs (`docs/spec/ui.md`).
 
 Keyboard and search there says what it is for.
 

@@ -36,7 +36,7 @@ const buttonVariants = cva(
   },
 );
 
-// The one button (docs/web/design/DESIGN.md, Components): `default` is the page's one main action, `secondary` the
+// The one button (docs/design/components.md, Components): `default` is the page's one main action, `secondary` the
 // usual one (bordered), `tertiary` a quiet one (sunken fill, bordered), `destructive` the dangerous one. Every call to
 // action has a fill or a border: `ghost` is for an icon-only button (an `icon*` size) and nothing else, `link` sits
 // inside a sentence.

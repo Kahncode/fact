@@ -1,10 +1,10 @@
 """
-The repository setup checklist (`docs/spec/12-integrations.md`, Repository setup): advice only, never a gate.
+The repository setup checklist (`docs/spec/github.md`, Repository setup): advice only, never a gate.
 
-fact holds no `Administration` permission and changes no repository setting (`16-decisions.md`, fact is never an admin
-on a repository). Each check here is a function from what the App read of one repository (`RepositoryReads`, read by
-`fact.core.github.setup_reads`) to a `SetupCheck`: `passed`, `advice` (what to change, with the GitHub page to change
-it on) or `unknown` (the App could not read it; the same page). None is failed, and none blocks a run.
+fact holds no `Administration` permission and changes no repository setting (`docs/spec/access.md`, fact is never an
+admin). Each check here is a function from what the App read of one repository (`RepositoryReads`, read by
+`fact.core.github.setup_reads`) to a `SetupCheck`: `passed`, `advice` (what to change, with the GitHub page to change it
+on) or `unknown` (the App could not read it; the same page). None is failed, and none blocks a run.
 
 Free of I/O: the API's `GET /projects/{project}/repository-setup` and onboarding's `setup` stage build the same list.
 """

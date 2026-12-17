@@ -1,6 +1,6 @@
 import type { MachineOs, RunType } from "@/lib/runners";
 
-// What Connect a runner has a machine run before the runner itself (docs/spec/11-ui-and-notifications.md, Connect a
+// What Connect a runner has a machine run before the runner itself (docs/spec/ui-settings.md, Connect a
 // runner): uv on any OS, and on a Linux server the block root runs once. The server block is for Debian and Ubuntu.
 
 /** The Linux account the server steps suggest for the runner. */
@@ -26,12 +26,12 @@ export function uvInstall(os: MachineOs): string {
   return UV_INSTALL[os];
 }
 
-/** What root runs once on a server: git, Docker (a `docker` pool), the runner's account, and its services from boot. */
+/** What root runs once on a server: git, Docker (a `local` pool: git LFS), the runner's account, and its services from boot. */
 export function prepareServer(account: string, runType: RunType): string {
   const docker = runType === "docker";
   return [
-    `# ${docker ? "git and Docker" : "git"}, if missing`,
-    "apt-get update && apt-get install -y curl git",
+    `# ${docker ? "git and Docker" : "git and git LFS"}, if missing`,
+    `apt-get update && apt-get install -y curl git${docker ? "" : " git-lfs"}`,
     ...(docker ? ["command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh"] : []),
     "",
     "# An account for the runner, without admin rights",

@@ -37,9 +37,10 @@ class TemporalSettings(_Section):
     # it (`fact.yaml`: the one `fact dev` starts), the hosted factory none until one is hosted
     ui_url: str | None = None
     retention_days: int = Field(default=30, ge=1)  # `fact dev` sets it on the namespace: closed histories go after it
-    # A runner on another machine reaches the public frontend (`docs/spec/19-cloud.md`, How a runner connects): over
-    # TLS, trusting only `ca_cert` (fact's own CA; None: the system's roots), checked against `server_name` (None: the
-    # address's host), with a Temporal JWT it asks the API for (`jwt`) and refreshes before it expires
+    # A runner on another machine reaches the public frontend (`docs/spec/connecting-a-runner.md`, How a runner
+    # connects): over TLS, trusting only `ca_cert` (fact's own CA; None: the system's roots), checked against
+    # `server_name` (None: the address's host), with a Temporal JWT it asks the API for (`jwt`) and refreshes before it
+    # expires
     tls: bool = False
     ca_cert: Path | None = None
     server_name: str | None = None
@@ -91,7 +92,7 @@ class AccessSettings(_Section):
 
 
 class InteractiveSettings(_Section):
-    """Interactive sessions, such as a planning run's (`docs/spec/08-planning.md`, The planner)."""
+    """Interactive sessions, such as a planning run's (`docs/spec/planning-sessions.md`, The planner)."""
 
     # a planning session's run ends `stopped` this long after its last reply without a message, keeping its draft
     # (YAML: seconds or ISO 8601)
@@ -127,7 +128,7 @@ class FactorySettings(_Section):
 
 
 class UpgradeSettings(_Section):
-    """How `fact runner` and `fact control` follow the API's version (`docs/spec/19-cloud.md`, Upgrades)."""
+    """How `fact runner` and `fact control` follow the API's version (`docs/spec/upgrades.md`, Upgrades)."""
 
     # the factory repository versions are fetched from, where the follower has no git checkout (the control worker's
     # image); a runner fetches from its own checkout's `origin`
@@ -141,14 +142,14 @@ class UpgradeSettings(_Section):
 
 
 class GitHubRunnersSettings(_Section):
-    """The GitHub runners pool (`docs/spec/09-runners-and-harnesses.md`, GitHub runners): what the API checks."""
+    """The GitHub runners pool (`docs/spec/github-runners.md`, GitHub runners): what the API checks."""
 
     # the `aud` a job's GitHub OIDC token must carry: the job asks GitHub for a token with it
     audience: str = "fact"
 
 
 class SupabaseSettings(_Section):
-    """Supabase Auth, the hosted UI's sign-in (`docs/deploy.md`); None: no Supabase sessions (local dev needs none)."""
+    """Supabase Auth, the hosted UI's sign-in (`deploy.md`); None: no Supabase sessions (local dev needs none)."""
 
     url: str | None = None  # the project URL, `https://<ref>.supabase.co`: its JWKS and the JWTs' issuer derive from it
     audience: str = "authenticated"  # the `aud` of a signed-in user's JWT
@@ -158,7 +159,7 @@ class SupabaseSettings(_Section):
 
 
 class S3Settings(_Section):
-    """Supabase Storage's S3 API (`docs/deploy.md`); only the API reads it, runners get presigned URLs."""
+    """Supabase Storage's S3 API (`docs/guides/deploy.md`); only the API reads it, runners get presigned URLs."""
 
     endpoint_url: str  # Supabase: `https://<ref>.supabase.co/storage/v1/s3`
     region: str = "us-east-1"  # Supabase: the project's region
@@ -175,7 +176,7 @@ class ArtifactStoreSettings(_Section):
 
 
 class SentrySettings(_Section):
-    """fact's own errors to Sentry (`docs/spec/10-observability.md`, Errors, monitors and alerts); no DSN: none sent."""
+    """fact's own errors to Sentry (`docs/spec/telemetry.md`, Errors, monitors and alerts); no DSN: none sent."""
 
     dsn: str | None = None  # the Sentry project's DSN, public by design; None: no process initialises Sentry
     environment: str | None = None  # the events' environment (hosted: `production`); None: the factory's `env`
@@ -185,7 +186,7 @@ class SentrySettings(_Section):
 
 
 class PostHogSettings(_Section):
-    """Product analytics (`docs/spec/10-observability.md`, Product analytics); no key: nothing captured."""
+    """Product analytics (`docs/spec/telemetry.md`, Product analytics); no key: nothing captured."""
 
     api_key: str | None = None  # the PostHog project's key, public by design
     host: str | None = None  # the PostHog host, such as `https://eu.i.posthog.com`

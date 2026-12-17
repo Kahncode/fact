@@ -1,5 +1,5 @@
 """
-A runner's usage watch: it pauses the pools it serves once its Claude account reaches its reserve (`19-cloud.md`).
+A runner's usage watch: it pauses the pools it serves once its Claude account reaches its reserve (`runner-pools.md`).
 
 Usage limits are the runner's business: the factory stores no window and never reads a Claude credential. Every
 runner process on a machine, a draining generation's included, learns its account's windows

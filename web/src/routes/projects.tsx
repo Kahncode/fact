@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 
-// `/projects` (docs/spec/11-ui-and-notifications.md, Projects and New project): every project, found by a search over
+// `/projects` (docs/spec/ui-home.md, Projects and New project): every project, found by a search over
 // its name and home repository and filtered by state, in one table sorted by what needs you, with its last 7 days. New
 // project, the page's one primary action, sits at the right of the title.
 

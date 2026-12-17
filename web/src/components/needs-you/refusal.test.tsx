@@ -11,7 +11,7 @@ import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// A refused version's card, by its class (docs/spec/11-ui-and-notifications.md, Refusals), from the project it is
+// A refused version's card, by its class (docs/spec/project-problems.md, Refusals), from the project it is
 // about; and Home's inbox, which shows the factory's own problems under Factory.
 
 const SHA = "a".repeat(40);

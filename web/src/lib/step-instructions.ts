@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client";
 
-// The instructions an agent step's session received (docs/spec/11-ui-and-notifications.md, Run detail), for its
+// The instructions an agent step's session received (docs/spec/ui-runs.md, Run detail), for its
 // Instructions tab: the step records them on its row (`StepOut.instructions`: those in its context at its start, and
 // once it ended those it took while it ran). While it runs, those it took so far come from the run's status query
 // (`WorkflowStatus.steering`), so an instruction leaving the queued card shows in its step at once.

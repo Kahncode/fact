@@ -1,5 +1,5 @@
 """
-What a GitHub runners job prints (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: Public logs).
+What a GitHub runners job prints (`docs/spec/github-runners.md`, GitHub runners: Public logs).
 
 Anyone can read an Actions log on a public repository, and GitHub masks only registered secrets, not the tokens the
 job fetches. So in job mode (`job_output`) the process's file descriptors 1 and 2, `sys.stdout` and `sys.stderr`, and

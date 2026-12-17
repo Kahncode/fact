@@ -2,10 +2,10 @@
 `python -m fact.worker --role control`: the factory's own workflows and control activities, no workspace.
 
 It serves the factory project alone (`_factory`, onboarding and AI edit; `factory_loader.py`) and `fire_schedule`: no
-project's code runs in the process that holds the GitHub App key and the service token (`docs/spec/16-decisions.md`,
-Project isolation). Every other registered project's workflows and control activities run on its own runners
-(`runner_role.py`), in its namespace. It loads the factory project from its own pin, its workflow worker on
-`wf-_factory` (versioned and pinned, `deployments.py`) and its control activities on the `control` queue
+project's code runs in the process that holds the GitHub App key and the service token
+(`docs/spec/project-isolation.md`, Project isolation). Every other registered project's workflows and control activities
+run on its own runners (`runner_role.py`), in its namespace. It loads the factory project from its own pin, its workflow
+worker on `wf-_factory` (versioned and pinned, `deployments.py`) and its control activities on the `control` queue
 (`version_workers.py`), both in the factory's namespace, with the App and this process's credential; checks that each
 sandbox a `docker` version names has its folder but builds no image and needs no Docker (the runners build them),
 makes the version current (the newest generation only) and notifies a refusal. The factory project is never watched by

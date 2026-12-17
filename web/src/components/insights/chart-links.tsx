@@ -4,7 +4,7 @@ import { DrillLink } from "@/components/insights/drill-link";
 import type { DrillTarget } from "@/lib/drill";
 import { cn } from "@/lib/utils";
 
-// The links of a clickable chart (docs/spec/11-ui-and-notifications.md, Insights navigation, drill-down and numbers):
+// The links of a clickable chart (docs/spec/ui-insights.md, Insights navigation, drill-down and numbers):
 // a bar's segment or a day's column opens that day's runs, its legend entry the whole window's. Each is a real link
 // laid over the chart's image, outside it, so it takes the pointer, Tab, a focus ring and Enter as any link does.
 

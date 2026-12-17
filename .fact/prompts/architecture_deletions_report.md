@@ -9,13 +9,13 @@ Run one subagent per axis below, all in parallel, each told to search the whole 
 1. **Dead code.** Python and TypeScript functions, classes, constants, modules, exports and styles that nothing uses; scripts, config keys, settings, environment variables, workflow files, prompts and Docker or CI steps nothing reads; tests that test code that is gone.
 2. **Unused routes.** API routes no client calls (the web client, the worker, the CLI, scripts, tests, the SDK), compared with `api/openapi.json` and the route policies. A route is used if anything in the project calls it, whatever its name.
 3. **Unused schema.** Tables, columns and rows nothing reads or writes (the models in `core/`, the migrations, `fact.api.project_delete`'s `delete_rows`). fact has no way yet to contract a schema: migrations are additive, and a migration that drops or renames is breaking (`breaking = True`, and `API_COMPAT` when an older worker generation would be refused). Report each candidate as a contract candidate with its evidence and what dropping it would need, and propose nothing to drop it.
-4. **Stale code and decisions.** One-time hacks, workarounds for a problem that no longer exists, compatibility shims (there is no backwards compatibility before 1.0), code that no longer matches `docs/spec/` or `docs/decisions*.md`, code that shows a misunderstanding of how a library or fact's own parts work, comments that describe something else, and TODOs that were done.
+4. **Stale code and decisions.** One-time hacks, workarounds for a problem that no longer exists, compatibility shims (there is no backwards compatibility before 1.0), code that no longer matches `docs/spec/` or `docs/adr/`, code that shows a misunderstanding of how a library or fact's own parts work, comments that describe something else, and TODOs that were done.
 
 What counts as used: a public name the project's workflows import (`sdk/api-snapshot.json`), a route or activity called by name from another process or generation, a field in a published API model, something loaded by a config file or an entry point, a test fixture. Search for all of these before calling something dead; drop a candidate you cannot show unused.
 
 ## Before you report
 
-- Read what is already known: `docs/decisions*.md`, `docs/spec/16-decisions.md`. You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop what a decision keeps on purpose, and say so in one line.
+- Read what is already known: `docs/adr/`, and the reasons in the `docs/spec/` and `docs/as-built/` pages of the area. You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop what a decision keeps on purpose, and say so in one line.
 - Verify each candidate you keep yourself, with your own search. A claim from a subagent you have not confirmed is dropped. Say how sure you are.
 
 ## The report (your `summary`)

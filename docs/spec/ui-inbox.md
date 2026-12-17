@@ -1,0 +1,138 @@
+# Inbox and the Needs you card
+
+The Inbox lists every unresolved notification, and the Needs you card is where a person acts on one. What sends a notification and what resolves it is in [notifications.md](notifications.md).
+
+## Inbox
+
+The Inbox is one view filtered by scope: a project's Inbox tab, and Home's inbox across projects ([ui-home.md](ui-home.md)), later an organization's. It keeps what blocks runs; drafts of chats wait in [Chats](ui-chats.md).
+
+It is a quiet list beside a framed pane, side by side at every width.
+
+### The list
+
+There is one list of everything unresolved, one row per task. A row shows:
+
+- its icon on a tinted square: what the item needs from a person, else its notification type's icon;
+- the task's title, over the need's or notification type's name and what it asks, muted;
+- its priority and its age;
+- in Home's inbox, its project.
+
+What waits on a person shows one of two needs:
+
+- **Needs human action**, a raised hand (never the pause icon, which is for pauses);
+- **Needs instruction**, a question mark.
+
+A finished run's icon and a failed run's are muted, as they only inform.
+
+Filters, each with its count:
+
+| Filter | Holds |
+| --- | --- |
+| All | Everything open |
+| Needs human action | An agent's action gate, and a hold no run made |
+| Needs instruction | An agent's question, a hold after a run's end, checks out of fixes, and a gate that names no need |
+| Reviews | PRs to review |
+| Ideas | Tasks a run filed |
+| Failures | Failed runs and errors |
+
+The list is sorted by priority or by newest. The **Resolved** switch adds the resolved items, dimmed, below the open ones.
+
+A project's Inbox tab puts the filters, the sort and the switch in its left sidebar, under Show, Sort by and Include. Home's inbox keeps them above the list, until a place for that sidebar is designed there.
+
+### The pane
+
+Opening an item shows it in the pane and marks it read. The pane is one card that scrolls inside itself, the action on top and the task below.
+
+Under its title, an item with a run links the run, says where it stands, opens it at the step the item is about, and links each of its PRs.
+
+The pane shows only what the list shows:
+
+- An item that is resolved (unless Resolved is on), or outside the chosen filter, is never opened; the first item opens instead, or none when the list is empty. An empty inbox shows empty.
+- `?item=<id>` opens an item the list does not hold only while the item is unresolved.
+- Answering an item opens the next one, or the one before when it was the last.
+- An informational item, which resolves as it is opened, stays in the pane until another is opened, so it can be read.
+
+### Filed ideas
+
+A task a run filed on its own (`task_filed`) is news, not a request, so it is not a Needs you card. It shows as a green card that opens with "Idea.", with the task's text and two actions:
+
+- **Plan** (secondary) starts the planning workflow on the task and opens its chat. It reads **Resume planning** while the task holds a draft.
+- **Drop** (destructive) opens its form under the buttons ([ui-tasks.md](ui-tasks.md)).
+
+Why: a filed task is mostly an idea nobody asked for, so the person turns it into work or clears it where it arrives, without opening the task.
+
+Both show while the task is an idea or planned, and neither once it is ready, running, held or closed. Either action resolves the item.
+
+## Needs you card
+
+What a task or run needs from a person is one card, with one set of actions per situation, the same wherever it shows:
+
+- the opened item in the Inbox;
+- the task's page, at the top;
+- the run's page, at the top;
+- the panel of the step that waits on it.
+
+The card opens with its need's name and icon, or "Needs you.", and says why in full sentences. A link to the page the card is on is left out.
+
+Every button says what it does. The actions by situation:
+
+| Situation | Need shown | Actions, primary first |
+| --- | --- | --- |
+| An agent asks for an action | Needs human action | **Done**, with instructions (optional); **Stop** |
+| An agent asks a question | Needs instruction | **Answer**, its text required; **Stop** |
+| Checks out of fixes | Needs instruction | **Try again**, with instructions (optional); **Stop** |
+| A project's own gate, a choice | Needs instruction | **Approve** and **Decline**, or the names its workflow gave them, with a note (optional) |
+| PRs wait for a review | none | **Review PR #n**: the review happens on GitHub |
+| A held task no run held | Needs human action | **Done**; **Chat** |
+| A task held by a run's end | Needs instruction | **Reschedule**; **Open the last run**; **Open the step**; **Chat** |
+| Onboarding's review | Needs instruction | **Open PR**, or **Activate project** when the home's `.fact/` was valid and nothing changed; **Request changes**, its text "What should change?" required; **Stop** |
+| Onboarding's runner | Needs instruction | **Connect a runner**, a link to the onboarding view; **Connect later** |
+| A red default branch | none | **Plan** |
+| A project problem or a refusal | none | See [project-problems.md](project-problems.md) |
+
+- Done, Answer, Try again and Approve resume the run, their text reaching it as the gate's note.
+- Stop opens the run page's Stop form (a reason, or terminate at once). It shows only while a run is open, so never on a held card.
+- Request changes sends onboarding back to writing, with the note.
+- Connect later passes the gate without a runner.
+- An onboarding card is chosen by what its gate records, never guessed from its stage or summary.
+
+Checks out of fixes offer Try again, not Answer, because an answer is required text and a person who only wants another try has nothing to say.
+
+### Answering a gate
+
+A question that comes with choices shows them as buttons, one click answering, with the free-text answer under them. The formats a question can take are in [asking-a-person.md](asking-a-person.md).
+
+Every gate's card also has **Discuss**: it opens an interactive session about the task and the run beside the card, resuming the one that exists. Its outcome answers the gate.
+
+In the Inbox, `a` takes the card's primary action and `x` its Stop, each shown on its button. On a choice they are its first and second button. Request changes has no key. On onboarding's runner card `a` opens the onboarding view and `x` does nothing.
+
+### A held task
+
+A task held by `fact:needs-human` with no run going shows one of two cards:
+
+- **Needs human action**, when no run held it: a task for a person, a hold set by hand, or untrusted text. The person does what the task says, then chooses Done.
+- **Needs instruction**, when a run's end held it: it failed up to the failure cap, needed a person, was stopped, ran out of fixes, or ended with its PR open or closed. A stopped run's card shows its handoff note.
+
+**Done** and **Reschedule** release the hold: the label is removed, the item resolves, and the scheduler may start the task again. Their optional instructions go to the task's next run ([asking-a-person.md](asking-a-person.md)).
+
+**Chat** is for a person who would rather discuss the task than do what it asks. It starts the planning workflow on the task, which releases the hold as any start a person makes does, and opens its chat, where the session decides what becomes of the task.
+
+When one of the framework's loops ended the run, the card writes the reason from recorded data, naming the stage by its label:
+
+- "**Wait for CI** still not passing after 2 attempts."
+- "**Wait for CI** timed out."
+- "**Checks** did not pass."
+
+**Open the step** then opens that step on the run page. These loops are CI out of fixes or never finished, a PR that still conflicts or is still out of date after its base merges, conflicts left after the resolve sessions, and checks out of fixes that a person did not send round again. A project's own workflow may give the same data; without it, the card reads as the notification says.
+
+Held cards show only while no run is going. During a run, a request for a person is the agent's question, whose answer goes to that run.
+
+**Run now** is off while a task is held, and no card points to it: starting by hand is not how a person answers a hold.
+
+### Nothing that needs a person is dismissed
+
+An item that asks for an action has no dismiss and no resolve. It leaves the Inbox only once what it asked for is done, and its card leads with that action's button.
+
+A notification that asks nothing goes away once read. A failed run's item links to its failed step.
+
+Nothing on a page sends the person elsewhere to act, the Inbox included.

@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
-// The surfaces (docs/web/design/DESIGN.md, Components): a card is flat, bordered, on `card`; a popover floats
+// The surfaces (docs/design/components.md, Components): a card is flat, bordered, on `card`; a popover floats
 // (tooltip, menu, dropdown) with `shadow-popover`; a dialog is modal with `shadow-modal`. The classes are here once.
 
 /** The card's frame, for an element that is not a `div` (a list, a link, a form). */

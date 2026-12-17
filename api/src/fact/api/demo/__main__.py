@@ -2,8 +2,8 @@
 `python -m fact.api.demo --bundle <path>`: serve a demo bundle as `demo.sofact.dev` does.
 
 The `demo` image runs it on its volume's bundle (`docker/demo.Dockerfile`), and a person previews a bundle with the same
-command before uploading it (`docs/deploy.md`, The demo): the same server, the same copy, the same refusals. It needs
-the UI built into `web/dist` (`pnpm build` in `web/`), which the image has.
+command before uploading it (`docs/guides/deploy-demo.md`, Deploy the demo): the same server, the same copy, the same
+refusals. It needs the UI built into `web/dist` (`pnpm build` in `web/`), which the image has.
 """
 
 import argparse

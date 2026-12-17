@@ -1,7 +1,7 @@
 """
-A `github` pool's job for a project run's control activities (`docs/spec/09-runners-and-harnesses.md`, Dispatch).
+A `github` pool's job for a project run's control activities (`docs/spec/github-runners.md`, Dispatch).
 
-A project's control activities run on its runners, which hold no GitHub App key (`docs/spec/19-cloud.md`), so the
+A project's control activities run on its runners, which hold no GitHub App key (`docs/spec/hosting.md`), so the
 API dispatches, finds and cancels the run's GitHub runners job with its App on their behalf; the worker's
 `dispatch_github_runner` and `cancel_github_runner` keep the logic (dispatch once, wait for the run to show) and call
 these routes with the run's own token (`fact.worker.activities.github_runner.ApiGitHubJobs`):

@@ -1,5 +1,5 @@
 """
-A `github` pool's job, a component of the run (`docs/spec/09-runners-and-harnesses.md`, GitHub runners).
+A `github` pool's job, a component of the run (`docs/spec/github-runners.md`, GitHub runners).
 
 On a `github` pool (`RunInput.runner_workflow` set) the run has no pool of runners: before its first workspace it
 dispatches the project's runner workflow (`dispatch`, the `dispatch_github_runner` control activity, which records the

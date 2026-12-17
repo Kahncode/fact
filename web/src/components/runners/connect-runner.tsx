@@ -25,7 +25,7 @@ import {
   type RunType,
 } from "@/lib/runners";
 
-// Connect a runner (docs/spec/11-ui-and-notifications.md, Connect a runner): one panel, the same in Settings and in
+// Connect a runner (docs/spec/ui-settings.md, Connect a runner): one panel, the same in Settings and in
 // onboarding (which has no Close), that takes the person from a bare machine to a connected runner. Where it runs
 // decides the steps: what the machine needs (a server's, as root, its account included), the command with a new pool
 // token (made when the panel opens, shown once), the secrets the project's harnesses reference, then Waiting for your
@@ -71,7 +71,9 @@ function BeforeCommand({
     return (
       <p className="text-sm">
         Run it on that machine, signed in as the account its runner uses.
-        {runType === "docker" && " Docker must be running there: each task runs in a container."}
+        {runType === "docker"
+          ? " Docker must be running there: each task runs in a container."
+          : " git LFS must be installed there: tasks run on the machine itself."}
       </p>
     );
   }

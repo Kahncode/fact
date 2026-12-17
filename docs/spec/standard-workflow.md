@@ -1,0 +1,93 @@
+# Standard workflow
+
+How fact's stock workflow takes a task to merged PRs. A project that extends `stock` runs it, and one with other needs writes its own ([workflow SDK](workflow-sdk.md)).
+
+```mermaid
+flowchart LR
+    I[implement] --> C[lint, test]
+    C -- failed, max 3 fixes --> F[fix] --> C
+    C -- passed --> R[review]
+    R -- findings --> AR[address review] --> C2[lint, test]
+    R -- clean --> U[learn]
+    C2 --> U
+    U --> P[open PRs] --> CI{CI}
+    CI -- failed, max 2 fixes --> FC[fix CI] --> CI
+    CI -- green --> CL[classify]
+    CL -- auto_merge --> MG[merge]
+    CL -- human_review --> W[wait for review]
+    W -- approved, CI green --> MG
+    W -- changes requested --> RR[review reply]
+    RR -- reply only --> W
+    RR -- implement --> I
+```
+
+Everything up to a clean, reviewed change happens before any PR is opened.
+
+## Planning comes first
+
+The refresh, the questions, the plan and the split into tasks all happen in [planning](planning.md). A run starts once its task holds an approved plan.
+
+The workflow has no plan gate: the label `fact:ready`, which planning or a person sets, is the approval.
+
+## The steps
+
+1. **Implement** works the task to its acceptance criteria.
+2. **Checks** run the project's lint and test commands. fact runs them, and an agent never reports them. Failures go to a fresh fix session, at most 3 ([change sets](change-sets.md)).
+3. **Review** is an agent session that reads the change against the project's checklist (`.fact/prompts/review.md`), which always asks whether the change meets the task's acceptance criteria. It changes nothing.
+4. **Address review** runs when the review asks for changes, then the checks loop again. There is one round.
+5. **Learn** brings the repository's docs and context files in line with the change. An agent's context lives in the repositories, so every change keeps it current.
+6. **Ship** opens the PRs, gets CI green, classifies the change set, then merges it or waits for a person.
+
+Each agent role is a session of its own, in the same sandbox and on the same branches. Merging needs no agent.
+
+An agent step that does not pass ends the run, except `learn`.
+
+## Learn changes only the docs
+
+`learn` may change only `docs/**` and `**/*.md`, which the framework enforces ([workflow SDK](workflow-sdk.md), `paths`). One that changes anything else is undone, pushes nothing and fails.
+
+It is not required, so the run then goes on with the docs as they were.
+
+## The PR text comes from the sessions that write the change
+
+`implement` answers the first title and summary. `address_review` answers new ones only when its change alters what the PR does: a new behaviour, a dropped part, a different approach. Otherwise the earlier text stays.
+
+`learn` never touches the PR's text.
+
+## A run without a change ships nothing
+
+A design or an investigation changes no code: what it delivers is a follow-up. When `implement` leaves no change, every step that checks, reviews, documents or ships one is skipped: no push, no PR, no CI, no review.
+
+The run still files its follow-ups. It ends `succeeded` with the tasks it filed, which closes its task, or `nothing_to_do` ([runs](runs.md)).
+
+## How it merges
+
+Once CI is green, [classify](change-sets.md) routes the change set:
+
+- `auto_merge`: fact merges it and notifies no one;
+- `human_review`: the PRs wait for a maintainer, through GitHub's own review flow ([reviews](reviews.md)).
+
+### fact's own project merges first, until 1.0
+
+fact's own `Standard` uses `on_green="merge_all"`. A change set routed `human_review` merges like any other, and its PR gets one comment that mentions the repository owner with classify's reasons, for a review after the merge. One routed `auto_merge` gets no comment.
+
+Waiting for an approval that always came held tasks back and cost base merges. What matters is knowing about the risky changes without blocking the flow.
+
+Two things still wait for a person: a path listed to be reviewed before the merge, such as the deploy files ([security](security.md)), and a deployment approval.
+
+An ambiguous spec does not force a review on its own there (`review_spec_ambiguous` is off): before 1.0 fact makes broad breaking changes on purpose, so that signal flagged nearly every PR.
+
+At 1.0 `merge_all` becomes `merge`, and sensitive paths wait for a person first.
+
+## Other workflows in a project
+
+A project has as many workflows as it needs, and its [`route` hook](workflow-routing.md) picks one per task. An incident and a feature can follow different paths:
+
+| Stage | Feature | Incident fix |
+| --- | --- | --- |
+| Implement, checks | Yes | Yes |
+| Deploy a preview | No | Yes, with the project's own command |
+| Gate | None | "Verified on preview", with the preview's link |
+| PRs, CI, review, merge | Yes | Yes, with a more urgent notification |
+
+A preview deploy is never left to an agent. Each project configures it as a step with its own conditions, since some get previews from external tools when a branch is pushed.

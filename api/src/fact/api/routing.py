@@ -1,7 +1,7 @@
 """
 Route a start: ask the project's `route` hook which workflow the task's run takes.
 
-See `docs/spec/09-runners-and-harnesses.md`, Choosing a workflow.
+See `docs/spec/workflow-routing.md`, Choosing a workflow.
 
 `route` runs the framework workflow `fact.hook` (`fact.core.hooks`) on the project's workflow queue (`wf-<project>`,
 `wf-_factory` for the factory project) in its namespace, with the task as a `TaskInfo` (`task_info`: the task as its

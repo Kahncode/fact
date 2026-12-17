@@ -1,7 +1,0 @@
-# Onboarding's gates have cards of their own
-
-**What:** Onboarding's `review` and `connect` gates record their card in their details, `card` (`fact.core.enums.GateCard`: `review`, `connect`), with `subject`, the project being onboarded; the API gives both beside `human_need`, `approve_label` and `decline_label`, on the notification and on `needs`. `review` shows **Open PR** (approve; **Activate project**, the label the workflow gives approving when the home's `.fact/` needed no change), **Request changes** (reject, its note required) and **Stop**; `connect` shows **Connect a runner** (a link to the project's onboarding view) and **Connect later** (approve). In the Inbox `a` is the primary action and `x` opens Stop on `review` and does nothing on `connect`. The summaries and the task comment built from them name these buttons, never approve, reject or decline. No SDK change: `onboard.py` writes `card` and `subject` as plain values, so the version stays.
-
-**Why:** As a choice, `review`'s Decline did two different things (rewrite with a note, end the run without one) and `connect`'s did what Approve did. The UI tells the cards apart by a recorded detail, never by the stage id or the summary's words.
-
-**Choices:** A reject without a note, possible only through the API, still ends the run `needs_human`. `ProjectLayout` no longer redirects while a navigation to another project's page is pending (the location is already the new path while the params still name the old project), which sent Connect a runner from `_factory`'s Inbox back to `_factory`'s Home.

@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { apiDate, elapsedSeconds } from "@/lib/format";
 import type { Status } from "@/lib/status";
 
-// The run graph's model (docs/spec/11-ui-and-notifications.md, Run graph): one node per stage in the manifest's order
+// The run graph's model (docs/spec/ui-runs.md, Run graph): one node per stage in the manifest's order
 // (then any stage a step ran that the manifest does not list), a forward edge between consecutive stages, an edge for
 // each stage's `loops_to`, and an edge for each move the run made between two stages the others do not cover (a stage
 // skipped, a gate asked midway). An edge the run took is `taken`; one going back in the stages' order is `back`. A

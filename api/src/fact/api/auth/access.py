@@ -1,8 +1,8 @@
 """
-Who may do what to a project, and which projects a person's pages list (`docs/spec/19-cloud.md`, Auth).
+Who may do what to a project, and which projects a person's pages list (`docs/spec/access.md`, Auth).
 
 `can(viewer, project, action)` is the only place access is decided; routes and policies ask it and never check again.
-`listed(viewer, project)` is what Home, the Inbox, notifications, search and the stream list (`16-decisions.md`,
+`listed(viewer, project)` is what Home, the Inbox, notifications, search and the stream list (`docs/spec/access.md`,
 Factory admins reach everything, listed nowhere). Both read the viewer's roles, loaded from the access table
 (`project_access`, only the rows that count now: `fact.api.project_access.rows.effective_role`) when its policy
 resolved it (`load_access`), never GitHub.
@@ -11,7 +11,7 @@ resolved it (`load_access`), never GitHub.
   every project, internal ones (of the `_factory` organization) included.
 - A person needs `viewer` to read, `member` to write and `admin` for an admin action; their read of a public project
   is never less than an anonymous visitor's.
-- An anonymous visitor reads a public project that is not internal, and nothing else (`16-decisions.md`, Public
+- An anonymous visitor reads a public project that is not internal, and nothing else (`docs/spec/access.md`, Public
   projects); a runner and a webhook never pass a project policy.
 - `listed` is a person's own projects (any role), a factory admin's too: a project that passes `can` but is not listed
   still opens by link. A factory admin also lists the internal projects, the factory's own, on which no one has a role

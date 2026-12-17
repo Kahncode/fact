@@ -22,7 +22,7 @@ acts through the `send_message` update (`fact.core.gates.SessionAction`):
   step releases its slot and workspace (the long wait) and waits, and the next message resumes the session on a fresh
   workspace.
 
-A step called with `commit` is a planning session (`docs/spec/08-planning.md`, Proposal and commit): its current
+A step called with `commit` is a planning session (`docs/spec/planning-sessions.md`, Proposal and commit): its current
 output is the run's `proposal` output after every turn and every edit (a continued session starts from the stored one,
 `RunInput.proposal`, which its opening turn reads), and the person ends it with **Commit**, which the step takes only
 when the agent's last answer said `plan_complete` (any message clears it). The callable runs on the current output
@@ -43,8 +43,8 @@ turn says where it is (`SessionStatus.phase`: the slot, the workspace, the resto
 checkpoint, set here through `Run.activity`; the agent step's heartbeat says when it requests and answers). A turn that
 fails is said in the conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and workspace during a
 turn and for `interactive.idle_stop` (`RunInput.idle_stop`, 30 minutes) after the last reply. Then a planning session's
-run ends (`docs/spec/08-planning.md`, Drafts): it checkpoints, saves the agent's session file (recorded as the run's
-`session` output, `SavedSession`) and ends `stopped` with the reason `idle` (or `paused`), keeping its draft: the
+run ends (`docs/spec/planning-sessions.md`, Drafts): it checkpoints, saves the agent's session file (recorded as the
+run's `session` output, `SavedSession`) and ends `stopped` with the reason `idle` (or `paused`), keeping its draft: the
 proposal, the conversation, the work branch and that file; it notifies no one (the draft waits in Chats). A message sent
 to the draft starts the next run with `RunInput.resumed_session` and the message (`RunInput.resume_message`): the step
 records the message in the conversation, restores the file and resumes that session with the message as its first

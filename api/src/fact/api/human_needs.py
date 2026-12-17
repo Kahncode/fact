@@ -1,7 +1,7 @@
 """
 What each inbox item that waits on a person needs from them: a person's action, or an instruction.
 
-Every item waiting on a person shows what it needs (`fact.core.enums.HumanNeed`, `docs/spec/11-ui-and-notifications.md`,
+Every item waiting on a person shows what it needs (`fact.core.enums.HumanNeed`, `docs/spec/ui-inbox.md`,
 Inbox), read from state, never stored on the notification:
 
 - a `gate_waiting`: its gate's `human_need`, from the details its gate step recorded (`fact.sdk.asking`); None for a gate

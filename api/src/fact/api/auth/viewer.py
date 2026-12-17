@@ -1,5 +1,5 @@
 """
-Who a request is (`docs/spec/19-cloud.md`, Auth): its `Viewer`, from the credential the route guard read.
+Who a request is (`docs/spec/access.md`, Auth): its `Viewer`, from the credential the route guard read.
 
 A person's viewer carries their factory admin flag and the roles that count now, read from the access table
 (`fact.api.auth.access.load_access`) once per request, so `can` and `listed` decide without another read.

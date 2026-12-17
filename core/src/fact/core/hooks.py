@@ -1,5 +1,5 @@
 """
-Project hooks: project code the factory calls outside a run (`docs/spec/09-runners-and-harnesses.md`, Project hooks).
+Project hooks: project code the factory calls outside a run (`docs/spec/workflow-routing.md`, Project hooks).
 
 Each hook is a pure function in a project's `.fact/hooks/<hook>.py`, marked with its `fact.sdk` decorator. The API
 calls one by running the framework workflow `fact.hook` (`HOOK_WORKFLOW`) on the project's workflow queue with a

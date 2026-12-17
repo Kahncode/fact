@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 class RunScore(Base):
     """
-    A score: a named number about a run, written any time after it ended (`21-experiments-and-benchmarks.md`, Measures).
+    A score: a named number about a run, written any time after it ended (`docs/spec/experiments.md`, Measures).
 
     One row per run, name, scorer and scorer version: writing the same again replaces its value. A changed scorer
     (its version, the config version of the `.fact/` it ran from) starts a new series beside the old one.

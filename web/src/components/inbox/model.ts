@@ -5,7 +5,7 @@ import type { IconName } from "@/lib/icons";
 import { priorityRank } from "@/lib/tasks-search";
 
 // What the inbox reads from a notification and its run, apart from how it is shown
-// (docs/spec/11-ui-and-notifications.md, Inbox).
+// (docs/spec/ui-inbox.md, Inbox).
 
 export type Notification = Schemas["NotificationOut"];
 export type HumanNeed = Schemas["HumanNeed"];
@@ -41,7 +41,7 @@ export const OTHER_NOTIFICATION_TYPE = {
 } as const;
 
 /**
- * The two needs of whatever waits on a person (docs/spec/11-ui-and-notifications.md, Inbox): their icon, tint and
+ * The two needs of whatever waits on a person (docs/spec/ui-inbox.md, Inbox): their icon, tint and
  * name, which an item needing one shows instead of its notification type's.
  */
 export const NEED_LOOKS: Record<HumanNeed, { icon: IconName; tone: string; label: string }> = {

@@ -1,5 +1,5 @@
 """
-Cost per day and human actions per day (`docs/spec/11-ui-and-notifications.md`, Insights), of one project or every one.
+Cost per day and human actions per day (`docs/spec/ui-insights.md`, Insights), of one project or every one.
 
 - Cost per day: each finished step's reported cost on the UTC day it ended, whenever its run was created; a step that
   ran an agent without reporting a cost counts on its day as unknown, never as 0 (as `fact.api.run_totals` does).

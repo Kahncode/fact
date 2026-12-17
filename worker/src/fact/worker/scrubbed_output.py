@@ -1,5 +1,5 @@
 """
-A step output's scrubbed copy: what the runner uploads of a log or transcript (`19-cloud.md`, Secrets scrubbed).
+A step output's scrubbed copy: what the runner uploads of a log or transcript (`secrets.md`, Secrets are scrubbed on write).
 
 The agent and the commands write the raw file; `ScrubbedCopy.catch_up` reads what it gained since the last call and
 appends it to the copy (`<name>.scrubbed`, beside it) scrubbed by `fact.core.secrets` with the secrets the runner holds

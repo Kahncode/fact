@@ -1,11 +1,11 @@
 """
-Resolvers: how a project policy finds the project a request is about (`docs/spec/19-cloud.md`, Auth).
+Resolvers: how a project policy finds the project a request is about (`docs/spec/access.md`, Auth).
 
 Each reads the path: the project's name, a run id, a task key, a gate (through its run), a step (through its run) or
 an artifact key (its `runs/<run>/` prefix), and returns the project or answers 404.
 
-A factory run with a subject project takes its access from the subject (`12-integrations.md`, Onboarding a project,
-Who acts on it; `16-decisions.md`, AI edit): the project it works for (`Run.for_project_id`, an AI edit), else its
+A factory run with a subject project takes its access from the subject (`docs/spec/onboarding.md`, Onboarding a project,
+Who acts on it; `docs/spec/ui-chats.md`, AI edit): the project it works for (`Run.for_project_id`, an AI edit), else its
 task's subject (`MirroredTask.subject`, a project's onboarding). It resolves to the subject, marked `subject`, and the
 policy asks `admin` on it for every action that is not a read: the subject's admins (and factory admins) answer its
 gates, stop it and use its session, its members and viewers read it. A subject deleted since (an abandoned onboarding)

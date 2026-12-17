@@ -1,8 +1,8 @@
 """
 The task's conversation: every message a person, an agent or fact said about a task, across all its runs.
 
-Each message keeps its author and its source (`07-reference-workflow.md`, The task's conversation; the trust rule of
-`14-dogfooding-and-safety.md`). An interactive step (`fact.sdk.interactive`) records each one through the
+Each message keeps its author and its source (`docs/spec/asking-a-person.md`, The task's conversation; the trust rule of
+`docs/spec/security.md`). An interactive step (`fact.sdk.interactive`) records each one through the
 `record_message` control activity, which stores it by run and key (`PUT /api/v1/runs/{id}/messages/{key}`), so a
 retried attempt records it once.
 """
@@ -49,7 +49,8 @@ class RunInstruction(BaseModel):
     """
     Instructions a person gave for the task's next run (Done, Reschedule, Run now): every agent session of it gets them.
 
-    The run that takes them gets them in `RunInput.instructions`, oldest first (`05-domain-model.md`, Instructions).
+    The run that takes them gets them in `RunInput.instructions`, oldest first (`docs/spec/asking-a-person.md`,
+    Instructions).
     """
 
     model_config = ConfigDict(frozen=True)

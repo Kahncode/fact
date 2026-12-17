@@ -4,7 +4,7 @@ What a run did, as SQL over its row, its steps and its outputs: the one definiti
 Every expression is correlated on `runs.id`, so it goes in a `select(Run, ...)`'s columns (Insights reads each run's
 bucket, failed stage and whether it needed a person) or in its `where` (the Runs list's filters,
 `fact.api.run_rows`). An Insights count and the Runs list filtered the same way cannot drift apart: they read the same
-expression (`docs/spec/11-ui-and-notifications.md`, Insights navigation, drill-down and numbers).
+expression (`docs/spec/ui-insights.md`, Insights navigation, drill-down and numbers).
 
 - How a run's change set merged is what its change set output records (`MergeReview`, the data's
   `MERGE_REVIEW_FIELD`): `auto_merged` (fact merged it with no person's review) or `human_review` (a maintainer

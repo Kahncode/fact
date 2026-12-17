@@ -18,7 +18,7 @@ import { resetAnalytics, startAnalytics } from "@/lib/analytics";
 import { NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
-// The UI's product analytics (docs/spec/10-observability.md, Product analytics): pageviews alone, by route template,
+// The UI's product analytics (docs/spec/telemetry.md, Product analytics): pageviews alone, by route template,
 // no autocapture or replay, identified by fact's user id, cookieless signed out, and nothing at all without the key.
 
 const posthog = vi.hoisted(() => ({

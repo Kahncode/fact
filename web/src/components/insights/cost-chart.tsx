@@ -16,7 +16,7 @@ import { formatUsd } from "@/lib/format";
 import { formatCost } from "@/lib/insights";
 import { niceScale, rollingAverage } from "@/lib/trend-chart";
 
-// Cost per day (docs/spec/11-ui-and-notifications.md, Insights): the known cost of each day's steps as a soft area,
+// Cost per day (docs/spec/ui-insights.md, Insights): the known cost of each day's steps as a soft area,
 // its 7-day average as the line to read, and a ring under the axis on each day with steps that reported no cost
 // (unknown, never 0), in a lane of its own so it never covers the data. With a scope, a day's column opens that day's
 // runs, the most expensive first, and the Daily cost legend entry the window's.

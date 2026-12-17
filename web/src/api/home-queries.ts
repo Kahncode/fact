@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 
-// Home's reads (docs/spec/11-ui-and-notifications.md, Home) beside the ones it shares with other pages. The keys start
+// Home's reads (docs/spec/ui-home.md, Home) beside the ones it shares with other pages. The keys start
 // with the sort of row they show, so the stream's hints refetch them (`@/lib/live-updates`). The finished
 // tasks are read in `@/api/finished-queries`.
 

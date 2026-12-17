@@ -1,5 +1,5 @@
 """
-When a `task_filed` leaves the inbox: once its task no longer waits for triage (`docs/spec/11-ui-and-notifications.md`).
+When a `task_filed` leaves the inbox: once its task no longer waits for triage (`docs/spec/notifications.md`).
 
 A run files a task on its own (a `report`, a follow-up) and tells a person (`task_filed`, about the new task's key).
 It only informs (`INFORMATIONAL_NOTIFICATION_TYPES`): reading it resolves it, and so does the task's triage, whoever

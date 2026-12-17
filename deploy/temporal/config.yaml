@@ -1,7 +1,8 @@
 # enable-template
 #
-# The `temporal` service's server config (`docs/spec/19-cloud.md`, How a runner connects; `docs/deploy.md`): Temporal's
-# stock server reads it as a Go template (the first line), so every secret and address comes from a Railway variable.
+# The `temporal` service's server config (`docs/spec/connecting-a-runner.md`, How a runner connects;
+# `docs/guides/deploy-railway-variables.md`): Temporal's stock server reads it as a Go template (the first line), so
+# every secret and address comes from a Railway variable.
 #
 # - The public frontend (7233, behind Railway's TCP proxy at `temporal.sofact.dev`) serves TLS with the certificate in
 #   `TEMPORAL_TLS_FRONTEND_CERT_DATA`/`_KEY_DATA` (base64 PEM, issued by fact's private CA, which clients pin) and runs

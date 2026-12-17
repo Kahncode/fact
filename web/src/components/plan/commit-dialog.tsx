@@ -8,7 +8,7 @@ import { diffStat, statLabel, type FileChange } from "@/lib/plan-changes";
 import { commitCounts, type Proposal } from "@/lib/proposal";
 import { isSessionTaskKey } from "@/lib/task-key";
 
-// The commit dialog (docs/spec/08-planning.md, Proposal and commit; 11-ui-and-notifications.md, Planning view): what
+// The commit dialog (docs/spec/planning-sessions.md, Proposal and commit; docs/spec/ui-chats.md, Planning view): what
 // Commit plan writes, in order (the spec files, the tasks to create or edit with their planned or ready state, how the
 // session's own task ends), that nothing has reached the repository or the tracker until then, Back to the plan and
 // Commit plan. A failed commit says why here; pressing Commit plan again retries it.

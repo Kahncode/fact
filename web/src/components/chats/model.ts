@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import type { Status } from "@/lib/status";
 
-// What a Chats row says (docs/spec/11-ui-and-notifications.md, Chats): each state's status dot and word, the order
+// What a Chats row says (docs/spec/ui-chats.md, Chats): each state's status dot and word, the order
 // (latest message first, so a chat moves up whenever either side writes), and the filters with their counts.
 
 export type Chat = Schemas["ChatOut"];

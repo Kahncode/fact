@@ -60,7 +60,7 @@ class AppEnv(StrEnum):
     LOCAL = "local"
     TEST = "test"
     DEV = "dev"
-    PRODUCTION = "production"  # the hosted factory (`fact.production.yaml`, `docs/deploy.md`)
+    PRODUCTION = "production"  # the hosted factory (`fact.production.yaml`, `docs/guides/deploy.md`)
 
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -145,7 +145,8 @@ class Settings(BaseSettings):
     github_app_private_key: SecretStr | None = None
     github_api_url: str = "https://api.github.com"
     # Hosted: the App's webhook is on (`POST /api/v1/github/webhook`): deliveries refresh the task mirror and wake
-    # waiting runs, so a run's polls slow to a fallback (`19-cloud.md`, Webhooks). Off: every wait polls as before.
+    # waiting runs, so a run's polls slow to a fallback (`docs/spec/github.md`, Webhooks). Off: every wait polls as
+    # before.
     github_webhooks: bool = False
     # The App's webhook secret, which signs each delivery (`X-Hub-Signature-256`); `FACT_GITHUB_WEBHOOK_SECRET` in `.env`
     github_webhook_secret: SecretStr | None = None

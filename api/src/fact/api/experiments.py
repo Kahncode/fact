@@ -1,5 +1,5 @@
 """
-A project's experiments, read from state (`docs/spec/21-experiments-and-benchmarks.md`, Experiments).
+A project's experiments, read from state (`docs/spec/experiments.md`, Experiments).
 
 An experiment is *declared* while the project's `.fact/project.yaml` has it (`declared`, read as every config the API
 reads, `fact.api.pools.project_config`); one that ended keeps its history in its runs' exposures (`run_exposures`), so

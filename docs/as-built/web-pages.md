@@ -1,0 +1,191 @@
+# The web app's pages
+
+What each page reads and does, where the code alone does not make it plain. What every page shares (shell, shortcuts, live updates, access) is in [web app](web-app.md), and what the pages should become is in [ui](../spec/ui.md) and its sibling pages.
+
+## Home
+
+`/` shows your projects, those needing you first, then the Inbox across projects. The factory project has no card there. With no project of your own, it sends you to New project.
+
+Deleting a project lands here with a notice.
+
+A project's Home shows its Inbox, its queue, its last 7 days and the tasks finished last. Each list shows its first few rows, and its heading opens the page that has them all. What needs nobody, such as a failed run's notice, is left out.
+
+The queue names no pool, cap or slot: a run asking for its slot back is shown running, and a task waiting for a slot is simply next.
+
+## Inbox
+
+Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads the Inbox on Home, under Factory, and never shows in a project's.
+
+The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
+
+A project that is active, not paused and running nothing also has a row, linking to its queue. It is read from state, not a stored notification, so it goes the moment a run starts.
+
+An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a desktop notification names, is read by its id. One that a filter hides is not opened: the Inbox selects another. An item with no project opens on Home, since there is no project's Inbox to open it in.
+
+Opening an item marks it read for everyone, when the viewer may write the project. Nothing dismisses an item: it leaves once what it asks for is done, or once read when it only informs.
+
+Across projects, each item offers what its own project's role allows.
+
+### What an item offers
+
+The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel.
+
+A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Onboarding's two gates have cards of their own.
+
+The gate to answer is read from the notification's key, `<run id>:gate:<gate id>`. That key is fact's own contract, already used to resolve the notification, so the API needs no field for it.
+
+A held task offers Reschedule after a run's end, or Done when a person had to act, each with optional instructions for the next run. It has no Stop, since no run is open, and Chat for someone who would rather discuss the task.
+
+A filed task offers Plan and Drop while it is an idea or planned, so a person turns it into work or clears it without opening it.
+
+### Refusals
+
+The card of a refused version says whose problem it is, by the refusal's class. The cause and its subject are read from the notification's key, so the error's text is never parsed.
+
+- `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. It opens AI edit with a first message holding the whole error, the commit and the factory's fact version. Nothing starts before Send.
+- `access` leads to the project's Settings.
+- `factory` and `machine` say that no change in a project fixes it, what whoever runs the factory must do, and link to Admin's Pools. A missing harness or pool also links the project's config, which could name another.
+
+## Tasks
+
+The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](task-mirror.md)), so it shows at once and does not wait for GitHub.
+
+**Queue** shows what runs, what is next in the scheduler's own order, and what is held, by reason. An idea, a planned task and a scheduled task between fires are in no group. What holds the whole project is said once, not on each row.
+
+**All tasks** searches and filters in the browser, and **Finished** in the API, page by page. A closed planning session's task shows only under Done or Dropped. **Scheduled** lists the scheduled tasks; running ones come first, then due ones, then by next fire. The next fire is Temporal's own, else computed from the cron.
+
+Rows have no actions, so a run starts only where the task is in view.
+
+A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
+
+What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate and a task held for a person, the failure cap included, show as Needs you.
+
+A task's page shows fact's copy first, then the tracker's live text, and says which parts are still being read. The description is shown whole and never parsed. Everything fact does not control is edited in the tracker.
+
+Run now is off with its reason while the task cannot start. It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead.
+
+Plan becomes Open draft while the task holds a draft, and Chat once the task is past planned. Drop takes an optional note and asks no confirmation, because nothing is deleted.
+
+A task's run time is machine time, never wall time, and a cost fact does not know is marked, never counted as 0. Why: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+
+## Runs
+
+The Runs tab lists a project's runs, 50 a page, in progress first. It asks for one row more than it shows, to know whether another page follows. A column header sorts the page shown.
+
+Its own date filter is in local days on the run's creation. A link from Insights counts UTC days, as Insights does, on the time that number is about: the creation, the merge, the run's end, or the days its steps cost something. What the link set shows as removable chips.
+
+## A run's page
+
+The page reads the run and, while it goes, its live status from the workflow. It answers what the run needs, then shows its graph, steps, usage, scores, details, handoff note, the agents' assumptions, folded, and the task's other runs.
+
+Run now appears on the task's newest failed run, under the same rules as on the task's page.
+
+An instruction added to a run shows as queued until a session takes it, then in that step's Instructions tab. Open in Temporal shows to factory admins only: the API gives the link to no one else.
+
+Usage has a row per step attempt that used tokens, then totals per harness and model. The browser computes them from the run it already read, with a copy of the Python code Insights uses (`fact.core.step_usage`). Both are tested on one shared case, so the two pages never disagree; the alternative was another endpoint.
+
+Insights counts finished steps only, so a running step's tokens show here first.
+
+### Run graph
+
+The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list. An old run therefore keeps its shape.
+
+A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. A stage that never ran is skipped once a later one ran or the run ended. Its time adds up every attempt.
+
+The canvas pans and zooms. It opens on the stage running or waiting and follows the run until you move it by hand.
+
+In Insights the same graph carries numbers and no status.
+
+### Step output
+
+A step's panel has a tab per attempt of its stage, and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. The prompt shows as plain text, since rendering it would hide the tags the agent read.
+
+The log and the transcript follow the step's output stream from the start, finished steps included. A dropped stream resumes where it was. Rows are rendered only while in view, so a large log stays smooth.
+
+The transcript is built in the browser from fact's transcript events, the same for every harness ([harnesses](harnesses.md)), so it needs no API of its own. The harness's own output is a download, for debugging.
+
+Messages show in full, and the tool calls between two of them fold into one line. A subagent is one line that opens its own transcript beside its parent's, at any depth. The bar searches, and steps through the errors.
+
+Files edited comes from git, not from the agent's calls: what the step's commits changed, so a change made by a shell command counts, and the same change shows the same under every harness. A file links to the call that edited it when one did.
+
+Each log line starts unstyled: colours do not carry over from the line before.
+
+## Chats
+
+A project's Chats tab lists its planning sessions and its AI edit, the newest message first, beside the open one. Home's lists every project's. The tab reopens the last chat opened there, kept in the browser, else the newest that is your turn.
+
+Opening a chat marks it read for that person, and so does a message arriving while it is open.
+
+New chat and New task open an empty chat. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
+
+A session's page is the conversation beside what the session changes, with every action next to Send. Planning shows the spec's changes and the proposed tasks; AI edit shows the `.fact/` diff. The server side is in [interactive sessions](interactive-sessions.md) and [planning](planning.md).
+
+The running turn streams live in the place its recorded reply then takes. The planner's numbered questions can be answered with one click.
+
+Every change to a proposed task stores the whole proposal at once, and the planner hears of it on its next turn.
+
+Commit plan is on only while the session may commit and no message was sent since it was read. Its dialog lists what it will write, in order. A failed commit says why there, and committing again retries.
+
+After the run ended, a draft keeps its composer, where Send resumes the session. A committed session offers Continue, which starts a new session from it, and New task.
+
+A task created by a plan links the session that planned it.
+
+An AI edit's run belongs to the factory, so the project's stream carries no hint of it: its page polls. A message in the address (`?message=`) prefills the composer and is sent only by Send.
+
+## Insights
+
+Insights picks its dashboard in a sidebar: the project's overview, or one workflow's, over 7, 30 or 90 whole UTC days. A workflow named in the address stays listed once it is no longer defined. What each number counts is in [insights](insights.md).
+
+Every count with runs behind it links to exactly those runs, through one link component, so a number and its list use the same filters.
+
+Picking a workflow version limits the numbers, the graph, the stages and the versions table to it. The charts keep the whole window and highlight its days. Changes compare with the previous window, or with the previous version when one is picked; where there is nothing to compare with, the page says why.
+
+A day's cost band leaves out the runs whose cost is unknown and marks the day.
+
+Picking a stage opens its time and cost day by day, its attempts and its 5 newest failures.
+
+## Improve
+
+Improve holds Benchmarks, Experiments and Scorers ([experiments and benchmarks](experiments-and-benchmarks.md)). Every reader sees it, with the actions off.
+
+A benchmark's timeline marks the points before which something changed: the config, fact, the harness's version or the served model, the first change it finds. A comparison's points are shown apart, since a forced variant is not on the timeline.
+
+An experiment compares its default arm with its first variant, and shows "too few" instead of a change while either arm has fewer than 5 exposed runs.
+
+New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. The first two only prefill its message.
+
+## Settings
+
+Settings shows a project's config read-only, because it is code in the home's `.fact/`. Each section's pencil opens its file on GitHub at its lines, and the header edits `.fact/project.yaml` there or starts AI edit. A config fact cannot read shows its error.
+
+AI edit's button starts or continues the project's edit, then opens its page; a running edit is only opened.
+
+A repository named by the config but confirmed by no admin shows first. Confirm is on only for someone GitHub says is an admin of that repository.
+
+The repository setup checklist is advice, read from GitHub, with a sync of the task repository's labels.
+
+### Runners
+
+The Runners section lists the project's pools, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes.
+
+Connect a runner asks where the runner will run and gives the steps for it, a Linux server's setup as root included. It makes a pool token when it opens and shows it once, inside the commands to install and join, with the secrets the project's workflows ask for. It turns to Connected when the first heartbeat arrives.
+
+The server's block starts from a root shell instead of putting `sudo` on each line. Why: a password prompt in the middle of a paste can swallow the lines after it, and a minimal Debian has no `sudo`. The account's name is checked before it enters a command.
+
+### Danger zone
+
+Pause or resume the project, make it public or private, delete it. Making it public and deleting it each explain what happens and need the project's name typed. Deleting is off while runs are open, with Pause offered instead.
+
+## Projects and New project
+
+The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted from the open notifications, one per task as the Inbox groups them; the rest comes from one read of every project's activity.
+
+New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and always asks where they run.
+
+An onboarding project opens on its onboarding view until it is active. The view lays the factory's run out as a wizard: its stages, the current one with what it needs, Connect a runner beside it while that is open, and the setup checklist as advice. It names the run's cost as the factory's.
+
+While the run goes it can be stopped. Once it ended, Restart runs the same task again, picking up what is on GitHub, and Abandon deletes the project and can close its PR.
+
+## Admin
+
+Admin is for factory admins: Pools, the factory project's own runner pools, and the Kill switch. Halting and releasing each ask for a reason, as does stopping all open runs. Nothing there is deleted, so nothing asks for a confirmation.

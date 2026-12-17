@@ -28,7 +28,7 @@ import { Empty } from "@/components/states";
 import { allowed, ProjectAccess, useAllowed } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
-// The inbox (docs/spec/11-ui-and-notifications.md, Inbox), direction A: a quiet list beside the opened item, filtered
+// The inbox (docs/spec/ui-inbox.md, Inbox), direction A: a quiet list beside the opened item, filtered
 // by scope, a project's or every one. One list of everything open, each row its notification type's icon (a question, a
 // review, a failure, a held task; muted when it only informs), one row per task, sorted by the task's priority or by
 // time. The notification type chips narrow it; Resolved adds the resolved items, dimmed, below the open ones, so

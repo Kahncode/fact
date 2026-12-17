@@ -43,7 +43,7 @@ class RunnerPoolSettings(BaseModel):
     A runner pool as its project declares it: its name and how many of its runs go at once (the only concurrency cap).
 
     How a machine runs the pool (`docker` or `local`), its slots and the sandbox limits are each runner's own
-    (`fact.core.runner_settings.RunnerPool`; `docs/spec/19-cloud.md`, A runner decides how it runs a pool), so a
+    (`fact.core.runner_settings.RunnerPool`; `docs/spec/runner-pools.md`, A runner decides how it runs a pool), so a
     project's config never reaches another person's machine. A pool without `type` is served by the runners enrolled
     with its tokens. `github` dispatches its project's runner workflow `workflow` per run, whose job runs the run's
     container with fact's default limits; `workflow` and `job_deadline_margin` mean something only there.

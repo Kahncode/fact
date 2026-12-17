@@ -1,5 +1,5 @@
 """
-Instructions for a task's next run (`05-domain-model.md`, Instructions): given on Done, Reschedule or Run now.
+Instructions for a task's next run (`docs/spec/asking-a-person.md`, Instructions): given on Done, Reschedule or Run now.
 
 A person's text is stored pending (`pending_instructions`, `add`), with them as its author, in the transaction of the
 release or just before the start. Every start (`fact.api.routers.run_start.start_task`) reads the task's pending ones

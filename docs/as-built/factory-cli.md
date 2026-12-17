@@ -1,0 +1,213 @@
+# The factory CLI
+
+How the `fact` command runs the factory's processes on a machine: `fact dev` and its supervisor, `fact runner` and its user service, and the commands that stop, clean and reset. Upgrading between versions is in [upgrades](upgrades.md), and each command's options are in [the commands guide](../guides/commands.md).
+
+The CLI operates a machine and nothing more. Everything a person does with tasks, runs and projects is in the UI, over the API; a test checks that no other command is registered.
+
+| Command | What it does |
+| --- | --- |
+| `fact dev` | Runs the whole factory on this machine |
+| `fact use <ref>` | Pins the factory version `fact dev --pinned` runs |
+| `fact runner`, `fact control` | Runs a runner, or the control worker, following the API's version |
+| `fact shutdown` | Stops the factory's processes, not its runs |
+| `fact versions` | Shows where an upgrade stands ([upgrades](upgrades.md)) |
+| `fact cleanup`, `fact reset` | Removes what is no longer needed, or everything |
+| `fact scheduler` | Switches and steps the dev scheduler |
+
+## `fact dev`
+
+`fact dev` starts Temporal's dev server, the API, a control worker and a runner, and keeps them running. The workers start once Temporal's port accepts connections.
+
+It needs `temporal` and `pnpm` on the `PATH` and fails with an install hint without them.
+
+Temporal's port is the one of `temporal.address`, passed with `--port`; its UI is on 8233. Why: without `--port` the dev server always listens on its default, and a changed address would point the workers at nothing.
+
+Once Temporal is up, `fact dev` sets the factory namespace's retention to `temporal.retention_days` (30), as the dev server has no flag for it.
+
+The factory's processes start without the Python environment `fact dev` itself was started in: `VIRTUAL_ENV` is removed and its folder leaves the `PATH`.
+
+Why: workspaces inherit the worker's environment, so a bare `python` in one would otherwise run the factory's own. `uv run` in a workspace now picks the workspace's `.venv`.
+
+`fact dev` also runs a task sync pass every 2 minutes, best effort, once the API accepts connections and never two at once ([task mirror](task-mirror.md)). Its output goes to `run/task-sync.log`.
+
+Once the API is up, it prints and opens a one-time link that signs the browser in. Pinned, it also prints one for the API's own address, as a cookie belongs to one host.
+
+What `fact dev` itself says is appended, with the time, to `run/fact-dev.log`.
+
+### Its runner's pool tokens
+
+The factory's own credential is never a runner credential, so `fact dev` makes a pool token for each of the factory's own pools (`_factory/<pool>`) and gives them to its runner. The runner starts once the API has answered.
+
+The tokens are kept in `<data_dir>/dev-pool-tokens.json` and reused. One the API no longer takes is replaced.
+
+The runner also serves the pools `runner.pools` names with their tokens, and nothing else. fact's own project is no exception: its pool needs a runner that holds its token.
+
+### The UI's dev server
+
+The `fact dev` a person starts also runs Vite from its own repository's `web/`, on port 5173, after installing the packages the lockfile names. A taken port skips it with a message.
+
+Why the install at every start: it costs about a second when nothing changed, and a stale `node_modules` would otherwise go unnoticed.
+
+Vite is not one of the supervised processes: it is neither recorded nor adopted, and it ends with the `fact dev` that started it. On Windows a job object closed with the process ensures that.
+
+Why: it is the developer's workbench on their working copy, not part of the factory that a pin runs. A pinned API serves the pin's own built UI.
+
+## The supervisor and its records
+
+Each process runs detached from `fact dev` and has a record, `<data_dir>/run/<name>.json`: its role, its build, its pid, its start time, its port and its command. Its output goes to `run/<name>.log`, which `fact dev` prints with the name in front.
+
+Why: restarting `fact dev` must not interrupt running work, and parentage does not survive the parent. The start time means that a reused pid is never taken for the process.
+
+At its start `fact dev` adopts each live process whose command matches, stops one whose command differs (another build), removes the records of the others, and starts what is missing. A process that exits is started again after 5 s.
+
+One `fact dev` runs per data folder: it holds an OS file lock, `<data_dir>/fact-dev.lock`, and a second one, pinned or not, exits naming the pid of the first.
+
+To stop a process, the supervisor writes its stop file `run/<name>.stop` ([workers](workers.md), Stop file). After 30 s its process tree is killed. Temporal watches no stop file and is killed at once, last.
+
+Ctrl-C stops every process in that way. Killing `fact dev` otherwise leaves them running for the next one to adopt.
+
+### Stopping the factory
+
+`fact shutdown` stops the processes from their records, with or without a `fact dev`: the workers first, then the API, then Temporal.
+
+It waits for no run. A running agent step ends `AGENT_INTERRUPTED`, the runs stay open in Temporal, and they carry on at the next `fact dev`.
+
+Why: a run may wait on a person for days, so waiting for a moment with no run would never end.
+
+A running `fact dev` notices a stop file it did not write, or a child that exited with its record gone, stops everything and exits 0. The scheduler's switch is left as it is.
+
+## Pinning the factory
+
+`fact use <ref>` fetches, resolves `origin/<ref>` before `<ref>` (`HEAD` is always the local one), and checks the commit out as a detached worktree of the source repository at `<data_dir>/pinned/factory/<sha>`.
+
+It then fetches LFS files, copies the source tree's `.env`, runs `uv sync --locked`, builds the UI and writes the SHA to `pinned/current`. Without git LFS or pnpm it fails before fetching anything.
+
+Why a worktree of the source repository: it has the developer's refs, so any branch, tag or SHA can be pinned.
+
+`fact dev --pinned` runs the API and the workers from that checkout's own `.venv`. Agents that work on fact therefore never edit the running factory ([runners](runners.md), The local runner).
+
+A pinned factory reads its own committed `fact.yaml` and its copy of `.env`. Why: settings must match the code that reads them. A factory pointed at the source tree's older `fact.yaml` once refused to start. Secrets are copied, not pointed at; a relative key path therefore resolves inside the pin.
+
+## `fact runner` and `fact control`
+
+`fact runner` runs the runner role and `fact control` the control worker, in the foreground, each as a supervisor that follows the API's version ([upgrades](upgrades.md)). `fact dev` starts its own, so in development nobody types them.
+
+`fact runner --no-follow` runs this checkout's runner as one process. `fact runner --github-run` is a [GitHub runners](github-runners.md) job.
+
+Run from a checkout of fact, `fact runner` runs each version from a pin of that checkout, without its LFS files or UI. `fact control` does too, from a clone of `upgrade.repository` where its image has no checkout.
+
+### An installed runner
+
+A runner installed with uv needs no checkout. Each fact version it runs is a venv at `<data_dir>/versions/<sha>/.venv`, holding only `fact-cli`, `fact-worker`, `fact-sdk` and `fact-core` at that SHA.
+
+Why: the machine then holds only what a runner needs, with no API, UI or LFS files.
+
+The installed `fact` is a thin launcher that is never upgraded. It runs `fact runner --in-version` from the current version's venv, which exits when another version becomes current; the launcher starts it again from the new one, and it adopts the workers.
+
+Before any version is installed, the launcher supervises by itself. Every process it starts reads the launcher's settings (`FACT_CONFIG`).
+
+A version is installed in `.installing-<sha>` and renamed once complete, so a half install is never taken for a version. The folder carries the whole SHA uv installed, so a version named by a build id's 12 characters is found again.
+
+A drained version's record and venv go once its workers have exited.
+
+It connects to the Temporal that `GET /api/v1/version` names (address, certificate name, CA certificate) unless its own settings name a `temporal.address`. Why: none of that is secret and fact knows it, so nobody copies it to the machine.
+
+### The runner home
+
+The runner home is `FACT_DATA_DIR`, else `%LOCALAPPDATA%\fact` on Windows, `~/Library/Application Support/fact` on macOS, and `$XDG_DATA_HOME/fact` or `~/.local/share/fact` on Linux. An installed `fact` takes it as its data folder.
+
+- `fact.yaml`: the API's URL and `runner.pools`, each entry naming the variable of its token. It never holds a token.
+- `.env`: the pool tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares.
+- `pools/<project>.<pool>.env`: a pool's own secrets.
+
+A harness's secret is read from the pool's file, then `.env`, then the environment.
+
+The runner reads the home again every minute, so hand edits work too, and one that does not read changes nothing. A runner started from a checkout reads the checkout's `fact.yaml` unless `FACT_CONFIG` points at the home.
+
+### Joining and leaving a pool
+
+`fact runner join` checks that the API takes the token for the pool's project, and that this machine reaches Temporal over TLS, before it writes anything. The API does not say which pool of the project a token is for: a token of another of its pools passes here, and the runner's calls are refused later.
+
+It writes the token, then the entry, then installs and starts the user service. A runner already running takes the pool within a minute, and nothing is installed. `--no-service` runs the runner in the foreground.
+
+`fact runner leave` refuses while the pool has runs going on, unless `--force`, because they reach the API with its token and would fail.
+
+It removes the entry first, waits up to 150 s until no heartbeat lists the pool, then revokes the token, and only then drops its variable. Why that order: one invalid token refuses the runner's whole call, so revoking first would cut its other pools off.
+
+`leave` keeps the pool's env file, which may hold secrets a person wrote.
+
+`fact runner status` shows the service and, per pool, whether it is connected, its slots and runs, and the secrets it lacks, with the file to add them to. It reads the last heartbeats on disk, as no API route gives a runner its own connection.
+
+### The user service
+
+`join` installs the runner as a service of the user, never of the system, because Docker Desktop and the Claude login are the user's. It starts at sign-in and again about 10 s after each exit.
+
+It runs `fact runner --service-home <home>` and writes to `<home>/run/runner-service.log`, kept as `.log.1` past 10 MB. `fact runner start` and `stop` work it; a stopped one starts again at the next sign-in.
+
+- **Linux**: the `systemd --user` unit `fact-runner.service`, with lingering enabled, best effort, so it also runs without a session. After a `su` or `sudo -u`, `fact` points `systemctl` at the user's own systemd, or fails naming the `loginctl enable-linger` command to run. A failed install leaves no unit behind. Starting the service also starts the user's systemd and enables the unit, so one that an interrupted install left recovers.
+- **macOS**: the LaunchAgent `dev.sofact.runner`.
+- **Windows**: the Scheduled Task `fact-runner`, at logon, with the user's own token and no time limit. Its XML is kept in `<home>/run/`.
+
+On Linux and macOS the service carries the `PATH` of the shell that installed it, so the runner finds `uv`, `git` and `docker`.
+
+On Windows the task's process keeps the runner itself, because Task Scheduler restarts a task that fails to launch, never one whose program exits. It runs under `pythonw.exe`, so no console opens, and starts the runner with a hidden console that its child programs share. A job object ends the runner with the task.
+
+`fact runner uninstall` refuses while a pool has runs going on, unless `--force`, and while a runner still runs on the home once the service is stopped. It removes the service, revokes every pool token in `.env`, and deletes the home after asking.
+
+A token it cannot revoke is named, to remove in its project's Settings. It prints the last step, `uv tool uninstall fact-cli`, as a running program cannot delete itself on Windows.
+
+## `fact cleanup`
+
+`fact cleanup` removes what old versions and ended runs leave, and is safe at any time. Each line it prints says `removed`, `would remove` or `kept`, and why. `--dry-run` changes nothing, and it exits 1 when something could not be removed.
+
+`--older-than <duration>` (a number with `s`, `m`, `h`, `d` or `w`) only filters by time: it keeps the files and sandboxes of runs that ended more recently, and changes nothing else.
+
+### Old versions
+
+It keeps the newest generation, each older one with a live worker or with a version Temporal reports current, ramping or draining, and every older one while Temporal cannot be asked.
+
+For the others it deletes the Temporal versions, then the generation record, then each pin that no kept generation, `pinned/current` or live process names. A pin is renamed `.trash-<sha>` before it is deleted.
+
+A version Temporal refuses to delete keeps its whole generation for the next cleanup. Temporal does so for about five minutes after the version's workers stopped polling.
+
+A generation whose versions are all the newest's loses its record and pins, but not the versions it shares ([upgrades](upgrades.md)).
+
+A pin no generation names is kept for an hour, since `fact use` or a starting worker may be building it. Project pins are also kept while a source-tree worker runs, as it records no generation.
+
+The records of processes that have exited are removed only while no `fact dev` runs: a running one stops everything when a child's record disappears.
+
+### Ended runs
+
+It deletes the artifacts and the step logs of every ended run, and keeps every row of the database. A reference to a deleted artifact answers 404. It reads the database directly, so it works without the API, and never touches an open run.
+
+This is a factory on your own machine only. A hosted factory keeps its artifacts forever ([artifacts and streams](artifacts-and-streams.md)).
+
+It then removes what is left of those runs' sandboxes: their session folders, their containers and volumes, and each stopped shared light container whose session folders all belong to ended runs. A running one is left to its runner, which stops it once idle.
+
+### Docker
+
+It removes each sandbox image that no kept project pin names and no container uses, and the harness and betterleaks volumes of versions that no kept factory pin nor this checkout uses. When one pin's betterleaks version cannot be read, every betterleaks volume is kept. With Docker not running, this part is skipped and said so.
+
+An image is fact's only with both its label and a `fact-sandbox/` name. Why both: the label follows the image under any other name and into every image built from it.
+
+Images are listed before the pins are read. A worker builds an image only once its pin exists, so a new image is never taken for an orphan.
+
+Docker's build cache is never pruned: its records carry no label, so a prune would also remove the cache of other projects. The repository cache volumes (`fact-repos-*`) are not removed either.
+
+## `fact reset`
+
+`fact reset` wipes the factory's data: the database, `temporal.db`, `artifacts/`, `step-logs/`, `workspaces/`, `repos/`, `pinned/` and `run/`. It also removes every container, volume and sandbox image fact made, the repository cache volumes excepted.
+
+It refuses while `fact dev` runs or a recorded process is alive, and asks first unless `--yes`.
+
+It deletes the scheduled tasks' Temporal Schedules first, so a Temporal kept elsewhere stops firing them.
+
+It prints what else it kept in the data folder. `.env` and the labels on GitHub stay, so a held issue stays held.
+
+## `fact scheduler`
+
+`on` and `off` switch the scheduler, in dev only: elsewhere they answer 404. Nothing ticks, as the API starts work on events ([scheduler](scheduler.md)).
+
+`status` shows what the scheduler would do: per pool its cap, the slots held, its pause and its connected runners, then the runs asking for a slot and the ready tasks in start order, with why each waits.
+
+`run-next` steps it once per pool, even while it is off, and prints the run started with its link, or why nothing started.

@@ -1,5 +1,5 @@
 """
-Onboarding's `connect` stage (`12-integrations.md`, A runner is connected during onboarding), the API's side.
+Onboarding's `connect` stage (`docs/spec/onboarding.md`, A runner is connected during onboarding), the API's side.
 
 Before any config of the project is merged, Connect a runner makes its token for the pool onboarding connects (the
 template's `default`, or the pool the home's own `.fact/project.yaml` names), and the pool's first heartbeat answers

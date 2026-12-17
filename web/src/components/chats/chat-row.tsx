@@ -4,7 +4,7 @@ import { Tag } from "@/components/ui/chip";
 import { StatusDot } from "@/components/ui/status-dot";
 import { cn } from "@/lib/utils";
 
-// One row of the Chats list (docs/spec/11-ui-and-notifications.md, Chats; DESIGN.md, Components: Chat row): its state's
+// One row of the Chats list (docs/spec/ui-chats.md, Chats; DESIGN.md, Components: Chat row): its state's
 // dot, the title (bold while unread), the state's word, the last message's first lines, then its age and tags at the
 // right: `plan` or `AI edit`, and on Home the project. The opened row is a soft sage, hover a light fill.
 

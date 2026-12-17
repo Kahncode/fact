@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { isTyping } from "@/lib/keys";
 
-// The one registry of keyboard shortcuts (docs/spec/11-ui-and-notifications.md, Keyboard and search). Every shortcut
+// The one registry of keyboard shortcuts (docs/spec/ui.md, Keyboard and search). Every shortcut
 // is declared here through `useShortcuts`, by the component that owns it, while it is mounted; a single listener on the
 // document dispatches key presses to them, and the `?` sheet lists what is registered, so the handlers and the sheet
 // never drift. Kept small, as in Linear: no remapping, and no sequences but `g` then a key.

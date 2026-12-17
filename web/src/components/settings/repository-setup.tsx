@@ -10,7 +10,7 @@ import { ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import type { RepositorySetup } from "@/lib/repository-setup";
 
-// The Settings tab's Repository setup sections (docs/spec/12-integrations.md, Repository setup): one per repository,
+// The Settings tab's Repository setup sections (docs/spec/github.md, Repository setup): one per repository,
 // the home first, each check with its status, message and GitHub link. Advice only: fact changes no repository
 // setting; the one thing it writes is its labels, with Sync labels on the task repository's labels row.
 

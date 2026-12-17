@@ -8,7 +8,7 @@ import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// The Inbox cards of project problems (docs/spec/11-ui-and-notifications.md, Project problems): a project's runner's
+// The Inbox cards of project problems (docs/spec/project-problems.md, Project problems): a project's runner's
 // problem, fixed on its machine, a paused pool an admin resumes, and a red default branch, which a chat plans the fix of.
 
 test("a project runner's problem says the fix is on its machine, with Open Runners for an admin only", async () => {

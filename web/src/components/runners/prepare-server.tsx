@@ -5,7 +5,7 @@ import { Field, Input } from "@/components/ui/input";
 import { accountError, prepareServer } from "@/lib/runner-setup";
 import type { RunType } from "@/lib/runners";
 
-// Connect a runner's step 2 on a Linux server (docs/spec/11-ui-and-notifications.md, Connect a runner): all that needs
+// Connect a runner's step 2 on a Linux server (docs/spec/ui-settings.md, Connect a runner): all that needs
 // admin rights, in one block root runs once. The commands take the account's name once it is a valid one.
 
 export function PrepareServer({
@@ -40,7 +40,7 @@ export function PrepareServer({
       <p className="text-sm">Then run this once:</p>
       <Code text={prepareServer(account, runType)} label="The server setup" />
       <p className="text-xs text-muted-foreground">
-        For Debian and Ubuntu. On another distribution, install git and curl with its package
+        For Debian and Ubuntu. On another distribution, install those packages with its package
         manager instead of the <code>apt-get</code> line.
         {runType === "docker" &&
           " Docker access is as powerful as root, so use a server that holds nothing else you care about."}

@@ -1,9 +1,9 @@
 """
-Pool tokens (`docs/spec/19-cloud.md`, Auth): the long-lived key a runner joins its pool with, a `runner` credential.
+Pool tokens (`docs/spec/access.md`, Auth): the long-lived key a runner joins its pool with, a `runner` credential.
 
 A token is random, shown once when it is created and stored only as its SHA-256 (`pool_tokens`). A token is one
-runner (`docs/spec/19-cloud.md`, Connecting a runner): its first heartbeat binds it to that machine (`bind`), and a
-call with it from another machine id is refused from then on (`OtherMachineError`, 403). Revoking one refuses it
+runner (`docs/spec/connecting-a-runner.md`, Connecting a runner): its first heartbeat binds it to that machine (`bind`),
+and a call with it from another machine id is refused from then on (`OtherMachineError`, 403). Revoking one refuses it
 from then on and forgets its runner's heartbeat on its pool, so the runner is listed no more and given no new run.
 Each use sets its `last_used_at` (at most every `TOUCH_EVERY`).
 """

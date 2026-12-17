@@ -1,5 +1,5 @@
 """
-Scorers' routes (`docs/spec/21-experiments-and-benchmarks.md`, Scorers; `fact.core.scorers`).
+Scorers' routes (`docs/spec/experiments.md`, Scorers; `fact.core.scorers`).
 
 - `POST /api/v1/projects/{project}/scorers/{name}/score` (**Score past runs**, `project(write)`, audited
   `scorer.score`): stores a date range, so the scorer's current version scores the runs that ended in it and it has

@@ -1,4 +1,4 @@
-// Shared formats (docs/spec/11-ui-and-notifications.md, Shared patterns): USD with 2 decimals, relative times.
+// Shared formats (docs/design/patterns.md, Shared patterns): USD with 2 decimals, relative times.
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -37,7 +37,7 @@ function tenthsOf(size: number, index: number): number {
 }
 
 /**
- * An aggregate figure shortened from 1,000 (docs/spec/11-ui-and-notifications.md, Compact numbers): `999`, `1K`,
+ * An aggregate figure shortened from 1,000 (docs/spec/ui-insights.md, Compact numbers): `999`, `1K`,
  * `1.2K`, `3.4M`, `5.6B`, at most one decimal and no trailing `.0`. A value that rounds up to 1,000 of a unit reads as
  * the next one (999,950 is `1M`, not `1000K`).
  */

@@ -1,7 +1,7 @@
 """
 The `fact` command: run the factory (`dev`, `use`, `runner`, `control`) and operate the machine it runs on.
 
-Everything a person does with tasks and runs is in the UI over the API (`docs/spec/16-decisions.md`, The UI is the product);
+Everything a person does with tasks and runs is in the UI over the API (`docs/spec/ui.md`, The UI is the product);
 the CLI keeps only what works on the machine `fact dev` runs on: its processes, its data directory, its versions and the
 dev scheduler switch.
 """

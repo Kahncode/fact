@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client";
 
-// What the Improve tab's views compute from the API's numbers (docs/spec/21-experiments-and-benchmarks.md): a change
+// What the Improve tab's views compute from the API's numbers (docs/spec/experiments.md): a change
 // between two medians, the marks of a benchmark timeline, and the first messages of the AI edits it opens.
 
 type Point = Schemas["PointOut"];

@@ -11,7 +11,7 @@ import type { SessionModel } from "@/components/plan/use-session";
 import { Callout } from "@/components/ui/callout";
 import { SessionVariantContext, useSessionCopy, type SessionVariant } from "@/lib/session-variant";
 
-// The session page (docs/spec/11-ui-and-notifications.md, Planning view; AI edit): a full-page conversation beside a
+// The session page (docs/spec/ui-chats.md, Planning view; AI edit): a full-page conversation beside a
 // live side panel, every action docked beside Send (Discard, Pause, Send, then the commit), each with its icon, and the
 // header holding none. Planning and AI edit are its two variants (`SessionVariantContext`): each gives its panel, its
 // commit and its words, the rest is this. Once the run ended, the variant's next actions take the composer's place.

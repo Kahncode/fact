@@ -11,7 +11,7 @@ import { notification, runDetail } from "@/test/fixtures";
 import { expectReadOnly } from "@/test/read-only";
 import { http, server } from "@/test/server";
 
-// The public view and each role through the app's own routes and shell (docs/spec/11-ui-and-notifications.md, Public
+// The public view and each role through the app's own routes and shell (docs/spec/ui.md, Public
 // view): signed out, a public project's pages open read only; `/` and a private or unknown project go to the login
 // page. Signed in, what the viewer may do comes from the project's `access` alone: a viewer reads, a member acts, an
 // admin also has Settings.

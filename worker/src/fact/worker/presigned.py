@@ -1,5 +1,5 @@
 """
-The runner's way to the artifact store (`19-cloud.md`, Credentials stay where they belong).
+The runner's way to the artifact store (`docs/spec/secrets.md`, Credentials stay where they belong).
 
 It asks the API for a presigned URL of one of its own runs' artifacts (`POST /artifact-urls`), then sends the bytes
 straight to that URL: Supabase Storage hosted, the local store's `/presigned` route in local dev. It holds no storage

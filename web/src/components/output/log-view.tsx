@@ -8,7 +8,7 @@ import { parseAnsi, stripAnsi, type AnsiSegment } from "@/lib/ansi";
 import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
 import { matchPosition, stepMatch } from "@/lib/search";
 
-// A step attempt's log (docs/spec/11-ui-and-notifications.md, Step output): ANSI colors, line numbers, search,
+// A step attempt's log (docs/spec/ui-runs.md, Step output): ANSI colors, line numbers, search,
 // following while the step runs (`VirtualList`), download. It reads the output stream from the start and keeps up as lines arrive.
 
 const LINE_PX = 20;

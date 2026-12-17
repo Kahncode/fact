@@ -1,5 +1,5 @@
 """
-The Insights numbers (`docs/spec/11-ui-and-notifications.md`, Insights): cost, time, failures and human blockers.
+The Insights numbers (`docs/spec/ui-insights.md`, Insights): cost, time, failures and human blockers.
 
 Both views (a workflow's in `fact.api.insight_workflow`) read the runs created in a window [`from`, `to`) (default:
 the 30 days to now) and their steps:

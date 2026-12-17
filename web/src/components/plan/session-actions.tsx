@@ -9,7 +9,7 @@ import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
 import { useSessionCopy, useSessionVariant } from "@/lib/session-variant";
 
-// The session page's actions beside Send (docs/spec/08-planning.md, Drafts; 11-ui-and-notifications.md, AI edit):
+// The session page's actions beside Send (docs/spec/planning-sessions.md, Drafts; docs/spec/ui-chats.md, AI edit):
 // Discard, which asks to confirm, Pause, and the commit (planning's Commit plan, AI edit's Open PR), disabled with a
 // tooltip saying why until the session may commit. Each has its icon.
 
@@ -30,7 +30,7 @@ export const DISCARD_DELETES =
 
 /**
  * Discard (Discard draft once the run ended): it asks to confirm (`ConfirmDialog`), then deletes the task's draft (on
- * AI edit's page, the project's edit draft). The only action that confirms (docs/web/design/DESIGN.md, Destructive
+ * AI edit's page, the project's edit draft). The only action that confirms (docs/design/patterns.md, Destructive
  * actions).
  */
 export function DiscardButton({

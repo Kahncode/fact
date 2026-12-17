@@ -1,5 +1,5 @@
 """
-The route matrix's world: three projects, and a value for every path parameter (`19-cloud.md`, Auth, Tests).
+The route matrix's world: three projects, and a value for every path parameter (`docs/spec/access.md`, Auth, Tests).
 
 A public, a private and an internal project, each with a run, a step, a task, a gate and an artifact (its step's log),
 and the people who call them (`PEOPLE`): one with no role, a `viewer`, a `member` and an `admin` of all three (a role

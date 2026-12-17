@@ -1,5 +1,5 @@
 """
-An experiment's numbers per arm (`docs/spec/21-experiments-and-benchmarks.md`, Experiments): what its analysis reads.
+An experiment's numbers per arm (`docs/spec/experiments.md`, Experiments): what its analysis reads.
 
 Each exposed run (`ArmRun`) has its built-in measures (`MEASURES`, from what fact records of every run) and the latest
 value of each of its scores. An arm (`ArmSummary`) compares by medians with a bootstrap interval (`Estimate`): fact's

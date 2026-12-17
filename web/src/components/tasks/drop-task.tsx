@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { overLimit } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 
-// Drop (docs/spec/11-ui-and-notifications.md, Drop): a person closes a task they will not do, as not planned, from its
+// Drop (docs/spec/ui-tasks.md, Drop): a person closes a task they will not do, as not planned, from its
 // page or a filed idea's inbox item. The destructive button opens a form under it, as Stop does: an optional note and
 // Drop (Enter drops). No confirmation dialog: nothing is deleted, and the tracker can reopen it.
 

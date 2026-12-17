@@ -2,9 +2,9 @@
 Make a demo bundle: a scrubbed, static snapshot of one project of a factory, for `demo.sofact.dev`.
 
 `uv run python scripts/demo_snapshot.py --data-dir <factory data> --project fact --at 2026-12-13T05:30:00Z
---edits scripts/demo_edits.yaml --out <bundle>` (`docs/spec/20-site.md`, The demo; `docs/deploy.md`, The demo). It runs
-beside the running factory and never writes its data folder: the database is copied through a read-only connection
-with SQLite's backup API, and everything after works on the copy, in a folder beside `--out`:
+--edits scripts/demo_edits.yaml --out <bundle>` (`docs/spec/demo.md`, The demo; `docs/guides/deploy-demo.md`, Deploy the
+demo). It runs beside the running factory and never writes its data folder: the database is copied through a read-only
+connection with SQLite's backup API, and everything after works on the copy, in a folder beside `--out`:
 
 1. keep the listed tables and columns of the project alone, empty and name every other table (`demo_snapshot_tables`);
 2. put it at the moment `--at` (`demo_snapshot_moment`);

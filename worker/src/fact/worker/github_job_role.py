@@ -2,7 +2,7 @@
 `python -m fact.worker --role github-job` (`fact runner --github-run`): one GitHub runners job, for one run.
 
 The runner workflow (`templates/fact-runner.yaml`) checks the project's home out at the run's home SHA, installs fact at
-its factory SHA and starts this (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: The job). It sends every
+its factory SHA and starts this (`docs/spec/github-runners.md`, GitHub runners: The job). It sends every
 output of the process to its log file (`job_output`), so the public Actions log carries only the run id, step names,
 outcomes and exit codes, and that file goes to the artifact store (`runs/<run id>/github-job/job.log`) as it grows.
 It takes the project's Actions secrets out of its environment (`FACT_SECRETS`, which the runner workflow fills with

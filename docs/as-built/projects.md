@@ -1,0 +1,123 @@
+# Projects
+
+Which projects exist and what can be done to one: the registry, the factory project, the settings read from its home, confirming its repositories, pausing, visibility, the setup checklist and deletion. How a project gets in is [onboarding](onboarding.md); what can hold one is [project problems](project-problems.md).
+
+## The project registry
+
+The `projects` table is the registry: which projects exist is data, not configuration. A project's settings are its own `.fact/project.yaml` ([configuration](configuration.md)).
+
+A project has a name, a home repository, its repositories, an optional path to a local checkout, a status, a pause and a visibility.
+
+The path is only for a project on the machine of the API. Without one, the API reads `.fact/` from the home on GitHub, and a worker from the version it serves. A relative path resolves against the folder of `fact.yaml`.
+
+The API's code reads the registry from the database (`api/src/fact/api/projects.py`). Nothing else reads `Settings.projects`.
+
+Workers read it through the API, since a worker never touches the database: a runner from `GET /api/v1/runner/projects`, on each config round, so a new project is served without a restart.
+
+A project is `onboarding` or `active`. The registry functions return active projects only, so the scheduler, the task sync, the webhooks and the runners skip an onboarding one. Only its onboarding task's start reads it, for its registered repositories.
+
+`GET /api/v1/projects` lists the viewer's projects with their status, and `GET /api/v1/projects/{project}` reads one.
+
+No name a person chooses starts with `_` (422): that prefix is for what fact names itself, so no list of reserved names is needed. A name already taken is 409, whatever its case.
+
+### Projects listed in `fact.yaml`
+
+At start, in a development environment only, the API imports each project `fact.yaml` still lists whose name the registry lacks, and logs a deprecation warning. Elsewhere the list is ignored.
+
+An existing project is never changed by the import, so one edited through the API keeps its values. A deleted project that `fact.yaml` still lists comes back at the next start.
+
+Each start also refreshes the repositories of the active projects that have a local checkout. One whose config cannot be read keeps its rows, with a warning.
+
+## The factory project
+
+`_factory` is the project for the factory's own work: onboarding, AI edit and analysis. The API registers it at each start, and it is internal, never public and never deleted. Everything else about it is in [the factory project](factory-project.md).
+
+Its config needs no repositories and no default workflow.
+
+## Settings and workflows
+
+`GET /api/v1/projects/{project}` returns the project with its `.fact/project.yaml` as JSON, the lines each section spans, and its pool's load. When the file cannot be read, `settings_error` says why. For an onboarding project nothing is read.
+
+The projects list does not carry the settings, since reading them may call GitHub once per project.
+
+`GET /api/v1/projects/{project}/workflows` lists each `.fact/workflows/<name>.yaml` with its stages' settings, and how each `ChangeSet` step of its code merges (method and auto-merge). An answer read from GitHub is kept for 180 seconds per project; a local checkout is read each time.
+
+The merge settings come from the code's syntax tree, because the API never imports a project's code. A value that is not a literal, or a name bound to one, is null and shown as set in code. One inherited from a class outside those files is not found.
+
+A workflow that its code declares without a `.yaml` is listed too, with no stages.
+
+The same answer gives `secrets`: the secret names the workflows' harnesses reference, also read from the syntax tree, for the `.env` lines a person is shown when connecting a runner. A name built by code is missed there; the runner reports it as missing in its heartbeat.
+
+## A repository is confirmed once
+
+A project's config may name repositories other than its home, and the GitHub App may be installed on repositories that belong to someone else. So a run gets a token only for a repository that someone who administers it has confirmed for the project.
+
+The home is confirmed by the person who registers the project.
+
+Activation and each new config version record every repository the config lists, without reading GitHub. A new one is unconfirmed; an existing one keeps its confirmation. A config change that adds no repository changes nothing, and a run never asks GitHub.
+
+An unconfirmed repository gets no run token and no workspace clone, and no GitHub runners job runs from it. The config version that names it is still served.
+
+`GET /api/v1/projects/{project}/repository-confirmations` lists the ones waiting, for the project's admins, each with whether the viewer may confirm it and why not.
+
+`POST /api/v1/projects/{project}/repositories/{owner}/{name}/confirm` records who confirmed it and when, once GitHub says they are `admin` on it now. Otherwise, or when GitHub does not answer, it is 403. A factory admin needs to be `admin` on it too.
+
+A project on a local checkout belongs to the machine's owner: nothing of it waits for confirmation.
+
+Recording a config version's repositories is `PUT /api/v1/runner/projects/{project}/repositories` for a runner, and `PUT /api/v1/projects/{project}/repositories` for the service. It also records the repository the project extends, whose pushes are then tracked, and the scorers the version defines.
+
+## Pausing a project
+
+While a project is paused, the scheduler starts none of its tasks. Runs already going continue, and Run now still starts one.
+
+Resuming fills the free slots of its pool right after the response. The project's `held` list says it is paused, for the banner.
+
+Pausing a pool is separate ([runner pools](runner-pools.md)).
+
+## Visibility
+
+A project is `private` by default. `PUT /api/v1/projects/{project}/visibility` changes it, for its admins.
+
+Making it public reads each repository's privacy from GitHub at that moment. It answers 409 naming every repository that is not public or that the App cannot read. Unreadable counts as not public, so a failure never publishes a project.
+
+An API without a GitHub App answers the same 409, naming them all. An internal project is always 409. Making a project private always works.
+
+Nothing about a repository's privacy is stored, and nothing checks it again: a repository made private later is not noticed.
+
+What a public project shows is in [Auth](auth.md#public-projects).
+
+## Checks on GitHub
+
+`POST /api/v1/projects/{project}/github/check` mints a token for the home and each repository and returns what the App reached: installation, account and expiry, or the error, never the token. On a `github` pool it also says whether the App may dispatch the runner workflow and whether that file is on the default branch.
+
+`POST /api/v1/projects/{project}/labels/sync` creates fact's labels on the task repository and fixes the colour and description of those that exist. It never deletes a label. It is 409 when the project has no GitHub issues, and 502 when GitHub fails.
+
+### Repository setup
+
+`GET /api/v1/projects/{project}/repository-setup` returns a checklist per repository: the home first, the task repository last when it is none of them. It is advice only: it blocks no run and changes nothing on GitHub.
+
+Each repository has the same checks: the App's permissions, the merge settings fact's workflows need, deleting merged branches, fact's labels, a CI job that checks `.fact/`, the default branch's rules, and secret scanning. A check that does not apply to a repository passes and says so.
+
+Each check is `passed`, `advice` (with the GitHub page to change it on) or `unknown`, when the App cannot read it. The answer is 200 even without an App.
+
+A default branch with classic branch protection is `unknown`, not advice: reading its required reviews needs the `Administration` permission, which fact never asks for. Rulesets are readable.
+
+What the workflows need of the merge settings comes from their `ChangeSet` steps, and from the step's defaults (squash, auto-merge on) when they cannot be read. A value set by code is left out.
+
+## Deleting a project
+
+`DELETE /api/v1/projects/{project}` deletes a project and everything fact holds of it. The body repeats the name as a guard (422 when it differs). It is refused (409) for the factory project and while a run of it is open, an AI edit of it included.
+
+It refuses an open run instead of stopping it, so the deletion stays one transaction. The project's row is locked first, so no run can start between the check and the delete.
+
+The transaction removes its notifications, runs with all their records, instructions, scores, benchmarks, task mirror rows, roles, audit rows, repositories and the project. It also removes the sync cursors of repositories no other project syncs.
+
+Only this explicit deletion, and abandoning an onboarding, remove history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md). The factory's own runs that worked for the project stay, and stop naming it.
+
+A new table keyed to a project or its runs must be added to `delete_rows` (`api/src/fact/api/project_delete.py`).
+
+After the response, each at best effort and logged, it deletes the runs' artifacts, the step logs on the API's machine, the Temporal Schedules of its scheduled tasks, and its Temporal namespace. A Schedule that another project's row also asks for is kept; the next sync pass deletes any left without a row.
+
+Nothing on GitHub changes.
+
+A sync pass already running at that moment can still write mirror rows for the deleted project. Nothing removes them, and a project created again under that name picks them up.

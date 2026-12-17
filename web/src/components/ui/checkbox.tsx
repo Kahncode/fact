@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-// Native checkbox and radio, restyled (docs/web/design/DESIGN.md, Components): 16 px on the field fill, a checkbox's
+// Native checkbox and radio, restyled (docs/design/components.md, Components): 16 px on the field fill, a checkbox's
 // 4 px corners (a mark inside a control), `primary` when checked; a radio is a circle, the one round control. Each
 // takes its words as `children` (a label around both) or stands alone with an `aria-label`.
 

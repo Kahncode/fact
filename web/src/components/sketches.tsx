@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export type { SketchName };
 
-// The empty states' sketches (docs/spec/11-ui-and-notifications.md, Look and feel): one pencil drawing per meaning, a
+// The empty states' sketches (docs/design/patterns.md, Look and feel): one pencil drawing per meaning, a
 // scene generated in the logomark's style. The sources and their prompts are in `brand/pencil/` (README.md there);
 // each is drawn from its two masks in the page's `ink` and `sage` (`PencilImage`), so it sits on the paper
 // with no square around it in both themes. A list a filter emptied gets none (`NoMatch` in `states.tsx`), so a miss

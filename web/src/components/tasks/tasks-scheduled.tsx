@@ -12,7 +12,7 @@ import { apiDate } from "@/lib/format";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import type { Column } from "@/lib/table";
 
-// The Tasks tab's Scheduled view (docs/spec/11-ui-and-notifications.md, Tasks; 12-integrations.md, Scheduled tasks):
+// The Tasks tab's Scheduled view (docs/spec/ui-tasks.md, Tasks; docs/spec/scheduled-tasks.md, Scheduled tasks):
 // the project's scheduled tasks (`TaskOut.schedule`), soonest fire first, in the table style of the other views:
 // Task, Cron (UTC), Next fire (read from its Temporal Schedule, else computed from the cron), Last run (its outcome,
 // and when) and Status (the task's one state, as the Tasks page shows it: Running while a run goes, Ready with its

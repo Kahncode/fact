@@ -1,5 +1,5 @@
 """
-Instructions for the run (`05-domain-model.md`, Instructions): what people said on Done, Reschedule or Run now.
+Instructions for the run (`asking-a-person.md`, Instructions): what people said on Done, Reschedule or Run now.
 
 They are in `RunInput.instructions` and go into the context of every agent session the run starts, one section per
 instruction, apart from Add instruction's `## Additional instructions`, which reaches the next session only

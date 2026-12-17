@@ -11,7 +11,7 @@ import { shortVersion, type TimelineMark } from "@/lib/improve";
 import { columns, type Columns } from "@/lib/trend-chart";
 import { useElementWidth } from "@/lib/use-element-width";
 
-// A benchmark task's measure over its points (docs/spec/21-experiments-and-benchmarks.md, Benchmarks: a task's
+// A benchmark task's measure over its points (docs/spec/benchmarks.md, Benchmarks: a task's
 // timeline): one column per point, oldest first, the median of its runs as the line to read over a soft band from
 // its lowest to its highest run, and a dashed line labelled with what changed before a point (a config version, a fact
 // version, a harness version or a served model). Drawn as Insights' spread charts are (`insights/spread-chart.tsx`):

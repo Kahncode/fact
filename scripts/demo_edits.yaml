@@ -1,4 +1,4 @@
-# The demo snapshot's edits (scripts/demo_snapshot.py; docs/spec/20-site.md, The demo: edited, and said so).
+# The demo snapshot's edits (scripts/demo_snapshot.py; docs/spec/demo.md, The demo: edited, and said so).
 # A person fills it before making the bundle; the demo's banner says the snapshot is edited.
 #
 # leave_out: runs taken out whole: absent from the runs, the totals and the charts, with their steps, outputs,

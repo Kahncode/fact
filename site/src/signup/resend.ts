@@ -1,6 +1,7 @@
 // The Resend calls the signup makes: send the confirmation mail, look a contact up in the audience, add it, put back
 // one that left. The
-// `fetch` is injected, so tests run without the network (docs/deploy.md: the domain sofact.dev is verified there).
+// `fetch` is injected, so tests run without the network (docs/guides/deploy.md: the domain sofact.dev is verified
+// there).
 
 /** One mail to one address. */
 export interface Mail {

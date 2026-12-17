@@ -1,5 +1,5 @@
 """
-A project run's control activities hold neither the GitHub App key nor the service token (`19-cloud.md`).
+A project run's control activities hold neither the GitHub App key nor the service token (`docs/spec/hosting.md`).
 
 They use the credentials of the run they act for (`fact.worker.run_scope`).
 

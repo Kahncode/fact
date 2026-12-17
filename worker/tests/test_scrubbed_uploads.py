@@ -1,5 +1,5 @@
 """
-What a runner uploads is scrubbed first (`19-cloud.md`, Secrets are scrubbed on write: Artifacts).
+What a runner uploads is scrubbed first (`docs/spec/secrets.md`, Secrets are scrubbed on write: Artifacts).
 
 The log and transcripts go as their scrubbed copies, whole lines at a time, so a token written over two writes of one
 line is scanned whole; every other artifact is scrubbed whole; the secrets the runner holds for the run (its GitHub

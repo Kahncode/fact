@@ -2,7 +2,7 @@
 Checkpoints, a component of the run: at the end of every step that writes, push the task branches it committed to.
 
 A run's commits live on the remote task branch, never only in its workspace, so a stopped run or a lost workspace
-loses none of them (`docs/spec/06-workflow-authoring.md`, Checkpoints). `Agent` and `Script` steps declared `writes`
+loses none of them (`docs/spec/runs.md`, Checkpoints). `Agent` and `Script` steps declared `writes`
 (the default) call `checkpoint` at their end, whatever their outcome, the `checkpoint` activity pushing each
 repository whose branch has commits the run has not pushed. It runs shielded from the run's cancellation: a stop
 during the step pushes its commits before the handoff note and the teardown. On a `github` pool it is bound by the
@@ -19,13 +19,13 @@ commits hold a secret the runner holds (`CheckpointResult.secret`; the commits s
 
 Path limits are `PathLimitSteps`' (`fact.sdk.path_limits`), which `CheckpointSteps` extends.
 
-A planning run checkpoints in `planning` mode instead (`docs/spec/08-planning.md`, The planner; set by its workflow),
-with a paths limit when its session has one (`Interactive(paths=...)`, AI edit's `.fact/**`) but never a read-only one:
-it commits what the clones hold and pushes the session's work branch (`fact/<safe key>`) as any run's task branch,
-never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose commit's
-merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next checkpoint, for
-the step's next turn to be told; it never ends the run. A planning run stopped by Discard (the reason `discarded`)
-pushes nothing: Discard deletes its work branch.
+A planning run checkpoints in `planning` mode instead (`docs/spec/planning-sessions.md`, The planner; set by its
+workflow), with a paths limit when its session has one (`Interactive(paths=...)`, AI edit's `.fact/**`) but never a
+read-only one: it commits what the clones hold and pushes the session's work branch (`fact/<safe key>`) as any run's
+task branch, never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose
+commit's merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next
+checkpoint, for the step's next turn to be told; it never ends the run. A planning run stopped by Discard (the reason
+`discarded`) pushes nothing: Discard deletes its work branch.
 
 Every writing step passes `wip` (`wip_message`) to its end checkpoint, which first commits what each clone holds
 uncommitted as one commit, then pushes it like any other, secret check included, so no step inherits another's

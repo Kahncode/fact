@@ -1,5 +1,5 @@
 """
-The kill switch's halt (`docs/spec/19-cloud.md`, Kill switch): while the factory is halted, nothing new starts.
+The kill switch's halt (`docs/spec/operations.md`, Kill switch): while the factory is halted, nothing new starts.
 
 One row in `factory_halt` (`id` 1: when, who, why), so it survives every restart; none means not halted. While it
 exists, `start_next` starts no task and grants no slot (`fact.api.scheduler`), and every start, a person's included, is

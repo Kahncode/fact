@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// The tabs inside a panel (docs/web/design/DESIGN.md, Components: ContentTabs): a step's attempts, its Prompt,
+// The tabs inside a panel (docs/design/components.md, Components: ContentTabs): a step's attempts, its Prompt,
 // Inputs, Transcript and Log. Square buttons on an underline rule, the selected one on the `secondary` fill. Not the
 // project tabs. The panel under them is the caller's `role="tabpanel"` (`tabId` and `panelId` link the two).
 
