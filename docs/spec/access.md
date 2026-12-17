@@ -97,7 +97,7 @@ A removal deletes the row at once.
 
 Access fails closed: a `member` or `admin` row past its maximum age with no successful refresh stops counting. A GitHub outage then locks people out of acting, and never lets a revoked person in. A `viewer` row keeps its last known role.
 
-There is no role UI, no invite flow and no teams: GitHub's collaborators and teams are those. Each row records its source, so roles managed in fact could come later without changing the checks.
+There is no role UI, no invitation to a project and no teams: GitHub's collaborators and teams are those. An [invitation](#sign-in-is-github-by-invitation) lets a person sign in and gives no role. Each row records its source, so roles managed in fact could come later without changing the checks.
 
 Registering a project requires `admin` on its home, or anyone could claim a repository the App reaches. An email sign-in, or GitHub not answering, is a refusal. The person's role on the new project is recorded as `admin`.
 
@@ -107,11 +107,19 @@ A factory admin skips that check and sees every repository the App reaches.
 
 Why: [Access comes from GitHub, one way](../adr/2026-12-02-access-comes-from-github-one-way.md).
 
-## Sign-in is GitHub; accounts stay on the dashboard
+## Sign-in is GitHub, by invitation
 
-People sign in with GitHub, which gives their GitHub identity.
+People sign in with GitHub, which gives their GitHub identity. The login page offers nothing else.
 
-Sign-ups are off, and accounts are created only on Supabase's dashboard. fact builds no sign-up or account UI, until a sign-up flow ships.
+Sign-ups are off on Supabase: an account exists only because a factory admin invited the person.
+
+**Invite someone**, in a factory admin's user menu, opens a dialog that asks for one email address, the primary one of the person's GitHub account. Sending it creates their account on Supabase, confirmed, and sends them fact's invitation, whose button opens the login page. The link carries no credential, so it neither expires nor signs anyone in.
+
+Inviting an address that already has an account sends the email again. Accounts are listed and removed on Supabase's dashboard: a page of people waits until there are enough of them to need one.
+
+Why accounts and not a list of invitations in fact's database: the account already is the approval, and a second list would have to be kept in step with it. The API holds a Supabase secret key for this; it already holds that database's credentials.
+
+A GitHub account that was not invited is refused with a message that says which email address must match, and a button to ask to join the beta on [the site](site.md#signup).
 
 The account is the approval: whoever has one and signs in with GitHub gets a session, with or without a role on a project. Without a role they see only public projects, and may register a project of their own, which needs `admin` on its home.
 
@@ -119,9 +127,9 @@ Why: a newcomer has no project yet, so asking for a role first would keep them f
 
 An account with neither a GitHub identity nor the factory admin flag gets no session.
 
-A new collaborator also needs an account created on the dashboard before GitHub's access shows them their projects.
+A new collaborator also needs an invitation before GitHub's access shows them their projects.
 
-Factory admins may also sign in by email link, with no GitHub identity.
+The first factory admin's account, which nobody can invite, is created on Supabase's dashboard. The admin flag is set there only.
 
 ## Factory admins reach everything, listed nowhere
 

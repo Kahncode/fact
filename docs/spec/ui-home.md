@@ -10,6 +10,10 @@ A factory that works well needs no look at single tasks, so both homes lead with
 
 Without a project of your own (the factory project does not count), Home opens New project (`/new/project`), titled "Start your first project", with what a project is above the repository picker. Home's tabs are not shown. Once the project is created, its onboarding takes over.
 
+While fact reaches no repository the person is an admin of, the page leads with the four steps to a working project, the first one open: give fact access to a repository (**Install the GitHub App**), pick it and name the project, connect a machine, merge the setup PR. GitHub sends the person back to this page after the install, and the repositories are read again when the page gets the focus.
+
+Why: a newcomer has not installed the App yet, so the picker would open on an empty list with nothing saying what to do.
+
 Deleting the last project lands there too, with its notice.
 
 ### The user home

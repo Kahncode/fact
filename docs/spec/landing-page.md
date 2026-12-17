@@ -116,7 +116,7 @@ Calls to action: **Fork it on GitHub**, primary, and a quiet **Sponsor** to [`/s
 
 ### 11. Get in touch.
 
-The community and the list: release notes, blog posts, and news of the hosted factory. The factory is in private beta, where a person lets people in by hand, and the list is how to hear about it.
+The community and the list: release notes, blog posts, and news of the hosted factory. The factory is in private beta, where a person lets people in by hand, and the list is how to hear about it and to [ask to join](site.md#signup).
 
 One line invites questions, suggestions and criticism.
 
