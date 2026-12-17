@@ -31,8 +31,8 @@ function NothingYet({
         </li>
         {server && (
           <li>
-            It says there is no systemd user session: as root, run{" "}
-            <code>loginctl enable-linger {account}</code>, then the command above again.
+            It says there is no systemd user session: type <code>exit</code> to go back to your own
+            account, run the server setup again, then the two commands after it.
           </li>
         )}
         {runType === "docker" && (

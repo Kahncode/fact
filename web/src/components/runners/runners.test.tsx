@@ -258,7 +258,7 @@ test("a machine already running a runner gets the join line alone, and each OS n
   expect(panel).toHaveTextContent("%LOCALAPPDATA%\\fact\\pools\\acme.default.env");
 });
 
-test("a Linux server gets the root block for the account named, then the install as that account", async () => {
+test("a Linux server gets the sudo block for the account named, then the install as that account", async () => {
   const state: State = { pools: [pool()], calls: [] };
   serve(state);
   renderWithRouter(<RunnersSection project={PROJECT} />);
@@ -271,18 +271,27 @@ test("a Linux server gets the root block for the account named, then the install
   fireEvent.change(account, { target: { value: "factor" } });
 
   const setup = within(panel).getByLabelText("The server setup");
-  expect(setup.textContent).toContain("useradd --create-home --shell /bin/bash factor\n");
-  expect(setup.textContent).toContain("usermod -aG docker factor\n");
+  expect(setup.textContent).toContain("useradd --create-home --shell /bin/bash factor;");
+  expect(setup.textContent).toContain("usermod -aG docker factor &&");
   expect(setup.textContent).toContain("loginctl enable-linger factor");
-  expect(within(panel).getByLabelText("The account switch").textContent).toBe("su - factor");
+  expect(within(panel).getByLabelText("The account switch").textContent).toBe("sudo -iu factor");
   const lines = within(panel).getByLabelText("The command").textContent.split("\n");
-  expect(lines[0]).toContain("astral.sh/uv/install.sh");
+  expect(lines[1]).toContain("astral.sh/uv/install.sh");
+  expect(lines[2]).toContain("claude.ai/install.sh");
   expect(lines.at(-1)).toContain(`--token ${TOKEN}`);
   expect(within(panel).getByLabelText("The secrets file").textContent).toBe(
     "nano ~/.local/share/fact/.env",
   );
 
-  // a name that is no account never reaches a command root runs
+  // another agent adds its secret; the sandbox image has it, so the server installs nothing for it
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "Codex" }));
+  expect(within(panel).getByLabelText("The secrets").textContent).toBe(
+    "CLAUDE_CODE_OAUTH_TOKEN=\nCODEX_API_KEY=",
+  );
+  expect(within(panel).getByLabelText("The command").textContent).not.toContain("codex");
+  expect(within(panel).getByRole("checkbox", { name: /Claude Code/ })).toBeDisabled();
+
+  // a name that is no account never reaches a command run with sudo
   fireEvent.change(account, { target: { value: "x; reboot" } });
 
   expect(within(panel).getByRole("alert")).toHaveTextContent("Use lowercase letters");
