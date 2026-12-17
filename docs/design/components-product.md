@@ -247,7 +247,7 @@ A card holds:
 
 - its name, a mono subsection;
 - its status line in small `StatusChip`s: runners connected `passed`, or No runner connected `failed`; slots free; a pause `waiting`, with who set it;
-- **Pause** (`held`, opening an inline reason) or **Resume** (`start`), secondary and small; **Connect a runner** (primary, small, `add`);
+- **Pause** (destructive, `held`, opening an inline reason whose own Pause is destructive too) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
 - a `DataTable` of its runners, or the `factory` sketch's empty state with Connect a runner when there is none at all.
 
 The table has a row per runner: its machine id over its token's name, Runs as (Docker or Local), slots, the runs it holds as links, last seen, version, its state chip, and **Remove** (destructive, `delete`). A token still waiting has its own row, with **Cancel** (secondary, `close`).

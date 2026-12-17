@@ -98,7 +98,9 @@ Four cards:
 
 The proof: fact is built with fact, in public.
 
-Its figures are the days since the first commit and the commits on `main`, right when the page opens. The days come from the date. The commits come from the Worker, which reads GitHub and keeps the answer ten minutes; the figures of the build stand in when it has no answer.
+Its figures are the days since the first commit and the commits on `main`, right when the page opens. The days come from the date. The commits come from GitHub, read by the visitor's browser; the figure of the build stands in when GitHub has no answer.
+
+The browser asks GitHub itself because GitHub limits anonymous reads per address: a Worker shares its address with other sites, so its reads are refused. The privacy page says that GitHub sees the visitor's address.
 
 The calls to action come before the figures, with the self-building arm illustration alone beside them and no UI re-render.
 

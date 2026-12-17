@@ -50,19 +50,15 @@ def repo(tmp_path: Path) -> Path:
     return repo
 
 
-def run(repo: Path, out: Path, today: str, monkeypatch: pytest.MonkeyPatch) -> dict:
-    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
-    monkeypatch.delenv("GH_TOKEN", raising=False)
+def run(repo: Path, out: Path, today: str) -> dict:
     assert main(["--repo", str(repo), "--output", str(out), "--today", today]) == 0
     facts = json.loads(out.read_text(encoding="utf-8"))
     jsonschema.validate(facts, SCHEMA)
     return facts
 
 
-def test_figures_from_a_fixed_history_without_a_token(
-    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    facts = run(repo, tmp_path / "facts.json", "2026-12-02", monkeypatch)
+def test_figures_from_a_fixed_history(repo: Path, tmp_path: Path) -> None:
+    facts = run(repo, tmp_path / "facts.json", "2026-12-02")
     assert facts == {
         "fact_version": "1.2.3",
         "as_of": "2026-12-02",
@@ -72,12 +68,10 @@ def test_figures_from_a_fixed_history_without_a_token(
     }
 
 
-def test_a_shallow_clone_leaves_the_history_figures_out(
-    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_shallow_clone_leaves_the_history_figures_out(repo: Path, tmp_path: Path) -> None:
     shallow = tmp_path / "shallow"
     git(tmp_path, "clone", "--depth=1", repo.as_uri(), str(shallow))
-    facts = run(shallow, tmp_path / "facts.json", "2026-12-02", monkeypatch)
+    facts = run(shallow, tmp_path / "facts.json", "2026-12-02")
     assert set(facts) == {"fact_version", "as_of"}
 
 

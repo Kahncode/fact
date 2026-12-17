@@ -18,10 +18,15 @@ export function AdminPools() {
   const workflows = useQuery(projectWorkflowsQuery(FACTORY_PROJECT));
   return (
     <Section id={id} title="Pools">
-      <p className="text-sm text-muted-foreground">
-        The factory&apos;s own pools: they run onboarding and the factory&apos;s other work. No
-        project runs on them.
-      </p>
+      <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+        <p>
+          The factory&apos;s own pools run onboarding and its other work. No project runs on them.
+        </p>
+        <p>
+          To add or change one, edit <code>pools</code> in <code>fact.yaml</code>, or in{" "}
+          <code>fact.production.yaml</code> for the hosted factory.
+        </p>
+      </div>
       {pools.isPending && <Loading label="Loading the pools…" />}
       {pools.isError && (
         <ErrorState message="Could not load the pools." onRetry={() => void pools.refetch()} />

@@ -166,7 +166,7 @@ Onboarding's Abandon is the same delete.
 
 **Admin** is in the user menu, for factory admins and in a local `fact dev`. It opens `/admin`: pages for operating the factory, picked in a left sidebar.
 
-**Pools** (`/admin/pools`) shows the factory's own pools in the Runners section's cards: pause, resume, runners, Connect a runner.
+**Pools** (`/admin/pools`) shows the factory's own pools in the Runners section's cards: pause, resume, runners, Connect a runner. A line says which settings file declares them.
 
 **Kill switch** (`/admin/kill-switch`) says whether the factory is halted, by whom, since when and why, with:
 
