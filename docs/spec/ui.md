@@ -65,7 +65,7 @@ A project is `/projects/<project>`, whose default page is its Home. Under it:
 | Path | Page |
 | --- | --- |
 | `inbox` | Inbox; `?item=<id>` opens an item |
-| `chats`, `chats/<key>`, `chats/new` | Chats, one chat, a chat before its first message |
+| `chats`, `chats/<key>`, `chats/new`, `chats/edit` | Chats, one chat, a chat before its first message, the project's AI edit |
 | `tasks`, `tasks/<key>` | Tasks, a task's page; `tasks/<key>/plan` redirects to the task's chat |
 | `runs`, `runs/<id>` | Runs, a run's page |
 | `insights` | Insights, per project and per workflow |

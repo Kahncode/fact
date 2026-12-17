@@ -24,11 +24,13 @@ The bottom-right corner shows the fact version and commit the API runs, read eve
 
 Routes are declared in code, not generated from files, so a fresh clone type-checks with no code generation step first.
 
-A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes both a task key and `new`: a key always holds a `:`, so `new` is never one.
+A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes a task key, `new` or `edit` (the project's AI edit): a key always holds a `:`, so neither is ever one.
 
 Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/admin/pools`, `/admin/kill-switch`, `/login` and `/privacy`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
+
+What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): AI edit's prefilled message and the notice of a deleted project. It survives a reload and Back, and a copied link does not carry it.
 
 ## Calling the API
 

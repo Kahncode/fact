@@ -13,7 +13,7 @@ import {
 } from "./theme-helpers";
 
 // The light and dark themes (docs/design/foundations.md, Dark theme) against the seeded API: the key pages render
-// in both themes (choosing one is `themes-choice.spec.ts`'s): every page the scenarios visit, the login page, AI edit's page, Admin's Kill switch halted and not
+// in both themes (choosing one is `themes-choice.spec.ts`'s): every page the scenarios visit, the login page, AI edit's chat, Admin's Kill switch halted and not
 // (with the halted banner), an inbox item, the run graph, a step's log, a step's
 // filed tasks and the Insights charts included. With FACT_SCREENS set (`pnpm e2e:screens`), each screenshot is also
 // written to `e2e/.screens/<name>-<theme>.png`, and each key page is screenshotted, for a person or an agent to open and
@@ -94,13 +94,15 @@ for (const theme of THEMES) {
     expect(errors).toEqual([]);
   });
 
-  test(`the AI edit page renders in the ${theme} theme`, async ({ page }) => {
+  test(`AI edit's chat renders in the ${theme} theme`, async ({ page }) => {
     const errors = await withSystemTheme(page, theme);
     // Settings' AI edit starts `demo`'s edit (`scripts/seeded_edit.py`): the agent speaks first
     await page.goto("/projects/demo/settings");
     await page.getByRole("button", { name: "AI edit" }).click();
-    await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
-    await expect(page.getByText(/What would you like to change/)).toBeVisible();
+    await expect(page).toHaveURL(/\/projects\/demo\/chats\/fact.*edit-\d+$/);
+    await expect(
+      page.getByRole("region", { name: "Conversation" }).getByText(/What would you like to change/),
+    ).toBeVisible();
     expect(await background(page, "body")).toBe(PAPER[theme]);
     await screenshot("demo-edit", theme, await page.screenshot({ fullPage: true }));
     expect(errors).toEqual([]);

@@ -93,6 +93,6 @@ test("a config fact cannot read leaves no pool: the section says so and leads to
   fireEvent.click(fix);
 
   await expect
-    .poll(() => (router.state.location.search as { message?: string }).message)
+    .poll(() => router.state.location.state.message)
     .toContain("task_source.type: Field required");
 });

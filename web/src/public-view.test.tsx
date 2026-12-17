@@ -142,11 +142,17 @@ test("a signed-in viewer reads: the viewer's banner, its Inbox, no Settings, eve
   await expectReadOnly(await screen.findByRole("button", { name: "New task" }), VIEWER_HINT);
 });
 
-test("a signed-in viewer's settings opens the project's Home", async () => {
-  serve("viewer");
-  const router = renderAt("/projects/demo/settings");
-  await expect.poll(() => router.state.location.pathname).toBe("/projects/demo");
-});
+test.each([
+  ["viewer", "settings"],
+  ["member", "chats/edit"],
+] as const)(
+  "a signed-in %s's %s, an admin's page, opens the project's Home",
+  async (role, page) => {
+    serve(role);
+    const router = renderAt(`/projects/demo/${page}`);
+    await expect.poll(() => router.state.location.pathname).toBe("/projects/demo");
+  },
+);
 
 test.each([
   ["anonymous", READ_ONLY_HINT],

@@ -1,12 +1,14 @@
+import { useLocation, type HistoryState } from "@tanstack/react-router";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { EditPage } from "@/routes/edit";
+import { EditChat } from "@/routes/edit";
 import { runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
+const KEY = "fact:_factory/edit-1";
 const DIFF = [
   "diff --git a/.fact/project.yaml b/.fact/project.yaml",
   "--- a/.fact/project.yaml",
@@ -17,7 +19,7 @@ const DIFF = [
 ].join("\n");
 const RUN = runDetail({
   id: "r1",
-  task_key: "fact:_factory/edit-1",
+  task_key: KEY,
   workflow_type: "edit",
   trigger: "plan",
   status: "running",
@@ -62,13 +64,26 @@ function serve(edit: Schemas["CurrentEdit"], session = WAITING, run = RUN) {
       calls.push(`start "${(await request.json()).message}"`);
       const started = { run_id: "r2", workflow_id: "w", workflow_type: "edit" };
       return response(201).json({
-        key: "fact:_factory/edit-1",
+        key: KEY,
         run: { ...started, project: "_factory" },
         resumed: false,
       });
     }),
   );
   return calls;
+}
+
+const CHATS = "/projects/acme/chats/";
+
+/** The chat of the address's key, as Chats opens it. */
+function Opened() {
+  const key = decodeURIComponent(useLocation().pathname.slice(CHATS.length));
+  return <EditChat project="acme" chatKey={key} />;
+}
+
+/** Opens the project's AI edit, `chats/edit`, with what the navigation hands over. */
+function openChat(state?: HistoryState) {
+  return renderWithRouter(<Opened />, `${CHATS}edit`, state).router;
 }
 
 async function tooltipOf(button: HTMLElement): Promise<string | null> {
@@ -79,8 +94,8 @@ async function tooltipOf(button: HTMLElement): Promise<string | null> {
 }
 
 test("Open PR stays off, saying why, until the last fact-check passed; the panel shows the .fact/ diff", async () => {
-  serve({ state: "running", key: "k", run_id: "r1" }, { ...WAITING, check_passed: false });
-  renderWithRouter(<EditPage project="acme" message={undefined} onStarted={vi.fn()} />);
+  serve({ state: "running", key: KEY, run_id: "r1" }, { ...WAITING, check_passed: false });
+  openChat();
 
   const open = await screen.findByRole("button", { name: "Open PR" });
   expect(open).toBeDisabled();
@@ -92,10 +107,10 @@ test("Open PR stays off, saying why, until the last fact-check passed; the panel
 
 test("once fact-check passed, Open PR opens the PR", async () => {
   const calls = serve(
-    { state: "running", key: "k", run_id: "r1" },
+    { state: "running", key: KEY, run_id: "r1" },
     { ...WAITING, check_passed: true, can_commit: true },
   );
-  renderWithRouter(<EditPage project="acme" message={undefined} onStarted={vi.fn()} />);
+  openChat();
 
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Open PR" })).toBeEnabled();
@@ -108,7 +123,7 @@ test("once fact-check passed, Open PR opens the PR", async () => {
 
 test("a refused Open PR says why", async () => {
   serve(
-    { state: "running", key: "k", run_id: "r1" },
+    { state: "running", key: KEY, run_id: "r1" },
     { ...WAITING, check_passed: true, can_commit: true },
   );
   server.use(
@@ -118,7 +133,7 @@ test("a refused Open PR says why", async () => {
       }),
     ),
   );
-  renderWithRouter(<EditPage project="acme" message={undefined} onStarted={vi.fn()} />);
+  openChat();
 
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Open PR" })).toBeEnabled();
@@ -127,10 +142,10 @@ test("a refused Open PR says why", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("The PR was not opened:");
 });
 
-test("once the PR is open the page links it, and Continue starts a new session on it", async () => {
+test("once the PR is open the chat links it, and Continue starts a new session on it", async () => {
   const done = runDetail({ ...RUN, status: "finished", outcome: "succeeded" });
-  const calls = serve({ state: "open_pr", key: "k", run_id: "r1", pr: PR }, WAITING, done);
-  renderWithRouter(<EditPage project="acme" message={undefined} onStarted={vi.fn()} />);
+  const calls = serve({ state: "open_pr", key: KEY, run_id: "r1", pr: PR }, WAITING, done);
+  openChat();
 
   expect(await screen.findByText("PR opened")).toBeInTheDocument();
   for (const link of screen.getAllByRole("link", { name: "PR #7" })) {
@@ -142,12 +157,9 @@ test("once the PR is open the page links it, and Continue starts a new session o
   });
 });
 
-test("a message from the address is prefilled and editable, and nothing starts before Send", async () => {
+test("a handed message is prefilled and editable, nothing starts before Send, which opens the edit's own chat", async () => {
   const calls = serve({ state: "none" });
-  const onStarted = vi.fn();
-  renderWithRouter(
-    <EditPage project="acme" message="Fix the import error" onStarted={onStarted} />,
-  );
+  const router = openChat({ message: "Fix the import error" });
 
   const field = await screen.findByRole("textbox", { name: "Message" });
   expect(field).toHaveValue("Fix the import error");
@@ -155,7 +167,24 @@ test("a message from the address is prefilled and editable, and nothing starts b
   expect(calls).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => {
-    expect(onStarted).toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe(CHATS + encodeURIComponent(KEY));
   });
+  expect(router.state.location.state.message).toBeUndefined();
   expect(calls).toEqual(['start "Fix the import error in standard.py"']);
+});
+
+test("a draft opens at its own chat, the handed message prefilled there", async () => {
+  serve(
+    { state: "draft", key: KEY, run_id: "r1" },
+    WAITING,
+    runDetail({ ...RUN, status: "finished", outcome: "stopped" }),
+  );
+  const router = openChat({ message: "Fix the import error" });
+
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe(CHATS + encodeURIComponent(KEY));
+  });
+  expect(await screen.findByRole("textbox", { name: "Message" })).toHaveValue(
+    "Fix the import error",
+  );
 });
