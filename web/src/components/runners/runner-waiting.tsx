@@ -17,7 +17,7 @@ function NothingYet({
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-xs text-sage-ink">
-        Nothing once the terminal is done?
+        The commands finished, but the runner hasn&apos;t connected?
       </summary>
       <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
         <li>
