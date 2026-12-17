@@ -94,7 +94,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `site/` | The public website `sofact.dev` |
 | `brand/pencil/` | Sources of the generated pencil images, in LFS and never shipped; `scripts/pencil_masks.py` makes the masks the UI and the site show |
 | `scripts/` | Development, CI and deploy scripts, all Python, with their tests in `scripts/tests/` |
-| `testing/` | Test helpers every package's tests import by name: the one way to start a Temporal environment, the pinned Temporal CLI, CI's test shards and their durations |
+| `testing/` | Test helpers every package's tests import by name: the one way to start a Temporal environment, the pinned Temporal CLI and time-skipping test server, CI's test shards and their durations |
 | `docker/` | The images: `api`, `control-worker`, `temporal`, `temporal-ui`, `cloudflared` and `demo` |
 | `deploy/temporal/` | The `temporal` image's config, entrypoint and server with fact's authorizer |
 | `.railway/railway.py` | The hosted factory as Infrastructure as Code |
