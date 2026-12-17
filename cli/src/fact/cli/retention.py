@@ -17,7 +17,7 @@ from fact.cli.removal import Report, delete
 from fact.core.artifacts import STEP_LOGS, InvalidArtifactKeyError, LocalArtifactStore, run_prefix
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.enums import RunStatus
-from fact.core.models import Run
+from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from sqlalchemy import func, select
 
@@ -60,6 +60,30 @@ async def _runs(settings: Settings, cutoff: datetime) -> Runs:
         await engine.dispose()
     ended = sorted(run_id for run_id, ended_at in rows if _utc(ended_at) < cutoff)
     return Runs(ended, open_runs or 0)
+
+
+async def _open_projects(settings: Settings) -> set[str]:
+    engine = create_engine(database_url(settings))
+    try:
+        async with session_factory(engine)() as session:
+            open_run = (Run.status != RunStatus.FINISHED) | Run.ended_at.is_(None)
+            ids = (await session.execute(select(Run.project_id, Run.for_project_id).where(open_run))).all()
+            wanted = {project_id for row in ids for project_id in row if project_id is not None}
+            names = await session.scalars(select(Project.name).where(Project.id.in_(wanted))) if wanted else []
+            return set(names)
+    finally:
+        await engine.dispose()
+
+
+def open_projects(settings: Settings) -> set[str]:
+    """
+    Return the projects of every open run, both its own and the one it works for; none without a database.
+
+    A run's runner pool is one of these projects' (`<project>/<pool>`), so are the repository caches it can use.
+    """
+    if not settings.db_path.is_file():
+        return set()
+    return asyncio.run(_open_projects(settings))
 
 
 def ended_runs(settings: Settings, cutoff: datetime) -> Runs:

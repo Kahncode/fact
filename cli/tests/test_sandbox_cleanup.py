@@ -233,23 +233,28 @@ def test_reset_removes_every_tools_and_repository_cache_volume(docker: FakeDocke
     assert [v.name for v in docker.volumes_] == ["pgdata", "fact-repos-someone"]
 
 
-def test_cleanup_lists_the_repository_caches_no_container_mounts(settings: Settings) -> None:
-    unused, mounted = (
+def test_cleanup_lists_the_repository_caches_no_container_mounts_and_no_open_run_uses(settings: Settings) -> None:
+    unused, mounted, busy = (
         Volume("fact-repos-acme.box-1", "", repos_label="true"),
         Volume("fact-repos-acme.box-2", "", repos_label="true"),
+        Volume("fact-repos-busy.box-1", "", repos_label="true"),  # refreshed, its container not started yet
     )
-    docker = FakeDocker([], [], [unused, mounted, Volume("fact-repos-someone", ""), Volume("pgdata", "")])
+    volumes = [unused, mounted, busy, Volume("fact-repos-someone", ""), Volume("pgdata", "")]
+    docker = FakeDocker([], [], list(volumes))
     docker.mounted = {mounted.name, "pgdata"}
     report, lines = _report(dry_run=True)
 
-    clean_sandboxes(settings, report, docker, ended={})
+    clean_sandboxes(settings, report, docker, ended={}, open_projects=lambda: {"busy"})
 
     listed = [line for line in lines if line.startswith("would remove")]
     assert listed == [
-        f"would remove repository cache volume {unused.name}: no container mounts it: the next run fills it again"
+        (
+            f"would remove repository cache volume {unused.name}: no container mounts it and no open run uses it: "
+            "the next run fills it again"
+        )
     ]
-    assert [v.name for v in docker.volumes_] == [unused.name, mounted.name, "fact-repos-someone", "pgdata"]
+    assert docker.volumes_ == volumes
 
-    clean_sandboxes(settings, _report()[0], docker, ended={})
+    clean_sandboxes(settings, _report()[0], docker, ended={}, open_projects=lambda: {"busy"})
 
-    assert [v.name for v in docker.volumes_] == [mounted.name, "fact-repos-someone", "pgdata"]
+    assert docker.volumes_ == volumes[1:]

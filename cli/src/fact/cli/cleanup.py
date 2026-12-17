@@ -8,8 +8,9 @@ removed factory pins leave `git worktree list`. Ended runs (`fact.cli.retention`
 ended; open runs are never touched. The chats' sandboxes (`fact.cli.light_cleanup`): their session folders of those
 runs, and the shared light containers nothing uses. In Docker (`fact.cli.sandbox_cleanup`), the containers and volumes
 of those runs, the sandbox images no remaining project version names and the tools volumes (`fact-harness`,
-betterleaks) of versions no remaining factory pin uses, and the repository cache volumes no container mounts. `--older-than` is only a cutoff: it keeps the files and
-sandboxes of runs that ended more recently. `--dry-run` prints what it would do and changes nothing.
+betterleaks) of versions no remaining factory pin uses, and the repository cache volumes no container mounts and no
+open run can use. `--older-than` is only a cutoff: it keeps the files and sandboxes of runs that ended more recently.
+`--dry-run` prints what it would do and changes nothing.
 """
 
 import subprocess
@@ -23,7 +24,7 @@ from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.processes import RunDir
 from fact.cli.removal import Report
-from fact.cli.retention import clean_ended_runs, parse_duration
+from fact.cli.retention import clean_ended_runs, open_projects, parse_duration
 from fact.core.process_records import find_process, recorded
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
@@ -87,7 +88,7 @@ def run_cleanup(
     docker = docker or sandbox_docker.default_docker()
     light_cleanup.clean_local_sessions(settings, report, ended)
     light_cleanup.clean_light_containers(report, docker, ended)
-    sandbox_cleanup.clean_sandboxes(settings, report, docker, ended)
+    sandbox_cleanup.clean_sandboxes(settings, report, docker, ended, lambda: open_projects(settings))
 
 
 def cleanup(
