@@ -26,6 +26,8 @@ STEPS: list[tuple[list[str], Path]] = [
     (["uv", "run", "--no-project", "python", "-I", "core/src/fact/core/betterleaks.py", ".tools"], ROOT),
     # the pinned Temporal CLI, the same way: the tests' dev server (testing/temporal_server.py)
     (["uv", "run", "--no-project", "python", "-I", "testing/temporal_cli.py", ".tools"], ROOT),
+    # and the pinned time-skipping test server (`start_time_skipping`), which temporalio would otherwise download
+    (["uv", "run", "--no-project", "python", "-I", "testing/temporal_test_server.py", ".tools"], ROOT),
 ]
 HINTS = {"uv": "install uv", "pnpm": "corepack enable"}
 
