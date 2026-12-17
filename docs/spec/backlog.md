@@ -142,7 +142,6 @@ Run the pinned local factory as containers, as the Supabase CLI runs its stack: 
 
 None of these has an issue.
 
-- **Budgets per project**: a limit on what a project spends in a day, and what reaching it does. The mechanism, a pause or a hold of the next steps, is to be designed, with its alerts.
 - **Notification rules**: which events notify whom and on which channel, and notifications addressed to a person (who started the run, or is assigned) instead of the whole project. Slack and Discord are later channels.
 - **Quiet hours**: a span in which nothing but an error interrupts a person.
 - **Reminders**: a second notification for a gate or a review nobody answered.

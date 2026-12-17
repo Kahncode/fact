@@ -38,7 +38,19 @@ A workflow chooses its image and may add its own `docker run` arguments.
 
 Arguments apply in order: fact's, then the runner's, then the workflow's, so the most specific wins.
 
-The runner refuses a workflow's arguments that weaken the isolation (`--privileged`, host mounts and the like), unless the runner's owner allows it.
+The runner refuses a workflow's arguments that weaken the isolation, unless its owner allows it with a setting of that pool. Everything else passes.
+
+Refused, in every spelling Docker accepts:
+
+- more rights: `--privileged`, `--cap-add`, `--security-opt`, `--device` and its variants, `--gpus`, `--user`, `--group-add`, `--runtime`;
+- the host's files: `--volume`, `--mount`, `--volumes-from`, `--env-file`, `--label-file`, `--cidfile`;
+- the host's or another container's namespaces and cgroups: `--network`, `--pid`, `--ipc`, `--uts`, `--userns`, `--cgroupns` and `--cgroup-parent`;
+- ports published on the host, and limits above the runner's own (`--memory`, `--cpus`, `--pids-limit`);
+- what fact itself sets to manage the container: its name, labels, entrypoint and image.
+
+A version with such an argument is refused when it loads, naming the workflow and the argument. The project check reports it too.
+
+A list of refusals, not of permitted arguments, so a project can tune its container freely. Its cost is that a new dangerous Docker option passes until it is added to the list.
 
 A machine's risk and resources are its owner's, so a project's config cannot by itself open another person's machine.
 

@@ -95,13 +95,17 @@ A run waiting on a person keeps no slot, no sandbox and no workspace. A gate, a 
 
 Before the wait, the run:
 
-1. commits what is left uncommitted as a `wip:` commit, and pushes its branch;
+1. commits what is left uncommitted as a `wip:` commit, and pushes its branch. A step limited to some paths first undoes what it changed outside them; a read-only step undoes everything;
 2. saves the agent session's files to the artifact store, when the wait is inside a session;
 3. gives back its slot and tears its sandbox and workspace down.
 
 When the wait ends with work to do, the run asks for a slot, ahead of any new task ([scheduling](scheduling.md)). It prepares a fresh workspace from the pushed branch and restores the session, so the agent keeps its context.
 
 The pushed branch, the saved session and Temporal's state are all a run needs to resume without loss. So the answer may come weeks later, and the run may resume on another machine of its pool.
+
+A push or a session save that fails is retried with growing delays for an hour, and the run keeps its workspace meanwhile. Still failing, the run ends `failed` and says what was not saved. Why: a workspace cannot be kept for weeks, and work must not be lost silently.
+
+A run held by its pool's pause or its project's budget waits the same way ([runner pools](runner-pools.md)).
 
 What the run waits on decides, and no setting does. Waiting for CI is not a long wait: it takes minutes, and a red CI needs the workspace at once.
 

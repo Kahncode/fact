@@ -143,11 +143,11 @@ A pool has one cap, `max_concurrent_runs` (default 2), declared with the pool in
 
 Grants also stay within the pool's live capacity: the free slots its connected runners advertise. Extra work shows as Queued.
 
-A paused pool is unavailable, and an unavailable pool starts no new task. Who pauses one, and when, is in [Runner pools](runner-pools.md). How a pause holds the steps of runs already going is to be designed.
+A paused pool is unavailable, and an unavailable pool starts no new task. Who pauses one, and when, is in [Runner pools](runner-pools.md). Runs already going are held too, at their next step that needs the runner: they give their slot back and ask for it again, and no slot is granted in a paused pool.
 
-A budget per project is in the [backlog](backlog.md).
+A project that has spent its daily budget is held the same way, alone in its pools ([Budgets](runner-pools.md#budgets)).
 
-A person's start never waits: it ignores the cap, the pool's capacity and its pause.
+A person's start never waits: it ignores the cap, the pool's capacity, its pause and the project's budget.
 
 A run a person waits on (planning, onboarding: a light workspace) also resumes past the cap, so it gets its slot at once after every wait.
 
@@ -155,11 +155,11 @@ A run a person waits on (planning, onboarding: a light workspace) also resumes p
 
 Scoring and benchmark runs take a slot like any run, but start only when no ready task and no run asking for its slot back waits in the pool ([Experiments](experiments.md#background-runs-and-slots)).
 
-### Usage limits are not a wait
+### Usage limits
 
-A step that the harness account refuses is a failed step, and follows the normal failure path, the failure cap included. No run waits for a usage window.
+The pool's pause reacts before the account's limit is reached, which makes a refusal rare. A session the account does refuse waits for the reset and resumes; it is not a failure and does not count toward the failure cap ([Runner pools](runner-pools.md#a-refused-session-waits-and-resumes)).
 
-Why: nothing in a run should worry about usage. The pool's pause reacts before the limit is reached, which makes a refusal rare.
+No workflow handles usage: the framework does, in one place.
 
 ## Seeing what the scheduler will do
 

@@ -72,9 +72,21 @@ The factory stores one fact per pool, a pause: until when, why, and who set it. 
 
 `start_next` starts no new task in an unavailable pool. The hold says who paused it and until when, in the scheduler's preview and in the pool's listing. A run a person starts is not held by a pause.
 
-How a pause holds the steps of runs already going is to be designed.
+### What a pause holds
 
-The end of a pause is caught by the next scheduling pass: a task sync, or a person clearing it.
+A run already going stops at its next step that needs the runner: an agent session, a check, a setup. It goes into a [long wait](runs.md#long-waits), giving back its slot and its workspace, and asks for a slot again. `start_next` grants none until the pause ends, then serves the runs waiting before any new task.
+
+Why every step and not agent sessions alone: one rule, and a person who pauses a pool can empty a machine quickly.
+
+A step that is running finishes. A pause never interrupts a session, which would lose the turn and pay for it twice.
+
+Work that needs no runner goes on: waiting for CI, reading reviews, merging.
+
+Two runs are not held, since a person asked for them knowing of the pause: one a person started while the pool was already paused, and a planning or onboarding session, which a person is waiting on.
+
+The run's page and the runs list say what holds it and until when. There is no notification per run: the project's banner says the pool is paused.
+
+The end of a pause is caught by the next scheduling pass: a task sync, or a person clearing it. It starts new tasks and grants the slots held.
 
 ### Who pauses
 
@@ -110,15 +122,27 @@ The reserve is the share left so that runs in progress can finish.
 
 With an API key nothing is read and nothing pauses.
 
-### A rejected step is a failed step
+### A refused session waits and resumes
 
-A step the account refuses is not special: it ends `failed_error` and follows the normal failure path, the failure cap included. There is no run-level wait and no notification of its own.
+A session the account refuses is saved, the runner pauses its pools until the reset, and the run waits like any run the pause holds. After it, the same session resumes where it was.
 
-Nothing in a run should have to worry about usage. The reserve makes a rejection rare, and with overage credits it does not happen.
+When the harness gives no reset time, the pause lasts an hour. A session refused again waits again.
+
+It is not a failure: nothing counts toward the failure cap, and no notification is sent. Why: the work is sound and only the account is short, so failing would throw a session away and could hold the task for a person.
+
+This is the framework's, for every harness that reports a refusal, so no workflow handles usage. The reserve makes a refusal rare, and with overage credits it does not happen.
 
 ## Budgets
 
-A budget per project is in the [backlog](backlog.md).
+A project may set `budget_usd_per_day` in its `.fact/project.yaml`. None set: no limit.
+
+What counts is the cost its runs' steps reported since 00:00 UTC, dry, scoring and benchmark runs included. A step with no known cost counts nothing, since a cost is never estimated ([unknown cost](../adr/2026-11-27-unknown-cost-is-null.md)), and the project's page says how many there were.
+
+At 80% the project's admins get a warning. At 100% the project is held until 00:00 UTC, by the same rule as a paused pool: no new task starts, and runs going hold at their next step that needs the runner. Only this project is held. A running session finishes, so a day can go over by what it costs.
+
+The hold is a [project problem](project-problems.md), with one action for an admin: lift it for the rest of the day.
+
+A budget never fails or stops a run. Work that is held costs nothing and loses nothing.
 
 ## On-demand compute and managed compute
 

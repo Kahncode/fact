@@ -61,7 +61,9 @@ The card shows choices as buttons, and one click answers. The issue's comment nu
 
 Every gate can be opened with Discuss: an interactive session about its task and run, with an agent that has the task, the run's state (its steps, outputs and PRs) and the task's whole conversation.
 
-It works like a [planning session](planning-sessions.md): leaving it and coming back continues it.
+It works like a [planning session](planning-sessions.md): leaving it and coming back continues it. The gate stays open and can still be answered without it.
+
+The agent reads the code on the run's branch and changes nothing. A change made there would have to pass the checks and the review again; what should change goes to the run as instructions instead.
 
 Its outcome is the gate's answer: the instructions the person and the agent agreed on, which resume the run as an approval with a note does.
 

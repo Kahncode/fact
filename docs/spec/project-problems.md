@@ -22,9 +22,10 @@ Both are read from state and gone as soon as their cause is. The banner takes er
 | 5 | **A runner's problem** | Error while no runner of the pool can take work, else warning: "other runners carry on" | **Open Runners** |
 | 6 | **Deprecated uses in `.fact/`** | Warning | **Fix with AI** |
 | 7 | **Runner pool paused by its usage reserve**, until a reset | Warning | **Resume** |
-| 8 | **Project paused** | Info | **Resume** |
-| 9 | **Runner pool paused by a person** | Info | **Resume** |
-| 10 | **Default branch red** | Warning | None: it informs |
+| 8 | **Daily budget reached**, until 00:00 UTC | Warning | **Lift for today** |
+| 9 | **Project paused** | Info | **Resume** |
+| 10 | **Runner pool paused by a person** | Info | **Resume** |
+| 11 | **Default branch red** | Warning | None: it informs |
 
 What each case covers:
 

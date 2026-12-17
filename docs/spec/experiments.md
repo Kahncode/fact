@@ -208,4 +208,4 @@ On a public project the tab is public and read only: a visitor reads its three v
 Two things are not designed:
 
 - **Lagging quality signals**: a revert, a fix touching the same lines within days, a bug linking the PR. They need nothing new, since a score can be written long after its run ended.
-- **Budgets for scoring and benchmark runs**, which belong to a budget design across every run fact starts by itself, scheduled tasks included ([Backlog](backlog.md)).
+- **Budgets for scoring and benchmark runs**, apart from the project's daily one, which they count toward ([Runner pools](runner-pools.md#budgets)).

@@ -150,7 +150,7 @@ The end is a field of the result, from a fixed set, never guessed from text by t
 | `answered` | Judged by its structured answer |
 | `no_answer` | The step fails |
 | `credential_error` | A factory error: not retried, not counted toward the failure cap, the task not held, one notification |
-| `rate_limited` | `failed_error`, its reset shown when known |
+| `rate_limited` | Saved, and resumed after the reset ([runner pools](runner-pools.md#a-refused-session-waits-and-resumes)) |
 | `interrupted` | Resumed on the next attempt, as when a worker stops |
 | `error` | `failed_error` |
 
