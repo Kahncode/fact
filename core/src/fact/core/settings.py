@@ -144,9 +144,9 @@ class Settings(BaseSettings):
     # The PEM itself, where no file can be mounted (a Railway variable, `FACT_GITHUB_APP_PRIVATE_KEY`); wins over the path
     github_app_private_key: SecretStr | None = None
     github_api_url: str = "https://api.github.com"
-    # Hosted: the App's webhook is on (`POST /api/v1/github/webhook`): deliveries refresh the task mirror and wake
-    # waiting runs, so a run's polls slow to a fallback (`docs/spec/github.md`, Webhooks). Off: every wait polls as
-    # before.
+    # Hosted: the App's webhook is on (`POST /api/v1/github/webhook`): deliveries refresh the task mirror, wake waiting
+    # runs to poll at once (a wake never changes how often a wait polls, `fact.sdk.wakes`) and record config pushes,
+    # which the worker's config round reads before `git ls-remote` (`fact.worker.config_heads`). Off: none is accepted.
     github_webhooks: bool = False
     # The App's webhook secret, which signs each delivery (`X-Hub-Signature-256`); `FACT_GITHUB_WEBHOOK_SECRET` in `.env`
     github_webhook_secret: SecretStr | None = None

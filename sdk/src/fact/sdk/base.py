@@ -134,7 +134,7 @@ class FactWorkflow:
         What every Apply wrote so far is the run's `tasks` output, so a run that applied ends `succeeded`, not
         `nothing_to_do`; what this one wrote is also the `tasks` output of the run's last agent step.
 
-        `notify` tells a person of each task created (a `task_filed` notification, with Plan and Mark ready): for a
+        `notify` tells a person of each task created (a `task_filed` notification, with Plan and Drop): for a
         run nobody watches, such as `report`.
         """
         return await self.fact_run.plan_commit.write(proposal, notify=notify)

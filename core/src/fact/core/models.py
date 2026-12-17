@@ -177,7 +177,8 @@ class Run(Base):
     manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     # why a `needs_human` run ended, when a framework loop said (`fact.core.run_end.RunEnd`): the held card's reason
     end: Mapped[dict[str, Any] | None] = mapped_column(JSON)
-    # its task's mirror row, once mirrored; set NULL before the row is deleted (`fact.api.mirror.store`)
+    # its task's mirror row, once mirrored: a row a run references is never deleted, it stays closed
+    # (`fact.api.mirror.store`)
     task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"), index=True)
     # whether the run holds one of its pool's slots (`max_concurrent_runs` counts these): from its start until a long
     # wait (a gate, a question, a review) gives it back, and again from a grant (`fact.api.slots`)
