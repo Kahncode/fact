@@ -66,18 +66,27 @@ One panel, the same in Settings and in onboarding. It takes a person from a bare
 
 Why: on a server, the install and join lines alone fail, because an account, its access to Docker and a service that outlives the sign-in all have to exist first, and only an admin can set them up.
 
-1. **Where will it run?** My computer, A Linux server (a VPS or a dedicated machine), or A machine already running a fact runner. The answer decides the steps that follow.
-2. **What the machine needs**:
-   - on a computer, per OS (Windows, macOS, Linux): Docker running for a `docker` pool, or git LFS for a `local` one, git, and uv with its official one-line install;
-   - on a server, **Prepare the server**: one block that root runs once, the only step with admin rights (below);
+1. **Where will it run?** My computer, A Linux server (a VPS or a dedicated machine), or A machine already running a fact runner. The answer decides the steps that follow. Under it, **Run tasks without a sandbox** is unticked unless onboarding's choice was the machine without one: each machine says how it runs the pool, and the steps and `--type local` follow.
+2. **Which agents will it run?** Claude Code, Codex and Pi, any number of them. Those the project's harnesses use are ticked and cannot be unticked; the person may add others, to have the machine ready for them. Pi asks for its model provider.
+3. **What the machine needs**:
+   - on a computer, per OS (Windows, macOS, Linux): Docker running for a `docker` pool, or git LFS for a `local` one, git, then uv and the agents with their official one-line installs;
+   - on a server, **Prepare the server**: one block of `sudo` commands, the only step with admin rights (below);
    - no such step for a machine that already runs a runner.
-3. **The command**: install fact at the factory's version, then `fact runner join` with a new pool token in it. On a server it comes after the switch to the runner's account, and installs uv first. A machine that already runs a runner gets the join line alone.
-4. **Add your agent's secrets**: how to make the Claude token, the file the secrets go in, and the secrets the project's harnesses need as lines to fill in.
-5. **Waiting for your runner**, with what to check when nothing comes. It turns into "Connected: `<machine id>`" live, once the first heartbeat arrives.
+4. **The command**: install fact at the factory's version, then `fact runner join` with a new pool token in it. On a server it comes after the switch to the runner's account, and installs uv and the agents first. A machine that already runs a runner gets the join line alone.
+5. **Add your agents' secrets**: how to get each agent's token or key, the file the secrets go in, and the secrets the project's harnesses and the agents picked need as lines to fill in.
+6. **Waiting for your runner**, with what to check when nothing comes. It turns into "Connected: `<machine id>`" live, once the first heartbeat arrives.
 
 **Prepare the server** installs git, and Docker when missing, makes an account for the runner without sudo, lets it use Docker, and keeps its services running from boot. The person names the account, `fact` by default. The commands are for Debian and Ubuntu.
 
+The person stays signed in as themselves: each command that needs admin rights has its own `sudo`, and nothing asks them to become root. The runner's account has no password, so they enter it with `sudo -iu <account>`.
+
+A `local` pool gets every agent picked installed on the machine. A `docker` pool's are in fact's sandbox image, so it gets Claude Code alone, to make its token. On a server the person makes the token as the runner's account, opening the link it prints in their own browser.
+
+Every command of the panel can run again without harm: it skips or repeats what is already done. Why: people retry a setup that stopped halfway.
+
 The runner's account uses Docker through the `docker` group, which is as powerful as root on that machine, so the panel says to use a server that holds nothing else. Rootless Docker would be safer, but takes more setup.
+
+Docker is the default and the choice against it is a quiet one, with what it exposes. Why: few projects need the machine's own tools (a game engine, Xcode, a GPU), but those cannot run in a container.
 
 The token is made when the panel opens. The person names it, "Runner 1" by default, and it is shown once, with Copy.
 

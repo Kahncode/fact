@@ -200,7 +200,6 @@ export function PoolCard({
         <ConnectRunner
           project={project}
           pool={name}
-          runType="docker"
           secrets={secrets}
           onClose={() => {
             setConnecting(false);

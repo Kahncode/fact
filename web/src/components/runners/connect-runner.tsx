@@ -3,10 +3,12 @@ import { useId, useState, type ReactNode } from "react";
 
 import { projectPoolsQuery } from "@/api/pool-queries";
 import { versionQuery } from "@/api/queries";
+import { PickAgents } from "@/components/runners/agent-setup";
 import { PrepareServer } from "@/components/runners/prepare-server";
 import { Requirements } from "@/components/runners/requirements";
 import { RunnerCommand } from "@/components/runners/runner-command";
 import { RunnerSecrets, type Where } from "@/components/runners/runner-secrets";
+import { SandboxChoice } from "@/components/runners/sandbox-choice";
 import { RunnerWaiting } from "@/components/runners/runner-waiting";
 import { Code, Step } from "@/components/runners/setup-parts";
 import { useConnectToken } from "@/components/runners/use-connect-token";
@@ -14,7 +16,8 @@ import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
 import { RadioCards } from "@/components/ui/radio-cards";
 import { Surface } from "@/components/ui/surface";
-import { SERVER_ACCOUNT, serverInstall } from "@/lib/runner-setup";
+import { PI_PROVIDERS, agentSecrets, agentsOf, type AgentId } from "@/lib/agents";
+import { SERVER_ACCOUNT, serverInstall, switchAccount } from "@/lib/runner-setup";
 import {
   installCommand,
   joinCommand,
@@ -27,7 +30,7 @@ import {
 
 // Connect a runner (docs/spec/ui-settings.md, Connect a runner): one panel, the same in Settings and in
 // onboarding (which has no Close), that takes the person from a bare machine to a connected runner. Where it runs
-// decides the steps: what the machine needs (a server's, as root, its account included), the command with a new pool
+// decides the steps: what the machine needs (a server's, with sudo, its account included), the command with a new pool
 // token (made when the panel opens, shown once), the secrets the project's harnesses reference, then Waiting for your
 // runner, which turns into Connected once the runner's first heartbeat comes down the stream (the pools read refetches
 // on the project's hint, `@/api/pool-queries`).
@@ -79,9 +82,11 @@ function BeforeCommand({
   }
   return (
     <>
-      <p className="text-sm">Still as root, switch to the runner&apos;s account:</p>
-      <Code text={`su - ${account}`} label="The account switch" />
-      <p className="text-sm">Then install the runner and join this pool:</p>
+      <p className="text-sm">
+        Switch to the runner&apos;s account. If sudo asks for a password, it is yours:
+      </p>
+      <Code text={switchAccount(account)} label="The account switch" />
+      <p className="text-sm">Then, in that shell, install the runner and join this pool:</p>
     </>
   );
 }
@@ -89,14 +94,15 @@ function BeforeCommand({
 export function ConnectRunner({
   project,
   pool,
-  runType,
+  runType: firstRunType = "docker",
   secrets,
   onClose,
 }: {
   project: string;
   /** The pool's own name, such as `default`. */
   pool: string;
-  runType: RunType;
+  /** How the machine runs the pool until the person says otherwise: onboarding's choice, else Docker. */
+  runType?: RunType;
   /** The secret names the project's harnesses reference. */
   secrets: readonly string[];
   /** Settings' Close; onboarding has none. */
@@ -109,6 +115,13 @@ export function ConnectRunner({
   const [where, setWhere] = useState<Where>("computer");
   const [pickedOs, setOs] = useState<MachineOs>(thisOs);
   const [account, setAccount] = useState(SERVER_ACCOUNT);
+  const [pickedRunType, setRunType] = useState<RunType>();
+  const runType = pickedRunType ?? firstRunType;
+  // the project's own agents come with its secrets, which may load after the panel opens
+  const [added, setAdded] = useState<AgentId[]>([]);
+  const [piKey, setPiKey] = useState<string>(PI_PROVIDERS[0].secret);
+  const agents = [...new Set([...agentsOf(secrets), ...added])];
+  const needed = agentSecrets(secrets, agents, piKey);
   const os = where === "server" ? "linux" : pickedOs;
   const [firstName] = useState(() => nextRunnerName(pools.data?.find((p) => p.name === key)));
   const token = useConnectToken(project, pool, firstName);
@@ -128,14 +141,38 @@ export function ConnectRunner({
     if (where === "existing") return join;
     if (!version.data) return undefined;
     const install = installCommand(version.data.factory_sha);
-    return where === "server" ? serverInstall(install, join) : `${install}\n${join}`;
+    return where === "server"
+      ? serverInstall(install, join, agents, runType)
+      : `${install}\n${join}`;
   };
 
   const steps: SetupStep[] = [
     {
       id: "where",
       content: (
-        <RadioCards title="Where will it run?" value={where} options={WHERE} onChange={setWhere} />
+        <>
+          <RadioCards
+            title="Where will it run?"
+            value={where}
+            options={WHERE}
+            onChange={setWhere}
+          />
+          <SandboxChoice runType={runType} onRunType={setRunType} />
+        </>
+      ),
+    },
+    {
+      id: "agents",
+      title: "Which agents will it run?",
+      content: (
+        <PickAgents
+          secrets={secrets}
+          picked={agents}
+          onPicked={setAdded}
+          piKey={piKey}
+          onPiKey={setPiKey}
+          runType={runType}
+        />
       ),
     },
   ];
@@ -149,7 +186,7 @@ export function ConnectRunner({
     steps.push({
       id: "requirements",
       title: "Install what it needs",
-      content: <Requirements os={os} onOs={setOs} runType={runType} />,
+      content: <Requirements os={os} onOs={setOs} runType={runType} agents={agents} />,
     });
   }
   steps.push({
@@ -167,10 +204,10 @@ export function ConnectRunner({
       </>
     ),
   });
-  if (secrets.length > 0) {
+  if (needed.length > 0) {
     steps.push({
       id: "secrets",
-      title: "Add your agent's secrets",
+      title: "Add your agents' secrets",
       content: (
         <RunnerSecrets
           where={where}
@@ -179,7 +216,9 @@ export function ConnectRunner({
           onOs={setOs}
           project={project}
           pool={pool}
-          secrets={secrets}
+          secrets={needed}
+          agents={agents}
+          runType={runType}
         />
       ),
     });

@@ -1,5 +1,7 @@
-import { Code, OsTabs } from "@/components/runners/setup-parts";
-import { CLAUDE_TOKEN, envFiles, envLines, type MachineOs } from "@/lib/runners";
+import { AgentInstalls } from "@/components/runners/agent-setup";
+import { Code, External, OsTabs } from "@/components/runners/setup-parts";
+import type { AgentId } from "@/lib/agents";
+import { CLAUDE_TOKEN, envFiles, envLines, type MachineOs, type RunType } from "@/lib/runners";
 
 // Connect a runner's secrets step: where each value comes from, when fact knows it, and the file it goes in on that OS.
 
@@ -13,6 +15,8 @@ export function RunnerSecrets({
   project,
   pool,
   secrets,
+  agents,
+  runType,
 }: {
   where: Where;
   /** The server's account for the runner. */
@@ -22,6 +26,8 @@ export function RunnerSecrets({
   project: string;
   pool: string;
   secrets: readonly string[];
+  agents: readonly AgentId[];
+  runType: RunType;
 }) {
   const files = envFiles(os, project, pool);
   return (
@@ -30,22 +36,36 @@ export function RunnerSecrets({
         <>
           <p className="text-sm">Skip this if its runner already has them.</p>
           <OsTabs os={os} onOs={onOs} />
+          <AgentInstalls agents={agents} os={os} runType={runType} />
         </>
       )}
       {secrets.includes(CLAUDE_TOKEN) && (
         <>
           <p className="text-sm">
-            Make a Claude token: on a computer with Claude Code and a browser, run this and sign in.
-            It prints the token.
+            {where === "server" ? (
+              <>
+                Make a Claude token: still as <code>{account}</code>, run this. It gives a link to
+                open in your own browser and asks for the code you get there, then prints the token.
+              </>
+            ) : (
+              "Make a Claude token: run this and sign in. It prints the token."
+            )}
           </p>
           <Code text="claude setup-token" label="The Claude token command" />
         </>
       )}
+      {agents.includes("codex") && (
+        <p className="text-sm">
+          Codex signs in with an OpenAI API key:{" "}
+          <External href="https://platform.openai.com/api-keys">make one</External>.
+        </p>
+      )}
+      {agents.includes("pi") && (
+        <p className="text-sm">Pi signs in with your model provider&apos;s API key.</p>
+      )}
       {where === "server" ? (
         <>
-          <p className="text-sm">
-            On the server, still as <code>{account}</code>, open the runner&apos;s secrets file:
-          </p>
+          <p className="text-sm">Then open the runner&apos;s secrets file:</p>
           <Code text={`nano ${files.shared}`} label="The secrets file" />
         </>
       ) : (
