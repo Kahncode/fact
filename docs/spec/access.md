@@ -123,7 +123,7 @@ Inviting an address that already has an account sends the email again. Accounts 
 
 Why accounts and not a list of invitations in fact's database: the account already is the approval, and a second list would have to be kept in step with it. The API holds a Supabase secret key for this; it already holds that database's credentials.
 
-A GitHub account that was not invited is refused with a message that says which email address must match, and a button to ask to join the beta on [the site](site.md#signup).
+A GitHub account that was not invited is refused with a message that says which email address must match, and a **Keep me posted** link to the [site's signup](site.md#signup). Nothing in the UI asks to join the beta: the owner invites whom they choose.
 
 The account is the approval: whoever has one and signs in with GitHub gets a session, with or without a role on a project. Without a role they see only public projects, and may register a project of their own, which needs `admin` on its home.
 
