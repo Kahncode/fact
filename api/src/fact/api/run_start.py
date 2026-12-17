@@ -76,6 +76,9 @@ class FoundTask:
     forced: Forced | None = None  # a benchmark run's variant forced by Compare (`fact.api.benchmark_starts`)
     # the branch its workspace checks out when not the task's own: a gate's chat reads the gated run's
     branch: str | None = None
+    # a gate's chat on a factory run (onboarding): it runs on the factory's pool, as its gated run, its cost still its
+    # subject's (`works_for`)
+    factory_pool: bool = False
 
 
 def workflow_id(task_key: str, n: int) -> str:

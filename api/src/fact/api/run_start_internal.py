@@ -3,7 +3,9 @@ Find an internal task to start (`fact.api.run_start`): its mirror row, its body,
 
 An onboarding subject's are its registered rows; an AI edit's subject, and an experiment's analysis's, is its home
 alone, from its registered row, nothing of its `.fact/` read (it may be refused). A gate's chat's subject is the gated
-run's project, with all its repositories, checked out on the gated run's branch (`gated_branch`).
+run's project, with all its repositories, checked out on the gated run's branch (`gated_run`); it runs on its subject's
+pool, but a factory run's (onboarding's: its subject has no `.fact/project.yaml` nor a runner yet) runs on the
+factory's, where its gated run runs (`FoundTask.factory_pool`).
 """
 
 from fact.api.mirror.internal import task_of
@@ -14,6 +16,7 @@ from fact.api.run_start import FoundTask, StartError, Subject, run_number
 from fact.api.task_ref import TaskCheck, TaskReadError, project_files
 from fact.core.config_files import ConfigError
 from fact.core.enums import ProjectStatus
+from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -61,6 +64,7 @@ async def find_internal(
     edit = is_edit_task(row.key) or is_analyze_task(row.key)  # works for its subject, on its home alone
     chat = gate_of_chat(row.key)  # a gate's chat works for its subject too, on the gated run's branch
     subject = await _subject(settings, session, registered, row.subject, home_only=edit)
+    branch, factory_pool = await gated_run(session, chat[0]) if chat is not None else (None, False)
     return FoundTask(
         ref,
         config,
@@ -72,22 +76,26 @@ async def find_internal(
         subject=subject,
         works_for=subject.ref if (edit or chat) and subject is not None else None,
         onboarding_choices=row.onboarding_choices,
-        branch=await gated_branch(session, chat[0]) if chat is not None else None,
+        branch=branch,
+        factory_pool=factory_pool,
     )
 
 
-async def gated_branch(session: AsyncSession, run_id: str) -> str:
+async def gated_run(session: AsyncSession, run_id: str) -> tuple[str, bool]:
     """
-    Return the branch the gated run `run_id` works on: its task's, or a scheduled task's own for that run.
+    Return the branch the gated run `run_id` works on, and whether it runs on the factory's pool.
 
-    404 when the run is unknown.
+    Its branch is its task's, or a scheduled task's own for that run. It runs on the factory's pool when it is a factory
+    run working for no project (onboarding), not an AI edit's, which runs on its subject's. 404 when the run is unknown.
     """
     run = await session.get(Run, run_id)
     if run is None:
         raise StartError(404, f"The gate's run {run_id} is unknown")
     row = await find(session, run.task_key)
     scheduled = row is not None and row.cron is not None
-    return branch_name(run.task_key, run_number(run.workflow_id) if scheduled else None)
+    project = await session.get(Project, run.project_id)
+    factory_pool = run.for_project_id is None and project is not None and is_factory(project.name)
+    return branch_name(run.task_key, run_number(run.workflow_id) if scheduled else None), factory_pool
 
 
 async def _subject(
