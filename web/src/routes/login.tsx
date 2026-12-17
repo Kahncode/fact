@@ -1,31 +1,44 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useState } from "react";
 
-import { GitHubMark, Icon } from "@/components/icons";
+import { GitHubMark } from "@/components/icons";
 import { PencilImage } from "@/components/pencil-image";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Heading } from "@/components/ui/heading";
-import { Field, Input } from "@/components/ui/input";
 import { PRIVACY_PATH, afterLogin, returnedError, signedIn, startSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 
 // `/login`, outside the app shell: every other page sends a signed-out browser here (`router.tsx`). Hosted, people
-// sign in with Supabase Auth (GitHub or an email link; accounts exist only on the Supabase dashboard, so the email
-// link never creates one); back from Supabase, the page exchanges its access token for the API's session cookie.
-// Locally there is no Supabase: the one-time link `fact dev` prints signs in.
+// sign in with GitHub through Supabase Auth, and nothing else (docs/spec/access.md, Sign-in is GitHub, by
+// invitation); back from Supabase, the page exchanges its access token for the API's session cookie. An account
+// nobody invited is refused twice over: Supabase sends it back with an `error_code` (sign-ups are off), or the API
+// answers 403; either way the page says so and offers to ask to join the beta. Locally there is no Supabase: the
+// one-time link `fact dev` prints signs in.
+
+/** The landing page's form, with its private beta box ticked (docs/spec/site.md, signup). */
+export const JOIN_BETA_URL = "https://sofact.dev/?beta=yes#community";
 
 type Status =
   | { loginPhase: "idle" }
   | { loginPhase: "working" }
-  | { loginPhase: "sent"; email: string }
+  | { loginPhase: "not_invited" }
   | { loginPhase: "error"; message: string };
 
-const REFUSED = "This account cannot sign in to this factory.";
+async function exchange(accessToken: string): Promise<Status | "started"> {
+  try {
+    const started = await startSession(accessToken);
+    if (started === "started") return started;
+    if (started === "not_invited") return { loginPhase: "not_invited" };
+    return {
+      loginPhase: "error",
+      message: `Could not sign in: the API answered ${String(started)}.`,
+    };
+  } catch {
+    return { loginPhase: "error", message: "Could not sign in: the API is out of reach." };
+  }
+}
 
-// What Supabase answers an email link for an address with no account (sign-ups are off, `shouldCreateUser: false`).
-const NO_ACCOUNT = new Set(["user_not_found", "otp_disabled", "signup_disabled"]);
-
-/** Back from Supabase (or already signed in), go on to `target`; otherwise stay on the form. */
+/** Back from Supabase (or already signed in), go on to `target`; otherwise stay on the page. */
 function useSignInOnArrival(target: string, onSignedIn: (to: string) => void) {
   const [status, setStatus] = useState<Status>({ loginPhase: "working" });
   useEffect(() => {
@@ -38,14 +51,16 @@ function useSignInOnArrival(target: string, onSignedIn: (to: string) => void) {
       const session = supabase ? (await supabase.auth.getSession()).data.session : null;
       if (!session) {
         const error = returnedError(window.location);
-        return error ? { loginPhase: "error", message: error } : { loginPhase: "idle" };
+        if (error === "not_invited") return { loginPhase: "not_invited" };
+        return error ? { loginPhase: "error", message: error.message } : { loginPhase: "idle" };
       }
-      if (await startSession(session.access_token)) {
+      const next = await exchange(session.access_token);
+      if (next === "started") {
         onSignedIn(target);
         return { loginPhase: "working" };
       }
       await supabase?.auth.signOut();
-      return { loginPhase: "error", message: REFUSED };
+      return next;
     }
     void arrive().then((next) => {
       if (!canceled) {
@@ -83,6 +98,7 @@ export function LoginPage({
           <code className="font-mono">fact dev</code> for a new one.
         </p>
       )}
+      {status.loginPhase === "not_invited" && <NotInvited />}
       {status.loginPhase === "error" && (
         <Callout tone="error" role="alert">
           {status.message}
@@ -95,6 +111,26 @@ export function LoginPage({
   );
 }
 
+function NotInvited() {
+  return (
+    <Callout
+      tone="error"
+      role="alert"
+      actions={
+        <Button variant="secondary" size="sm" asChild>
+          <a href={JOIN_BETA_URL}>Ask to join the beta</a>
+        </Button>
+      }
+    >
+      <p className="font-medium">This GitHub account is not invited.</p>
+      <p>
+        fact is in private beta. If you were invited, sign in with the GitHub account whose primary
+        email received the invitation.
+      </p>
+    </Callout>
+  );
+}
+
 function SupabaseSignIn({
   status,
   setStatus,
@@ -102,13 +138,11 @@ function SupabaseSignIn({
   status: Status;
   setStatus: (status: Status) => void;
 }) {
-  const [email, setEmail] = useState("");
   if (!supabase) {
     return null;
   }
   const auth = supabase.auth;
   const back = window.location.href; // Supabase comes back here, keeping `?redirect=`
-  const working = status.loginPhase === "working";
 
   async function withGitHub() {
     setStatus({ loginPhase: "working" });
@@ -121,48 +155,10 @@ function SupabaseSignIn({
     }
   }
 
-  async function withEmail(event: SubmitEvent) {
-    event.preventDefault();
-    setStatus({ loginPhase: "working" });
-    const { error } = await auth.signInWithOtp({
-      email,
-      options: { shouldCreateUser: false, emailRedirectTo: back },
-    });
-    if (!error) {
-      setStatus({ loginPhase: "sent", email });
-    } else {
-      const refused = error.code !== undefined && NO_ACCOUNT.has(error.code);
-      setStatus({ loginPhase: "error", message: refused ? REFUSED : error.message });
-    }
-  }
-
-  if (status.loginPhase === "sent") {
-    return <p>We sent a sign-in link to {status.email}. Open it in this browser.</p>;
-  }
   return (
-    <div className="flex flex-col gap-4">
-      <Button onClick={() => void withGitHub()} disabled={working}>
-        <GitHubMark />
-        Continue with GitHub
-      </Button>
-      <form onSubmit={(event) => void withEmail(event)} className="flex flex-col gap-2">
-        <Field label="Email">
-          <Input
-            id="login-email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-            }}
-          />
-        </Field>
-        <Button type="submit" variant="secondary" disabled={working}>
-          <Icon name="mail" />
-          Email a sign-in link
-        </Button>
-      </form>
-    </div>
+    <Button onClick={() => void withGitHub()} disabled={status.loginPhase === "working"}>
+      <GitHubMark />
+      Continue with GitHub
+    </Button>
   );
 }

@@ -44,6 +44,22 @@ export function RepositoryPicker({
       </div>
     );
   }
+  if (repositories.length === 0) {
+    return (
+      <p className={cn(CARD, "px-4 py-3 text-sm text-muted-foreground")}>
+        The GitHub App reaches no repository you are an admin of yet.
+        {installUrl && (
+          <>
+            {" "}
+            <a href={installUrl} className="text-sage-ink hover:underline">
+              Install it on one
+            </a>
+            .
+          </>
+        )}
+      </p>
+    );
+  }
   const needle = filter.trim().toLowerCase();
   const matching = repositories.filter((repo) => repo.full_name.toLowerCase().includes(needle));
   return (
@@ -61,7 +77,9 @@ export function RepositoryPicker({
       <fieldset className={cn(CARD, "flex flex-col divide-y")}>
         <legend className="sr-only">Home repository</legend>
         {matching.length === 0 && (
-          <p className="px-4 py-3 text-sm text-muted-foreground">No repository matches.</p>
+          <p className="px-4 py-3 text-sm text-muted-foreground">
+            No repository matches <q>{filter.trim()}</q>.
+          </p>
         )}
         {matching.slice(0, SHOWN).map((repo) => (
           <Radio

@@ -105,7 +105,7 @@ A step's output follows a stream of its own ([web pages](web-pages.md)).
 
 ## Session and access
 
-The browser's session is the API's cookie ([auth](auth.md)). Hosted, the login page signs in with GitHub or an email link through Supabase, then exchanges the access token for the cookie once. Without Supabase's public settings in the build, it asks for the one-time link `fact dev` prints.
+The browser's session is the API's cookie ([auth](auth.md)). Hosted, the login page signs in with GitHub alone through Supabase, then exchanges the access token for the cookie once. An account nobody invited comes back from Supabase with `error_code=signup_disabled` (sign-ups are off) or gets 403 from the exchange; both show the same refusal, with **Ask to join the beta** to the site's form, while any other failure shows what failed (`lib/session.ts`, `returnedError` and `startSession`). Without Supabase's public settings in the build, it asks for the one-time link `fact dev` prints.
 
 A confirmed session is trusted for 30 seconds, so moving between pages does not wait for the API, and any 401 ends that trust. An API out of reach is not a sign-out: the page shows its own offline state.
 
