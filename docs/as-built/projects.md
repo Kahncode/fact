@@ -64,7 +64,7 @@ An unconfirmed repository gets no run token and no workspace clone, and no GitHu
 
 A project on a local checkout belongs to the machine's owner: nothing of it waits for confirmation.
 
-Recording a config version's repositories is `PUT /api/v1/runner/projects/{project}/repositories` for a runner, and `PUT /api/v1/projects/{project}/repositories` for the service. It also records the repository the project extends, whose pushes are then tracked, and the scorers the version defines.
+Recording a config version's repositories is `PUT /api/v1/runner/projects/{project}/repositories` for a runner, and `PUT /api/v1/projects/{project}/repositories` for the service. It also records the repository the project extends, whose pushes are then tracked, the scorers the version defines, and its chats' choices (`projects.chat_choices`), with, from a runner, the names of their secrets it lacks (`projects.choices_missing`).
 
 ## Pausing a project
 

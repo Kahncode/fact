@@ -1,6 +1,6 @@
 """The `Interactive` step type (run by `fact.sdk.interactive`), the state of the one a run is in, and its refusals."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -18,6 +18,8 @@ with workflow.unsafe.imports_passed_through():
         SessionStatus,
     )
     from fact.core.harness_spec import Harness
+    from fact.core.types import RunInput
+    from fact.sdk.interactive_choices import checked_choices, pick_refusal
     from fact.sdk.interactive_turns import commit_refusal, edit_refusal
     from fact.sdk.script import Script
     from fact.sdk.steps import Step
@@ -40,6 +42,9 @@ class Interactive[O: BaseModel](Step):
     `check`, a `Script` the workflow declares as a stage too, runs after each turn (its checkpoint done): whether it
     passed is on the session's status, and a commit is refused until the last one passed (instead of the agent saying
     its plan is complete). `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
+
+    `choices` offers the person several harnesses by name, the first the default, instead of one `harness`
+    (`fact.sdk.interactive_choices`): each must declare `resume`, and only the default's secrets are required.
     """
 
     needs_workspace = True
@@ -56,8 +61,10 @@ class Interactive[O: BaseModel](Step):
         paths: Sequence[str] | None = None,
         check: Script[Any, Any] | None = None,
         commit_label: str = "Commit plan",
+        choices: Mapping[str, Harness] | None = None,
     ) -> None:
         super().__init__(label, StepExecutor.AGENT)
+        self.choices = checked_choices(label, choices, harness)  # by name, the default first; empty: none
         if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
             msg = f"Interactive {label!r}: `paths` is a list of glob patterns, such as ['.fact/**']"
             raise TypeError(msg)
@@ -70,7 +77,8 @@ class Interactive[O: BaseModel](Step):
         self._prompt = prompt
         self.output = output
         self.writes = writes  # each turn ends with a checkpoint, as an `Agent` session does
-        self.harness = harness  # its turns' harness (`fact.sdk.harness`); None: the workflow's
+        # its turns' harness (`fact.sdk.harness`), the default choice with `choices`; None: the workflow's
+        self.harness = next(iter(self.choices.values())) if self.choices else harness
         self.paths = tuple(paths or ())  # the only paths its turns may change; empty: any
         self.check = check  # run after each turn; a commit waits for it to pass
         self.commit_label = commit_label
@@ -106,6 +114,12 @@ class Session:
     check_summary: str | None = None
     phase: SessionPhase | None = None  # where the running turn is (`state` thinking)
     queued: QueuedMessage | None = None  # the message sent while a turn ran: the next turn's, once this one ends
+    choice: str | None = None  # the step's choice its turns run on (`Interactive.choices`); None: it offers none
+
+    @property
+    def harness(self) -> Harness | None:
+        """The harness of its turns: the picked choice's, else the step's own (None: the workflow's)."""
+        return self.step.choices.get(self.choice or "", self.step.harness)
 
     def refusal(self, task_key: str) -> str | None:
         """Say why the commit cannot run now; None when it can."""
@@ -134,24 +148,29 @@ class Session:
             check_summary=self.check_summary,
             phase=self.phase if self.state == SessionState.THINKING else None,
             queued=self.queued,
+            choice=self.choice,
         )
 
 
-def action_refusal(session: Session, action: SessionAction, task_key: str) -> str | None:
+def action_refusal(session: Session, action: SessionAction, run: RunInput) -> str | None:
     """
-    Say why the step cannot take `action` now; None when it can. `task_key`: the run's task, a commit's subject.
+    Say why the step cannot take `action` now; None when it can. `run`: the run's input (its task, a commit's subject).
 
-    A message while a turn runs is taken (queued, `Session.queued`); Cancel only while one is queued.
+    A message while a turn runs is taken (queued, `Session.queued`); Cancel only while one is queued. A message's pick
+    (`SessionAction.choice`) is checked against the chat's current choice (`fact.sdk.interactive_choices`).
     """
     if action.action == SessionActionType.SEND and not action.text.strip():
         return "the message is blank"
+    picked = action.choice if action.action == SessionActionType.SEND else None
+    if picked is not None and (problem := pick_refusal(session.step, picked, session.choice, run)) is not None:
+        return problem
     if action.action == SessionActionType.CANCEL:
         return None if session.queued is not None else "no message is queued"
     if action.action == SessionActionType.SEND and session.state == SessionState.THINKING:
         return None  # queued behind the turn
     if session.state != SessionState.WAITING:
         return f"the step is {session.state}: wait for it to finish"
-    return _waiting_refusal(session, action, task_key)
+    return _waiting_refusal(session, action, run.task.key)
 
 
 def _waiting_refusal(session: Session, action: SessionAction, task_key: str) -> str | None:  # noqa: PLR0911

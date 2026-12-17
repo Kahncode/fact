@@ -7,6 +7,7 @@ import { Priority } from "@/components/tasks/task-bits";
 import { Tag } from "@/components/ui/chip";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { isHumanTask, shownType } from "@/lib/task-labels";
 import { isScheduleOff } from "@/lib/task-status";
 
 type Detail = Schemas["TaskDetail"];
@@ -18,7 +19,7 @@ type Detail = Schemas["TaskDetail"];
 const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 const TYPES = ["feature", "bug", "chore"] as const;
 const COMPLEXITIES = ["trivial", "standard", "complex"] as const;
-/** The labels the fields show; `type:epic` is not a work type, so it stays with the others. */
+/** The labels the fields show; `type:epic` is not a type a task shows, so it stays with the others. */
 const SHOWN = /^(fact:ready|fact:planned|priority:|complexity:|type:(?!epic$))/i;
 
 function canEdit(task: Detail): boolean {
@@ -105,16 +106,23 @@ function ReadySwitch({
   );
 }
 
-function Labels({ labels }: { labels: readonly string[] }) {
-  if (labels.length === 0) return <None />;
+/** The labels no field above shows. */
+function OtherLabels({ labels }: { labels: readonly string[] }) {
+  const others = labels.filter((label) => !SHOWN.test(label));
   return (
-    <ul aria-label="Labels" className="flex flex-wrap gap-1">
-      {labels.map((label) => (
-        <li key={label}>
-          <Tag>{label}</Tag>
-        </li>
-      ))}
-    </ul>
+    <Section term="Other labels">
+      {others.length === 0 ? (
+        <None />
+      ) : (
+        <ul aria-label="Labels" className="flex flex-wrap gap-1">
+          {others.map((label) => (
+            <li key={label}>
+              <Tag>{label}</Tag>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }
 
@@ -156,15 +164,19 @@ function EditableFields({ project, task }: { project: string; task: Detail }) {
         </span>
       </Section>
       <Section term="Type">
-        <Choice
-          name="Type"
-          value={task.type}
-          options={TYPES}
-          disabled={busy}
-          onChange={(type) => {
-            change({ type });
-          }}
-        />
+        {isHumanTask(task) ? (
+          "human"
+        ) : (
+          <Choice
+            name="Type"
+            value={task.type}
+            options={TYPES}
+            disabled={busy}
+            onChange={(type) => {
+              change({ type });
+            }}
+          />
+        )}
       </Section>
       <Section term="Complexity">
         <Choice
@@ -182,9 +194,7 @@ function EditableFields({ project, task }: { project: string; task: Detail }) {
           </p>
         )}
       </Section>
-      <Section term="Other labels">
-        <Labels labels={task.labels.filter((label) => !SHOWN.test(label))} />
-      </Section>
+      <OtherLabels labels={task.labels} />
     </>
   );
 }
@@ -219,14 +229,12 @@ export function TaskFields({ project, task }: { project: string; task: Detail })
   return (
     <>
       {task.schedule && <ScheduleReady project={project} task={task} />}
-      <Section term="Labels">
-        <Labels labels={task.labels} />
-      </Section>
       <Section term="Priority">
         <Priority task={task} />
       </Section>
-      <Section term="Type">{task.type}</Section>
+      <Section term="Type">{shownType(task)}</Section>
       <Section term="Complexity">{task.complexity}</Section>
+      <OtherLabels labels={task.labels} />
     </>
   );
 }

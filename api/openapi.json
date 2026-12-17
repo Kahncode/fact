@@ -695,6 +695,47 @@
         "title": "ChangeType",
         "type": "string"
       },
+      "ChatChoices": {
+        "description": "A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceOut"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "pick": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick"
+          },
+          "started": {
+            "default": false,
+            "title": "Started",
+            "type": "boolean"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "title": "ChatChoices",
+        "type": "object"
+      },
       "ChatOut": {
         "description": "One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.",
         "properties": {
@@ -763,6 +804,102 @@
           "unread"
         ],
         "title": "ChatOut",
+        "type": "object"
+      },
+      "ChoiceOut": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "off": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "title": "ChoiceOut",
+        "type": "object"
+      },
+      "ChoiceSpec": {
+        "description": "One choice of a step: its `name`, its harness's `label` and `icon`, its `command` and the `secrets` it needs.",
+        "properties": {
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Command",
+            "type": "array"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
+          "label": {
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "command"
+        ],
+        "title": "ChoiceSpec",
         "type": "object"
       },
       "Closing": {
@@ -2851,6 +2988,18 @@
       },
       "MessageIn": {
         "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
           "text": {
             "maxLength": 16000,
             "minLength": 1,
@@ -4019,6 +4168,18 @@
       },
       "PlanIn": {
         "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
           "message": {
             "default": "",
             "maxLength": 16000,
@@ -5513,6 +5674,17 @@
             "default": "",
             "title": "Author",
             "type": "string"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
           },
           "text": {
             "title": "Text",
@@ -8709,6 +8881,18 @@
       },
       "SessionIn": {
         "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
           "message": {
             "maxLength": 16000,
             "minLength": 1,
@@ -8875,6 +9059,17 @@
               }
             ],
             "title": "Check Summary"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
           },
           "commit_error": {
             "anyOf": [
@@ -9487,6 +9682,37 @@
           "at"
         ],
         "title": "SteeringStatus",
+        "type": "object"
+      },
+      "StepChoices": {
+        "description": "An interactive step's choices, by `workflow` and `step`: the first is the default.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceSpec"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Choices",
+            "type": "array"
+          },
+          "step": {
+            "maxLength": 100,
+            "title": "Step",
+            "type": "string"
+          },
+          "workflow": {
+            "maxLength": 100,
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflow",
+          "step",
+          "choices"
+        ],
+        "title": "StepChoices",
         "type": "object"
       },
       "StepCreate": {
@@ -11913,6 +12139,38 @@
               }
             ]
           },
+          "chat_choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StepChoices"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Choices"
+          },
+          "choices_missing": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices Missing"
+          },
           "config_version": {
             "anyOf": [
               {
@@ -11966,6 +12224,38 @@
                 "type": "null"
               }
             ]
+          },
+          "chat_choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StepChoices"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Choices"
+          },
+          "choices_missing": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices Missing"
           },
           "config_version": {
             "anyOf": [
@@ -14477,6 +14767,46 @@
           }
         },
         "summary": "Lift Budget"
+      }
+    },
+    "/api/v1/projects/{project}/chat-choices": {
+      "get": {
+        "description": "Return a new chat's choices: its planning workflow's step, the default picked; none without one.",
+        "operationId": "new_chat_choices_api_v1_projects__project__chat_choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChoices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Chat Choices"
       }
     },
     "/api/v1/projects/{project}/chats": {
@@ -18936,6 +19266,46 @@
         "summary": "Update Run"
       }
     },
+    "/api/v1/runs/{run_id}/chat/choices": {
+      "get": {
+        "description": "Return an open or paused chat's choices, with the pick it runs on; another harness's are off once started.",
+        "operationId": "run_chat_choices_api_v1_runs__run_id__chat_choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChoices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Chat Choices"
+      }
+    },
     "/api/v1/runs/{run_id}/chat/read": {
       "post": {
         "description": "Mark the chat of the run's task read by this person; the service, which is no person, marks nothing.",
@@ -19882,7 +20252,7 @@
     },
     "/api/v1/runs/{run_id}/session/messages": {
       "post": {
-        "description": "Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).\n\n409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs).",
+        "description": "Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).\n\n409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)\nis refused: unknown, on another harness than the chat's, or missing a secret on the runner.",
         "operationId": "send_message_api_v1_runs__run_id__session_messages_post",
         "parameters": [
           {

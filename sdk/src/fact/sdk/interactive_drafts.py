@@ -40,7 +40,9 @@ async def stop_draft(run: Run, session: Session, reason: str, say: Say) -> NoRet
     """
     session.state = SessionState.STOPPING  # no action is taken meanwhile
     if await run.long_waits.keep(session.step.id, session.session_id) and session.session_id is not None:
-        saved = SavedSession(run_id=run.input.run_id, stage_id=session.step.id, session_id=session.session_id)
+        saved = SavedSession(
+            run_id=run.input.run_id, stage_id=session.step.id, session_id=session.session_id, choice=session.choice
+        )
         await run.lifecycle.record_output(
             RunOutput(output_type=OutputType.SESSION, key=SESSION_KEY, data=saved.model_dump(mode="json"))
         )

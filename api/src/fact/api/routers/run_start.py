@@ -29,6 +29,7 @@ from fact.api.auth.access import is_factory_admin
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_start
 from fact.api.authors import author_of
+from fact.api.chat_choices import start_pick
 from fact.api.deps import get_session
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input, forcing
 from fact.api.factory_halt import refuse_if_halted
@@ -170,6 +171,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     dry: DryStart | None = None,
     scores_runs: list[str] | None = None,
     benchmark: BenchmarkStart | None = None,
+    choice: str | None = None,
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -178,7 +180,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     starts it (`runs.started_by_user`), None for the scheduler or the factory itself; `author` names them on
     `body.instructions`. The run gets every instruction pending for the task (`fact.api.run_instructions`), and
     `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR), and `message`, said by
-    `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt).
+    `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt), and
+    `choice`, the chat's pick among its step's choices (`fact.api.chat_choices.start_pick`, which refuses a bad one).
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
     instead, an onboarding restart's), its trigger `restart` with `restart` (a lost run started again), and its run
@@ -201,6 +204,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     trigger = _route_trigger(scheduled=body.scheduled, plan=plan, restart=restart)
     found, pin = await _routed(settings, session, client, found, pool=pool, body=body, trigger=trigger)
     wf_type = workflow_type(found)
+    picked = await start_pick(session, found.ref.name, wf_type, found.check.task.key, choice)
     bases = dry_bases(found, dry)
     if not body.scheduled and found.check.task.needs_human and dry is None:
         await _release(settings, session, found)
@@ -244,6 +248,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
                 "opening_context": opening_context,
                 "resume_message": RunInstruction(author=author, at=utcnow(), text=message) if message else None,
                 "scores_runs": list(scores_runs or []),
+                **picked,
             }
         )
         spec = dry_input(spec, bases, dry)

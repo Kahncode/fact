@@ -66,6 +66,7 @@ A status dot is never the only carrier: pair it with its word or a tooltip.
 | `pr-open` | `oklch(0.52 0.12 150)` | `oklch(0.72 0.12 150)` | An open PR. |
 | `pr-merged` | `oklch(0.5 0.15 300)` | `oklch(0.74 0.13 300)` | A merged PR. |
 | `pr-closed` | `oklch(0.5 0.16 28)` | `oklch(0.68 0.15 28)` | A closed PR. |
+| `mark-claude` | `#d97757` | `#d97757` | Claude's mark keeps its own orange, a brand mark's colour (`color.brand-mark`): Claude Code's icon in the model picker. Any other brand mark is the text's colour. |
 | `chart-auto-merged` | `oklch(0.56 0.12 150)` | `oklch(0.68 0.12 150)` | Runs auto merged. |
 | `chart-human-review` | `oklch(0.74 0.13 120)` | `oklch(0.82 0.13 120)` | Runs merged after human review. |
 | `chart-other` | `oklch(0.65 0.11 240)` | `oklch(0.72 0.1 240)` | Other outcomes. |
@@ -142,7 +143,7 @@ Control heights are 32 px (`h-8`: filters, toolbars, dense forms), 36 px (`h-9`:
 
 ## Icons
 
-Icons are Lucide, one per concept, named in `web/src/lib/icons.ts` and drawn with `Icon`. They sit next to labels across the UI. An icon is 16 px (`size-4`) beside a label, 20 px (`size-5`) as a row's notification type icon.
+Icons are Lucide, one per concept, named in `web/src/lib/icons.ts` and drawn with `Icon`. Brand marks Lucide does not draw are components of `web/src/components/icons.tsx`: `GitHubMark`, and the harnesses' (`ClaudeMark`, `OpenAIMark`, from T3 Code, MIT) through `HarnessMark`, with the `agent` icon for a harness without one. They sit next to labels across the UI. An icon is 16 px (`size-4`) beside a label, 20 px (`size-5`) as a row's notification type icon.
 
 Every call to action has its icon, one per meaning, before its label; Cancel has none.
 
@@ -166,6 +167,7 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `killSwitch` | Power | Admin's Kill switch page, in its sidebar. |
 | `queue`, `scheduled`, `tasks`, `finished` | ListOrdered, CalendarClock, SquareCheck, ListChecks | The Tasks tab's views: Queue, Scheduled, All tasks, Finished. |
 | `improve`, `benchmark`, `scorer` | FlaskConical, Gauge, Star | The Improve tab and its Experiments; Benchmarks; Scorers. |
+| `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker. |
 
 `needsHuman` and `question` are the two needs' icons, on the inbox row, its chip and the Needs you card; never on a button.
 

@@ -20,6 +20,7 @@ from fact.core.settings import dotenv_values_here, pool_dotenv_values
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
 from fact.worker.load_errors import SECRET, WorkflowLoadError
+from fact.worker.version_choices import version_choices
 
 CLAUDE_CODE_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the name `claude_code()` references
 CODEX_KEY = "CODEX_API_KEY"  # the name `codex()` references
@@ -88,8 +89,19 @@ def missing_problem(who: str, lacking: Iterable[str]) -> str:
     )
 
 
+def missing_choice_secrets(workflows: Sequence[type[FactWorkflow]], secrets: Mapping[str, str]) -> list[str]:
+    """Return the secret names the version's chat choices reference that `secrets` lacks, sorted; names only."""
+    named = {name for step in version_choices(workflows) for choice in step.choices for name in choice.secrets}
+    return sorted(name for name in named if not secrets.get(name))
+
+
 def check_secrets(project: str, workflows: Sequence[type[FactWorkflow]], secrets: Mapping[str, str]) -> None:
-    """Refuse the version (`machine`) when its harnesses reference a secret `secrets` lacks; never names a value."""
+    """
+    Refuse the version (`machine`) when its harnesses reference a secret `secrets` lacks; never names a value.
+
+    Of an interactive step with choices only the default is required (`check.workflow_harnesses` gives it as the step's
+    harness): another choice missing its secret is shown off in the picker (`missing_choice_secrets`).
+    """
     harnesses = [h for cls in workflows for h in check.workflow_harnesses(cls)]
     if lacking := missing(harnesses, secrets):
         message = missing_problem(f"project {project}: its harnesses", lacking)

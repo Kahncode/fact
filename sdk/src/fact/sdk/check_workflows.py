@@ -165,6 +165,12 @@ def harness_problems(cls: type[FactWorkflow]) -> list[str]:
                 f"{agent.id}: harness {harness.name!r} cannot resume a session ({why}): declare {RESUME!r} in its "
                 f"`capabilities`, or give the step a harness that can (`ask=False` for an `Agent` that never asks)"
             )
+        if isinstance(agent, Interactive):  # the default is its `harness`, checked above
+            found += [
+                f"{agent.id}: choice {name!r} cannot resume a session (its turns resume it): declare {RESUME!r}"
+                for name, choice in list(agent.choices.items())[1:]
+                if not choice.can(RESUME)
+            ]
     return found
 
 

@@ -4,6 +4,7 @@ import { TaskStatusCell, type TaskIndex } from "@/components/tasks/task-status";
 import { RunTotalsCell } from "@/components/tasks/task-totals";
 import type { Optimistic } from "@/lib/optimistic-queue";
 import type { Column } from "@/lib/table";
+import { isHumanTask, shownType } from "@/lib/task-labels";
 import { priorityRank } from "@/lib/tasks-search";
 import { taskStatus } from "@/lib/task-status";
 
@@ -62,10 +63,10 @@ export function taskColumns(
       header: "Type",
       cell: (task) => (
         <span className="whitespace-nowrap text-muted-foreground">
-          {task.type} · {task.complexity}
+          {isHumanTask(task) ? "human" : `${task.type} · ${task.complexity}`}
         </span>
       ),
-      sort: (task) => `${task.type} ${task.complexity}`,
+      sort: (task) => `${shownType(task)} ${task.complexity}`,
     },
     {
       id: "runs",

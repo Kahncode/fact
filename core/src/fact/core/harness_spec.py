@@ -23,6 +23,7 @@ LIVE_SESSION = "live_session"
 # (`fact.core.harness_protocol.STEERING_ENV`)
 STEER = "steer"
 ENV_NAME = r"^[A-Za-z_][A-Za-z0-9_]*$"  # an environment variable's name
+ICON_NAME = r"^[a-z][a-z0-9-]*$"  # a harness's icon, which the UI draws by name (an unknown one: its generic icon)
 
 
 class Secret(BaseModel):
@@ -38,7 +39,8 @@ class Harness(BaseModel):
     One harness value: `command` (an argument list) run in the sandbox by the harness protocol, with `environment`.
 
     `arguments` are added to the agent CLI's own, `model` is the model it asks for (None: its default), `tools` are the
-    only tools its sessions get (empty: every tool), and `capabilities` what it declares it can do (`resume`).
+    only tools its sessions get (empty: every tool), and `capabilities` what it declares it can do (`resume`). `label`
+    and `icon` say how a chat's model picker shows it ("Claude Code", `claude`); None: its name, and a generic icon.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -49,6 +51,8 @@ class Harness(BaseModel):
     model: str | None = None
     tools: tuple[str, ...] = ()
     capabilities: frozenset[str] = frozenset()
+    label: str | None = None
+    icon: str | None = Field(default=None, pattern=ICON_NAME)
 
     @property
     def name(self) -> str:
@@ -56,6 +60,15 @@ class Harness(BaseModel):
         if self.command[0] == FACT_HARNESS and len(self.command) > 1:
             return self.command[1]
         return PurePosixPath(self.command[0].replace("\\", "/")).name
+
+    @property
+    def shown_as(self) -> str:
+        """How a person sees it: its label, else its name."""
+        return self.label or self.name
+
+    def same_harness(self, other: Harness) -> bool:
+        """Whether `other` runs the same harness command, so it can resume this one's session (another model, maybe)."""
+        return self.command == other.command
 
     def can(self, capability: str) -> bool:
         return capability in self.capabilities

@@ -723,6 +723,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/chat-choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * New Chat Choices
+         * @description Return a new chat's choices: its planning workflow's step, the default picked; none without one.
+         */
+        get: operations["new_chat_choices_api_v1_projects__project__chat_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/chats": {
         parameters: {
             query?: never;
@@ -2169,6 +2189,26 @@ export interface paths {
         patch: operations["update_run_api_v1_runs__run_id__patch"];
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/chat/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Chat Choices
+         * @description Return an open or paused chat's choices, with the pick it runs on; another harness's are off once started.
+         */
+        get: operations["run_chat_choices_api_v1_runs__run_id__chat_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/chat/read": {
         parameters: {
             query?: never;
@@ -2544,7 +2584,8 @@ export interface paths {
          * Send Message
          * @description Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).
          *
-         *     409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs).
+         *     409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)
+         *     is refused: unknown, on another harness than the chat's, or missing a secret on the runner.
          */
         post: operations["send_message_api_v1_runs__run_id__session_messages_post"];
         delete?: never;
@@ -3460,6 +3501,23 @@ export interface components {
          */
         ChangeType: "run" | "step" | "notification" | "project";
         /**
+         * ChatChoices
+         * @description A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.
+         */
+        ChatChoices: {
+            /** Choices */
+            choices?: components["schemas"]["ChoiceOut"][];
+            /** Pick */
+            pick?: string | null;
+            /**
+             * Started
+             * @default false
+             */
+            started: boolean;
+            /** Step */
+            step?: string | null;
+        };
+        /**
          * ChatOut
          * @description One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.
          */
@@ -3492,6 +3550,41 @@ export interface components {
              * @enum {string}
              */
             workflow: "plan" | "edit" | "gate";
+        };
+        /** ChoiceOut */
+        ChoiceOut: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Icon */
+            icon?: string | null;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Off */
+            off?: string | null;
+        };
+        /**
+         * ChoiceSpec
+         * @description One choice of a step: its `name`, its harness's `label` and `icon`, its `command` and the `secrets` it needs.
+         */
+        ChoiceSpec: {
+            /** Command */
+            command: string[];
+            /** Icon */
+            icon?: string | null;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /**
+             * Secrets
+             * @default []
+             */
+            secrets: string[];
         };
         /** Closing */
         Closing: {
@@ -4391,6 +4484,8 @@ export interface components {
         MergedBy: "person" | "no_person";
         /** MessageIn */
         MessageIn: {
+            /** Choice */
+            choice?: string | null;
             /** Text */
             text: string;
         };
@@ -4788,6 +4883,8 @@ export interface components {
         };
         /** PlanIn */
         PlanIn: {
+            /** Choice */
+            choice?: string | null;
             /**
              * Message
              * @default
@@ -5367,6 +5464,8 @@ export interface components {
              * @default
              */
             author: string;
+            /** Choice */
+            choice?: string | null;
             /** Text */
             text: string;
         };
@@ -6488,6 +6587,8 @@ export interface components {
         };
         /** SessionIn */
         SessionIn: {
+            /** Choice */
+            choice?: string | null;
             /** Message */
             message: string;
         };
@@ -6545,6 +6646,8 @@ export interface components {
             check_passed?: boolean | null;
             /** Check Summary */
             check_summary?: string | null;
+            /** Choice */
+            choice?: string | null;
             /** Commit Error */
             commit_error?: string | null;
             /** Conflict */
@@ -6800,6 +6903,18 @@ export interface components {
             state: components["schemas"]["SteeringState"];
             /** Text */
             text: string;
+        };
+        /**
+         * StepChoices
+         * @description An interactive step's choices, by `workflow` and `step`: the first is the default.
+         */
+        StepChoices: {
+            /** Choices */
+            choices: components["schemas"]["ChoiceSpec"][];
+            /** Step */
+            step: string;
+            /** Workflow */
+            workflow: string;
         };
         /** StepCreate */
         StepCreate: {
@@ -7553,6 +7668,10 @@ export interface components {
         /** VersionRepositories */
         "VersionRepositories-Input": {
             base?: components["schemas"]["ReportedBase"] | null;
+            /** Chat Choices */
+            chat_choices?: components["schemas"]["StepChoices"][] | null;
+            /** Choices Missing */
+            choices_missing?: string[] | null;
             /** Config Version */
             config_version?: string | null;
             /** Repositories */
@@ -7563,6 +7682,10 @@ export interface components {
         /** VersionRepositories */
         "VersionRepositories-Output": {
             base?: components["schemas"]["ReportedBase"] | null;
+            /** Chat Choices */
+            chat_choices?: components["schemas"]["StepChoices"][] | null;
+            /** Choices Missing */
+            choices_missing?: string[] | null;
             /** Config Version */
             config_version?: string | null;
             /** Repositories */
@@ -9159,6 +9282,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DaySpend"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_chat_choices_api_v1_projects__project__chat_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChoices"];
                 };
             };
             /** @description Validation Error */
@@ -11528,6 +11682,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_chat_choices_api_v1_runs__run_id__chat_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChoices"];
                 };
             };
             /** @description Validation Error */

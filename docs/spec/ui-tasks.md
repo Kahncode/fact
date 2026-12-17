@@ -55,6 +55,8 @@ Run now is offered on it whether it is due or not, and whether it is on or off (
 
 All tasks is searchable, and filtered by state, label, type, complexity and priority. Filters and sorts cover fact's own fields and a text search over the mirror. Under a search, a notice links the same search in the task tracker, always the more complete one.
 
+The Type filter offers `human` beside the work types: the [human tasks](planning.md#human-tasks), which no work type lists. The Label filter lists only the labels no other filter covers, so not fact's state labels (Status covers them), nor the type, priority and complexity ones; `type:epic` stays.
+
 Labels that a column already says (fact's own, type, priority, complexity) are not repeated; the others are plain muted tags.
 
 **Open in task tracker** is at the right of the page's title, beside **New task**.
@@ -133,10 +135,10 @@ The description is shown in full, as the tracker has it. fact never extracts sec
 
 - state and place in the queue;
 - every run of the task added up: run count, machine time, cost, with the unknown costs counted apart;
-- labels, priority (and the effective priority with the task it comes from, when higher), type and complexity;
+- priority (and the effective priority with the task it comes from, when higher), type and complexity, then the other labels;
 - relations: its parent and sub-issues, what it depends on and what it blocks.
 
-On an open issue the sidebar edits fact's labels: a Ready switch, and Priority, Type and Complexity, each a choice that replaces the label of the same prefix (`type:epic` stays). The change goes through the task source. Other labels are listed under them, read-only. A scheduled task's are read-only, as its file holds them.
+On an open issue the sidebar edits fact's labels: a Ready switch, and Priority, Type and Complexity, each a choice that replaces the label of the same prefix (`type:epic` stays). A human task's type reads `human` and is not editable. The change goes through the task source. Other labels are listed under them, read-only. A scheduled task's are read-only, as its file holds them.
 
 **The conversation** of the task shows as one thread, on this page and on the run's, each message with its author and its source: the Inbox, the issue, a session, a note on an approval ([asking-a-person.md](asking-a-person.md)).
 

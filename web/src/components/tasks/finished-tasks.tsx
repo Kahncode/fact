@@ -11,6 +11,7 @@ import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
 import { RunTotalsCell } from "@/components/tasks/task-totals";
 import { Button } from "@/components/ui/button";
 import type { Column } from "@/lib/table";
+import { labelChoices } from "@/lib/task-labels";
 import { taskStatus } from "@/lib/task-status";
 import { hasFilters, type TasksSearch } from "@/lib/tasks-search";
 import { useSettled } from "@/lib/use-settled";
@@ -136,7 +137,6 @@ export function FinishedView({
   const settled = JSON.parse(useSettled(JSON.stringify(filtersOf(search)))) as FinishedFilters;
   const pages = useInfiniteQuery(finishedPagesQuery(project, settled));
   const tasks = unique(pages.data?.pages.flat() ?? []);
-  const labels = new Set([...tasks.flatMap((task) => task.labels), search.label ?? []].flat());
   const more = () => {
     if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
   };
@@ -146,7 +146,7 @@ export function FinishedView({
       <TasksToolbar
         search={search}
         counts={undefined}
-        labels={[...labels].sort()}
+        labels={labelChoices(tasks, search.label)}
         onChange={onSearchChange}
         finished
       />
