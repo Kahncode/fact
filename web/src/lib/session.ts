@@ -5,7 +5,11 @@ import { supabase } from "@/lib/supabase";
 // its access token for it once; every later call and stream sends the cookie alone.
 
 export const LOGIN_PATH = "/login";
-/** The privacy notice: open signed out too, as the login page links to it. */
+/** The factory admins' login page: GitHub and a sign-in link by email (docs/spec/access.md, Sign-in is GitHub). */
+export const ADMIN_LOGIN_PATH = "/admin/login";
+/** Where a factory admin goes once signed in from `/admin/login`. */
+export const ADMIN_PATH = "/admin";
+/** The privacy notice: open signed out too. */
 export const PRIVACY_PATH = "/privacy";
 
 /** How long a confirmed session is trusted without asking again, so navigating does not wait on the API each time. */
@@ -82,6 +86,16 @@ export async function startSession(
   return response.status === 403 ? "needs_github" : response.status;
 }
 
+/** Whether `href` (a path, with its query and fragment) is `/admin` or a page under it. */
+export function isAdminPage(href: string | undefined): boolean {
+  return href !== undefined && /^\/admin(?=[/?#]|$)/.test(href);
+}
+
+/** The login page a signed-out browser asking for `pathname` goes to: the admins' for a page under `/admin`. */
+export function loginPathFor(pathname: string): typeof LOGIN_PATH | typeof ADMIN_LOGIN_PATH {
+  return isAdminPage(pathname) ? ADMIN_LOGIN_PATH : LOGIN_PATH;
+}
+
 /** End both sessions, the API's cookie and Supabase's, then go to the login page. */
 export async function signOut(): Promise<void> {
   confirmedAt = undefined;
@@ -97,17 +111,18 @@ const EMAIL_LINK_CODE = "otp_expired";
 
 /**
  * The error Supabase sent back in the URL (`?error_description=` or `#error_description=`), if any: `not_invited` for
- * an account nobody invited, `needs_github` for a link in an email that no longer works, else its message.
+ * an account nobody invited, `email_link_expired` for a link in an email that was used already or is too old, else
+ * its message.
  */
 export function returnedError(location: {
   search: string;
   hash: string;
-}): "not_invited" | "needs_github" | { message: string } | undefined {
+}): "not_invited" | "email_link_expired" | { message: string } | undefined {
   for (const part of [location.search, location.hash.replace(/^#/, "")]) {
     const params = new URLSearchParams(part);
     const code = params.get("error_code");
     if (code === NOT_INVITED_CODE) return "not_invited";
-    if (code === EMAIL_LINK_CODE) return "needs_github";
+    if (code === EMAIL_LINK_CODE) return "email_link_expired";
     const message = params.get("error_description") ?? params.get("error");
     if (message) {
       return { message };

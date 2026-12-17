@@ -14,7 +14,7 @@ import { VersionLine } from "@/components/shell/version-line";
 import { AccessContext, allowed, useProjectAccess } from "@/lib/access";
 import { useDesktopNotifications } from "@/lib/desktop-notifications";
 import { usePageLiveUpdates } from "@/lib/live-updates";
-import { LOGIN_PATH, PRIVACY_PATH } from "@/lib/session";
+import { ADMIN_LOGIN_PATH, LOGIN_PATH, PRIVACY_PATH } from "@/lib/session";
 
 /**
  * The frame every page sits in: the header (the logomark beside its two rows, the second a project's tabs or Home's), then the
@@ -26,7 +26,7 @@ import { LOGIN_PATH, PRIVACY_PATH } from "@/lib/session";
 /** The paths of Home's tabs, Overview and Chats: the header's tab row shows Home's tabs on them. */
 const HOME_TABS = new Set(["/", "/chats"]);
 /** The pages without the frame: signed out, the login page and the privacy notice it links to show nothing around them. */
-const FRAMELESS = new Set([LOGIN_PATH, PRIVACY_PATH]);
+const FRAMELESS = new Set([LOGIN_PATH, ADMIN_LOGIN_PATH, PRIVACY_PATH]);
 
 export function AppShell() {
   const { pathname } = useLocation();

@@ -8,7 +8,7 @@ import { routeTree } from "@/router";
 import { NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
-// The privacy notice (`/privacy`): open signed out, linked from the login page, naming both processors.
+// The privacy notice (`/privacy`): open signed out, naming both processors.
 
 beforeEach(() => {
   server.use(
@@ -45,11 +45,4 @@ test("signed out, the privacy notice says what Sentry and PostHog receive and wh
   expect(screen.getByRole("heading", { name: "What never leaves fact" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Sentry: fact's own errors" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "PostHog: how fact is used" })).toBeInTheDocument();
-});
-
-test("the login page links to the privacy notice", async () => {
-  renderAt("/login");
-
-  const link = await screen.findByRole("link", { name: /^Privacy/ });
-  expect(link).toHaveAttribute("href", "/privacy");
 });

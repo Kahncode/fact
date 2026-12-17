@@ -18,7 +18,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 ### User menu
 
-`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Privacy (icon `privacy`), opening the notice the login page links too; Sign out.
+`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Privacy (icon `privacy`), opening the privacy notice; Sign out.
 
 ### Page banners
 
