@@ -16,9 +16,16 @@ from fact.api.task_schemas import TaskOut
 from fact.core.benchmarks import is_benchmark_task
 from fact.core.scorers import is_scorer_task
 from fact.core.tasks import TaskState, is_analyze_task, is_gate_chat_task, is_session_task
+from fact.core.types import HUMAN_TYPE
 from pydantic import BaseModel, Field
 
 _SCOPES = {"open": frozenset({"open"}), "closed": frozenset({"closed"}), "all": frozenset({"open", "closed"})}
+
+
+def _shown_type(task: TaskOut) -> str:
+    """Return `human` for a task labeled `type:human`, which has no work type, else its work type."""
+    human = f"type:{HUMAN_TYPE}" in (label.lower() for label in task.labels)
+    return HUMAN_TYPE if human else task.type
 
 
 class TaskFilter(BaseModel):
@@ -28,7 +35,7 @@ class TaskFilter(BaseModel):
         "open", description="The mirror's open tasks, its closed ones, or both"
     )
     state: TaskState | None = None
-    type: str | None = None  # the work type: `feature`, `bug`, ...
+    type: str | None = None  # the work type (`feature`, `bug`, ...), or `human`: only a person can do it
     complexity: str | None = None  # `trivial`, `standard`, ...
     priority: str | None = None  # its own priority: `urgent`, `high`, `medium`, `low`
     label: str | None = Field(None, description="One of its labels, case-insensitive")
@@ -58,7 +65,7 @@ class TaskFilter(BaseModel):
     def matches(self, task: TaskOut) -> bool:
         if (self.state is not None and task.state != self.state) or not self._closed_since(task):
             return False
-        fields = ((self.type, task.type), (self.complexity, task.complexity), (self.priority, task.priority))
+        fields = ((self.type, _shown_type(task)), (self.complexity, task.complexity), (self.priority, task.priority))
         if any(wanted is not None and value != wanted.lower() for wanted, value in fields):
             return False
         # a scorer's task, a benchmark task, an experiment's analysis task and a gate's chat task are internal: never in

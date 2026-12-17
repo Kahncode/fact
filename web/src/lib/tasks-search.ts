@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import { isSessionTaskKey } from "@/lib/task-key";
+import { shownType } from "@/lib/task-labels";
 import { CLOSED_STATUSES, FILTER_STATUSES, type TaskStatusName } from "@/lib/task-states";
 import { taskStatus } from "@/lib/task-status";
 
@@ -15,7 +16,8 @@ import { taskStatus } from "@/lib/task-status";
 
 type Task = Schemas["TaskOut"];
 
-export const TASK_TYPES = ["feature", "bug", "chore"] as const;
+/** The Type filter's choices: the work types, and `human` for the tasks only a person can do. */
+export const TASK_TYPES = ["feature", "bug", "chore", "human"] as const;
 export const COMPLEXITIES = ["trivial", "standard", "complex"] as const;
 /** Highest first, as the scheduler ranks them. */
 export const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
@@ -83,7 +85,7 @@ export function matchesSearch(task: Task, search: TasksSearch): boolean {
   const state = taskStatus(task).state;
   if (search.state && state !== search.state) return false;
   if (!search.state && CLOSED_STATUSES.includes(state) && isSessionTaskKey(task.key)) return false;
-  if (search.type && task.type !== search.type) return false;
+  if (search.type && shownType(task) !== search.type) return false;
   if (search.complexity && task.complexity !== search.complexity) return false;
   if (search.priority && task.priority !== search.priority) return false;
   const label = search.label?.toLowerCase();

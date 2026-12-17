@@ -7,6 +7,7 @@ import { Priority } from "@/components/tasks/task-bits";
 import { Tag } from "@/components/ui/chip";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { isHumanTask, shownType } from "@/lib/task-labels";
 import { isScheduleOff } from "@/lib/task-status";
 
 type Detail = Schemas["TaskDetail"];
@@ -18,8 +19,8 @@ type Detail = Schemas["TaskDetail"];
 const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 const TYPES = ["feature", "bug", "chore"] as const;
 const COMPLEXITIES = ["trivial", "standard", "complex"] as const;
-/** The labels the fields show; `type:epic` and `type:human` are not work types, so they stay with the others. */
-const SHOWN = /^(fact:ready|fact:planned|priority:|complexity:|type:(?!(epic|human)$))/i;
+/** The labels the fields show; `type:epic` is not a type a task shows, so it stays with the others. */
+const SHOWN = /^(fact:ready|fact:planned|priority:|complexity:|type:(?!epic$))/i;
 
 function canEdit(task: Detail): boolean {
   return task.key.startsWith("gh:") && task.state !== "closed";
@@ -163,15 +164,19 @@ function EditableFields({ project, task }: { project: string; task: Detail }) {
         </span>
       </Section>
       <Section term="Type">
-        <Choice
-          name="Type"
-          value={task.type}
-          options={TYPES}
-          disabled={busy}
-          onChange={(type) => {
-            change({ type });
-          }}
-        />
+        {isHumanTask(task) ? (
+          "human"
+        ) : (
+          <Choice
+            name="Type"
+            value={task.type}
+            options={TYPES}
+            disabled={busy}
+            onChange={(type) => {
+              change({ type });
+            }}
+          />
+        )}
       </Section>
       <Section term="Complexity">
         <Choice
@@ -227,7 +232,7 @@ export function TaskFields({ project, task }: { project: string; task: Detail })
       <Section term="Priority">
         <Priority task={task} />
       </Section>
-      <Section term="Type">{task.type}</Section>
+      <Section term="Type">{shownType(task)}</Section>
       <Section term="Complexity">{task.complexity}</Section>
       <OtherLabels labels={task.labels} />
     </>
