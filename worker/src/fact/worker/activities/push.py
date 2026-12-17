@@ -10,8 +10,8 @@ push the remote refuses as not a fast-forward is a foreign push: reported as `fo
 refuses because its commits hold a secret the runner holds (`secret`, `fact.worker.push_check`), the commits kept in the
 clone, and `push_branch` fails with `PUSH_SECRET_REFUSED` then, its step `needs_human`. Any other
 failure is retried by the activity's policy; the last attempt reports it as a `warning` on the step instead of failing.
-Every checkpoint also reports the clones with uncommitted changes (`dirty`, from `git status --porcelain`), so a long
-wait keeps a workspace whose teardown would lose them.
+Every checkpoint also reports the clones with uncommitted changes (`dirty`, from `git status --porcelain`): before a
+long wait, one left so ends the run, as its teardown would lose them.
 
 The end checkpoint of every writing step (`CheckpointInput.wip`, its message `wip: <stage> #<attempt> ended
 <outcome>, uncommitted work` for a step that did not pass, `wip: <stage> #<attempt> passed with uncommitted work` for
@@ -32,6 +32,8 @@ untracked file in any clone; without one, the steps that check, review or ship a
 anything else, a path the step touched outside them restores every clone to its start and pushes nothing
 (`fact.worker.path_limit`); with every path allowed it goes on as above. With `read_only` (a `converse` session) no
 path is allowed: any commit since the step's start or any uncommitted or untracked file is refused the same way.
+Before a long wait (`before_wait`) a limit refuses nothing: only what the step changed outside it is undone
+(`undo_outside`), and the rest is committed (`wip`) and pushed, so the workspace can go.
 `worktree_states` reads where such a step starts beside `branch_heads`: the tree of each clone's files as they are, so
 its checkpoint counts and undoes only what it changed, never what another step left uncommitted before it.
 
@@ -70,7 +72,7 @@ from fact.worker.git_push import (
     ahead_of_default,
     push_branch,
 )
-from fact.worker.path_limit import refuse_outside, worktree_states
+from fact.worker.path_limit import refuse_outside, undo_outside, worktree_states
 from fact.worker.plan_land import commit_pending, stopped_merge
 from fact.worker.reporting import StepContext
 from fact.worker.runners.base import RunnerError
@@ -129,24 +131,29 @@ class PushActivities(PlanPushActivities):
         """Push every task branch with commits the run has not pushed (module docstring); record a step if any."""
         if spec.planning:
             return await self._planning(spec)
-        if spec.limited and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
+        outside, undo_log = await undo_outside(spec, self._runner) if spec.limited and spec.before_wait else ({}, [])
+        refusing = spec.limited and not spec.before_wait
+        if refusing and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
             return refused
         retry = activity.info().attempt > 1 if activity.in_activity() else False
-        committed, wip_log = await self._commit_wip(spec) if spec.wip and not spec.limited else ([], [])
+        committing = spec.wip and (spec.before_wait or not spec.limited)
+        committed, wip_log = await self._commit_wip(spec) if committing else ([], [])
+        wip_log = [*undo_log, *wip_log]
         changes = await record_changes(self._runner, self._reporter, spec)
         branches = [b for repo in spec.repos if (b := await self._branch(spec, repo)) is not None]
         dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
         pushed = set(spec.pushed_heads)
         unpushed = [b for b in branches if b.head not in pushed and not b.on_default]
         if not any(retry or b.head != b.remote for b in unpushed):
-            return CheckpointResult(dirty=dirty, changes=changes, committed=committed)
+            return CheckpointResult(dirty=dirty, changes=changes, committed=committed, outside=outside)
         async with self._reporter.step(spec.run_id, CHECKPOINT_STAGE, StepExecutor.SHELL, spec.attempt) as step:
             for line in wip_log:
                 step.log(line)
             result = await self._push_all(spec, unpushed, step)
         wip = {b.repo.full_name: b.head for b in unpushed if result.pushed.get(b.repo.full_name) == b.head}
         wip = {name: sha for name, sha in wip.items() if spec.wip and await self._is_wip(spec, name, sha)}
-        return result.model_copy(update={"dirty": dirty, "wip": wip, "changes": changes, "committed": committed})
+        update = {"dirty": dirty, "wip": wip, "changes": changes, "committed": committed, "outside": outside}
+        return result.model_copy(update=update)
 
     @activity.defn(name=BRANCH_HEADS)
     async def branch_heads(self, spec: BranchHeadsInput) -> dict[str, str]:
@@ -183,7 +190,7 @@ class PushActivities(PlanPushActivities):
         `git add --all` takes tracked changes and the untracked files `.gitignore` does not exclude. A clone whose
         merge or rebase is stopped, or whose head is not on its task branch, is left as it is: committing there would
         record conflict markers or a commit no push takes. A commit that fails is logged and that clone left dirty,
-        which keeps the workspace (`dirty`).
+        which a long wait does not take (`dirty`).
         """
         committed: list[str] = []
         lines: list[str] = []

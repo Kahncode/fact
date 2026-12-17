@@ -7,7 +7,8 @@ it) passes the paths and those heads to the activity. One that finds a path outs
 heads and pushes nothing (`fact.worker.path_limit`); `unlimit` returns the paths it refused, for the step to end
 failed (`refuse_step`: `failed_error`, the paths in its outputs as `outside_paths`). A read-only session (`converse`)
 is limited the same way with no path allowed (`limit_to((), read_only=True)`): any commit or any uncommitted or
-untracked file is refused.
+untracked file is refused. A long wait's checkpoint refuses nothing: it undoes only what the step changed outside the
+limit and pushes the rest (`CheckpointInput.before_wait`, `fact.sdk.long_waits`).
 """
 
 from dataclasses import dataclass, field

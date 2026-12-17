@@ -85,13 +85,18 @@ class CheckpointInput(_Input):
     uncommitted work (tracked changes and untracked files `.gitignore` does not exclude), so that work is pushed too
     and the next step starts from a clean tree: `wip: <stage> #<attempt> ended <outcome>, uncommitted work` for a step
     that ended without passing (`failed_error`, a stop, an interruption), `wip: <stage> #<attempt> passed with
-    uncommitted work` for one that passed. Empty: commit nothing (a long wait's checkpoint). Ignored with a limit
-    (`allowed_paths`, `read_only`) or `planning`, and in a clone whose merge or rebase is stopped or whose head is not
-    on its task branch.
+    uncommitted work` for one that passed; before a long wait, `wip: <stage> #<attempt> before a wait, uncommitted
+    work`. Empty: commit nothing. Ignored with a limit (`allowed_paths`, `read_only`) unless `before_wait`, with
+    `planning`, and in a clone whose merge or rebase is stopped or whose head is not on its task branch.
 
     `changes`: the end checkpoint of a step that writes (`Agent`, `Script`): after any `wip` commit, it records what
     the step's commits changed since its start, each file with its diff, as the step's `changes.json` artifact
     (`StepChanges`). None: a long wait's checkpoint, a planning one, or a step limited to paths whose change it refused.
+
+    `before_wait`: the checkpoint before a long wait, which must leave nothing in the clones (`fact.sdk.long_waits`).
+    With a limit it refuses nothing: it undoes only what the step changed outside `allowed_paths` (with `read_only`,
+    everything the step changed; `fact.worker.path_limit.undo_outside`), reported in `CheckpointResult.outside`, then
+    commits the rest as `wip` (never ignored then) and pushes it.
     """
 
     run_id: str
@@ -106,6 +111,7 @@ class CheckpointInput(_Input):
     since_trees: dict[str, str] = Field(default_factory=dict)
     wip: str = ""
     changes: StepChangesInput | None = None
+    before_wait: bool = False
 
     @property
     def limited(self) -> bool:
@@ -130,7 +136,8 @@ class CheckpointResult(_Input):
     stopped on a conflict in its clone, for the agent to resolve (nothing of that repository was pushed).
 
     With `allowed_paths` or `read_only`: `outside` lists, per repository, the paths outside them the step touched; non-empty, every
-    clone was restored to its head at the step's start, nothing was pushed and `refused` says so.
+    clone was restored to its head at the step's start, nothing was pushed and `refused` says so. With `before_wait`,
+    only those paths were undone, `refused` is None and the rest was committed and pushed.
 
     With `CheckpointInput.changes`: `changes` sums what the step's commits changed and names their artifact; None when
     they changed no file (no artifact is written) or git could not say.

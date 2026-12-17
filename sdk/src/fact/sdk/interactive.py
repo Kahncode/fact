@@ -152,8 +152,7 @@ class InteractiveSteps(InteractiveTurnSteps):
         Wait for the person's next action; idle past `idle_stop`, a planning session's run ends (`stop_draft`).
 
         Any other step releases its slot and workspace instead (the long wait), then waits without a timer: the next
-        turn asks for a slot again. A workspace the long wait keeps (unpushed commits, uncommitted changes, a session
-        not saved) stays as it is until then.
+        turn asks for a slot again, in a fresh workspace with the session restored.
         """
         run = self.run
         if session.commit is not None or run.slots.holding:

@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 
 from fact.core.activity_contract import (
     AGENT_STEP,
-    CHECKPOINT,
     COLLECT_COMMENTS,
     POST_REPLIES,
     PREPARE_WORKSPACE,
@@ -25,7 +24,6 @@ from fact.core.activity_contract import (
 )
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import GateDecision
-from fact.core.git_inputs import CheckpointResult
 from fact.core.review_inputs import Comment
 from fact.core.types import RunResult
 from gate_harness import answer as answer_gate
@@ -117,30 +115,6 @@ async def test_a_question_holds_no_workspace_and_the_answer_resumes_the_session_
     ]
     (restored,) = fakes.of(RESTORE_SESSION)
     assert (restored.session_id, restored.key) == ("s-1", "runs/run-1/sessions/s-1.jsonl")
-
-
-async def test_a_question_asked_with_uncommitted_changes_keeps_the_workspace_through_the_wait() -> None:
-    thread = [_mention(41, "v2, please")]
-    fakes = FakeActivities(
-        implement_script=[blocked(QUESTION)],
-        issue_answers=[thread],
-        comments=thread,
-        answers=[answer("continue", instructions="Use the v2 API.")],
-        gate_decisions=None,
-        checkpoints=[CheckpointResult(dirty=[REPO])],  # the session edited files and asked before committing
-    )
-    result, _ = await run_standard(fakes, "run-ask-dirty", issue_run_input())
-
-    assert result.outcome == RunOutcome.SUCCEEDED
-    watched = {CHECKPOINT, PREPARE_WORKSPACE, SAVE_SESSION, TEARDOWN_WORKSPACE, RESTORE_SESSION, AGENT_STEP}
-    calls = [(n, spec) for n, spec in fakes.calls if n in watched]
-    asked = next(i for i, (n, spec) in enumerate(calls) if n == AGENT_STEP and spec.prompt_name == "implement")
-    resumed = next(i for i, (n, spec) in enumerate(calls) if n == AGENT_STEP and spec.resume_session_id == "s-1")
-    names = [n if n != AGENT_STEP else spec.prompt_name for n, spec in calls[asked : resumed + 1]]
-    assert names == ["implement", CHECKPOINT, "answer", CHECKPOINT, "implement"]  # no teardown: the edits stay
-    assert len(fakes.of(PREPARE_WORKSPACE)) == 1
-    _, read_only = fakes.of(CHECKPOINT)[:2]  # the answer's: only what it changed since its start counts
-    assert (read_only.read_only, read_only.since, read_only.since_trees) == (True, {REPO: "start"}, {REPO: "tree"})
 
 
 async def test_an_answer_that_changed_the_workspace_is_refused_and_the_next_mention_is_answered() -> None:

@@ -68,7 +68,7 @@ The step keeps its slot and workspace during a turn and for `interactive.idle_st
 - **A planning session's run ends.** It checkpoints, saves the agent's session file, writes the handoff note, tears the workspace down and ends `stopped` with the reason `idle` or `paused`. The session lives on as its draft.
 - **Any other step takes the long wait** ([Run lifecycle](run-lifecycle.md)): it gives back the slot, checkpoints, saves the session and tears the workspace down, then waits with no timer. The next message asks for a slot, prepares a workspace and restores the session.
 
-The long wait keeps the workspace when a checkpoint did not push every commit, a clone has uncommitted changes, or the session could not be saved.
+The long wait first pushes what the session left uncommitted as a `wip:` commit, so the resumed session finds its edits in the fresh workspace.
 
 ## Drafts
 
