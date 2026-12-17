@@ -2208,6 +2208,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/gates/{gate_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Gate Chat
+         * @description Read the gate's chat: its task, project and last run (none before Chat opened it), and its gate.
+         */
+        get: operations["read_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_get"];
+        put?: never;
+        /**
+         * Open Gate Chat
+         * @description Open the gate's chat (module docstring): resume its open run, else start one; 409 once the gate is closed.
+         */
+        post: operations["open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/github-dispatch": {
         parameters: {
             query?: never;
@@ -3426,7 +3450,7 @@ export interface components {
              * Workflow
              * @enum {string}
              */
-            workflow: "plan" | "edit";
+            workflow: "plan" | "edit" | "gate";
         };
         /** Closing */
         Closing: {
@@ -3889,6 +3913,35 @@ export interface components {
          * @enum {string}
          */
         GateCard: "review" | "connect";
+        /**
+         * GateChat
+         * @description A gate's chat: its task, the project it is about, its last run, and its gate.
+         */
+        GateChat: {
+            /** Gate Id */
+            gate_id: string;
+            /** Gate Open */
+            gate_open: boolean;
+            /** Gate Project */
+            gate_project: string;
+            /** Gate Run Id */
+            gate_run_id: string;
+            /** Human Need */
+            human_need?: string | null;
+            /** Key */
+            key: string;
+            /** Project */
+            project: string;
+            /** Question */
+            question: string;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
+        };
         /**
          * GateDecision
          * @enum {string}
@@ -11429,6 +11482,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                gate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateChat"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                gate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateChat"];
                 };
             };
             /** @description Validation Error */

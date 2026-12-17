@@ -14,7 +14,8 @@ the default branch.
 An AI edit's session task (`fact:_factory/edit-<n>`, `is_edit_task`) works for its subject (`FoundTask.works_for`): its
 workspace is the subject's home alone, from its registered row, nothing of its `.fact/` read (it may be refused), and
 its run goes on the subject's runner pool, as the pool it last named (`fact.api.pools.read_member`), its cost the
-subject's (`Run.for_project_id`).
+subject's (`Run.for_project_id`). A gate's chat task (`fact:_factory/gate-<run id>.<gate id>`) works for its subject too,
+on all its repositories and on the gated run's branch (`FoundTask.branch`, `fact.api.run_start_internal`).
 """
 
 import asyncio
@@ -73,6 +74,11 @@ class FoundTask:
     works_for: ProjectRef | None = None  # an AI edit's subject: its pool runs it and its Insights count it
     onboarding_choices: dict[str, Any] | None = None  # an onboarding task's New project choices, as stored
     forced: Forced | None = None  # a benchmark run's variant forced by Compare (`fact.api.benchmark_starts`)
+    # the branch its workspace checks out when not the task's own: a gate's chat reads the gated run's
+    branch: str | None = None
+    # a gate's chat on a factory run (onboarding): it runs on the factory's pool, as its gated run, its cost still its
+    # subject's (`works_for`)
+    factory_pool: bool = False
 
 
 def workflow_id(task_key: str, n: int) -> str:
@@ -194,7 +200,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     `job_deadline_margin` that pool's own.
     """
     task = found.check.task
-    branch = branch_name(task.key, number if found.scheduled else None)
+    branch = found.branch or branch_name(task.key, number if found.scheduled else None)
     workspace = found.subject or Subject(found.ref, found.config.repositories)
     repos = [
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch, role=r.role)

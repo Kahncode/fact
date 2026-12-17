@@ -132,6 +132,13 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_human.test_finished_workflow_is_a_conflict",
         "test_human.test_unknown_run_and_bad_bodies",
     ],
+    ("/api/v1/runs/{run_id}/gates/{gate_id}/chat", "GET"): [
+        "test_gate_chats.test_chat_opens_one_read_only_session_per_gate_on_the_runs_branch_for_its_project",
+    ],
+    ("/api/v1/runs/{run_id}/gates/{gate_id}/chat", "POST"): [
+        "test_gate_chats.test_chat_opens_one_read_only_session_per_gate_on_the_runs_branch_for_its_project",
+        "test_gate_chats.test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends",
+    ],
     ("/api/v1/runs/{run_id}/instructions", "POST"): [
         "test_human.test_gate_steer_and_status",
         "test_human.test_finished_workflow_is_a_conflict",

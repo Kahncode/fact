@@ -197,9 +197,10 @@ class LifecycleSteps(Component):
         `run_finished` only for a run a person started (`RunInput.started_by`), except `nothing_to_do`, which always
         does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing,
         and neither does a planning run's `stopped` (its draft waits in Chats, `fact.sdk.interactive_drafts`) nor
-        an editing session's open PR (AI edit's Open PR: the person who asked for it reviews it on GitHub).
+        an editing session's open PR (AI edit's Open PR: the person who asked for it reviews it on GitHub), nor a
+        workflow that notifies no end (`notify_end`: a gate's chat).
         """
-        if self._planning_stop(result):
+        if self._planning_stop(result) or not type(self.run.workflow).notify_end:
             return
         state = self.change_set_state() if result.outcome == RunOutcome.SUCCEEDED else None
         human = self.run.human
@@ -267,7 +268,7 @@ class LifecycleSteps(Component):
         return result.outcome == RunOutcome.STOPPED and type(self.run.workflow).planning
 
     def _end_event(self, result: RunResult) -> TaskEvent | None:
-        if self._planning_stop(result):
+        if self._planning_stop(result) or not type(self.run.workflow).notify_end:
             return None
         if result.outcome == RunOutcome.NOTHING_TO_DO and type(self.run.workflow).planning:
             return None  # a planning run's task is the one it plans: it stays open, as after a stop

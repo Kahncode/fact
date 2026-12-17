@@ -1,10 +1,11 @@
-import { isEditKey, NEW_CHAT, ShowProjectContext } from "@/lib/chats";
+import { GateChat } from "@/components/gate-chat/gate-chat";
+import { gateOfChatKey, isEditKey, NEW_CHAT, ShowProjectContext } from "@/lib/chats";
 import { EditChat } from "@/routes/edit";
 import { NewPlanningChat, PlanningChat } from "@/routes/plan";
 
 // The chat opened beside the Chats list (docs/spec/ui-chats.md, Chats): the session page of its variant,
 // its conversation, composer and panel. A new chat (`new`) is planning's empty page, an AI edit the project's edit,
-// any other a task's planning. On Home its header names its project.
+// a gate's chat its gate's, any other a task's planning. On Home its header names its project.
 
 export function OpenChat({
   project,
@@ -22,6 +23,8 @@ export function OpenChat({
           <NewPlanningChat project={project} />
         ) : isEditKey(chatKey) ? (
           <EditChat project={project} />
+        ) : gateOfChatKey(chatKey) ? (
+          <GateChat key={chatKey} project={project} taskKey={chatKey} />
         ) : (
           <PlanningChat key={chatKey} project={project} taskKey={chatKey} />
         )}

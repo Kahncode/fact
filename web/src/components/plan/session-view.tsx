@@ -13,7 +13,7 @@ import { SessionVariantContext, useSessionCopy, type SessionVariant } from "@/li
 
 // The session page (docs/spec/ui-chats.md, Planning view; AI edit): a full-page conversation beside a
 // live side panel, every action docked beside Send (Discard, Pause, Send, then the commit), each with its icon, and the
-// header holding none. Planning and AI edit are its two variants (`SessionVariantContext`): each gives its panel, its
+// header holding none. Planning, AI edit and a gate's chat are its variants (`SessionVariantContext`): each gives its panel, its
 // commit and its words, the rest is this. Once the run ended, the variant's next actions take the composer's place.
 
 /** The page itself, its variant given to every component in it. */
@@ -55,6 +55,7 @@ export function SessionView({
   placeholder,
   sendPrimary,
   discardKey,
+  discard = true,
   ended,
   empty,
   onPaused,
@@ -66,8 +67,10 @@ export function SessionView({
   placeholder: string;
   /** Send is the bar's main action, until the session may commit. */
   sendPrimary: boolean;
-  /** The task whose draft Discard deletes (on AI edit's page, the project's edit is). */
+  /** The task whose draft Discard deletes (on AI edit's page, the project's edit is); "": none (a gate's chat). */
   discardKey: string;
+  /** Whether the session keeps a draft Discard deletes: a gate's chat has none, and ends with its gate. */
+  discard?: boolean;
   ended: ReactNode;
   /** What a conversation without a message says. */
   empty?: ReactNode;
@@ -131,12 +134,14 @@ export function SessionView({
             }
             before={
               <>
-                <DiscardButton
-                  project={project}
-                  taskKey={discardKey}
-                  disabled={live?.state === "committing"}
-                  why={`${copy.committing}…`}
-                />
+                {discard && (
+                  <DiscardButton
+                    project={project}
+                    taskKey={discardKey}
+                    disabled={live?.state === "committing"}
+                    why={`${copy.committing}…`}
+                  />
+                )}
                 <PauseButton
                   disabled={!waiting}
                   why={working}

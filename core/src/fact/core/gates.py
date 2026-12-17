@@ -59,6 +59,22 @@ class GateAnswer(_Model):
     data: dict[str, Any] = Field(default_factory=dict)  # what the gate asks for, such as onboarding's choices
 
 
+class ProposedAnswer(BaseModel):
+    """
+    The answer a gate's chat proposes: its decision and the instructions for the run.
+
+    The person edits it and sends it as their own answer, its instructions the answer's note (`GateAnswer.note`;
+    `docs/spec/asking-a-person.md`, Talking it through).
+    """
+
+    decision: GateDecision = Field(description="`approve` resumes the run with the instructions; `reject` declines")
+    instructions: str = Field(
+        default="",
+        max_length=NOTE_MAX_CHARS,
+        description="What the run's next session should do, agreed with the person: the gate's answer, whole",
+    )
+
+
 class OpenGate(_Model):
     gate_id: str
     stage: str  # the gate's stage id, such as `needs_human` or `plan_approval`
