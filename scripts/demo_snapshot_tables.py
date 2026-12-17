@@ -29,7 +29,7 @@ KEPT: dict[str, frozenset[str]] = {
         "complexity", "trigger", "started_by", "worker_version", "home_sha", "fact_version", "config_version",
         "created_at", "started_at", "ended_at", "machine_seconds", "human_wait_seconds", "tokens_in", "tokens_out",
         "cache_read_tokens", "cache_write_tokens", "cost_usd", "cost_unknown_steps", "human_touches", "experiments",
-        "manifest", "end", "task_id", "holds_slot", "wants_slot_at", "dry", "scores_runs",
+        "manifest", "end", "task_id", "holds_slot", "wants_slot_at", "dry", "scores_runs", "factory_pool",
     }),
     "steps": frozenset({
         "id", "run_id", "stage_id", "name", "executor", "attempt", "status", "outcome", "harness", "model",
