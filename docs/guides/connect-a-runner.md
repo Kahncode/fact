@@ -26,7 +26,7 @@ Change them there when the proxy's port or the CA changes.
 
 ## On each machine
 
-1. Install uv and git, and Docker for `docker` pools; a `local` pool needs git LFS instead. On a Linux server, let the runner's user run Docker: `sudo usermod -aG docker <user>`, then sign in again. Run the rest as that user, never as root.
+1. Install uv and git, and Docker for `docker` pools; a `local` pool needs git LFS instead. On a Linux server, prepare an account for the runner first, below. Run the rest as that user, never as root.
 2. Install fact at the SHA the API runs, `factory_sha` in `https://api.sofact.dev/api/v1/version`:
 
    ```
@@ -42,6 +42,16 @@ Change them there when the proxy's port or the CA changes.
 
 4. Add the secrets its projects' harnesses reference to `.env` in the runner home, each under the name its `secret("NAME")` gives. Claude Code's is `CLAUDE_CODE_OAUTH_TOKEN`, made with `claude setup-token`.
 5. Check it with `fact runner status`: the service, each pool (connected or not), and the secrets each still lacks.
+
+**On a Linux server**, the UI's **Connect a runner** gives these commands for Debian and Ubuntu. As root, once:
+
+```
+useradd --create-home --shell /bin/bash <user>
+usermod -aG docker <user>
+loginctl enable-linger <user>
+```
+
+Then `su - <user>` for the rest. Lingering keeps the user's services running from boot with nobody signed in; without it, `join` fails for want of a systemd user session. The user needs no sudo. The `docker` group is as powerful as root, so use a server that holds nothing else you care about.
 
 `join` checks the token and that the machine reaches Temporal, writes the runner home, then installs and starts the runner's user service. The service starts again at each sign-in and whenever it exits; its output is in `<runner home>/run/runner-service.log`.
 

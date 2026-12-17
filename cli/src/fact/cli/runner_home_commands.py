@@ -114,7 +114,9 @@ def join(  # noqa: PLR0913 - its command-line options
         start_service(home.folder)
     except ServiceError as exc:
         typer.echo(
-            f"error: {exc}\nRun it in the foreground instead with `fact runner join ... --no-service`.", err=True
+            f"error: {pool} is joined, but its runner is not running: {exc}\n"
+            "Or run it in the foreground with `fact runner join ... --no-service`.",
+            err=True,
         )
         raise typer.Exit(1) from None
 

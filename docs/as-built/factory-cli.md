@@ -144,7 +144,7 @@ It removes the entry first, waits up to 150 s until no heartbeat lists the pool,
 
 It runs `fact runner --service-home <home>` and writes to `<home>/run/runner-service.log`, kept as `.log.1` past 10 MB. `fact runner start` and `stop` work it; a stopped one starts again at the next sign-in.
 
-- **Linux**: the `systemd --user` unit `fact-runner.service`, with lingering enabled, best effort, so it also runs without a session. After a `su` or `sudo -u`, `fact` points `systemctl` at the user's own systemd, or fails naming the `loginctl enable-linger` command to run. A failed install leaves no unit behind.
+- **Linux**: the `systemd --user` unit `fact-runner.service`, with lingering enabled, best effort, so it also runs without a session. After a `su` or `sudo -u`, `fact` points `systemctl` at the user's own systemd, or fails naming the `loginctl enable-linger` command to run. A failed install leaves no unit behind. Starting the service also starts the user's systemd and enables the unit, so one that an interrupted install left recovers.
 - **macOS**: the LaunchAgent `dev.sofact.runner`.
 - **Windows**: the Scheduled Task `fact-runner`, at logon, with the user's own token and no time limit. Its XML is kept in `<home>/run/`.
 

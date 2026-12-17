@@ -237,14 +237,15 @@ The table has a row per runner: its machine id over its token's name, Runs as (D
 
 ### ConnectRunner
 
-`runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and in onboarding's Connect step (without). It has four numbered steps, each a mono number in a bordered square and a subsection title:
+`runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and in onboarding's Connect step (without). It has numbered steps, each a mono number in a bordered square and a subsection title. The first decides the others:
 
-1. Where: `RadioCards`.
-2. Requirements: `ContentTabs` for Windows, macOS and Linux; Docker alone for a machine that already runs a runner.
-3. The command, in a sunken `CopyBox`; the join line alone for such a machine.
-4. The secrets, in a sunken `CopyBox`, with the file they go in on that system.
+1. Where will it run?: `RadioCards`.
+2. What the machine needs: on a computer, `ContentTabs` for Windows, macOS and Linux; on a server, the account's `Field` and the block root runs. No such step for a machine that already runs a runner.
+3. The command, under the runner's name in a `Field`.
+4. The secrets, with the file they go in on that system.
+5. The wait: a spinner line, with a **Nothing after a minute?** disclosure under it, which turns into a `success` `Callout` once the runner connects.
 
-Below, a spinner line turns into a `success` `Callout` once the runner connects. What each step asks is in [connecting a runner](../spec/connecting-a-runner.md).
+Each command is in a sunken `CopyBox`, under the line saying where and as whom to run it. What each step asks is in [Connect a runner](../spec/ui-settings.md#connect-a-runner).
 
 ### AdminKillSwitch
 

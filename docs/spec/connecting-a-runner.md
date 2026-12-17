@@ -81,6 +81,8 @@ The runner starts at sign-in and restarts when it exits: a Scheduled Task at log
 
 It is a user service, not a system one, because Docker Desktop and the Claude login are the user's.
 
+It stays one on a Linux server too. Both need root once, but a system unit would need it again for each start, stop and uninstall, so the runner's account, which has no sudo, could not manage its own runner.
+
 On Windows no console opens.
 
 The service finds `uv`, `git` and `docker` by the `PATH` of the shell that installed it.

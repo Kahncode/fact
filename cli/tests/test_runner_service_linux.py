@@ -86,6 +86,27 @@ def test_linux_without_a_user_session_starts_one_by_lingering(
     assert ["systemctl", "--user", "enable", "fact-runner.service"] in os_commands.commands
 
 
+def test_linux_starting_a_unit_left_by_a_halfway_install_starts_the_user_session_and_enables_it(
+    folder: Path, tmp_path: Path, os_commands: FakeOs, runtime_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `join` takes the unit for an installed service and only starts it
+    def run(argv: Sequence[str]) -> Done:
+        if argv[0] == "loginctl" and not runtime_root.exists():
+            _start_manager(runtime_root)
+        if argv[0] == "systemctl" and not runtime_root.exists():
+            return Done(1, err="Failed to connect to user scope bus")
+        return os_commands(argv)
+
+    monkeypatch.setattr(runner_service_posix, "RUN", run)
+    service = SystemdService(folder, user_home=tmp_path / "user", python=PYTHON, uid=UID, runtime_root=runtime_root)
+    service.definition.parent.mkdir(parents=True)
+    service.definition.write_text(service.unit(), encoding="utf-8")
+
+    service.start()
+
+    assert ["systemctl", "--user", "enable", "--now", "fact-runner.service"] in os_commands.commands
+
+
 @pytest.mark.parametrize("session", [False, True])
 def test_linux_an_install_that_fails_leaves_nothing_installed(
     folder: Path, tmp_path: Path, os_commands: FakeOs, runtime_root: Path, *, session: bool

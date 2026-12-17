@@ -19,7 +19,7 @@ const TYPED: Record<string, string[]> = {
   "MessageIn.text": ["/src/components/plan/session-view.tsx"],
   "PlanIn.message": ["/src/components/plan/planning-parts.tsx"],
   "PauseIn.reason": ["/src/components/runners/pool-card.tsx"],
-  "PoolTokenCreate.name": ["/src/components/runners/connect-runner.tsx"],
+  "PoolTokenCreate.name": ["/src/components/runners/runner-command.tsx"],
   "ProjectCreate.name": ["/src/components/projects/new-project.tsx"],
   "ReleaseIn.instructions": ["/src/components/needs-you/held.tsx"],
   // Run now, and a message continuing an AI edit (its run's instructions)

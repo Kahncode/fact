@@ -62,16 +62,26 @@ The factory project's pool is on Admin's Pools page, not in its Settings, which 
 
 ## Connect a runner
 
-One panel, the same in Settings and in onboarding, in four steps:
+One panel, the same in Settings and in onboarding. It takes a person from a bare machine to a connected runner, with commands to copy in order, each saying which account runs it.
 
-1. **Where**: a new machine, or one that already runs a fact runner. Such a machine needs neither uv nor git installed again, and its command is the `fact runner join` line alone.
-2. **Requirements**, per OS (Windows, macOS, Linux): uv with its official one-line install, git, and Docker Desktop running for a `docker` pool, each with its install line or link.
-3. **The command**: install fact at the factory's version, then `fact runner join` with a new pool token in it.
-4. **Waiting for your runner…**, which turns into "Connected: `<machine id>`" live, once its first heartbeat arrives.
+Why: on a server, the install and join lines alone fail, because an account, its access to Docker and a service that outlives the sign-in all have to exist first, and only an admin can set them up.
+
+1. **Where will it run?** My computer, A Linux server (a VPS or a dedicated machine), or A machine already running a fact runner. The answer decides the steps that follow.
+2. **What the machine needs**:
+   - on a computer, per OS (Windows, macOS, Linux): Docker running for a `docker` pool, or git LFS for a `local` one, git, and uv with its official one-line install;
+   - on a server, **Prepare the server**: one block that root runs once, the only step with admin rights (below);
+   - no such step for a machine that already runs a runner.
+3. **The command**: install fact at the factory's version, then `fact runner join` with a new pool token in it. On a server it comes after the switch to the runner's account, and installs uv first. A machine that already runs a runner gets the join line alone.
+4. **Add your agent's secrets**: how to make the Claude token, the file the secrets go in, and the secrets the project's harnesses need as lines to fill in.
+5. **Waiting for your runner**, with what to check when nothing comes. It turns into "Connected: `<machine id>`" live, once the first heartbeat arrives.
+
+**Prepare the server** installs git, and Docker when missing, makes an account for the runner without sudo, lets it use Docker, and keeps its services running from boot. The person names the account, `fact` by default. The commands are for Debian and Ubuntu.
+
+The runner's account uses Docker through the `docker` group, which is as powerful as root on that machine, so the panel says to use a server that holds nothing else. Rootless Docker would be safer, but takes more setup.
 
 The token is made when the panel opens. The person names it, "Runner 1" by default, and it is shown once, with Copy.
 
-The command step also lists the secrets the project's harnesses need, as lines to put in the runner home's `.env`, or in the pool's own file for a key only this project uses. Each file's path is written whole for the chosen OS. fact never asks for a secret's value.
+The secrets go in the runner home's `.env`, or in the pool's own file for a key only this project uses. Each file's path is written whole for the chosen OS. fact never asks for a secret's value.
 
 What happens on the machine is in [connecting-a-runner.md](connecting-a-runner.md).
 

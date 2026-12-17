@@ -168,7 +168,9 @@ The repository setup checklist is advice, read from GitHub, with a sync of the t
 
 The Runners section lists the project's pools, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes.
 
-Connect a runner makes a pool token when it opens and shows it once, inside the commands to install and join, with the secrets the project's workflows ask for. It turns to Connected when the first heartbeat arrives.
+Connect a runner asks where the runner will run and gives the steps for it, a Linux server's setup as root included. It makes a pool token when it opens and shows it once, inside the commands to install and join, with the secrets the project's workflows ask for. It turns to Connected when the first heartbeat arrives.
+
+The server's block starts from a root shell instead of putting `sudo` on each line. Why: a password prompt in the middle of a paste can swallow the lines after it, and a minimal Debian has no `sudo`. The account's name is checked before it enters a command.
 
 ### Danger zone
 

@@ -220,9 +220,7 @@ test("Connect a runner shows the command with a new token once, then Connected a
   );
   expect(command.textContent).not.toContain("--type");
   expect(state.calls).toEqual(["token Runner 4"]); // made once, named past its runners and tokens
-  expect(within(panel).getByLabelText("The secrets")).toHaveTextContent(
-    "CLAUDE_CODE_OAUTH_TOKEN= # from: claude setup-token",
-  );
+  expect(within(panel).getByLabelText("The secrets").textContent).toBe("CLAUDE_CODE_OAUTH_TOKEN=");
   expect(within(panel).getByRole("status")).toHaveTextContent("Waiting for the first heartbeat");
 
   state.pools = [
@@ -250,7 +248,7 @@ test("a machine already running a runner gets the join line alone, and each OS n
   expect(within(panel).getByLabelText("The command").textContent).toBe(
     `fact runner join --api ${window.location.origin} --pool acme/default --token ${TOKEN}`,
   );
-  expect(within(panel).getByRole("list", { name: "Requirements" })).not.toHaveTextContent("uv");
+  expect(within(panel).queryByRole("list", { name: "Requirements" })).not.toBeInTheDocument();
   expect(state.calls).toEqual(["token Runner 4"]); // the same token, not a second one
 
   fireEvent.click(within(panel).getByRole("tab", { name: "Linux" }));
@@ -258,4 +256,36 @@ test("a machine already running a runner gets the join line alone, and each OS n
   fireEvent.click(within(panel).getByRole("tab", { name: "Windows" }));
   expect(panel).toHaveTextContent("%LOCALAPPDATA%\\fact\\.env");
   expect(panel).toHaveTextContent("%LOCALAPPDATA%\\fact\\pools\\acme.default.env");
+});
+
+test("a Linux server gets the root block for the account named, then the install as that account", async () => {
+  const state: State = { pools: [pool()], calls: [] };
+  serve(state);
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Connect a runner" }));
+  const panel = await screen.findByRole("region", { name: "Connect a runner to acme / default" });
+  await within(panel).findByLabelText("The command");
+
+  fireEvent.click(within(panel).getByRole("radio", { name: /A Linux server/ }));
+  const account = within(panel).getByLabelText("Account for the runner");
+  fireEvent.change(account, { target: { value: "factor" } });
+
+  const setup = within(panel).getByLabelText("The server setup");
+  expect(setup.textContent).toContain("useradd --create-home --shell /bin/bash factor\n");
+  expect(setup.textContent).toContain("usermod -aG docker factor\n");
+  expect(setup.textContent).toContain("loginctl enable-linger factor");
+  expect(within(panel).getByLabelText("The account switch").textContent).toBe("su - factor");
+  const lines = within(panel).getByLabelText("The command").textContent.split("\n");
+  expect(lines[0]).toContain("astral.sh/uv/install.sh");
+  expect(lines.at(-1)).toContain(`--token ${TOKEN}`);
+  expect(within(panel).getByLabelText("The secrets file").textContent).toBe(
+    "nano ~/.local/share/fact/.env",
+  );
+
+  // a name that is no account never reaches a command root runs
+  fireEvent.change(account, { target: { value: "x; reboot" } });
+
+  expect(within(panel).getByRole("alert")).toHaveTextContent("Use lowercase letters");
+  expect(panel).not.toHaveTextContent("reboot");
+  expect(state.calls).toEqual(["token Runner 4"]);
 });

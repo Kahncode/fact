@@ -37,7 +37,7 @@ class SystemdService(Service):
 
     `systemctl --user` finds the user's systemd through `XDG_RUNTIME_DIR`, which only a login sets: after a `su` or
     `sudo -u` it is missing, or still the caller's. So each command points it at this user's own folder, and `install`
-    turns lingering on first when that systemd does not run.
+    and `start` turn lingering on first when that systemd does not run.
     """
 
     uid: int = field(default_factory=_uid)
@@ -94,8 +94,10 @@ class SystemdService(Service):
                 time.sleep(MANAGER_POLL_S)
         user = _user_name(self.uid)
         msg = (
-            f"{user} has no systemd user session, which the runner's service needs (usual after `su` or `sudo -u`). "
-            f"From an account with sudo, run `sudo loginctl enable-linger {user}`, then run this again."
+            f"{user} has no systemd user session, which the runner's service needs: Linux runs one only while {user} "
+            "is signed in. To keep the runner on from boot, run this once from an account with sudo:\n"
+            f"    sudo loginctl enable-linger {user}\n"
+            "Then run this command again."
         )
         raise ServiceError(msg)
 
@@ -121,7 +123,11 @@ class SystemdService(Service):
         RUN(self._systemctl("daemon-reload"))
 
     def start(self) -> None:
-        _check(self._systemctl("start", f"{NAME}.service"))
+        # the unit may be there without the rest (an install that stopped halfway, lingering turned off since)
+        if not self._manager_runs():
+            self._start_manager()
+        _check(self._systemctl("enable", "--now", f"{NAME}.service"))
+        self._linger()  # best effort, as in `install`
 
     def stop(self) -> None:
         _check(self._systemctl("stop", f"{NAME}.service"))
