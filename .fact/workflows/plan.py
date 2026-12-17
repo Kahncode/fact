@@ -12,7 +12,9 @@ session open, and committing again retries. A project names this workflow as its
 `.fact/project.yaml`.
 """
 
-from fact.sdk import Interactive, Proposal, Workflow, claude_code, workflow
+from fact.sdk import Interactive, Proposal, Workflow, claude_code, codex, workflow
+
+OPUS = claude_code(model="opus")
 
 
 @workflow("plan")
@@ -20,9 +22,15 @@ class Plan(Workflow):
     light_workspace = True  # the agent reads, searches, edits files and runs git: no setup, nothing executed
     planning = True  # checkpoints push the work branch; only the commit lands it, through a PR under the planning paths
     # planning is where a weak model costs most: every task it writes runs on it
-    harness = claude_code(model="opus")
+    harness = OPUS
 
-    plan = Interactive("Plan", prompt="plan", output=Proposal)
+    # the person picks in the composer: Opus by default, Sonnet on the same session, GPT on Codex for a new chat
+    plan = Interactive(
+        "Plan",
+        prompt="plan",
+        output=Proposal,
+        choices={"Opus": OPUS, "Sonnet": claude_code(model="sonnet"), "GPT": codex()},
+    )
 
     async def steps(self) -> None:
         await self.plan(commit=self.commit_plan)

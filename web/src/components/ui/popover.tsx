@@ -5,7 +5,7 @@ import { useDismiss } from "@/lib/use-dismiss";
 import { cn } from "@/lib/utils";
 
 // The one popover (docs/design/components.md, Components: Popover, Menu, Dialog): the floating surface under its
-// trigger, on the dropdown layer (z 30). Escape and a click outside close it; Escape gives the focus back to the
+// trigger (or above it, `side="top"`), on the dropdown layer (z 30). Escape and a click outside close it; Escape gives the focus back to the
 // trigger. A menu, a switcher, a multi-select and a small form all open in it.
 
 export function Popover({
@@ -13,6 +13,7 @@ export function Popover({
   onClose,
   trigger,
   align = "start",
+  side = "bottom",
   className,
   rootClassName,
   children,
@@ -24,6 +25,8 @@ export function Popover({
   trigger: ReactNode;
   /** Which edge of the trigger it lines up with. */
   align?: "start" | "end";
+  /** Where it opens: under the trigger, or above it (a control docked at the bottom, as the composer's model picker). */
+  side?: "bottom" | "top";
   /** The surface's own classes: its width, padding, layout, role-specific styles. */
   className?: string;
   /** The wrapper's classes (the trigger and the surface sit in it). */
@@ -44,7 +47,8 @@ export function Popover({
           data-popover=""
           className={cn(
             POPOVER_SURFACE,
-            "absolute top-full z-30 mt-1 max-w-[calc(100vw-2rem)] text-sm",
+            "absolute z-30 max-w-[calc(100vw-2rem)] text-sm",
+            side === "top" ? "bottom-full mb-1" : "top-full mt-1",
             align === "end" ? "right-0" : "left-0",
             className,
           )}

@@ -155,7 +155,7 @@ With `banner` it is page-level: full width, no radius, only a bottom border ([Pa
 
 ### Popover
 
-`ui/popover`. The floating surface under its trigger: `shadow-popover`, 6 px radius, 4 px inner padding, the dropdown layer, Escape and outside click to close, focus handling.
+`ui/popover`. The floating surface under its trigger, or above it (`side="top"`) for a control docked at the bottom, as the composer's model picker: `shadow-popover`, 6 px radius, 4 px inner padding, the dropdown layer, Escape and outside click to close, focus handling.
 
 ### Popover's row
 

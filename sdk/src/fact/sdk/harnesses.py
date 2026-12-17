@@ -59,9 +59,14 @@ def harness(  # noqa: PLR0913 - the value's parts, each a keyword
     model: str | None = None,
     tools: Iterable[str] = (),
     capabilities: Iterable[str] = (),
+    label: str | None = None,
+    icon: str | None = None,
 ) -> Harness:
     """
     Return a harness of your own: `command` runs in the sandbox by the harness protocol (`fact.core.harness_protocol`).
+
+    `label` and `icon` are how a chat's model picker shows it (`Interactive(choices=...)`): its name and a generic icon
+    when unset; `icon` names one the UI draws (`claude`, `openai`), an unknown name the generic one.
 
     `capabilities` are what it declares it can do: `resume` lets an interactive step, a question's answer and a
     retried session resume the session it started; `live_session` asks it to keep an interactive step's agent alive
@@ -78,6 +83,8 @@ def harness(  # noqa: PLR0913 - the value's parts, each a keyword
         model=model,
         tools=tuple(tools),
         capabilities=frozenset(capabilities),
+        label=label,
+        icon=icon,
     )
 
 
@@ -103,6 +110,8 @@ def claude_code(
         model=model,
         tools=tools,
         capabilities=(RESUME, LIVE_SESSION, STEER),
+        label="Claude Code",
+        icon="claude",
     )
 
 
@@ -129,6 +138,8 @@ def codex(
         model=model,
         tools=tools,
         capabilities=(RESUME,),
+        label="Codex",
+        icon="openai",
     )
 
 
@@ -158,4 +169,5 @@ def pi(
         model=model,
         tools=tools,
         capabilities=(RESUME,),
+        label="Pi",
     )

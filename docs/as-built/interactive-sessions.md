@@ -61,6 +61,18 @@ A running turn says where it is, in the session's `phase`: `waiting_for_slot`, `
 
 The workflow sets the phases it runs itself. It cannot see `requesting` and `answering`, which happen inside the agent step, so they travel in that activity's heartbeat, sent at once on a change, and the API reads them from the run's pending activity. A signal from the activity would need a Temporal client inside it.
 
+### Choices
+
+`Interactive(choices={"Opus": opus, "Sonnet": sonnet, "GPT": codex()})` offers the person several harnesses by name (`fact.sdk.interactive_choices`). The first is the default, and is the step's `harness`, so the project check and the version's required secrets see only it; the check also refuses another choice that cannot resume. `choices` with the step's own `harness` is a `TypeError`. A harness value carries its `label` and `icon`, which `claude_code()` ("Claude Code", `claude`), `codex()` ("Codex", `openai`) and `pi()` ("Pi") set.
+
+- **The pick** goes with a message (`SessionAction.choice`) and applies from that message's turn: a queued message keeps its own, and the running turn keeps its model. The session's status says the current one (`SessionStatus.choice`).
+- **A new chat** starts on its run's pick (`RunInput.choice`, sent with the first message), else on the resumed draft's (`SavedSession.choice`, saved when the run stops), else on the default.
+- **A refused pick** is an update the workflow refuses, with the reason (`fact.core.chat_choices.choice_refusal`): an unknown one, one on another harness than the session's ("New chat only: this one runs on Claude Code"), and one whose secret the runner lacks (`RunInput.choices_missing`, from the API). A run that starts with a refused pick runs on the draft's or the default instead.
+
+Two choices are on the same harness when they run the same command. A new model on the same harness resumes the same session; Claude Code's live process is started for another model, so the turn resumes the saved session in a new one.
+
+The worker reports each version's choices with its repositories, and a runner the names of their secrets it lacks; the API keeps them on the project (`projects.chat_choices`, `projects.choices_missing`). `GET /projects/{project}/chat-choices` serves a new chat's (the project's planning workflow's step), and `GET /runs/{id}/chat/choices` an open or paused chat's, with its pick and whether it started: each choice says why it is off. New task and Plan take the pick (`choice`), and refuse a bad one with a 409 before any run starts; `session/messages` takes it too, and the workflow refuses it.
+
 ## Idle and pause
 
 The step keeps its slot and workspace during a turn and for `interactive.idle_stop` (30 minutes) after its last reply. Then it lets go of them. Pause does the same at once.
@@ -101,7 +113,7 @@ A person's name there is their GitHub login, `factory admin` for someone without
 
 ## Routes
 
-Under `/api/v1/runs/{id}`: `POST session/messages`, `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
+Under `/api/v1/runs/{id}`: `POST session/messages` (with the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
 
 `GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, queued message, last reply and output, whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
 

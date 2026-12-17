@@ -178,7 +178,7 @@ Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is
 1. A top rule.
 2. The guide `Callout`: `neutral` while the planner asks, `success` once its plan is complete, with what the commit writes as a `KeyValue` (the commit's subject in mono, the spec files, the tasks), `error` for a failed commit.
 3. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line.
-4. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the key hint in `Kbd`s, Send (`send`), then Commit plan (`done`).
+4. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the model picker when the chat's step offers choices, the key hint in `Kbd`s, Send (`send`), then Commit plan (`done`).
 
 There is one primary: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`). An action that is off for a reason says why in its tooltip.
 
@@ -191,6 +191,12 @@ Once a session ended, a draft keeps the composer, with Discard draft before Send
 - after a commit, Continue and New task;
 - after a discard, Plan;
 - in AI edit, the open PR's link with Continue, or AI edit.
+
+### ModelPicker
+
+`plan/model-picker`. The composer's model picker, after Discard and Pause, for a chat whose step offers choices; with none it shows nothing. A secondary `Button` with the choice's harness mark, its name and the `picker` chevron opens, above it (`Popover` with `side="top"`), a [menu](components.md#menu) of the choices, 384 px wide, grouped by harness under a `MenuGroupTitle` (its label, such as Claude Code). Each row (`menuitemradio`) has its mark and name, `default` in Small muted after the default, and the chosen one is ticked. A choice that cannot be picked now is off (muted, disabled), its reason where the mark would be: "CODEX_API_KEY is not set on the runner", "New chat only: this one runs on Claude Code". The pick goes with the next message.
+
+A harness's mark is `HarnessMark` (`components/icons`), by the icon name its harness value gives: Claude's in its own orange (`mark-claude`, both themes), OpenAI's in the text's colour, the `agent` icon for any other.
 
 ### Turn work
 

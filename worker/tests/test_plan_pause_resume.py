@@ -48,7 +48,8 @@ async def test_an_idle_session_stops_its_run_keeping_its_draft_and_tells_no_one(
     assert (result.outcome, result.summary) == (RunOutcome.STOPPED, "stopped: idle")
     assert [c.planning for c in fakes.of(CHECKPOINT)] == [True, True]  # the turn's, then before saving the session
     assert [s.session_id for s in fakes.of(SAVE_SESSION)] == ["s-1"]
-    assert _session_outputs(fakes) == [{"run_id": run_input().run_id, "stage_id": "plan", "session_id": "s-1"}]
+    saved = {"run_id": run_input().run_id, "stage_id": "plan", "session_id": "s-1", "choice": "Opus"}
+    assert _session_outputs(fakes) == [saved]
     assert fakes.of(NOTIFY) == []  # the draft waits in Chats: no `draft_saved`, no `run_finished`
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started"]  # no hold, no comment on the task
     assert len(fakes.of(WRITE_HANDOFF)) == len(fakes.of(TEARDOWN_WORKSPACE)) == 1

@@ -34,6 +34,7 @@
   --pr-open: oklch(0.52 0.12 150);
   --pr-merged: oklch(0.5 0.15 300);
   --pr-closed: oklch(0.5 0.16 28);
+  --mark-claude: #d97757;
   --chart-auto-merged: oklch(0.56 0.12 150);
   --chart-human-review: oklch(0.74 0.13 120);
   --chart-other: oklch(0.65 0.11 240);
@@ -103,6 +104,7 @@
   --pr-open: oklch(0.72 0.12 150);
   --pr-merged: oklch(0.74 0.13 300);
   --pr-closed: oklch(0.68 0.15 28);
+  --mark-claude: #d97757;
   --chart-auto-merged: oklch(0.68 0.12 150);
   --chart-human-review: oklch(0.82 0.13 120);
   --chart-other: oklch(0.72 0.1 240);
@@ -186,6 +188,8 @@
   --color-pr-open: var(--pr-open);
   --color-pr-merged: var(--pr-merged);
   --color-pr-closed: var(--pr-closed);
+
+  --color-mark-claude: var(--mark-claude);
 
   --color-chart-auto-merged: var(--chart-auto-merged);
   --color-chart-human-review: var(--chart-human-review);
