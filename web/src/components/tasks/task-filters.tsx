@@ -97,7 +97,7 @@ function OpenClosed({
   );
 }
 
-/** The toolbar over the table; `labels` are the labels the tasks carry, for the Label filter. */
+/** The toolbar over the table; `labels` are the Label filter's choices (`labelChoices`). */
 export function TasksToolbar({
   search,
   counts,

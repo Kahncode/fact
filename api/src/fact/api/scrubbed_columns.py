@@ -1,7 +1,8 @@
 """
-The text and JSON columns of the database, scrubbed on write or exempt (`fact.api.scrubbing`).
+Which database columns the API scrubs before it stores them, and why every other text column needs none.
 
-`SCRUBBED` names the columns what agents and people wrote reaches; `EXEMPT` every other one, with why it needs none.
+`fact.api.scrubbing` scrubs `SCRUBBED`; `EXEMPT` names every other text and JSON column with its reason, and
+`api/tests/test_scrubbing.py` fails on a column in neither.
 """
 
 # `table.column` of what agents and people wrote
@@ -15,6 +16,7 @@ SCRUBBED = frozenset({
     "pending_instructions.body",
     "pool_pauses.reason",
     "reported_commands.commands",  # the descriptions of a repository's skills, from its files
+    "projects.chat_choices",  # names and labels from the project's code
     "run_outputs.url",
     "run_outputs.data",  # outputs and proposals
     "run_scores.note",  # a judge's reason
@@ -80,6 +82,7 @@ EXEMPT: dict[str, str] = {
     "projects.base_pushed_sha": "a git SHA",
     "reported_commands.full_name": _NAME,
     "reported_commands.harness": _NAME,
+    "projects.choices_missing": "the names of secrets, never their values",
     "repositories.full_name": _NAME,
     "repositories.role": _NAME,
     "repositories.default_branch": _NAME,

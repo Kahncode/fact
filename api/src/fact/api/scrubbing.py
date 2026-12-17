@@ -5,8 +5,8 @@ Database text is scrubbed before it is stored (`docs/spec/secrets.md`, Secrets a
 column of `SCRUBBED` that a new or changed row sets (the text of a JSON value, each string in it) goes through
 `fact.core.secrets.scrub` with the secrets the process holds, so no route forgets and a person's text is stored
 scrubbed, never refused. The strings of one flush share one scan. A text column's length still holds: a scrubbed text
-longer than its column is cut to it. `EXEMPT` names every other text and JSON column with why it needs none (both
-lists are in `fact.api.scrubbed_columns`); `api/tests/test_scrubbing.py` fails on a column in neither. A bulk `UPDATE` bypasses the hook: none sets these columns.
+longer than its column is cut to it. `EXEMPT` names every other text and JSON column with why it needs none (both in `fact.api.scrubbed_columns`);
+`api/tests/test_scrubbing.py` fails on a column in neither. A bulk `UPDATE` bypasses the hook: none sets these columns.
 """
 
 from collections.abc import Iterable

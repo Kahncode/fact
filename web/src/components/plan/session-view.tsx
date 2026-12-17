@@ -6,6 +6,7 @@ import { Composer } from "@/components/plan/composer";
 import { Conversation } from "@/components/plan/conversation";
 import { PlanHeader } from "@/components/plan/plan-header";
 import { PlanLayout } from "@/components/plan/plan-panel";
+import { ModelPicker } from "@/components/plan/model-picker";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
 import type { SessionModel } from "@/components/plan/use-session";
 import { Callout } from "@/components/ui/callout";
@@ -151,6 +152,11 @@ export function SessionView({
                     pause.mutate(undefined, { onSuccess: () => onPaused?.() });
                   }}
                 />
+                <ModelPicker
+                  choices={model.choices}
+                  picked={model.picked}
+                  onPick={model.setPicked}
+                />
               </>
             }
             after={commit}
@@ -183,7 +189,10 @@ export function FirstMessage({
   empty,
   guide,
   placeholder,
+  picker,
 }: Frame & {
+  /** The model picker, after Discard and Pause, when the chat offers choices. */
+  picker?: ReactNode;
   value: string;
   /** The API's longest first message (`LIMITS`), of the call Send makes. */
   max: number;
@@ -243,6 +252,7 @@ export function FirstMessage({
             <>
               <DiscardButton project={project} taskKey="" disabled why={before} />
               <PauseButton disabled why={before} pending={false} onPause={() => undefined} />
+              {picker}
             </>
           }
           after={commit}

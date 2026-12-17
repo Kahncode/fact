@@ -21,7 +21,7 @@ A change merged to `main` loads in the running workers within about 30 seconds, 
 ## The workflows
 
 - `standard.py`, `standard.yaml`: from a task to its merged PR. The route hook sends every task here. The checks get 3 fixes and CI 2. What it does, step by step: `docs/as-built/standard-workflow.md`.
-- `plan.py`, `plan.yaml`: the planner, named by `workflows.plan` in `../project.yaml`, never by the route hook. One interactive session on a light workspace, ended by Commit plan (`docs/as-built/planning.md`).
+- `plan.py`, `plan.yaml`: the planner, named by `workflows.plan` in `../project.yaml`, never by the route hook. One interactive session on a light workspace, ended by Commit plan (`docs/as-built/planning.md`). Its composer offers Opus (the default), Sonnet and GPT on Codex (`choices`): only Claude Code's token is required, and without `CODEX_API_KEY` GPT is shown off.
 - `report.py`, `report.yaml`: the planner's unattended counterpart, for a scheduled task that reports instead of building. The schedule names it (`workflow: report`).
 
 `report` runs one read-only session that cannot ask a person; a blocked agent ends the run `needs_human`. Its summary is the report. The tasks it proposes are filed at once as `fact:planned`, each with a `task_filed` notification.

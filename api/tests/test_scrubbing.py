@@ -1,7 +1,7 @@
 """
 Database text is scrubbed on write (`docs/spec/secrets.md`, Secrets are scrubbed on write: Database text).
 
-Every text and JSON column of the models is in `fact.api.scrubbed_columns`'s `SCRUBBED` or `EXEMPT` (with its reason), so a
+Every text and JSON column of the models is in `fact.api.scrubbed_columns`' `SCRUBBED` or `EXEMPT` (with its reason), so a
 new column is a reviewed choice; what agents and people write reaches the database scrubbed, and a person's request
 that holds a token still succeeds.
 """

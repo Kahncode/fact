@@ -127,7 +127,7 @@ class InteractiveTurnSteps(Component):
                 limited = True
             try:
                 result = await run.agents.turn(
-                    step.id, prompt, message, session.session_id, turn, harness=step.harness, instructions=rules
+                    step.id, prompt, message, session.session_id, turn, harness=session.harness, instructions=rules
                 )
             except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
                 run.raise_if_stopped()

@@ -77,6 +77,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.harness_spec import INSTRUCTIONS
     from fact.sdk import interactive_turns as turns
+    from fact.sdk.interactive_choices import opening_choice
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_prompts import opening_prompt, turn_message
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
@@ -90,7 +91,7 @@ class InteractiveSteps(InteractiveTurnSteps):
         self, step: Interactive[O], context: str, apply: Apply[O] | None, commit: Commit[O] | None = None
     ) -> O | None:
         """Run the opening turn, then each action of the person's until Finish or a commit; return the last output."""
-        session = Session(step=step, apply=apply, commit=commit)
+        session = Session(step=step, apply=apply, commit=commit, choice=opening_choice(step, self.run.input))
         self._session = session
         message = self.run.input.resume_message  # the person's message that resumed a draft, if any
         # the opening turn answers the request that started the run: its draft's restore counts in it
@@ -122,6 +123,7 @@ class InteractiveSteps(InteractiveTurnSteps):
                 session.state = SessionState.THINKING  # before recording it: no second action meanwhile
                 # a new message: the agent says again whether the plan is complete (a command turn puts it back)
                 session.complete_before, session.plan_complete = session.plan_complete, False
+                session.choice = action.choice or session.choice  # its pick runs from its own turn on
                 clock = TurnClock(workflow.now())  # the turn is timed from here (`fact.sdk.turn_clock`)
                 await self._message(session, AuthorType.PERSON, action.author or "person", action.text)
                 prompt, rules = turn_message(session.notes, action.text, session.instructions)
@@ -142,7 +144,7 @@ class InteractiveSteps(InteractiveTurnSteps):
         if session.commit is not None:  # a continued planning session starts from its stored proposal
             session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
             restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
-        takes = run.harness(session.step.harness).can(INSTRUCTIONS)
+        takes = run.harness(session.harness).can(INSTRUCTIONS)
         session.instructions = context if takes else None
         planning = session.commit is not None
         return opening_prompt(run.input, context, takes=takes, restored=restored, planning=planning)
@@ -203,7 +205,9 @@ class InteractiveSteps(InteractiveTurnSteps):
             return SessionAck()
         if action.action == SessionActionType.SEND and self._busy(session):
             replaced = session.queued is not None
-            session.queued = QueuedMessage(text=action.text, author=action.author, at=workflow.now())
+            session.queued = QueuedMessage(
+                text=action.text, author=action.author, at=workflow.now(), choice=action.choice
+            )
             return SessionAck(queued=True, replaced=replaced)
         self._actions.append(action)
         return SessionAck()
@@ -222,13 +226,15 @@ class InteractiveSteps(InteractiveTurnSteps):
         )
         if self._actions and not queues:
             return "wait for the last action to finish"
-        return action_refusal(session, action, self.run.input.task.key)
+        return action_refusal(session, action, self.run.input)
 
     async def _next(self, session: Session) -> SessionAction:
         """Return the person's next action: the message queued during the last turn at once, else the next one sent."""
         queued, session.queued = session.queued, None
         if queued is not None:
-            return SessionAction(action=SessionActionType.SEND, text=queued.text, author=queued.author)
+            return SessionAction(
+                action=SessionActionType.SEND, text=queued.text, author=queued.author, choice=queued.choice
+            )
         session.state = SessionState.WAITING
         await self._wait(session)
         return self._actions.pop(0)

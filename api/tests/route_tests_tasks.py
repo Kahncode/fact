@@ -74,6 +74,12 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/chat/read", "POST"): [
         "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",
     ],
+    ("/api/v1/projects/{project}/chat-choices", "GET"): [
+        "test_chat_choices.test_a_new_chat_offers_every_choice_but_one_missing_a_secret_and_starts_on_its_pick",
+    ],
+    ("/api/v1/runs/{run_id}/chat/choices", "GET"): [
+        "test_chat_choices.test_a_draft_keeps_its_pick_and_refuses_another_harness_s",
+    ],
     ("/api/v1/projects/{project}/edit", "POST"): [
         "test_ai_edit.test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_counts_for_it",
         "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",

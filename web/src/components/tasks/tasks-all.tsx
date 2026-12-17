@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { tasksQuery, type Task } from "@/api/task-queries";
+import { tasksQuery } from "@/api/task-queries";
 import { DataTable } from "@/components/data-table";
 import { ErrorState, Loading, NoMatch } from "@/components/states";
 import { indexTasks, taskColumns } from "@/components/tasks/task-columns";
 import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
+import { labelChoices } from "@/lib/task-labels";
 import {
   hasFilters,
   matchesSearch,
@@ -18,11 +19,6 @@ import {
 // copy (the task mirror), open or closed, in the same table as the Queue view (its columns, plus each task's other
 // labels), under a toolbar of search, Open / Closed toggle and filters, all in the URL. A whole row opens fact's page
 // of the task.
-
-/** The labels the tasks carry, for the Label filter. */
-function allLabels(tasks: readonly Task[]): string[] {
-  return [...new Set(tasks.flatMap((task) => task.labels))].sort();
-}
 
 export function AllTasks({
   project,
@@ -46,7 +42,7 @@ export function AllTasks({
       <TasksToolbar
         search={search}
         counts={counts}
-        labels={allLabels(tasks.data ?? [])}
+        labels={labelChoices(tasks.data ?? [], search.label)}
         onChange={onSearchChange}
       />
       <SearchNotice project={project} search={search} />

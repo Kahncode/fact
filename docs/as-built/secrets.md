@@ -23,6 +23,8 @@ A GitHub runners job gets the project's Actions secrets as JSON in `FACT_SECRETS
 
 A harness secret goes only to the command whose step names it, never into a Temporal payload. A project version whose harnesses name a secret the runner lacks is refused on that runner, naming the secret and never a value.
 
+Of an interactive step with choices only the default's secrets are required. The runner reports the names of the other choices' secrets it lacks with the version (`fact.worker.secrets.missing_choice_secrets`), and the model picker shows those choices off, naming the secret ([Interactive sessions](interactive-sessions.md#choices)).
+
 ## The scrubber
 
 `fact.core.secrets` finds secrets in a text and replaces each with `[scrubbed]`. A finding names the line and the rule or the held secret, never the value. It has two layers.

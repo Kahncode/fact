@@ -4,9 +4,9 @@ reported commands: the commands each repository's sessions last listed, per harn
 The composer's menu of a chat shows them before its agent runs (`docs/spec/ui-chats.md`, The composer). Additive: a
 new table.
 
-Revision ID: d5f7b9c1e3a4
-Revises: c4e6a8b0d2f3
-Create Date: 2026-12-17 12:00:00.000000
+Revision ID: e6a8c0d2f4b6
+Revises: d5f7b9c1e3a4
+Create Date: 2026-12-17 13:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -14,8 +14,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "d5f7b9c1e3a4"
-down_revision: str | None = "c4e6a8b0d2f3"
+revision: str = "e6a8c0d2f4b6"
+down_revision: str | None = "d5f7b9c1e3a4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

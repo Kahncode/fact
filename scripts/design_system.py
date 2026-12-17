@@ -20,7 +20,7 @@ APP_CSS = ROOT / "web" / "src" / "styles" / "index.css"
 
 BEGIN = "/* tokens:begin"
 END = "/* tokens:end */"
-COLOR_GROUPS = ("brand", "status", "pull-request", "chart", "graph")
+COLOR_GROUPS = ("brand", "status", "pull-request", "brand-mark", "chart", "graph")
 
 
 def themed_values(tokens: dict, theme: str) -> dict[str, str]:

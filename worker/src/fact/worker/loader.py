@@ -46,7 +46,7 @@ from fact.worker.home_git import (
 )
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
 from fact.worker.project_version import ProjectWorkflows
-from fact.worker.secrets import check_secrets, runner_secrets
+from fact.worker.secrets import check_secrets, missing_choice_secrets, runner_secrets
 from fact.worker.version_checks import (
     check_range,
     check_sandbox_args,
@@ -220,8 +220,11 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         docker = build_sandboxes and pool.runner_workflow is None and (run is None or run.type == "docker")
         default_sandbox = config.default_sandbox if config is not None else None
         workflows, hooks = checked_workflows(project, checkout, module_key or sha, config)
+        choices_missing: tuple[str, ...] | None = None  # the control worker holds no runner's secrets
         if secrets is not None or build_sandboxes:
-            check_secrets(project, workflows, runner_secrets(pool.name) if secrets is None else secrets)
+            held = runner_secrets(pool.name) if secrets is None else secrets
+            check_secrets(project, workflows, held)
+            choices_missing = tuple(missing_choice_secrets(workflows, held))
         images: Mapping[str, str] = {}
         if docker or pool.runner_workflow is not None:  # a `github` pool's job builds its images itself
             names = sandbox_names(project, checkout, default_sandbox, workflows)
@@ -256,4 +259,5 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         repositories,
         hooks,
         run=run,
+        choices_missing=choices_missing,
     )

@@ -64,3 +64,21 @@ def workflow_name(fact_dir: Path) -> str:
     found = re.search(r'@workflow\("(\w+)"\)', text)
     assert found is not None
     return found.group(1)
+
+
+INTERACTIVE = """
+from fact.sdk import Interactive, Workflow, workflow
+from pydantic import BaseModel
+
+
+class Proposal(BaseModel):
+    tasks: list[str]
+
+
+@workflow("{name}")
+class Talk(Workflow):
+    plan = Interactive("Plan", prompt="talk", output=Proposal)
+
+    async def steps(self) -> None:
+        await self.plan()
+"""

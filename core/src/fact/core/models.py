@@ -122,6 +122,10 @@ class Project(Base):
     base_pushed_at: Mapped[datetime | None] = _ts()
     # when an admin last lifted its daily budget's hold (Lift for today): it lifts that UTC day's (`fact.core.budget`)
     budget_lifted_at: Mapped[datetime | None] = _ts()
+    # its chats' choices as its last loaded version declares them (`fact.core.chat_choices.StepChoices`, as JSON), and the
+    # secret names of theirs its runner last reported lacking; None: not reported yet
+    chat_choices: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    choices_missing: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
 
 
 class Repository(Base):

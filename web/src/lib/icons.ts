@@ -70,7 +70,7 @@ import {
 } from "lucide-react";
 
 // fact's icon vocabulary: one icon per concept, so a concept always looks the same wherever it appears. Icons come
-// from lucide-react (Lucide has no brand icons: the GitHub mark is `GitHubMark` in `@/components/icons`). Draw them
+// from lucide-react (Lucide has no brand icons: the GitHub mark and the harnesses' are in `@/components/icons`). Draw them
 // with `<Icon name=... />`, 16px beside a label.
 
 export const Icons = {
@@ -106,6 +106,7 @@ export const Icons = {
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
+  picker: ChevronDown, // a button opening a list to pick from (the composer's model picker)
   edit: Pencil,
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Chat, Open draft, Continue)
   info: Info,

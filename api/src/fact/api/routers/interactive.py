@@ -53,6 +53,8 @@ Key = Annotated[str, Path(max_length=100)]
 
 class MessageIn(BaseModel):
     text: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)
+    # the composer's pick among the step's choices, from this message's turn on; None: the chat's current one
+    choice: str | None = Field(default=None, max_length=100)
 
 
 class OutputIn(BaseModel):
@@ -114,11 +116,13 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     """
     Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).
 
-    409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs).
+    409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)
+    is refused: unknown, on another harness than the chat's, or missing a secret on the runner.
     """
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
-    action = SessionAction(action=SessionActionType.SEND, text=body.text, author=await author_of(request, session))
+    author = await author_of(request, session)
+    action = SessionAction(action=SessionActionType.SEND, text=body.text, author=author, choice=body.choice)
     run, ack = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.message", run.id, detail={"text": body.text, "queued": ack.queued})
     await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id)

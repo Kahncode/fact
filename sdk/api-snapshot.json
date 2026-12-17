@@ -1730,13 +1730,15 @@
         "parse_file": "classmethod (path: str | Path, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
         "parse_obj": "classmethod (obj: Any) -> Self",
         "parse_raw": "classmethod (b: str | bytes, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
+        "same_harness": "def (self, other: Harness) -> bool",
         "schema": "classmethod (by_alias: bool = True, ref_template: str = '#/$defs/{model}') -> Dict[str, Any]",
         "schema_json": "classmethod (*, by_alias: bool = True, ref_template: str = '#/$defs/{model}', **dumps_kwargs: Any) -> str",
         "secret_names": "def (self) -> list[str]",
+        "shown_as": "property -> str",
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset()) -> None"
+      "signature": "(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None) -> None"
     },
     "Home": {
       "entry_type": "class",
@@ -1801,7 +1803,7 @@
         "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None",
         "shares_stages": "attribute: bool"
       },
-      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan') -> None"
+      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None) -> None"
     },
     "OnboardingChoices": {
       "entry_type": "class",
@@ -2359,7 +2361,7 @@
     },
     "harness": {
       "entry_type": "function",
-      "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = ()) -> Harness"
+      "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None) -> Harness"
     },
     "pi": {
       "entry_type": "function",
@@ -2562,5 +2564,5 @@
       "passed": 0
     }
   },
-  "version": "0.25.2"
+  "version": "0.25.3"
 }

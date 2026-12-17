@@ -128,6 +128,8 @@ Every change to a proposed task stores the whole proposal at once, and the plann
 
 Commit plan is on only while the session may commit and no message was sent since it was read. It commits at once. The callout above the composer lists what it will write (`commitRows`): the commit's subject, the spec files, the tasks, and the tracker task it closes when the plan replaces it. A failed or refused commit says why in the same callout, and committing again retries.
 
+The model picker (`ModelPicker`) sits after Discard and Pause when the planning step offers choices, read from `GET /runs/{id}/chat/choices` (a new chat's from `GET /projects/{project}/chat-choices`). A pick is kept on the page and sent with each message from the next on, the first one included; a new chat starts on the default. AI edit and a gate's chat read no choices and show no picker.
+
 After the run ended, a draft keeps its composer, where Send resumes the session. A committed session offers Continue, which starts a new session from it, and New task.
 
 A task created by a plan links the session that planned it.

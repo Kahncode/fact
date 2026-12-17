@@ -1,11 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
+import { runChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
 import { usePlanTask } from "@/api/planning-queries";
 import { LIMITS } from "@/api/limits";
 import { Icon } from "@/components/icons";
 import { Composer } from "@/components/plan/composer";
+import { ModelPicker } from "@/components/plan/model-picker";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -127,6 +130,8 @@ function endedWords(
 function DraftComposer({ project, task, run }: { project: string; task: Task; run: Run }) {
   const plan = usePlanTask(project);
   const [composing, setComposing] = useState("");
+  const choices = useQuery(runChoicesQuery(run.id)); // the draft's pick: it resumes on it
+  const [picked, setPicked] = useState<string>();
   return (
     <Composer
       project={project}
@@ -136,7 +141,7 @@ function DraftComposer({ project, task, run }: { project: string; task: Task; ru
       onChange={setComposing}
       onSend={(text) => {
         plan.mutate(
-          { key: task.key, message: text },
+          { key: task.key, message: text, choice: picked },
           {
             onSuccess: () => {
               setComposing("");
@@ -155,7 +160,12 @@ function DraftComposer({ project, task, run }: { project: string; task: Task; ru
           </Callout>
         )
       }
-      before={<DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
+      before={
+        <>
+          <DiscardButton project={project} taskKey={task.key} label="Discard draft" />
+          <ModelPicker choices={choices.data} picked={picked} onPick={setPicked} />
+        </>
+      }
     />
   );
 }
