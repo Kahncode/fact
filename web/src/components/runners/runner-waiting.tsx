@@ -17,7 +17,7 @@ function NothingYet({
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-xs text-sage-ink">
-        The commands finished, but the runner hasn&apos;t connected?
+        Troubleshooting
       </summary>
       <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
         <li>
@@ -81,7 +81,7 @@ export function RunnerWaiting({
           aria-hidden="true"
           className="size-4 rounded-full border-2 border-sage-soft border-t-primary motion-safe:animate-spin"
         />
-        Waiting for the first heartbeat…
+        Waiting for your runner to connect. It takes about a minute once the commands are done.
       </p>
       <NothingYet where={where} account={account} runType={runType} />
     </>
