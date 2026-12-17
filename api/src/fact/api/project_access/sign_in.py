@@ -2,8 +2,9 @@
 The session exchange's access step (`docs/spec/access.md`, Sign-in is GitHub; accounts stay on the dashboard).
 
 `admit` makes or updates the account's `users` row, reads its role on every accessible project whose row is missing or
-older than `access.ttl` from GitHub, and returns the user only when it has a role somewhere or is a factory admin: an
-account with no access gets no session. Without the GitHub App configured, nothing is read and the stored rows decide.
+older than `access.ttl` from GitHub, and returns the user only when it has a GitHub identity or is a factory admin. A
+person with no role yet gets a session, to register their first project: sign-ups are off, so a person approved the
+account by creating it. Without the GitHub App configured, nothing is read and the stored rows decide the roles.
 The account's GitHub identity comes from Supabase Auth (`read_identity`), never from the JWT's `user_metadata`.
 """
 
@@ -12,7 +13,7 @@ from typing import Any
 
 from fact.api.auth.supabase import SupabaseUnavailableError, SupabaseVerifier
 from fact.api.project_access.refresh import due_projects, refresh_pairs
-from fact.api.project_access.users import github_identity, has_role, signed_in_user, uses_github
+from fact.api.project_access.users import github_identity, signed_in_user, uses_github
 from fact.core.access_models import User
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
@@ -62,7 +63,7 @@ async def admit(
                     log.warning("access_without_github", error=str(exc))
                 else:
                     await refresh_pairs(session, app, [(user, project) for project in due], _now)
-        if user.factory_admin or await has_role(session, user, _now(), settings.access.max_age):
+        if user.factory_admin or user.github_login:
             return user
     log.info("sign_in_refused", user_id=user.id, github_login=user.github_login)
     return None

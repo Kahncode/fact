@@ -9,11 +9,10 @@ name anyone's login. `factory_admin` is `app_metadata.factory_admin`, which only
 key) can set, never the person.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
-from fact.api.project_access.rows import effective_role
-from fact.core.access_models import LOCAL_USER, ProjectAccess, User
+from fact.core.access_models import LOCAL_USER, User
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,9 +86,3 @@ async def signed_in_user(
 async def local_user(session: AsyncSession, now: datetime) -> User:
     """Make or find the local sign-in's user, a factory admin with no GitHub identity; the caller commits."""
     return await _upsert(session, LOCAL_USER, now, factory_admin=True)
-
-
-async def has_role(session: AsyncSession, user: User, now: datetime, max_age: timedelta) -> bool:
-    """Whether any of the user's rows counts at `now`."""
-    rows = await session.scalars(select(ProjectAccess).where(ProjectAccess.user_id == user.id))
-    return any(effective_role(row, now, max_age) is not None for row in rows)
