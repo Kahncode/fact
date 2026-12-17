@@ -39,6 +39,26 @@ test("an open issue's fields are edited from its sidebar; the labels they show a
   await expect.poll(() => sent).toEqual([{ priority: "high" }, { ready: true }]);
 });
 
+test.each(["planned", "closed"] as const)(
+  "a %s human task's type is read-only, and its labels are not listed again",
+  async (state) => {
+    const human: Schemas["TaskDetail"] = {
+      ...HELD,
+      state,
+      labels: ["type:human", "priority:low", "ui"],
+      blocked_by: [],
+    };
+    server.use(
+      http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    );
+    renderWithRouter(<TaskDetail project="acme" task={human} />);
+
+    expect(await screen.findByRole("list", { name: "Labels" })).toHaveTextContent(/^ui$/);
+    expect(screen.getByText("human")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Type" })).toBeNull();
+  },
+);
+
 test("a public view shows the task's actions and fields, each off with why", async () => {
   const planned: Schemas["TaskDetail"] = {
     ...HELD,

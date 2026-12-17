@@ -2,7 +2,8 @@
  * The labels another field or filter already says: fact's state labels (Status), and the type, priority and complexity
  * ones. `type:epic` is not a type a task shows and `fact:factory-<name>` is not a state, so nothing else says them.
  */
-const FIELD_LABEL = /^(fact:(ready|planned|idea|needs-human)$|priority:|complexity:|type:(?!epic$))/i;
+const FIELD_LABEL =
+  /^(fact:(ready|planned|idea|needs-human)$|priority:|complexity:|type:(?!epic$))/i;
 
 const HUMAN_LABEL = "type:human";
 

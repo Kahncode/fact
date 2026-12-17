@@ -101,13 +101,15 @@ async def test_closed_tasks_come_newest_closed_first_in_pages(
 ) -> None:
     github.issues[2].closed = 60
     github.add(8, READY, "area:ui", state="closed", reason="completed", closed=600)
-    github.add(9, READY, state="closed", reason="completed", closed=300)
+    github.add(9, "type:human", "fact:needs-human", state="closed", reason="completed", closed=300)
     await _mirror(app, github)
 
     async def ids(**params: str | int) -> list[str]:
         return [t["id"] for t in (await client.get(TASKS, params={"scope": "closed", **params})).json()]
 
     assert await ids() == ["8", "9", "2"]
+    assert await ids(type="human") == ["9"]
+    assert "9" not in await ids(type="feature")  # what a task without a work type reads as
     assert await ids(limit=2) == ["8", "9"]
     assert await ids(limit=2, offset=2) == ["2"]
     assert await ids(label="AREA:UI") == ["8"]
