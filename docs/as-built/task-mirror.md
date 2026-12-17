@@ -185,4 +185,4 @@ A task matches by key, by issue number in any project, or when every word is in 
 
 ## Open tasks for deduplication
 
-`GET /projects/{project}/open-tasks` lists a project's open idea, planned and ready issues for a run that checks its follow-ups against them. It gives the first 600 characters of each body and says when there is more. It lists at most 300 tasks, the most recently updated first, and counts the rest, so the answer fits a Temporal payload. Internal tasks are left out.
+`GET /projects/{project}/open-tasks` lists a project's open idea, planned, ready and human issues for a run that checks its follow-ups and human actions against them (an issue labelled `type:human` is in the state `human`, whatever else it carries). It gives the first 600 characters of each body and says when there is more. It lists at most 300 tasks, the most recently updated first, and counts the rest, so the answer fits a Temporal payload. Internal tasks are left out.
