@@ -10,7 +10,6 @@ list:
   body: Release notes, blog posts, and news of the hosted factory, now in private beta.
   label: Email
   placeholder: you@example.com
-  beta: I'd like to join the private beta
   button: Keep me posted
   sending: Sending…
   success: Check your inbox to confirm.

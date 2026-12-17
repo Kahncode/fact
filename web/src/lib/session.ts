@@ -69,17 +69,17 @@ export async function openSignedOut(pathname: string): Promise<boolean> {
 }
 
 /**
- * Exchange a Supabase access token for the session cookie: `started`, `not_invited` when the API refuses the account
- * (403: no invitation, `docs/spec/access.md`), else the status the API answered.
+ * Exchange a Supabase access token for the session cookie: `started`, `needs_github` when the account has no
+ * GitHub identity (403: it came through a link in an email), else the status the API answered.
  */
 export async function startSession(
   accessToken: string,
-): Promise<"started" | "not_invited" | number> {
+): Promise<"started" | "needs_github" | number> {
   const { response } = await api.POST("/api/v1/auth/session", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (response.ok) return "started";
-  return response.status === 403 ? "not_invited" : response.status;
+  return response.status === 403 ? "needs_github" : response.status;
 }
 
 /** End both sessions, the API's cookie and Supabase's, then go to the login page. */
@@ -91,22 +91,23 @@ export async function signOut(): Promise<void> {
 }
 
 /** Supabase's `error_code` for a GitHub account with no Supabase account: sign-ups are off, so it was not invited. */
-const NOT_INVITED_CODES = new Set(["signup_disabled"]);
+const NOT_INVITED_CODE = "signup_disabled";
+/** Its `error_code` for a link in an email that was used already or is too old. */
+const EMAIL_LINK_CODE = "otp_expired";
 
 /**
  * The error Supabase sent back in the URL (`?error_description=` or `#error_description=`), if any: `not_invited` for
- * an account nobody invited, else its message.
+ * an account nobody invited, `needs_github` for a link in an email that no longer works, else its message.
  */
 export function returnedError(location: {
   search: string;
   hash: string;
-}): "not_invited" | { message: string } | undefined {
+}): "not_invited" | "needs_github" | { message: string } | undefined {
   for (const part of [location.search, location.hash.replace(/^#/, "")]) {
     const params = new URLSearchParams(part);
     const code = params.get("error_code");
-    if (code && NOT_INVITED_CODES.has(code)) {
-      return "not_invited";
-    }
+    if (code === NOT_INVITED_CODE) return "not_invited";
+    if (code === EMAIL_LINK_CODE) return "needs_github";
     const message = params.get("error_description") ?? params.get("error");
     if (message) {
       return { message };
