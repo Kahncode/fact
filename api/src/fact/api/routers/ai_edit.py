@@ -7,7 +7,8 @@ whose PR is open starts a new session on the same task and work branch, its firs
 link and its review comments (`RunInput.opening_context`; the task's body stays the person's first message) and the
 message as an instruction; otherwise a new edit task of the factory project with the project as its subject
 and the message as its body (empty: the agent speaks first). The run is a person's start (`start_task` with `plan`):
-`_factory`'s `edit` workflow, on the project's runner pool, its cost the project's. 409 while an edit runs.
+`_factory`'s `edit` workflow, on the project's runner pool (the factory's while the project's `.fact/project.yaml` does
+not parse or validate), its cost the project's. 409 while an edit runs.
 
 `GET /projects/{project}/edit` reads the project's current edit: none, a draft, an open PR (its number and URL), or
 running (its run). `POST /projects/{project}/edit/discard` discards its draft as planning's Discard does

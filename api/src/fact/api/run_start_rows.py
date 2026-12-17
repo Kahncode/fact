@@ -81,6 +81,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             task_id=mirrored.id if mirrored else None,
             for_project_id=await _project_id(session, found.works_for),
+            factory_pool=found.factory_pool,
             dry=dry is not None,
             scores_runs=scores,
         )

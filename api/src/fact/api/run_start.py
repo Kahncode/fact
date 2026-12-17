@@ -13,8 +13,8 @@ the default branch.
 
 An AI edit's session task (`fact:_factory/edit-<n>`, `is_edit_task`) works for its subject (`FoundTask.works_for`): its
 workspace is the subject's home alone, from its registered row, nothing of its `.fact/` read (it may be refused), and
-its run goes on the subject's runner pool, as the pool it last named (`fact.api.pools.read_member`), its cost the
-subject's (`Run.for_project_id`). A gate's chat task (`fact:_factory/gate-<run id>.<gate id>`) works for its subject too,
+its run goes on the subject's runner pool, or on the factory's while the subject's `.fact/project.yaml` does not parse
+or validate (`FoundTask.factory_pool`), its cost the subject's (`Run.for_project_id`). A gate's chat task (`fact:_factory/gate-<run id>.<gate id>`) works for its subject too,
 on all its repositories and on the gated run's branch (`FoundTask.branch`, `fact.api.run_start_internal`).
 """
 
@@ -76,8 +76,8 @@ class FoundTask:
     forced: Forced | None = None  # a benchmark run's variant forced by Compare (`fact.api.benchmark_starts`)
     # the branch its workspace checks out when not the task's own: a gate's chat reads the gated run's
     branch: str | None = None
-    # a gate's chat on a factory run (onboarding): it runs on the factory's pool, as its gated run, its cost still its
-    # subject's (`works_for`)
+    # it runs on the factory's pool, its cost still its subject's (`works_for`): an AI edit of a project whose config
+    # does not read, and a gate's chat on a factory run (onboarding), as its gated run
     factory_pool: bool = False
 
 

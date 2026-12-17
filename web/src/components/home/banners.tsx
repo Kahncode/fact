@@ -37,7 +37,8 @@ export function CodeSpans({ text }: { text: string }) {
   );
 }
 
-function FixWithAi({ project, problem }: { project: string; problem: Problem }) {
+/** Opens AI edit on a refused config, its first message prefilled; nothing for a problem with no refusal. */
+export function FixWithAi({ project, problem }: { project: string; problem: Problem }) {
   const navigate = useNavigate();
   const known = useQuery(projectQuery(project)).data;
   const factVersion = useQuery(versionQuery).data?.fact_version;

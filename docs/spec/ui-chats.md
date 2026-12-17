@@ -122,6 +122,8 @@ AI edit lets a project's admin change its `.fact/` (workflows, prompts, config) 
 
 Why: editing a workflow by hand needs the SDK in your head; an agent that has its reference does not. It also works on a project whose `.fact/` is refused, which must be fixable from fact.
 
+It runs on the project's runner pool. While `.fact/project.yaml` does not parse or validate, it runs on the factory's pool, as onboarding does. Why: such a project cannot work yet, and fact knows no pool of it to connect a runner to, so the edit that fixes it cannot wait for one.
+
 It is the same page as planning, a variant of it and never a copy, with these differences:
 
 - Its panel shows the `.fact/` diff of the session's work branch and has no Tasks tab.

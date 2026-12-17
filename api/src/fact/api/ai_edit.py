@@ -4,8 +4,9 @@ AI edit (`docs/spec/ui-chats.md`, AI edit): a project's edit, an interactive ses
 A project's edit is its *edit task*: an internal task of the factory project, `fact:_factory/edit-<n>`
 (`fact.core.tasks.is_edit_task`), a session task as planning's whose subject is the project and whose workflow is
 `edit`. Its body is the person's first message (empty: the agent speaks first); its runs work for the project
-(`Run.for_project_id`: on its pool, counted in its Insights, seen and acted on by its people). A project has one edit at
-a time, its newest open edit task (`current_task`), which is in one of these states (`CurrentEdit`):
+(`Run.for_project_id`: on its pool, or the factory's while its config does not read, counted in its Insights, seen and
+acted on by its people). A project has one edit at a time, its newest open edit task (`current_task`), which is in one
+of these states (`CurrentEdit`):
 
 - `running`: its last run is open (queued, running or waiting for the person);
 - `draft`: its last run is a session that ended without opening its PR (idle, paused, failed), its draft kept

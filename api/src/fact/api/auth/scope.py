@@ -7,7 +7,8 @@ whose pools is the one the run's project uses (its `runner_pool`, `fact.api.pool
 calls `require_project_pool`: a pool token reaches its own pool's project. The runner's project list keeps only
 `pool_projects`, which, as every route about the pools a runner serves (`caller_pools`), only pool tokens reach: the
 factory's own credential serves no pool. The factory project is on every pool (its AI edit runs on its subject's pool, and every pool's runners
-serve it), and a run working for another project (`Run.for_project_id`, an AI edit) is on that project's pool.
+serve it), and a run working for another project (`Run.for_project_id`, an AI edit) is on that project's pool, or on
+the factory's when it started there (`Run.factory_pool`).
 A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
 other, `require_run_project` any other project than its run's, `require_project_run` (a run's scores) any run of
 another project, and `require_run_task` any task outside its run's
@@ -102,7 +103,9 @@ async def require_run_pool(request: Request, session: AsyncSession, run: Run) ->
     pools = pool_limit(request)
     if pools is None:
         return
-    project = await session.get(Project, run.for_project_id or run.project_id)  # the pool of the project it works for
+    # the pool of the project it works for, unless it started on the factory's
+    owner = run.project_id if run.factory_pool else run.for_project_id or run.project_id
+    project = await session.get(Project, owner)
     if project is None or project.name not in _owners(pools):
         raise _refused(pools)
     member = await read_member(request.app.state.settings, ref_of(project))

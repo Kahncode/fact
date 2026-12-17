@@ -11,6 +11,8 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+from fact.api.auth import pool_tokens
+from fact.api.internal_tasks import create_internal_task
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Project, Run, Step
 from fact.core.payload_text import UNTRUSTED_CLOSE
@@ -102,6 +104,38 @@ async def test_chat_opens_one_read_only_session_per_gate_on_the_runs_branch_for_
     assert (read["run_id"], read["gate_open"], read["question"]) == (chat["run_id"], True, QUESTION)
     listed = {c["key"]: c["workflow"] for c in (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json()}
     assert listed == {chat["key"]: "gate"}
+
+
+async def test_a_chat_on_an_onboarding_gate_is_reached_by_the_factorys_pool_it_runs_on(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    run_id, _ = await _gated(app)
+    async with app.state.sessions() as session:  # the gated run is the factory's, onboarding acme
+        task = await create_internal_task(
+            session,
+            FACTORY_PROJECT,
+            "onboard-acme",
+            title="Onboard acme",
+            body="",
+            work_type="onboard",
+            subject=PROJECT,
+        )
+        run = await session.get(Run, run_id)
+        factory = await session.scalar(select(Project.id).where(Project.name == FACTORY_PROJECT))
+        assert run is not None
+        assert factory is not None
+        run.project_id, run.task_key = factory, task.key
+        token = (await pool_tokens.create(session, f"{FACTORY_PROJECT}/local", "pc")).token
+        await session.commit()
+
+    opened = await client.post(_chat(run_id))
+
+    assert opened.status_code == HTTPStatus.CREATED, opened.text
+    assert temporal.started[-1][1].runner_pool == f"{FACTORY_PROJECT}/local"
+    step = {"stage_id": "chat", "executor": "agent", "attempt": 1, "queued_at": "2026-01-01T00:00:00Z"}
+    headers = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
+    added = await client.post(f"/api/v1/runs/{opened.json()['run_id']}/steps", json=step, headers=headers)
+    assert added.status_code == HTTPStatus.CREATED, added.text
 
 
 @pytest.mark.parametrize("closed_by", ["answer", "run_end"])

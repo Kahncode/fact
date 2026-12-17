@@ -36,7 +36,7 @@ A pool token passes only `runner` routes, plus its own pool's pause. It reaches 
 
 The check reads the pool the project uses now, not the one a run started on. Moving a project to another pool during a run refuses that run's runner until the run ends.
 
-A run that works for another project, as an AI edit does, is on that project's pool.
+A run that works for another project, as an AI edit does, is on that project's pool, unless it started on the factory's (`runs.factory_pool`).
 
 Some routes are about the pools a runner serves: its projects, active runs, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 

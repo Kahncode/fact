@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { PROJECT, pool, serve, type State } from "@/components/runners/runners.fixtures";
 import { RunnersSection } from "@/components/runners/runners-section";
 import { renderWithRouter } from "@/test/render";
+import { http, server } from "@/test/server";
 
 // Settings' Runners section against the pools read, as a project admin sees it.
 
@@ -65,4 +66,33 @@ test("a pool with no runner shows the factory sketch and Connect a runner", asyn
   expect(card).toHaveTextContent("No runner yet");
   expect(container.querySelector('[data-sketch="factory"]')).not.toBeNull();
   expect(within(card).getByRole("button", { name: "Connect a runner" })).toBeEnabled();
+});
+
+test("a config fact cannot read leaves no pool: the section says so and leads to Fix with AI", async () => {
+  serve({ pools: [], calls: [] });
+  server.use(
+    http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(PROJECT)),
+    http.get("/api/v1/projects/{project}/problems", ({ response }) =>
+      response(200).json([
+        {
+          case: "config_refused",
+          severity: "error",
+          title: "fact cannot read `.fact/project.yaml` of acme",
+          detail: "task_source.type: Field required",
+          reason: "",
+          refusal: { class: "project", worker: "control", file: ".fact/project.yaml" },
+        },
+      ]),
+    ),
+  );
+  const { router } = renderWithRouter(<RunnersSection project={PROJECT} />);
+
+  expect(await screen.findByText("No runner pool yet")).toBeInTheDocument();
+  const fix = await screen.findByRole("button", { name: "Fix with AI" });
+  await expect.poll(() => fix).toBeEnabled();
+  fireEvent.click(fix);
+
+  await expect
+    .poll(() => (router.state.location.search as { message?: string }).message)
+    .toContain("task_source.type: Field required");
 });
