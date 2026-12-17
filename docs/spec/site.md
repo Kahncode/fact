@@ -71,7 +71,7 @@ They and the logomark are drawn as masks the page fills with tokens, so they fol
 3. `/api/confirm` verifies the link and adds the address as a contact of the Resend audience. A contact that had unsubscribed is put back.
 4. The person lands on a page of its own, `/subscribe/confirmed/`, which says they are on the list. A refused link gets its own page too.
 
-**Joining the beta.** The checkbox is optional and off, and already ticked for someone the app sent here (`/?beta=yes#community`). The wish travels in the signed link. Confirming it marks the contact in Resend and sends the owner one email with the address, who then [invites](access.md#sign-in-is-github-by-invitation) the person by hand. Someone already on the list can ask too.
+**Joining the beta.** The checkbox is optional and off, and already ticked for someone the app sent here (`/?beta=yes#community`). The wish travels in the signed link. Confirming it marks the contact in Resend, where the owner looks and [invites](access.md#sign-in-is-github-by-invitation) people case by case. Someone already on the list can ask too.
 
 Why a checkbox on this form: a person turned away at sign-in needs somewhere to ask, and a second form would be a second list.
 
