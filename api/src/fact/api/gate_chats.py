@@ -154,6 +154,14 @@ async def close_chats(session: AsyncSession, run_id: str, gate_id: str | None = 
     return runs
 
 
+async def answered_gate_chats(session: AsyncSession, step: Step, was: str) -> list[str]:
+    """Close the chat of a gate whose step just finished (`close_chats`); return its open runs to stop."""
+    gate_id = (step.outputs or {}).get("gate_id")
+    if step.executor != StepExecutor.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED:
+        return []
+    return [chat.id for chat in await close_chats(session, step.run_id, gate_id)] if isinstance(gate_id, str) else []
+
+
 def _of_gate(key: str, run_id: str, gate_id: str | None) -> bool:
     gate = gate_of_chat(key)
     return gate is not None and gate[0] == run_id and (gate_id is None or gate[1] == gate_id)
