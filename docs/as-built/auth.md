@@ -165,7 +165,7 @@ The token is verified against the project's JWKS: `ES256` or `RS256` only, so a 
 
 The API refuses to start outside development with `supabase.url` and no session secret.
 
-The exchange makes or updates the `users` row, reads the person's roles, and answers 403 without a cookie to an account with no role that counts and no factory admin flag.
+The exchange makes or updates the `users` row, reads the person's roles, and answers 403 without a cookie to an account with no GitHub login and no factory admin flag. One with no role yet gets its cookie, so it can register its first project.
 
 The GitHub login comes from the account's `github` identity, read from Supabase Auth with the token (`supabase.publishable_key` as `apikey`). It never comes from the token's `user_metadata`: the person can write that, and so could claim someone else's login. A failed read keeps the stored login.
 
