@@ -8,14 +8,8 @@ sources:
   - { name: "Errors, incidents, user feedback", stamp: yours }
   - { name: Slack, stamp: soon }
   - { name: Linear, stamp: soon }
-issue:
-  { chip: ready, title: '"Chart labels are unreadable in dark mode"', note: from user feedback }
-change:
-  {
-    chip: merged,
-    title: "Chart labels use the theme's ink colour",
-    note: "checks green · reviewed",
-  }
+issue: { chip: ready, title: "Checkout times out", note: reported 02:04 }
+change: { chip: PR, title: "Retry the payment call once", note: opened 02:41 }
 note: Incident reported at 2am. I wake up to a fix PR waiting in the morning!
 ---
 

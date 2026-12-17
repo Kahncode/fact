@@ -14,7 +14,7 @@ const Improve = z.object({
   eyebrow: z.string(),
   card_title: z.string(),
   sample_label: z.string(),
-  legend: z.object({ median: z.string(), half: z.string() }),
+  legend: z.object({ median: z.string(), half: z.string(), version: z.string() }),
   axis: z.object({ start: z.string(), end: z.string() }),
   note: z.string(),
 });
@@ -45,6 +45,10 @@ const { data, Content } = await landing("improve", Improve);
             <span class="flex items-center gap-1.5">
               <span class="h-2.5 w-4 rounded-sm bg-sage/40"></span>
               {data.legend.half}
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="ml-1.5 h-3.5 border-l border-dashed border-ink-muted"></span>
+              {data.legend.version}
             </span>
           </div>
         </div>

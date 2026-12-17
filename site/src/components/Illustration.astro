@@ -3,7 +3,7 @@
 // and -accent.webp, from brand/pencil/<name>.jpg by scripts/pencil_masks.py) filled with the site's ink
 // and sage. The masks are framed to the drawing (scripts/pencil_masks.py), so `width` and `height` bound the drawing
 // itself: it takes the largest size of its own proportions that fits them, and keeps them as it shrinks on a narrow
-// screen. Until its masks are committed the slot is a dashed box naming it.
+// screen. Below 900 px it is sized by PHONE instead (`--phone-w`, src/styles/global.css). Until its masks are committed the slot is a dashed box naming it.
 import { pencilMasks } from "../lib/pencil";
 import PencilImage from "./PencilImage.astro";
 
@@ -16,11 +16,15 @@ interface Props {
   class?: string;
 }
 
+/** A drawing on a phone: every one about the same area, so a wide one reads as large as a tall one, within this box. */
+const PHONE = { area: 23000, width: 185, height: 175 };
+
 const { name, alt, description, width, height, class: className } = Astro.props;
 const masks = pencilMasks(name);
 const fit = masks ? Math.min(width / masks.width, height / masks.height) : 1;
 const [w, h] = masks ? [masks.width * fit, masks.height * fit] : [width, height];
-const box = `width:${w.toFixed(0)}px;aspect-ratio:${String(w)}/${String(h)}`;
+const phone = Math.min(Math.sqrt((PHONE.area * w) / h), PHONE.width, (PHONE.height * w) / h);
+const box = `--phone-w:${phone.toFixed(0)}px;width:${w.toFixed(0)}px;aspect-ratio:${String(w)}/${String(h)}`;
 ---
 
 {masks ? (

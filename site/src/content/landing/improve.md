@@ -1,9 +1,9 @@
 ---
 title: Stop guessing. Start improving.
 eyebrow: Experiments
-card_title: Cost per run, median per day
+card_title: Cost of a run
 sample_label: sample data
-legend: { median: median, half: half of the runs }
+legend: { median: typical run, half: half of the runs, version: new version of the workflow }
 axis: { start: 4 weeks ago, end: today }
 note: cheaper with every version.
 ---

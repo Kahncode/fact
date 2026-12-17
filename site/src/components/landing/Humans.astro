@@ -18,7 +18,8 @@ const Humans = z.object({
   card_title: z.string(),
   sample_label: z.string(),
   lanes: z.object({ fact: z.string(), you: z.string() }),
-  summary: z.string(),
+  asks: z.array(z.string()),
+  summary: z.object({ runs: z.string(), merged: z.string(), asks: z.string() }),
   note: z.string(),
   illustration: IllustrationSlot,
 });
@@ -26,20 +27,26 @@ const Day = z.object({
   start_hour: z.number(),
   end_hour: z.number(),
   hour_step: z.number(),
-  bars: z.number(),
+  lanes: z.number(),
   runs: z.number(),
   merged: z.number(),
   asks: z.array(z.number()),
 });
 const { data, Content } = await landing("humans", Humans);
 const { day } = await samples(z.object({ day: Day }));
-const summary = fill(data.summary, { runs: day.runs, merged: day.merged, asks: day.asks.length });
+const counts = { runs: day.runs, merged: day.merged, asks: day.asks.length };
+const summary = {
+  runs: fill(data.summary.runs, counts),
+  merged: fill(data.summary.merged, counts),
+  asks: fill(data.summary.asks, counts),
+};
 ---
 
 <Section id="humansec" alt>
   <div class="split split-rev">
     <div class="copy">
       <SectionHeading
+        illustration={data.illustration}
         title={data.title}
         eyebrow={data.eyebrow}
         mark={data.mark}
@@ -60,11 +67,17 @@ const summary = fill(data.summary, { runs: day.runs, merged: day.merged, asks: d
           <b class="font-heading text-base font-semibold">{data.card_title}</b>
           <span class="ml-auto font-mono text-xs text-ink-muted">{data.sample_label}</span>
         </div>
-        <DayTimeline day={day} lanes={data.lanes} summary={summary} label={data.card_title} />
-        <HandNote tilt={2} place="right:20px;bottom:-40px">
-          {data.note}
-        </HandNote>
+        <DayTimeline
+          day={day}
+          lanes={data.lanes}
+          asks={data.asks}
+          summary={summary}
+          label={data.card_title}
+        />
       </NoteCard>
+      <HandNote tilt={2} place="right:20px;bottom:-40px" class="max-[901px]:self-end">
+        {data.note}
+      </HandNote>
     </div>
   </div>
 </Section>

@@ -59,13 +59,15 @@ It is a major design point, so it comes right after what fact does. The `keys` i
 
 Plug it in: work comes from issues, error reports, incident alerts, user feedback and Slack, through to a merged pull request. fact builds the common integrations, and the API is there for your own.
 
+It is shown as a flow that reads left to right at every width, phone included: the sources, the task one of them became, the pull request that fixes it, with arrows between them. The sample is an incident reported at night and its fix waiting in the morning.
+
 Each source card is stamped: GitHub Issues "today"; Slack and Linear "soon"; errors, incidents and user feedback "yours".
 
 ### 5. Config as code
 
 The factory is code: workflows, prompts, checks, schedules and experiments are files in your repository, reviewed and versioned. A merged change runs within the minute.
 
-It is shown as a real workflow, its code beside its graph.
+It is shown as a real workflow, its code beside its graph, where each check is its own stage. A phone leaves the graph out.
 
 ### 6. A process that improves itself
 

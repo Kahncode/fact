@@ -1,7 +1,8 @@
 ---
 // A cost per run chart drawn as the app's workflow dashboard draws a time per day (docs/spec/ui-insights.md,
 // Workflow dashboard): the daily median as the line to read, over a soft band where half of the day's runs fall, and a
-// dashed line labelled `v<n>` where each version first ran. Static SVG built here from the sample (src/samples/
+// dashed line labelled `v<n>` where each version first ran; the first and last days' medians are written beside them. The chart scales with its
+// card, so a phone gets larger type. Static SVG built here from the sample (src/samples/
 // landing.yaml, `cost_trend`): each version's median, with a small seeded wobble per day so it reads as real days.
 import { z } from "astro/zod";
 import { samples } from "../lib/copy";
@@ -42,6 +43,12 @@ const band = [
   ...days.map((d) => `${at(x(d.day))},${at(y(d.p75))}`),
   ...[...days].reverse().map((d) => `${at(x(d.day))},${at(y(d.p25))}`),
 ].join(" ");
+const dollars = (cost: number) => `$${cost.toFixed(2)}`;
+// the two ends of the story, each by its dot: the first above it, the last right-aligned
+const ends = [
+  { day: days[0], anchor: "start" },
+  { day: days.at(-1), anchor: "end" },
+] as const;
 const line = days.map((d) => `${at(x(d.day))},${at(y(d.median))}`).join(" ");
 ---
 
@@ -65,7 +72,7 @@ const line = days.map((d) => `${at(x(d.day))},${at(y(d.median))}`).join(" ");
         x={LEFT - 8}
         y={y(tick) + 4}
         text-anchor="end"
-        class="fill-ink-muted font-mono text-[11px]"
+        class="fill-ink-muted font-mono text-[16px] sm:text-[12px]"
       >
         ${tick}
       </text>
@@ -85,7 +92,7 @@ const line = days.map((d) => `${at(x(d.day))},${at(y(d.median))}`).join(" ");
             stroke-dasharray="3 3"
           />
         )}
-        <text x={vx + 4} y={TOP - 6} class="fill-ink-muted font-mono text-[11px]">
+        <text x={vx + 4} y={TOP - 6} class="fill-ink-muted font-mono text-[16px] sm:text-[12px]">
           {version.name}
         </text>
       </g>
@@ -100,10 +107,31 @@ const line = days.map((d) => `${at(x(d.day))},${at(y(d.median))}`).join(" ");
     stroke-linejoin="round"
     stroke-linecap="round"
   />
-  <text x={LEFT} y={H - 6} class="fill-ink-muted font-mono text-[11px]">
+  {ends.map(
+    ({ day, anchor }) =>
+      day && (
+        <g>
+          <circle cx={x(day.day)} cy={y(day.median)} r="4.5" class="fill-sage-ink" />
+          <text
+            x={x(day.day) + (anchor === "start" ? -4 : 4)}
+            y={y(day.p25) + 22}
+            text-anchor={anchor}
+            class="fill-ink font-mono text-[17px] font-bold sm:text-[14px]"
+          >
+            {dollars(day.median)}
+          </text>
+        </g>
+      ),
+  )}
+  <text x={LEFT} y={H - 6} class="fill-ink-muted font-mono text-[16px] sm:text-[12px]">
     {start}
   </text>
-  <text x={W - RIGHT} y={H - 6} text-anchor="end" class="fill-ink-muted font-mono text-[11px]">
+  <text
+    x={W - RIGHT}
+    y={H - 6}
+    text-anchor="end"
+    class="fill-ink-muted font-mono text-[16px] sm:text-[12px]"
+  >
     {end}
   </text>
 </svg>

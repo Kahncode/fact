@@ -16,9 +16,15 @@ const Scary = z.object({
 const { data, Content } = await landing("scary", Scary);
 ---
 
-<Section id="scary" alt wrapClass="max-w-[880px] text-center">
-  <SectionHeading title={data.title} mark={data.mark} doodle={data.doodle} size="display" />
-  <div class="body-copy mt-[18px] mb-[26px] [&_p]:mx-auto [&_p]:mb-3 [&_p]:max-w-[36em]">
+<Section id="scary" alt wrapClass="max-w-[880px] min-[901px]:text-center">
+  <SectionHeading
+    illustration={data.illustration}
+    title={data.title}
+    mark={data.mark}
+    doodle={data.doodle}
+    size="display"
+  />
+  <div class="body-copy mt-[18px] mb-[26px] min-[901px]:[&_p]:mx-auto [&_p]:mb-3 [&_p]:max-w-[36em]">
     <Content />
   </div>
   <Illustration {...data.illustration} width={560} height={400} class="mx-auto mt-2" />
