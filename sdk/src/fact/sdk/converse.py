@@ -35,8 +35,6 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.component import Component
     from fact.sdk.failures import CONTEXT_MAX_BYTES
 
-COMMENT_MAX_CHARS = 4000  # of one comment, in the session's context
-
 
 class ConverseAnswer(BaseModel):
     """What a conversation session decided, the replies it wrote and its instructions for what comes next."""
@@ -72,13 +70,16 @@ class Conversation(BaseModel):
 def _comment_text(comment: Comment) -> str:
     where = f" on `{comment.path}`" + (f" line {comment.line}" if comment.line else "") if comment.path else ""
     thread = f", replying to {comment.in_reply_to}" if comment.in_reply_to else ""
-    body = comment.body if len(comment.body) <= COMMENT_MAX_CHARS else comment.body[:COMMENT_MAX_CHARS] + "…"
     head = f"#### Comment {comment.id} ({comment.comment_type}) by @{comment.author}{where}{thread}, {comment.created_at:%Y-%m-%d %H:%M} UTC"
-    return f"{head}\n\n{body}"
+    return f"{head}\n\n{comment.body}"
 
 
 def comments_text(comments: Sequence[Comment]) -> str:
-    """Render the comments, oldest first, each under a heading with its id, comment type, author and place."""
+    """
+    Render the comments whole, oldest first, each under a heading with its id, comment type, author and place.
+
+    No comment is cut here: the context they go into is cut as a whole, with `cut_text`'s notice, by its caller.
+    """
     return "\n\n".join(_comment_text(c) for c in comments) or "No comments."
 
 

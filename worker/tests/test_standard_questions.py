@@ -36,6 +36,7 @@ from standard_question_fakes import answer, blocked
 QUESTION = "Use the v1 or the v2 widget API?"
 AT = datetime(2026, 11, 27, 13, tzinfo=UTC)
 TWICE = 2
+LONG = "v2, please. " + "Why: " * 2000  # 10,012 characters, whole in every context
 
 
 def _mention(comment_id: int, body: str) -> Comment:
@@ -51,7 +52,7 @@ def _events(fakes: FakeActivities) -> list[str]:
 
 
 async def test_continue_answers_the_gate_and_resumes_the_session_with_the_thread() -> None:
-    thread = [_mention(41, "v2, please")]
+    thread = [_mention(41, LONG)]
     fakes = FakeActivities(
         implement_script=[blocked(QUESTION)],
         issue_answers=[thread],
@@ -75,13 +76,13 @@ async def test_continue_answers_the_gate_and_resumes_the_session_with_the_thread
     assert (collect.pull_request, collect.mentioning_app, collect.since) == (False, True, gate.opened_at)
     (session,) = _sessions(fakes, "answer")
     assert QUESTION in session.context
-    assert "v2, please" in session.context
+    assert LONG in session.context  # a long comment is never cut
     (answered,) = fakes.gates(RECORD_GATE_ANSWERED)
     assert (answered.decision, answered.note) == ("approve", "Use the v2 API.")
     _, resumed = _sessions(fakes, "implement")
     assert resumed.resume_session_id == "s-1"
     assert "Use the v2 API." in resumed.context
-    assert "v2, please" in resumed.context  # the thread
+    assert LONG in resumed.context  # the thread
     assert fakes.of(POST_REPLIES) == []
 
 

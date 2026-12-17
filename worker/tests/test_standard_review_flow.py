@@ -40,6 +40,7 @@ COMMENT = Comment(
     body="Rename this",
     created_at=datetime(2026, 11, 27, tzinfo=UTC),
 )
+LONG = COMMENT.model_copy(update={"body": "Rename this. " + "Because: " * 1110})  # 10,003 characters
 REPLIES = [{"comment_id": 55, "body": "Will do."}]
 
 
@@ -122,15 +123,17 @@ async def test_an_approved_pr_github_refuses_to_merge_tells_a_person_and_waits()
 
 
 async def test_changes_requested_get_one_reply_round_then_a_new_review_request() -> None:
-    fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[COMMENT])
+    fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[LONG])
     fakes.review_reply = [_reply("reply")]
     result, _ = await run_standard(fakes, "run-reply", workflow_cls=Reviewed)
 
     assert result.outcome == RunOutcome.SUCCEEDED
     replies = [s for s in agent_sessions(fakes) if s[2] == "review_reply"]
     assert replies == [("review_reply", 1, "review_reply")]
+    (session,) = [s for s in fakes.of(AGENT_STEP) if s.prompt_name == "review_reply"]
+    assert LONG.body in session.context  # a long comment is never cut
     (posted,) = fakes.of(POST_REPLIES)
-    assert ([r.model_dump() for r in posted.replies], posted.comments) == (REPLIES, [COMMENT])
+    assert ([r.model_dump() for r in posted.replies], posted.comments) == (REPLIES, [LONG])
     (requested,) = fakes.of(REQUEST_REVIEW)
     assert (requested.pr, requested.reviewers) == (PR, ["octo"])
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1  # `reply` pushes nothing
