@@ -73,6 +73,7 @@
   --shadow-popover: 0 8px 24px rgb(47 46 43 / 0.12);
   --shadow-modal: 0 16px 48px rgb(47 46 43 / 0.2);
   --radius: 6px;
+  --radius-mark: 4px;
 }
 
 @theme inline {
@@ -131,6 +132,7 @@
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
   --radius-xl: var(--radius);
+  --radius-xs: var(--radius-mark);
   --shadow-*: initial;
   --shadow-sm: var(--shadow-sm);
   --shadow-popover: var(--shadow-popover);
