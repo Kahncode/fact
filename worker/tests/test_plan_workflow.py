@@ -6,6 +6,8 @@ the spec first, through a PR from the work branch checked from GitHub's list of 
 then writes the tasks, and is retried by committing again after a failure.
 """
 
+from datetime import UTC, datetime
+
 import pytest
 from fact.core.activity_contract import CHECKPOINT, PREPARE_WORKSPACE, PUSH_BRANCH, SHELL_STEP
 from fact.core.conversation import AuthorType
@@ -187,7 +189,10 @@ ON_ISSUE = {
 async def test_a_commit_editing_a_started_task_lands_nothing_and_one_started_meanwhile_writes_nothing() -> None:
     turns = [{"reply": "Proposed.", "output": ON_ISSUE, "plan_complete": True}]
     planner, fakes = Planner(turns, [PUSHED, LandPlanResult()]), FakeActivities()
-    run = StartedRun(task_key=STARTED, run_id="impl-1", url="https://fact.test/projects/acme/runs/impl-1", open=False)
+    url = "https://fact.test/projects/acme/runs/impl-1"
+    run = StartedRun(
+        task_key=STARTED, run_id="impl-1", url=url, open=False, created_at=datetime(2026, 1, 1, tzinfo=UTC)
+    )
     planner.started = [StartedTasks(runs=[run])]  # the first commit's check; then no task is started, until Apply's
     planner.apply_errors = [ApplicationError(f"{STARTED} has started", type=STARTED_TASK_ERROR, non_retryable=True)]
     env = await time_skipping_env()
@@ -214,6 +219,35 @@ async def test_a_commit_editing_a_started_task_lands_nothing_and_one_started_mea
     assert planner.order == ["land", "open_pr", "plan_ci", "merge", "apply", "land", "apply"]
     assert [spec.keys for spec in planner.read_started] == [[SUBJECT, STARTED], [SUBJECT, STARTED], [SUBJECT]]
     assert [edit.key for edit in planner.applied[-1].proposal.edit] == [SUBJECT]
+
+
+async def test_committing_again_after_a_write_failed_halfway_ignores_a_run_its_own_writes_started() -> None:
+    own = {**PROPOSAL, "subject": "edit", "edit": [{"key": SUBJECT, "ready": True}]}
+    turns = [{"reply": "Proposed.", "output": own, "plan_complete": True}]
+    planner, fakes = Planner(turns, [PUSHED, LandPlanResult()]), FakeActivities()
+    planner.apply_failures = 1  # the write fails after marking the session's task ready, which the scheduler starts
+    since = datetime(2100, 1, 1, tzinfo=UTC)  # long after the commit began writing
+    planner.started = [
+        StartedTasks(),
+        StartedTasks(runs=[StartedRun(task_key=SUBJECT, run_id="impl-1", open=True, created_at=since)]),
+    ]
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, issue_run_input(), "run-plan-own-start")
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionType.COMMIT)
+            assert "the tasks were not written" in ((await _waiting(handle, 1)).commit_error or "")
+            await _act(handle, SessionActionType.COMMIT)
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert [spec.keys for spec in planner.read_started] == [[SUBJECT], [SUBJECT]]
+    first, second = planner.applied
+    assert first.writing_since is not None
+    assert second.writing_since == first.writing_since  # the time the commit first began writing, kept
 
 
 async def test_a_continued_session_starts_from_its_stored_proposal() -> None:

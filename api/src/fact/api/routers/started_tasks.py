@@ -53,6 +53,7 @@ async def list_started_tasks(
             run_id=run.id,
             url=run_link(settings, name, run.id),
             open=run.status != RunStatus.FINISHED,
+            created_at=run.created_at,
         )
         for run, name in (await session.execute(query)).all()
     ]

@@ -11,7 +11,9 @@ It is idempotent, so Temporal retries it freely: a task an earlier attempt creat
 Before its first write it reads which of the tasks it would edit or supersede a run has started, from fact's own runs
 (`GET /api/v1/projects/{project}/started-tasks`, `fact.core.started_tasks`), and refuses the whole proposal, writing
 nothing, when `started_refusal` says so (`ApplicationError` of type `TaskStarted`): a planning commit checked it before
-the spec landed, and a task may have started since. `read_started_tasks` is that read alone, for the commit's first check.
+the spec landed, and a task may have started since. A run created at or after `writing_since`, when the commit began
+writing tasks, never counts: an earlier attempt's own writes may have started it (the session's own task marked ready).
+`read_started_tasks` is that read alone, for the commit's first check.
 
 With `notify` (a run nobody watches, `report`), it then sends one `task_filed` notification per task created
 (`POST /api/v1/notifications`, best effort: a failure logs), about that task, keyed `<run id>:task_filed:<task key>`, so
@@ -100,7 +102,8 @@ class ApplyProposalActivities(TaskStatusActivities):
         """Refuse the proposal, before anything is written, when it edits or supersedes a task a run has started."""
         keys = checked_keys(spec.proposal, spec.task_key)
         started = await self._started(StartedTasksInput(run_id=spec.run_id, project=spec.project, keys=keys))
-        if (problem := started_refusal(spec.proposal, spec.task_key, started, spec.run_id)) is not None:
+        problem = started_refusal(spec.proposal, spec.task_key, started, spec.run_id, spec.writing_since)
+        if problem is not None:
             raise ApplicationError(problem, type=STARTED_TASK_ERROR, non_retryable=True)
 
     @activity.defn(name=APPLY_PROPOSAL)

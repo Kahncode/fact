@@ -80,6 +80,8 @@ A task is started once a run that is not a planning run was started on it, whate
 
 The check runs twice. Commit plan runs it before `land_plan`, so nothing lands. `apply_proposal` runs it again before its first write, since a task may start while the spec lands: it writes nothing and fails with an `ApplicationError` of type `TaskStarted`, which the conversation says as "the spec landed, but no task was written". Once the edit is removed, committing again lands nothing new and writes the rest, finding any task already created by its marker. The moment between that second read and the write itself is not covered.
 
+Once a run began writing tasks, both checks ignore a run created since (`writing_since`, on `ApplyProposalInput`). Its own writes may have started that run: an edit marks the session's task ready and the scheduler starts it. A write that failed halfway, retried by Temporal or by committing again, would otherwise refuse what it wrote itself, with no way out, since the session's task could then be neither edited nor superseded. `PlanningSteps` keeps the time it first called `apply_proposal` in workflow state, so it survives a worker restart, and forgets it when that call was refused for a started task, which wrote nothing. A task the proposal edits that starts after the first write began is edited all the same, as in the moment above.
+
 ### Committing again
 
 A commit that fails is said in the conversation and in the session's `commit_error`, and the session stays open. Committing again is safe at any point: an open PR is reused, a merged one counts as merged, and tasks already written are found by their marker.

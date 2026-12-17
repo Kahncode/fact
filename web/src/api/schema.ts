@@ -6736,6 +6736,11 @@ export interface components {
          * @description A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.
          */
         StartedRun: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /** Open */
             open: boolean;
             /** Run Id */

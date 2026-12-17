@@ -106,7 +106,12 @@ async def test_a_proposal_editing_a_task_a_run_started_meanwhile_writes_nothing(
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/v1/projects/acme/started-tasks"
         asked.append(request.url.params.get_list("key"))
-        return httpx.Response(200, json={"runs": [{"task_key": EDITED, "run_id": "impl-1", "open": True}]})
+        return httpx.Response(
+            200,
+            json={
+                "runs": [{"task_key": EDITED, "run_id": "impl-1", "open": True, "created_at": "2026-12-01T00:00:00Z"}]
+            },
+        )
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))

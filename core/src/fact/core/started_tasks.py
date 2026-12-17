@@ -10,7 +10,13 @@ the `read_started_tasks` control activity), never from the issue's status, which
 the supersede of a session task one of whose runs (not the committing run itself) is still open. A started task whose
 runs all ended may be superseded, and a new task may name a started one as its parent or blocker. Commit plan checks it
 before the spec lands, and `apply_proposal` again before its first write, since a task may start in between.
+
+Once a commit began writing tasks, a run created since never counts (`before`): the commit's own writes may have
+started it (the scheduler starts the session's own task once an edit marks it ready), so a retry, or committing again
+after a write failed halfway, finishes the rest rather than refusing what it wrote itself.
 """
+
+from datetime import datetime
 
 from fact.core.proposal import Proposal, SubjectFate
 from fact.core.tasks.base import is_internal
@@ -28,6 +34,7 @@ class StartedRun(BaseModel):
     run_id: str
     url: str = ""
     open: bool
+    created_at: datetime
 
 
 class StartedTasks(BaseModel):
@@ -56,15 +63,18 @@ def checked_keys(proposal: Proposal, task_key: str | None) -> list[str]:
     return list(dict.fromkeys(keys))
 
 
-def started_refusal(proposal: Proposal, task_key: str | None, started: StartedTasks, own_run: str) -> str | None:
+def started_refusal(
+    proposal: Proposal, task_key: str | None, started: StartedTasks, own_run: str, before: datetime | None = None
+) -> str | None:
     """
     Say why `proposal` may not be written, given the runs `started` on its tasks; None when it may.
 
-    `task_key` is the session's own task, `own_run` the run committing it, which never counts.
+    `task_key` is the session's own task, `own_run` the run committing it, which never counts; nor does a run created
+    at or after `before`, when the commit began writing tasks (module docstring).
     """
     runs: dict[str, list[StartedRun]] = {}
     for run in started.runs:
-        if run.run_id != own_run:
+        if run.run_id != own_run and (before is None or run.created_at < before):
             runs.setdefault(run.task_key, []).append(run)
     problems: list[str] = []
     edited = [key for key in dict.fromkeys(edit.key for edit in proposal.edit) if key in runs]

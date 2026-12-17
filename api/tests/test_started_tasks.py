@@ -38,4 +38,5 @@ async def test_it_lists_the_runs_that_started_each_task_but_planning_runs(app: F
 
     assert response.status_code == 200  # noqa: PLR2004
     runs = [(r["task_key"], r["run_id"], r["open"]) for r in response.json()["runs"]]
+    assert response.json()["runs"][0]["created_at"].startswith("2026-12-01T00:01")
     assert runs == [(EDITED, "r-failed", False), (EDITED, "r-open", True), (OTHER, "r-for", False)]

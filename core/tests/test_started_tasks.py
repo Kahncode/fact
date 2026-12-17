@@ -1,5 +1,7 @@
 """`started_refusal`: a planning commit never edits a started task, nor supersedes one whose run is still open."""
 
+from datetime import UTC, datetime
+
 import pytest
 from fact.core.proposal import Proposal, ProposedTask, SubjectFate, TaskEdit
 from fact.core.started_tasks import StartedRun, StartedTasks, checked_keys, started_refusal
@@ -12,8 +14,12 @@ EDIT_OTHER = Proposal(create=[NEW], edit=[TaskEdit(key=OTHER, title="changed")],
 SUPERSEDE = Proposal(create=[NEW], subject=SubjectFate.SUPERSEDE)
 
 
-def _runs(*runs: tuple[str, str, bool]) -> StartedTasks:
-    return StartedTasks(runs=[StartedRun(task_key=key, run_id=run_id, open=is_open) for key, run_id, is_open in runs])
+T0 = datetime(2026, 12, 1, tzinfo=UTC)
+
+
+def _runs(*runs: tuple[str, str, bool], at: datetime = T0) -> StartedTasks:
+    started = [StartedRun(task_key=k, run_id=r, open=o, created_at=at) for k, r, o in runs]
+    return StartedTasks(runs=started)
 
 
 @pytest.mark.parametrize(
@@ -39,6 +45,15 @@ def test_it_refuses_an_edit_of_a_started_task_and_the_supersede_of_one_still_ope
     else:
         assert problem is not None
         assert all(part in problem for part in refused)
+
+
+@pytest.mark.parametrize(("created_at", "refused"), [(T0, False), (datetime(2026, 11, 30, tzinfo=UTC), True)])
+def test_a_run_created_once_the_commit_began_writing_never_counts(created_at: datetime, refused: bool) -> None:  # noqa: FBT001
+    runs = _runs((SUBJECT, "r1", True), at=created_at)  # the session's own task, which its edit marked ready
+
+    problem = started_refusal(EDIT_SUBJECT, SUBJECT, runs, OWN_RUN, before=T0)
+
+    assert (problem is not None) is refused
 
 
 def test_it_checks_the_edited_tasks_and_a_superseded_subject_never_a_parent_or_blocker() -> None:
