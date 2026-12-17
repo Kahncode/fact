@@ -703,6 +703,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/budget/lift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lift Budget
+         * @description Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response.
+         */
+        post: operations["lift_budget_api_v1_projects__project__budget_lift_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/chats": {
         parameters: {
             query?: never;
@@ -2082,7 +2102,8 @@ export interface paths {
          *     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
          *     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
          *     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
-         *     Each row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects
+         *     Each row adds its task's title, its current stage, its PRs and what holds it (its pool's pause). Only the runs of
+         *     the viewer's own projects
          *     (`listed`).
          */
         get: operations["list_runs_api_v1_runs_get"];
@@ -2207,6 +2228,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/gates/{gate_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Gate Chat
+         * @description Read the gate's chat: its task, project and last run (none before Chat opened it), and its gate.
+         */
+        get: operations["read_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_get"];
+        put?: never;
+        /**
+         * Open Gate Chat
+         * @description Open the gate's chat (module docstring): resume its open run, else start one; 409 once the gate is closed.
+         */
+        post: operations["open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/github-dispatch": {
         parameters: {
             query?: never;
@@ -2306,6 +2351,26 @@ export interface paths {
          *     A change set recorded `merged` or `closed` resolves the run's `prs_ready`.
          */
         put: operations["record_output_api_v1_runs__run_id__outputs__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/pool-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Pool Hold
+         * @description Say what holds the run before its next step that needs the runner: its pool's pause; none when it may go on.
+         */
+        get: operations["read_pool_hold_api_v1_runs__run_id__pool_hold_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3405,7 +3470,7 @@ export interface components {
              * Workflow
              * @enum {string}
              */
-            workflow: "plan" | "edit";
+            workflow: "plan" | "edit" | "gate";
         };
         /** Closing */
         Closing: {
@@ -3594,6 +3659,40 @@ export interface components {
              * @default 0
              */
             other: number;
+        };
+        /**
+         * DaySpend
+         * @description A project's spend of the day against its budget, as the scheduler, the banner and Settings read it.
+         */
+        DaySpend: {
+            /** Budget Usd */
+            budget_usd: string | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Held
+             * @description Whether the budget holds the project now: reached today, and not lifted.
+             */
+            readonly held: boolean;
+            /**
+             * Lifted
+             * @default false
+             */
+            lifted: boolean;
+            /** Reached At */
+            reached_at?: string | null;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
+            /** Spent Usd */
+            spent_usd: string;
+            /** Unknown Steps */
+            unknown_steps: number;
         };
         /**
          * DemoOut
@@ -3869,6 +3968,35 @@ export interface components {
          */
         GateCard: "review" | "connect";
         /**
+         * GateChat
+         * @description A gate's chat: its task, the project it is about, its last run, and its gate.
+         */
+        GateChat: {
+            /** Gate Id */
+            gate_id: string;
+            /** Gate Open */
+            gate_open: boolean;
+            /** Gate Project */
+            gate_project: string;
+            /** Gate Run Id */
+            gate_run_id: string;
+            /** Human Need */
+            human_need?: string | null;
+            /** Key */
+            key: string;
+            /** Project */
+            project: string;
+            /** Question */
+            question: string;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
+        };
+        /**
          * GateDecision
          * @enum {string}
          */
@@ -4090,7 +4218,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted";
+        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted";
         /**
          * HumanNeed
          * @description What a gate needs from a person: a blocked agent session's `action` or `instruction`, or fact's own `retry`.
@@ -4433,7 +4561,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red";
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
@@ -4752,6 +4880,13 @@ export interface components {
             median: number;
         };
         /**
+         * PoolHoldAnswer
+         * @description `GET /api/v1/runs/{id}/pool-hold`, and the `read_pool_hold` activity's result: the run's hold, None: none.
+         */
+        PoolHoldAnswer: {
+            hold?: components["schemas"]["RunHold"] | null;
+        };
+        /**
          * PoolLoad
          * @description A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project.
          */
@@ -4798,6 +4933,8 @@ export interface components {
             set_at: string;
             /** Set By */
             set_by: string;
+            /** Since */
+            since?: string | null;
         };
         /** PoolSlots */
         PoolSlots: {
@@ -4855,7 +4992,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "project_paused" | "pool_paused" | "default_branch_red";
+        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
         /** ProjectActivity */
         ProjectActivity: {
             /**
@@ -5001,6 +5138,7 @@ export interface components {
             settings_lines?: {
                 [key: string]: components["schemas"]["LineRange"];
             };
+            spend?: components["schemas"]["DaySpend"] | null;
             /**
              * Status
              * @default active
@@ -5575,6 +5713,7 @@ export interface components {
             outcome: string | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
+            pool_hold?: components["schemas"]["RunHold"] | null;
             /** Project Id */
             project_id: number;
             /** Prs */
@@ -5630,6 +5769,26 @@ export interface components {
          * @enum {string}
          */
         RunEndCause: "out_of_attempts" | "timed_out" | "not_passed";
+        /**
+         * RunHold
+         * @description What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why.
+         */
+        RunHold: {
+            /** Detail */
+            detail: string;
+            /** @default pool_pause */
+            held_by: components["schemas"]["RunHoldCause"];
+            /** Paused Until */
+            paused_until: string | null;
+            /** Pool */
+            pool: string;
+        };
+        /**
+         * RunHoldCause
+         * @description What holds a run going on (`RunHold.held_by`).
+         * @enum {string}
+         */
+        RunHoldCause: "pool_pause" | "daily_budget";
         /** RunOut */
         RunOut: {
             /** Cache Read Tokens */
@@ -5752,6 +5911,7 @@ export interface components {
             outcome: string | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
+            pool_hold?: components["schemas"]["RunHold"] | null;
             /** Project Id */
             project_id: number;
             /** Prs */
@@ -6706,7 +6866,7 @@ export interface components {
          * StepOutcome
          * @enum {string}
          */
-        StepOutcome: "passed" | "failed_checks" | "failed_error" | "needs_human" | "over_budget" | "stopped_by_monitor" | "stopped";
+        StepOutcome: "passed" | "failed_checks" | "failed_error" | "needs_human" | "stopped_by_monitor" | "stopped";
         /**
          * StepStatus
          * @enum {string}
@@ -8917,6 +9077,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PointOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lift_budget_api_v1_projects__project__budget_lift_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaySpend"] | null;
                 };
             };
             /** @description Validation Error */
@@ -11398,6 +11589,70 @@ export interface operations {
             };
         };
     };
+    read_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                gate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateChat"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                gate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateChat"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_github_dispatch_api_v1_runs__run_id__github_dispatch_put: {
         parameters: {
             query?: never;
@@ -11590,6 +11845,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_pool_hold_api_v1_runs__run_id__pool_hold_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolHoldAnswer"];
                 };
             };
             /** @description Validation Error */

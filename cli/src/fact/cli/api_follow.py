@@ -3,8 +3,9 @@
 
 Every `upgrade.poll_seconds` (60) the follower reads `GET /api/v1/version`: the API's factory SHA, and every version
 still holding open runs with the project versions those runs are pinned to (their build ids and home SHAs). When the
-API's SHA is not the newest generation's, it prepares that SHA (a runner installs its packages, `fact.cli.version_venvs`;
-the control worker pins a checkout, `fact.cli.worker_pins`) and starts its generation next to
+API's SHA is not the newest generation's, it prepares that SHA (a packaged runner installs its packages,
+`fact.cli.version_venvs`; the control worker, and a runner run from a checkout of fact, pin a checkout,
+`fact.cli.worker_pins`) and starts its generation next to
 the running ones, as `fact dev --follow` does (`fact.cli.generations`); the old generations keep serving their runs
 and stop once Temporal reports their versions drained, as under `fact dev`.
 

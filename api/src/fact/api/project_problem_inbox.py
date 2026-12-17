@@ -3,6 +3,9 @@ The Inbox items of a project's problems kept here (`fact.api.project_problems`: 
 
 Created while the case lasts (reopened when it comes back), resolved once it passes; the task sync's pass keeps every
 project's (`keep_all`), and the events that change them keep their project's at once (`keep_soon`).
+
+The same pass sends a project's daily budget warning (`warn_budget`): once its spend of the day reaches 80% of its
+budget, one `budget_warning` item a day, keyed `budget_warning:<project>:<UTC day>`; it only informs.
 """
 
 from collections.abc import Iterable
@@ -10,7 +13,8 @@ from collections.abc import Iterable
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.project_problem_state import state_of
 from fact.api.project_problems import KEPT, KEPT_PREFIXES, KEPT_TYPES, ProjectProblem, is_kept, problems_of
-from fact.core.enums import ProjectStatus
+from fact.core.budget import DaySpend
+from fact.core.enums import NotificationSeverity, NotificationType, ProjectStatus
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project
@@ -69,11 +73,37 @@ def _refusal(problem: ProjectProblem) -> dict[str, object] | None:
     return problem.refusal.model_dump(mode="json") if problem.refusal is not None else None
 
 
-async def keep_project(settings: Settings, session: AsyncSession, project: Project) -> None:
-    """Keep one project's Inbox items of its problems, and commit."""
-    problems = (
-        [] if project.status == ProjectStatus.ONBOARDING else problems_of(await state_of(settings, session, project))
+async def warn_budget(session: AsyncSession, project: Project, spend: DaySpend | None) -> None:
+    """Send the project's daily budget warning once its spend of the day reaches 80%: once a day; the caller commits."""
+    if spend is None or not spend.warned or spend.budget_usd is None:
+        return
+    key = f"{NotificationType.BUDGET_WARNING}:{project.name}:{spend.day.isoformat()}"
+    if await session.scalar(select(Notification.id).where(Notification.dedupe_key == key)) is not None:
+        return
+    share = round(spend.spent_usd / spend.budget_usd * 100) if spend.budget_usd else 100
+    unknown = f" {spend.unknown_steps} steps reported no cost and count nothing." if spend.unknown_steps else ""
+    session.add(
+        Notification(
+            project_id=project.id,
+            notification_type=NotificationType.BUDGET_WARNING,
+            severity=NotificationSeverity.WARNING,
+            title=f"{project.name} spent {share}% of its daily budget today",
+            body=(
+                f"${spend.spent_usd:.2f} of ${spend.budget_usd:.2f} since 00:00 UTC. At the budget, no new task starts"
+                f" and runs in progress hold until 00:00 UTC.{unknown}"
+            ),
+            dedupe_key=key,
+        )
     )
+
+
+async def keep_project(settings: Settings, session: AsyncSession, project: Project) -> None:
+    """Keep one project's Inbox items of its problems and its daily budget warning, and commit."""
+    problems: list[ProjectProblem] = []
+    if project.status != ProjectStatus.ONBOARDING:
+        state = await state_of(settings, session, project)
+        problems = problems_of(state)
+        await warn_budget(session, project, state.spend)
     await keep_notifications(session, project, problems)
     await session.commit()
 

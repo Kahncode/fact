@@ -20,7 +20,6 @@ from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path, PurePosixPath
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP
-from fact.core.claude_usage import ClaudeUsage
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_REF
 from fact.core.fact_harness import FACT_HARNESSES, harness_command
@@ -40,6 +39,7 @@ from fact.worker.runners import Runner, RunnerError
 from fact.worker.secrets import MissingSecretError, fill, missing_problem, runner_secrets
 from fact.worker.step_inputs import record_agent
 from fact.worker.turn_timing import TurnTiming
+from fact.worker.usage_watch import OnUsage, Refusal
 from fact.worker.workspace_git import branch_heads, moved_warning
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -82,7 +82,7 @@ class AgentActivities:
         self,
         reporter: StepReporter,
         runner: Runner,
-        on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
+        on_usage: OnUsage | None = None,
         *,
         secrets: Secrets = runner_secrets,
         command: HarnessCommand | None = None,
@@ -241,8 +241,9 @@ class AgentActivities:
             step.log(line)
         if result.usage_windows.windows:
             step.log(f"usage windows: {result.usage_windows.summary()}")
-        if self._on_usage is not None:  # the runner's usage watch: it pauses its pools at the reserve
-            await self._on_usage(result.usage_windows)
+        if self._on_usage is not None:  # the runner's usage watch: it pauses its pools at the reserve, or refused
+            refusal = Refusal(result.limit_resets_at) if result.end == "rate_limited" else None
+            await self._on_usage(result.usage_windows, refusal)
         progress.session_id = result.session_id or progress.session_id
         step.harness_version, step.served_model = result.harness_version, result.served_model
         if result.harness_version or result.served_model:

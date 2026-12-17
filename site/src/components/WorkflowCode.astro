@@ -18,7 +18,7 @@ const parts = code
   }));
 ---
 
-<pre class="overflow-auto px-[18px] py-3.5 font-mono text-[13px] leading-[1.65] text-ink">{
+<pre class="overflow-auto px-3.5 py-3.5 font-mono text-[12px] max-[359px]:text-[11px] sm:px-[18px] sm:text-[13px] leading-[1.65] text-ink">{
   parts.map((part) => (part.tokenClass ? <span class={part.tokenClass}>{part.text}</span> : part.text))
 }</pre>
 

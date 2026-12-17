@@ -17,7 +17,8 @@ export const CHAT_STATES: Record<ChatState, { status: Status; word: string; puls
 
 /** The tag naming a chat's workflow. */
 export function workflowTag(chat: Pick<Chat, "workflow">): string {
-  return chat.workflow === "edit" ? "AI edit" : "plan";
+  if (chat.workflow === "edit") return "AI edit";
+  return chat.workflow === "gate" ? "gate" : "plan";
 }
 
 /** The chats, latest message first. */

@@ -21,7 +21,7 @@ const { data, Content } = await landing("byo", Byo);
 <Section id="byo" alt>
   <div class="split">
     <div class="copy">
-      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+      <SectionHeading illustration={data.illustration} title={data.title} eyebrow={data.eyebrow} />
       <div class="body-copy">
         <Content />
       </div>
@@ -30,7 +30,7 @@ const { data, Content } = await landing("byo", Byo);
         <Soon label={data.soon} class="ml-1.5 align-middle" />
       </p>
     </div>
-    <div class="flex min-w-0 items-center justify-center">
+    <div class="wide-only flex min-w-0 items-center justify-center">
       <Illustration {...data.illustration} width={460} height={420} class="pointer-events-none" />
     </div>
   </div>

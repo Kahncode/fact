@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { PullRequestLinks, TaskLink } from "@/components/links";
 import { RelativeTime } from "@/components/relative-time";
-import { RunCost, RunDot, RunLink } from "@/components/runs/run-bits";
+import { RunCost, RunDot, RunHeld, RunLink } from "@/components/runs/run-bits";
 import { stageOrOutcome } from "@/lib/run-status";
 import { apiDate, elapsedSeconds, formatDuration } from "@/lib/format";
 import type { Column } from "@/lib/table";
@@ -9,8 +9,8 @@ import type { Column } from "@/lib/table";
 type Run = Schemas["RunRow"];
 
 // The columns of a table of runs (`DataTable`): the Runs page. The whole row opens the run's
-// page; its status (the dot, then the stage it is at, or how it ended) is the row link; the task column is the task's
-// own link, its PRs theirs.
+// page; its status (the dot, then the stage it is at, or how it ended) is the row link, with what holds it under it;
+// the task column is the task's own link, its PRs theirs.
 
 export interface RunColumnsOptions {
   /** The project the runs are of: their link targets. */
@@ -24,10 +24,13 @@ export function runColumns({ project, now }: RunColumnsOptions): Column<Run>[] {
       id: "status",
       header: "Status",
       cell: (run) => (
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <RunDot run={run} />
-          <RunLink run={run} project={project} />
-        </span>
+        <div className="flex flex-col">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <RunDot run={run} />
+            <RunLink run={run} project={project} />
+          </span>
+          <RunHeld run={run} />
+        </div>
       ),
       sort: (run) => `${run.status}:${stageOrOutcome(run)}`,
     },

@@ -17,14 +17,16 @@ a rate limit) keeps the last such error, so a passing outage neither raises nor 
 
 import asyncio
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
+from fact.api.budgets import held_spends
 from fact.api.capacity import connected
 from fact.api.pool_pauses import effective_pauses
 from fact.api.project_home import HomeConfigError, HomeError, project_settings
 from fact.api.projects import paused_projects, ref_of, registered
 from fact.api.run_counts import active_by_project, held_by_project
+from fact.core.budget import DaySpend
 from fact.core.capacity import RunnerSeen, capacity_hold
 from fact.core.factory_project import FACTORY_PROJECT, is_factory
 from fact.core.generations import refused_incompatible
@@ -61,6 +63,13 @@ class Member:
     pools: tuple[RunnerPoolSettings, ...] = ()  # every pool it declares, keyed (`fact.core.pools.keyed`)
     # why its `.fact/project.yaml` does not parse or validate, the project's to fix ("" once it reads, or unknown)
     config_error: str = ""
+    budget_usd: float | None = None  # its `budget_usd_per_day`, None: no limit
+    spend: DaySpend | None = None  # its spend of the day against it, read by `members` (None: no budget, or not read)
+
+    @property
+    def over_budget(self) -> bool:
+        """Whether its daily budget holds it: no new task starts, and its runs going hold (`fact.api.run_holds`)."""
+        return self.spend is not None and self.spend.held
 
 
 async def project_config(settings: Settings, ref: ProjectRef) -> ProjectConfig:
@@ -105,13 +114,21 @@ async def read_member(settings: Settings, ref: ProjectRef, *, paused: bool = Fal
     mismatch = incompatible(config)
     refused = str(mismatch) if mismatch else refused_incompatible(settings.data_dir, ref.name)
     above = mismatch is not None and mismatch.direction == "above"
-    return Member(ref.name, pool, refused, paused, factory_problem=above, pools=pools)
+    budget = config.budget_usd_per_day
+    return Member(ref.name, pool, refused, paused, factory_problem=above, pools=pools, budget_usd=budget)
+
+
+async def with_spend(session: AsyncSession, found: list[Member]) -> list[Member]:
+    """Return `found` with each project's spend of the day against its daily budget, for those that set one."""
+    spent = await held_spends(session, {m.project: m.budget_usd for m in found})
+    return [replace(m, spend=spent[m.project]) if m.project in spent else m for m in found]
 
 
 async def members(settings: Settings, session: AsyncSession) -> list[Member]:
-    """Every registered project with the pool it names."""
+    """Every registered project with the pool it names, and its spend of the day when it sets a daily budget."""
     paused, refs = await paused_projects(session), await registered(session)
-    return list(await asyncio.gather(*(read_member(settings, ref, paused=ref.name in paused) for ref in refs)))
+    found = await asyncio.gather(*(read_member(settings, ref, paused=ref.name in paused) for ref in refs))
+    return await with_spend(session, list(found))
 
 
 def factory_pools(settings: Settings) -> list[RunnerPoolSettings]:

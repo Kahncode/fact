@@ -19,8 +19,9 @@ from fact.api.auth.guard import route_classes
 from fact.api.auth.policy import signed_in
 from fact.api.auth.session import COOKIE, Identity
 from fact.core.access_models import ProjectAccess, User
+from fact.core.audit_models import AuditEntry
 from fact.core.factory_project import DEFAULT_ORGANIZATION
-from fact.core.models import AuditEntry, Project
+from fact.core.models import Project
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, FastAPI

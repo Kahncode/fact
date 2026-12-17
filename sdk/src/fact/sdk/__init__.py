@@ -26,7 +26,7 @@ from fact.core.enums import RunOutcome, StepExecutor
 from fact.core.experiment_context import analysis_context
 from fact.core.experiment_stats import ExperimentData
 from fact.core.experiments import Assignment, ExperimentReport
-from fact.core.gates import GateDecision
+from fact.core.gates import GateDecision, ProposedAnswer
 from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
 from fact.core.onboarding import Home, HomeState, OnboardingChoices, ScaffoldInput, ScaffoldResult
@@ -69,6 +69,7 @@ __all__ = [
     "PRDescription",
     "PendingGate",
     "Proposal",
+    "ProposedAnswer",
     "Review",
     "RunOutcome",
     "RunResult",

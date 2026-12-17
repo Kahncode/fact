@@ -40,7 +40,7 @@ Every step ends with a typed outcome, and workflows branch on it, never on an ag
 | `stopped_by_monitor` | fact ended it at a limit, such as its turns |
 | `stopped` | A person's Stop ended it, and its log says so |
 
-A step the harness's account refuses for its usage limit is a `failed_error` like any other.
+A step the harness's account refuses for its usage limit is recorded `failed_error`, but it is no failure: the run waits for the reset and resumes the same session ([runner pools](runner-pools.md#a-refused-session-waits-and-resumes)).
 
 ## Preparing the workspace
 

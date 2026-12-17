@@ -151,6 +151,6 @@ All post as `fact[bot]`. Each post carries a hidden marker, looked for in the Ap
 - `post_comment` posts one comment, such as what fact pushed after an approval.
 - `request_review` asks for a review again. A refusal by GitHub is logged.
 
-The session that writes replies holds no GitHub token, and it is read-only ([Pushes](pushes.md)). In its context each comment is cut at 4,000 characters.
+The session that writes replies holds no GitHub token, and it is read-only ([Pushes](pushes.md)). Its context holds each comment whole; only the context as a whole is cut, at 32 KiB, with `cut_text`'s notice, which the agent reads and its step records as a warning.
 
 A secret scrubbed from a post is a warning on the session's step and one `secret_scrubbed` notification.

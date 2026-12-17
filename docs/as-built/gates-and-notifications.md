@@ -34,7 +34,7 @@ In a dry run no gate opens: needing a person ends the run `needs_human`.
 
 ### Recording a gate
 
-`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A gate opened beside other stages leaves the run's status alone. Both activities are idempotent, and the second creates the step if the first was not recorded.
+`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run, closes the gate's chat and stops its run. A gate opened beside other stages leaves the run's status alone. Both activities are idempotent, and the second creates the step if the first was not recorded.
 
 Recording is best effort: a failure logs a warning and the gate still holds the run. The answer lives in workflow state, so an API outage costs the UI a step row and neither holds nor fails the run.
 
@@ -61,6 +61,7 @@ All are under `/api/v1/runs/{id}`.
 | Route | What it does |
 | --- | --- |
 | `POST gates/{gate_id}` | `decision`, `note`, optional `data`: runs `answer_gate` |
+| `POST gates/{gate_id}/chat` | opens the gate's chat, or resumes it ([Factory project](factory-project.md#a-gates-chat)) |
 | `POST instructions` | `text`, at most 8,000 characters and not blank: signals `instruct` with the signed-in person as author |
 | `GET status` | the `status` query |
 | `POST stop` | `reason`, at most 4,000 characters; `force` |
@@ -101,7 +102,8 @@ A notification belongs to its run's project, else to the `project` named, else t
 | `step_notice` | info | a `Script` step's `notify` event |
 | `secret_scrubbed` | warning | a secret was scrubbed from a post, or betterleaks found one in pushed commits; `error` when fact holds the secret |
 | `error` | error | a project version or the factory's setup was refused, or a project's config cannot be read |
-| `no_runner`, `runner_problem`, `pool_paused`, `project_paused`, `default_branch_red` | varies | [project problems](project-problems.md), kept from state |
+| `no_runner`, `runner_problem`, `pool_paused`, `budget_reached`, `project_paused`, `default_branch_red` | varies | [project problems](project-problems.md), kept from state |
+| `budget_warning` | warning | a project's spend of the day reaches 80% of its daily budget, once a day ([runner pools](runner-pools.md#daily-budget)) |
 | `draft_saved` | info | never: retired, kept for older rows |
 
 The framework's lifecycle sends the run-end notification, never the workflow. These ends send none: a change set fact merged itself, a planning run that stopped (its draft waits in Chats), an AI edit that opened its PR, and a run the scheduler started that ended well.
@@ -141,7 +143,7 @@ Each rule fires on the change of state, not on a state recorded again, and stamp
 | `run_failed` | read, its run ends `stopped`, or a later run of the task is created |
 | `task_held` | the task loses `fact:needs-human` or closes, or a later run of it is created; one without a run also once a run of the task sends its own |
 | `task_filed` | read, its task turns `fact:ready` or closes, or a run of it is created |
-| `run_finished`, `step_notice`, `secret_scrubbed` | read |
+| `run_finished`, `step_notice`, `secret_scrubbed`, `budget_warning` | read |
 | `error` | the worker that sent it sees its cause pass, or a newer refusal of the same project arrives |
 | project problems | their cause passes |
 

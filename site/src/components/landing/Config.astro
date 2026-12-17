@@ -1,6 +1,7 @@
 ---
 // "Config as code": the copy, "code" marked by the pencil, and the blueprint illustration on the right, the workflow's
-// code taped to the page on the left with the small graph that run follows under it, and the margin note above.
+// code taped to the page on the left with the small graph that run follows under it, and the margin note above. A phone
+// shows no graph.
 import { z } from "astro/zod";
 import { Doodle, IllustrationSlot, landing, samples } from "../../lib/copy";
 import { GraphNodes } from "../../lib/samples";
@@ -31,6 +32,7 @@ const { workflow } = await samples(z.object({ workflow: GraphNodes }));
   <div class="split split-rev">
     <div class="copy">
       <SectionHeading
+        illustration={data.illustration}
         title={data.title}
         eyebrow={data.eyebrow}
         mark={data.mark}
@@ -41,15 +43,15 @@ const { workflow } = await samples(z.object({ workflow: GraphNodes }));
       </div>
       <Illustration {...data.illustration} width={560} height={380} class="mt-6" />
     </div>
-    <div class="relative grid gap-[34px] [&>*]:min-w-0">
+    <div class="relative grid min-[901px]:gap-[34px] [&>*]:min-w-0">
       <NoteCard tilt={1} tapes={["left:40px;top:-12px;transform:rotate(-3deg)"]} id="code-card">
         <div class="flex items-center gap-2.5 border-b px-3.5 py-2.5 font-mono text-xs text-ink-muted">
-          <span>{data.code_path}</span>
+          <span class="min-w-0 truncate">{data.code_path}</span>
           <span class="ml-auto">{data.code_label}</span>
         </div>
         <WorkflowCode code={data.code} />
       </NoteCard>
-      <RunGraph nodes={workflow} nodeWidth="116px" label={data.code_path} class="p-3.5" />
+      <RunGraph nodes={workflow} nodeWidth="auto" label={data.code_path} class="wide-only p-3.5" />
       <HandNote tilt={3} place="right:-4px;top:-34px">
         {data.note}
       </HandNote>

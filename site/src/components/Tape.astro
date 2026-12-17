@@ -13,7 +13,8 @@ const { style } = Astro.props;
   .tape {
     position: absolute;
     z-index: 3;
-    width: 84px;
+    margin-top: -5px; /* clear of the card's first line */
+    width: min(84px, 60%);
     height: 24px;
     background: var(--tape);
     box-shadow: var(--shadow-sm);

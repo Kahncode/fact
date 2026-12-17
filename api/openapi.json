@@ -742,7 +742,8 @@
           "workflow": {
             "enum": [
               "plan",
-              "edit"
+              "edit",
+              "gate"
             ],
             "title": "Workflow",
             "type": "string"
@@ -1112,6 +1113,73 @@
           "day"
         ],
         "title": "DayRuns",
+        "type": "object"
+      },
+      "DaySpend": {
+        "description": "A project's spend of the day against its budget, as the scheduler, the banner and Settings read it.",
+        "properties": {
+          "budget_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Usd"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "held": {
+            "description": "Whether the budget holds the project now: reached today, and not lifted.",
+            "readOnly": true,
+            "title": "Held",
+            "type": "boolean"
+          },
+          "lifted": {
+            "default": false,
+            "title": "Lifted",
+            "type": "boolean"
+          },
+          "reached_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached At"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "spent_usd": {
+            "title": "Spent Usd",
+            "type": "string"
+          },
+          "unknown_steps": {
+            "title": "Unknown Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "budget_usd",
+          "spent_usd",
+          "unknown_steps",
+          "resets_at",
+          "held"
+        ],
+        "title": "DaySpend",
         "type": "object"
       },
       "DemoOut": {
@@ -1709,6 +1777,77 @@
         ],
         "title": "GateCard",
         "type": "string"
+      },
+      "GateChat": {
+        "description": "A gate's chat: its task, the project it is about, its last run, and its gate.",
+        "properties": {
+          "gate_id": {
+            "title": "Gate Id",
+            "type": "string"
+          },
+          "gate_open": {
+            "title": "Gate Open",
+            "type": "boolean"
+          },
+          "gate_project": {
+            "title": "Gate Project",
+            "type": "string"
+          },
+          "gate_run_id": {
+            "title": "Gate Run Id",
+            "type": "string"
+          },
+          "human_need": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Human Need"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "running": {
+            "default": false,
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "project",
+          "gate_run_id",
+          "gate_project",
+          "gate_id",
+          "gate_open",
+          "question"
+        ],
+        "title": "GateChat",
+        "type": "object"
       },
       "GateDecision": {
         "enum": [
@@ -2321,6 +2460,7 @@
         "description": "Why a ready task does not start now.",
         "enum": [
           "paused",
+          "budget",
           "needs_human",
           "dependency",
           "parent",
@@ -3384,7 +3524,9 @@
           "runner_problem",
           "pool_paused",
           "project_paused",
-          "default_branch_red"
+          "default_branch_red",
+          "budget_reached",
+          "budget_warning"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -4178,6 +4320,23 @@
         "title": "PointSpread",
         "type": "object"
       },
+      "PoolHoldAnswer": {
+        "description": "`GET /api/v1/runs/{id}/pool-hold`, and the `read_pool_hold` activity's result: the run's hold, None: none.",
+        "properties": {
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "PoolHoldAnswer",
+        "type": "object"
+      },
       "PoolLoad": {
         "description": "A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project.",
         "properties": {
@@ -4272,6 +4431,18 @@
           "set_by": {
             "title": "Set By",
             "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
           }
         },
         "required": [
@@ -4468,6 +4639,7 @@
           "runner_problem",
           "deprecated_config",
           "pool_reserve",
+          "budget_reached",
           "project_paused",
           "pool_paused",
           "default_branch_red"
@@ -4805,6 +4977,16 @@
             },
             "title": "Settings Lines",
             "type": "object"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DaySpend"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "default": "active",
@@ -6359,6 +6541,16 @@
             "title": "Outputs",
             "type": "array"
           },
+          "pool_hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "project_id": {
             "title": "Project Id",
             "type": "integer"
@@ -6537,6 +6729,51 @@
           "not_passed"
         ],
         "title": "RunEndCause",
+        "type": "string"
+      },
+      "RunHold": {
+        "description": "What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "held_by": {
+            "$ref": "#/components/schemas/RunHoldCause",
+            "default": "pool_pause"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pool",
+          "paused_until",
+          "detail"
+        ],
+        "title": "RunHold",
+        "type": "object"
+      },
+      "RunHoldCause": {
+        "description": "What holds a run going on (`RunHold.held_by`).",
+        "enum": [
+          "pool_pause",
+          "daily_budget"
+        ],
+        "title": "RunHoldCause",
         "type": "string"
       },
       "RunOut": {
@@ -6925,6 +7162,16 @@
             },
             "title": "Outputs",
             "type": "array"
+          },
+          "pool_hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "project_id": {
             "title": "Project Id",
@@ -9612,7 +9859,6 @@
           "failed_checks",
           "failed_error",
           "needs_human",
-          "over_budget",
           "stopped_by_monitor",
           "stopped"
         ],
@@ -14135,6 +14381,54 @@
         "summary": "Benchmark Task Points"
       }
     },
+    "/api/v1/projects/{project}/budget/lift": {
+      "post": {
+        "description": "Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response.",
+        "operationId": "lift_budget_api_v1_projects__project__budget_lift_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DaySpend"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Lift Budget Api V1 Projects  Project  Budget Lift Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lift Budget"
+      }
+    },
     "/api/v1/projects/{project}/chats": {
       "get": {
         "description": "List the project's unsettled chats (its AI edits included), newest message first.",
@@ -17916,7 +18210,7 @@
     },
     "/api/v1/runs": {
       "get": {
-        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):\n`version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or\n`min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`\nor `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.\nEach row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects\n(`listed`).",
+        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):\n`version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or\n`min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`\nor `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.\nEach row adds its task's title, its current stage, its PRs and what holds it (its pool's pause). Only the runs of\nthe viewer's own projects\n(`listed`).",
         "operationId": "list_runs_api_v1_runs_get",
         "parameters": [
           {
@@ -18735,6 +19029,102 @@
         "summary": "Answer Gate"
       }
     },
+    "/api/v1/runs/{run_id}/gates/{gate_id}/chat": {
+      "get": {
+        "description": "Read the gate's chat: its task, project and last run (none before Chat opened it), and its gate.",
+        "operationId": "read_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "gate_id",
+            "required": true,
+            "schema": {
+              "title": "Gate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateChat"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Gate Chat"
+      },
+      "post": {
+        "description": "Open the gate's chat (module docstring): resume its open run, else start one; 409 once the gate is closed.",
+        "operationId": "open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "gate_id",
+            "required": true,
+            "schema": {
+              "title": "Gate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateChat"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Gate Chat"
+      }
+    },
     "/api/v1/runs/{run_id}/github-dispatch": {
       "put": {
         "description": "Record the Actions run of the run's GitHub runners job (idempotent).",
@@ -19044,6 +19434,46 @@
           }
         },
         "summary": "Record Output"
+      }
+    },
+    "/api/v1/runs/{run_id}/pool-hold": {
+      "get": {
+        "description": "Say what holds the run before its next step that needs the runner: its pool's pause; none when it may go on.",
+        "operationId": "read_pool_hold_api_v1_runs__run_id__pool_hold_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolHoldAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Pool Hold"
       }
     },
     "/api/v1/runs/{run_id}/scores": {

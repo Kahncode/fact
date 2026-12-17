@@ -4,7 +4,8 @@ Each runner pool's pause (`pool_pauses`, `fact.core.pool_pause`): stored, moved 
 `set_pause` stores a pool's pause; a runner's (`only_later`) never moves `paused_until` earlier, so a stale sender (an
 older worker generation, a runner whose window already reset) cannot reopen a pool another one paused, and never
 shortens a person's pause, which has no end (`until` None: stored as `no_end`, `paused_until` at `NO_END`). `clear` (a
-person) removes it. `effective_pauses` gives, for each pool it is given (keyed `<project>/<pool>`, `fact.api.pools`),
+person) removes it. A pause set over one that has not ended keeps its `since`: the pool has been paused since then
+(`PoolPause.holds`). `effective_pauses` gives, for each pool it is given (keyed `<project>/<pool>`, `fact.api.pools`),
 the pause that holds it now: its own, while its `paused_until` is in the future. Times come from `utcnow`, which
 tests replace to move the clock.
 """
@@ -31,7 +32,9 @@ def _aware(at: datetime) -> datetime:
 
 def _model(row: PoolPauseRow) -> PoolPause:
     until = None if row.no_end else row.paused_until
-    return PoolPause(pool=row.pool, paused_until=until, reason=row.reason, set_by=row.set_by, set_at=row.set_at)
+    return PoolPause(
+        pool=row.pool, paused_until=until, reason=row.reason, set_by=row.set_by, set_at=row.set_at, since=row.since
+    )
 
 
 async def stored(session: AsyncSession) -> list[PoolPause]:
@@ -62,6 +65,8 @@ async def set_pause(  # noqa: PLR0913 - what a pause is made of
     if row is None:
         row = PoolPauseRow(pool=pool)
         session.add(row)
+    going = row.paused_until is not None and (row.no_end or _aware(row.paused_until) > at)
+    row.since = _aware(row.since or row.set_at) if going else at  # one pause follows another: paused since then
     row.paused_until, row.no_end, row.reason, row.set_by, row.set_at = ends, until is None, reason, set_by, at
     try:
         await session.commit()

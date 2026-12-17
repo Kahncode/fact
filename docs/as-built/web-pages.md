@@ -30,7 +30,7 @@ Across projects, each item offers what its own project's role allows.
 
 The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel.
 
-A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Onboarding's two gates have cards of their own.
+A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Onboarding's two gates have cards of their own. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats.
 
 The gate to answer is read from the notification's key, `<run id>:gate:<gate id>`. That key is fact's own contract, already used to resolve the notification, so the API needs no field for it.
 
@@ -112,7 +112,7 @@ Each log line starts unstyled: colours do not carry over from the line before.
 
 ## Chats
 
-A project's Chats tab lists its planning sessions and its AI edit, the newest message first, beside the open one. Home's lists every project's. The tab reopens the last chat opened there, kept in the browser, else the newest that is your turn.
+A project's Chats tab lists its planning sessions, its AI edit and the chats of its open gates, the newest message first, beside the open one. Home's lists every project's. The tab reopens the last chat opened there, kept in the browser, else the newest that is your turn.
 
 Opening a chat marks it read for that person, and so does a message arriving while it is open.
 
@@ -130,7 +130,9 @@ After the run ended, a draft keeps its composer, where Send resumes the session.
 
 A task created by a plan links the session that planned it.
 
-An AI edit's run belongs to the factory, so the project's stream carries no hint of it: its page polls. A message in the address (`?message=`) prefills the composer and is sent only by Send.
+An AI edit's run belongs to the factory, so the project's stream carries no hint of it: its page polls.
+
+A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its run belongs to the factory too, so its page polls. Once its session ended while the gate waits, Chat starts it again. A message in the address (`?message=`) prefills the composer and is sent only by Send.
 
 ## Insights
 

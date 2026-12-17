@@ -12,12 +12,11 @@ runners job's OIDC exchange trusts (`fact.api.github_jobs`) itself, so a run's o
 (`fact.api.routers.runner_github_jobs`); the factory project's dispatches with the App.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
-from fact.core.claude_usage import ClaudeUsage
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAccess, GitHubApp
 from fact.core.held_secrets import held_from_settings
@@ -61,6 +60,7 @@ from fact.worker.run_scope import for_merge
 from fact.worker.runners import Runner
 from fact.worker.secrets import runner_secrets
 from fact.worker.slots import Slots
+from fact.worker.usage_watch import OnUsage
 
 log = get_logger(__name__)
 
@@ -123,6 +123,7 @@ def _control_activities(c: _Control) -> list[Activity]:
         plan_pr.merge_plan_pr,
         control.record_run_started,
         control.record_run_slot,
+        control.read_pool_hold,
         control.record_run_finished,
         control.record_output,
         control.record_message,
@@ -186,7 +187,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     project: ProjectWorkflows | None = None,
     *,
     slots: Slots | None = None,
-    on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
+    on_usage: OnUsage | None = None,
     run_github: RunGitHub | None = None,
     registry: Registry | None = None,
     secrets: Secrets = runner_secrets,

@@ -11,10 +11,13 @@ reset to the newest of them instead). It returns `outside` (paths per repository
 pushes nothing.
 
 A read-only step also has the tree of each clone's files at its start (`CheckpointInput.since_trees`, from
-`worktree_state`): a clone another step left with uncommitted changes (a session that asked a question before
-committing, whose `answer` session runs in its kept workspace) counts only the files changed since that tree, and a
-refused clone gets those files back after its reset (`git read-tree -u --reset`, then `git reset`: as they were,
+`worktree_state`): a clone another step left with uncommitted changes counts only the files changed since that tree,
+and a refused clone gets those files back after its reset (`git read-tree -u --reset`, then `git reset`: as they were,
 unstaged), so the read-only step never takes away work that was not its own.
+
+Before a long wait (`CheckpointInput.before_wait`) nothing is refused: `undo_outside` undoes only what the step
+changed outside its paths (a read-only step: everything it changed, as above), so the checkpoint commits and pushes
+the rest and the workspace can go (`docs/spec/runs.md`, Long waits).
 """
 
 from collections.abc import Callable
@@ -118,6 +121,21 @@ async def _restore(  # noqa: PLR0913, PLR0917 - the clone, where to, and what to
 
     With `tree` (its files at the step's start), the files are put back as they were in it, unstaged.
     """
+    target = await _reset_target(name, git, since, pushed, log)
+    log(f"## {name}: restored to {target if target == 'HEAD' else target[:12]}")
+    steps: list[tuple[str, ...]] = [("reset", "--hard", "--quiet", target), ("clean", "-fd", "--quiet")]
+    if tree is not None and target == since:  # its files as the step found them, another step's uncommitted work
+        steps += [("read-tree", "-u", "--reset", tree), ("reset", "--quiet")]
+        log(f"## {name}: its files put back as the step found them ({tree[:12]})")
+    for args in steps:
+        for line in await git.lines(*args):
+            log(line)
+
+
+async def _reset_target(
+    name: str, git: WorkspaceGit, since: str | None, pushed: set[str], log: Callable[[str], None]
+) -> str:
+    """Return where a clone's step changes are undone to: `since` (HEAD without it), or the newest pushed commit after."""
     target = since or "HEAD"
     if since is not None:
         try:
@@ -127,11 +145,58 @@ async def _restore(  # noqa: PLR0913, PLR0917 - the clone, where to, and what to
         if newest := next((sha for sha in made if sha in pushed), None):  # a long wait's checkpoint pushed it
             log(f"## {name}: {newest[:12]}, since {since[:12]}, was pushed: its commits are left")
             target = newest
-    log(f"## {name}: restored to {target if target == 'HEAD' else target[:12]}")
-    steps: list[tuple[str, ...]] = [("reset", "--hard", "--quiet", target), ("clean", "-fd", "--quiet")]
-    if tree is not None and target == since:  # its files as the step found them, another step's uncommitted work
-        steps += [("read-tree", "-u", "--reset", tree), ("reset", "--quiet")]
-        log(f"## {name}: its files put back as the step found them ({tree[:12]})")
-    for args in steps:
-        for line in await git.lines(*args):
-            log(line)
+    return target
+
+
+async def undo_outside(spec: CheckpointInput, runner: Runner) -> tuple[dict[str, list[str]], list[str]]:
+    """
+    Before a long wait (`CheckpointInput.before_wait`): undo what a limited step changed outside its paths, keep the rest.
+
+    A read-only step's changes are all undone, as `refuse_outside` does. A step limited to paths gets only the paths
+    outside them back as they were (`_undo_paths`); its other changes stay, for the checkpoint to commit and push.
+    Return the paths undone per repository, and the log.
+    """
+    outside: dict[str, list[str]] = {}
+    lines: list[str] = []
+    trees = spec.since_trees if spec.read_only else {}
+    pushed = set(spec.pushed_heads)
+    for repo in spec.repos:
+        worktree = spec.handle.repos.get(repo.full_name)
+        if worktree is None:
+            continue
+        name, git = repo.full_name, WorkspaceGit(runner, spec.handle, worktree)
+        paths = await step_paths(git, spec.since.get(name), trees.get(name))
+        bad = [p for p in paths if spec.read_only or not path_allowed(p, spec.allowed_paths)]
+        if not bad:
+            continue
+        outside[name] = bad
+        if spec.read_only:
+            await _restore(name, git, spec.since.get(name), pushed, lines.append, trees.get(name))
+        else:
+            await _undo_paths(name, git, spec.since.get(name), pushed, bad, lines.append)
+    return outside, lines
+
+
+async def _undo_paths(  # noqa: PLR0913, PLR0917 - the clone, where to, and what to undo
+    name: str, git: WorkspaceGit, since: str | None, pushed: set[str], paths: list[str], log: Callable[[str], None]
+) -> None:
+    """
+    Put `paths` back as they were at `since` (or the newest pushed commit after it), committed or not; keep the rest.
+
+    When the step's local commits touch one of them, they are undone first (`git reset --soft`), their changes kept
+    in the files, so the checkpoint's WIP commit takes the step's other changes and no commit pushed holds the paths.
+    """
+    target = await _reset_target(name, git, since, pushed, log)
+    log(f"## {name}: undoing what the step changed outside its paths: {', '.join(paths)}")
+    if target != "HEAD":
+        quiet = ("-c", "core.quotePath=false")
+        committed = set(await git.lines(*quiet, "log", "--no-renames", "--format=", "--name-only", f"{target}..HEAD"))
+        if committed & set(paths):
+            log(f"## {name}: its commits since {target[:12]} are undone, their other changes kept uncommitted")
+            await git.lines("reset", "--soft", "--quiet", target)
+    literal = [f":(literal){p}" for p in paths]
+    await git.lines("rm", "-r", "-f", "-q", "--cached", "--ignore-unmatch", "--", *literal)
+    await git.lines("clean", "-f", "-q", "--", *literal)
+    kept = [f":(literal){p}" for p in paths if await git.ok("cat-file", "-e", f"{target}:{p}")]
+    if kept:
+        await git.lines("checkout", target, "--", *kept)

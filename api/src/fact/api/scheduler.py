@@ -9,9 +9,9 @@ on every machine of the pool. `start_next`:
    that finds it held returns at once and the holder runs once more for it; the holder renews the lease before each
    re-read and start;
 2. grants nothing while the factory is halted (`fact.api.factory_halt`, hold `halted`) or the pool is at its cap (the
-   runs holding a slot, `fact.api.slots`); else grants a slot to the pool's oldest run asking for one (the
-   `slot_granted` signal), whatever pauses it, as runs already going always go before new work, even while the
-   scheduler is off (it keeps its workspace through its wait, so its runner slot);
+   runs holding a slot, `fact.api.slots`); else grants a slot (the `slot_granted` signal) to the pool's oldest run
+   asking for one no hold holds (its pause, its project's budget: `fact.api.run_holds`), as runs already going go
+   before new work, even while the scheduler is off: once a hold ends, the runs it held go first;
 3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`);
 4. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue);
@@ -41,7 +41,7 @@ connected runners; it never calls GitHub.
 from datetime import UTC, datetime
 
 import httpx
-from fact.api import capacity, factory_halt
+from fact.api import capacity, factory_halt, run_holds
 from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, ready_tasks, still_ready
 from fact.api.failure_cap import hold_failure_capped
@@ -51,7 +51,7 @@ from fact.api.pool_lock import Lease, pool_lease
 from fact.api.pools import Member, all_pools, counted, every_pool, in_pool, members, pool_held, read_member
 from fact.api.projects import lookup, registered
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
-from fact.api.run_counts import active_by_project, held_by_project, slot_requests
+from fact.api.run_counts import active_by_project, held_by_project
 from fact.api.scheduler_switch import is_on
 from fact.api.slots import grant
 from fact.core.github import GitHubAppConfigError, GitHubError
@@ -145,7 +145,7 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
         held = await held_by_project(session)
         if sum(held.get(m.project, 0) for m in counted(found_members, pool.name)) >= pool.max_concurrent_runs:
             return NextStart(pool=pool.name, reason=f"max_concurrent_runs {pool.max_concurrent_runs} reached")
-        requests = await slot_requests(session, [m.project for m in on])
+        requests = await run_holds.unheld_requests(session, pool, on)
     skipped: list[Skipped] = []
     if requests and (granted := await _grant_first(state, pool.name, requests, lease, skipped)) is not None:
         return granted
@@ -156,7 +156,7 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
             return NextStart(pool=pool.name, skipped=skipped, reason=held_by[0], hold=held_by[1])
         found = await candidates(settings, session, on, await active_by_project(session))
     if not found:  # nothing waits: a background run may take the slot, never while a run asks for one back
-        background = [m.project for m in on if not m.paused and not m.incompatible]
+        background = [m.project for m in on if not (m.paused or m.incompatible or m.over_budget)]
         if requests or (begun := await start_background(state, background)) is None:
             return NextStart(pool=pool.name, skipped=skipped, reason="nothing ready")
         started = NextStart(pool=pool.name, started=[begun], skipped=skipped)

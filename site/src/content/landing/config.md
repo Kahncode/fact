@@ -8,12 +8,16 @@ code: |
   @workflow("standard")
   class Standard(Workflow):
       implement = Agent("Implement")
-      checks    = Checks(["lint", "test"], fix=implement)
-      ship      = ChangeSet(on_green="merge")
+      checks = Checks(
+          ["lint", "test"], fix=implement
+      )
+      review = Agent("Review")
+      ship = ChangeSet(on_green="merge")
 
       async def steps(self):
-          await self.implement(self.task)
+          await self.implement()
           await self.checks()
+          await self.review()
           await self.ship()
 note: the same file the run follows.
 illustration:

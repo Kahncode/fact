@@ -110,7 +110,7 @@ test("a refusal while an older version runs is a warning", async () => {
   expect(await screen.findByRole("status")).toHaveAttribute("data-tone", "attention");
 });
 
-test("the paused banner is case 8: info, and an admin's Resume resumes the project", async () => {
+test("the paused banner is case 9: info, and an admin's Resume resumes the project", async () => {
   const resumed = serve([PAUSED]);
   renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
 
@@ -165,4 +165,32 @@ test("no runner connected leads an admin to connect one", async () => {
     "href",
     "/projects/acme/settings",
   );
+});
+
+test("a reached daily budget is a warning, and an admin's Lift for today lifts it", async () => {
+  serve([
+    {
+      case: "budget_reached",
+      severity: "warning",
+      title: "Daily budget of $10.00 reached ($10.40 spent today): no new task starts.",
+      detail: "",
+      reason: "",
+      paused_until: "2026-12-18T00:00:00+00:00",
+    },
+  ]);
+  const lifted: string[] = [];
+  server.use(
+    http.post("/api/v1/projects/{project}/budget/lift", ({ params, response }) => {
+      lifted.push(params.project);
+      return response(200).json(null);
+    }),
+  );
+  renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+
+  const banner = await screen.findByRole("status");
+  expect(banner).toHaveAttribute("data-tone", "attention");
+  fireEvent.click(within(banner).getByRole("button", { name: "Lift for today" }));
+  await waitFor(() => {
+    expect(lifted).toEqual(["acme"]);
+  });
 });

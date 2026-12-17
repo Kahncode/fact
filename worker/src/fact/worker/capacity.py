@@ -27,7 +27,7 @@ from fact.core.logging import get_logger
 from fact.core.runner_settings import RunnerPool
 from fact.core.version import VERSION
 from fact.worker.slots import Slots
-from fact.worker.usage_watch import UsageWatch
+from fact.worker.usage_watch import Refusal, UsageWatch
 
 log = get_logger(__name__)
 
@@ -94,10 +94,12 @@ class Advertiser:
         except OSError as exc:
             log.warning("runner_heartbeat_unwritten", error=str(exc))
 
-    async def after_step(self, usage: ClaudeUsage) -> None:
-        """After an agent step: give the watch the windows its stream reported, and advertise at once."""
+    async def after_step(self, usage: ClaudeUsage, refusal: Refusal | None = None) -> None:
+        """After an agent step: give the watch the windows its stream reported and its refusal, and advertise at once."""
         if self._watch is not None:
             await self._watch.observe(usage)
+            if refusal is not None:
+                await self._watch.refused(refusal)
         await self.beat()
 
     async def run(self) -> None:

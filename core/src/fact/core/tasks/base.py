@@ -33,6 +33,9 @@ _SESSION_TASK_RE = re.compile(r"^fact:[^/]+/(?:plan|edit)-([1-9]\d*)$")
 _EDIT_TASK_RE = re.compile(r"^fact:[^/]+/edit-[1-9]\d*$")
 # an experiment's analysis task's name, in the factory project: `analyze-<project>.<experiment>` (`analyze_task_name`)
 ANALYZE_TASK_PREFIX = "analyze-"
+GATE_CHAT_TASK_PREFIX = "gate-"  # a gate's chat's task, in the factory project: `gate-<run id>.<gate id>`
+# a gate's id is `<stage>-<attempt>` (`fact.sdk.human`), its stage an id (`fact.core.types.STAGE_NAME`)
+_GATE_CHAT_TASK_RE = re.compile(r"^fact:_factory/gate-([A-Za-z0-9]+)\.([a-z][a-z0-9_]*-\d+)$")
 _ANALYZE_TASK_RE = re.compile(r"^fact:_factory/analyze-[A-Za-z0-9_][A-Za-z0-9._-]*\.[a-z0-9][a-z0-9_-]*$")
 
 TaskKeyPrefix = Literal["gh", "fact"]
@@ -125,6 +128,27 @@ def analyze_task_name(project: str, experiment: str) -> str:
 def is_analyze_task(key: str) -> bool:
     """Whether `key` names an experiment's analysis task (`fact:_factory/analyze-<project>.<experiment>`), only in the factory project."""
     return _ANALYZE_TASK_RE.fullmatch(key) is not None
+
+
+def gate_chat_name(run_id: str, gate_id: str) -> str:
+    """
+    Return the name of the factory's task of the chat about gate `gate_id` of run `run_id` (`gate-<run>.<gate>`).
+
+    Its key names the gate, so a gate has one chat: Chat opens it, or resumes it (`fact.api.gate_chats`). A run id
+    holds no `.`, so the first `.` splits the two.
+    """
+    return f"{GATE_CHAT_TASK_PREFIX}{run_id}.{gate_id}"
+
+
+def gate_of_chat(key: str) -> tuple[str, str] | None:
+    """Return the run id and gate id a gate's chat's task is about (`gate_chat_name`); None for any other key."""
+    m = _GATE_CHAT_TASK_RE.fullmatch(key)
+    return (m.group(1), m.group(2)) if m else None
+
+
+def is_gate_chat_task(key: str) -> bool:
+    """Whether `key` names a gate's chat's task (`fact:_factory/gate-<run id>.<gate id>`), only in the factory project."""
+    return gate_of_chat(key) is not None
 
 
 def is_issue(key: str) -> bool:

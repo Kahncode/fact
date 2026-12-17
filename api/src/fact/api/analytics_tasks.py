@@ -13,8 +13,9 @@ from typing import Any
 from fact.api import analytics
 from fact.api.analytics import AnalyticsEvent
 from fact.api.analytics_runs import seconds_between
+from fact.core.audit_models import AuditEntry
 from fact.core.model_columns import utcnow
-from fact.core.models import AuditEntry, Project, Run, RunOutputRow
+from fact.core.models import Project, Run, RunOutputRow
 from fact.core.onboarding import OnboardingChoices
 from fact.core.run_output_keys import PROPOSAL_KEY
 from fact.core.task_mirror_models import MirroredTask

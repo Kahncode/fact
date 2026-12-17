@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { projectProblemsQuery, projectQuery, versionQuery } from "@/api/queries";
-import { Resume, ToSettings } from "@/components/home/problem-actions";
+import { LiftBudget, Resume, ToSettings } from "@/components/home/problem-actions";
 import { Icon } from "@/components/icons";
 import { fixMessage } from "@/components/needs-you/fix-message";
 import { Button } from "@/components/ui/button";
@@ -78,6 +78,8 @@ function ProblemAction({ project, problem }: { project: string; problem: Problem
     case "pool_paused":
     case "project_paused":
       return <Resume project={project} paused={problem.case} pool={problem.pool} />;
+    case "budget_reached":
+      return <LiftBudget project={project} />;
     default:
       return null;
   }
@@ -86,7 +88,7 @@ function ProblemAction({ project, problem }: { project: string; problem: Problem
 /**
  * The top of every page of a project with a problem (docs/spec/project-problems.md, Project problems): its most
  * severe one alone, styled by its severity, gone once its cause is; its action for an admin only. The project's Inbox
- * lists them all. A paused project's is its case 8.
+ * lists them all. A paused project's is its case 9.
  */
 export function ProblemBanner({ project }: { project: string }) {
   const { admin } = useAllowed();
@@ -96,7 +98,9 @@ export function ProblemBanner({ project }: { project: string }) {
     <Callout
       banner
       tone={PROBLEM_TONES[problem.severity]}
-      {...(problem.case === "project_paused" && { icon: "held" })}
+      {...((problem.case === "project_paused" || problem.case === "budget_reached") && {
+        icon: "held",
+      })}
       role="status"
       className="sm:px-6"
       actions={admin && <ProblemAction project={project} problem={problem} />}

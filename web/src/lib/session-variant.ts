@@ -2,11 +2,11 @@ import { createContext, useContext } from "react";
 
 import type { IconName } from "@/lib/icons";
 
-// The session page's two variants (docs/spec/ui-chats.md, Planning view; AI edit): planning a task, and
-// AI edit of a project's `.fact/`. One page, every component shared: the variant decides only the panel, the main
+// The session page's variants (docs/spec/ui-chats.md, Planning view; AI edit; Chats): planning a task, AI edit of a
+// project's `.fact/`, and a gate's chat, whose answer the person sends to the gate (docs/spec/asking-a-person.md). One page, every component shared: the variant decides only the panel, the main
 // action and the words, which every component reads here (`useSessionCopy`) rather than taking them as props.
 
-export type SessionVariant = "planning" | "edit";
+export type SessionVariant = "planning" | "edit" | "gate";
 
 export interface SessionCopy {
   /** Who answers in the conversation. */
@@ -64,6 +64,21 @@ export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
     landed: "In the PR, for you to review and merge on GitHub.",
     discardStays:
       "The conversation and the runs stay, as history. AI edit starts a new session afresh.",
+  },
+  gate: {
+    agent: "Agent",
+    session: "Gate chat",
+    composer: "Message the agent",
+    commit: "Send answer",
+    commitIcon: "send",
+    committing: "Sending the answer",
+    committed: "Answered",
+    changes: "The gate's answer",
+    noChange: "No proposal yet",
+    noChangeWords: "Talk first, answer later.",
+    notPushed: "The agent reads the run's branch and changes nothing.",
+    landed: "Sent to the gate as your answer.",
+    discardStays: "The conversation and the runs stay, as history.",
   },
 };
 

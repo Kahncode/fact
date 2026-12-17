@@ -46,9 +46,12 @@ SESSION_ENDS: tuple[SessionEnd, ...] = (
     "interrupted",
     "error",
 )
-# The output key an agent step whose session ended `credential_error` carries (its value that end): a factory error,
-# which `fact.sdk.sessions` does not try again
+# The output key an agent step whose session ended `credential_error` or `rate_limited` carries (its value that end):
+# the first is a factory error, which `fact.sdk.sessions` does not try again; the second waits for the account's reset
+# and resumes the session (`fact.sdk.pool_holds`)
 SESSION_END_OUTPUT = "session_end"
+# The output key of a `rate_limited` step whose harness gave the limit's reset: when it resets, in ISO 8601
+LIMIT_RESETS_OUTPUT = "limit_resets_at"
 # How the sandbox isolates the session: `none` on the runner's own machine (`local`), `container` on `docker`. A
 # harness may pick its defaults from it (Claude Code skips its permission checks only in a container).
 Isolation = Literal["none", "container"]

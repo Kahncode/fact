@@ -7,10 +7,10 @@ stage, with fix sessions; review against the acceptance criteria, `address` if i
 `.fact/templates/pr_body.md`, else the default template), loops CI with `fix_ci` sessions, merging the base only when
 GitHub says the PR conflicts or is out of date, and once CI is green classifies the change set (by `ship`'s `classify`
 rules and the project's `classify:` paths): one routed `auto_merge` is merged by fact with `ship`'s `merge_method` while `ship`'s `auto_merge` is on, and
-the run ends `merged` with no notification.
+the run ends `succeeded`, its change set output `merged`, with no notification.
 Otherwise the PRs are labeled `fact:needs-review`, `prs_ready` is sent and each PR follows GitHub's review flow: an
-approval on its head merges it once CI is green there, whatever `auto_merge` says (a push on the way needs a new
-approval); a review requesting changes gets a `review_reply` session whose replies fact posts, and whose `implement`
+approval merges it once CI is green on its head, whatever `auto_merge` says (it holds through fact's own pushes, which
+fact notes on the merged PR); a review requesting changes gets a `review_reply` session whose replies fact posts, and whose `implement`
 runs `rework`, the chain again from implement on the same PR (never classified again), while `reply` changes nothing;
 then the reviewer is asked again. A Comment review gets the same session, whose only decision is `reply`: its replies
 are posted, nothing changes, no review is asked again and the PR waits again. The run ends once every PR is merged or closed: it ends `succeeded`, its change set

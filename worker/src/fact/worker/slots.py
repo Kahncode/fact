@@ -16,7 +16,8 @@ While the runner holds the pool (`on_hold`: Docker unavailable on a `docker` poo
 the runner sends no poll, and a poll already out when the hold began finds its claim refused (`SLOTS_FULL`), so the
 task goes to another runner, or back to this one once Docker answers. A light workspace's claim past the size is
 refused the same way: the hold holds past the cap too. Usage never holds slots: a runner whose account reaches its
-reserve pauses its pools in the factory instead (`usage_watch.py`), and runs going on carry on.
+reserve pauses its pools in the factory instead (`usage_watch.py`), which holds the runs going on at their next step
+that needs the runner (`fact.sdk.pool_holds`).
 
 The workspaces held are on disk (`<data_dir>/run/slots/<generation>-<pool>.json`, run id to workflow id), so a
 restarted runner still counts the runs it holds; the reservations are only polls in flight, which a restart ends. A

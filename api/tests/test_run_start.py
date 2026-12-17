@@ -10,10 +10,11 @@ from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, 
 from fact.api.task_ref import TaskCheck
 from fact.core.access_models import User
 from fact.core.activity_contract import workflow_queue
+from fact.core.audit_models import AuditEntry
 from fact.core.enums import StartedBy
 from fact.core.experiments import dump
 from fact.core.hooks import HOOK_WORKFLOW, HookInput, HookOutput
-from fact.core.models import AuditEntry, Run
+from fact.core.models import Run
 from fact.core.project_config import ProjectConfig
 from fact.core.settings_sections import ProjectRef
 from fact.core.types import RunInput, Task
@@ -51,7 +52,7 @@ def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.24",
+            "fact": "~0.25",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "step_defaults": {"agent": {"max_turns": 7}},
         }
@@ -185,7 +186,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.24",
+            "fact": "~0.25",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "experiments": {"rare": rare},
         }

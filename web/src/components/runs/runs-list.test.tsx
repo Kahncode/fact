@@ -238,3 +238,27 @@ test("without an Insights filter there is no chip row, the workflow alone includ
   await screen.findByRole("table", { name: "Runs" });
   expect(screen.queryByRole("group", { name: "From Insights" })).not.toBeInTheDocument();
 });
+
+test("a run its pool's pause holds says so, and until when", async () => {
+  const hold = {
+    pool: "demo/local",
+    paused_until: null,
+    detail: "pool demo/local is paused by person ada",
+    held_by: "pool_pause" as const,
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/runs", ({ response }) =>
+      response(200).json([
+        runRow({ id: "held", status: "waiting", task_key: "task:held", pool_hold: hold }),
+        runRow({ id: "free", task_key: "task:free" }),
+      ]),
+    ),
+  );
+
+  renderWithRouter(<Harness />);
+
+  expect(
+    await screen.findByText("Held until a person resumes its pool: pool demo/local is paused"),
+  ).toBeInTheDocument();
+  expect(screen.getAllByText(/^Held /)).toHaveLength(1);
+});

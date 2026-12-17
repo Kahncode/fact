@@ -65,8 +65,12 @@ class SlotSteps(Component):
         except ActivityError as exc:
             workflow.logger.warning("giving the slot back failed: %s", exc.cause or exc)
 
-    async def acquire(self) -> None:
-        """Ask for a slot and wait until `start_next` grants one; nothing when the run holds one, or is stopping."""
+    async def acquire(self, waiting: str = WAITING_FOR_SLOT) -> None:
+        """
+        Ask for a slot and wait until `start_next` grants one; nothing when the run holds one, or is stopping.
+
+        `waiting` is what the run's status says it waits on meanwhile (a paused pool's hold, `fact.sdk.pool_holds`).
+        """
         if self.holding or self.run.stopping or self.run.stop_requested():
             return
         self._asking, self._granted = True, False
@@ -79,7 +83,7 @@ class SlotSteps(Component):
             holds = True
         if not holds:
             workflow.logger.info("the run waits for a slot")
-            self.run.human.note_waiting(WAITING_FOR_SLOT)
+            self.run.human.note_waiting(waiting)
             self.run.interactive.note_phase(SessionPhase.WAITING_FOR_SLOT)  # a turn waits on it
             since = workflow.now()
             try:

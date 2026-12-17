@@ -3,10 +3,11 @@ import type { ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
 import { CodeList, Field, Fields, Section } from "@/components/settings/fields";
+import { formatUsd } from "@/lib/format";
 import { spanOf } from "@/lib/github";
 
 // The project-wide settings of `.fact/project.yaml` (`fact.core.project_config.ProjectConfig`), read-only, in the
-// page's sections: General, Repositories, Runner pool and Experiments. The API sends the file's settings as JSON with
+// page's sections: General, Repositories, Runner pool, Daily budget and Experiments. The API sends the file's settings as JSON with
 // every default filled in, and the lines each top-level setting spans in the file (`settings_lines`).
 
 interface ProjectSettings {
@@ -116,6 +117,46 @@ export function RunnerPoolSection({ project }: { project: Project }) {
             <code>{name}</code> (its settings not read yet)
           </Field>
         )}
+      </Fields>
+    </FileSection>
+  );
+}
+
+/** Today's spend, from `project.spend`, as it stands against the budget: whether the budget holds the project. */
+function budgetState(spend: NonNullable<Project["spend"]>): string {
+  if (spend.held) return "Reached: no new task starts and runs hold until 00:00 UTC";
+  if (spend.lifted) return "Lifted for today by an admin";
+  return "Under the budget";
+}
+
+/** The project's daily budget (`budget_usd_per_day`) and what it spent since 00:00 UTC. */
+export function BudgetSection({ project }: { project: Project }) {
+  const spend = project.spend;
+  if (!settingsOf(project) || !spend) return null;
+  const budget = spend.budget_usd;
+  const share =
+    budget && Number(budget) > 0
+      ? Math.round((Number(spend.spent_usd) / Number(budget)) * 100)
+      : null;
+  return (
+    <FileSection title="Daily budget" project={project} keys={["budget_usd_per_day"]}>
+      <Fields>
+        <Field term="Budget">
+          {budget === null ? "None: no limit" : `${formatUsd(budget)} a day`}
+        </Field>
+        <Field term="Spent today">
+          {formatUsd(spend.spent_usd)}
+          {budget !== null && ` of ${formatUsd(budget)}`}
+          {share !== null && ` (${String(share)}%)`}{" "}
+          <span className="text-sm text-muted-foreground">since 00:00 UTC</span>
+        </Field>
+        {spend.unknown_steps > 0 && (
+          <Field term="Unknown cost">
+            {spend.unknown_steps} {spend.unknown_steps === 1 ? "step" : "steps"} reported no cost:
+            they count nothing
+          </Field>
+        )}
+        {budget !== null && <Field term="State">{budgetState(spend)}</Field>}
       </Fields>
     </FileSection>
   );

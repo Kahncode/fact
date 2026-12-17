@@ -55,6 +55,9 @@ class PoolPause(Base):
     set_by: Mapped[str] = mapped_column(String(300))  # `runner <machine id>`, or `person <who>`
     set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     no_end: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # when the pool became paused: kept while a pause is moved later or replaced before it ends, so a run a person
+    # started meanwhile stays one started while the pool was paused (`PoolPause.holds`)
+    since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class GitHubDispatch(Base):

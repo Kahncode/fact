@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
+from fact.core.budget import DaySpend
 from fact.core.scheduler import PoolLoad
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -77,3 +78,4 @@ class ProjectDetail(ProjectOut):
     # default is not written, so it has none; empty when the file cannot be read
     settings_lines: dict[str, LineRange] = Field(default_factory=dict)
     pool: PoolLoad | None = None  # the project's own pool its `runner_pool` names, keyed `<project>/<pool>`
+    spend: DaySpend | None = None  # its spend since 00:00 UTC against its `budget_usd_per_day` (`fact.api.budgets`)

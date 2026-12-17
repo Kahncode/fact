@@ -1,8 +1,8 @@
 """
-ORM models: projects, runs and their records, notifications and the audit log.
+ORM models: projects, runs and their records, and notifications.
 
-Projects, repositories, runs, run outputs, steps, notifications and the audit log; the runs' scores are in
-`fact.core.score_models`, the task mirror (tasks and task cursors, `fact.api.mirror`) in
+Projects, repositories, runs, run outputs, steps and notifications; the audit log is in `fact.core.audit_models`,
+the runs' scores in `fact.core.score_models`, the task mirror (tasks and task cursors, `fact.api.mirror`) in
 `fact.core.task_mirror_models`, the scheduler switch and the pool locks in `fact.core.scheduler_models`, the column
 types they share in `fact.core.model_columns`; the users and their project access are in `fact.core.access_models`,
 the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the
@@ -17,6 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.audit_models import AuditEntry  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.benchmarks import BenchmarkTask  # noqa: F401 (registers the benchmark tables on Base.metadata)
 from fact.core.branch_check_models import BranchChecks  # noqa: F401 (registers its table on Base.metadata)
@@ -118,6 +119,8 @@ class Project(Base):
     base_ref: Mapped[str | None] = mapped_column(String(255))
     base_pushed_sha: Mapped[str | None] = mapped_column(String(40))
     base_pushed_at: Mapped[datetime | None] = _ts()
+    # when an admin last lifted its daily budget's hold (Lift for today): it lifts that UTC day's (`fact.core.budget`)
+    budget_lifted_at: Mapped[datetime | None] = _ts()
 
 
 class Repository(Base):
@@ -177,7 +180,8 @@ class Run(Base):
     manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     # why a `needs_human` run ended, when a framework loop said (`fact.core.run_end.RunEnd`): the held card's reason
     end: Mapped[dict[str, Any] | None] = mapped_column(JSON)
-    # its task's mirror row, once mirrored; set NULL before the row is deleted (`fact.api.mirror.store`)
+    # its task's mirror row, once mirrored: a row a run references is never deleted, it stays closed
+    # (`fact.api.mirror.store`)
     task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"), index=True)
     # whether the run holds one of its pool's slots (`max_concurrent_runs` counts these): from its start until a long
     # wait (a gate, a question, a review) gives it back, and again from a grant (`fact.api.slots`)
@@ -275,24 +279,3 @@ class Notification(Base):
     resolved_at: Mapped[datetime | None] = _ts()  # what it asked for no longer applies; NULL while in the inbox
     dedupe_key: Mapped[str] = mapped_column(String(300), unique=True)  # one notification per run state
     refusal: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # a refused version's `fact.core.refusals.Refusal`
-
-
-class AuditEntry(Base):
-    """
-    One action a person took, appended by `fact.api.audit.record` and never updated: the audit log.
-
-    `actor` is the person's `users.id`, never anonymized; `via` is `factory_admin` when a factory admin acted on a
-    project they have no role on. `project_id` is the project acted on (None for a factory-wide action, and for a
-    project's own deletion, whose name is in `subject`); a project's rows go with it (`fact.api.project_delete`).
-    """
-
-    __tablename__ = "audit_log"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    at: Mapped[datetime] = _ts(nullable=False, default_now=True)
-    actor: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    via: Mapped[str | None] = mapped_column(String(20))  # `factory_admin` (`fact.core.enums.AuditVia`)
-    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
-    action: Mapped[str] = mapped_column(String(50))  # `run.stop`, `gate.answer`, ... (`fact.api.audit`)
-    subject: Mapped[str] = mapped_column(String(300))  # what it was done to: a run id, a task key, a project name
-    detail: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")

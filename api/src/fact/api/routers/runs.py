@@ -7,10 +7,12 @@ from fact.api.auth.policy import listed, project, runner, service
 from fact.api.auth.resolvers import by_project, by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
+from fact.api.gate_chats import answered_gate_chats, close_chats, end_chats
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_detail import run_extras
+from fact.api.run_holds import with_holds
 from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, ProjectRunFilter, RunFilter, count_rows, list_rows
 from fact.api.run_schemas import (
     RunCreate,
@@ -25,9 +27,10 @@ from fact.api.run_schemas import (
 from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
+from fact.api.step_writes import existing_step, initial_status, require_own_refs
 from fact.api.task_needs import run_needs
-from fact.core.artifacts import ArtifactStore, InvalidArtifactKeyError, run_prefix, validate_key
-from fact.core.enums import RunStatus, StepStatus
+from fact.core.artifacts import ArtifactStore
+from fact.core.enums import RunStatus
 from fact.core.models import Project, Run, Step
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
@@ -121,8 +124,11 @@ async def update_run(
     await run_changed(session, run, was)
     await session_run_ended(session, run, was)
     await analytics_runs.run_ended(session, run, was)
+    ended = run.status == RunStatus.FINISHED and was != RunStatus.FINISHED
+    chats = [chat.id for chat in await close_chats(session, run.id)] if ended else []  # its gates closed with it
     await session.commit()
-    if run.status == RunStatus.FINISHED and was != RunStatus.FINISHED:
+    if ended:
+        background.add_task(end_chats, request.app.state, chats)
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
         if project is not None:
             background.add_task(run_ended, request.app.state, project, run.task_key)
@@ -155,12 +161,14 @@ async def list_runs(  # noqa: PLR0913 - the route's parameters
     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
-    Each row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects
+    Each row adds its task's title, its current stage, its PRs and what holds it (its pool's pause). Only the runs of
+    the viewer's own projects
     (`listed`).
     """
     listed_projects = listed_ids(request.state.viewer)
     response.headers[TOTAL_HEADER] = str(await count_rows(session, scope, listed_projects))
-    return await list_rows(session, scope, limit, offset, listed_projects)
+    rows = await list_rows(session, scope, limit, offset, listed_projects)
+    return await with_holds(request.app.state.settings, session, rows)
 
 
 @router.get(
@@ -168,6 +176,7 @@ async def list_runs(  # noqa: PLR0913 - the route's parameters
 )
 async def list_project_runs(  # noqa: PLR0913 - the route's parameters
     project: str,
+    request: Request,
     response: Response,
     session: Session,
     scope: Annotated[ProjectRunFilter, Query()],
@@ -178,7 +187,8 @@ async def list_project_runs(  # noqa: PLR0913 - the route's parameters
     """Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project."""
     scope_of_project = RunFilter(**scope.model_dump(), project=project)
     response.headers[TOTAL_HEADER] = str(await count_rows(session, scope_of_project))
-    return await list_rows(session, scope_of_project, limit, offset)
+    rows = await list_rows(session, scope_of_project, limit, offset)
+    return await with_holds(request.app.state.settings, session, rows)
 
 
 @router.get("/runs/{run_id}", dependencies=[USER, project("read", by_run(), anonymous=True)])
@@ -210,16 +220,16 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
     """
     await require_run_pool(request, session, await _run_or_404(session, run_id))
     run = await _locked_run_or_404(session, run_id)
-    existing = await _existing_step(session, run_id, body)
+    existing = await existing_step(session, run_id, body)
     if existing is None:
-        step = Step(run_id=run_id, status=_initial_status(body), **body.model_dump())
+        step = Step(run_id=run_id, status=initial_status(body), **body.model_dump())
         session.add(step)
         try:
             await session.commit()
         except IntegrityError:  # the same step posted at the same moment: take over the row that won
             await session.rollback()
             run = await _locked_run_or_404(session, run_id)  # the rollback expired it and let the lock go
-            existing = await _existing_step(session, run_id, body)
+            existing = await existing_step(session, run_id, body)
             if existing is None:
                 raise
         else:
@@ -227,42 +237,20 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
     response.status_code = status.HTTP_200_OK
     for field, value in body.model_dump().items():
         setattr(existing, field, value)
-    existing.status, existing.outcome, existing.ended_at = _initial_status(body), None, None
+    existing.status, existing.outcome, existing.ended_at = initial_status(body), None, None
     await session.flush()
     await recompute_totals(session, run)  # a step that was finished leaves the totals until it finishes again
     await session.commit()
     return StepOut.model_validate(existing)
 
 
-def _require_own_refs(run_id: str, body: StepUpdate) -> None:
-    """Refuse (422) an artifact ref (log, transcript, changes) outside `runs/<the step's run>/`: no other run's file."""
-    prefix = run_prefix(run_id) + "/"
-    refs = (("log_ref", body.log_ref), ("transcript_ref", body.transcript_ref), ("changes_ref", body.changes_ref))
-    for field, ref in refs:
-        if ref is None:
-            continue
-        try:
-            validate_key(ref)
-        except InvalidArtifactKeyError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field}: {exc}") from exc
-        if not ref.startswith(prefix):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field} must be under {prefix}")
-
-
-def _initial_status(body: StepCreate) -> StepStatus:
-    return StepStatus.RUNNING if body.started_at else StepStatus.QUEUED
-
-
-async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -> Step | None:
-    query = select(Step).where(Step.run_id == run_id, Step.stage_id == body.stage_id, Step.attempt == body.attempt)
-    return await session.scalar(query)
-
-
 @router.patch("/steps/{step_id}", dependencies=[RUNNER, runner(run=True)])
-async def update_step(step_id: str, body: StepUpdate, session: Session, request: Request) -> StepOut:
+async def update_step(
+    step_id: str, body: StepUpdate, session: Session, request: Request, background: BackgroundTasks
+) -> StepOut:
     step = await _step_or_404(session, step_id)
     await require_run_pool(request, session, await _run_or_404(session, step.run_id))
-    _require_own_refs(step.run_id, body)
+    require_own_refs(step.run_id, body)
     run = await _locked_run_or_404(session, step.run_id)
     await session.refresh(step)  # as it stands now the run is ours: a writer we waited for may have changed it
     was = step.status
@@ -275,5 +263,8 @@ async def update_step(step_id: str, body: StepUpdate, session: Session, request:
     # Always recompute: a step moving out of finished must also leave the totals.
     await recompute_totals(session, run)
     await gate_step_changed(session, step, was)  # an answered gate's `gate_waiting` is resolved
+    chats = await answered_gate_chats(session, step, was)
     await session.commit()
+    if chats:
+        background.add_task(end_chats, request.app.state, chats)
     return StepOut.model_validate(step)

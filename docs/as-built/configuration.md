@@ -116,8 +116,9 @@ Commands are argument lists, never shell strings.
 | `planning.direct_paths` | The globs of the paths a planning run may land ([planning](planning.md)). |
 | `experiments`, `benchmarks` | [Experiments and benchmarks](experiments-and-benchmarks.md). |
 | `extends` | The base the `.fact/` is laid over, below. |
+| `budget_usd_per_day` | The project's daily budget, below. |
 
-`budget_usd_per_day` and `merge_policy` are accepted and nothing reads them.
+`budget_usd_per_day` is the project's daily budget in USD; none set, no limit ([runner pools](runner-pools.md#daily-budget)).
 
 Path globs are matched against the whole path: `*` stays within one folder and `**` spans any number, so `*.md` is a top-level file and `docs/**` everything under `docs/`.
 

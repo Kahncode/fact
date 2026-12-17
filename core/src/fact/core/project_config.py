@@ -62,7 +62,7 @@ class WorkflowsConfig(_Model):
 
 class PlanningConfig(_Model):
     """
-    What a planning run may push straight to the default branch (`docs/spec/planning-sessions.md`, The planner).
+    What a planning run's commit may merge through its own PR (`docs/spec/planning-sessions.md`, The planner).
 
     `direct_paths` are globs over repository paths, matched whole (`PurePosixPath.full_match`): `*` stays within one
     folder, `**` spans any number, so `*.md` is a top-level file and `docs/**` everything under `docs/`.
@@ -93,7 +93,6 @@ class ProjectConfig(_Model):
     # the sandbox (`.fact/sandboxes/<name>/`) of a workflow naming none, where a runner runs the pool `docker`
     default_sandbox: str | None = Field(default=None, pattern=SANDBOX_NAME)
     budget_usd_per_day: float | None = Field(default=None, ge=0)
-    merge_policy: Literal["human"] = "human"
     workflows: WorkflowsConfig = WorkflowsConfig()
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
     experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one

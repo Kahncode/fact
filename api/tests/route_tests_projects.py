@@ -21,6 +21,9 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_problems.test_several_problems_list_the_most_severe_first_and_each_is_in_the_inbox",
         "test_project_problems.test_one_runner_of_two_with_docker_down_is_a_warning_and_both_an_error",
     ],
+    ("/api/v1/projects/{project}/budget/lift", "POST"): [
+        "test_budgets.test_a_project_at_its_limit_starts_nothing_and_holds_its_runs_while_another_project_goes_on",
+    ],
     ("/api/v1/projects/{project}/pause", "POST"): [
         "test_start_next.test_a_paused_project_starts_nothing_until_resumed",
         "test_scheduler.test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed",

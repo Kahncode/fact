@@ -118,6 +118,9 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/slot", "POST"): [
         "test_start_next.test_a_run_waiting_gives_its_slot_to_a_task_and_gets_the_next_free_one_before_any_new_task"
     ],
+    ("/api/v1/runs/{run_id}/pool-hold", "GET"): [
+        "test_pool_pauses.test_a_paused_pool_holds_the_runs_going_on_until_it_ends_but_not_a_run_a_person_started_during_it"
+    ],
     ("/api/v1/runs/{run_id}", "PATCH"): [
         "test_runs.test_patch_run",
         "test_start_next.test_a_run_ending_starts_the_next_candidate_at_once",
@@ -128,6 +131,13 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_human.test_gate_steer_and_status",
         "test_human.test_finished_workflow_is_a_conflict",
         "test_human.test_unknown_run_and_bad_bodies",
+    ],
+    ("/api/v1/runs/{run_id}/gates/{gate_id}/chat", "GET"): [
+        "test_gate_chats.test_chat_opens_one_read_only_session_per_gate_on_the_runs_branch_for_its_project",
+    ],
+    ("/api/v1/runs/{run_id}/gates/{gate_id}/chat", "POST"): [
+        "test_gate_chats.test_chat_opens_one_read_only_session_per_gate_on_the_runs_branch_for_its_project",
+        "test_gate_chats.test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends",
     ],
     ("/api/v1/runs/{run_id}/instructions", "POST"): [
         "test_human.test_gate_steer_and_status",

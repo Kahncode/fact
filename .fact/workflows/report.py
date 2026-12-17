@@ -5,8 +5,8 @@ For a scheduled task that reports instead of building (a security or architectur
 there is no interactive session. One read-only `Agent` step answers a `Proposal` (the tasks to create and, rarely,
 the edits to existing ones), which the run applies at once through the task source as `fact:planned` tasks (the
 scheduler never starts those; a person promotes the ones worth doing, or presses Plan on one). The step's `summary`
-is the report itself, shown on the run page. Each task filed is one `task_filed` item in the Inbox, with Plan and Mark
-ready, so processing a report is a pass over the Inbox. A run with no finding applies an empty proposal, so it ends
+is the report itself, shown on the run page. Each task filed is one `task_filed` item in the Inbox, with Plan and Drop
+while it is planned, so processing a report is a pass over the Inbox. A run with no finding applies an empty proposal, so it ends
 `succeeded` and does not hold its scheduled task; the proposal's `ready` flag is ignored (`ready` tasks would start at
 once). Only `create` is applied, and a task may only name another task of the proposal as its parent or dependency: its
 `edit` list and its references to any other task are dropped in code, whatever the prompt says, since an injected agent

@@ -64,6 +64,38 @@ export function Resume({
   );
 }
 
+/** Lift the project's daily budget hold for the rest of the UTC day: its held runs and tasks go on. */
+export function LiftBudget({ project }: { project: string }) {
+  const client = useQueryClient();
+  const lift = useMutation({
+    mutationFn: async () => {
+      const { error, response } = await api.POST("/api/v1/projects/{project}/budget/lift", {
+        params: { path: { project } },
+      });
+      if (error) throw refusal(error, response);
+    },
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["projects"] }),
+        client.invalidateQueries({ queryKey: ["notifications"] }),
+      ]),
+  });
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      pending={lift.isPending}
+      title={lift.isError ? `Could not lift it: ${lift.error.message}` : undefined}
+      onClick={() => {
+        lift.mutate();
+      }}
+    >
+      <Icon name="start" />
+      Lift for today
+    </Button>
+  );
+}
+
 /** Open the project's Settings, where its runner pool is. */
 export function ToSettings({ project, children }: { project: string; children: string }) {
   return (

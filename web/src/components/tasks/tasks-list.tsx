@@ -113,6 +113,7 @@ const PROJECT_HOLDS: readonly Schemas["Hold"][] = [
   "incompatible",
   "factory",
   "pool_paused",
+  "budget",
   "paused",
 ];
 

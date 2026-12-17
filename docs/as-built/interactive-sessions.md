@@ -68,7 +68,7 @@ The step keeps its slot and workspace during a turn and for `interactive.idle_st
 - **A planning session's run ends.** It checkpoints, saves the agent's session file, writes the handoff note, tears the workspace down and ends `stopped` with the reason `idle` or `paused`. The session lives on as its draft.
 - **Any other step takes the long wait** ([Run lifecycle](run-lifecycle.md)): it gives back the slot, checkpoints, saves the session and tears the workspace down, then waits with no timer. The next message asks for a slot, prepares a workspace and restores the session.
 
-The long wait keeps the workspace when a checkpoint did not push every commit, a clone has uncommitted changes, or the session could not be saved.
+The long wait first pushes what the session left uncommitted as a `wip:` commit, so the resumed session finds its edits in the fresh workspace.
 
 ## Drafts
 
@@ -123,9 +123,9 @@ A turn's agent step reads the harness's events every 100 ms and pushes them to t
 
 ## Chats
 
-A chat is a task whose last run is a session run, planning or AI edit, and which is not settled. It is settled once that run succeeded or its draft was discarded.
+A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded or its draft was discarded. A gate's chat is settled once its task closed, when its gate closed ([Factory project](factory-project.md#a-gates-chat)).
 
-`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits.
+`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit` or `gate`.
 
 | State | When |
 | --- | --- |

@@ -36,9 +36,50 @@ A `github` pool has no runner waiting for work: each run dispatches its own job 
 
 ## Pool pause
 
-A pause stops the scheduler from starting new tasks in one pool, and nothing else. Runs going on finish, runs asking for a slot get it, and a person's start works.
+A pause stops the scheduler from starting new tasks in one pool, and holds the runs going on in it at their next step that needs the runner. A person's start works.
 
-`pool_pauses` holds one row per pool: until when, the reason, who set it and when. The pause is checked before the runners' capacity and before any candidate, so the preview and `start_next` give the real reason.
+`pool_pauses` holds one row per pool: until when, the reason, who set it and when, and since when the pool has been paused (`since`). The pause is checked before the runners' capacity and before any candidate, so the preview and `start_next` give the real reason.
+
+`since` is kept while one pause follows another before it ended: moved later by a runner, or replaced by a person. A pause set on a pool whose last pause had ended starts a new `since`.
+
+### What a pause holds
+
+Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again. A check that fails is logged and the run goes on.
+
+`start_next` grants no slot to a run the pause holds (`api/src/fact/api/run_holds.py`), so the run waits until the pause ends. The next scheduling pass then grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
+
+The pause holds every run of its pool but two:
+
+- a run a person started at or after the pause's `since`;
+- a run with a light workspace (planning, onboarding), which never asks, and gets its slot past the cap and the pause.
+
+A step that is running is never interrupted. Waiting for CI or a review and merging need no runner, so a held run still sees CI's result and merges an approved change set. The classify session before an auto-merge is an agent session, so it waits for the pause to end.
+
+The hold check, the request and the grant are in Temporal's history and the run row, so a worker or API restart during the pause loses nothing.
+
+The run's status says `held:` with the pause's detail. The runs list and the run's page show `pool_hold` (`RunRow`, `RunDetail`): the pool, until when, and the pause's detail, for an open run asking for a slot that the pause holds.
+
+The check adds no breaking change: older workers never call the new route, and the routes they call answer as before (`API_COMPAT` unchanged). An older generation's run asking for a slot in a paused pool now waits for the pause to end, as a new run does.
+
+### Daily budget
+
+A project that sets `budget_usd_per_day` is held by the same mechanism, alone in its pool, once it has spent it (`core/src/fact/core/budget.py`, `api/src/fact/api/budgets.py`).
+
+Its spend of the day is read from state on each read, never stored: the costs its runs' steps reported, by the step's end, since 00:00 UTC. A run's cost counts for the project it works for (`for_project_id`) when it has one. An agent step with no reported cost (NULL) adds nothing and is counted as unknown; a step without a harness has no cost and is not counted.
+
+The budget is reached at the end of the step whose cost crossed it (`reached_at`). From then until the next 00:00 UTC:
+
+- the project's ready tasks hold `budget`, so `start_next` starts none of them, and no background run either;
+- `GET /runs/{id}/pool-hold` answers a hold with `held_by: daily_budget`, until the next 00:00 UTC, so a run going holds at its next runner step as for a pause;
+- `start_next` grants no slot to a run the budget holds.
+
+It spares the same runs as a pause: one a person started at or after `reached_at`, and a planning or onboarding session. Another project, even on the same machine, is not affected: each project has its own pools.
+
+Nothing ticks at midnight: the next scheduling pass reads a new day, whose spend starts at 0, and grants the held runs first.
+
+An admin's **Lift for today** (`POST /projects/{project}/budget/lift`) sets `projects.budget_lifted_at`, which lifts the hold for the rest of that UTC day, writes `project.budget_lift` to the audit log and fills the pool at once. A lift from an earlier day lifts nothing.
+
+`GET /projects/{project}` carries the day's spend (`spend`: the budget, the spent amount, the unknown steps, whether it holds and since when), which Settings shows under Daily budget.
 
 ### Who pauses
 
@@ -70,7 +111,11 @@ The runner then pauses every pool it serves until the last full window resets, p
 
 A pause that could not be written to every pool is written again each round.
 
-Runs going on finish inside the reserve. Nothing in a run waits for a reset: a step the account refuses is a failed step.
+Runs going on finish inside the reserve.
+
+### A refused session
+
+A session the account refused (any harness ending `rate_limited`) hands the watch a `Refusal` with the limit's reset when its harness gave it. The watch pauses every pool it serves until that reset plus 90 seconds, else for an hour, with the reason `the account's usage limit refused a session`. It writes it even inside its own pause, which it only moves later. A pause not written to every pool is written again each round. The run waits for the reset and resumes the session ([agent sessions](agent-sessions.md#usage)).
 
 ### Where the windows come from
 

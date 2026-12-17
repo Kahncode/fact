@@ -107,6 +107,7 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
         need={need.human_need}
         details={need}
         runId={need.run_id}
+        gateId={need.gate_id}
         controls={gate}
       />
     );

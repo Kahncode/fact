@@ -65,6 +65,9 @@ class FactWorkflow:
     # a planning run: checkpoints push the session's work branch, and only its commit (`commit_plan`) lands it on the
     # default branch, through a PR under the planning paths (`fact.sdk.checkpoints`, `fact.sdk.planning`)
     planning: ClassVar[bool] = False
+    # whether the run's end notifies and is reported to its task (`fact.sdk.lifecycle`); False: a gate's chat, which
+    # ends with its gate (the person answered it, or its run ended) and leaves the gated run's task alone
+    notify_end: ClassVar[bool] = True
     # the harness of every agent session whose step names none (`fact.sdk.harness`); None: the SDK's default,
     # `fact.sdk.step_defaults.HARNESS`
     harness: ClassVar[Harness | None] = None
@@ -134,7 +137,7 @@ class FactWorkflow:
         What every Apply wrote so far is the run's `tasks` output, so a run that applied ends `succeeded`, not
         `nothing_to_do`; what this one wrote is also the `tasks` output of the run's last agent step.
 
-        `notify` tells a person of each task created (a `task_filed` notification, with Plan and Mark ready): for a
+        `notify` tells a person of each task created (a `task_filed` notification, with Plan and Drop): for a
         run nobody watches, such as `report`.
         """
         return await self.fact_run.plan_commit.write(proposal, notify=notify)

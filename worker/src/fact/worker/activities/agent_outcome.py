@@ -6,7 +6,7 @@ An agent step's outcome from its harness's result: how the session ended, then i
 | `answered` | judged by the answer, validated against the step's schema: `done` passes; `nothing_to_do` passes with its `reason` as the summary (`failed_error` without one); else `needs_human` |
 | `no_answer` | `failed_error`; `stopped_by_monitor` at the turn limit (final, not tried again) |
 | `credential_error` | `failed_error`, marked `outputs.session_end` so the session is not tried again |
-| `rate_limited` | `failed_error`, naming the limit and its reset when known |
+| `rate_limited` | `failed_error`, naming the limit and its reset when known, marked `outputs.session_end` (and `limit_resets_at`, when known): the run waits for the reset and resumes the session, counting no failure (`fact.sdk.pool_holds`) |
 | `interrupted` | not judged: the activity fails `AGENT_INTERRUPTED`, so the next attempt resumes the session |
 | `error` | `failed_error` |
 """
@@ -17,7 +17,7 @@ from typing import Any
 
 import jsonschema
 from fact.core.enums import StepOutcome
-from fact.core.harness_protocol import SESSION_END_OUTPUT, HarnessResult
+from fact.core.harness_protocol import LIMIT_RESETS_OUTPUT, SESSION_END_OUTPUT, HarnessResult
 from fact.core.payload_text import cut_text
 
 NOTHING_TO_DO = "nothing_to_do"  # the answer's `status` when nothing in the repositories needs changing
@@ -38,7 +38,7 @@ def denied(result: HarnessResult) -> str:
 
 
 def limit_summary(result: HarnessResult) -> str:
-    """Summary of a session a usage limit refused: a failed step naming the limit and its reset when known."""
+    """Summary of a session a usage limit refused: a step naming the limit and its reset when known; the run waits."""
     refused = result.usage_windows.blocked(1.0)
     when = f" until {result.limit_resets_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC" if result.limit_resets_at else ""
     names = f" ({', '.join(w.name for w in refused)})" if refused else ""
@@ -96,8 +96,10 @@ def judge(result: HarnessResult, schema: dict[str, Any] | None = None) -> tuple[
         if outcome == StepOutcome.PASSED:
             outcome = StepOutcome.FAILED_ERROR
             summary = f"structured answer is {size} bytes, over the {OUTPUTS_MAX_BYTES} byte limit"
-    if result.end == "credential_error":
+    if result.end in {"credential_error", "rate_limited"}:
         outputs[SESSION_END_OUTPUT] = result.end
+    if result.end == "rate_limited" and result.limit_resets_at is not None:
+        outputs[LIMIT_RESETS_OUTPUT] = result.limit_resets_at.astimezone(UTC).isoformat()
     if line := denied(result):
         outputs["permission_denials"] = [d.model_dump() for d in result.denied_tools]
         if outcome != StepOutcome.PASSED:

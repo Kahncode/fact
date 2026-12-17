@@ -1,8 +1,9 @@
 """
 Agent sessions, a component of the run: run a session and resume it when that may help.
 
-When to resume is decided in `fact.sdk.sessions`. A session the account's usage limit refused is a failed step like
-any other (`failed_error`): a run never waits for a usage reset; only the pool pause reacts to usage.
+When to resume is decided in `fact.sdk.sessions`. A session the account's usage limit refused is no failure: the run
+waits for the reset and resumes the same session (`fact.sdk.pool_holds`), as many times as it is refused. Before each
+session, a paused pool holds the run (`PoolHoldSteps.before_step`).
 
 The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the library steps. `AgentSteps` uses the run's
 `input`, `workspace`, `next_attempt`, `human` (steering: `take_steering`, `while_running`, `delivered_while_running`; notes), `stops.note_agent_step`, `asking.ask_person`, `base_sync.base_merges`, `record`,
@@ -26,6 +27,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
     from fact.sdk.asking import need_of, resume_context, stopped_by, superseded
     from fact.sdk.component import Component
+    from fact.sdk.pool_holds import LIMIT_RESUMED, limit_refused
     from fact.sdk.run_instructions import received, with_run_instructions
     from fact.sdk.sessions import (
         INTERRUPTED,
@@ -80,7 +82,8 @@ class AgentSteps(Component):
 
         The session is resumed once (a new attempt of the stage) if the worker stopped during it, or if the agent
         answered `blocked` with `retryable: true`; a step ending `failed_error` is tried once more, its session resumed
-        when it has one (a session the usage limit refused included); see `fact.sdk.sessions`. With `ask`, a session
+        when it has one; see `fact.sdk.sessions`. A session the usage limit refused waits for the reset and is resumed,
+        counting toward neither (`fact.sdk.pool_holds`). With `ask`, a session
         answering `blocked` with a `human_need` (an action to take, or a `question`; else its `blocker`) asks a person on
         the task (`fact.sdk.asking`) and is resumed with the answer, as many times as it asks; one the person stops stays
         `needs_human`. A passed session answering `nothing_to_do`, or one resumed after a person did what it asked,
@@ -168,6 +171,13 @@ class AgentSteps(Component):
                 workflow.logger.warning("%s: worker stopped during the session; resuming %s", stage_id, resume)
                 context, options = INTERRUPTED, replace(options, message=False)
                 continue
+            if limit_refused(result):  # no failure: it waits for the reset, then the same session goes on
+                resume = result.session_id if can_resume else None
+                await self.run.pool_holds.wait_for_reset(stage_id, result, resume)
+                again = resume is not None and options.message  # a person's message, maybe never read: sent again
+                context = context if again else LIMIT_RESUMED if resume else first_context
+                options = replace(options, message=again)
+                continue
             retry = error_retry_context(result)
             if retry is not None and errors < MAX_ERROR_RETRIES:
                 errors += 1
@@ -190,6 +200,7 @@ class AgentSteps(Component):
         self, stage_id: str, prompt: str, context: str, resume: str | None, options: _Options
     ) -> StepResult:
         run = self.run.input
+        await self.run.pool_holds.before_step(stage_id, resume)  # a paused pool holds the run here
         handle = await self.run.workspace() if options.set_up else await self.run.checkout()
         limits = resolve(run.step_defaults).agent
         harness = self.run.harness(options.harness)

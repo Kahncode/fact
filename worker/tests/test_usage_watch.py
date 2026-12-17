@@ -1,5 +1,5 @@
 """
-A runner's usage watch: at the reserve it pauses every pool it serves until the window's reset, then stays quiet.
+A runner's usage watch: at the reserve or a refused session it pauses every pool it serves until the reset, then rests.
 
 The API is a fake counting the pauses written; the usage endpoint a fake counting its reads; the clock a fake the test
 moves.
@@ -15,7 +15,7 @@ from fact.core import claude_usage
 from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageWindow
 from fact.core.settings_sections import ClaudeSettings
 from fact.core.usage_reserve import RESET_MARGIN
-from fact.worker.usage_watch import UsageWatch, bills_api, read_login_usage
+from fact.worker.usage_watch import REFUSED_PAUSE, REFUSED_REASON, Refusal, UsageWatch, bills_api, read_login_usage
 
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 RESET = NOW + timedelta(hours=1)
@@ -168,3 +168,23 @@ async def test_an_api_key_runner_neither_reads_nor_writes(api: tuple[httpx.Async
     await api_key.observe(_window("five_hour", 1.0))
 
     assert (endpoint.reads, calls) == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("resets_at", "until"), [(RESET, RESET + RESET_MARGIN), (None, NOW + REFUSED_PAUSE)], ids=["reset", "unknown"]
+)
+async def test_a_refused_session_pauses_every_pool_until_the_reset_even_inside_an_earlier_pause(
+    api: tuple[httpx.AsyncClient, list], clock: Clock, resets_at: datetime | None, until: datetime
+) -> None:
+    http, calls = api
+    watch = _watch(http, clock)
+    await watch.observe(_window("five_hour", 0.95, NOW + timedelta(minutes=10)))  # its own pause, ending sooner
+
+    await watch.refused(Refusal(resets_at))
+    await watch.refused(Refusal(resets_at))  # a second refusal before then writes nothing more
+
+    assert [(path, body["until"]) for path, body, _ in calls[2:]] == [
+        ("/api/v1/pools/docker/pause", until.isoformat()),
+        ("/api/v1/pools/local/pause", until.isoformat()),
+    ]
+    assert REFUSED_REASON in calls[-1][1]["reason"]

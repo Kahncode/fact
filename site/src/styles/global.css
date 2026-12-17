@@ -90,6 +90,10 @@
   h3,
   h4 {
     @apply font-heading leading-[1.08] font-semibold tracking-[-0.015em];
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   a {
     color: inherit;
@@ -107,7 +111,7 @@
   position: relative;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 40px;
+  gap: 28px;
   align-items: center;
   /* a column never grows past its share for a wide child (a code card scrolls inside instead) */
   & > * {
@@ -134,24 +138,35 @@
   }
 }
 
-/* Below 900 px an illustration is a small doodle in its section's top corner, beside the heading, rather than a block
-   of its own; the heading's first lines keep clear of it. */
+@media (min-width: 901px) {
+  .illustration.corner {
+    display: none;
+  }
+}
+
+/* Below 900 px everything is in the flow, one under the other: a hand note is a line after what it talks about, and nothing
+   lies over text. A section's illustration is its heading's (`SectionHeading`), floated in the top right corner with the
+   title and the copy running round it. `wide-only` marks what a phone
+   leaves out to keep the page short. */
 @media (max-width: 900px) {
   [data-pencil-section] {
     overflow-x: clip;
   }
-  .illustration {
-    position: absolute;
-    top: -34px;
-    right: -18px;
-    z-index: 0;
-    width: 120px !important;
-    margin: 0 !important;
-    rotate: -5deg;
+  .illustration:not(.corner) {
+    display: none;
   }
-  [data-pencil-section]:has(.illustration) h2,
-  [data-pencil-section]:has(.illustration) .section-eyebrow {
-    padding-right: 96px;
+  .illustration.corner {
+    float: right;
+    width: min(var(--phone-w), 42vw) !important;
+    margin: -24px 0 4px 16px; /* up into the section's padding */
+  }
+  .hand-note {
+    position: static;
+    margin-top: 20px;
+    text-align: right;
+  }
+  .wide-only {
+    display: none !important;
   }
 }
 
