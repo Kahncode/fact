@@ -113,3 +113,21 @@ def test_a_file_whose_sha256_differs_is_refused(server: type[_Release]) -> None:
 def test_plain_http_to_another_machine_is_refused() -> None:
     with pytest.raises(release_download.ReleaseDownloadError, match="refusing"):
         release_download.fetch("http://example.com/tool.tar.gz", "0" * 64)
+
+
+def test_an_executable_another_checkout_installed_and_runs_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every checkout shares one tools folder, and Windows refuses to replace an executable that runs."""
+
+    def refused(_self: Path, _target: Path) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(Path, "replace", refused)
+    path = tmp_path / "tool.exe"
+    with pytest.raises(PermissionError):  # nobody installed it: a real failure
+        release_download.write_executable(path, b"mine")
+    path.write_bytes(b"theirs")
+    release_download.write_executable(path, b"mine")
+    assert path.read_bytes() == b"theirs"
+    assert list(tmp_path.iterdir()) == [path]

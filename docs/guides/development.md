@@ -22,7 +22,7 @@ Without Docker the runner holds its `docker` pools (no free slot, one `machine` 
 uv run python scripts/setup.py
 ```
 
-It runs `uv sync`, installs the git hooks and the web UI's dependencies, and puts the pinned betterleaks, Temporal CLI and Temporal time-skipping test server the tests use in `.tools/` (`scripts/install_tools.py`, through the shared downloader `fact.core.release_download`, as CI's install step does: [Dependencies](dependencies.md)). Each step is also a command of its own ([Commands](commands.md#install)).
+It runs `uv sync`, installs the git hooks and the web UI's dependencies, and puts the pinned betterleaks, Temporal CLI and Temporal time-skipping test server the tests use in `~/.fact/tools/` (`scripts/install_tools.py`, through the shared downloader `fact.core.release_download`, as CI's install step does: [Dependencies](dependencies.md)). Each step is also a command of its own ([Commands](commands.md#install)).
 
 Copy `.env.example` to `.env` for local secrets. `.env` is git-ignored: secrets live only there.
 
