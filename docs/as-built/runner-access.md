@@ -87,6 +87,8 @@ A dry run's token writes no task. `POST /api/v1/tasks/{key}/fire` takes the serv
 
 Each named repository must be listed by the project's config and [confirmed](projects.md#a-repository-is-confirmed-once), 403 otherwise. `control` and `merge` may also name the project's task repository, once confirmed. A project on a local checkout is not filtered.
 
+When a project's `.fact/project.yaml` is missing or invalid, a factory run working on it (onboarding, AI edit) gets tokens for its home alone. Those runs write or repair that file, so they cannot depend on it, and the home is already registered. The project's own runs get 503, and so does any run when GitHub cannot be read: the runner tries again.
+
 The runner names the repositories so that a token is never wider than the command needs.
 
 The answer is 403 for another pool's run, or for a permission the App's installation lacks (GitHub refuses the token with a 422, such as `actions: write` for `rerun`), 409 once the run has ended, and 503 while the API has no App. `control` and `merge` are still minted within 30 minutes of the run's end; a push token never is.

@@ -1,5 +1,4 @@
 import {
-  EyeOff,
   ArrowDown,
   Ban,
   CalendarClock,
@@ -115,7 +114,6 @@ export const Icons = {
   copied: Check,
   close: X, // closes a panel or a dialog: always the icon alone (`CloseButton`)
   shortcuts: Keyboard,
-  privacy: EyeOff, // the privacy notice (`/privacy`): what never leaves fact
   signOut: LogOut,
   user: User, // a session without an account: local `fact dev`
   admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin

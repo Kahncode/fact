@@ -109,7 +109,7 @@ Set `TUNNEL_TOKEN`, the [Tunnel's token](deploy-accounts.md#temporals-ui-behind-
 
 ## Sentry and PostHog
 
-fact's own bugs go to Sentry and product analytics to PostHog, both in the EU and both off until their keys are set. What is sent, and what never is, is in [Telemetry](../spec/telemetry.md); the app's privacy notice (`/privacy`) says it to its users.
+fact's own bugs go to Sentry and product analytics to PostHog, both in the EU and both off until their keys are set. What is sent, and what never is, is in [Telemetry](../spec/telemetry.md).
 
 1. **Sentry project.** Create an organization in the EU data region (`de.sentry.io`) and a Python project `fact`. Its DSN (**Project Settings > Client Keys**) is `FACT_SENTRY__DSN` on `api`, referenced by `control-worker` and `sync`. The UI and the runners read it from `GET /api/v1/version`.
 2. **Readable stack traces in the UI.** Create an organization auth token (**Settings > Developer Settings > Organization Tokens**), which may upload source maps and create releases. Set it as `SENTRY_AUTH_TOKEN` on `api`. The build uploads the source maps and keeps them out of the image. A failed upload only warns in the build log.

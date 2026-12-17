@@ -26,7 +26,7 @@ Routes are declared in code, not generated from files, so a fresh clone type-che
 
 A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes a task key, `new` or `edit` (the project's AI edit): a key always holds a `:`, so neither is ever one.
 
-Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/admin/pools`, `/admin/danger-zone`, `/login`, `/admin/login` and `/privacy`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
+Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/admin/pools`, `/admin/danger-zone`, `/login` and `/admin/login`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 
@@ -50,7 +50,7 @@ A field shows a counter from 90% of its limit, and past it an error, with its fo
 
 The header holds the project switcher, the command box, the `?` button, the inbox badge with its unresolved count, and the user menu. Under them are a project's tabs, or Home's.
 
-The two login pages and the privacy notice have no frame around them. An onboarding project shows no tabs, since it has one page.
+The two login pages have no frame around them. An onboarding project shows no tabs, since it has one page.
 
 The switcher keeps the tab you are on when you pick another project.
 
@@ -142,8 +142,6 @@ Errors go to Sentry: uncaught ones, and API calls that failed with a 5xx or a ne
 The image's build uploads source maps when it has `SENTRY_AUTH_TOKEN` and deletes them, so none is served. A failed upload only warns.
 
 PostHog gets pageviews alone, by route template, so no project, task or run name leaves the browser. Every other event is the API's ([observability](observability.md)). The person is fact's user id; a signed-out visitor is counted without cookies.
-
-`/privacy` says what both receive. It opens signed out.
 
 ## Desktop notifications
 

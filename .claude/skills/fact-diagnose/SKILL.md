@@ -29,7 +29,7 @@ This is **read-only** against the running factory (AGENTS.md, "Never touch the r
 4. **Report**, short:
    - **Verdict**: one sentence, state and cause.
    - **Evidence**: the 2–5 lines or fields that prove it, with paths (`~/.fact/run/worker-75-...-runner.log`, step `checks#2`).
-   - **Fix**: who acts and how (a button in the UI and where, a label on GitHub, a command for the person to run), and, when the cause is a bug in fact itself, offer to file it (`docs/guides/issues.md`) or fix it on a branch.
+   - **Fix**: who acts and how (a button in the UI and where, a label on GitHub, a command for the person to run), and, when the cause is a bug in fact itself, offer to file it (`docs/guides/issues.md`) or fix it on a branch. On the deployed factory, the fix is a change to fact that gets deployed, never a workaround (AGENTS.md, "A problem on the deployed factory gets a real fix").
 
 ## Where to look
 

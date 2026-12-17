@@ -18,7 +18,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 ### User menu
 
-`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only, with **Invite someone** (icon `mail`) under it when the factory can invite (`can_invite`); a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Privacy (icon `privacy`), opening the privacy notice; Sign out. **Invite someone** opens `shell/invite-dialog`, a [dialog](components.md#dialog): an Email field with the hint that it is the primary email of their GitHub account, **Send invitation** (icon `mail`) and Close. A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an `ErrorState` with the API's answer.
+`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only, with **Invite someone** (icon `mail`) under it when the factory can invite (`can_invite`); a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Sign out. **Invite someone** opens `shell/invite-dialog`, a [dialog](components.md#dialog): an Email field with the hint that it is the primary email of their GitHub account, **Send invitation** (icon `mail`) and Close. A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an `ErrorState` with the API's answer.
 
 ### Page banners
 
