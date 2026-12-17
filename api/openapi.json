@@ -8154,6 +8154,15 @@
               }
             ],
             "title": "Path"
+          },
+          "status": {
+            "default": "active",
+            "enum": [
+              "onboarding",
+              "active"
+            ],
+            "title": "Status",
+            "type": "string"
           }
         },
         "required": [
@@ -18306,7 +18315,7 @@
     },
     "/api/v1/runner/projects": {
       "get": {
-        "description": "List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes.",
+        "description": "List the projects the runner loads, by name: those of its pools (onboarding included), and the factory's, with their pushes.",
         "operationId": "runner_projects_api_v1_runner_projects_get",
         "responses": {
           "200": {
