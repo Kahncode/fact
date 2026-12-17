@@ -3835,15 +3835,6 @@
         "additionalProperties": false,
         "description": "New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a task are read with `stored`.",
         "properties": {
-          "runner_pool": {
-            "default": "docker",
-            "enum": [
-              "docker",
-              "local"
-            ],
-            "title": "Runner Pool",
-            "type": "string"
-          },
           "task_source": {
             "default": "github",
             "enum": [
@@ -4760,6 +4751,11 @@
             "title": "Runs",
             "type": "array"
           },
+          "shared": {
+            "default": false,
+            "title": "Shared",
+            "type": "boolean"
+          },
           "slots": {
             "maximum": 1000.0,
             "minimum": 0.0,
@@ -4886,6 +4882,21 @@
           "last_used_at"
         ],
         "title": "PoolTokenOut",
+        "type": "object"
+      },
+      "PoolTokenRename": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PoolTokenRename",
         "type": "object"
       },
       "ProblemCase": {
@@ -8000,6 +8011,11 @@
             "title": "Runs",
             "type": "array"
           },
+          "shared": {
+            "default": false,
+            "title": "Shared",
+            "type": "boolean"
+          },
           "slots": {
             "default": 0,
             "title": "Slots",
@@ -8258,6 +8274,22 @@
         "title": "RunnerRunStatus",
         "type": "object"
       },
+      "RunnerSecrets": {
+        "properties": {
+          "secrets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "title": "RunnerSecrets",
+        "type": "object"
+      },
       "RunnerSeen": {
         "description": "A connected runner of a pool, as its last heartbeat advertised it.",
         "properties": {
@@ -8299,9 +8331,19 @@
             "title": "Runs",
             "type": "array"
           },
+          "shared": {
+            "default": false,
+            "title": "Shared",
+            "type": "boolean"
+          },
           "slots": {
             "title": "Slots",
             "type": "integer"
+          },
+          "stopped": {
+            "default": false,
+            "title": "Stopped",
+            "type": "boolean"
           },
           "type": {
             "anyOf": [
@@ -14179,6 +14221,71 @@
           }
         },
         "summary": "Revoke Pool Token"
+      },
+      "patch": {
+        "operationId": "rename_pool_token_api_v1_pools__project___pool__tokens__token_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pool",
+            "required": true,
+            "schema": {
+              "title": "Pool",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "title": "Token Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PoolTokenRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Pool Token"
       }
     },
     "/api/v1/presigned/{key}": {
@@ -18158,6 +18265,16 @@
       }
     },
     "/api/v1/runner/heartbeat": {
+      "delete": {
+        "description": "Count the caller's machine as gone from its pools now: its runner was stopped.",
+        "operationId": "runner_stopped_api_v1_runner_heartbeat_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runner Stopped"
+      },
       "put": {
         "description": "Record the runner's free slots on each pool it serves; fill each pool whose capacity came back.",
         "operationId": "runner_heartbeat_api_v1_runner_heartbeat_put",
@@ -18431,6 +18548,46 @@
           }
         },
         "summary": "Runner Release Route Holds"
+      }
+    },
+    "/api/v1/runner/projects/{project}/secrets": {
+      "get": {
+        "description": "Name the secrets a project of the caller's pools needs on its runner.",
+        "operationId": "runner_secrets_api_v1_runner_projects__project__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerSecrets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Secrets"
       }
     },
     "/api/v1/runner/refusals/resolve": {

@@ -40,9 +40,6 @@ export function joinCommand({
   return `fact runner join --api ${api} --pool ${pool} --token ${token}${type}`;
 }
 
-/** The secret `claude setup-token` prints: the one whose source fact knows. */
-export const CLAUDE_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN";
-
 /** The OS this browser runs on: the machine to connect is often this one. */
 export function thisOs(): MachineOs {
   const platform = navigator.userAgent.toLowerCase();
@@ -50,35 +47,6 @@ export function thisOs(): MachineOs {
   if (platform.includes("mac")) return "macos";
   return "linux";
 }
-
-/** The runner home per OS, as `fact runner join` makes it (`fact.core.runner_home.platform_data_dir`). */
-const RUNNER_HOME: Record<MachineOs, string> = {
-  windows: "%LOCALAPPDATA%\\fact",
-  macos: "~/Library/Application Support/fact",
-  linux: "~/.local/share/fact",
-};
-
-/** The runner's `.env` on that OS, for every project it serves, and the pool's own env file, which wins over it. */
-export function envFiles(
-  os: MachineOs,
-  project: string,
-  pool: string,
-): { shared: string; own: string } {
-  const separator = os === "windows" ? "\\" : "/";
-  const at = (...parts: string[]) => [RUNNER_HOME[os], ...parts].join(separator);
-  return { shared: at(".env"), own: at("pools", `${project}.${pool}.env`) };
-}
-
-/** The `.env` lines of the secrets the project's harnesses reference: names only, the values the person's. */
-export function envLines(secrets: readonly string[]): string {
-  return secrets.map((name) => `${name}=`).join("\n");
-}
-
-/**
- * The secrets a project onboarding scaffolds needs on its runner: it extends fact's stock workflows
- * (`extends: stock`), whose agents run Claude Code (`.fact/workflows/standard.py`).
- */
-export const STOCK_SECRETS: readonly string[] = [CLAUDE_TOKEN];
 
 /** The name Connect a runner suggests: "Runner <n>", one past the pool's runners and tokens waiting. */
 export function nextRunnerName(pool: Pool | undefined): string {

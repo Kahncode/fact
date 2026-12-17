@@ -105,4 +105,4 @@ One exception is left: where no preinstalled copy exists, fact downloads the pin
 
 In a sandbox, the push check uses a Linux binary from a Docker volume mounted read-only, filled once per version.
 
-Tests never download it: they use the copy `scripts/install_tools.py` installed in `.tools/` (run by `scripts/setup.py` and CI's install step), or the image's, and fail without one.
+Tests never download it: they use the copy `scripts/install_tools.py` installed in `~/.fact/tools/` (run by `scripts/setup.py` and CI's install step), or the image's, and fail without one.

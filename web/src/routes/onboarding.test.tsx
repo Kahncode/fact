@@ -181,7 +181,7 @@ const CONNECTING = runDetail({
   ],
 });
 
-function serveConnecting(runnerPool: "docker" | "local", answered: string[] = []) {
+function serveConnecting(answered: string[] = []) {
   server.use(
     http.get("/api/v1/projects/{project}/onboarding", ({ response }) =>
       response(200).json({
@@ -189,7 +189,7 @@ function serveConnecting(runnerPool: "docker" | "local", answered: string[] = []
         status: "onboarding",
         task: { key: KEY, title: "Onboard widgets", state: "open", labels: [] },
         run: CONNECTING,
-        choices: { task_source: "github", runner_pool: runnerPool },
+        choices: { task_source: "github" },
         connect_pool: "default",
       }),
     ),
@@ -224,7 +224,7 @@ function serveConnecting(runnerPool: "docker" | "local", answered: string[] = []
 
 test("while `connect` is open, Connect a runner shows beside the current stage, and Connect later answers it", async () => {
   const answered: string[] = [];
-  serveConnecting("docker", answered);
+  serveConnecting(answered);
   renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
 
   expect(
@@ -244,27 +244,17 @@ test("while `connect` is open, Connect a runner shows beside the current stage, 
   });
   const command = await within(panel).findByLabelText("The command");
   expect(command.textContent).toContain("--pool widgets/default --token fact_pool_abc");
-  expect(command.textContent).not.toContain("--type"); // Docker, the default
-  expect(within(panel).getByLabelText("The secrets")).toHaveTextContent("CLAUDE_CODE_OAUTH_TOKEN=");
-  expect(within(panel).getByRole("list", { name: "Requirements" })).toHaveTextContent("Docker");
+  expect(command.textContent).not.toContain("--type"); // the terminal asks
+  expect(within(panel).getByRole("list", { name: "Requirements" })).toHaveTextContent("git");
 
   fireEvent.click(screen.getByRole("button", { name: "Connect later" }));
 
   await expect.poll(() => answered).toEqual(["connect-1 approve"]);
 });
 
-test("a project onboarded to run on the machine without a sandbox joins with `--type local`", async () => {
-  serveConnecting("local");
-  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
-
-  const command = await screen.findByLabelText("The command");
-  expect(command.textContent).toContain("--token fact_pool_abc --type local");
-  expect(screen.getByRole("list", { name: "Requirements" })).not.toHaveTextContent("Docker");
-});
-
 test("a member sees the Connect step read-only: no token is made and Connect later is not offered", async () => {
   const made = vi.fn();
-  serveConnecting("docker");
+  serveConnecting();
   server.use(
     http.post("/api/v1/pools/{project}/{pool}/tokens", ({ response }) => {
       made();

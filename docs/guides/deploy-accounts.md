@@ -63,7 +63,7 @@ fact sends its own invitations through Resend's API. Supabase's built-in email i
 
 The invitation's sender is `fact <no-reply@sofact.dev>` (`email.sender`, `FACT_EMAIL__SENDER` to change it), on the domain Resend verified.
 
-fact's invitation and the two templates share one layout (`fact.api.invitations.emails`); `uv run python scripts/supabase_emails.py` writes the templates from it, and a test fails when the committed ones differ. Their button opens `{{ .SiteURL }}/login`, never Supabase's confirmation link: a person emailed from the dashboard by mistake still lands on the GitHub sign-in. The **Site URL** is `https://app.sofact.dev` ([Sign-in](#sign-in-sign-ups-off)).
+fact's invitation and the two templates share one layout (`fact.api.invitations.emails`); `uv run python scripts/supabase_emails.py` writes the templates from it, and a test fails when the committed ones differ. *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link: a person invited from the dashboard by mistake still lands on the GitHub sign-in. *Magic Link* is the factory admins' email sign-in, so its button carries Supabase's link. The **Site URL** is `https://app.sofact.dev` ([Sign-in](#sign-in-sign-ups-off)).
 
 Without the two keys, fact cannot invite: the user menu has no **Invite someone**, `POST /api/v1/invitations` answers 503, and everything else works.
 

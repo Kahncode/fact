@@ -5,7 +5,7 @@ The factory's own runner pool is a factory setting (`pools`, `factory.runner_poo
 every other pool is its project's, declared in its `.fact/project.yaml` (`fact.core.pools`). How a project's tasks run
 (step limits, its pools) is project config, `fact.core.project_config`, and each workflow's settings are its
 `.fact/workflows/<name>.yaml`, `fact.core.workflow_config`. Which pools a runner on this machine serves, with each one's
-token and slots, is `runner.pools`.
+token, is `runner.pools`, and how many runs it takes at once `runner.slots`.
 
 As everywhere in pydantic-settings, a real environment variable wins over the same key in `.env`.
 """

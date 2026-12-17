@@ -20,7 +20,7 @@ const TYPED: Record<string, string[]> = {
   "MessageIn.text": ["/src/components/plan/session-view.tsx"],
   "PlanIn.message": ["/src/components/plan/planning-parts.tsx"],
   "PauseIn.reason": ["/src/components/runners/pool-card.tsx"],
-  "PoolTokenCreate.name": ["/src/components/runners/runner-command.tsx"],
+  "PoolTokenRename.name": ["/src/components/runners/runner-command.tsx"],
   "ProjectCreate.name": ["/src/components/projects/new-project.tsx"],
   "ReleaseIn.instructions": ["/src/components/needs-you/held.tsx"],
   // Run now, and a message continuing an AI edit (its run's instructions)
@@ -52,6 +52,7 @@ const NOT_TYPED = new Set([
   "GitHubJobIn.workflow",
   "NotificationCreate.dedupe_key", // the worker's
   "NotificationCreate.title",
+  "PoolTokenCreate.name", // the panel's own "Runner <n>", renamed after
   "ProjectCreate.home", // picked from the repositories the App reaches
   "RecordedMessageIn.author", // the worker's
   "RecordedMessageIn.stage_id",

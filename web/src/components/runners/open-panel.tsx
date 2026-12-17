@@ -19,14 +19,12 @@ function show(panel: HTMLDivElement | null) {
 export function OpenPanel({
   project,
   pool,
-  secrets,
   panel,
   runner,
   onPanel,
 }: {
   project: string;
   pool: string;
-  secrets: readonly string[];
   panel: Panel;
   /** The runner to reconnect, as the pools read has it now. */
   runner: Runner | undefined;
@@ -42,7 +40,6 @@ export function OpenPanel({
           project={project}
           pool={pool}
           runType={panel.runType ?? "docker"}
-          secrets={secrets}
           replaces={panel.replaces}
           onClose={close}
         />

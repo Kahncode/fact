@@ -174,7 +174,7 @@ The repository setup checklist is advice, read from GitHub, with a sync of the t
 
 The Runners section lists the project's pools, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes.
 
-Connect a runner asks where the runner will run and gives the steps for it, a Linux server's setup with `sudo` included. It makes a pool token when it opens and shows it once, inside the commands to install and join, with the secrets the project's workflows ask for. It turns to Connected when the first heartbeat arrives.
+Connect a runner asks where the runner will run and gives the steps for it, a Linux server's setup with `sudo` included. It makes a pool token when it opens and shows it once, inside the commands to install and join. The rest is asked in the terminal ([the factory CLI](factory-cli.md), Joining and leaving a pool). It turns to Connected when the first heartbeat arrives.
 
 The server's block is one `&&` list with `sudo` on each command. Why: the shell reads the list whole before running it, so a password prompt cannot swallow the pasted lines after it, and a failure stops the rest. The account's name is checked before it enters a command.
 
@@ -186,7 +186,7 @@ Pause or resume the project, make it public or private, delete it. Making it pub
 
 The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted from the open notifications, one per task as the Inbox groups them; the rest comes from one read of every project's activity.
 
-New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and always asks where they run.
+New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and never where they run, which Connect a runner settles.
 
 The list of reachable repositories is read again whenever the page gets the focus, so a repository the App was just installed on shows up on coming back from GitHub; the `installation_id` and `setup_action` GitHub adds to `/new/project` are ignored. The picker tells an empty list (the App reaches no repository the person is an admin of, with the App's install link) from a filter that matches nothing. Before a project of one's own, an empty list gives way to the four steps to a first project (`components/projects/first-steps.tsx`), the first with **Install the GitHub App**.
 

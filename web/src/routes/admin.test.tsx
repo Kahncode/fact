@@ -16,6 +16,7 @@ const KRYOPC: Schemas["RunnerOut"] = {
   type: "docker",
   slots: 2,
   free: 1,
+  shared: false,
   last_seen: new Date().toISOString(),
   version: "0.15.0",
   hold: null,

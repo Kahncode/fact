@@ -12,7 +12,7 @@ Every command of fact's repository, by what you are doing. Run Python commands f
 | Python packages | `uv sync` |
 | The git hook, and the tools its checks use | `uv run python scripts/git_hook.py`, then `uv run pre-commit install-hooks` |
 | The web UI's dependencies | `pnpm install --frozen-lockfile` in `web/` |
-| The pinned tools the tests use (betterleaks, the Temporal CLI, the time-skipping test server), once | `uv run --no-project python -I scripts/install_tools.py .tools` (name tools after `.tools` for only those) |
+| The pinned tools the tests use (betterleaks, the Temporal CLI, the time-skipping test server), once | `uv run --no-project python -I scripts/install_tools.py` (name tools after it for only those) |
 
 Never run `pre-commit install`. Every worktree of a clone shares one hook, and that command ties it to the checkout it ran in: once that checkout is deleted, no commit works. `scripts/git_hook.py` writes a hook that runs `uv run pre-commit` in the checkout being committed in.
 
@@ -120,7 +120,7 @@ Never start, stop or re-pin the running factory while developing, unless the per
 
 The scheduler is on unless `fact scheduler off` turned it off; an API restart keeps the choice. The switch exists in dev only.
 
-`fact cleanup` is safe at any time and never touches an open run. It deletes the artifacts and step logs of every ended run and keeps their database rows, so costs stay. `--older-than` only keeps what more recent runs left.
+`fact cleanup` is safe at any time, with the factory running or stopped, and never touches an open run. It deletes the artifacts, step logs and workspaces of every ended run and keeps their database rows, so costs stay. `--older-than` only keeps what more recent runs left.
 
 `fact reset` refuses while `fact dev` runs. `.env`, the source tree and GitHub's labels stay, so a `fact:needs-human` issue stays held.
 
@@ -130,11 +130,13 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 
 | Do | Command |
 | --- | --- |
-| Join a pool from this machine | `fact runner join --api <url> --pool <project>/<pool> --token <token>` (`--type docker\|local`, `--slots <n>`, `--env-file <path>`, `--no-service`) |
+| Join a pool from this machine | `fact runner join --api <url> --pool <project>/<pool> --token <token>` (`--type docker\|local`, `--slots <n>`, `--env-file <path>`, `--no-service`, `--yes` to ask nothing) |
+| Change how this machine runs a pool, its slots, harnesses and secrets | `fact runner configure [<project>/<pool>]` (`--slots <n>`, `--type docker\|local`, `--env-file <path>`) |
 | Leave a pool, revoking its token | `fact runner leave <project>/<pool>` (`--force`) |
 | See the service and each pool | `fact runner status` |
 | Start or stop the service | `fact runner start`, `fact runner stop` |
 | Install or remove the service | `fact runner service install`, `fact runner service uninstall` |
+| Update the installed `fact` command to the factory's version | `fact runner update` (`--force`) |
 | Remove the runner, its tokens and its home | `fact runner uninstall` (`--yes`, `--force`) |
 | Run a runner in the foreground | `uv run fact runner` (`--pool` and `--token` in pairs, `--api`, `--slots`, `--machine-id`, `--no-follow`) |
 | Run the hosted control worker's supervisor | `uv run fact control` |

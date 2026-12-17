@@ -64,16 +64,12 @@ They and the logomark are drawn as masks the page fills with tokens, so they fol
 
 ## Signup
 
-"Keep me posted" is a list of people who want news. It is not an account. A person may also ask to join the private beta, with a checkbox under the address.
+"Keep me posted" is a list of people who want news. It is not a waitlist and not an account.
 
 1. The form posts to the site's Worker, `/api/subscribe`, which checks the address and sends one confirmation email through Resend.
 2. The email's link is signed: an HMAC of the address and an expiry 48 hours on, with no database.
 3. `/api/confirm` verifies the link and adds the address as a contact of the Resend audience. A contact that had unsubscribed is put back.
 4. The person lands on a page of its own, `/subscribe/confirmed/`, which says they are on the list. A refused link gets its own page too.
-
-**Joining the beta.** The checkbox is optional and off, and already ticked for someone the app sent here (`/?beta=yes#community`). The wish travels in the signed link. Confirming it marks the contact in Resend and sends the owner one email with the address, who then [invites](access.md#sign-in-is-github-by-invitation) the person by hand. Someone already on the list can ask too.
-
-Why a checkbox on this form: a person turned away at sign-in needs somewhere to ask, and a second form would be a second list.
 
 The double opt-in means nobody is added by someone else.
 
@@ -85,13 +81,13 @@ Resend holds the data. Its free marketing plan covers 1,000 contacts. Beyond tha
 
 The secrets are the Worker's, never in the repository.
 
-**Wording.** The button says "Keep me posted", or "Tell me when it opens" for hosted access once sign-ups exist. It never says "waitlist".
+**Wording.** The button says "Keep me posted", or "Tell me when it opens" for hosted access once sign-ups exist. It never says "waitlist". The private beta is copy only: the form asks nothing about it.
 
 ### Privacy
 
 The privacy page, `/privacy`, says:
 
-- what is kept: the address, when it was confirmed and whether the person asked to join the beta;
+- what is kept: the address and when it was confirmed;
 - by whom: Resend and Cloudflare;
 - for what: news of fact, and access to the hosted service when it opens;
 - for how long;

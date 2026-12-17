@@ -90,17 +90,19 @@ The pool comes from the run's input, because the workflow sandbox cannot read th
 
 ## Slots on the machine
 
-A runner holds at most its slots of each pool at once: the pool entry's `slots`, else `--slots`, else 1. Each pool has its own, so a full pool never holds another.
+A runner holds at most its machine's slots at once, whatever pools the workspaces are of: `--slots`, else `runner.slots`, else 1. `MachineSlots` (`worker/src/fact/worker/machine_slots.py`) is that number and the order the pools get a free one; each pool's `Slots` records the workspaces it holds.
 
-A runner polls the pool's queue only while a slot is free (`worker/src/fact/worker/slots.py`). A poll reserves a slot before it is sent and keeps it until its task ends, so no more polls are out than slots are free.
+A runner polls its pools' queues only while a slot is free, one poll at a time for each worker of a queue. A poll holds no slot: it may wait a minute on a pool with no work, which would keep the slot from a pool that has some.
 
-Why the poll and not a refusal afterwards: taking a run only with a free slot is then Temporal's own decision, and two polls never take two runs for the last slot.
+When a slot frees up, the pool with the fewest workspaces on the machine polls first, then the one given a slot longest ago. Each next pool polls once the ones before it have had a poll out for a second.
 
-Waiting polls are served in turn. A project version whose poll is out cannot starve another, as a poll no task comes for ends after about a minute.
+Why a second is enough: Temporal answers a poll at once when its queue has a task, so a fairer pool with work has taken the slot by then. An idle pool costs the others that second, never a slot.
 
-`prepare_workspace` turns the reservation into the run's slot before it prepares anything, and the teardown frees it. A claim that finds none fails retryably (`RunnerSlotsFull`) and Temporal hands the task on.
+A task a poll got counts as a slot taken until `prepare_workspace` claims it, before it prepares anything; the teardown frees it. Two polls answered at the same moment for the last slot leave one claim refused, retryably (`RunnerSlotsFull`), and Temporal hands the task on. A task on its last attempts takes a slot past the size instead, so refusals alone never fail a run.
 
-The prepare of a light workspace comes on the pool's past-cap queue, polled whatever the slots, and holds one past the runner's size. A chat therefore starts while the pool is full.
+The factory starts runs per pool, each within the free slots the runner advertises, so two pools may both be given the last one. The second run waits in Temporal for the next.
+
+The prepare of a light workspace comes on the pool's past-cap queue, polled whatever the slots, and holds one past the runner's size. A chat therefore starts while the machine is full.
 
 Held slots are on disk, in `<data_dir>/run/slots/<generation>-<project>.<pool>.json`, so a restarted runner still counts the workspaces it holds.
 
@@ -110,7 +112,7 @@ Each generation's runner has the whole number of slots, so during an upgrade a m
 
 ### What the runner advertises
 
-Every 30 s, and after each agent step, a runner sends a heartbeat: its machine id, and per pool how it runs it, its slots, the free ones, the ids of the runs holding them, its fact version and the names of the secrets it lacks.
+Every 30 s, and after each agent step, a runner sends a heartbeat: its machine id, and per pool how it runs it, the machine's slots, the free ones, whether other pools share them (never which), the ids of the pool's runs holding them, its fact version and the names of the secrets it lacks.
 
 A pool on hold advertises no free slot, with the reason. Its slots then poll for no run, past-cap claims included.
 

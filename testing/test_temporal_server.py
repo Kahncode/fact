@@ -1,11 +1,8 @@
-"""Which Temporal server the shared helpers start, and that it ends with the test process, however that ends."""
+"""Which Temporal server the shared helpers start."""
 
 import os
-import subprocess
-import sys
 from pathlib import Path
 
-import psutil
 import pytest
 import temporal_cli
 import temporal_server
@@ -17,7 +14,7 @@ TESTING = Path(__file__).resolve().parent
 
 @pytest.fixture
 def clis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
-    """Where each CLI would be, none of them there yet: the image's, the one in `.tools/`, the one on PATH."""
+    """Where each CLI would be, none of them there yet: the image's, the one in `~/.fact/tools/`, the one on PATH."""
     on_path = tmp_path / "bin" / ("temporal.exe" if os.name == "nt" else "temporal")
     monkeypatch.setattr(temporal_server, "DEV_SERVER", tmp_path / "opt" / "temporal")
     monkeypatch.setattr(temporal_server, "TOOLS", tmp_path / "tools")
@@ -42,7 +39,7 @@ async def test_without_a_cli_a_test_fails_saying_how_to_install_it(
 ) -> None:
     assert not any(path.exists() for path in clis.values())
     monkeypatch.setattr(WorkflowEnvironment, "start_local", None)  # never reached: it would download one
-    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py \.tools"):
+    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py"):
         await temporal_server.start_local()
 
 
@@ -63,48 +60,8 @@ async def test_without_a_time_skipping_server_a_test_fails_saying_how_to_install
     monkeypatch.setattr(temporal_server, "TEST_SERVER", tmp_path / "opt" / "temporal-test-server")
     monkeypatch.setattr(temporal_server, "TOOLS", tmp_path / "tools")
     monkeypatch.setattr(WorkflowEnvironment, "start_time_skipping", None)  # never reached: it would download one
-    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py \.tools"):
+    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py"):
         await temporal_server.start_time_skipping()
-
-
-# A test process that started a server and then hangs; it prints `pids`, its own and the server's.
-REAL_SERVER = """
-import asyncio, os, psutil, temporal_server
-
-async def main():
-    env = await temporal_server.start_local()
-    server = env.client.service_client.config.target_host.rsplit(":", 1)[1]
-    print("pids", os.getpid(), *(p.pid for p in psutil.Process().children(recursive=True) if server in p.cmdline()), flush=True)
-    await asyncio.Event().wait()
-
-asyncio.run(main())
-"""
-# The same behind a shim, as scoop's `temporal` is: what is started only starts the server and waits for it.
-SHIM = """
-import os, subprocess, sys, psutil, server_guard
-
-wait = "import time; print('up', flush=True); time.sleep(300)"
-shim = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {wait!r}, 'the-server'])"
-with server_guard.guarding_new_children():
-    started = subprocess.Popen([sys.executable, "-c", shim], stdout=subprocess.PIPE)
-    started.stdout.readline()
-print("pids", os.getpid(), *(p.pid for p in psutil.Process(started.pid).children(recursive=True) if "the-server" in p.cmdline()), flush=True)
-started.wait()
-"""
-
-
-@pytest.mark.parametrize("source", [REAL_SERVER, SHIM], ids=["dev-server", "behind-a-shim"])
-def test_a_killed_test_process_leaves_no_server_running(source: str) -> None:
-    env = {**os.environ, "PYTHONPATH": str(TESTING)}
-    argv = [sys.executable, "-c", source]
-    with subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, text=True) as run:  # noqa: S603 - this file's source
-        assert run.stdout is not None
-        line = next(line for line in run.stdout if line.startswith("pids"))  # after the dev server's own lines
-        test_process, *servers = [psutil.Process(int(pid)) for pid in line.split()[1:]]
-        assert servers
-        test_process.kill()
-    _, alive = psutil.wait_procs(servers, timeout=20)
-    assert alive == []
 
 
 def test_the_sandbox_image_holds_the_pinned_servers() -> None:

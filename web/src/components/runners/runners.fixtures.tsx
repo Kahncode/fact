@@ -18,6 +18,7 @@ export const KRYOPC: Runner = {
   type: "docker",
   slots: 2,
   free: 0,
+  shared: false,
   last_seen: new Date().toISOString(),
   version: "0.15.0",
   hold: null,
@@ -32,6 +33,7 @@ export const STUDIO: Runner = {
   machine_id: "studio-mac",
   type: "local",
   free: 1,
+  shared: false,
   missing_secrets: ["CODEX_API_KEY"],
   runs: [],
 };
@@ -95,6 +97,14 @@ export function serve(state: State) {
       const record = { ...WAITING, id: 9, name };
       return response(201).json({ record, token: TOKEN });
     }),
+    http.patch(
+      "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
+      async ({ params, request, response }) => {
+        const { name } = await request.json();
+        state.calls.push(`rename ${params.token_id} ${name}`);
+        return response(200).json({ ...WAITING, id: Number(params.token_id), name });
+      },
+    ),
     http.put("/api/v1/pools/{project}/{pool}/pause", async ({ request, response }) => {
       const body = await request.json();
       state.calls.push(`pause ${JSON.stringify(body)}`);

@@ -12,7 +12,7 @@ Tokens and JWTs never go in a Temporal payload or a log.
 
 A pool token (`fact_pool_...`) is the long-lived key of one runner for one pool, `<project>/<pool>`. It is random, shown once when it is created, and stored only as its SHA-256.
 
-A project's admins create and revoke the tokens of its pools in Settings; a factory admin does so for the factory's own pools. The routes are `POST /api/v1/pools/{project}/{pool}/tokens` and `DELETE .../tokens/{id}`.
+A project's admins create and revoke the tokens of its pools in Settings; a factory admin does so for the factory's own pools. The routes are `POST /api/v1/pools/{project}/{pool}/tokens` and `DELETE .../tokens/{id}`. `PATCH .../tokens/{id}` renames one: a token's name is its runner's and is checked nowhere, so the token keeps working.
 
 A token is made only for a pool the project declares, 404 otherwise. An onboarding project declares none yet: its token is for the pool [onboarding](onboarding.md) connects, 502 when its home cannot be read.
 
@@ -135,7 +135,7 @@ Temporal verifies it with the public key at `GET /api/v1/temporal/jwks`. That ro
 
 The hosted Temporal server runs with fact's own authorizer (`deploy/temporal/server/authorizer.go`). Why: [Temporal server with its own authorizer](../adr/2026-11-30-temporal-server-with-own-authorizer.md).
 
-A `worker` role may poll, heartbeat and complete activity tasks on `runner-*` queues, in the namespaces its JWT names and no other.
+A `worker` role may poll, heartbeat and complete activity tasks on `runner-*` and `past-cap-*` queues, in the namespaces its JWT names and no other.
 
 With `TEMPORAL_RUNNER_WORKFLOWS=true` it may also run workflow tasks, poll the `control` queue and make worker versions current, in a project's namespace (`fact-*`) only. The setting is off by default and on in the hosted factory. Every command a workflow task carries stays inside that namespace.
 

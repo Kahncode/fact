@@ -103,7 +103,7 @@ def reset(
 ) -> None:
     """Delete the factory's data (database, Temporal, artifacts, logs, workspaces, pins) to start from scratch."""
     settings = get_settings()
-    lock = DevLock(settings.data_dir / LOCK_NAME)
+    lock = DevLock(settings.data_dir / LOCK_NAME, "fact reset")
     stop_first = "stop it (`uv run fact shutdown`) before a reset"
     if dry_run:  # only look: taking the lock would create and write the lock file
         if lock.held():

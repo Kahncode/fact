@@ -42,7 +42,7 @@ def _shared_processors() -> list[Processor]:
     ]
 
 
-QUIET_LIBRARIES = ("httpx", "httpcore", "hpack", "aiosqlite")
+QUIET_LIBRARIES = ("httpx", "httpcore", "hpack", "aiosqlite", "sse_starlette")
 
 
 def configure_logging(
@@ -94,7 +94,7 @@ def configure_logging(
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level.upper())
-    for name in QUIET_LIBRARIES:  # a line per request, connection step or query: only their warnings
+    for name in QUIET_LIBRARIES:  # a line per request, connection step, query or event: only their warnings
         logging.getLogger(name).setLevel(logging.WARNING)
 
 

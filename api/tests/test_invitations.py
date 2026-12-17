@@ -141,10 +141,11 @@ async def test_without_the_keys_inviting_is_not_set_up(app: FastAPI, admin: Asyn
     assert "not set up" in response.json()["detail"]
 
 
-def test_supabase_templates_are_committed_as_written_and_open_the_login_page() -> None:
-    """Pasted into Supabase's dashboard: their one link is the GitHub sign-in, never Supabase's confirmation link."""
+def test_supabase_templates_are_committed_as_written_and_only_the_magic_link_signs_in() -> None:
+    """Pasted into Supabase's dashboard: an invitation opens the GitHub sign-in, an admin's magic link signs in."""
     templates = supabase_templates()
     assert {path.name: path.read_text(encoding="utf-8") for path in TEMPLATES.glob("*.html")} == templates, (
         "run `uv run python scripts/supabase_emails.py`"
     )
-    assert all(_links(html) == {"{{ .SiteURL }}/login"} for html in templates.values())
+    assert _links(templates["invite-user.html"]) == {"{{ .SiteURL }}/login"}
+    assert _links(templates["magic-link.html"]) == {"{{ .ConfirmationURL }}"}

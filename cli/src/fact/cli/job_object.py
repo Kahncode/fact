@@ -10,6 +10,7 @@ import ctypes
 from ctypes import wintypes
 
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x0800
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9  # the JOBOBJECTINFOCLASS value
 PROCESS_SET_QUOTA = 0x0100
 PROCESS_TERMINATE = 0x0001
@@ -68,15 +69,21 @@ def _check(ok: object) -> None:
 
 
 class KillOnClose:
-    """Put process `pid` in a new kill-on-close job; `close` (or this process ending) kills what the job holds."""
+    """
+    Put process `pid` in a new kill-on-close job; `close` (or this process ending) kills what the job holds.
 
-    def __init__(self, pid: int) -> None:
+    With `breakaway`, a process started with `CREATE_BREAKAWAY_FROM_JOB` leaves the job instead of being refused.
+    """
+
+    def __init__(self, pid: int, *, breakaway: bool = False) -> None:
         self._k = _kernel32()
         self._job = self._k.CreateJobObjectW(None, None)
         _check(self._job)
         try:
             limits = _ExtendedLimits()
             limits.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            if breakaway:
+                limits.basic.limit_flags |= JOB_OBJECT_LIMIT_BREAKAWAY_OK
             size = ctypes.sizeof(limits)
             _check(
                 self._k.SetInformationJobObject(

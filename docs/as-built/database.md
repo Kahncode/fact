@@ -151,6 +151,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 
 ### Runner heartbeat
 
+- `shared`, `stopped`: whether other pools share its slots, and whether it said it stopped.
 - `slots`, `free`, `taken`: what it advertised, and the starts given to it since, so capacity is `free - taken` until the next heartbeat.
 - `hold`: why it advertises no free slot, such as Docker being down.
 - `missing_secrets`: the names of the secrets its project's harnesses need and it lacks, never a value.

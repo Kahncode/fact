@@ -109,6 +109,23 @@ def test_an_adopted_child_running_another_command_is_replaced(run_dir: RunDir) -
         new.stop_all()
 
 
+def test_a_log_over_the_limit_is_set_aside_at_the_next_start(
+    run_dir: RunDir, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(processes, "MAX_LOG_BYTES", 10)
+    run_dir.path.mkdir()
+    run_dir.log_path("a").write_text("the output before", encoding="utf-8")
+    sup = Supervisor([ChildSpec("a", [sys.executable, "-c", "print('new')"], graceful=False)], run_dir)
+
+    sup.start_missing()
+    _wait_exit(sup.children["a"])
+    sup.stop_all()
+
+    assert run_dir.old_log_path("a").read_text(encoding="utf-8") == "the output before"
+    assert run_dir.log_path("a").read_text(encoding="utf-8").split() == ["new"]
+    assert "new" in capsys.readouterr().out  # printed from the new file's start
+
+
 def test_a_child_that_exits_is_started_again(run_dir: RunDir, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(supervisor, "RESTART_DELAY_S", 0.0)
     starts = tmp_path / "starts"

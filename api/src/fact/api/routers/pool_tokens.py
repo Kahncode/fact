@@ -17,6 +17,7 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
   (`fact.api.onboarding_connect.connect_pool`: its home's `runner_pool`, else the scaffold's `default`); the response
   is the only time the token is shown. A project's admin (who answers its onboarding's gates), a factory admin for the
   factory's.
+- `PATCH /api/v1/pools/{project}/{pool}/tokens/{id}`: rename it, which is its runner's name; the token keeps working.
 - `DELETE /api/v1/pools/{project}/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
 """
 
@@ -37,7 +38,7 @@ from fact.api.project_home import HomeError
 from fact.api.projects import is_onboarding
 from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.auth_models import PoolToken
-from fact.core.capacity import GONE_AFTER, RunnerSeen
+from fact.core.capacity import RunnerSeen
 from fact.core.models import Project, Run
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
@@ -81,8 +82,9 @@ class RunnerOut(BaseModel):
     machine_id: str
     connected: bool  # seen within the last two minutes; else it shows Disconnected
     type: RunType | None = None  # how it runs the pool, as its heartbeat said: `docker` or `local`
-    slots: int = 0
+    slots: int = 0  # the machine's
     free: int = 0
+    shared: bool = False  # other projects' pools use its slots too, never which
     last_seen: datetime | None = None  # None: bound, yet no heartbeat of this pool is kept
     version: str | None = None  # its fact version
     hold: str | None = None  # why it takes no new run (Docker not running)
@@ -104,6 +106,10 @@ class RunnerPoolOut(BaseModel):
 
 
 class PoolTokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=TOKEN_NAME_MAX_CHARS)
+
+
+class PoolTokenRename(BaseModel):
     name: str = Field(min_length=1, max_length=TOKEN_NAME_MAX_CHARS)
 
 
@@ -152,20 +158,18 @@ def _connections(
             token_id=token.id if token else None,
             name=token.name if token else None,
             machine_id=machine_id,
-            connected=runner is not None and now - runner.last_seen < GONE_AFTER,
+            connected=runner is not None and runner.connected(now),
         )
         if runner is None:
             return found
         held = [runs.get(r, HeldRun(id=r)) for r in runner.runs]
-        return found.model_copy(update=runner.model_dump(exclude={"machine_id", "runs"}) | {"runs": held})
+        return found.model_copy(update=runner.model_dump(exclude={"machine_id", "runs", "stopped"}) | {"runs": held})
 
     by_machine = {r.machine_id: r for r in runners}
     bound = [r for r in rows if r.pool == pool and r.machine_id is not None]
     listed = [out(t, by_machine.get(t.machine_id or ""), t.machine_id or "") for t in bound]
     machines = {t.machine_id for t in bound}
-    return listed + [
-        out(None, r, r.machine_id) for r in runners if r.machine_id not in machines and now - r.last_seen < GONE_AFTER
-    ]
+    return listed + [out(None, r, r.machine_id) for r in runners if r.machine_id not in machines and r.connected(now)]
 
 
 async def _listed(request: Request, session: AsyncSession, owner: str | None) -> list[RunnerPoolOut]:
@@ -248,6 +252,19 @@ async def create_pool_token(
     await audit.record(session, request, "pool.token_create", key, detail={"token_id": created.row.id})
     await session.commit()
     return PoolTokenCreated(record=_out(created.row), token=created.token)
+
+
+@router.patch("/pools/{project}/{pool}/tokens/{token_id}", dependencies=[ADMIN])
+async def rename_pool_token(  # noqa: PLR0913, PLR0917 - the path, the body and the request
+    project: str, pool: str, token_id: int, body: PoolTokenRename, request: Request, session: Session
+) -> PoolTokenOut:
+    key = pool_key(project, pool)
+    row = await tokens.rename(session, key, token_id, body.name.strip() or body.name)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Pool {key} has no token {token_id}")
+    await audit.record(session, request, "pool.token_rename", key, detail={"token_id": token_id})
+    await session.commit()
+    return _out(row)
 
 
 @router.delete(

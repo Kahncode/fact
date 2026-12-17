@@ -147,6 +147,8 @@ A pool has one cap, `max_concurrent_runs` (default 2), declared with the pool in
 
 Grants also stay within the pool's live capacity: the free slots its connected runners advertise. Extra work shows as Queued.
 
+A runner's slots are [shared by its pools](runner-pools.md#a-machines-slots-are-shared-fairly), and grants are per pool, so two pools may be granted the same last slot. The second run then waits for the machine's next free one.
+
 A paused pool is unavailable, and an unavailable pool starts no new task. Who pauses one, and when, is in [Runner pools](runner-pools.md). Runs already going are held too, at their next step that needs the runner: they give their slot back and ask for it again, and no slot is granted in a paused pool.
 
 A project that has spent its daily budget is held the same way, alone in its pools ([Budgets](runner-pools.md#budgets)).

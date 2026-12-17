@@ -26,10 +26,10 @@ GitHub runners job (`templates/fact-runner.yaml` of `fact.worker`): this checkou
 it ends, with the credentials the job's OIDC token gets and nothing but the run id, step names and exit codes on its
 output (`fact.worker.github_job_role`).
 
-A runner serves one or more pools, each keyed `<project>/<pool>` with its own pool token and slots: exactly `--pool`
+A runner serves one or more pools, each keyed `<project>/<pool>` with its own pool token: exactly `--pool`
 (repeatable, each with its `--token`) and `runner.pools` in its settings, each run as its entry says; with none it says
-so and exits (the factory's own credential is never a runner credential). A pool's slots (`--slots`, for every pool
-without its own) default to 1, its machine id (`--machine-id`) to the host name.
+so and exits (the factory's own credential is never a runner credential). The machine's slots
+(`--slots`, else `runner.slots`) default to 1, its machine id (`--machine-id`) to the host name.
 
 A runner on a machine outside the cloud joins with its pool tokens alone: `--api <url> --pool <project>/<pool> --token
 <pool token>`, one `--token` per `--pool` in the same order (or `FACT_API__URL` and `runner.pools`, each entry naming
@@ -44,16 +44,16 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from fact.cli import runner_home, runner_home_commands, runner_service, version_venvs
+from fact.cli import runner_home, runner_home_commands, runner_join, runner_service, runner_update, version_venvs
 from fact.cli.dev_commands import plain_env
-from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock
+from fact.cli.dev_lock import LOCK_NAME, RUNNER, AlreadyRunningError, DevLock
 from fact.cli.relaunch import launch
 from fact.cli.runner_credential import with_credential
-from fact.cli.runner_follow import follow_api, launched_env, runs_from_checkout
+from fact.cli.runner_follow import already_running, follow_api, launched_env, runs_from_checkout
 from fact.cli.supervisor import INTERRUPTED
 from fact.cli.use import PinError, venv_python
 from fact.core.runner_auth import API_URL_VAR, NO_POOL, runner_env, token_problem
-from fact.core.settings import Settings, get_settings
+from fact.core.settings import Settings, get_settings, reads_runner_home
 
 app = typer.Typer(help="Run this machine's runner, or join, leave and show the pools it serves.")
 
@@ -67,7 +67,11 @@ def runner(  # noqa: PLR0913 - its command-line options
         typer.Option(help="A pool to serve, <project>/<pool>, with its --token (repeatable; beside `runner.pools`)."),
     ] = None,
     slots: Annotated[
-        int | None, typer.Option(min=1, help="Workspaces held at once per pool without its own slots (default: 1).")
+        int | None,
+        typer.Option(
+            min=1,
+            help="Runs this machine takes at once, of any pool (default: `runner.slots`, else 1; given here, it stays until the runner stops).",
+        ),
     ] = None,
     machine_id: Annotated[
         str | None, typer.Option(help="This machine's id in its queue `runner-<pool>-<id>` (default: the host name).")
@@ -118,12 +122,14 @@ def runner(  # noqa: PLR0913 - its command-line options
     )
 
 
-app.command("join")(runner_home_commands.join)
+app.command("join")(runner_join.join)
+app.command("configure")(runner_join.configure)
 app.command("leave")(runner_home_commands.leave)
 app.command("status")(runner_home_commands.status)
 app.command("start")(runner_home_commands.start)
 app.command("stop")(runner_home_commands.stop)
 app.command("uninstall")(runner_home_commands.uninstall)
+app.command("update")(runner_update.update)
 service_app = typer.Typer(help="Install or remove the runner's user service (it starts at sign-in).")
 service_app.command("install")(runner_home_commands.service_install)
 service_app.command("uninstall")(runner_home_commands.service_uninstall)
@@ -167,6 +173,8 @@ def run_runner(  # noqa: PLR0913 - the command line's options
     if github_run is not None:
         raise typer.Exit(github_job(api, github_run, job))
     settings = _runner_settings(api, pool or [], token or [])
+    if slots is None and not reads_runner_home():  # a version's own `fact.yaml` may say others: this one's go with it
+        slots = settings.runner.slots
     options: list[str] = []  # its pools and tokens go in the environment (`runner_env`), never on a command line
     for flag, value in (("--slots", slots), ("--machine-id", machine_id)):
         if value is not None:
@@ -205,12 +213,11 @@ def _runner_settings(api: str | None, pools: list[str], tokens: list[str]) -> Se
 def launch_runner(settings: Settings, options: list[str], machine_id: str | None) -> int:
     """Run `fact runner` from the current version's venv each time it asks, or supervise here (`fact.cli.relaunch`)."""
     settings.data_dir.mkdir(parents=True, exist_ok=True)
-    lock = DevLock(settings.data_dir / LOCK_NAME)
+    lock = DevLock(settings.data_dir / LOCK_NAME, RUNNER)
     try:  # refuse at once while another one runs, before installing anything
         lock.acquire()
     except AlreadyRunningError as exc:
-        typer.echo(f"error: {exc}; give it a data folder of its own (`FACT_DATA_DIR`)", err=True)
-        return 1
+        return already_running(exc, settings)
     lock.release()
     hidden = ["--in-version", "--launcher", str(os.getpid())]
     # the pool token goes in the environment, never on a command line

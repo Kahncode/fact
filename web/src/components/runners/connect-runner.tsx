@@ -3,12 +3,9 @@ import { useId, useState, type ReactNode } from "react";
 
 import { projectPoolsQuery } from "@/api/pool-queries";
 import { versionQuery } from "@/api/queries";
-import { PickAgents } from "@/components/runners/agent-setup";
 import { PrepareServer } from "@/components/runners/prepare-server";
 import { Requirements } from "@/components/runners/requirements";
 import { RunnerCommand } from "@/components/runners/runner-command";
-import { RunnerSecrets, type Where } from "@/components/runners/runner-secrets";
-import { SandboxChoice } from "@/components/runners/sandbox-choice";
 import { RunnerWaiting } from "@/components/runners/runner-waiting";
 import { Code, Step } from "@/components/runners/setup-parts";
 import { useConnectToken, type ReplacedToken } from "@/components/runners/use-connect-token";
@@ -16,8 +13,7 @@ import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
 import { RadioCards } from "@/components/ui/radio-cards";
 import { Surface } from "@/components/ui/surface";
-import { PI_PROVIDERS, agentSecrets, agentsOf, type AgentId } from "@/lib/agents";
-import { SERVER_ACCOUNT, serverInstall, switchAccount } from "@/lib/runner-setup";
+import { SERVER_ACCOUNT, serverInstall, switchAccount, type Where } from "@/lib/runner-setup";
 import {
   installCommand,
   joinCommand,
@@ -31,7 +27,7 @@ import {
 // Connect a runner (docs/spec/ui-settings.md, Connect a runner): one panel, the same in Settings and in
 // onboarding (which has no Close), that takes the person from a bare machine to a connected runner. Where it runs
 // decides the steps: what the machine needs (a server's, with sudo, its account included), the command with a new pool
-// token (made when the panel opens, shown once), the secrets the project's harnesses reference, then Waiting for your
+// token (made when the panel opens, shown once), whose questions in the terminal do the rest, then Waiting for your
 // runner, which turns into Connected once the runner's first heartbeat comes down the stream (the pools read refetches
 // on the project's hint, `@/api/pool-queries`).
 
@@ -44,7 +40,7 @@ const WHERE = [
   {
     value: "server",
     title: "A Linux server",
-    help: "A VPS or a dedicated machine. The runner gets an account of its own and starts at boot.",
+    help: "A cloud VM or a dedicated machine. The runner gets an account of its own and starts at boot.",
   },
   {
     value: "existing",
@@ -60,24 +56,11 @@ interface SetupStep {
 }
 
 /** What to do right before the command: whose shell it runs in. */
-function BeforeCommand({
-  where,
-  account,
-  runType,
-}: {
-  where: Where;
-  account: string;
-  runType: RunType;
-}) {
+function BeforeCommand({ where, account }: { where: Where; account: string }) {
   if (where === "computer") return null;
   if (where === "existing") {
     return (
-      <p className="text-sm">
-        Run it on that machine, signed in as the account its runner uses.
-        {runType === "docker"
-          ? " Docker must be running there: each task runs in a container."
-          : " git LFS must be installed there: tasks run on the machine itself."}
-      </p>
+      <p className="text-sm">Run it on that machine, signed in as the account its runner uses.</p>
     );
   }
   return (
@@ -94,18 +77,15 @@ function BeforeCommand({
 export function ConnectRunner({
   project,
   pool,
-  runType: firstRunType = "docker",
-  secrets,
+  runType = "docker",
   replaces,
   onClose,
 }: {
   project: string;
   /** The pool's own name, such as `default`. */
   pool: string;
-  /** How the machine runs the pool until the person says otherwise: onboarding's choice, else Docker. */
+  /** `local`: known already (a runner set up again), so the command says it; else the terminal asks. */
   runType?: RunType;
-  /** The secret names the project's harnesses reference. */
-  secrets: readonly string[];
   /** The token this one takes the place of: a runner's row opened it. */
   replaces?: ReplacedToken | undefined;
   /** Settings' Close; onboarding has none. */
@@ -116,16 +96,8 @@ export function ConnectRunner({
   const pools = useQuery(projectPoolsQuery(project));
   const version = useQuery(versionQuery);
   const [where, setWhere] = useState<Where>("computer");
-  const [pickedOs, setOs] = useState<MachineOs>(thisOs);
+  const [os, setOs] = useState<MachineOs>(thisOs);
   const [account, setAccount] = useState(SERVER_ACCOUNT);
-  const [pickedRunType, setRunType] = useState<RunType>();
-  const runType = pickedRunType ?? firstRunType;
-  // the project's own agents come with its secrets, which may load after the panel opens
-  const [added, setAdded] = useState<AgentId[]>([]);
-  const [piKey, setPiKey] = useState<string>(PI_PROVIDERS[0].secret);
-  const agents = [...new Set([...agentsOf(secrets), ...added])];
-  const needed = agentSecrets(secrets, agents, piKey);
-  const os = where === "server" ? "linux" : pickedOs;
   const [firstName] = useState(
     () => replaces?.name ?? nextRunnerName(pools.data?.find((p) => p.name === key)),
   );
@@ -146,38 +118,14 @@ export function ConnectRunner({
     if (where === "existing") return join;
     if (!version.data) return undefined;
     const install = installCommand(version.data.factory_sha);
-    return where === "server"
-      ? serverInstall(install, join, agents, runType)
-      : `${install}\n${join}`;
+    return where === "server" ? serverInstall(install, join) : `${install}\n${join}`;
   };
 
   const steps: SetupStep[] = [
     {
       id: "where",
       content: (
-        <>
-          <RadioCards
-            title="Where will it run?"
-            value={where}
-            options={WHERE}
-            onChange={setWhere}
-          />
-          <SandboxChoice runType={runType} onRunType={setRunType} />
-        </>
-      ),
-    },
-    {
-      id: "agents",
-      title: "Which agents will it run?",
-      content: (
-        <PickAgents
-          secrets={secrets}
-          picked={agents}
-          onPicked={setAdded}
-          piKey={piKey}
-          onPiKey={setPiKey}
-          runType={runType}
-        />
+        <RadioCards title="Where will it run?" value={where} options={WHERE} onChange={setWhere} />
       ),
     },
   ];
@@ -191,7 +139,7 @@ export function ConnectRunner({
     steps.push({
       id: "requirements",
       title: "Install what it needs",
-      content: <Requirements os={os} onOs={setOs} runType={runType} agents={agents} />,
+      content: <Requirements os={os} onOs={setOs} />,
     });
   }
   steps.push({
@@ -199,40 +147,20 @@ export function ConnectRunner({
     title: where === "existing" ? "Join this pool" : "Install the runner",
     content: (
       <>
-        <BeforeCommand where={where} account={account} runType={runType} />
+        <BeforeCommand where={where} account={account} />
         {replaces && token.created && (
           <p className="text-sm">
             This command has a new token. The one made before no longer works.
           </p>
         )}
-        <RunnerCommand
-          command={command()}
-          token={token}
-          firstName={firstName}
-          connected={runner !== undefined}
-        />
+        <RunnerCommand command={command()} token={token} firstName={firstName} />
+        <p className="text-sm">
+          It then asks the rest in the terminal: Docker or not, how many tasks at once, the
+          harnesses and their secrets. Secrets stay on the machine; fact never sees them.
+        </p>
       </>
     ),
   });
-  if (needed.length > 0) {
-    steps.push({
-      id: "secrets",
-      title: "Add your agents' secrets",
-      content: (
-        <RunnerSecrets
-          where={where}
-          account={account}
-          os={os}
-          onOs={setOs}
-          project={project}
-          pool={pool}
-          secrets={needed}
-          agents={agents}
-          runType={runType}
-        />
-      ),
-    });
-  }
   steps.push({
     id: "waiting",
     title: runner ? "Your runner is connected" : "Waiting for your runner",

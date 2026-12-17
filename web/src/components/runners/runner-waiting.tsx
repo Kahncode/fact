@@ -1,5 +1,5 @@
-import type { Where } from "@/components/runners/runner-secrets";
 import { Callout } from "@/components/ui/callout";
+import type { Where } from "@/lib/runner-setup";
 import type { RunType } from "@/lib/runners";
 
 // Connect a runner's last step: the wait for the first heartbeat, with what to check when none comes, then Connected.
@@ -16,7 +16,9 @@ function NothingYet({
   const server = where === "server";
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer text-xs text-sage-ink">Nothing after a minute?</summary>
+      <summary className="cursor-pointer text-xs text-sage-ink">
+        Nothing once the terminal is done?
+      </summary>
       <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
         <li>
           Run <code>fact runner status</code>

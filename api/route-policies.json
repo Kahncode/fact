@@ -180,6 +180,12 @@
     "policy": "project(admin, by_project(project))"
   },
   {
+    "method": "PATCH",
+    "path": "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/presigned/{key:path}",
     "class": "presigned",
@@ -600,6 +606,12 @@
     "policy": "github_job"
   },
   {
+    "method": "DELETE",
+    "path": "/api/v1/runner/heartbeat",
+    "class": "runner",
+    "policy": "runner(pool)"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/runner/heartbeat",
     "class": "runner",
@@ -638,6 +650,12 @@
   {
     "method": "POST",
     "path": "/api/v1/runner/projects/{project}/route-holds/release",
+    "class": "runner",
+    "policy": "runner(pool)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/projects/{project}/secrets",
     "class": "runner",
     "policy": "runner(pool)"
   },

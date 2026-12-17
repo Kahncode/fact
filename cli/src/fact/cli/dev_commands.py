@@ -127,6 +127,11 @@ def worker_commands(
     ]
 
 
+def temporal_argv(temporal_exe: str, db: Path, port: int) -> list[str]:
+    """Return the command of a local Temporal server on the database file `db`."""
+    return [temporal_exe, "server", "start-dev", "--db-filename", str(db), "--port", str(port)]
+
+
 def build_commands(  # noqa: PLR0913 - the processes and what they start with
     settings: Settings,
     temporal_exe: str,
@@ -138,17 +143,8 @@ def build_commands(  # noqa: PLR0913 - the processes and what they start with
 ) -> list[ChildSpec]:
     """Return the processes `fact dev` starts, in order: Temporal, the API, `workers` (the source tree's two)."""
     _, temporal_port = temporal_endpoint(settings)
-    temporal = [
-        temporal_exe,
-        "server",
-        "start-dev",
-        "--db-filename",
-        str(settings.temporal_db_path),
-        "--port",
-        str(temporal_port),
-        "--ui-port",
-        str(TEMPORAL_UI_PORT),
-    ]
+    temporal = temporal_argv(temporal_exe, settings.temporal_db_path, temporal_port)
+    temporal += ["--ui-port", str(TEMPORAL_UI_PORT)]
     api = api_command(settings, pinned, environ)
     workers = worker_commands(settings, environ=environ, prepare_runner=prepare_runner) if workers is None else workers
     # killed, not stopped gracefully: it has no stop file to watch

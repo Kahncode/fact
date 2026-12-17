@@ -24,6 +24,7 @@ export const LIMITS = {
   PauseIn: { reason: 2000 },
   PlanIn: { choice: 100, message: 16000 },
   PoolTokenCreate: { name: 200 },
+  PoolTokenRename: { name: 200 },
   ProjectCreate: { home: 300, name: 200 },
   RecordedMessageIn: { author: 200, stage_id: 100 },
   RefusalResolve: { dedupe_key: 300 },

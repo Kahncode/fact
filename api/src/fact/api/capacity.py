@@ -6,7 +6,10 @@ slots and how many are free, the runs holding its slots, its fact version and th
 runner connecting, coming back after `GONE_AFTER`, or Docker answering again), so
 the route fills them (`start_ready`) without waiting for a sync pass. `start_next` starts a new task only while
 `connected` runners have a free slot, and `take`s one for each start: a runner's capacity is what it advertised less
-the starts given since, until its next heartbeat says again.
+the starts given since, until its next heartbeat says again. A runner that says it stops (`stopped`) is gone at once.
+
+A runner's slots are its machine's, shared by every pool it serves, and starts are per pool: two pools may each be
+given the last one, and the second run waits on that machine for the next (`fact.worker.machine_slots`).
 
 Times are compared in Python, not SQL: SQLite returns them naive (UTC).
 """
@@ -31,13 +34,14 @@ SecretName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$
 
 class PoolSlots(BaseModel):
     pool: str = Field(min_length=1, max_length=200)
-    slots: int = Field(ge=0, le=MAX_SLOTS)  # the workspaces of the pool the runner holds at most
+    slots: int = Field(ge=0, le=MAX_SLOTS)  # the workspaces the runner holds at most, of any pool
     free: int = Field(ge=0, le=MAX_SLOTS)  # how many it takes now
     hold: str | None = Field(default=None, max_length=2000)  # why it takes none (Docker down)
     type: RunType | None = None  # how the runner runs the pool, `docker` or `local`, as its heartbeat says
     version: str | None = Field(default=None, max_length=64)  # the runner's fact version
     runs: list[RunId] = Field(default_factory=list, max_length=MAX_SLOTS)  # the runs holding one of its slots
     missing_secrets: list[SecretName] = Field(default_factory=list, max_length=MAX_SECRETS)  # names only
+    shared: bool = False  # other pools use the runner's slots too
 
 
 def _aware(at: datetime) -> datetime:
@@ -45,7 +49,7 @@ def _aware(at: datetime) -> datetime:
 
 
 def _connected(row: RunnerHeartbeat, now: datetime) -> bool:
-    return now - _aware(row.last_seen) < GONE_AFTER
+    return not row.stopped and now - _aware(row.last_seen) < GONE_AFTER
 
 
 def _seen(row: RunnerHeartbeat) -> RunnerSeen:
@@ -59,6 +63,8 @@ def _seen(row: RunnerHeartbeat) -> RunnerSeen:
         version=row.version,
         runs=[str(r) for r in row.runs or []],
         missing_secrets=[str(n) for n in row.missing_secrets or []],
+        shared=bool(row.shared),
+        stopped=row.stopped,
     )
 
 
@@ -105,8 +111,17 @@ async def record(session: AsyncSession, machine_id: str, pools: list[PoolSlots],
         row.slots, row.free, row.taken = slots.slots, 0 if slots.hold else min(slots.free, slots.slots), 0
         row.last_seen, row.hold, row.type = now, slots.hold, slots.type
         row.version, row.runs, row.missing_secrets = slots.version, slots.runs, sorted(set(slots.missing_secrets))
+        row.shared, row.stopped = slots.shared, False
     await session.commit()
     return [name for name in names if before[name] == 0 and _advertised(rows, name, now) > 0]
+
+
+async def stopped(session: AsyncSession, machine_id: str, pools: frozenset[str]) -> None:
+    """Count the runner of `machine_id` as gone from `pools` now, until it sends a heartbeat again."""
+    for row in await _rows(session, sorted(pools)):
+        if row.machine_id == machine_id:
+            row.stopped = True
+    await session.commit()
 
 
 async def take(session: AsyncSession, pool: str, now: datetime) -> None:

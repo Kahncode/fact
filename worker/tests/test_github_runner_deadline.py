@@ -59,19 +59,20 @@ class JobClock(GitHubPool):
         return handle.model_copy(update={"job_started_at": self.deadline + self.margin - GITHUB_JOB_LIMIT})
 
     async def _step(self, step: str) -> None:
+        try:
+            await self._skip(step)
+            while step in self.block:  # until the run cancels it, which a heartbeat delivers
+                activity.heartbeat()
+                await asyncio.sleep(0.05)
+        except asyncio.CancelledError:  # maybe while the clock still moves: it is past the limit by then
+            self.cancelled.append(step)
+            raise
+
+    async def _skip(self, step: str) -> None:
         if step in self.skip_to and self.deadline is not None:
             env = await time_skipping_env()
             activity.heartbeat()
             await env.sleep(self.deadline + self.skip_to[step] - await env.get_current_time())
-        if step not in self.block:
-            return
-        try:
-            while True:  # until the run cancels it, which a heartbeat delivers
-                activity.heartbeat()
-                await asyncio.sleep(0.05)
-        except asyncio.CancelledError:
-            self.cancelled.append(step)
-            raise
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:

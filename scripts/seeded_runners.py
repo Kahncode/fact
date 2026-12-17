@@ -47,6 +47,7 @@ async def seed_demo_runners(sessions: async_sessionmaker[AsyncSession], project:
                     type="docker",
                     version=VERSION,
                     runs=[held_run],
+                    shared=True,
                     last_seen=RUNNER_SEEN,
                 ),
                 RunnerHeartbeat(

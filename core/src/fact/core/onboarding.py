@@ -3,8 +3,8 @@ What the factory's `onboard` workflow reads, decides with and writes (`docs/spec
 
 - `Home`: what `detect` read of the subject's home repository on GitHub (`HomeState`).
 - `OnboardingChoices`: New project's options, stored on the onboarding task (`MirroredTask.onboarding_choices`) and
-  given to its runs (`RunInput.onboarding_choices`): the task source and the runner pool (how it merges and which
-  agent it runs are the stock workflows' its project extends).
+  given to its runs (`RunInput.onboarding_choices`): the task source (how it merges and which agent it runs are the stock
+  workflows' its project extends).
 - `ScaffoldInput` and `ScaffoldResult`: the `scaffold` script's input and result (`fact.sdk.scaffold`), which writes
   `project.yaml` (`extends: stock`) and `repo.yaml` where `.fact/` lacks them and returns the `.fact/` diff the `review` gate shows (with `diff_only`, it
   writes nothing and returns the diff alone, after the agents changed the branch).
@@ -43,12 +43,9 @@ ENDING_STATES = frozenset({HomeState.UNREACHABLE, HomeState.ARCHIVED, HomeState.
 
 
 TaskSourceChoice = Literal["github", "internal"]  # the home's GitHub issues, or fact's own tasks
-# how the person's runner runs the pool: Docker on their machine, or on it without a sandbox; Connect a runner's
-# `--type`, never written to `.fact/project.yaml` (a runner decides how it runs a pool)
-RunnerPoolChoice = Literal["docker", "local"]
-# choices New project asked before onboarding wrote `extends: stock` (13 Dec 2026): how the project merges and which
-# agent it runs are the stock workflows' now; a task's stored choices may still hold them
-RETIRED_CHOICES = frozenset({"merging", "harness"})
+# choices New project no longer asks, which a task's stored choices may still hold: how the project merges and which
+# agent it runs are the stock workflows' (13 Dec 2026); how a machine runs the pool is asked by `fact runner join`
+RETIRED_CHOICES = frozenset({"merging", "harness", "runner_pool"})
 SCAFFOLD_POOL = "default"  # the one pool the scaffold declares, which onboarding connects a runner to
 
 
@@ -63,7 +60,6 @@ class OnboardingChoices(_Model):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     task_source: TaskSourceChoice = "github"
-    runner_pool: RunnerPoolChoice = "docker"
 
     @classmethod
     def stored(cls, data: Mapping[str, Any] | None) -> OnboardingChoices:

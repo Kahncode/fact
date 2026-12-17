@@ -16,7 +16,7 @@ from fact.core.activity_contract import workflow_queue
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
 from temporalio.testing import WorkflowEnvironment
-from test_drainage import FAST_DRAINAGE, _make_current, _until, _worker
+from versioned_workflow import FAST_DRAINAGE, make_current, until, worker
 
 PROJECT = "clean"
 NAMESPACE = project_namespace(Settings().temporal, PROJECT)  # where the project's versions are
@@ -50,14 +50,14 @@ async def test_fact_dev_sets_the_namespace_retention(env: WorkflowEnvironment) -
 async def test_a_drained_version_is_deleted_and_the_current_one_refused(env: WorkflowEnvironment) -> None:
     settings = _settings(env)
     queue = workflow_queue(PROJECT)
-    async with _worker(env.client, queue, "old"):
-        await _make_current(env.client, queue, "old")
-    async with _worker(env.client, queue, "new"):
-        await _make_current(env.client, queue, "new")
+    async with worker(env.client, queue, "old"):
+        await make_current(env.client, queue, "old")
+    async with worker(env.client, queue, "new"):
+        await make_current(env.client, queue, "new")
     versions = [(queue, "old"), (queue, "new"), (queue, "never")]
 
     async def deleted() -> bool:
         errors = await asyncio.to_thread(temporal_admin.delete_versions, settings, versions)
         return errors.keys() == {(queue, "new")}  # the current version stays; one never polled counts as gone
 
-    await _until(deleted)  # once Temporal sees `old` drained and without pollers
+    await until(deleted)  # once Temporal sees `old` drained and without pollers

@@ -188,7 +188,7 @@ The address is never logged: a failure logs the service and its status code only
 
 Why accounts and not a list of invitations in fact's database: the account already is the approval ([access](../spec/access.md#sign-in-is-github-by-invitation)).
 
-The email's layout (`fact.api.invitations.emails`) is tables and inline styles in system fonts, with a plain-text version; a `prefers-color-scheme` block gives the dark colours where a mail client honours it. Supabase's own *Invite user* and *Magic link* templates are the same layout, in `deploy/supabase/emails/`, written by `scripts/supabase_emails.py`; their button opens `{{ .SiteURL }}/login`, never Supabase's confirmation link.
+The email's layout (`fact.api.invitations.emails`) is tables and inline styles in system fonts, with a plain-text version; a `prefers-color-scheme` block gives the dark colours where a mail client honours it. Supabase's own *Invite user* and *Magic link* templates are the same layout, in `deploy/supabase/emails/`, written by `scripts/supabase_emails.py`; *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link, and *Magic link*, the factory admins' email sign-in, carries that link.
 
 ## Local sign-in
 

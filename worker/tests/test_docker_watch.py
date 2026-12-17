@@ -8,6 +8,7 @@ from fact.core.refusals import RefusalWorker
 from fact.core.runner_settings import RunnerPool
 from fact.worker.capacity import Advertiser
 from fact.worker.docker_watch import HOLD, DockerWatch
+from fact.worker.machine_slots import MachineSlots
 from fact.worker.refusals import Who
 from fact.worker.sandboxes import DockerUnavailableError
 from fact.worker.slots import Slots
@@ -40,7 +41,7 @@ async def test_a_runner_without_docker_holds_refuses_once_and_resolves_once_dock
         return httpx.Response(204)
 
     docker, holds = Docker(), {}
-    slots = Slots("docker", 2, tmp_path / "slots.json", on_hold=lambda: "docker" in holds)
+    slots = Slots("docker", MachineSlots(2), tmp_path / "slots.json", on_hold=lambda: "docker" in holds)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         who = Who(RefusalWorker.RUNNER, "kryopc", "docker")
         watch = DockerWatch(http, "http://api.test", who, ["docker"], holds, cwd=tmp_path, check=docker)

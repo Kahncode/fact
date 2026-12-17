@@ -1,6 +1,5 @@
 import { useId } from "react";
 
-import type { Schemas } from "@/api/client";
 import { useAnswerGate } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
 import { ConnectRunner } from "@/components/runners/connect-runner";
@@ -9,29 +8,24 @@ import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { useAllowed } from "@/lib/access";
 import type { WizardStage } from "@/lib/onboarding";
-import { STOCK_SECRETS } from "@/lib/runners";
 
 // The onboarding view's Connect a runner step (docs/spec/onboarding.md, A runner is connected during
 // onboarding): while the `connect` gate is open, beside the stage the agents are at, the Connect a runner panel with
 // its token made for the pool onboarding connects, and Connect later, which answers the gate so activation never waits
-// on a machine. How the machine runs the pool is New project's Where its tasks run: `--type local` without a sandbox.
+// on a machine. How the machine runs the pool, Docker or no sandbox, is asked in its terminal, as from Settings.
 // Both are an admin's (making a pool token is): anyone else reads that an admin connects it.
-
-type Choices = Schemas["OnboardingChoices"];
 
 export function ConnectStep({
   project,
   runId,
   stage,
   pool,
-  choices,
 }: {
   project: string;
   runId: string;
   stage: WizardStage;
   /** The pool onboarding connects (`Onboarding.connect_pool`). */
   pool: string;
-  choices: Choices | null | undefined;
 }) {
   const id = useId();
   const { admin } = useAllowed();
@@ -43,7 +37,8 @@ export function ConnectStep({
         Connect a runner
       </Heading>
       <p className="text-sm text-muted-foreground">
-        Your project runs on your own machine. Set it up now, while fact writes the config.
+        Your project&apos;s tasks run on a machine you connect: your computer or a cloud server. Set
+        it up now, while fact writes the config.
       </p>
       {!admin ? (
         <p className="text-sm text-muted-foreground">
@@ -51,12 +46,7 @@ export function ConnectStep({
         </p>
       ) : (
         <>
-          <ConnectRunner
-            project={project}
-            pool={pool}
-            runType={choices?.runner_pool === "local" ? "local" : "docker"}
-            secrets={choices ? STOCK_SECRETS : []}
-          />
+          <ConnectRunner project={project} pool={pool} />
           <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="secondary"

@@ -2,7 +2,7 @@
 A runner's connection (`runner` routes): its heartbeat, and revoking its own token.
 
 `PUT /api/v1/runner/heartbeat`: a runner advertises its live capacity, every `HEARTBEAT_S`. The body names its machine
-and, for each pool it serves, its slots and how many are free, the ids of the runs holding its slots, its fact version
+and, for each pool it serves, its machine's slots and how many are free, the ids of the runs holding its slots, its fact version
 and the names of the secrets its project's harnesses reference that it lacks (never a value): no usage, as usage pauses
 a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
@@ -15,6 +15,9 @@ call with it from another machine is refused (403). A heartbeat of an onboarding
 `connect` gate of its onboarding run after the response, its data the machine id (`fact.api.onboarding_connect`).
 A machine not connected to a pool before (its first heartbeat there, or back after `GONE_AFTER`) sends a `project` hint
 of the pool's project down `/stream`, so Settings' Runners and Connect a runner see it connect at once.
+
+`DELETE /api/v1/runner/heartbeat`: the runner stopped (`fact runner stop`), so it shows disconnected at once instead of
+after `GONE_AFTER`; its next heartbeat connects it again.
 
 `DELETE /api/v1/runner/token`: revokes the pool token sent as the Bearer token, and that one alone (`fact runner leave`
 and `uninstall`), so the runner is listed no more.
@@ -56,8 +59,8 @@ class RunnerHeartbeatOut(BaseModel):
     woke: list[str] = Field(default_factory=list)  # the pools whose capacity came back: `start_next` fills them now
 
 
-async def _hint_joined(request: Request, session: AsyncSession, pools: list[str]) -> None:
-    """Send a `project` hint of each project owning one of `pools`, which this machine just connected to."""
+async def _hint_changed(request: Request, session: AsyncSession, pools: list[str]) -> None:
+    """Send a `project` hint of each project owning one of `pools`, which this machine just joined or left."""
     owners = {pool_owner(p) for p in pools} - {""}
     if not owners:
         return
@@ -91,7 +94,7 @@ async def runner_heartbeat(
     before = await capacity.connected(session, now)
     woke = await capacity.record(session, body.machine_id, body.pools, now)
     arrived = [p.pool for p in body.pools if body.machine_id not in {r.machine_id for r in before.get(p.pool, [])}]
-    await _hint_joined(request, session, arrived)
+    await _hint_changed(request, session, arrived)
     for pool in woke:
         background.add_task(start_ready, request.app.state, pool)
     if joined := [p.pool for p in body.pools if not before.get(p.pool)]:
@@ -100,6 +103,17 @@ async def runner_heartbeat(
     for project in await onboarding_owners(session, [p.pool for p in body.pools]):  # its runner is connected
         background.add_task(answer_connect, request.app.state, project, body.machine_id)
     return RunnerHeartbeatOut(woke=woke)
+
+
+@router.delete("/runner/heartbeat", status_code=HTTPStatus.NO_CONTENT, dependencies=[RUNNER, runner(pool=True)])
+async def runner_stopped(request: Request, session: Session) -> Response:
+    """Count the caller's machine as gone from its pools now: its runner was stopped."""
+    caller: Caller | None = getattr(request.state, "caller", None)
+    if caller is None or caller.pools is None or caller.machine_id is None:
+        raise HTTPException(HTTPStatus.BAD_REQUEST, "only a pool token says its runner stopped")
+    await capacity.stopped(session, caller.machine_id, caller.pools)
+    await _hint_changed(request, session, sorted(caller.pools))
+    return Response(status_code=HTTPStatus.NO_CONTENT)
 
 
 @router.delete("/runner/token", status_code=HTTPStatus.NO_CONTENT, dependencies=[RUNNER, runner(pool=True)])

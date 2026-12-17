@@ -30,7 +30,7 @@ from run_start_env import Connection, finish
 from sqlalchemy import select
 from task_repo import PROJECT_YAML, TASK_REPO
 
-CHOICES = {"task_source": "internal", "runner_pool": "local"}
+CHOICES = {"task_source": "internal"}
 
 
 @dataclass
@@ -131,7 +131,7 @@ async def test_the_choices_are_stored_on_the_task_and_every_run_of_it_takes_them
 async def test_without_choices_new_projects_defaults_are_stored(ada: AsyncClient, temporal: FakeTemporal) -> None:
     await _register(ada)
 
-    assert temporal.started[0].onboarding_choices == {"task_source": "github", "runner_pool": "docker"}
+    assert temporal.started[0].onboarding_choices == {"task_source": "github"}
 
 
 @pytest.mark.parametrize(
@@ -206,7 +206,7 @@ async def test_new_project_sends_project_registered_with_its_choices_and_run_sta
     assert (registered.person, registered.groups, registered.properties) == (
         ada_id,
         {"project": project_id},
-        CHOICES,
+        {"task_source": "internal"},
     )
     started = posthog.one(AnalyticsEvent.RUN_STARTED)
     async with app.state.sessions() as session:
@@ -236,5 +236,5 @@ async def test_activation_sends_project_activated_once_for_its_registrant(
     ada_id, project_id = await _user_and_project(app, "ada")
     activated = posthog.one(AnalyticsEvent.PROJECT_ACTIVATED)
     assert (activated.person, activated.groups) == (ada_id, {"project": project_id})
-    assert {k: activated.properties[k] for k in CHOICES} == CHOICES
+    assert activated.properties["task_source"] == "internal"
     assert isinstance(activated.properties["seconds_since_registered"], int)

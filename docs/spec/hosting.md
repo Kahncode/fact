@@ -101,7 +101,7 @@ fact builds the stock server with one change, its authorizer. Why: [A Temporal s
 
 A `worker` token reaches only the namespaces it names: its role is looked up for the call's own namespace.
 
-In any of those namespaces, a `worker` token may describe the namespace, poll activity tasks on `runner-*` queues, heartbeat and complete them by task token (never by workflow and activity id), and report its worker's heartbeats and shutdown.
+In any of those namespaces, a `worker` token may describe the namespace, poll activity tasks on `runner-*` and `past-cap-*` queues, heartbeat and complete them by task token (never by workflow and activity id), and report its worker's heartbeats and shutdown.
 
 In a project's namespace, `fact-*`, it may also poll and complete workflow tasks and the control queue, answer queries, read a history, and make its worker deployment's version current. Every command there stays inside the project's own namespace.
 
@@ -115,7 +115,7 @@ Let's Encrypt by DNS would put a Cloudflare token able to edit the domain's DNS 
 
 ### Limits
 
-A worker token of a namespace may poll any `runner-*` queue in it, another pool of the same project included, until the token names its pool.
+A worker token of a namespace may poll any `runner-*` or `past-cap-*` queue in it, another pool of the same project included, until the token names its pool.
 
 Every runner's token names the factory's namespace too, where AI edit runs on projects' pools. It may poll another project's AI edit queue there, until those runs live in their subject's namespace.
 

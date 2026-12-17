@@ -23,11 +23,13 @@ from fact.cli.api_follow import ApiFollower, reader
 from fact.cli.cloud_upgrade import CloudUpgrade
 from fact.cli.console import emit
 from fact.cli.dev_commands import worker_command
-from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock
+from fact.cli.dev_lock import CONTROL, LOCK_NAME, RUNNER, AlreadyRunningError, DevLock
 from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.public_temporal import read_public, resolved, temporal_env
 from fact.cli.relaunch import SelfRestart
+from fact.cli.runner_home import Home
+from fact.cli.runner_home_status import status_lines
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, run_all
 from fact.cli.use import PinError, venv_python
 from fact.cli.worker_pins import factory_repo, prepare_version
@@ -35,7 +37,7 @@ from fact.core.factory_sha import FACTORY_SHA_VAR
 from fact.core.generations import Generation
 from fact.core.local_auth import auth_headers
 from fact.core.runner_auth import runner_env, runner_headers
-from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, config_file
+from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, config_file, reads_runner_home
 
 
 def launched_env(settings: Settings) -> dict[str, str]:
@@ -63,12 +65,13 @@ def follow_api(  # noqa: PLR0913
         typer.echo("error: `uv` is not on PATH", err=True)
         return 1
     settings.data_dir.mkdir(parents=True, exist_ok=True)
-    lock = DevLock(settings.data_dir / LOCK_NAME)  # one supervisor per data folder, `fact dev` included
+    lock = DevLock(
+        settings.data_dir / LOCK_NAME, RUNNER if role == "runner" else CONTROL
+    )  # one supervisor per data folder, `fact dev` included
     try:
         lock.acquire()
     except AlreadyRunningError as exc:
-        typer.echo(f"error: {exc}; give it a data folder of its own (`FACT_DATA_DIR`)", err=True)
-        return 1
+        return already_running(exc, settings)
     try:
         if role == "runner" and (in_version or not runs_from_checkout()):
             settings = _with_public_temporal(settings, machine_id)
@@ -77,6 +80,18 @@ def follow_api(  # noqa: PLR0913
         return INTERRUPTED
     finally:
         lock.release()
+
+
+def already_running(exc: AlreadyRunningError, settings: Settings) -> int:
+    """Say what already runs on this data folder; return the exit code: 0 for this machine's runner, shown instead."""
+    if exc.holder == RUNNER and reads_runner_home():
+        typer.echo(f"{str(exc)[0].upper()}{str(exc)[1:]}.")
+        for line in status_lines(Home(settings.data_dir)):
+            typer.echo(line)
+        return 0
+    hint = "" if exc.holder == RUNNER else "; give it a data folder of its own (`FACT_DATA_DIR`)"
+    typer.echo(f"error: {exc}{hint}", err=True)
+    return 1
 
 
 def _with_public_temporal(settings: Settings, machine_id: str | None) -> Settings:

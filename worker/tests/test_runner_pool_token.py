@@ -25,6 +25,7 @@ from fact.worker.activities.shell import ShellActivities, ShellStepInput
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.capacity import Advertiser
 from fact.worker.keep_awake import api_active_runs
+from fact.worker.machine_slots import MachineSlots
 from fact.worker.registry import ApiRegistry
 from fact.worker.reporting import StepReporter
 from fact.worker.run_github import api_github
@@ -109,7 +110,7 @@ async def test_a_runner_with_only_its_pool_token_heartbeats_and_runs_a_runs_work
         assert [r.name for r in await ApiRegistry(http, API, runner=True).projects()] == ["_factory", "fact"]
         assert await api_active_runs(API, http)() == 1  # its keep-awake
 
-        slots = Slots(POOL, 1, tmp_path / "slots.json")
+        slots = Slots(POOL, MachineSlots(1), tmp_path / "slots.json")
         watch = UsageWatch(http, API, MACHINE, [POOL], ClaudeSettings())
         await Advertiser(http, API, MACHINE, {POOL: slots}, watch).after_step(FULL)  # pauses its pool, then beats
         async with app.state.sessions() as session:

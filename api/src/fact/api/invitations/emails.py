@@ -7,8 +7,8 @@ system fonts, so no web font is needed. The `<style>` block only adds the dark c
 tokens' brand colours (`web/design/tokens.json`), light and dark.
 
 Supabase's own *Invite user* and *Magic link* templates are this layout too (`supabase_templates`), written to
-`deploy/supabase/emails/` by `scripts/supabase_emails.py`, so a person emailed from its dashboard by mistake lands on
-the same GitHub sign-in.
+`deploy/supabase/emails/` by `scripts/supabase_emails.py`. The first opens the GitHub sign-in, as fact's invitation
+does; the second signs a factory admin in by email.
 """
 
 from dataclasses import dataclass
@@ -132,10 +132,9 @@ def supabase_templates() -> dict[str, str]:
     """
     Return the HTML of Supabase's *Invite user* and *Magic link* templates, by file name.
 
-    Their button opens `{{ .SiteURL }}/login`, never Supabase's confirmation link, which would sign in without GitHub.
+    *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link, which would sign in without GitHub.
+    *Magic link* is the email sign-in of factory admins: its button is that link.
     """
-    login = "{{ .SiteURL }}" + LOGIN_PATH
-    note = "Opens fact's sign-in page. The link does not expire."
     invite = Content(
         subject="You're invited to fact",
         heading="You're invited to fact",
@@ -144,15 +143,15 @@ def supabase_templates() -> dict[str, str]:
             "Sign in with the GitHub account that uses this email address."
         ),
         button="Sign in with GitHub",
-        url=login,
-        note=note,
+        url="{{ .SiteURL }}" + LOGIN_PATH,
+        note="Opens fact's sign-in page. The link does not expire.",
     )
     magic_link = Content(
         subject="Sign in to fact",
         heading="Sign in to fact",
-        paragraph="fact signs you in with GitHub, not by email. Use the GitHub account that has this email address.",
-        button="Sign in with GitHub",
-        url=login,
-        note=note,
+        paragraph="Open this link in the browser you asked for it from.",
+        button="Sign in",
+        url="{{ .ConfirmationURL }}",
+        note="The link works once and expires soon. If you did not ask for it, ignore this email.",
     )
     return {"invite-user.html": html(invite), "magic-link.html": html(magic_link)}

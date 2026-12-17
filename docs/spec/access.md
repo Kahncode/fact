@@ -111,7 +111,7 @@ Why: [Access comes from GitHub, one way](../adr/2026-12-02-access-comes-from-git
 
 People sign in with GitHub, which gives their GitHub identity. The login page offers nothing else.
 
-**Factory admins have a page of their own**, `/admin/login`, with GitHub and a sign-in link by email. A signed-out browser that opens any page under `/admin` goes there. Only a factory admin's email sign-in is accepted: anyone else's is refused, even when their account has a GitHub identity, with a message asking them to sign in with GitHub.
+**Factory admins have a page of their own**, `/admin/login`, with GitHub and a sign-in link by email. A signed-out browser that opens any page under `/admin` goes there.
 
 Why: whoever runs the factory must be able to get in when GitHub sign-in is broken, and an email field on everyone's login page leads invited people into a sign-in that is refused.
 
@@ -123,7 +123,7 @@ Inviting an address that already has an account sends the email again. Accounts 
 
 Why accounts and not a list of invitations in fact's database: the account already is the approval, and a second list would have to be kept in step with it. The API holds a Supabase secret key for this; it already holds that database's credentials.
 
-A GitHub account that was not invited is refused with a message that says which email address must match, and a button to ask to join the beta on [the site](site.md#signup).
+A GitHub account that was not invited is refused with a message that says which email address must match, and a **Keep me posted** link to the [site's signup](site.md#signup). Nothing in the UI asks to join the beta: the owner invites whom they choose.
 
 The account is the approval: whoever has one and signs in with GitHub gets a session, with or without a role on a project. Without a role they see only public projects, and may register a project of their own, which needs `admin` on its home.
 

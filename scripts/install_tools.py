@@ -1,9 +1,9 @@
 """
-Install the pinned tools the tests use into a folder, ahead of them: `python -I scripts/install_tools.py .tools`.
+Install the pinned tools the tests use, ahead of them, into `~/.fact/tools`: `python -I scripts/install_tools.py`.
 
 Each one through the shared downloader (`fact.core.release_download`: retried, its SHA-256 checked), and only when it is
-not there yet, so a folder restored from CI's cache downloads nothing. Naming tools after the folder installs only
-those (all by default):
+not there yet, so a folder restored from CI's cache downloads nothing. The folder is the machine's, shared by every
+checkout (`release_download.tools_dir`). Naming tools installs only those (all by default):
 
 - `betterleaks` (`fact.core.betterleaks`), which the tests' scans use (conftest.py);
 - `temporal-cli` (`testing/temporal_cli.py`), whose dev server `testing/temporal_server.py` starts;
@@ -24,6 +24,7 @@ sys.path[:0] = [str(ROOT / "core" / "src"), str(ROOT / "testing")]
 import temporal_cli  # noqa: E402
 import temporal_test_server  # noqa: E402
 from fact.core import betterleaks  # noqa: E402 - from the checkout, put on the path above
+from fact.core.release_download import tools_dir  # noqa: E402
 
 
 def _betterleaks(root: Path) -> tuple[str, Path]:
@@ -54,13 +55,12 @@ TOOLS = {
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.strip().split("\n\n")[0])
-    parser.add_argument("root", type=Path, help="the folder to install into, such as .tools")
     parser.add_argument("tools", nargs="*", help=f"the tools to install, of {', '.join(TOOLS)} (default: all)")
     options = parser.parse_args(argv)
     if unknown := [name for name in options.tools if name not in TOOLS]:
         parser.error(f"no tool named {', '.join(unknown)}; the tools are {', '.join(TOOLS)}")
     for name in options.tools or list(TOOLS):
-        version, path = TOOLS[name](options.root)
+        version, path = TOOLS[name](tools_dir())
         print(f"{name} {version}: {path}", flush=True)
     return 0
 

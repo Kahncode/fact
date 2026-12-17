@@ -42,7 +42,7 @@ Onboard = importlib.import_module("onboard").Onboard
 
 DIFF = "+name: widget\n"
 NOTES = "- `test`: `npm test`, from `.github/workflows/ci.yml` (job `test`)"
-CHOICES = {"task_source": "internal", "runner_pool": "local"}  # New project's
+CHOICES = {"task_source": "internal"}  # New project's
 
 
 def _input() -> RunInput:

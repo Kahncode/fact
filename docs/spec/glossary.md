@@ -94,6 +94,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Handoff note**: what a run leaves for the task's next run.
 - **Stopped**: said of a run a person ended where it was. It is never restarted, and a new run of the task resumes from its note.
 - **Slot (of a pool)**: a run's permission to use compute. A run in a long wait holds none.
+- **Slots (of a runner)**: how many runs its machine takes at once, shared by every pool it serves.
 - **Concurrent**: said of a run that is queued or running. A run waiting on a person is not.
 - **Queue entry**: a request for a slot: a run whose wait ended with work to do, or a ready task. It is read by a query and never stored.
 - **Dry run**: a run from a base commit that touches neither GitHub, nor the tracker, nor a person.

@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 import pytest
-from fact.cli.dev_lock import AlreadyRunningError, DevLock
+from fact.cli.dev_lock import FACT_DEV, RUNNER, AlreadyRunningError, DevLock
 
 
 def test_a_second_holder_is_refused_with_the_first_ones_pid(tmp_path: Path) -> None:
@@ -19,3 +19,16 @@ def test_a_second_holder_is_refused_with_the_first_ones_pid(tmp_path: Path) -> N
     again = DevLock(tmp_path / "fact-dev.lock")
     again.acquire()  # released with its holder
     again.release()
+
+
+@pytest.mark.parametrize(
+    ("holder", "said"), [(RUNNER, "this machine's runner is already"), (FACT_DEV, "fact dev is already")]
+)
+def test_a_refusal_names_what_holds_the_lock(tmp_path: Path, holder: str, said: str) -> None:
+    first = DevLock(tmp_path / "fact-dev.lock", holder)
+    first.acquire()
+    try:
+        with pytest.raises(AlreadyRunningError, match=said):
+            DevLock(tmp_path / "fact-dev.lock").acquire()
+    finally:
+        first.release()

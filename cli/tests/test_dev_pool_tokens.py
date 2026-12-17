@@ -42,7 +42,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
         f"service_token: {SERVICE}\n"
         "pools: [{name: docker, max_concurrent_runs: 3}]\nfactory: {runner_pool: docker}\n"
-        "runner:\n  pools: [{pool: _factory/docker, type: docker, slots: 3, memory: 8g}]\n",
+        "runner:\n  slots: 3\n  pools: [{pool: _factory/docker, type: docker, memory: 8g}]\n",
         encoding="utf-8",
     )
     monkeypatch.setenv(CONFIG_VAR, str(config))
@@ -65,11 +65,10 @@ def test_the_same_token_serves_the_factorys_pool_across_starts_as_fact_yaml_runs
     assert api.made == 1
     assert first == again
     (entry,) = first
-    assert (entry["pool"], entry["token"], entry["type"], entry["slots"], entry["memory"]) == (
+    assert (entry["pool"], entry["token"], entry["type"], entry["memory"]) == (
         "_factory/docker",
         "fact_pool_1",
         "docker",
-        3,
         "8g",
     )
 

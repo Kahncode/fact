@@ -56,23 +56,22 @@ def test_project_yaml_extending_the_stock_and_repo_yaml_alone_are_committed_and_
     assert "+++ b/.fact/repo.yaml" in result.diff
 
 
-def test_fact_s_own_tasks_and_a_local_runner_are_written(tmp_path: Path) -> None:
+def test_fact_s_own_tasks_name_no_task_source(tmp_path: Path) -> None:
     clone = _clone(tmp_path)
-    choices = OnboardingChoices(task_source="internal", runner_pool="local")
+    choices = OnboardingChoices(task_source="internal")
 
     scaffold(clone, SPEC.model_copy(update={"choices": choices}))
 
     config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
     assert "task_source" not in config  # fact's own tasks
-    assert config["pools"] == [{"name": "default", "max_concurrent_runs": 2}]  # `local` is Connect a runner's `--type`
 
 
-def test_choices_stored_before_merging_and_harness_went_are_read() -> None:
+def test_stored_choices_new_project_no_longer_asks_are_ignored() -> None:
     stored = {"task_source": "internal", "merging": "merge", "harness": "codex", "runner_pool": "local"}
 
     choices = OnboardingChoices.stored(stored)  # New project's request is refused them (`extra="forbid"`)
 
-    assert choices.model_dump() == {"task_source": "internal", "runner_pool": "local"}
+    assert choices.model_dump() == {"task_source": "internal"}
 
 
 def test_a_person_s_files_are_kept_and_a_complete_fact_dir_needs_no_change(tmp_path: Path) -> None:
