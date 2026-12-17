@@ -25,7 +25,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from fact.api.mirror.compute import Rows, has_label, is_marked_ready, is_ready, load, not_ready_ancestor
+from fact.api.mirror.compute import (
+    Rows,
+    has_label,
+    human_waits,
+    is_marked_ready,
+    is_ready,
+    load,
+    not_ready_ancestor,
+)
 from fact.api.mirror.trust import distrust_of
 from fact.api.scheduler import preview
 from fact.api.tracker_links import task_url
@@ -135,6 +143,7 @@ def view_of(row: MirroredTask, rows: Rows, *, running: bool, planned: Planned) -
         ready=is_marked_ready(row),
         blocked_by=blocked_by,
         idea=has_label(row, IDEA_LABEL),
+        human_waits=human_waits(row, rows),
     )
     return MirroredView(
         key=row.key,

@@ -16,6 +16,8 @@ export interface ProposedTask {
   ready?: boolean;
   /** An idea not planned yet (`fact:idea`, no status); never with `ready`. */
   idea?: boolean;
+  /** A human task, a step only a person can take (`type:human`, `fact:needs-human`); never ready nor an idea. */
+  human?: boolean;
 }
 
 export interface TaskEdit {
@@ -106,12 +108,14 @@ export function proposalRows(proposal: Proposal): ProposalRow[] {
   ];
 }
 
-/** The tasks a commit creates, by planned, ready or idea. */
+/** The tasks a commit creates, by planned, ready, idea or for a person. */
 export function commitCounts(proposal: Proposal) {
+  const work = proposal.create.filter((task) => !task.human);
   return {
-    ready: proposal.create.filter((task) => task.ready).length,
-    idea: proposal.create.filter((task) => !task.ready && task.idea).length,
-    planned: proposal.create.filter((task) => !task.ready && !task.idea).length,
+    ready: work.filter((task) => task.ready).length,
+    idea: work.filter((task) => !task.ready && task.idea).length,
+    planned: work.filter((task) => !task.ready && !task.idea).length,
+    human: proposal.create.length - work.length,
     create: proposal.create.length,
   };
 }

@@ -22,7 +22,7 @@ from fact.core.models import Run
 from fact.core.scorers import is_scorer_task
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_analyze_task, is_gate_chat_task, is_internal, is_issue, is_session_task
-from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, unique_keys
+from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task, unique_keys
 from fact.core.types import PRIORITIES
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,7 +42,8 @@ def is_marked_ready(row: MirroredTask) -> bool:
 
     A `fact:ready` issue, a due scheduled task (its fire no run consumed yet), or an open internal task fact created (no
     cron: ready from its creation until it is closed), but a planning session task, which only runs its planning and
-    never queues. An issue labeled `fact:idea` never is, whatever else it carries: fact never runs an idea.
+    never queues. An issue labeled `fact:idea` never is, whatever else it carries: fact never runs an idea. Nor is a
+    human task (`type:human`), which only a person does.
     """
     if row.minimal or row.state != "open":
         return False
@@ -54,7 +55,12 @@ def is_marked_ready(row: MirroredTask) -> bool:
         if is_gate_chat_task(row.key):  # started by Chat on its gate's card alone (`fact.api.gate_chats`)
             return False
         return (row.cron is None and not is_session_task(row.key)) or row.due_since is not None
-    return is_issue(row.key) and has_label(row, READY_LABEL) and not has_label(row, IDEA_LABEL)
+    return is_issue(row.key) and not is_human(row) and has_label(row, READY_LABEL) and not has_label(row, IDEA_LABEL)
+
+
+def is_human(row: MirroredTask) -> bool:
+    """Whether the row is a human task (`type:human`): only a person does it, Done closes it."""
+    return is_issue(row.key) and is_human_task(row.labels or [])
 
 
 def is_ready(row: MirroredTask) -> bool:
@@ -91,6 +97,28 @@ def not_ready_ancestor(row: MirroredTask, rows: Rows) -> str | None:
         if parent is None or parent.minimal or not has_label(parent, READY_LABEL):
             return key
     return None
+
+
+def human_waits_on(row: MirroredTask, rows: Rows) -> list[str]:
+    """
+    Return what a human task waits on before it is due: its nearest ancestor not ready, then each dependency still open.
+
+    Empty once it is due (`docs/spec/planning.md`, Human tasks). A dependency closed without completing (not planned,
+    a duplicate) no longer holds it: the person decides whether the task still makes sense (`closed_unfinished`).
+    """
+    gate = not_ready_ancestor(row, rows)
+    open_deps = [k for k in row.waiting_on or [] if (dep := rows.get(k.lower())) is None or dep.state != "closed"]
+    return [*([gate] if gate else []), *open_deps]
+
+
+def human_waits(row: MirroredTask, rows: Rows) -> bool:
+    """Whether the row is a human task not due yet: it shows planned, and sends no `task_held` until it is due."""
+    return is_human(row) and bool(human_waits_on(row, rows))
+
+
+def closed_unfinished(row: MirroredTask, rows: Rows) -> list[str]:
+    """Return the task's dependencies closed without completing (not planned, a duplicate)."""
+    return [k for k in row.waiting_on or [] if (dep := rows.get(k.lower())) is not None and dep.state == "closed"]
 
 
 def _own(row: MirroredTask | None) -> list[str]:

@@ -26,6 +26,18 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     undefined,
   ],
   [
+    "a human task waiting to be due names what it waits on",
+    task({
+      state: "planned",
+      queue: "not_ready",
+      position: null,
+      labels: ["type:human", "fact:needs-human"],
+      blocked_by: ["gh:acme/app#4"],
+    }),
+    "Planned",
+    { lineType: "keys", keys: ["gh:acme/app#4"] },
+  ],
+  [
     "blocked, with no queue place",
     task({ state: "blocked", queue: null, blocked_by: ["gh:acme/app#4"] }),
     "Ready",

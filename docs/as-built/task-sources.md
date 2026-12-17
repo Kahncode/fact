@@ -43,7 +43,7 @@ Issues, parents and blocked-by links are cached per instance, so each is asked f
 | Priority | the highest `priority:*` label | `medium` |
 | Acceptance criteria | the checklist under an "Acceptance criteria" heading of any level, up to the next heading | none |
 
-`type:epic` is not a work type: the label is for people. An unknown label value is ignored.
+`type:epic` is not a work type: the label is for people. `type:human` is not one either: it marks a [human task](task-holds.md#human-tasks), never ready. An unknown label value is ignored.
 
 `type:incident` is read as `bug`. An incident's work is a bug fix, and a work type of its own would need every project's `route` hook to handle it.
 
@@ -76,7 +76,7 @@ A parent with a work type runs like any task once its sub-issues are closed. A p
 
 No label says that a task is running. The `runs` table is the one source of that state. A label would be a second copy that goes stale whenever an end is not reported, and it would cost two GitHub calls a run.
 
-`PATCH /projects/{project}/tasks/{key}/labels` sets ready or planned, priority, work type and complexity from the task's page. Each field given replaces every label of its prefix, `type:epic` aside, and the others are left alone. It refuses a closed issue (409) and an internal task (422).
+`PATCH /projects/{project}/tasks/{key}/labels` sets ready or planned, priority, work type and complexity from the task's page. Each field given replaces every label of its prefix, `type:epic` and `type:human` aside, and the others are left alone. It refuses to set a human task ready (409). It refuses a closed issue (409) and an internal task (422).
 
 Mark ready (`POST .../ready`) adds `fact:ready` and removes `fact:planned`. It refuses an idea (409), which needs a planning session first. On a scheduled task it is the [switch](internal-tasks.md).
 
@@ -157,12 +157,12 @@ A proposal that supersedes its session's own task closes that task last, as not 
 
 Each created body ends with `<!-- fact:proposed <run id>/<ref> -->`. Another Apply of the run finds the task by its marker, brings its title, body and labels in line, and writes only the links still missing. The marker counts only in an issue the App's bot user wrote.
 
-Marked tasks are found by listing the `fact:planned`, `fact:ready` and `fact:idea` issues, never with the search API, which lags. A task a person stripped of all three labels before a retry is not found, and is created again.
+Marked tasks are found by listing the `fact:planned`, `fact:ready`, `fact:idea` and `type:human` issues, never with the search API, which lags. A task a person stripped of all four labels before a retry is not found, and is created again.
 
 ### Labels a proposal may write
 
 A proposal may give a task a `type:*` naming a work type fact defines (or `type:epic`), a `complexity:*` naming a complexity, and any label outside the `fact:*`, `type:*`, `complexity:*` and `priority:*` namespaces.
 
-Every other label is dropped and named in `dropped_labels`, logged, and told to the agent or the step. GitHub creates any label it is given, so an invented one would otherwise never fail, and the task would carry a label nothing in fact reads.
+Every other label, `type:human` included (only the task's `human` field writes it), is dropped and named in `dropped_labels`, logged, and told to the agent or the step. GitHub creates any label it is given, so an invented one would otherwise never fail, and the task would carry a label nothing in fact reads.
 
 An edit may remove any label outside `fact:*` and `priority:*`, so an invented `type:*` can be cleaned up. Labels outside fact's namespaces are not checked against the repository's list.

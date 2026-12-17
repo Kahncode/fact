@@ -49,13 +49,31 @@ A task held without a run gets one run-less `task_held` when the mirror first se
 
 It is resolved when the label goes, the issue closes or a new run starts. See [gates and notifications](gates-and-notifications.md).
 
+A [human task](#human-tasks) gets its run-less `task_held` only once it is due, never when the mirror first sees it.
+
 ### Release
 
-**Done** and **Reschedule** on the Needs you card both call `POST /projects/{project}/tasks/{key}/release`. It removes the label and, for an issue, hydrates it. Removing the label on GitHub does the same.
+**Done** and **Reschedule** on the Needs you card both call `POST /projects/{project}/tasks/{key}/release`. It removes the label and, for an issue, hydrates it. Removing the label on GitHub does the same. On a [human task](#human-tasks), Done closes it instead.
 
 In the UI Run now is off while a task is held. The API's start, when a person makes it, removes the label first.
 
 No run end removes a hold but `merged`, `completed` and `nothing_to_do`, which close the task.
+
+## Human tasks
+
+A human task is an issue labeled `type:human`, with `fact:needs-human`: a step only a person can take ([planning](../spec/planning.md#human-tasks)). `HUMAN_TYPE` is in `fact.core.types`, `HUMAN_LABEL` and `is_human_task` in `fact.core.tasks.github_fields`, and Sync labels creates the label.
+
+It is never ready, whatever else it carries, `fact:ready` included: `fact.api.mirror.compute.is_marked_ready` says no, so the scheduler never offers it. Mark ready and the sidebar's Ready field refuse it (409), and so does every start but Chat's (`fact.api.run_start_find.task_to_start`, 409). The Type field leaves `type:human` alone, as it does `type:epic`.
+
+It is due once everything it depends on is closed and every ancestor is ready (`compute.human_waits_on`). A dependency closed without completing counts too, so the person decides whether the task still makes sense. Until then its state is `planned`, with what it waits on in `blocked_by` (`fact.core.tasks.views.open_state`'s `human_waits`), and it has no `task_held`.
+
+`fact.api.human_tasks.notify_due` sends its one `task_held` once it is due. It runs over the recomputed mirror after each hydrate (`fact.api.mirror.hydrate`), so a write-through closing its last blocker brings it in at once, and in each sync pass's sweep. `held_notifications.notify_held` sends none for a human task unless `notify_due` asks. A dependency closed without completing is named in the body.
+
+Why only once due: asking earlier asks for something the person cannot do yet.
+
+Done (`POST .../release`) on a human task closes the issue as completed through the task source (`project_task_ready._done_human`), then writes it through to the mirror. The write-through resolves its `task_held` and fills the pool, so a ready task it blocked becomes a candidate. Instructions are refused (422): no run follows. Drop closes it as not planned, held or not.
+
+The Needs you card of a human task is `HumanTaskCard` (`web/src/components/needs-you/human-task.tsx`), with Done, Drop and Chat, and no Reschedule or instructions field. The held card reads the task from the query cache, which the inbox's item and the task page fill, and never fetches it itself. The task page shows no Run now for it.
 
 ## Failure cap
 
@@ -130,7 +148,7 @@ It reads the task afresh and accepts only an open idea, planned or ready task. I
 | Task | Instead |
 | --- | --- |
 | with a run going, a planning run included | stop the run first |
-| held for a person | Done or Reschedule |
+| held for a person, but a [human task](#human-tasks) | Done or Reschedule |
 | whose change set is open | close or merge the PR on GitHub |
 | closed | nothing to do |
 | scheduled | switch it off |

@@ -20,6 +20,7 @@ from fact.core.settings_sections import ProjectRef
 from fact.core.types import RunInput, Task
 from fastapi import FastAPI
 from httpx import AsyncClient
+from mirror_github import MirrorGitHub
 from routing_env import BUILD_ID
 from run_start_env import Connection, FailingClient, app, settings, start, with_role  # noqa: F401 - fixtures
 from sqlalchemy import select
@@ -194,3 +195,13 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     task = TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
     found = FoundTask(ProjectRef(name=PROJECT, home="acme/home"), config, task, workflow="standard")
     assert run_input(found, "r1").experiments == {}
+
+
+async def test_refuses_a_human_task_even_marked_ready(client: AsyncClient, acme_github: MirrorGitHub) -> None:
+    acme_github.add(8, "fact:ready", "type:human", "fact:needs-human")
+
+    response = await start(client, task_key="gh:acme/app#8")
+
+    assert response.status_code == HTTPStatus.CONFLICT, response.text
+    assert "fact:needs-human" in acme_github.issues[8].labels  # refused before its hold is lifted
+    assert (await client.get("/api/v1/runs")).json() == []

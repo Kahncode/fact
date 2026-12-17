@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
-import { useReleaseTask } from "@/api/task-queries";
+import { isHuman, taskQuery, useReleaseTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
+import { HumanTaskCard } from "@/components/needs-you/human-task";
 import { HandoffNoteText } from "@/components/run/run-history";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
 import { usePlan } from "@/components/tasks/use-plan";
@@ -22,7 +24,7 @@ import { Button } from "@/components/ui/button";
 // hold too, and the planning session decides what becomes of the task. A run that ended `needs_human` from one of the
 // framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
 // says why with its notification's body (`fact.api.held_notifications`: an untrusted issue's says who and how to
-// release it), else to do what the task says.
+// release it), else to do what the task says. A human task's (`type:human`) is its own card (`HumanTaskCard`).
 
 type RunEnd = Schemas["RunEnd"];
 type EndedRun = Pick<Schemas["RunDetail"], "end" | "manifest" | "steps">;
@@ -87,6 +89,8 @@ export function HeldCard({
 }) {
   const release = useReleaseTask(project);
   const { plan, start } = usePlan(project);
+  // the task as its page or the inbox's item already loads it, never fetched here: a human task's hold is its own card
+  const task = useQuery({ ...taskQuery(project, taskKey), enabled: false });
   const [instructions, setInstructions] = useState("");
   const onRelease = () => {
     release.mutate({ key: taskKey, instructions: instructions.trim() });
@@ -116,6 +120,17 @@ export function HeldCard({
       Chat
     </Button>
   );
+  if (!runId && task.data && isHuman(task.data)) {
+    return (
+      <HumanTaskCard
+        project={project}
+        taskKey={taskKey}
+        reason={body?.trim() ? body : DO_THE_TASK}
+        chatButton={chatButton}
+        error={plan.error?.message}
+      />
+    );
+  }
   if (!runId) {
     return (
       <NeedsYouCard reason={body?.trim() ? body : DO_THE_TASK} body={field} error={error}>

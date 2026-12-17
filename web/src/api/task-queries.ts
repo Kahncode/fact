@@ -184,7 +184,10 @@ export function useMarkReady(project: string) {
   });
 }
 
-/** Release the task's hold: remove `fact:needs-human`, so the scheduler may start it again (Done, Reschedule). */
+/**
+ * Release the task's hold: remove `fact:needs-human`, so the scheduler may start it again (Done, Reschedule); on a
+ * human task, Done closes it as completed (no instructions: no run follows).
+ */
 export function useReleaseTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
@@ -223,6 +226,7 @@ export function useDropTask(project: string) {
 
 const READY_LABEL = "fact:ready";
 const IDEA_LABEL = "fact:idea";
+const HUMAN_LABEL = "type:human";
 
 type RunNowFields = Pick<Task, "state" | "labels" | "blocked_by" | "schedule">;
 
@@ -235,7 +239,7 @@ function marked(task: Pick<Task, "labels">): boolean {
  * dependency done) and no run going. A task held for a person does not: its Needs you card releases it first.
  */
 export function canRunNow(task: RunNowFields): boolean {
-  if (task.blocked_by.length > 0) return false;
+  if (task.blocked_by.length > 0 || isHuman(task)) return false;
   // a scheduled task is due or not ("planned" until its next fire): Run now starts it either way
   if (task.schedule) return task.state === "ready" || task.state === "planned";
   return task.state === "ready" && marked(task);
@@ -247,12 +251,20 @@ export function isIdea(task: Pick<Task, "labels">): boolean {
 }
 
 /**
+ * Whether the task is a human task (`type:human`, docs/spec/planning.md, Human tasks): only a person does it, fact
+ * never runs it nor marks it ready, and Done on its card closes it.
+ */
+export function isHuman(task: Pick<Task, "labels">): boolean {
+  return task.labels.some((label) => label.toLowerCase() === HUMAN_LABEL);
+}
+
+/**
  * Whether Mark ready has something to do: an open task not yet marked ready, or a scheduled task switched off; never
- * an idea, which needs planning first (the API refuses it, 409).
+ * an idea, which needs planning first, nor a human task (the API refuses both, 409).
  */
 export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">): boolean {
   if (task.schedule) return isScheduleOff(task);
-  return task.state !== "closed" && !marked(task) && !isIdea(task);
+  return task.state !== "closed" && !marked(task) && !isIdea(task) && !isHuman(task);
 }
 
 /** The states Drop is offered in (docs/spec/ui-tasks.md, Drop): a hold is a ready task's detail. */
@@ -272,6 +284,7 @@ export function canDrop(task: Task): boolean {
 export function runNowBlocker(task: RunNowFields): string | undefined {
   if (canRunNow(task)) return undefined;
   if (task.state === "closed") return "The task is closed";
+  if (isHuman(task)) return "A task for a person: fact never runs it";
   if (task.state === "needs_human") return "This task needs you before it can run";
   if (task.blocked_by.length > 0) return `Waiting on ${task.blocked_by.join(", ")}`;
   return "Mark the task ready first";

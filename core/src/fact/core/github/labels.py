@@ -33,6 +33,7 @@ FACT_LABELS: tuple[Label, ...] = (
     Label("type:bug", "D73A4A", "Something is not working"),
     Label("type:feature", "A2EEEF", "New behavior"),
     Label("type:chore", "FEF2C0", "Maintenance, tooling or docs"),
+    Label("type:human", "F9D0C4", "Only a person can do it: fact never runs it; Done closes it"),
     Label("complexity:trivial", "C2E0C6", "A small, mechanical change"),
     Label("complexity:standard", "FBCA04", "A typical change"),
     Label("complexity:complex", "5319E7", "A large or risky change"),

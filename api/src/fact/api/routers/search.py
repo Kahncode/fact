@@ -26,7 +26,16 @@ from fact.api.auth import USER
 from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed
 from fact.api.deps import get_session
-from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_marked_ready, is_ready, not_ready_ancestor
+from fact.api.mirror.compute import (
+    MAX_ANCESTORS,
+    Rows,
+    has_label,
+    human_waits,
+    is_human,
+    is_marked_ready,
+    is_ready,
+    not_ready_ancestor,
+)
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.db import byte_order
 from fact.core.holds import NEEDS_HUMAN
@@ -124,7 +133,7 @@ async def _projects(session: AsyncSession, text: str, limit: int, ids: Ids) -> l
 
 
 async def _with_ancestors(session: AsyncSession, found: list[MirroredTask]) -> Rows:
-    """Load the found rows and every ancestor row the mirror has, by lower-cased key: what `not_ready_ancestor` reads."""
+    """Load the found rows, every ancestor row the mirror has and a human task's dependencies, by lower-cased key."""
     rows: Rows = {t.key.lower(): t for t in found}
     wanted = {t.parent.lower() for t in found if t.parent}
     for _ in range(MAX_ANCESTORS):
@@ -134,6 +143,13 @@ async def _with_ancestors(session: AsyncSession, found: list[MirroredTask]) -> R
         parents = (await session.scalars(select(MirroredTask).where(func.lower(MirroredTask.key).in_(wanted)))).all()
         rows |= {p.key.lower(): p for p in parents}
         wanted = {p.parent.lower() for p in parents if p.parent}
+    # a human task's open dependencies: whether it is due (`human_waits`)
+    deps = {k.lower() for t in found if is_human(t) for k in t.waiting_on or []} - rows.keys()
+    if deps:
+        rows |= {
+            d.key.lower(): d
+            for d in await session.scalars(select(MirroredTask).where(func.lower(MirroredTask.key).in_(deps)))
+        }
     return rows
 
 
@@ -146,6 +162,7 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
         ready=is_marked_ready(row),
         blocked_by=[*([gated] if gated else []), *(row.waiting_on or [])],
         idea=has_label(row, IDEA_LABEL),
+        human_waits=human_waits(row, rows),
     )
     return SearchTask(
         key=row.key,

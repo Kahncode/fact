@@ -208,6 +208,34 @@ def test_a_task_cannot_be_both_ready_and_an_idea() -> None:
         ProposedTask(ref="t", title="T", ready=True, idea=True)
 
 
+async def test_a_human_task_is_held_for_a_person_todo_with_its_links_and_a_retry_creates_it_once() -> None:
+    tracker = FakeTracker()
+    work = ProposedTask(ref="w", title="Work", ready=True, labels=["type:feature"])
+    human = ProposedTask(ref="h", title="Turn it on", human=True, depends_on=["w"], labels=["type:human", "area:ops"])
+    after = ProposedTask(ref="a", title="After", ready=True, depends_on=["h"], labels=["type:feature"])
+    proposal = Proposal(create=[work, human, after])
+
+    result = await apply(source(tracker), proposal, RUN)
+    again = await apply(source(tracker), proposal, RUN)  # a retry finds it by its marker
+
+    n = _by_title(tracker)
+    assert tracker.creates == len(proposal.create)
+    assert tracker.labels(n["Turn it on"]) == {"type:human", "fact:needs-human", "area:ops"}
+    assert tracker.status(n["Turn it on"]) == "Todo"
+    assert tracker.blockers == {n["Turn it on"]: [n["Work"]], n["After"]: [n["Turn it on"]]}
+    assert result.dropped_labels == {_key(n["Turn it on"]): ["type:human"]}  # only `human` writes it
+    assert again == result
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"ready": True}, {"idea": True}, {"labels": ["type:chore"]}, {"labels": ["complexity:trivial"]}],
+)
+def test_a_human_task_runs_no_work(fields: dict[str, object]) -> None:
+    with pytest.raises(ValidationError, match="task for a person"):
+        ProposedTask(ref="t", title="T", human=True, **fields)  # type: ignore[arg-type]
+
+
 SUBJECT = _key(1)
 
 

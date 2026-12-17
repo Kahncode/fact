@@ -103,7 +103,9 @@ A proposal that would leave the session's tracker task an idea is refused before
 
 `apply_proposal` is a control activity: the agent never holds a write token of the tracker. It writes through the project's [task source](task-sources.md), and only GitHub Issues can create tasks today.
 
-Tasks are created in dependency order, each after its parent and its blockers, with its links and its status: Backlog when planned, Todo when ready, none for an idea. Then come the edits, and last the superseded task. Each task written is read back into the mirror before the activity returns.
+Tasks are created in dependency order, each after its parent and its blockers, with its links and its status: Backlog when planned, Todo when ready or human, none for an idea. Then come the edits, and last the superseded task. Each task written is read back into the mirror before the activity returns.
+
+A task with `human` set is a [human task](task-holds.md#human-tasks). It gets `type:human` and `fact:needs-human`, and never `fact:ready`, `fact:planned` or `fact:idea`. The model refuses `human` with `ready`, `idea`, a `type:*` or a `complexity:*` label. A `type:human` named in `labels` is dropped and said, like any label fact decides. Its marker is found by listing `type:human` issues, beside the planned, ready and idea ones. The planning view shows its card as "for a person", with no planned/ready toggle.
 
 Each created body ends with a marker naming the run and the task's ref, `<!-- fact:proposed <run id>/<ref> -->`. A retry finds the task by it and brings its title, body and labels in line, instead of creating it twice. Only markers in issues the App created count.
 

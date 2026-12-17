@@ -26,7 +26,9 @@ COMPLEXITIES: tuple[Complexity, ...] = get_args(Complexity)
 WorkType = Literal["feature", "bug", "chore", "incident"]
 WORK_TYPES: tuple[WorkType, ...] = get_args(WorkType)
 EPIC_TYPE = "epic"  # `type:epic`: a parent, for people; never a work type, never read
-HUMAN_TYPE = "human"  # `type:human`: a task only a person can do; never a work type
+# `type:human`: a human task, only a person can do it (`docs/spec/planning.md`, Human tasks); never a work type, never
+# ready whatever else it carries
+HUMAN_TYPE = "human"
 Priority = Literal["urgent", "high", "medium", "low"]  # highest first
 PRIORITIES: tuple[Priority, ...] = ("urgent", "high", "medium", "low")
 

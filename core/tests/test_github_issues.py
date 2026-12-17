@@ -169,3 +169,16 @@ async def test_is_closed_for_any_reason() -> None:
     assert await source.is_closed("gh:acme/app#2") is True
     assert await source.is_closed("gh:acme/app#3") is True
     assert await source.is_closed("gh:acme/app#99") is True  # gone
+
+
+@pytest.mark.parametrize(
+    ("blocker", "state"), [(_issue(7), "planned"), (_closed(7, reason="not_planned"), "needs_human")]
+)
+async def test_a_human_task_page_is_due_once_its_blocker_closed_for_any_reason(blocker: dict, state: str) -> None:
+    github = FakeGitHub()
+    github.add(_issue(6, labels=("type:human", "fact:needs-human")))
+    github.add(blocker)
+    github.blocked_by[6] = [blocker]
+    view = await _source(github).view("gh:acme/app#6")
+    assert view is not None
+    assert (view.state, view.blocked_by) == (state, ("gh:acme/app#7",))
