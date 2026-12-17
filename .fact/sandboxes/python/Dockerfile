@@ -43,11 +43,8 @@ RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps --only-shel
 
 # The Temporal servers the tests start, so a run's tests never download one (a download fails on a network or clock
 # hiccup in the container): the Java test server for `start_time_skipping` and the Temporal CLI's dev server for
-# `start_local`, at /opt/temporal, where testing/temporal_server.py looks first. The CLI's version is testing/temporal_cli.py's
-# `VERSION` (testing/test_temporal_server.py checks they match). Keep the test server's matched to what uv.lock's
-# temporalio downloads by default: `curl
-# "https://temporal.download/temporal-test-server/default?arch=amd64&platform=linux&sdk-name=sdk-python&sdk-version=<temporalio>"`
-# (temporalio 1.37.0: 1.41.1).
+# `start_local`, at /opt/temporal, where testing/temporal_server.py looks first. Their versions are testing/temporal_cli.py's
+# and testing/temporal_test_server.py's `VERSION` (testing/test_temporal_server.py checks they match): change them together.
 ARG TEMPORAL_TEST_SERVER_VERSION=1.41.1
 ARG TEMPORAL_CLI_VERSION=1.10.1
 RUN arch="$(dpkg --print-architecture)" \

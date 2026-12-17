@@ -14,10 +14,11 @@ Every command of fact's repository, by what you are doing. Run Python commands f
 | The web UI's dependencies | `pnpm install --frozen-lockfile` in `web/` |
 | The pinned betterleaks the tests scan with, once | `uv run python -I core/src/fact/core/betterleaks.py .tools` |
 | The pinned Temporal CLI the tests start, once | `uv run --no-project python -I testing/temporal_cli.py .tools` |
+| The pinned Temporal time-skipping test server the tests start, once | `uv run --no-project python -I testing/temporal_test_server.py .tools` |
 
 Never run `pre-commit install`. Every worktree of a clone shares one hook, and that command ties it to the checkout it ran in: once that checkout is deleted, no commit works. `scripts/git_hook.py` writes a hook that runs `uv run pre-commit` in the checkout being committed in.
 
-fact's sandbox image already has the last two. A test never downloads them: without betterleaks a scan fails saying so, and without the pinned Temporal CLI the tests use the `temporal` on PATH, else fail saying so.
+fact's sandbox image already has the last three. A test never downloads them: without betterleaks a scan fails saying so, without the pinned Temporal CLI the tests use the `temporal` on PATH, else fail saying so, and without the pinned test server a time-skipping test fails saying so.
 
 ## Check a change
 

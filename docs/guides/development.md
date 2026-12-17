@@ -22,7 +22,7 @@ Without Docker the runner holds its `docker` pools (no free slot, one `machine` 
 uv run python scripts/setup.py
 ```
 
-It runs `uv sync`, installs the git hooks and the web UI's dependencies, and puts the pinned betterleaks and Temporal CLI the tests use in `.tools/`. Each step is also a command of its own ([Commands](commands.md#install)).
+It runs `uv sync`, installs the git hooks and the web UI's dependencies, and puts the pinned betterleaks, Temporal CLI and Temporal time-skipping test server the tests use in `.tools/`. Each step is also a command of its own ([Commands](commands.md#install)).
 
 Copy `.env.example` to `.env` for local secrets. `.env` is git-ignored: secrets live only there.
 
@@ -94,7 +94,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `site/` | The public website `sofact.dev` |
 | `brand/pencil/` | Sources of the generated pencil images, in LFS and never shipped; `scripts/pencil_masks.py` makes the masks the UI and the site show |
 | `scripts/` | Development, CI and deploy scripts, all Python, with their tests in `scripts/tests/` |
-| `testing/` | Test helpers every package's tests import by name: the one way to start a Temporal environment, the pinned Temporal CLI, CI's test shards and their durations |
+| `testing/` | Test helpers every package's tests import by name: the one way to start a Temporal environment, the pinned Temporal CLI and time-skipping test server, CI's test shards and their durations |
 | `docker/` | The images: `api`, `control-worker`, `temporal`, `temporal-ui`, `cloudflared` and `demo` |
 | `deploy/temporal/` | The `temporal` image's config, entrypoint and server with fact's authorizer |
 | `.railway/railway.py` | The hosted factory as Infrastructure as Code |
