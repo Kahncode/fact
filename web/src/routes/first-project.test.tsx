@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRouter,
@@ -33,15 +33,29 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
 
 const FACTORY = project(1, FACTORY_PROJECT);
 
-function renderHome(projects: Schemas["ProjectOut"][], path: string, state: HistoryState = {}) {
+const INSTALL_URL = "https://github.com/apps/fact/installations/new";
+
+function reachable(...names: string[]): Schemas["ReachableRepositories"] {
+  return {
+    app_slug: "fact",
+    install_url: INSTALL_URL,
+    error: null,
+    repositories: names.map((full_name) => ({ full_name, project: null })),
+  };
+}
+
+function renderHome(
+  projects: Schemas["ProjectOut"][],
+  path: string,
+  state: HistoryState = {},
+  repositories = reachable(),
+) {
   server.use(
     http.untyped.get("/api/v1/auth/session", () =>
       HttpResponse.json({ auth_class: "user", name: "Ada" }),
     ),
     http.get("/api/v1/projects", ({ response }) => response(200).json(projects)),
-    http.get("/api/v1/github/repositories", ({ response }) =>
-      response(200).json({ app_slug: "fact", install_url: null, error: null, repositories: [] }),
-    ),
+    http.get("/api/v1/github/repositories", ({ response }) => response(200).json(repositories)),
     sse(`${window.location.origin}/api/v1/stream`, ({ client }) => {
       client.send({ retry: 10_000 });
     }),
@@ -84,4 +98,41 @@ test("with a project of your own, home stays, with its tabs", async () => {
 
   expect(await screen.findByRole("navigation", { name: "Home" })).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/");
+});
+
+test("with no project and no repository reached, the page leads with the steps, the first one installing the App", async () => {
+  renderHome([FACTORY], "/new/project");
+
+  const steps = await screen.findByRole("list", { name: "Steps to your first project" });
+  expect(steps.children).toHaveLength(4);
+  expect(screen.getByRole("link", { name: "Install the GitHub App" })).toHaveAttribute(
+    "href",
+    INSTALL_URL,
+  );
+  expect(screen.queryByRole("searchbox", { name: "Filter repositories" })).not.toBeInTheDocument();
+});
+
+test("a repository installed while the page was in the background is listed once it has the focus", async () => {
+  renderHome([FACTORY], "/new/project");
+  await screen.findByRole("link", { name: "Install the GitHub App" });
+
+  server.use(
+    http.get("/api/v1/github/repositories", ({ response }) =>
+      response(200).json(reachable("acme/shop")),
+    ),
+  );
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+
+  expect(await screen.findByRole("radio", { name: "acme/shop" })).toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Steps to your first project" })).toBeNull();
+  focusManager.setFocused(undefined);
+});
+
+test("back from the App's install on GitHub, the page opens as usual", async () => {
+  const back = "/new/project?installation_id=1&setup_action=install";
+  renderHome([FACTORY], back, {}, reachable("acme/shop"));
+
+  expect(await screen.findByRole("radio", { name: "acme/shop" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1, name: "Start your first project" })).toBeVisible();
 });
