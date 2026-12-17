@@ -1,106 +1,66 @@
 ---
-// A day as a timeline: the hours along the top, fact's runs as bars from start to end in its lane (as many rows as run
-// at once, the merged ones in full colour), and under it your lane with a named mark for each time fact asked for you.
-// The counts under it are the chart's key. Chart colours from the tokens; no hand-drawn touch (it is a chart).
+// A day as a timeline: the hours along the top, fact's runs as bars in its lane, and under it your lane with a mark
+// for each time fact asked for you. Chart colours from the tokens; no hand-drawn touch (it is a chart).
 interface Props {
   day: {
     start_hour: number;
     end_hour: number;
     hour_step: number;
-    lanes: number;
-    runs: number;
-    merged: number;
+    bars: number;
     asks: number[];
   };
   lanes: { fact: string; you: string };
-  /** What fact asked each time, in the order of `day.asks`. */
-  asks: string[];
-  summary: { runs: string; merged: string; asks: string };
+  summary: string;
   label: string;
 }
 
-const { day, lanes, asks, summary, label } = Astro.props;
+const { day, lanes, summary, label } = Astro.props;
 const hours: string[] = [];
 for (let hour = day.start_hour; hour <= day.end_hour; hour += day.hour_step) {
   hours.push(`${String(hour).padStart(2, "0")}:00`);
 }
-// The runs, dealt to the rows in turn: each row is a chain of runs of varied length with short gaps, deterministic
-// for the build. Stepping by `merged` round the count marks that many of them, spread through the day.
-const rows = Array.from({ length: day.lanes }, (_, row) => {
-  const runs = Array.from({ length: day.runs }, (_, i) => i).filter((i) => i % day.lanes === row);
-  const lengths = runs.map((i) => 1 + 1.6 * Math.abs(Math.sin(i * 1.7)));
-  const gaps = runs.map((i) => 0.15 + 0.5 * Math.abs(Math.cos(i * 2.3)));
-  const total = [...lengths, ...gaps].reduce((sum, n) => sum + n, 0);
-  let at = 0;
-  return runs.map((run, i) => {
-    const left = at + (gaps[i] ?? 0);
-    at = left + (lengths[i] ?? 0);
-    return {
-      left: (left / total) * 100,
-      width: ((lengths[i] ?? 0) / total) * 100,
-      merged: (run * day.merged) % day.runs < day.merged,
-    };
-  });
-});
-const key = [
-  { text: summary.runs, mark: "h-2 w-4 rounded-xs bg-sage/40" },
-  { text: summary.merged, mark: "h-2 w-4 rounded-xs bg-sage-ink" },
-  { text: summary.asks, mark: "size-2.5 rounded-full bg-status-waiting" },
-];
+// The runs through the day: bars of varied height, a busy morning and afternoon, deterministic for the build.
+const bars = Array.from({ length: day.bars }, (_, i) => ({
+  left: (i / day.bars) * 100,
+  height: 8 + Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.31)) * 54,
+}));
+const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 ---
 
-<div
-  class="px-3.5 pt-3.5 pb-4 sm:px-[18px]"
-  role="img"
-  aria-label={`${label}: ${key.map((k) => k.text).join(", ")}`}
->
+<div class="px-[18px] pt-3.5 pb-4" role="img" aria-label={`${label}: ${summary}`}>
   <div
-    class="grid grid-cols-[34px_1fr] items-center gap-x-2 sm:grid-cols-[46px_1fr]"
+    class="mb-2 ml-[54px] flex justify-between font-mono text-[11px] text-ink-muted"
     aria-hidden="true"
   >
-    <div class="col-start-2 mb-2 flex justify-between font-mono text-[11px] text-ink-muted">
-      {hours.map((hour) => (
-        <span>{hour}</span>
-      ))}
-    </div>
-    <span class="text-xs font-medium text-ink-muted">{lanes.fact}</span>
-    <div class="grid gap-1">
-      {rows.map((row) => (
-        <div class="relative h-2">
-          {row.map((run) => (
-            <i
-              class:list={[
-                "absolute inset-y-0 rounded-xs",
-                run.merged ? "bg-sage-ink" : "bg-sage/40",
-              ]}
-              style={`left:${run.left.toFixed(2)}%;width:${run.width.toFixed(2)}%`}
-            />
-          ))}
-        </div>
-      ))}
-    </div>
-    <span class="mt-4 text-xs font-medium text-ink-muted">{lanes.you}</span>
-    <div class="relative mt-4 h-0.5 bg-line">
-      {day.asks.map((at, i) => (
-        <span
-          class="absolute top-1/2 flex -translate-y-1/2 items-center gap-1.5 bg-card pr-1.5 text-xs whitespace-nowrap text-ink"
-          style={`left:${(at * 100).toFixed(1)}%`}
-        >
-          <i class="size-3.5 rounded-full bg-status-waiting" />
-          {asks[i]}
-        </span>
+    {hours.map((hour) => (
+      <span>{hour}</span>
+    ))}
+  </div>
+  <div class="relative" aria-hidden="true">
+    <span class="absolute top-[30px] left-0 text-xs font-medium text-ink-muted">{lanes.fact}</span>
+    <div class="relative ml-[54px] h-16">
+      {bars.map((bar) => (
+        <i
+          class="absolute bottom-0 w-1 rounded-t-xs bg-sage"
+          style={`left:${bar.left.toFixed(2)}%;height:${bar.height.toFixed(1)}px`}
+        />
       ))}
     </div>
   </div>
-  <p
-    class="mt-6 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-ink-muted"
-    aria-hidden="true"
-  >
-    {key.map((k) => (
-      <span class="flex items-center gap-1.5">
-        <i class={k.mark} />
-        {k.text}
-      </span>
-    ))}
+  <div class="relative" aria-hidden="true">
+    <span class="absolute -top-2 left-0 text-xs font-medium text-ink-muted">{lanes.you}</span>
+    <div class="relative mt-[26px] mb-2 ml-[54px] h-0.5 bg-line">
+      {day.asks.map((at) => (
+        <span
+          class="absolute -top-1.5 size-3.5 rounded-full bg-status-waiting"
+          style={`left:${percent(at)}`}
+        />
+      ))}
+    </div>
+  </div>
+  <p class="mt-5 font-mono text-[12.5px] text-ink-muted">
+    {summary
+      .split(/(\d+)/)
+      .map((part) => (/^\d+$/.test(part) ? <b class="text-ink">{part}</b> : part))}
   </p>
 </div>
