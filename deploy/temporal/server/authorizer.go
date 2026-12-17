@@ -11,9 +11,13 @@ import (
 // workflowService prefixes every WorkflowService API name the authorizer sees.
 const workflowService = "/temporal.api.workflowservice.v1.WorkflowService/"
 
-// RunnerQueuePrefix is the only task queue prefix a worker JWT may poll: a runner's `runner-<pool>` and its machine
-// queues `runner-<pool>-<machine id>` (`docs/spec/project-isolation.md`, Control and runners).
+// RunnerQueuePrefix starts a runner's queues: its pool's `runner-<pool>` and its machine's `runner-<pool>-<machine id>`
+// (`docs/spec/project-isolation.md`, Control and runners).
 const RunnerQueuePrefix = "runner-"
+
+// PastCapQueuePrefix starts the queue a pool's light workspaces are prepared on, past its cap: `past-cap-<pool>`
+// (`fact.core.activity_contract.PAST_CAP_QUEUE_PREFIX`), which every runner of the pool polls too.
+const PastCapQueuePrefix = "past-cap-"
 
 // ProjectNamespacePrefix starts the name of each project's namespace, `fact-<project>`
 // (`fact.core.temporal_namespaces`): a namespace holding one project's work alone. The factory's own (`default`) does
@@ -93,7 +97,8 @@ func (a *factAuthorizer) workerMayCall(target *authorization.CallTarget) bool {
 	}
 	if poll, isPoll := target.Request.(*workflowservice.PollActivityTaskQueueRequest); isPoll {
 		queue := poll.GetTaskQueue().GetName()
-		return strings.HasPrefix(queue, RunnerQueuePrefix) || (project && queue == ControlQueue)
+		return strings.HasPrefix(queue, RunnerQueuePrefix) || strings.HasPrefix(queue, PastCapQueuePrefix) ||
+			(project && queue == ControlQueue)
 	}
 	return api != "PollActivityTaskQueue"
 }

@@ -81,7 +81,7 @@ redeploy.
    PASS  no JWT: refused
    PASS  JWT signed by an unknown key: refused
    PASS  worker JWT: activity completed
-   PASS  worker JWT: poll a queue not named runner-*: refused
+   PASS  worker JWT: poll a queue that is no runner's: refused
    PASS  worker JWT of another namespace: poll a runner-* queue: refused
    PASS  worker JWT: start a workflow: refused
    PASS  worker JWT: signal a workflow: refused
