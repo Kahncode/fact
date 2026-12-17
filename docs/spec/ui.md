@@ -91,7 +91,7 @@ The header is as tall on every page, its tab row empty where there is no project
 - Picking a project keeps the tab you are on.
 - Its foot has All projects (`/projects`). New project is on that page, not in the switcher.
 
-**The avatar** is the GitHub picture, else initials, or a generic icon in a local `fact dev` session. It opens the user menu: who is signed in and how; **Admin**, in a group of its own, for factory admins and a local `fact dev`; the theme; Keyboard shortcuts; Privacy; and, apart, Sign out. A user's own settings join it later.
+**The avatar** is the GitHub picture, else initials, or a generic icon in a local `fact dev` session. It opens the user menu: who is signed in and how; **Admin**, in a group of its own, for factory admins and a local `fact dev`, with **Invite someone** under it where the factory can send [invitations](access.md#sign-in-is-github-by-invitation); the theme; Keyboard shortcuts; Privacy; and, apart, Sign out. A user's own settings join it later.
 
 **The theme** is Light, Dark or System, kept in the browser. Light is the default whatever the system's setting. Every page works in both themes.
 
