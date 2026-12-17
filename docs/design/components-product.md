@@ -176,7 +176,7 @@ Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is
 `plan/composer`. The session page's docked composer. Planning and AI edit are one page in two variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). From the top:
 
 1. A top rule.
-2. The guide `Callout`: `neutral` while the planner asks, `success` once its plan is complete, `error` for a failed commit.
+2. The guide `Callout`: `neutral` while the planner asks, `success` once its plan is complete, with what the commit writes as a `KeyValue` (the commit's subject in mono, the spec files, the tasks), `error` for a failed commit.
 3. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line.
 4. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the key hint in `Kbd`s, Send (`send`), then Commit plan (`done`).
 

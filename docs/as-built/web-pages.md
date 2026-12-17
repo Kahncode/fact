@@ -124,7 +124,7 @@ The running turn streams live in the place its recorded reply then takes. The pl
 
 Every change to a proposed task stores the whole proposal at once, and the planner hears of it on its next turn.
 
-Commit plan is on only while the session may commit and no message was sent since it was read. Its dialog lists what it will write, in order. A failed commit says why there, and committing again retries.
+Commit plan is on only while the session may commit and no message was sent since it was read. It commits at once. The callout above the composer lists what it will write (`commitRows`): the commit's subject, the spec files, the tasks, and the tracker task it closes when the plan replaces it. A failed or refused commit says why in the same callout, and committing again retries.
 
 After the run ended, a draft keeps its composer, where Send resumes the session. A committed session offers Continue, which starts a new session from it, and New task.
 

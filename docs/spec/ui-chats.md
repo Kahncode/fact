@@ -67,7 +67,9 @@ The composer is docked at the bottom of the conversation, with every action in i
 
 Commit plan is disabled, with a tooltip, until the planner says the plan is complete, and any new message disables it again.
 
-**Commit plan** opens a dialog that lists what it will write, in order: the spec files, the tasks to create or edit, and how the session's own task ends. It says nothing has reached the repository or the tracker until then, and offers Back to the plan and Commit plan.
+**Commit plan** commits on one click, with no dialog. Once the plan is complete, the callout above the composer lists what it will write: the commit's subject, the spec files, the tasks to create or edit, and the session's tracker task when the plan closes it. A commit that fails says why in the same place.
+
+Why no dialog: it covered the plan being committed and repeated what the page already shows, and the button is off until the planner says the plan is complete.
 
 **Once the run ended**, what shows depends on how:
 

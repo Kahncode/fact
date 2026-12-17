@@ -95,7 +95,8 @@ Every reply may carry the current *proposal*, which with the spec changes in the
 - the tasks to create: any number, with or without a parent and dependencies, each with its body, acceptance criteria, labels and priority;
 - the edits to existing tasks;
 - each task's mark, planned or ready, by how complete its plan is;
-- what becomes of the session's own task when it is a tracker task: *edited* into its plan and marked planned or ready, or *superseded*, closed as not planned with a comment linking the tasks created.
+- what becomes of the session's own task when it is a tracker task: *edited* into its plan and marked planned or ready, or *superseded*, closed as not planned with a comment linking the tasks created;
+- the subject of the commit that lands the spec: one line, a conventional commit subject saying what was decided, never only a task key.
 
 The planner follows the [sizing rules](planning.md#breaking-work-down); nothing else about the shape of a breakdown is enforced.
 
@@ -131,7 +132,7 @@ The spec lands through a PR like any change:
 2. It opens a PR from the work branch.
 3. It checks the files the PR changes against the project's planning paths, `planning.direct_paths`. It reads them from GitHub's list of the PR's files, never from the workspace.
 4. It waits for the required checks. A change of docs alone runs none.
-5. It squash-merges the PR as one commit and deletes the work branch.
+5. It squash-merges the PR as one commit, under the proposal's commit subject, and deletes the work branch.
 
 A change outside the planning paths fails the commit, names the files and merges nothing.
 
