@@ -8,7 +8,7 @@ removed factory pins leave `git worktree list`. Ended runs (`fact.cli.retention`
 ended; open runs are never touched. The chats' sandboxes (`fact.cli.light_cleanup`): their session folders of those
 runs, and the shared light containers nothing uses. In Docker (`fact.cli.sandbox_cleanup`), the containers and volumes
 of those runs, the sandbox images no remaining project version names and the tools volumes (`fact-harness`,
-betterleaks) of versions no remaining factory pin uses. `--older-than` is only a cutoff: it keeps the files and
+betterleaks) of versions no remaining factory pin uses, and the repository cache volumes no container mounts. `--older-than` is only a cutoff: it keeps the files and
 sandboxes of runs that ended more recently. `--dry-run` prints what it would do and changes nothing.
 """
 

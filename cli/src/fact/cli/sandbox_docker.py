@@ -11,6 +11,7 @@ from fact.core.light_sandbox import END_SESSION, LABEL_LIGHT, LIGHT_PREFIX, SESS
 from fact.core.sandboxes import (
     CONTAINER_PREFIX,
     IMAGE_PREFIX,
+    LABEL_REPOS,
     LABEL_RUN,
     LABEL_SANDBOX,
     LABEL_TOOLS,
@@ -68,6 +69,7 @@ class Volume:
     name: str
     run_label: str
     tools_label: str = ""  # its `fact.tools` label: the tool a tools volume holds
+    repos_label: str = ""  # its `fact.repos` label: `true` on a repository cache volume
 
     @property
     def run_id(self) -> str | None:
@@ -77,6 +79,11 @@ class Volume:
     def is_tools(self) -> bool:
         """A tools volume fact fills (`fact-tools-<tool>-...`), by its `fact.tools` label or its name."""
         return bool(self.tools_label) or self.name.startswith(TOOLS_VOLUME_PREFIX)
+
+    @property
+    def is_repos(self) -> bool:
+        """A repository cache volume (`fact-repos-...`), by its `fact.repos` label alone: a name is anyone's."""
+        return self.repos_label == "true"
 
 
 @dataclass(frozen=True)
@@ -135,8 +142,12 @@ class DockerCli:
         return [Container(*_fields(line, 3)) for line in lines]
 
     def volumes(self) -> list[Volume]:
-        fmt = f'{{{{.Name}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Label "{LABEL_TOOLS}"}}}}'
-        return [Volume(*_fields(line, 3)) for line in self._docker("volume", "ls", "--format", fmt)]
+        fmt = f'{{{{.Name}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Label "{LABEL_TOOLS}"}}}}\t{{{{.Label "{LABEL_REPOS}"}}}}'
+        return [Volume(*_fields(line, 4)) for line in self._docker("volume", "ls", "--format", fmt)]
+
+    def mounted_volumes(self) -> set[str]:
+        """Return the name of every volume a container mounts, running or stopped (Docker's `dangling=false`)."""
+        return set(self._docker("volume", "ls", "--filter", "dangling=false", "--format", "{{.Name}}"))
 
     def light_containers(self) -> list[LightContainer]:
         """Every shared light container (`fact.core.light_sandbox`), by its label or its name, with its state."""
