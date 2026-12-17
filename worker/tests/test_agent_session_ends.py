@@ -91,6 +91,12 @@ async def test_a_usage_limit_marks_the_step_with_its_reset_and_tells_the_runner(
     assert refusals == [Refusal(RESET)]  # the runner pauses its pools until the reset
 
 
+async def test_an_answer_that_does_not_match_the_schema_fails_the_step(env: Env) -> None:
+    got = await env.run(FakeHarness(result(answer={"status": "maybe", "summary": "?"})))
+    assert got.outcome == StepOutcome.FAILED_ERROR
+    assert "does not match its schema at status" in got.summary
+
+
 async def test_an_oversized_answer_fails_the_step(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(agent_outcome, "OUTPUTS_MAX_BYTES", 10)
     got = await env.run(FakeHarness())
