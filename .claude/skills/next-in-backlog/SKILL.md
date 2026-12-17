@@ -62,12 +62,13 @@ Done when: the user named one item or theme to plan, and said yes or no to each 
 
 ## 4. Side actions, if chosen
 
-Only what the user approved:
+Only what the user approved, and never on an issue whose status is In progress or later: it is frozen
+(`docs/guides/issues.md`, Never edit an issue a run has started).
 
 - Stale links: fix `docs/spec/backlog.md` as `docs/guides/planning.md` says (its own worktree at `origin/main`,
   `docs(spec): ...` commit, rebase, push to `main`), and update its "Last checked" date.
 - Promote: `gh issue edit <n> -R Kahncode/fact --remove-label fact:planned --add-label fact:ready` and set the status to
-  Todo (`docs/guides/issues.md`, Commands).
+  Todo (`docs/guides/issues.md`, Commands). A run may start at once, so promote only an issue whose text is final.
 - Triage: label as `docs/guides/issues.md` says.
 
 ## 5. Hand over

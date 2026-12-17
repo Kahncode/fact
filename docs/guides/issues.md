@@ -10,7 +10,7 @@ Pull requests are not a way to request work: they are opened by the factory (`fa
 
 ## Writing an issue
 
-**The plan lives in the issue body**, always the latest one. Keep it current by editing the body, not by adding comments.
+**The plan lives in the issue body**, always the latest one. Until a run starts on it, keep it current by editing the body, not by adding comments. After that, never edit it (below).
 
 Write these sections, in this order: `## Goal`, `## Read first` (exact files and spec sections), `## Do`, `## Out of scope`, `## Acceptance criteria`.
 
@@ -19,6 +19,23 @@ The factory reads the acceptance criteria from the `- [ ]` checklist under the `
 Create issues only after the person confirmed the breakdown in the conversation, and after the spec changes they rely on are on `main` ([Planning](planning.md)).
 
 The PR, not the issue, describes the code as built.
+
+## Never edit an issue a run has started
+
+**Once an issue's status is In progress or later, never edit its title, body, labels or links: they are frozen.** No exception for a small fix or a clarification. The agent works from the text it was given when it started: an edit does not reach it, and leaves the issue saying something other than what is being built.
+
+When something must change after that:
+
+- new or different work is a new issue, blocked by the running one when it builds on its code;
+- a correction the running work needs goes to the person, who can send the run an instruction in the UI or stop it.
+
+**A `fact:ready` issue can start at any second**: the scheduler picks it up as soon as a slot is free and its blockers are closed. Reading its status and then editing it is a race. To edit one that has not started:
+
+1. Set it `fact:planned`, so no run starts it.
+2. Read its status again. If it is In progress or later, put `fact:ready` back and stop: it is frozen.
+3. Edit it, read it back, then set it `fact:ready` again.
+
+So file an issue `fact:ready` only when its text is final. While it is still being discussed, it is `fact:planned`.
 
 ## Approved mockups
 
@@ -54,7 +71,7 @@ The labels exist already (**Sync labels**, in the project's Settings tab, create
 
 ### `fact:ready` or `fact:planned`
 
-Create a leaf issue, standalone or a sub-issue, `fact:ready`. Create a parent `fact:planned`, unless the person said `fact:ready`.
+Create a leaf issue, standalone or a sub-issue, `fact:ready` once its text is final, as a run may start it at once. Create a parent `fact:planned`, unless the person said `fact:ready`.
 
 The person approves a plan by setting its parent `fact:ready`; a sub-issue runs only once every ancestor is ready ([Scheduling](../spec/scheduling.md)). Never set a parent `fact:ready` yourself.
 
@@ -158,6 +175,7 @@ Write a body to a file in the scratchpad and pass it with `--body-file`.
 | Read | `gh issue view <n> --json number,title,body,labels,comments,state,stateReason` |
 | List | `gh issue list --state open --label <label> --json number,title,labels` |
 | Comment | `gh issue comment <n> --body-file <file>` |
+| Read the status, before any edit | `gh api graphql -f query='{repository(owner:"Kahncode",name:"fact"){issue(number:<n>){status{name}}}}'` |
 | Change labels | `gh issue edit <n> --add-label ... --remove-label ...` |
 | Create a sub-issue | `gh issue create --parent <parent> ...` |
 | Make an issue a sub-issue | `gh issue edit <parent> --add-sub-issue <child>` |
@@ -168,6 +186,8 @@ A run's task key looks like `gh:Kahncode/fact#12`; the issue number is the part 
 Close as completed only work that is really done: the factory closes its own issues when their PRs merge, and a completed close satisfies dependencies.
 
 ### Blocked-by links
+
+Create an issue that has a blocker `fact:planned`, add the link, then set it `fact:ready`: created ready, it can start before the link exists.
 
 The link takes the blocker's database id, not its `#number`:
 
