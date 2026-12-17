@@ -4,7 +4,7 @@ What a loaded version's config must hold before its workflows run (`loader.load_
 Its `fact` range includes this fact version (`project` when the factory moved past it, `factory` when it only allows
 newer ones), `.fact/project.yaml` parses (`project`; its `runner_pool` names one of its own pools),
 and on a `docker` pool each sandbox its workflows name has its folder and builds (`project`), with Docker available
-(`machine`).
+(`machine`), and no workflow's `sandbox_args` weakens the isolation unless the pool's owner allows it (`project`).
 """
 
 import re
@@ -23,6 +23,7 @@ from fact.core.project_config import (
     project_pool,
 )
 from fact.core.refusals import RefusalClass
+from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import LIGHT_SANDBOX, SANDBOXES_SUBDIR
 from fact.sdk.base import FactWorkflow
 from fact.worker.load_errors import DOCKER, IncompatibleProjectError, WorkflowLoadError
@@ -101,3 +102,15 @@ async def sandbox_images(project: str, checkout: Path, names: set[str], cache: s
         raise IncompatibleProjectError(str(exc), sandbox=exc.sandbox, file=file) from exc
     except DockerUnavailableError as exc:  # the runner's machine: tried again each round
         raise WorkflowLoadError(str(exc), cause=DOCKER) from exc
+
+
+def check_sandbox_args(project: str, workflows: tuple[type[FactWorkflow], ...], entry: RunnerPool) -> None:
+    """Refuse a version whose workflows pass `docker run` arguments the runner's pool `entry` refuses, naming each."""
+    refused = [
+        f"workflow {cls.__name__}: {', '.join(map(str, found))}"
+        for cls in workflows
+        if (found := entry.refused_sandbox_args(getattr(cls, "sandbox_args", ())))
+    ]
+    if refused:
+        msg = f"project {project}: sandbox_args the runner of pool {entry.name} refuses: {'; '.join(refused)}"
+        raise IncompatibleProjectError(msg)

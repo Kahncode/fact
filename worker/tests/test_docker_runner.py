@@ -27,10 +27,10 @@ pytestmark = [needs_docker, pytest.mark.timeout(300)]  # the first test builds t
 
 def test_run_args_order_and_no_host_mount() -> None:
     pool = RunnerPool(pool="acme/docker", run_args=["--pool-arg"])
-    args = run_args("r1", "img:tag", pool, ["--workflow-arg"])
+    args = run_args("r1", "img:tag", pool, ["--shm-size=1g"])
 
     assert args[2:6] == ["--cap-drop", "ALL", "--security-opt", "no-new-privileges"]
-    assert args.index("--pids-limit") < args.index("--pool-arg") < args.index("--workflow-arg") < args.index("img:tag")
+    assert args.index("--pids-limit") < args.index("--pool-arg") < args.index("--shm-size=1g") < args.index("img:tag")
     assert "-v" not in args
     assert "--volume" not in args
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]

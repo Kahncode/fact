@@ -9,7 +9,8 @@ so the workflow sandbox can import them again by name. Its project hooks, `.fact
 the very workflow classes its version registers; the `fact.hook` workflow calls them (`hook_workflow.py`). A version's `runner_pool` names one of its own pools (`pools`,
 keyed `<project>/<pool>`; the factory project's are the factory settings'). A runner runs the pool as its entry for it
 says (`runner.pools`, else `docker`): run `docker`, it builds the sandbox images its workflows name (`sandboxes.py`); a
-version whose images cannot be built is refused like a broken workflow.
+version whose images cannot be built is refused like a broken workflow, and so is one whose workflow's `sandbox_args`
+the pool's entry refuses (`fact.core.sandbox_args`).
 A version whose `.fact/project.yaml` declares a `fact` range excluding this fact version is refused before its
 workflows are imported, and so is one that fails the rest of `fact.sdk.check` (`python -m fact.sdk.check`): a workflow
 importing more of fact than `fact.sdk`, a prompt or script it names missing, an invalid step declaration. A runner refuses a version whose harnesses reference a secret its environment does not supply
@@ -32,6 +33,7 @@ from fact.core.project_config import (
     for_project,
     project_pool,
 )
+from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings, get_settings
 from fact.worker.bases import Bases, combined_checkout, extends_of
 from fact.worker.home_git import (
@@ -45,7 +47,14 @@ from fact.worker.home_git import (
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
 from fact.worker.project_version import ProjectWorkflows
 from fact.worker.secrets import check_secrets, runner_secrets
-from fact.worker.version_checks import check_range, pool_of, project_config_of, sandbox_images, sandbox_names
+from fact.worker.version_checks import (
+    check_range,
+    check_sandbox_args,
+    pool_of,
+    project_config_of,
+    sandbox_images,
+    sandbox_names,
+)
 from fact.worker.workflow_imports import checked_workflows
 from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner, SandboxRestrictions
 
@@ -216,6 +225,8 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         images: Mapping[str, str] = {}
         if docker or pool.runner_workflow is not None:  # a `github` pool's job builds its images itself
             names = sandbox_names(project, checkout, default_sandbox, workflows)
+            # a `github` pool's job runs its container as a default entry does
+            check_sandbox_args(project, workflows, run if docker and run is not None else RunnerPool(pool=pool.name))
             images = await sandbox_images(project, checkout, names) if docker else {}
     except WorkflowLoadError as exc:
         exc.pool = exc.pool or (project_pool(project, config).name if config is not None else "")

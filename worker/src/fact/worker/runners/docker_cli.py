@@ -78,11 +78,15 @@ def run_args(  # noqa: PLR0913 - the run, its image and its pool's and workflow'
     """
     `docker run` arguments: fact's hardening, then the pool's `run_args`, then the workflow's, so the most specific wins.
 
+    `RunnerError` when the pool refuses one of the workflow's arguments (`RunnerPool.refused_sandbox_args`): the version
+    was refused when it loaded, and this checks again just before the container starts.
+
     The only mounts are the run's named volume, the tools volume read-only (`sandbox_tools`: the push check's
     betterleaks), the harness volume read-only (`sandbox_harness`: `fact-harness` at the factory SHA, which a later run
     executes too) and, for a light workspace, its repository cache volume at `/repos`, read-only (`repo_cache`): no
     bind mount, no Docker socket.
     """
+    _check_sandbox_args(pool, sandbox_args)
     own = _own(container_name(run_id), f"{LABEL_RUN}={run_id}", volume_name(run_id))
     own += _read_only(tools_volume, harness_volume, repos_volume)
     return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
@@ -102,11 +106,18 @@ def light_run_args(  # noqa: PLR0913 - the container, its image and its pool's a
     `docker run` arguments of a pool's shared light container (`fact.core.light_sandbox`): as a run's, but its own.
 
     Labeled with the pool's key instead of a run, its volume (named as it) at `/workspace` holding one folder per
-    session; the same read-only mounts as a light run's container.
+    session; the same read-only mounts as a light run's container, and the same check of the workflow's arguments.
     """
+    _check_sandbox_args(pool, sandbox_args)
     own = _own(name, f"{LABEL_LIGHT}={pool.name}", name)
     own += _read_only(tools_volume, harness_volume, repos_volume)
     return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
+
+
+def _check_sandbox_args(pool: RunnerPool, sandbox_args: Sequence[str]) -> None:
+    if refused := pool.refused_sandbox_args(sandbox_args):
+        msg = f"runner pool {pool.name} refuses the workflow's sandbox_args: {', '.join(map(str, refused))}"
+        raise RunnerError(msg)
 
 
 def _own(name: str, label: str, volume: str) -> list[str]:

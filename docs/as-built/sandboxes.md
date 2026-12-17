@@ -27,7 +27,19 @@ The container starts with these arguments, in this order:
 
 fact itself adds no bind mount and no Docker socket.
 
-Nothing refuses what a workflow puts in `sandbox_args`. They come last, after fact's hardening and the runner's arguments, so a project's workflow can weaken the isolation, with `--privileged` or a host mount for example.
+### A workflow's arguments
+
+A workflow's `sandbox_args` come last, after fact's hardening and the runner's arguments, so each one overrides both. The runner refuses those that weaken the isolation (`core/src/fact/core/sandbox_args.py`): more rights, the host's files, the host's or another container's namespaces, published ports, a `--memory`, `--cpus` or `--pids-limit` above the pool entry's own or unlimited, and what fact sets itself (the name, labels, entrypoint and image). The rest passes, such as `--env`, `--shm-size`, `--tmpfs` and `--ulimit`.
+
+They are read as Docker's own flag parser reads them: `--flag value`, `--flag=value`, a short flag joined to its value (`-v/host:/x`) or after a cluster of booleans (`-itv`), and `--net` for `--network`. Anything it cannot read is refused: an unknown flag, a flag without its value, a size or number it cannot parse, and an argument that is no option, which Docker would take for the image.
+
+A pool entry's `allow_unsafe_sandbox_args` (off by default) lets its owner allow them all, limits included.
+
+The check runs at three places:
+
+- **Load.** A runner refuses a version whose workflow has a refused argument, as a `project` refusal naming the workflow and the argument ([workflow versions](workflow-versions.md)). A `github` pool's version is checked against a default entry, as its job runs.
+- **Start.** `docker_cli.run_args` and `light_run_args` check again and raise `RunnerError` before a run's own container or a pool's shared light container starts. The cache container takes no workflow argument.
+- **Project check.** `fact.sdk.check` reports the same arguments. It knows no runner, so a limit passes there when it is bounded.
 
 A GitHub runners job runs its container with fact's default limits.
 

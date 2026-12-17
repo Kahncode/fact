@@ -13,6 +13,8 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - the step declarations are valid (each harness a `Harness`, one declaring `resume` wherever a step resumes its
   session: an `Interactive` step, an `Agent` that asks), and `workflows.plan`, when set, in `.fact/project.yaml` names a
   workflow that exists;
+- no workflow's `sandbox_args` weakens the sandbox's isolation (`fact.core.sandbox_args`), as a runner refuses unless
+  its owner allows it;
 - the folder holds at least one workflow file, except the factory project's (`factory/.fact/`), which may hold none;
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
   (or `*`) and names only prompts that exist;
@@ -52,8 +54,10 @@ from fact.core.project_config import (
     load_project_config,
     load_repo_config,
 )
+from fact.core.sandbox_args import refused_sandbox_args
 from fact.core.settings import REPO_ROOT
 from fact.core.version import VERSION
+from fact.sdk.base import FactWorkflow
 from fact.sdk.check_experiments import base_problems
 from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
 from fact.sdk.check_schedules import schedule_problems
@@ -131,6 +135,22 @@ def repo_config_problems(fact_dir: Path) -> list[Problem]:
     return []
 
 
+def sandbox_args_problems(workflows: Sequence[type[FactWorkflow]]) -> list[Problem]:
+    """
+    Report the workflows' `sandbox_args` a runner refuses by default (`fact.core.sandbox_args`), as when it loads.
+
+    The check knows no runner: a limit (`--memory`, `--cpus`, `--pids-limit`) passes when bounded, and a runner whose
+    owner allows them (`allow_unsafe_sandbox_args`) loads what this reports.
+    """
+    return [
+        Problem(
+            f"workflow {cls.__name__}", f"sandbox_args: {refused} is refused by a runner unless its owner allows it"
+        )
+        for cls in workflows
+        for refused in refused_sandbox_args(cls.sandbox_args, None)
+    ]
+
+
 def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     """Check the project's `.fact/` folder against fact `version`; every problem found, none when it passes."""
     config, problems = config_problems(fact_dir, version)
@@ -143,7 +163,7 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     problems += hook_file_problems(fact_dir)
     modules, failed = import_workflow_modules(fact_dir)
     workflows = [cls for module in modules.values() for cls in workflow_classes(module)]
-    problems += failed + workflow_problems(workflows, fact_dir)
+    problems += failed + workflow_problems(workflows, fact_dir) + sandbox_args_problems(workflows)
     if config is not None and not failed:
         problems += config_names_problems(config, workflows)
     if not failed:
