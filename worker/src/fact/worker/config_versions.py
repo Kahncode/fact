@@ -9,7 +9,7 @@ that version (`loader.load_project`), starts its Temporal workers under its own 
 one drains: its workers poll until Temporal reports no run pinned to it (`deployments.version_drained`), then stop. A
 project with no current version (refused at start) is watched too, its `incompatible` record cleared once one loads.
 Each round reads the registry again (`VersionOps.homes`): a project created since is loaded, one deleted is dropped
-(its workers stop, then `VersionOps.drop` removes its deployment and pins, tried every round until it succeeds), as is
+(its workers stop, then `VersionOps.drop` removes a runner's pins of it, tried every round until it succeeds), as is
 one the worker still keeps on disk (`VersionOps.kept`) without the registry listing it. Nothing drains: the API
 refuses to delete a project while one of its runs is open.
 A version that fails to load (or cannot be made current) is refused (`load_errors.Refused`, by where its fix is made):

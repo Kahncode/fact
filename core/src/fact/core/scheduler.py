@@ -10,8 +10,8 @@ still has it.
 
 `plan` is `fact scheduler status`: every candidate in start order and why each one waits, if it does. It is pure and
 deterministic. Each project's candidates are ordered on their own; the projects take turns, the one with the fewest
-active runs first (then by name), each offering its next task into its runner pool's free slots: projects naming the
-same pool share its `max_concurrent_runs`, and a new task starts only within the free slots the pool's connected
+active runs first (then by name), each offering its next task into its runner pool's free slots: a pool serves one project alone
+(`fact.core.pools`), and a new task starts only within its `max_concurrent_runs` and the free slots the pool's connected
 runners advertise (`fact.core.capacity`), and never while the pool is paused (POOL_PAUSED, `fact.core.pool_pause`).
 A run asking for a slot is listed by its pool's cap alone: which of them a paused pool holds is the API's to decide
 when it grants them (`fact.api.run_holds`).
@@ -41,10 +41,10 @@ class Hold(StrEnum):
     DEPENDENCY = "dependency"  # a dependency is not done
     PARENT = "parent"  # an ancestor (parent issue) is not marked ready: its label gates the task
     FAILURE_CAP = "failure_cap"  # its last `concurrency.max_failed_runs` runs failed: a person restarts it
-    CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`, across every project on it
+    CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`
     RUNNERS = "runners"  # no runner of its pool is connected with a free slot
-    # its runner pool is paused, or blocked by a paused pool (`fact.core.pool_pause`): its runners' account is inside
-    # its usage reserve, or a person paused it; `paused` is the project's
+    # its runner pool is paused (`fact.core.pool_pause`): its runners' account is inside its usage reserve, or a person
+    # paused it; `paused` is the project's
     POOL_PAUSED = "pool_paused"
     INCOMPATIBLE = "incompatible"  # its project's `fact` range excludes this fact version: the worker refuses it
     # a factory problem refuses its project (a runner pool the factory lacks, a `fact` range only a newer fact
@@ -261,8 +261,8 @@ def queue(ready: ReadyTasks) -> tuple[list[PlannedRequest], list[PlannedTask]]:
 
     A run asking for a slot takes its pool's next free one under the cap before any new task. Each project's tasks are
     ordered on their own by effective priority, then id. The projects take turns, the one with
-    the fewest active runs first (then by name), each offering its next task; a project fills only its runner pool's
-    slots, shared with the other projects on it, and within the free slots its connected runners advertise (RUNNERS),
+    the fewest active runs first (then by name), each offering its next task; a project fills only its own runner pool's
+    slots, and within the free slots its connected runners advertise (RUNNERS),
     none while the pool is paused (POOL_PAUSED).
     """
     slots = _Slots(ready)

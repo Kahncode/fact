@@ -39,7 +39,12 @@ async def run(role: str, generation: str | None = None, options: RunnerOptions |
 
 def _args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m fact.worker")
-    parser.add_argument("--role", choices=ROLES, required=True, help="control: workflows; runner: workspaces")
+    parser.add_argument(
+        "--role",
+        choices=ROLES,
+        required=True,
+        help="control: workflows; runner: workspaces; github-job: one run in a GitHub runners job",
+    )
     parser.add_argument("--generation", help="the worker generation to serve (`<data_dir>/run/generations/<id>.json`)")
     parser.add_argument(
         "--pool",

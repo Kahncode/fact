@@ -35,7 +35,7 @@ from fact.core.step_protocol import INPUT_ENV, RESULT_ENV
 from fact.core.version import VERSION
 
 COMMIT_MESSAGE = "chore(fact): add fact's config, extending fact's stock workflows"
-# `planning.direct_paths`: what a planning run pushes straight to the default branch, the docs and top-level Markdown.
+# `planning.direct_paths`: what a planning run's commit may merge through its own PR, the docs and top-level Markdown.
 PLANNING_PATHS = ("docs/**", "*.md")
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git's empty tree, the base of a home with no default branch
 HOME_ROLE = "app"  # the home's role in `project.yaml`: one repository per project

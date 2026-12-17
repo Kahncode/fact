@@ -1,8 +1,10 @@
 """
 Hydrate: re-read one task and its relations from GitHub in one GraphQL query and write it to the mirror.
 
-A task GitHub no longer has (deleted, or out of the App's reach) leaves the mirror. Called after each of fact's
-write-backs (`report_status`, through `POST /api/v1/tasks/{key}/hydrate`), and before a start once `start_next` exists.
+A task GitHub no longer has (deleted, or out of the App's reach) leaves the mirror, or stays closed when a run
+references it (`store.remove`). Called through `fact.api.mirror.refresh` after each of fact's write-backs
+(`report_status`, through `POST /api/v1/tasks/{key}/hydrate`) and on a GitHub webhook delivery, and by `start_next`
+before it starts an issue (`fact.api.scheduler`).
 """
 
 from datetime import UTC, datetime
