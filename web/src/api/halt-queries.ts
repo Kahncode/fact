@@ -3,11 +3,11 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// The kill switch (docs/spec/operations.md, Kill switch): the factory's halt, Halt, Release and Stop all. Admin's Kill
-// switch page reads the halt from its own route; every page's banner reads it from the session, which every signed-in
+// The kill switch (docs/spec/operations.md, Kill switch): the factory's halt, Halt, Release and Stop all. Admin's
+// Danger zone reads the halt from its own route; every page's banner reads it from the session, which every signed-in
 // person may read, again each minute so a halt set with `curl` shows without a reload.
 
-/** The factory's halt, as Admin's Kill switch page reads it (a factory admin's route); null while not halted. */
+/** The factory's halt, as Admin's Danger zone reads it (a factory admin's route); null while not halted. */
 export const haltQuery = queryOptions({
   queryKey: ["admin", "halt"],
   queryFn: async () => {
