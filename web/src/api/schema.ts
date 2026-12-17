@@ -3139,7 +3139,7 @@ export interface components {
             task_key: string;
         };
         /** @enum {string} */
-        Access: "read" | "write" | "control" | "merge";
+        Access: "read" | "write" | "control" | "merge" | "rerun";
         /** ActiveRuns */
         ActiveRuns: {
             /** Active */

@@ -52,13 +52,14 @@ from standard_env import RUNNER_QUEUE
 from standard_inputs import BRANCH, CLEAN_REVIEW, LEARNED, LOW_RISK, REPLY
 from standard_pr_fakes import FakePRSteps
 from standard_question_fakes import FakeQuestionSteps
+from standard_rerun_fakes import FakeRerunSteps
 from temporalio import activity
 from temporalio.client import Client
 from temporalio.exceptions import ApplicationError
 
 
 @dataclass
-class FakeActivities(FakePRSteps, FakeQuestionSteps):
+class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
     """Scripted step results. `test_failures` is how many `test` checks fail before one passes."""
 
     test_failures: int = 0

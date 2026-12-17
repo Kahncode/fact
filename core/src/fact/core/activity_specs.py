@@ -57,6 +57,7 @@ from fact.core.activity_contract import (
     REPORT_STATUS,
     REPOSITORY_SETUP,
     REQUEST_REVIEW,
+    RERUN_CI,
     RESTORE_SESSION,
     SAVE_SESSION,
     SCRIPT_STEP,
@@ -174,6 +175,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # each attempt one round of polls over the open PRs; the run passes what is left of its 30 days
     WAIT_FOR_REVIEW: ActivitySpec("control", REVIEW_TIMEOUT, POLL_RETRY, attempt_duration=CONTROL_DURATION),
     MERGE_CHANGE_SET: _EXTERNAL,
+    RERUN_CI: _EXTERNAL,  # idempotent: an Actions run already re-run is not re-run again
     RECORD_RUN_STARTED: _CONTROL,
     RECORD_RUN_FINISHED: _CONTROL,
     RECORD_RUN_SLOT: _CONTROL,

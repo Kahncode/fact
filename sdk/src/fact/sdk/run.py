@@ -46,6 +46,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.asking import AskSteps
     from fact.sdk.base_sync import BaseSyncSteps
     from fact.sdk.checkpoints import CheckpointSteps
+    from fact.sdk.ci_reruns import CIRerunSteps
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
     from fact.sdk.dry_runs import DryRunSteps
@@ -147,6 +148,11 @@ class Run(RunWorkspace):
     def pool_holds(self) -> PoolHoldSteps:
         """A paused pool's hold on the run at its next step that needs the runner, and a usage limit's wait."""
         return PoolHoldSteps(self)
+
+    @cached_property
+    def ci_reruns(self) -> CIRerunSteps:
+        """CI re-run once per head commit for a CI fix's temporary cause, and its flaky tests filed (`fact.sdk.ci_reruns`)."""
+        return CIRerunSteps(self)
 
     @cached_property
     def experiments(self) -> ExperimentSteps:

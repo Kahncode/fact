@@ -33,6 +33,7 @@ API_PREFIX = "/api/v1"
 GITHUB_API_URL = "https://api.github.com"
 REFRESH_MARGIN = timedelta(minutes=5)  # GitHub's installation tokens last an hour
 REFUSED = frozenset({HTTPStatus.FORBIDDEN, HTTPStatus.CONFLICT})  # never granted on a retry
+GRANT_REFUSED = "GitHubTokenRefused"  # the error type of a token the API refused for good
 log = get_logger(__name__)
 
 
@@ -109,7 +110,7 @@ class ApiGitHub:
         response = await self._http.post(f"{self._base}/runner/runs/{run_id}/github-token", json=body)
         if response.status_code in REFUSED:
             msg = f"the API refused a GitHub token for run {run_id} ({response.status_code}): {_detail(response)}"
-            raise ApplicationError(msg, type="GitHubTokenRefused", non_retryable=True)
+            raise ApplicationError(msg, type=GRANT_REFUSED, non_retryable=True)
         response.raise_for_status()
         answer = response.json()
         token = _Token(answer["token"], datetime.fromisoformat(answer["expires_at"]), run_id, access)

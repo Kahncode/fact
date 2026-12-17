@@ -46,7 +46,7 @@ A transient GitHub error only skips a poll. A 401, 404 or 422 fails the wait.
 
 ### What a failure reports
 
-`outputs.failures` holds each failed check apart, with its name, conclusion, link and an excerpt of its log of at most 4 KB. The step's summary is capped at 2 KB, too small for even one, so it carries the names and what fits.
+`outputs.failures` holds each failed check apart, with its name, conclusion, link, its Actions job's `job_id` when it is one, and an excerpt of its log of at most 4 KB. The step's summary is capped at 2 KB, too small for even one, so it carries the names and what fits.
 
 The excerpt shows where the job failed, not how its log ended. In order of priority it keeps pytest's short summary, the failing step's output up to its first error, the tracebacks, and other failed lines, and it counts the lines left out between them.
 
@@ -72,6 +72,22 @@ CI is always read again after a fix, because the branch and CI are the truth, no
 The second case is a fix session's question answered after a long wait: the fresh workspace merged the base, so the failure the question was about no longer describes the head. The session is not resumed, and the person's answer goes to the next session as an instruction. Other sessions still resume, because an answer still applies to their work.
 
 The loop sees the moved branch through a counter on the run, not through the slot's return value, so it covers a project's own `ci_fix` callable too. It stays bounded: each uncounted round needs a fresh workspace and a base that moved.
+
+### Re-running CI that failed outside the change
+
+The run's `ci_reruns` component (`sdk/src/fact/sdk/ci_reruns.py`) holds the re-runs. Before each fix, the loop arms it with the failed CI, and the default `ci_fix` slot gives the session its `hand_back`, which sees a blocked answer before it is resumed or asked about ([Agent sessions](agent-sessions.md)). A blocked answer with a `temporary_cause` (`core/src/fact/core/ci_reruns.py`):
+
+- on a head commit already re-run: is left to the session's rules, resumed once if retryable, then asked. The fix's context says the jobs were re-run already;
+- with a failed check that is not an Actions job (no `job_id` in its failure), or a re-run GitHub refuses: is asked at once, the reason added to the question;
+- else: `rerun_ci` re-runs the jobs, each flaky test is filed, and the result goes back to the loop marked `handed_back`. The loop then waits for CI on the same head, counting no fix.
+
+`rerun_ci` (`worker/src/fact/worker/activities/ci_rerun.py`) reads each failed job for its Actions run and attempt, then the run. A run whose attempt is past the job's, or that is not completed, was re-run already, by an earlier attempt or by a person, and is skipped; any other gets `POST .../actions/runs/{id}/rerun-failed-jobs`. So a retry or a worker restart never starts a second re-run, and nothing is kept in the process. It is its own step, stage `rerun_ci`.
+
+It asks for the `rerun` access, `control` plus `actions: write`, for this call alone (`core/src/fact/core/github/run_access.py`). GitHub refuses to mint a token with a permission the installation lacks with a 422, which the API answers as a 403: the activity ends `needs_human` with `refused`, and every other control activity keeps its own token.
+
+The wait after a re-run passes the re-run jobs' ids (`rerun_jobs`). Right after the request GitHub still lists each job's failed attempt as the latest check run, until the new attempt appears under a new id, so a poll counts those ids as pending.
+
+Flaky tests are filed with no session (`core/src/fact/core/flaky_tests.py`), through `file_follow_ups` in the stage `follow_ups`. The open tasks are read once; one whose body starts with the test's marker (`<!-- fact:flaky-test <key> -->`, the key a hash of the test id) or whose title names the test covers it. An idea gets an appended occurrence, a planned or ready task is listed as covering it, and otherwise one idea per test is created, its proposal ref `flaky-<key>`. The markers make each write idempotent. Once CI was read again, `settle` records `ci_passed` on the re-run step (`record_step_outcome`) and appends to each idea whether its job passed.
 
 ## Merging the base branch
 

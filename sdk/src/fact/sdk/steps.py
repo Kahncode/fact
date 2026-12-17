@@ -57,6 +57,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.changes import skips_without_change
     from fact.sdk.checkpoints import wip_message
     from fact.sdk.outcomes import RunEnded, step_ended
+    from fact.sdk.sessions import HandBack
     from fact.sdk.stages import Stage
 
 if TYPE_CHECKING:
@@ -186,6 +187,7 @@ class Agent[A: BaseModel](Step):
         pr_text: bool | None = None,
         required: bool = True,
         supersede_on_base_merge: bool = False,
+        hand_back: HandBack | None = None,
     ) -> AgentResult[A]:
         """
         Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.
@@ -193,7 +195,8 @@ class Agent[A: BaseModel](Step):
         Not `required`, an activity that failed gives a `failed_error` result instead of failing the run. A step that
         `writes` checkpoints at the end, whatever happened, a stop included. With `supersede_on_base_merge` (a CI fix),
         a question answered across a base merge ends the session `superseded` instead of resuming it
-        (`AgentSteps.session`).
+        (`AgentSteps.session`). `hand_back` takes a blocked answer back before it is resumed or asked about
+        (`fact.sdk.sessions.HandBack`).
         """
         pr_text = self.pr_text if pr_text is None else pr_text
         outside: dict[str, list[str]] = {}
@@ -215,6 +218,7 @@ class Agent[A: BaseModel](Step):
                 writes=self.writes,
                 harness=self.harness,
                 supersede_on_base_merge=supersede_on_base_merge,
+                hand_back=hand_back,
             )
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             run.raise_if_stopped()

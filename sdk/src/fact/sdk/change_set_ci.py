@@ -6,6 +6,8 @@ The CI loop of a `ChangeSet` call (`fact.sdk.change_set_flow`): wait for CI, fix
   a push and CI again, at most `max_base_syncs` times per loop.
 - **A fix reads CI again**: a fix that committed nothing reads CI on the same head, and a fix during which the branch
   took the base is not counted.
+- **A temporary cause re-runs CI**: a fix blocked on a cause outside the change (`fact.sdk.ci_reruns`) re-runs the
+  failed jobs once per head commit and CI is read again, with no gate and no fix counted.
 """
 
 from collections.abc import Sequence
@@ -20,6 +22,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.base_sync import SYNC_STAGE, unresolved
     from fact.sdk.checks import Checks
     from fact.sdk.ci_logs import write_ci_logs
+    from fact.sdk.ci_reruns import Rerun
     from fact.sdk.failures import ci_failure_context
     from fact.sdk.outcomes import needs_human, stage_end
     from fact.sdk.pull_requests import CI_STAGE
@@ -97,15 +100,18 @@ class ChangeSetCI:
         `not_passed` when a fix does not pass.
 
         CI is always read again after a fix: a fix that committed nothing reads it on the same head (a person may have
-        re-run it), counted as a fix used. A fix during which the branch took the base (its question answered across
+        re-run it), counted as a fix used. A fix blocked on a temporary cause whose answer re-ran the failed jobs
+        (`fact.sdk.ci_reruns`) is not counted: CI is read again on the same head, the re-run jobs pending until their
+        new attempt is listed. A fix during which the branch took the base (its question answered across
         a fresh workspace's catch-up, so the session was superseded rather than resumed on a stale failure) is not
         counted: the merge is pushed and CI read on the new head, and a fresh fix follows if it is red again.
         """
         current = list(prs)
         limit = self.step.max_ci_fixes_on(self.run)
         fixes = 0
+        rerun: Rerun | None = None
         while True:
-            results = [(pr, await self.run.pull_requests.wait_for_ci(pr)) for pr in current]
+            results = await self._read_ci(current, rerun)
             failed = [(pr, r) for pr, r in results if r.outcome != StepOutcome.PASSED]
             if not failed:
                 return "passed"
@@ -118,6 +124,9 @@ class ChangeSetCI:
                 return "out_of_attempts"
             merges = self.run.base_sync.base_merges
             pushed = await self._fix_ci(failed)
+            if (rerun := self.run.ci_reruns.take()) is not None:
+                workflow.logger.info("the CI fix found a temporary cause; the failed jobs were re-run")
+                continue  # not a fix: CI is read again on the same head
             if pushed is None:
                 return "not_passed"
             if self.run.base_sync.base_merges > merges:
@@ -128,14 +137,24 @@ class ChangeSetCI:
                     workflow.logger.info("the CI fix committed nothing; reading CI again on the same head")
             current = pushed
 
+    async def _read_ci(self, prs: list[PRRef], rerun: Rerun | None) -> list[tuple[PRRef, StepResult]]:
+        """Wait for CI on each PR; after a re-run, its jobs pending until listed again, and what it gave recorded."""
+        again = rerun.result.jobs if rerun is not None else []
+        results = [(pr, await self.run.pull_requests.wait_for_ci(pr, rerun_jobs=again)) for pr in prs]
+        if rerun is not None:
+            await self.run.ci_reruns.settle(rerun, results)
+        return results
+
     async def _fix_ci(self, failed: list[tuple[PRRef, StepResult]]) -> list[PRRef] | None:
         """
         Run the `ci_fix` slot and push what it committed (a base merge included); None if it did not pass.
 
-        The failed jobs' whole logs are written in the workspace first, and their paths named in the slot's context.
+        The failed jobs' whole logs are written in the workspace first, and their paths named in the slot's context,
+        with a word on a re-run already done on this head (`CIRerunSteps.arm`).
         """
         logs = await write_ci_logs(self.run, failed)  # the whole logs, for the session to search
-        if not await self.step.ci_fix_slot(self.step, self.run, ci_failure_context(failed, logs)):
+        context = "\n\n".join(p for p in (ci_failure_context(failed, logs), self.run.ci_reruns.arm(failed)) if p)
+        if not await self.step.ci_fix_slot(self.step, self.run, context):
             return None
         return await self.push()
 

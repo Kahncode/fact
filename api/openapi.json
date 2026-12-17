@@ -55,7 +55,8 @@
           "read",
           "write",
           "control",
-          "merge"
+          "merge",
+          "rerun"
         ],
         "type": "string"
       },

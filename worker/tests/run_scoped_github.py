@@ -25,6 +25,7 @@ class FakeApi:
     github_token: str
     run_tokens: int = 0
     accesses: list[str] = field(default_factory=list)
+    refused: frozenset[str] = frozenset()  # accesses refused (403), as for a permission the App lacks
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
         expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
@@ -37,11 +38,16 @@ class FakeApi:
         if request.headers.get("Authorization") != f"Bearer {RUN_TOKEN}":
             return httpx.Response(401, json={"detail": "not the run's token"})
         if path == f"/api/v1/runner/runs/{RUN.run_id}/github-token":
-            self.accesses.append(json.loads(request.content)["access"])
-            return httpx.Response(200, json={"token": self.github_token, "expires_at": expires})
+            return self._github_token(json.loads(request.content)["access"], expires)
         if path == "/api/v1/runner/github-identity":
             return httpx.Response(200, json={"name": "fact[bot]", "email": "1+fact[bot]@users.noreply.github.com"})
         return httpx.Response(404)
+
+    def _github_token(self, access: str, expires: str) -> httpx.Response:
+        self.accesses.append(access)
+        if access in self.refused:
+            return httpx.Response(403, json={"detail": f"the GitHub App lacks a permission of {access} access"})
+        return httpx.Response(200, json={"token": self.github_token, "expires_at": expires})
 
 
 def run_scoped(api: FakeApi, github: httpx.MockTransport) -> RunScopedGitHub:

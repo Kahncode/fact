@@ -34,6 +34,7 @@ What a run may ask for (`core/src/fact/core/github/run_access.py`):
 | `write` | The push alone | Contents and workflows write; GitHub refuses an App's push touching `.github/workflows/` without the second |
 | `control` | A run's control activities | Contents read; pull requests and issues write; checks, statuses and Actions read |
 | `merge` | Merging | `control` plus contents and workflows write |
+| `rerun` | Re-running a PR's failed Actions jobs alone | `control` plus Actions write, so an App without it keeps every other access |
 
 Dispatching a [GitHub runners](github-runners.md) job needs Actions write on the App, which the API uses itself.
 

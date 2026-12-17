@@ -26,6 +26,51 @@
         ],
         "additionalProperties": false
       }
+    },
+    "temporary_cause": {
+      "type": "object",
+      "description": "When blocked because CI failed for a reason outside the change: which temporary cause, for fact to re-run the failed jobs once. Left out otherwise.",
+      "properties": {
+        "cause": {
+          "type": "string",
+          "enum": [
+            "infrastructure",
+            "flaky_test"
+          ],
+          "description": "infrastructure: an outage, a network or registry error, a cache, a flaky third-party service. flaky_test: a test failing at random, which the change neither added, edited nor tested code of."
+        },
+        "flaky_tests": {
+          "type": "array",
+          "description": "With flaky_test: one item per flaky test.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "test": {
+                "type": "string",
+                "description": "The test's id, as its runner names it (such as core/tests/test_x.py::test_y)."
+              },
+              "error": {
+                "type": "string",
+                "description": "Its error, as CI printed it."
+              },
+              "job_url": {
+                "type": "string",
+                "description": "The link of the CI job it failed in."
+              }
+            },
+            "required": [
+              "test",
+              "error",
+              "job_url"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "cause"
+      ],
+      "additionalProperties": false
     }
   }
 }
