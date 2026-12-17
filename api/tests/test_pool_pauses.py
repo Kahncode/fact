@@ -3,8 +3,8 @@ A runner pool's pause: a runner writes it until a time, later only; a person's h
 
 A person is an admin of the pool's project or a factory admin; no runner shortens their pause.
 
-While it lasts `start_next` starts no new task in the pool, and only in it; a run asking for a slot and a person's
-start go on. Acme has a second pool `cloud` beside its pool `local`, where its issues run; Temporal is a fake recording
+While it lasts `start_next` starts no new task in the pool, and only in it, and grants no slot to a run it holds: only a
+run a person started during it goes on. Acme has a second pool `cloud` beside its pool `local`, where its issues run; Temporal is a fake recording
 each start.
 """
 
@@ -104,27 +104,40 @@ async def test_a_runner_of_the_pool_pauses_it_and_only_ever_moves_the_end_later(
     assert (await client.put("/api/v1/pools/acme/gone/pause", json=_body(UNTIL))).status_code == HTTPStatus.NOT_FOUND
 
 
-async def test_a_paused_pool_starts_no_new_task_yet_grants_a_slot_and_a_persons_start(
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
-) -> None:
-    first = (await start_next(app.state, POOL)).started[0]  # cap 1: #4 holds the slot
-    await client.post(f"/api/v1/runs/{first.run_id}/slot", json={"ask": False})  # it waits for review: #5 takes it
-    assert len(temporal.started) == 2  # noqa: PLR2004
-    await client.put(PAUSE, json=_body(UNTIL), headers=await _runner(app))
-    runs = (await client.get("/api/v1/runs")).json()
-    second = next(r["id"] for r in runs if r["workflow_id"] == temporal.started[1])
-    ended = {"status": "finished", "outcome": "succeeded", "ended_at": "2026-12-02T00:00:00Z"}
-    await client.patch(f"/api/v1/runs/{second}", json=ended)  # its end frees the slot: nothing takes it
+async def _hold(client: AsyncClient, run_id: str) -> dict | None:
+    response = await client.get(f"/api/v1/runs/{run_id}/pool-hold")
+    assert response.status_code == HTTPStatus.OK, response.text
+    return response.json()["hold"]
 
-    result = await start_next(app.state, POOL)
-    assert (result.hold, result.started, len(temporal.started)) == (Hold.POOL_PAUSED, [], 2)
-    assert "by runner pc-1" in result.reason
-    assert REASON in result.reason
-    await client.post(f"/api/v1/runs/{first.run_id}/slot", json={"ask": True})  # changes requested: it asks again
-    assert temporal.signals == [(first.workflow_id, "slot_granted")]  # the run asking for a slot got it
-    started = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})  # a person's start: never held
-    assert started.status_code in {HTTPStatus.OK, HTTPStatus.CREATED}, started.text
-    assert len(temporal.started) == 3  # noqa: PLR2004
+
+async def test_a_paused_pool_holds_the_runs_going_on_until_it_ends_but_not_a_run_a_person_started_during_it(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = Clock(datetime.now(UTC) - timedelta(minutes=1))
+    monkeypatch.setattr("fact.api.pool_pauses.utcnow", clock)
+    held = (await start_next(app.state, POOL)).started[0]  # cap 1: #4 holds the slot
+    await client.put(PAUSE, json=_body(clock.now + timedelta(minutes=10)), headers=await _runner(app))
+    assert (await _hold(client, held.run_id))["pool"] == POOL  # its next runner step waits
+    await client.post(f"/api/v1/runs/{held.run_id}/slot", json={"ask": False})  # held: it gives its slot back
+    await client.post(f"/api/v1/runs/{held.run_id}/slot", json={"ask": True})  # and asks for one: not granted
+    assert (await start_next(app.state, POOL)).hold == Hold.POOL_PAUSED
+    row = next(r for r in (await client.get("/api/v1/runs")).json() if r["id"] == held.run_id)
+    assert datetime.fromisoformat(row["pool_hold"]["paused_until"]) == clock.now + timedelta(minutes=10)
+
+    mine = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})  # a person's start: never held
+    assert mine.status_code in {HTTPStatus.OK, HTTPStatus.CREATED}, mine.text
+    later = _body(clock.now + timedelta(minutes=20), "weekly")
+    await client.put(PAUSE, json=later, headers=await _runner(app))  # the pause goes on, moved later
+    await client.post(f"/api/v1/runs/{mine.json()['run_id']}/slot", json={"ask": False})
+    await client.post(f"/api/v1/runs/{mine.json()['run_id']}/slot", json={"ask": True})
+    assert await _hold(client, mine.json()["run_id"]) is None
+    assert temporal.signals == [(mine.json()["workflow_id"], "slot_granted")]  # the person's run, not the held one
+
+    await client.post(f"/api/v1/runs/{mine.json()['run_id']}/slot", json={"ask": False})
+    clock.now += timedelta(minutes=20, seconds=1)  # the pause ended: the next pass grants the run it held
+    await start_ready(app.state, POOL)
+    assert temporal.signals[1:] == [(held.workflow_id, "slot_granted")]
+    assert len(temporal.started) == 2  # noqa: PLR2004 - #4 and the person's #6: no new task took the slot
 
 
 async def test_a_pause_of_another_pool_of_the_project_leaves_the_pool_available(

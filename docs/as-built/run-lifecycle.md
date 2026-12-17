@@ -172,6 +172,8 @@ The next step that needs a workspace asks for a slot, prepares a fresh workspace
 
 Sessions are saved even on a runner's own machine, where the files would survive, so a resume never depends on the machine. A restore that fails is logged, and the resume then fails as for an unknown session.
 
+A paused pool holds a run going on the same way ([what a pause holds](runner-pools.md#what-a-pause-holds)): before each step that needs the runner it enters this wait and asks for a slot again.
+
 The run asks for a slot through its run row (`wants_slot`) and waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new task. The request is on the row and the grant in Temporal's history, so both survive a worker restart. A light workspace gets its slot at once, past the pool's cap, because a person is waiting on it.
 
 A slot release or request the API refuses is logged and the run goes on: its work matters more than the cap.

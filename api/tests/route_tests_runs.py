@@ -118,6 +118,9 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/slot", "POST"): [
         "test_start_next.test_a_run_waiting_gives_its_slot_to_a_task_and_gets_the_next_free_one_before_any_new_task"
     ],
+    ("/api/v1/runs/{run_id}/pool-hold", "GET"): [
+        "test_pool_pauses.test_a_paused_pool_holds_the_runs_going_on_until_it_ends_but_not_a_run_a_person_started_during_it"
+    ],
     ("/api/v1/runs/{run_id}", "PATCH"): [
         "test_runs.test_patch_run",
         "test_start_next.test_a_run_ending_starts_the_next_candidate_at_once",

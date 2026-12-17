@@ -58,6 +58,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.lifecycle import LifecycleSteps
     from fact.sdk.long_waits import LongWaitSteps
     from fact.sdk.planning import PlanningSteps
+    from fact.sdk.pool_holds import PoolHoldSteps
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
     from fact.sdk.run_workspace import RunWorkspace
@@ -141,6 +142,11 @@ class Run(RunWorkspace):
         self.github_runner = GitHubRunnerSteps(self)
         self.follow_up_steps = FollowUpSteps(self)
         self.plan_commit = PlanningSteps(self)
+
+    @cached_property
+    def pool_holds(self) -> PoolHoldSteps:
+        """A paused pool's hold on the run at its next step that needs the runner, and a usage limit's wait."""
+        return PoolHoldSteps(self)
 
     @cached_property
     def experiments(self) -> ExperimentSteps:

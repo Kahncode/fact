@@ -44,6 +44,7 @@ __all__ = [
     "PUSH_BRANCH",
     "READ_EXPERIMENT",
     "READ_OPEN_TASKS",
+    "READ_POOL_HOLD",
     "READ_SCORE_TARGETS",
     "RECORD_EXPOSURE",
     "RECORD_GATE_ANSWERED",
@@ -137,6 +138,8 @@ SYNC_BASE = "sync_base"
 RECORD_RUN_STARTED = "record_run_started"
 RECORD_RUN_FINISHED = "record_run_finished"
 RECORD_RUN_SLOT = "record_run_slot"  # give the run's pool slot back, or ask for one (`fact.sdk.slots`)
+# whether the run's pool holds it before its next step that needs the runner (`fact.sdk.pool_holds`)
+READ_POOL_HOLD = "read_pool_hold"
 RECORD_GATE_OPENED = "record_gate_opened"
 RECORD_GATE_ANSWERED = "record_gate_answered"
 RECORD_OUTPUT = "record_output"

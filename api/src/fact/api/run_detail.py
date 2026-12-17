@@ -2,12 +2,14 @@
 What the run page shows beyond the run's own row (`GET /api/v1/runs/{id}`, `docs/spec/ui-runs.md`).
 
 Its task's title and tracker link, its link in Temporal's UI (for a factory admin alone: Temporal's UI is behind
-Cloudflare Access, which only they pass), its change set's PRs and the handoff note the run left. Why it waits and the instructions still queued come from the workflow itself (`GET /runs/{id}/status`).
+Cloudflare Access, which only they pass), its change set's PRs, the handoff note the run left, and what holds it while it
+waits for a slot (its pool's pause, `fact.api.run_holds`). Why it waits and the instructions still queued come from the workflow itself (`GET /runs/{id}/status`).
 """
 
 import asyncio
 
 from fact.api.auth.access import Viewer, is_factory_admin
+from fact.api.run_holds import waiting_holds
 from fact.api.run_rows import merge_reviews, prs_of
 from fact.api.run_schemas import OutputOut, RunPR
 from fact.api.run_start import temporal_link
@@ -15,6 +17,7 @@ from fact.api.temporal import run_namespace
 from fact.api.tracker_links import task_url
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.models import Run
+from fact.core.pool_pause import RunHold
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from pydantic import BaseModel
@@ -28,6 +31,7 @@ class RunExtras(BaseModel):
     temporal_url: str  # "" unless the viewer is a factory admin and `temporal.ui_url` is set
     prs: list[RunPR]
     handoff_ref: str | None  # the artifact key of the note the run left at its end, once it is written
+    pool_hold: RunHold | None  # its pool's pause, while the run waits on it for a slot
 
 
 async def run_extras(  # noqa: PLR0913 - the run and who reads it
@@ -53,4 +57,5 @@ async def run_extras(  # noqa: PLR0913 - the run and who reads it
         temporal_url=temporal,
         prs=prs_of(outputs, review),
         handoff_ref=note if await asyncio.to_thread(store.exists, note) else None,
+        pool_hold=(await waiting_holds(settings, session, [run])).get(run.id),
     )

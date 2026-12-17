@@ -20,14 +20,13 @@ namespace (`namespaces.py`: the factory's for `_factory`), which the process reg
 when its Temporal access may (the control worker, a runner connected without a JWT: `fact dev`'s).
 """
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
 
 import httpx
 from fact.core.activity_contract import machine_queue, past_cap_queue, runner_queue
-from fact.core.claude_usage import ClaudeUsage
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
@@ -44,6 +43,7 @@ from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
 from fact.worker.secrets import runner_secrets
 from fact.worker.slots import Slots
+from fact.worker.usage_watch import OnUsage
 from fact.worker.version_activities import ControlCredentials, factory_activities
 from temporalio.client import Client
 from temporalio.worker import Worker
@@ -96,7 +96,7 @@ class Machine:
 
     id: str
     slots: Mapping[str, Slots]
-    on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None
+    on_usage: OnUsage | None = None
     pools: Mapping[str, RunnerPool] = field(default_factory=dict)
     missing_secrets: dict[str, list[str]] = field(default_factory=dict)
 

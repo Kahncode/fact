@@ -4178,6 +4178,23 @@
         "title": "PointSpread",
         "type": "object"
       },
+      "PoolHoldAnswer": {
+        "description": "`GET /api/v1/runs/{id}/pool-hold`, and the `read_pool_hold` activity's result: the run's hold, None: none.",
+        "properties": {
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "PoolHoldAnswer",
+        "type": "object"
+      },
       "PoolLoad": {
         "description": "A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project.",
         "properties": {
@@ -4272,6 +4289,18 @@
           "set_by": {
             "title": "Set By",
             "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
           }
         },
         "required": [
@@ -6359,6 +6388,16 @@
             "title": "Outputs",
             "type": "array"
           },
+          "pool_hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "project_id": {
             "title": "Project Id",
             "type": "integer"
@@ -6538,6 +6577,38 @@
         ],
         "title": "RunEndCause",
         "type": "string"
+      },
+      "RunHold": {
+        "description": "What holds a run going on: its pool's pause, until when (None: until a person resumes it) and why.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pool",
+          "paused_until",
+          "detail"
+        ],
+        "title": "RunHold",
+        "type": "object"
       },
       "RunOut": {
         "properties": {
@@ -6925,6 +6996,16 @@
             },
             "title": "Outputs",
             "type": "array"
+          },
+          "pool_hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "project_id": {
             "title": "Project Id",
@@ -17916,7 +17997,7 @@
     },
     "/api/v1/runs": {
       "get": {
-        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):\n`version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or\n`min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`\nor `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.\nEach row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects\n(`listed`).",
+        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):\n`version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or\n`min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`\nor `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.\nEach row adds its task's title, its current stage, its PRs and what holds it (its pool's pause). Only the runs of\nthe viewer's own projects\n(`listed`).",
         "operationId": "list_runs_api_v1_runs_get",
         "parameters": [
           {
@@ -19044,6 +19125,46 @@
           }
         },
         "summary": "Record Output"
+      }
+    },
+    "/api/v1/runs/{run_id}/pool-hold": {
+      "get": {
+        "description": "Say what holds the run before its next step that needs the runner: its pool's pause; none when it may go on.",
+        "operationId": "read_pool_hold_api_v1_runs__run_id__pool_hold_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolHoldAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Pool Hold"
       }
     },
     "/api/v1/runs/{run_id}/scores": {

@@ -9,6 +9,7 @@ from fact.core.activity_contract import (
     NOTIFY,
     PREPARE_WORKSPACE,
     READ_OPEN_TASKS,
+    READ_POOL_HOLD,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
     RECORD_OUTPUT,
@@ -30,6 +31,7 @@ from fact.core.activity_inputs import (
     GateOpenedInput,
     HandoffInput,
     NotifyInput,
+    PoolHoldInput,
     RecordOutputInput,
     ReportStatusInput,
     RunFinishedInput,
@@ -40,6 +42,7 @@ from fact.core.enums import StepOutcome
 from fact.core.follow_ups import OpenTasks, OpenTasksInput
 from fact.core.gates import GateDecision
 from fact.core.git_inputs import FactDirChangedInput, WorkspaceChangedInput
+from fact.core.pool_pause import PoolHoldAnswer, RunHold
 from fact.core.session_inputs import SessionFileInput
 from fact.core.step_inputs import AgentStepInput, ShellStepInput, StepInstructionsInput, StepOutcomeInput
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
@@ -89,6 +92,9 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     fact_changed: bool = False  # whether the change touches `.fact/` (`fact_dir_changed`), adding the `fact_check`
     changed: bool = True  # whether the run has a change (`workspace_changed`); False: a design run's empty diff
     slot_free: bool = True  # how `record_run_slot` answers a run asking for a slot; False: the test grants it
+    pool_holds: list[RunHold | None] = field(default_factory=list)  # each `read_pool_hold` answer, then none
+    # (activity, hold): once the run called that activity, every `read_pool_hold` answers the hold (`pool_holds` first)
+    pool_held_from: tuple[str, RunHold] | None = None
     sessions: dict[str, str] = field(default_factory=dict)  # the artifact store's saved sessions: key -> session id
     open_tasks: OpenTasks = field(default_factory=OpenTasks)  # what `read_open_tasks` answers; none: no dedupe session
     dedupe: StepResult | Exception | None = None  # how the `dedupe_follow_ups` session ends; None: a default pass
@@ -117,6 +123,14 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     async def record_run_slot(self, spec: RunSlotInput) -> bool:
         self._call(RECORD_RUN_SLOT, spec)
         return spec.ask and self.slot_free
+
+    @activity.defn(name=READ_POOL_HOLD)
+    async def read_pool_hold(self, spec: PoolHoldInput) -> PoolHoldAnswer:
+        self._call(READ_POOL_HOLD, spec)
+        if self.pool_holds:
+            return PoolHoldAnswer(hold=self.pool_holds.pop(0))
+        since, hold = self.pool_held_from or ("", None)
+        return PoolHoldAnswer(hold=hold if any(name == since for name, _ in self.calls) else None)
 
     @activity.defn(name=RECORD_GATE_OPENED)
     async def record_gate_opened(self, spec: GateOpenedInput) -> str:

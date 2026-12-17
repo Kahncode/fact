@@ -123,7 +123,11 @@ A step records what its own process consumed, not a resumed session's running to
 
 The subscription windows a session saw go to the runner's usage watch, which pauses its pools before the limit ([runner-pools.md](runner-pools.md)).
 
-A step the usage limit refused is a failed step like any other. It is tried once more, then the run fails and counts toward `concurrency.max_failed_runs`. No run waits for a reset.
+A session the usage limit refused is no failure (`sdk/src/fact/sdk/pool_holds.py`). Its step is recorded `failed_error`, naming the limit, and marked `outputs.session_end: rate_limited` with `limit_resets_at` when the harness gave the reset. The runner pauses its pools until that reset plus 90 seconds, or for an hour ([runner-pools.md](runner-pools.md#usage-watch)). The run saves the session, gives its slot and workspace back, sleeps on a durable timer until the reset (an hour when it is unknown), asks for a slot, then resumes the same session with its context. A session refused again waits again.
+
+The refusal takes no error retry and no resume, counts toward no failure cap and sends no notification. Every harness that reports `rate_limited` goes through it, so no workflow handles usage.
+
+The timer comes on top of the pause because a run the pause does not hold (planning, onboarding, a run a person started during the pause) would otherwise resume at once into the same refusal, as would any run whose runner could not write the pause.
 
 ## Asking a person
 

@@ -44,6 +44,7 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
         fakes.record_step_outcome,
         fakes.record_step_instructions,
         fakes.record_run_slot,
+        fakes.read_pool_hold,
         fakes.prepare_workspace,
         fakes.teardown_workspace,
         fakes.save_session,

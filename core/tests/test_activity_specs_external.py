@@ -62,6 +62,7 @@ INSIDE = {
     names.RECORD_RUN_STARTED,
     names.RECORD_RUN_FINISHED,
     names.RECORD_RUN_SLOT,
+    names.READ_POOL_HOLD,
     names.RECORD_GATE_OPENED,
     names.RECORD_GATE_ANSWERED,
     names.RECORD_OUTPUT,

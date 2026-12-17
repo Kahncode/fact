@@ -104,6 +104,16 @@ class RunSlotInput(_Input):
     past_cap: bool = False  # asking, a person waits on the run: it gets a slot at once, past its pool's cap
 
 
+class PoolHoldInput(_Input):
+    """
+    Before a step that needs the runner, whether the run's pool holds it (`read_pool_hold`, `fact.sdk.pool_holds`).
+
+    The activity returns the hold (`fact.core.pool_pause.PoolHoldAnswer`), none when the run may go on.
+    """
+
+    run_id: str
+
+
 class GateOpenedInput(_Input):
     """A gate opened: its step (executor `gate`) starts waiting, and so does the run unless it goes on (`waits`)."""
 

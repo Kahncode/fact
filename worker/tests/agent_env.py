@@ -7,13 +7,12 @@ It runs against the real API app (`fixtures/fake_harness.py`). Test modules impo
 import asyncio
 import json
 import sys
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import pytest
-from fact.core.claude_usage import ClaudeUsage
 from fact.core.harness_protocol import (
     HarnessRequest,
     HarnessResult,
@@ -31,6 +30,7 @@ from fact.worker.activities.agent import AgentActivities
 from fact.worker.heartbeats import heartbeating
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner, Runner
+from fact.worker.usage_watch import OnUsage
 from httpx import AsyncClient
 from temporalio.testing import ActivityEnvironment
 
@@ -137,7 +137,7 @@ class Env:
     client: AsyncClient
     tmp_path: Path
     handle: WorkspaceHandle
-    on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None  # the runner's usage watch
+    on_usage: OnUsage | None = None  # the runner's usage watch
     base_root: Path | None = None  # the version's combined `.fact/` folder, when it extends a base
     runner: Runner = field(default_factory=lambda: LocalRunner(Settings()))
     session_known: asyncio.Event = field(default_factory=asyncio.Event)  # set by a beat naming the session

@@ -10,9 +10,9 @@ Separately, a step that ended `failed_error` (no structured answer, a harness er
 once more (`MAX_ERROR_RETRIES`): its session resumed when it has one, else started over. One more try costs less than
 the run that the scheduler would start again from a fresh clone.
 
-A step the account's usage limit refused is a `failed_error` step like any other: nothing waits for the reset. A
-session whose harness found its credential missing or refused (`outputs.session_end` `credential_error`) is a factory
-error: it is not tried again.
+A step the account's usage limit refused (`outputs.session_end` `rate_limited`) is none of these: the run waits for the
+reset and resumes the session, counting no retry (`fact.sdk.pool_holds`). A session whose harness found its credential
+missing or refused (`outputs.session_end` `credential_error`) is a factory error: it is not tried again.
 
 A session that answered `blocked` with a `question` or a `blocker` is resumed once a person answered it (`fact.sdk.asking`, through
 `AgentSteps.session`), as many times as it asks; this is not a resume these rules count.
@@ -36,6 +36,8 @@ MAX_RESUMES = 1
 MAX_ERROR_RETRIES = 1  # per `agent` call, counted apart from `MAX_RESUMES`
 RESUME_DELAY = timedelta(minutes=2)  # a durable timer: a temporary problem gets time to pass
 INTERRUPTED = "the fact worker running it stopped."
+# the session ends no error retry takes: a factory error, and a usage limit (it waits for the reset instead)
+FINAL_OR_WAITING = ("credential_error", "rate_limited")
 
 
 def interrupted_session(exc: ActivityError) -> str | None:
@@ -62,7 +64,7 @@ def retry_reason(result: StepResult) -> str | None:
 
 def error_retry_context(result: StepResult) -> str | None:
     """Return the context to try a `failed_error` step again with, or None when its result is not one."""
-    if result.outcome != StepOutcome.FAILED_ERROR or result.outputs.get(SESSION_END_OUTPUT) == "credential_error":
+    if result.outcome != StepOutcome.FAILED_ERROR or result.outputs.get(SESSION_END_OUTPUT) in FINAL_OR_WAITING:
         return None
     return (
         f"your previous attempt ended in an error: {result.summary}\n\n"
