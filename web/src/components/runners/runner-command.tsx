@@ -8,6 +8,7 @@ import { Field, Input } from "@/components/ui/input";
 import { overLimit } from "@/lib/limits";
 
 // Connect a runner's command, with the pool token made for it, and the runner's name: renaming it makes a new token.
+// The command is hidden meanwhile: clicking Copy right after typing a name would copy the token about to be revoked.
 
 export function RunnerCommand({
   command,
@@ -49,7 +50,7 @@ export function RunnerCommand({
           message={`Could not make the token: ${token.error.message}`}
           onRetry={token.retry}
         />
-      ) : command ? (
+      ) : command && !token.pending ? (
         <Code text={command} label="The command" />
       ) : (
         <Loading label="Making the token…" />

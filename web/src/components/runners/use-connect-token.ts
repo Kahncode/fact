@@ -25,6 +25,7 @@ export function useConnectToken(
   const create = useCreatePoolToken(project, pool);
   const revoke = useRevokePoolToken(project, `${project}/${pool}`);
   const [created, setCreated] = useState<Created>();
+  const [renamed, setRenamed] = useState(false);
   const asked = useRef(false); // once per panel, Strict Mode's second effect included
   const { mutate } = create;
   const { mutate: revokeToken } = revoke;
@@ -51,6 +52,7 @@ export function useConnectToken(
     create.mutate(wanted, {
       onSuccess: (next) => {
         setCreated(next);
+        setRenamed(true);
         revoke.mutate(old);
       },
     });
@@ -58,6 +60,8 @@ export function useConnectToken(
 
   return {
     created,
+    /** The token took the place of an earlier one, whose command no longer works. */
+    replaced: created !== undefined && (renamed || replacedId !== undefined),
     pending: create.isPending,
     error: create.error,
     retry: make,

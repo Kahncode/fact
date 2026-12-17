@@ -15,7 +15,7 @@ import {
 import { RunnersSection } from "@/components/runners/runners-section";
 import { useLiveUpdates } from "@/lib/live-updates";
 import { renderWithRouter } from "@/test/render";
-import { server } from "@/test/server";
+import { http, server } from "@/test/server";
 
 // Connect a runner, opened from Settings' Runners section, as a project admin sees it.
 
@@ -99,6 +99,45 @@ test("a token waiting to connect opens Connect a runner from its row, a new toke
   expect((await within(panel).findByLabelText("The command")).textContent).toContain(TOKEN);
   expect(panel).toHaveTextContent("The one made before no longer works.");
   await expect.poll(() => state.calls).toEqual(["token Runner 4", "revoke 4"]);
+});
+
+test("renaming the runner hides the command until its new token is there, then says the earlier one stopped working", async () => {
+  const state: State = { pools: [pool()], calls: [] };
+  serve(state);
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Connect a runner" }));
+  const panel = await screen.findByRole("region", { name: "Connect a runner to acme / default" });
+  await within(panel).findByLabelText("The command");
+  expect(panel).not.toHaveTextContent("The one made before no longer works.");
+  let answer: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  server.use(
+    http.post("/api/v1/pools/{project}/{pool}/tokens", async ({ response }) => {
+      await held;
+      const record = {
+        id: 10,
+        pool: "acme/default",
+        name: "liquid",
+        created_at: "2026-12-09T10:00:00Z",
+        last_used_at: null,
+        machine_id: null,
+      };
+      return response(201).json({ record, token: "fact_pool_renamed" });
+    }),
+  );
+
+  const name = within(panel).getByLabelText("Name this runner");
+  fireEvent.change(name, { target: { value: "liquid" } });
+  fireEvent.blur(name);
+
+  await expect.poll(() => within(panel).queryByLabelText("The command")).toBeNull();
+  answer?.();
+  const command = await within(panel).findByLabelText("The command");
+  expect(command.textContent).toContain("fact_pool_renamed");
+  expect(panel).toHaveTextContent("The one made before no longer works.");
+  await expect.poll(() => state.calls).toEqual(["token Runner 4", "revoke 9"]);
 });
 
 test("a Disconnected runner's row says how to start it; its token is replaced only by Set it up again", async () => {

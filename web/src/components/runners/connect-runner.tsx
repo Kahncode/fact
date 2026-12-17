@@ -148,7 +148,7 @@ export function ConnectRunner({
     content: (
       <>
         <BeforeCommand where={where} account={account} />
-        {replaces && token.created && (
+        {token.replaced && (
           <p className="text-sm">
             This command has a new token. The one made before no longer works.
           </p>
