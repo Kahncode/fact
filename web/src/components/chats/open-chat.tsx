@@ -1,5 +1,5 @@
 import { GateChat } from "@/components/gate-chat/gate-chat";
-import { gateOfChatKey, isEditKey, NEW_CHAT, ShowProjectContext } from "@/lib/chats";
+import { EDIT_CHAT, gateOfChatKey, isEditKey, NEW_CHAT, ShowProjectContext } from "@/lib/chats";
 import { EditChat } from "@/routes/edit";
 import { NewPlanningChat, PlanningChat } from "@/routes/plan";
 
@@ -21,8 +21,8 @@ export function OpenChat({
       <ShowProjectContext value={showProject}>
         {chatKey === NEW_CHAT ? (
           <NewPlanningChat project={project} />
-        ) : isEditKey(chatKey) ? (
-          <EditChat project={project} />
+        ) : chatKey === EDIT_CHAT || isEditKey(chatKey) ? (
+          <EditChat project={project} chatKey={chatKey} />
         ) : gateOfChatKey(chatKey) ? (
           <GateChat key={chatKey} project={project} taskKey={chatKey} />
         ) : (

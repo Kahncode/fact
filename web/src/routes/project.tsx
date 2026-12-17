@@ -11,6 +11,7 @@ import {
 import { Page } from "@/components/page";
 import { Empty } from "@/components/states";
 import { useAllowed, type Allowed } from "@/lib/access";
+import { EDIT_CHAT } from "@/lib/chats";
 import { currentDemo } from "@/lib/demo";
 import { isOnboardingPath } from "@/lib/onboarding";
 
@@ -22,13 +23,13 @@ import { isOnboardingPath } from "@/lib/onboarding";
 /** The pages not every viewer has, with what the viewer must be allowed to open each. */
 const GUARDED = new Map<string, keyof Pick<Allowed, "admin" | "onboarding">>([
   ["settings", "admin"],
-  ["edit", "admin"],
+  [`chats/${EDIT_CHAT}`, "admin"],
   ["onboarding", "onboarding"],
 ]);
 
 /** Whether the viewer may open `pathname`, a page of the project. */
 function mayOpen(pathname: string, allowed: Allowed): boolean {
-  const page = /^\/projects\/[^/]+\/([^/]+)\/?$/.exec(pathname)?.[1];
+  const page = /^\/projects\/[^/]+\/(chats\/[^/]+|[^/]+)\/?$/.exec(pathname)?.[1];
   const needs = page === undefined ? undefined : GUARDED.get(page);
   return needs === undefined || allowed[needs];
 }

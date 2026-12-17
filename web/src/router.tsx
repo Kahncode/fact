@@ -1,10 +1,9 @@
-import { createRoute, createRouter, redirect } from "@tanstack/react-router";
+import { createRoute, createRouter, redirect, useLocation } from "@tanstack/react-router";
 
 import {
   inboxRoute,
   projectChatRoute,
   projectChatsRoute,
-  projectEditRoute,
   projectHomeRoute,
   projectInsightsRoute,
   projectNewPlanRoute,
@@ -19,7 +18,7 @@ import {
 } from "@/project-routes";
 import { IMPROVE_ROUTES } from "@/improve-routes";
 import { rootRoute } from "@/root-route";
-import { homeSearch } from "@/route-search";
+import { inboxSearch } from "@/route-search";
 import { AdminPage } from "@/routes/admin";
 import { homeChatsSearch } from "@/lib/chats-search";
 import { HomeChatsPage } from "@/routes/chats";
@@ -63,15 +62,12 @@ const projectsRoute = createRoute({
 const newProjectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/new/project",
-  validateSearch: (search: Record<string, unknown>): { deleted?: string | undefined } => ({
-    deleted: typeof search.deleted === "string" ? search.deleted : undefined,
-  }),
   component: function NewProjectRoute() {
     const navigate = newProjectRoute.useNavigate();
     return (
       <NewProjectPage
-        deleted={newProjectRoute.useSearch().deleted}
-        onDismiss={() => void navigate({ search: {}, replace: true })}
+        deleted={useLocation({ select: ({ state }) => state.deletedProject })}
+        onDismiss={() => void navigate({ replace: true })}
         onRegistered={(project) =>
           navigate({ to: "/projects/$project/onboarding", params: { project } })
         }
@@ -117,7 +113,7 @@ const homeChatsRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  validateSearch: homeSearch,
+  validateSearch: inboxSearch,
   component: HomePage,
 });
 
@@ -138,7 +134,6 @@ export const routeTree = rootRoute.addChildren([
     projectTaskRoute,
     projectTaskPlanRoute,
     projectNewPlanRoute,
-    projectEditRoute,
     projectRunsRoute,
     projectRunRoute,
     projectInsightsRoute,

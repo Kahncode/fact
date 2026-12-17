@@ -86,9 +86,9 @@ test("an admin sees a refused config with no version running as an error banner 
   });
   fireEvent.click(fix);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/edit");
+    expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
   });
-  const message = (router.state.location.search as { message?: string }).message ?? "";
+  const message = router.state.location.state.message ?? "";
   expect(message).toContain("ImportError: cannot import name 'gate'");
 });
 

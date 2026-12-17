@@ -9,6 +9,7 @@ import { fixMessage } from "@/components/needs-you/fix-message";
 import { Button } from "@/components/ui/button";
 import { Callout, type CalloutTone } from "@/components/ui/callout";
 import { useAllowed } from "@/lib/access";
+import { EDIT_CHAT } from "@/lib/chats";
 import { isFactory } from "@/lib/factory";
 import { apiDate, formatDateTime, formatExact } from "@/lib/format";
 import { LOGIN_PATH } from "@/lib/session";
@@ -56,7 +57,11 @@ function FixWithAi({ project, problem }: { project: string; problem: Problem }) 
           home: known.home_repo,
           factVersion,
         });
-        void navigate({ to: "/projects/$project/edit", params: { project }, search: { message } });
+        void navigate({
+          to: "/projects/$project/chats/$key",
+          params: { project, key: EDIT_CHAT },
+          state: { message },
+        });
       }}
     >
       <Icon name="ai" />

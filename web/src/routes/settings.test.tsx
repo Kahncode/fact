@@ -42,14 +42,14 @@ test("the header edits the project file on GitHub; each pencil shows its section
   expect(order).toEqual(["General", "Repositories", "Workflows", "Runners", "Danger zone"]);
 });
 
-test("AI edit starts the project's edit and opens its page, where the agent speaks first", async () => {
+test("AI edit starts the project's edit and opens its chat, where the agent speaks first", async () => {
   const state: State = { paused: false, calls: [] };
   serve(state);
   const { router } = renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "AI edit" }));
   await vi.waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/edit");
+    expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
   });
   expect(state.calls).toEqual(['edit ""']);
 });
@@ -76,7 +76,7 @@ test("a draft edit shows beside AI edit; a member sees AI edit off, saying why",
 
   expect(await screen.findByRole("link", { name: "Draft edit" })).toHaveAttribute(
     "href",
-    "/projects/acme/edit",
+    "/projects/acme/chats/edit",
   );
   await expectReadOnly(screen.getByRole("button", { name: "AI edit" }), AI_EDIT_ADMINS);
 });

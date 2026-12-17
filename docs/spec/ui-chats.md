@@ -122,7 +122,7 @@ AI edit lets a project's admin change its `.fact/` (workflows, prompts, config) 
 
 Why: editing a workflow by hand needs the SDK in your head; an agent that has its reference does not. It also works on a project whose `.fact/` is refused, which must be fixable from fact.
 
-It is the same page as planning, a variant of it and never a copy, with these differences:
+It opens in Chats, beside the list, at `chats/edit`. It is the same page as planning, a variant of it and never a copy, with these differences:
 
 - Its panel shows the `.fact/` diff of the session's work branch and has no Tasks tab.
 - Its main action is **Open PR** instead of Commit plan, disabled with its reason until the last turn's `fact-check` passed at the factory's version.
