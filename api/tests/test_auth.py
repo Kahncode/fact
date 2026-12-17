@@ -200,7 +200,12 @@ async def test_the_sign_in_code_works_once_then_the_cookie_signs_in(
     assert "secure" not in cookie  # on localhost only
     assert (await anonymous.get("/api/v1/notifications", params={"limit": 0})).status_code == HTTPStatus.OK
     nobody = {"auth_class": "user", "name": None, "email": None, "avatar_url": None, "provider": None}
-    local = {**nobody, "factory_admin": True, "halt": None}  # a local session has no account, and operates the factory
+    local = {
+        **nobody,
+        "factory_admin": True,
+        "can_invite": False,
+        "halt": None,
+    }  # a local session has no account, and operates the factory
     read = (await anonymous.get("/api/v1/auth/session")).json()
     assert isinstance(read.pop("user_id"), int)  # the local sign-in's user row
     assert read == local

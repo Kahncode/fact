@@ -6,7 +6,7 @@ Every variable the hosted factory's Railway services need, and how to set up Sen
 
 `.railway/railway.py` declares every variable. A value that is not a secret is written there. A secret is declared with `preserve()` and its value set in Railway, on `api` only: the other services reference it (`${{api.<NAME>}}`).
 
-**Add an optional variable to the file before you set it.** The next apply deletes a variable set in Railway but not declared in the file.
+**Add an optional variable to the file before you set it.** The next apply deletes a variable set in Railway but not declared in the file. The reverse is harmless: `preserve()` never creates a value, so a secret the file declares and Railway does not hold yet is left out by the apply, and the API runs without it until it is set.
 
 Never set `FACT_FACTORY_SHA` on Railway: it would pin every build to one commit. The images take their commit from `RAILWAY_GIT_COMMIT_SHA`, which Railway passes to every build.
 
@@ -51,6 +51,9 @@ Optional:
 | Variable | Value |
 | --- | --- |
 | `FACT_TEMPORAL__JWT_LIFETIME` | How long a runner's Temporal JWT is valid; default `PT10M` |
+| `FACT_SUPABASE__SECRET_KEY` | A secret: the Supabase secret (or legacy `service_role`) key, with which an invitation creates the account. Without it, or without the next, the factory cannot invite ([Email through Resend](deploy-accounts.md#email-through-resend)) |
+| `FACT_EMAIL__RESEND_API_KEY` | A secret: the Resend API key the invitation is sent with |
+| `FACT_EMAIL__SENDER` | The invitation's `From`; default `fact <no-reply@sofact.dev>` |
 | `FACT_SUPABASE__AUDIENCE` | Default `authenticated` |
 | `FACT_GITHUB_RUNNERS__AUDIENCE` | The audience a GitHub runners job's OIDC token must carry; default `fact` |
 | `FACT_LOG_LEVEL` | Default `INFO` |

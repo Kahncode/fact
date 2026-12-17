@@ -282,6 +282,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite
+         * @description Create the person's account unless it exists, then email them fact's invitation.
+         */
+        post: operations["invite_api_v1_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -4506,6 +4526,16 @@ export interface components {
          * @enum {string}
          */
         InstructionSource: "next_run" | "add_instruction";
+        /** InvitationIn */
+        InvitationIn: {
+            /** Email */
+            email: string;
+        };
+        /** InvitationOut */
+        InvitationOut: {
+            /** Account Created */
+            account_created: boolean;
+        };
         /** IssuedToken */
         IssuedToken: {
             /**
@@ -6732,6 +6762,11 @@ export interface components {
             auth_class: components["schemas"]["AuthClass"];
             /** Avatar Url */
             avatar_url?: string | null;
+            /**
+             * Can Invite
+             * @default false
+             */
+            can_invite: boolean;
             /** Email */
             email?: string | null;
             /**
@@ -8544,6 +8579,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Insights"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_api_v1_invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationOut"];
                 };
             };
             /** @description Validation Error */

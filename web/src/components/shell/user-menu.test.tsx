@@ -17,6 +17,7 @@ test("the avatar opens who is signed in and the menu; Sign out ends the session"
         name: "Ada Lovelace",
         provider: "github",
         factory_admin: false,
+        can_invite: false,
       }),
     ),
     http.post("/api/v1/auth/logout", ({ response }) => {
@@ -69,12 +70,19 @@ test.each([
 ])("%s", async (_, factoryAdmin) => {
   server.use(
     http.get("/api/v1/auth/session", ({ response }) =>
-      response(200).json({ auth_class: "user", name: "Ada", factory_admin: factoryAdmin }),
+      response(200).json({
+        auth_class: "user",
+        name: "Ada",
+        factory_admin: factoryAdmin,
+        can_invite: false,
+      }),
     ),
   );
   const { router } = renderWithRouter(<UserMenu />);
   fireEvent.click(await screen.findByRole("button", { name: "Account menu, Ada" }));
   const admin = screen.queryByRole("menuitem", { name: "Admin" });
+  // a factory that cannot invite (`can_invite` false) offers no Invite someone
+  expect(screen.queryByRole("menuitem", { name: "Invite someone" })).toBeNull();
   if (!factoryAdmin) {
     expect(admin).toBeNull();
     return;

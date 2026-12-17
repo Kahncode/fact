@@ -1,5 +1,5 @@
 """
-The session exchange's access step (`docs/spec/access.md`, Sign-in is GitHub; accounts stay on the dashboard).
+The session exchange's access step (`docs/spec/access.md`, Sign-in is GitHub, by invitation).
 
 `admit` makes or updates the account's `users` row, reads its role on every accessible project whose row is missing or
 older than `access.ttl` from GitHub, and returns the user only when it has a GitHub identity or is a factory admin. A

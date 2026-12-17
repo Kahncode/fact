@@ -153,7 +153,7 @@ Why both ids: the signature only says the API issued the cookie. After a recreat
 
 Signing out is the one route that accepts such a cookie (`signed_in(stale=True)`), so that it can clear it. A public route reads it as anonymous.
 
-`GET /api/v1/auth/session` says who is signed in, whether they are a factory admin, and whether the factory is halted. `POST /api/v1/auth/logout` clears the cookie.
+`GET /api/v1/auth/session` says who is signed in, whether they are a factory admin and may invite ([Invitations](#invitations)), and whether the factory is halted. `POST /api/v1/auth/logout` clears the cookie.
 
 Deleting an account on Supabase does not end a cookie already set: rotating the secret ends every cookie.
 
@@ -172,6 +172,23 @@ The GitHub login comes from the account's `github` identity, read from Supabase 
 `factory_admin` comes from `app_metadata.factory_admin`, which only the Supabase dashboard or its service key can set.
 
 The UI's Supabase URL and publishable key are build variables, so no public route has to serve them.
+
+## Invitations
+
+A factory admin invites a person from the user menu (**Invite someone**), with one email address. `POST /api/v1/invitations` (`factory_admin()`) does two things, both safe to repeat:
+
+1. It creates the account with Supabase Auth's admin API, `POST <url>/auth/v1/admin/users` with `email_confirm: true` and `supabase.secret_key`. An address that already has an account (`422`, `email_exists`) is no error.
+2. It sends fact's invitation through Resend's API, from `email.sender`. Its one button opens `<ui.url>/login` and carries no token, so it neither expires nor signs anyone in.
+
+When Supabase or Resend refuses or cannot be reached, it answers 502, naming which. Inviting again creates nothing twice and sends the email again, so it finishes an invitation that failed halfway.
+
+Without `supabase.url`, `supabase.secret_key`, `email.resend_api_key` or `ui.url`, it answers 503: inviting is not set up. `GET /api/v1/auth/session` answers `can_invite` only to a factory admin of a factory that can invite, so the menu shows the entry then alone.
+
+The address is never logged: a failure logs the service and its status code only, since an answer's body may repeat it, and the request log masks every field named like `email` (`fact.api.body_capture`). The audit row, `invitation.send`, records whether the account was new, never the address. Both keys are held secrets ([secrets](secrets.md)), scrubbed from what the API stores.
+
+Why accounts and not a list of invitations in fact's database: the account already is the approval ([access](../spec/access.md#sign-in-is-github-by-invitation)).
+
+The email's layout (`fact.api.invitations.emails`) is tables and inline styles in system fonts, with a plain-text version; a `prefers-color-scheme` block gives the dark colours where a mail client honours it. Supabase's own *Invite user* and *Magic link* templates are the same layout, in `deploy/supabase/emails/`, written by `scripts/supabase_emails.py`; *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link, and *Magic link*, the factory admins' email sign-in, carries that link.
 
 ## Local sign-in
 

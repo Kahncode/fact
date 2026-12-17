@@ -45,6 +45,8 @@ def held_from_settings(settings: Settings) -> dict[str, str]:
         "session secret": settings.session_secret,
         "Temporal JWT key": settings.temporal_jwt_key,
         "GitHub webhook secret": settings.github_webhook_secret,
+        "Supabase secret key": settings.supabase.secret_key,
+        "Resend API key": settings.email.resend_api_key,
         "S3 secret access key": settings.artifact_store.s3.secret_access_key if settings.artifact_store.s3 else None,
     }
     held = {name: secret.get_secret_value() for name, secret in named.items() if secret is not None}

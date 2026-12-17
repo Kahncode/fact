@@ -32,6 +32,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_auth_supabase.test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in_as_its_user"
     ],
     ("/api/v1/auth/logout", "POST"): ["test_auth_supabase.test_logout_clears_the_cookie"],
+    ("/api/v1/invitations", "POST"): [
+        "test_invitations.test_an_invitation_creates_a_confirmed_account_and_emails_the_login_page_without_a_token",
+        "test_invitations.test_inviting_an_address_that_has_an_account_sends_the_email_again",
+        "test_invitations.test_a_refusal_names_the_service_and_inviting_again_completes_the_invitation",
+        "test_invitations.test_without_the_keys_inviting_is_not_set_up",
+    ],
     ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
     ("/api/v1/github/webhook", "POST"): [
         "test_github_webhook.test_a_bad_signature_is_refused_and_a_repeated_delivery_does_nothing",
