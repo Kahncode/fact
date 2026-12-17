@@ -174,7 +174,7 @@ export const projectSettingsRoute = createRoute({
     return (
       <SettingsPage
         project={project}
-        onDeleted={(deleted) => void navigate({ to: "/", search: { deleted } })}
+        onDeleted={(deleted) => void navigate({ to: "/", state: { deletedProject: deleted } })}
       />
     );
   },
