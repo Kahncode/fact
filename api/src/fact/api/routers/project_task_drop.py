@@ -4,7 +4,8 @@ Drop: a person closes a task they will not do, from its page or a filed idea's i
 `POST /projects/{project}/tasks/{key}/drop` (`{note}`, optional) reads the task afresh and refuses (409) one it is not
 offered on: anything but an open `idea`, `planned` or `ready` task (`blocked` is a ready task with a hold), so never a
 task with a run going (a planning run's included), one held for a person, one whose change set is open (in review), a
-scheduled task (its Ready switch turns it off) or a planning session task (Discard ends it). It closes an issue as not
+scheduled task (its Ready switch turns it off) or a planning session task (Discard ends it). A human task
+(`type:human`) is dropped held or not: its card offers Drop beside Done. It closes an issue as not
 planned through the task source, after a `fact[bot]` comment naming who dropped it (`fact.api.authors.author_of`) and
 the note, its labels left as they were, then hydrates it into the mirror before answering; a created internal task's
 row is closed `dropped`. Either resolves the task's `task_filed`. One task at a time; nothing else changes: the tasks it
@@ -32,6 +33,7 @@ from fact.core.gates import NOTE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.tasks import DROPPED, TaskState, TaskView, drop_comment, is_internal, is_session_task
+from fact.core.tasks.github_fields import is_human_task
 from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -72,7 +74,8 @@ async def _in_review(session: AsyncSession, project: str, key: str) -> bool:
 async def _refusal(session: AsyncSession, project: str, view: TaskView) -> str | None:
     """Why the task may not be dropped, read afresh; None when it may."""
     key = view.task.key
-    if view.state not in DROPPABLE:
+    human_held = view.state == TaskState.needs_human and is_human_task(view.labels)  # a human task: Drop or Done
+    if view.state not in DROPPABLE and not human_held:
         return _WHY.get(view.state, f"it is {view.state}")
     if is_session_task(key):
         return "it is a planning session's task: Discard ends it"

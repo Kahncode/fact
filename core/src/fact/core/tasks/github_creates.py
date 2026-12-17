@@ -19,12 +19,17 @@ from fact.core.github.authorship import app_bodies, by_app
 from fact.core.github.client import GitHubNotFoundError
 from fact.core.logging import get_logger
 from fact.core.tasks.base import parse_key
-from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL, issue_key
+from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, PLANNED_LABEL, READY_LABEL, issue_key
 
 log = get_logger(__name__)
 
 PER_PAGE = 100
-FINDABLE_LABELS = (PLANNED_LABEL, READY_LABEL, IDEA_LABEL)  # every task an Apply creates carries one of them
+FINDABLE_LABELS = (
+    PLANNED_LABEL,
+    READY_LABEL,
+    IDEA_LABEL,
+    HUMAN_LABEL,
+)  # every task an Apply creates carries one of them
 
 
 def _path(key: str) -> tuple[str, str]:
@@ -48,8 +53,8 @@ class GitHubIssueCreates:
         """
         Key of the issue of this repository whose body holds each marker, open or closed; a marker none holds is left out.
 
-        Only issues the App's bot user created count. Reads every issue labeled `fact:planned`, `fact:ready` or
-        `fact:idea` once (the listing, never the search, which lags behind).
+        Only issues the App's bot user created count. Reads every issue labeled `fact:planned`, `fact:ready`,
+        `fact:idea` or `type:human` once (the listing, never the search, which lags behind).
         """
         owner, name = split_full_name(self.repo)
         slug = (await self.app.app_info()).slug

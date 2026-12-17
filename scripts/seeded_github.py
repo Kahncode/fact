@@ -6,8 +6,9 @@ code: `example/demo` is the seeded project's home, `example/shop` can be registe
 `.fact/project.yaml` and `example/broken` an invalid one; `example/vault` is the private project `vault`'s home and
 `example/empty` the home of `empty`, which has nothing in it.
 
-`example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned; their reads are the REST
-ones a task's page and a start make, and adding or removing a label changes the issue (Mark ready). Its only GraphQL is
+`example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned, #4
+a human task, due (`fact.api.human_tasks`); their reads are the REST ones a task's page and a start make, and adding or
+removing a label changes the issue (Mark ready), as closing it does (Done on #4, Drop). Its only GraphQL is
 the history a start reads for the issue's trust (`fact.core.tasks.issue_trust`): every issue written and marked ready
 by `MAINTAINER`, a maintainer of `example/demo`. So `mirror_tasks` writes them into the task mirror as the task sync
 would, trusted, for the Tasks page's list.
@@ -22,6 +23,7 @@ import httpx
 import seeded_roles
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fact.api.human_tasks import notify_due
 from fact.api.mirror.compute import refresh
 from fact.core.github import GitHubApp
 from fact.core.github import app as github_app
@@ -65,6 +67,19 @@ Rows link to the **tracker**; everything else stays there.
 - [ ] The list shows each task's state
 - [ ] A task's page starts a run
 """
+HUMAN_BODY = """## Goal
+
+The settings form saves through the payments service, which needs its API key: without it every save fails.
+
+## Do
+
+1. Open the repository's Settings, then Secrets and variables, then Actions.
+2. Add the secret `PAYMENTS_API_KEY` with the key from the payments dashboard.
+
+## Acceptance criteria
+
+- [ ] `PAYMENTS_API_KEY` is listed under the repository's Actions secrets
+"""
 
 
 def _issues() -> dict[int, dict[str, Any]]:
@@ -78,6 +93,7 @@ def _issues() -> dict[int, dict[str, Any]]:
             [3],
         ),
         3: ("Pick a form library", ["fact:planned", "type:chore", "complexity:trivial"], "Compare two.", []),
+        4: ("Add the payments API key", ["type:human", "fact:needs-human"], HUMAN_BODY, []),
     }
     return {
         n: {
@@ -110,6 +126,12 @@ def _issue_read(issue: dict[str, Any], rest: list[str], issues: dict[int, dict[s
 
 def _label_write(request: httpx.Request, issue: dict[str, Any], rest: list[str]) -> httpx.Response:
     names = [label["name"] for label in issue["labels"]]
+    if not rest and request.method == "PATCH":  # Done on a human task, Drop: the issue closes
+        change = json.loads(request.content)
+        issue["state"], issue["state_reason"] = change.get("state", "open"), change.get("state_reason")
+        return httpx.Response(200, json=_rest(issue))
+    if rest == ["comments"] and request.method == "POST":  # Drop's comment
+        return httpx.Response(201, json={"id": 1})
     if rest == ["labels"] and request.method == "POST":
         names += [n for n in json.loads(request.content)["labels"] if n not in names]
     elif rest[:1] == ["labels"] and request.method == "DELETE" and unquote("/".join(rest[1:])) in names:
@@ -269,5 +291,5 @@ async def mirror_tasks(sessions: async_sessionmaker[AsyncSession], project: str)
                     trust="trusted",  # `MAINTAINER` wrote and marked each one
                 )
             )
-        await refresh(session)
+        await notify_due(session, now, await refresh(session))  # #4 is due: its `task_held` brings it to the Inbox
         await session.commit()

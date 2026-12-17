@@ -42,11 +42,12 @@ export function commitRows(
 /** "3 new: 1 planned, 2 ready; 1 edited". */
 function taskWords(proposal: Proposal | undefined): string {
   if (!proposal) return "none";
-  const { create, planned, ready, idea } = commitCounts(proposal);
+  const { create, planned, ready, idea, human } = commitCounts(proposal);
   const states = [
     planned > 0 && `${String(planned)} planned`,
     ready > 0 && `${String(ready)} ready`,
     idea > 0 && plural(idea, "idea"),
+    human > 0 && `${String(human)} for a person`,
   ].filter(Boolean);
   return (
     [

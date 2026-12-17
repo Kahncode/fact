@@ -4,6 +4,9 @@ Mark ready and Release on a task's page: the label writes that let the scheduler
 Mark ready adds `fact:ready` (dropping `fact:planned`) and Release removes `fact:needs-human` (the hold) through the
 task source, then each hydrates the issue into the mirror (best effort), as every write-back does. An internal task is
 released on its mirror row, and Mark ready turns a scheduled task on (`fact.api.schedule_switch`).
+
+A human task (`type:human`, `docs/spec/planning.md`, Human tasks) is never marked ready (409), and Release, its Done,
+closes it as completed instead of removing the label: no run follows, so it takes no instructions (422).
 """
 
 from dataclasses import replace
@@ -24,7 +27,7 @@ from fact.api.task_schemas import TaskOut
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal
-from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
+from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL, is_human_task
 from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -88,6 +91,8 @@ async def mark_ready(
         if any(n.lower() == IDEA_LABEL.lower() for n in view.labels):
             detail = f"{view.task.key} is an idea: plan it first, an idea is never marked ready"
             raise HTTPException(status.HTTP_409_CONFLICT, detail)
+        if is_human_task(view.labels):
+            raise HTTPException(status.HTTP_409_CONFLICT, human_refusal(view.task.key, "is never marked ready"))
         await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
     await _write_through(request, session, background, view.task.key)
     await audit.record(session, request, "task.ready", view.task.key)
@@ -116,8 +121,9 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
     Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
 
     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
-    is not held changes nothing. Non-empty `instructions` are stored for the task's next run in the same transaction,
-    the signed-in person their author (`fact.api.run_instructions`). The body may be empty.
+    is not held changes nothing. A human task is closed as completed instead (`_done_human`). Non-empty `instructions`
+    are stored for the task's next run in the same transaction, the signed-in person their author
+    (`fact.api.run_instructions`). The body may be empty.
     """
     _check_key(key)
     instructions = body.instructions if body is not None else ""
@@ -132,6 +138,10 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
         return TaskOut.of(await read_internal(session, project, key, await _running(session, project)))
     async with _source(request.app.state.settings, session, project) as source:
         view = await _open_issue(source, project, key, running)
+        if is_human_task(view.labels):
+            return await _done_human(
+                request, session, background, source, view, project=project, instructions=instructions
+            )
         await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
     await _write_through(request, session, background, view.task.key)
     log.info("task_released", task_key=view.task.key)
@@ -140,6 +150,38 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
     await _captured(session, request, AnalyticsEvent.TASK_RELEASED, project, view.task.key)
     await session.commit()
     return TaskOut.of(_released(view, running))
+
+
+def human_refusal(key: str, what: str) -> str:
+    """Say why a human task refuses an action meant for one fact runs."""
+    return f"{key} {what}: it is a task for a person (type:human), fact never runs it"
+
+
+async def _done_human(  # noqa: PLR0913 - the release's facts
+    request: Request,
+    session: AsyncSession,
+    background: BackgroundTasks,
+    source: TaskSource,
+    view: TaskView,
+    *,
+    project: str,
+    instructions: str,
+) -> TaskOut:
+    """
+    Done on a human task: close it as completed through the task source, so what it blocks may start.
+
+    Instructions are refused (422): no run follows. The write-through resolves its `task_held` and fills the pool.
+    """
+    key = view.task.key
+    if instructions.strip():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, human_refusal(key, "takes no instructions"))
+    await source.close(key)
+    await _write_through(request, session, background, key)
+    log.info("human_task_done", task_key=key)
+    await audit.record(session, request, "task.release", key)
+    await _captured(session, request, AnalyticsEvent.TASK_RELEASED, project, key)
+    await session.commit()
+    return TaskOut.of(replace(view, state=TaskState.closed)).model_copy(update={"close_reason": "completed"})
 
 
 async def _captured(

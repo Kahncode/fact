@@ -3,7 +3,8 @@ Applying a planning proposal (`fact.core.proposal`) through the task source: wha
 
 Tasks to create go in dependency order (`Proposal.ordered`): each one after its parent and its blockers, so it is
 created with its labels, then made its parent's sub-issue, linked to its blockers and given its status (Backlog for
-`fact:planned`, Todo for `fact:ready`; an idea, `fact:idea` alone, gets none); then the edits to existing tasks. It is idempotent: each created task's body
+`fact:planned`, Todo for `fact:ready` and for a human task, `type:human` and `fact:needs-human`; an idea, `fact:idea`
+alone, gets none); then the edits to existing tasks. It is idempotent: each created task's body
 ends with a marker naming the planning run and its ref, so a retry after a partial failure (or another Apply of the
 same run) finds the task rather than creating it twice, brings its title, body and labels in line with the proposal,
 and writes each link and status only if still missing. Last, a proposal that supersedes the session's own task closes
@@ -12,15 +13,16 @@ it as not planned, after a comment linking the tasks created (once, by its own m
 The labels a proposal may give a task are fact's to decide, not the agent's (GitHub creates any label it is given):
 a `type:*` naming a work type fact defines (or `type:epic`), a `complexity:*` naming a complexity, and any label
 outside the `fact:*`, `type:*`, `complexity:*` and `priority:*` namespaces. The others are dropped and named in the
-result's `dropped_labels`, never silently.
+result's `dropped_labels`, never silently: `type:human` too, which only the task's `human` field writes.
 """
 
 import re
 from typing import Protocol, runtime_checkable
 
+from fact.core.holds import NEEDS_HUMAN
 from fact.core.proposal import ApplyResult, Proposal, ProposedTask, SubjectFate, TaskEdit, subject_refusal
 from fact.core.tasks.base import TaskStatus, is_internal
-from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
+from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, PRIORITIES, WORK_TYPES, Priority
 
 # the namespaces only fact writes, from a proposal's fields (`ready`, `idea`, `priority`) or on its own (`fact:needs-human`):
@@ -108,7 +110,13 @@ def _status(ready: bool) -> TaskStatus:  # noqa: FBT001 - the proposal's flag
 
 
 def _created_labels(task: ProposedTask) -> tuple[list[str], list[str]]:
-    """Return the labels a task to create carries for its state, and those it must not: an idea is `fact:idea` alone."""
+    """
+    Return the labels a task to create carries for its state, and those it must not.
+
+    An idea is `fact:idea` alone; a human task `type:human` and `fact:needs-human`, never `fact:ready`.
+    """
+    if task.human:
+        return [HUMAN_LABEL, NEEDS_HUMAN], [READY_LABEL, PLANNED_LABEL, IDEA_LABEL]
     if task.idea:
         return [IDEA_LABEL], [READY_LABEL, PLANNED_LABEL]
     add, remove = _status_labels(task.ready)
@@ -180,8 +188,8 @@ async def _create(
         await writer.set_parent(key, keys.get(task.parent, task.parent))
     for dep in task.depends_on:
         await writer.add_blocker(key, keys.get(dep, dep))
-    if not task.idea:  # an idea is outside the backlog: no status
-        await writer.advance_status(key, _status(task.ready))
+    if not task.idea:  # an idea is outside the backlog: no status; a human task is Todo, as a ready one
+        await writer.advance_status(key, _status(task.ready or task.human))
     return key, dropped
 
 

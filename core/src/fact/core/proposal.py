@@ -6,7 +6,9 @@ through the task source (the `apply_proposal` control activity, `fact.core.tasks
 a tracker write token. A task to create is named within the proposal by its `ref`, which its sub-issues' `parent` and
 its dependents' `depends_on` use; they may name an existing task by its key instead. `ready` marks a task whose plan is
 complete (`fact:ready`, status Todo), `idea` one not planned yet (`fact:idea` alone, no status set), else it is planned
-(`fact:planned`, status Backlog); a task is never both ready and an idea.
+(`fact:planned`, status Backlog); a task is never both ready and an idea. `human` marks a human task, a step only a
+person can take (`type:human` and `fact:needs-human`, status Todo): never ready, an idea, nor given a work type or a
+complexity.
 
 A planning session on a tracker task (its *subject*) says what becomes of it in `subject`: `edit`, the proposal edits
 it into its plan (an edit of its key marking it planned or ready), or `supersede`, it is closed as not planned with a
@@ -19,7 +21,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from fact.core.tasks.base import is_internal, parse_key
-from fact.core.types import COMPLEXITIES, EPIC_TYPE, WORK_TYPES, Priority
+from fact.core.types import COMPLEXITIES, EPIC_TYPE, HUMAN_TYPE, WORK_TYPES, Priority
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
@@ -44,13 +46,32 @@ class ProposedTask(BaseModel):
     idea: bool = Field(
         default=False, description="True for an idea not planned yet (fact:idea, no status); never with ready."
     )
+    human: bool = Field(
+        default=False,
+        description=(
+            "True for a step only a person can take (a setting, an account, a secret, a manual check): fact never runs "
+            "it, the person closes it with Done. Never with ready or idea, and no type:* or complexity:* label."
+        ),
+    )
 
     @model_validator(mode="after")
     def _ready_or_idea(self) -> ProposedTask:
         if self.ready and self.idea:
             msg = f"task {self.ref!r} cannot be both ready and an idea"
             raise ValueError(msg)
+        if self.human and (self.ready or self.idea):
+            msg = f"task {self.ref!r} is a task for a person (human): it is never ready nor an idea"
+            raise ValueError(msg)
+        if self.human and (named := [n for n in self.labels if _work_label(n)]):
+            msg = f"task {self.ref!r} is a task for a person (human): it takes no {', '.join(named)}"
+            raise ValueError(msg)
         return self
+
+
+def _work_label(name: str) -> bool:
+    """Whether the label gives a task work an agent does: a `type:*` (but `type:human`) or a `complexity:*`."""
+    lower = name.strip().lower()
+    return (lower.startswith("type:") and lower != f"type:{HUMAN_TYPE}") or lower.startswith("complexity:")
 
 
 class TaskEdit(BaseModel):
@@ -202,7 +223,7 @@ class ApplyResult(BaseModel):
 
     `dropped_labels` are, by task key, the labels the proposal gave a task, or an edit removed, that fact did not write:
     a `type:*` or `complexity:*` fact does not define, or one of fact's own (`fact:*`, `priority:*`), which only its
-    fields (`ready`, `idea`, `priority`) or the factory itself set.
+    fields (`ready`, `idea`, `human`, `priority`) or the factory itself set.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -220,5 +241,6 @@ class ApplyResult(BaseModel):
         return (
             f"Labels not written, since fact does not define them or sets them itself: {tasks}. "
             f"A task's type is one of {', '.join(f'type:{t}' for t in (*WORK_TYPES, EPIC_TYPE))}, its complexity one "
-            f"of {', '.join(f'complexity:{c}' for c in COMPLEXITIES)}."
+            f"of {', '.join(f'complexity:{c}' for c in COMPLEXITIES)}; a task for a person sets `human`, never "
+            f"`type:{HUMAN_TYPE}`."
         )

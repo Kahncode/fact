@@ -9,6 +9,7 @@ before it starts an issue (`fact.api.scheduler`).
 
 from datetime import UTC, datetime
 
+from fact.api.human_tasks import notify_due
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.graphql import read_one
 from fact.api.mirror.repos import SyncedRepos
@@ -48,5 +49,6 @@ async def hydrate(
         return row if kept else None
     await upsert(session, issue, synced.project_of(issue.repo), now)
     rows = await refresh(session)
+    await notify_due(session, now, rows)  # a human task this issue held, or itself, may be due now
     log.info("task_hydrated", task_key=issue.key)
     return rows.get(issue.key.lower())

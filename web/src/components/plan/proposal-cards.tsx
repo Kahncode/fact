@@ -11,12 +11,14 @@ import {
   type CardText,
 } from "@/components/plan/card-parts";
 import { Button } from "@/components/ui/button";
+import { StatusChip } from "@/components/ui/chip";
 import { CARD } from "@/components/ui/surface";
 import type { ProposedTask } from "@/lib/proposal";
 import { cn } from "@/lib/utils";
 
 // One card of the Tasks tab: a task to create (new, or created once committed, with its link); an edit of an existing
-// task is `EditCard`. Each has the planned/ready toggle, its
+// task is `EditCard`. Each has the planned/ready toggle (a human task, a step only a person can take, says so instead:
+// it is never ready), its
 // labels, priority and dependencies as chips, and opens to its body and acceptance criteria with Edit, Ask the planner
 // about this and Remove. A change sends the whole proposal at once; the planner hears of it on its next turn.
 
@@ -166,13 +168,19 @@ export function CreateCard({
           <CardBadge badge="new" />
         )}
         <span className="min-w-0 flex-1 font-medium">{task.title}</span>
-        <ReadyToggle
-          ready={Boolean(task.ready)}
-          disabled={!editable || pending}
-          onChange={(ready) => {
-            onChange({ ready });
-          }}
-        />
+        {task.human ? (
+          <StatusChip size="sm" status="waiting">
+            for a person
+          </StatusChip>
+        ) : (
+          <ReadyToggle
+            ready={Boolean(task.ready)}
+            disabled={!editable || pending}
+            onChange={(ready) => {
+              onChange({ ready });
+            }}
+          />
+        )}
       </div>
       <Chips task={task} />
       <OpenButton

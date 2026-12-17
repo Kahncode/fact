@@ -17049,7 +17049,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/release": {
       "post": {
-        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that\nis not held changes nothing. Non-empty `instructions` are stored for the task's next run in the same transaction,\nthe signed-in person their author (`fact.api.run_instructions`). The body may be empty.",
+        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that\nis not held changes nothing. A human task is closed as completed instead (`_done_human`). Non-empty `instructions`\nare stored for the task's next run in the same transaction, the signed-in person their author\n(`fact.api.run_instructions`). The body may be empty.",
         "operationId": "release_task_api_v1_projects__project__tasks__key__release_post",
         "parameters": [
           {

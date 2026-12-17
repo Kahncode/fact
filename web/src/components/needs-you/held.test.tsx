@@ -1,10 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import { taskQuery } from "@/api/task-queries";
 import { heldNeed } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
-import { runDetail, step } from "@/test/fixtures";
+import { runDetail, step, task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -131,4 +133,49 @@ test("a run-less hold's card gives its notification's reason", async () => {
 
   expect(within(card).getByText(body)).toBeInTheDocument();
   expect(within(card).queryByText(/Do what the task says/)).toBeNull();
+});
+
+// A human task's card (docs/spec/ui-inbox.md, A human task): Done closes it, with no instructions since no run
+// follows; Drop and Chat stay, and there is no Reschedule.
+
+/** The task loaded beside the card, as the inbox's item and the task's page load it. */
+function TaskLoaded() {
+  useQuery(taskQuery("fact", KEY));
+  return null;
+}
+
+test("A human task's card offers Done, Drop and Chat, and Done sends no instructions", async () => {
+  const released: unknown[] = [];
+  const detail = {
+    ...task({ key: KEY, state: "needs_human", labels: ["type:human", "fact:needs-human"] }),
+    body: "Turn on the setting.",
+    acceptance_criteria: [],
+    needs: null,
+    runs: [],
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json(detail),
+    ),
+    http.post("/api/v1/projects/{project}/tasks/{key}/release", async ({ request, response }) => {
+      released.push(await request.json());
+      return response(200).json({ ...task({ key: KEY }), state: "closed" });
+    }),
+  );
+  renderWithRouter(
+    <>
+      <NeedsYou need={heldNeed(KEY)} project="fact" />
+      <TaskLoaded />
+    </>,
+  );
+  await screen.findByRole("button", { name: "Drop" }); // its own card once the task is loaded
+  const card = screen.getByRole("region", { name: "Needs you" });
+
+  expect(card).toHaveTextContent(/^Needs human action\./);
+  expect(within(card).getByRole("button", { name: "Chat" })).toBeEnabled();
+  expect(within(card).queryByRole("button", { name: "Reschedule" })).toBeNull();
+  expect(within(card).queryByLabelText("Instructions (optional)")).toBeNull();
+  fireEvent.click(within(card).getByRole("button", { name: "Done" }));
+
+  await expect.poll(() => released).toEqual([{ instructions: "" }]);
 });

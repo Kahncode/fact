@@ -8,11 +8,12 @@ import re
 from typing import Any, get_args
 
 from fact.core.tasks.base import GITHUB_PREFIX
-from fact.core.types import COMPLEXITIES, PRIORITIES, Complexity, Priority, TaskType
+from fact.core.types import COMPLEXITIES, HUMAN_TYPE, PRIORITIES, Complexity, Priority, TaskType
 
 READY_LABEL = "fact:ready"
 PLANNED_LABEL = "fact:planned"  # replaced by READY_LABEL when a person marks the task ready
 IDEA_LABEL = "fact:idea"  # an idea outside the backlog: mirrored and listed, never run (`docs/spec/planning.md`, Ideas)
+HUMAN_LABEL = f"type:{HUMAN_TYPE}"  # a human task: never ready, whatever else it carries; Done closes it
 TYPE_ALIASES: dict[str, TaskType] = {"incident": "bug"}  # an incident runs the bug workflow
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 _CRITERION_RE = re.compile(r"^\s*[-*+]\s*\[[ xX]\]\s*(.+?)\s*$")
@@ -52,6 +53,11 @@ def _label_value(labels: list[str], group: str) -> str | None:
 
 def has_label(issue: dict[str, Any], name: str) -> bool:
     return name.lower() in (n.lower() for n in label_names(issue))
+
+
+def is_human_task(labels: list[str] | tuple[str, ...]) -> bool:
+    """Whether the labels make a human task (`type:human`): fact never runs it, nor lets it be marked ready."""
+    return any(n.strip().lower() == HUMAN_LABEL for n in labels)
 
 
 def work_type(labels: list[str]) -> TaskType | None:

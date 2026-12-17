@@ -9,7 +9,7 @@ phase reads again from GitHub every `project_access` row older than `access.ttl`
 box and skipping homes whose installation is under `task_sync.rate_floor` (`fact.api.project_access`), so a lost
 collaborator or team delivery is corrected. The pass
 ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
-adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`), reads again the
+adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`; a human task once due, `fact.api.human_tasks.notify_due`), reads again the
 default branch checks of every repository whose record is older than its head or than a few minutes
 (`fact.api.branch_checks.read_stale`, with the App), keeps each project's Inbox items of its problems
 (`fact.api.project_problem_inbox.keep_all`: no runner, a pool or the project paused, a default branch red),
@@ -36,6 +36,7 @@ from fact.api.analyses import start_due_analyses
 from fact.api.benchmark_triggers import drift_due
 from fact.api.branch_checks import read_stale
 from fact.api.held_notifications import notify_held_tasks
+from fact.api.human_tasks import notify_due
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
@@ -189,7 +190,7 @@ async def _sweep(session: AsyncSession, report: SyncReport) -> None:
     try:
         report.resolved = await resolve_stale(session)
         now = datetime.now(UTC)
-        report.held_notified = await notify_held_tasks(session, now)
+        report.held_notified = [*await notify_held_tasks(session, now), *await notify_due(session, now)]
         report.pruned_deliveries = await prune_deliveries(session, now)
         await session.commit()
     except IntegrityError as exc:  # a hydrate wrote the same notification meanwhile: the next pass

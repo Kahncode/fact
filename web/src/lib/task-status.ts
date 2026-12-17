@@ -184,11 +184,20 @@ function stateStatus(task: Task, blocks: readonly string[]): TaskStatus {
     case "ready":
       return status("ready");
     default:
+      // a human task waiting to be due names what it waits on (docs/spec/ui-tasks.md, Task state)
+      if (isHumanTask(task) && task.blocked_by.length > 0) {
+        return status("planned", { lineType: "keys", keys: task.blocked_by });
+      }
       return status(
         "planned",
         blocks.length > 0 ? { lineType: "blocks", keys: blocks } : undefined,
       );
   }
+}
+
+/** Whether the task is a human task (`type:human`): only a person does it, and it waits planned until it is due. */
+function isHumanTask(task: Pick<Task, "labels">): boolean {
+  return task.labels.some((label) => label.toLowerCase() === "type:human");
 }
 
 const PLANNED_LABEL = "fact:planned";

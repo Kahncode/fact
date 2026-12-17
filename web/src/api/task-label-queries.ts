@@ -11,8 +11,9 @@ export type LabelsChange = Schemas["TaskLabelsIn"];
 
 const READY = "fact:ready";
 const PLANNED = "fact:planned";
+const KEPT_TYPES = new Set(["type:epic", "type:human"]); // not work types: the Type field leaves them
 
-/** The labels once `change` is written, as the API writes them: one label per prefix, `type:epic` kept. */
+/** The labels once `change` is written, as the API writes them: one label per prefix, `type:epic` and `type:human` kept. */
 export function changedLabels(labels: readonly string[], change: LabelsChange): string[] {
   let next = [...labels];
   if (change.ready != null) {
@@ -24,7 +25,7 @@ export function changedLabels(labels: readonly string[], change: LabelsChange): 
     const value = change[prefix];
     if (value == null) continue;
     next = next.filter(
-      (l) => !l.toLowerCase().startsWith(`${prefix}:`) || l.toLowerCase() === "type:epic",
+      (l) => !l.toLowerCase().startsWith(`${prefix}:`) || KEPT_TYPES.has(l.toLowerCase()),
     );
     next.push(`${prefix}:${value}`);
   }

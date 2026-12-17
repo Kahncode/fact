@@ -154,6 +154,23 @@ test("a complete plan lists what the commit writes, and Commit plan commits at o
   });
 });
 
+test("a human task's card says it is for a person, with no planned/ready toggle, and the commit counts it", async () => {
+  const human = {
+    ref: "secret",
+    title: "Add the CSV bucket's secret",
+    human: true,
+    depends_on: ["route"],
+  };
+  serve({ ...COMPLETE, output: { ...PROPOSAL, create: [...PROPOSAL.create, human] } });
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  const writes = await screen.findByLabelText("What the commit writes");
+  const humanCard = card(human.title);
+  expect(humanCard).toHaveTextContent("for a person");
+  expect(within(humanCard).queryByRole("button", { name: "Ready" })).toBeNull();
+  expect(writes).toHaveTextContent("3 new: 1 planned, 1 ready, 1 for a person");
+});
+
 test("a plan replacing its tracker task says the commit closes it", async () => {
   serve({ ...COMPLETE, output: { ...PROPOSAL, subject: "supersede" } });
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);

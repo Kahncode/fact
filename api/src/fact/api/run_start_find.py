@@ -16,6 +16,7 @@ from fact.core.generations import refused_incompatible
 from fact.core.project_config import incompatible
 from fact.core.settings import Settings
 from fact.core.tasks import is_gate_chat_task, is_internal, is_session_task
+from fact.core.tasks.github_fields import is_human_task
 from fact.core.tasks.issue_trust import describe
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -75,5 +76,8 @@ async def task_to_start(
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     if is_gate_chat_task(found.check.task.key):
         detail = f"{found.check.task.key} is a gate's chat: Chat on its gate's card opens it"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    if is_human_task(found.check.task.labels):  # only Chat (`plan`) starts on it
+        detail = f"{found.check.task.key} is a task for a person (type:human): fact never runs it, Done closes it"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     return found

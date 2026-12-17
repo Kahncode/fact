@@ -4,7 +4,7 @@ Editing fact's labels on a task from its page: ready or planned, priority, work 
 `docs/spec/ui-tasks.md`, Tasks; the labels are in `docs/spec/task-tracker.md`, Labels. `PATCH
 /projects/{project}/tasks/{key}/labels` sets each field it is given and leaves the others: `ready` swaps `fact:ready`
 and `fact:planned`; `priority`, `type` and `complexity` replace every label of their prefix with the one chosen
-(`type:epic` is not a work type and stays). One task source reads the issue and writes the labels in one call, then the
+(`type:epic` and `type:human` are not work types and stay). A human task is never set ready (409). One task source reads the issue and writes the labels in one call, then the
 issue is hydrated into the mirror (best effort), whose change fills the project's pool, as Mark ready does. An internal
 task keeps these fields in its schedule's file (422); a closed issue is 409.
 
@@ -17,14 +17,14 @@ from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
-from fact.api.routers.project_task_ready import _open_issue, _write_through
+from fact.api.routers.project_task_ready import _open_issue, _write_through, human_refusal
 from fact.api.routers.project_tasks import Session, _check_key, _running, _source, _view
 from fact.api.schedule_switch import switch_schedule
 from fact.api.task_schemas import TaskOut
 from fact.core.logging import get_logger
 from fact.core.tasks import is_internal
-from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
-from fact.core.types import EPIC_TYPE, Complexity, Priority, TaskType
+from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL, is_human_task
+from fact.core.types import EPIC_TYPE, HUMAN_TYPE, Complexity, Priority, TaskType
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from pydantic import BaseModel
 
@@ -32,7 +32,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
-EPIC_LABEL = f"type:{EPIC_TYPE}"
+KEPT_TYPES = {f"type:{EPIC_TYPE}", f"type:{HUMAN_TYPE}"}  # not work types: the Type field leaves them
 
 
 class TaskLabelsIn(BaseModel):
@@ -45,11 +45,11 @@ class TaskLabelsIn(BaseModel):
 
 
 def _replace(labels: tuple[str, ...], prefix: str, value: str | None) -> tuple[list[str], list[str]]:
-    """Return what to add and remove so `prefix:value` is the only label of its prefix (`type:epic` aside)."""
+    """Return what to add and remove so `prefix:value` is the only label of its prefix (`KEPT_TYPES` aside)."""
     if value is None:
         return [], []
     wanted = f"{prefix}:{value}"
-    same = [n for n in labels if n.lower().startswith(f"{prefix}:") and n.lower() != EPIC_LABEL]
+    same = [n for n in labels if n.lower().startswith(f"{prefix}:") and n.lower() not in KEPT_TYPES]
     remove = [n for n in same if n.lower() != wanted]
     add = [] if any(n.lower() == wanted for n in same) else [wanted]
     return add, remove
@@ -80,6 +80,8 @@ async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependenc
     running = await _running(session, project)
     async with _source(request.app.state.settings, session, project) as source:
         view = await _open_issue(source, project, key, running)
+        if body.ready and is_human_task(view.labels):
+            raise HTTPException(status.HTTP_409_CONFLICT, human_refusal(view.task.key, "is never marked ready"))
         add, remove = label_changes(view.labels, body)
         if add or remove:
             await source.set_labels(view.task.key, add=add, remove=remove)

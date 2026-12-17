@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 from fact.core.github.app_models import split_full_name
-from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, has_label, label_names
+from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, has_label, is_human_task, label_names
 from fact.core.tasks.views import TaskView, is_running, open_state
 from fact.core.types import Task
 
@@ -56,13 +56,15 @@ class GitHubIssueViews:
         task = await self._task(client, issue)
         gate = await self.not_ready_ancestor(task.key)
         blocked_by = (*([gate] if gate else []), *await self._waiting_on(task))
+        human = is_human_task(label_names(issue))  # never ready; read here, any dependency not done holds it
         state = open_state(
             closed=issue.get("state") == "closed",
             needs_human=task.needs_human,
             running=is_running(task.key, running),
-            ready=has_label(issue, READY_LABEL),
+            ready=has_label(issue, READY_LABEL) and not human,
             blocked_by=blocked_by,
             idea=has_label(issue, IDEA_LABEL),
+            human_waits=human and bool(blocked_by),
         )
         return TaskView(
             task=task,

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { canDrop, canMarkReady, useMarkReady } from "@/api/task-queries";
+import { canDrop, canMarkReady, isHuman, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { DropButton } from "@/components/tasks/drop-task";
@@ -141,7 +141,8 @@ export function TaskPageActions({
 }) {
   const { runNow, ready, markReady, error } = useTaskPageActions(project, task, pageRunNow);
   const { going } = runNow;
-  // An idea or a planned task cannot run yet: planning it further is the action, so it is the only call to action.
+  // An idea or a planned task cannot run yet: planning it further is the action, so it is the only call to action. A
+  // human task never runs: no Run now, its Needs you card closes it.
   const planned = !going && (task.state === "planned" || task.state === "idea") && !task.schedule;
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
@@ -149,7 +150,7 @@ export function TaskPageActions({
         {going ? (
           <GoingRun project={project} task={task} run={going} />
         ) : (
-          !planned && <RunNowButton runNow={runNow} />
+          !planned && !isHuman(task) && <RunNowButton runNow={runNow} />
         )}
         {!going && task.state !== "closed" && (
           <PlanButton project={project} task={task} primary={planned} />
