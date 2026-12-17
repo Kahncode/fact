@@ -14,7 +14,8 @@ caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`), or 
 (a GitHub runners job's or a project run's control activities', `fact.api.auth.run_tokens`; 403 for another run). `GET /api/v1/runner/github-identity` (`runner`) is the App's bot
 user, which the runner's clones commit as: no run's data, so a run token gets it too. A dry run (`runs.dry`) gets no
 token but a pool token's `read`, which refreshes the runner's repository cache (`refuse_dry`).
-503 while the API has no GitHub App.
+A factory run whose subject's `.fact/project.yaml` is missing or invalid (onboarding writes it, AI edit repairs it) gets
+the subject's home alone, so it can fix the file. 503 while the API has no GitHub App or cannot read the config otherwise.
 """
 
 from datetime import UTC, datetime
@@ -27,7 +28,7 @@ from fact.api.auth.scope import caller_run, require_run_pool
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.pools import project_config
-from fact.api.project_home import HomeError
+from fact.api.project_home import HomeConfigError, HomeError
 from fact.api.projects import ref_of
 from fact.api.repository_confirmations import confirmed_names
 from fact.core.enums import RunStatus
@@ -91,6 +92,9 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
     try:
         config = await project_config(request.app.state.settings, ref)
     except HomeError as exc:
+        # a factory run on a project is what writes or repairs this file: its registered home needs no config to trust
+        if isinstance(exc, HomeConfigError) and project.id != run.project_id:
+            return {ref.home.lower()}
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc
     names = {repo.full_name.lower() for repo in config.repositories}
     if access in CONTROL_ACCESS and config.task_source is not None:  # its issues: reports, follow-ups, plans
