@@ -1298,6 +1298,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/started-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Started Tasks
+         * @description List the runs, not planning runs, started on each `key` of the project's tasks, oldest first.
+         */
+        get: operations["list_started_tasks_api_v1_projects__project__started_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/task-crawl": {
         parameters: {
             query?: never;
@@ -6712,6 +6732,36 @@ export interface components {
          */
         StartedBy: "person" | "scheduler";
         /**
+         * StartedRun
+         * @description A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.
+         */
+        StartedRun: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Open */
+            open: boolean;
+            /** Run Id */
+            run_id: string;
+            /** Task Key */
+            task_key: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+        };
+        /**
+         * StartedTasks
+         * @description The runs that started the tasks asked about, oldest first; a task with none is not started.
+         */
+        StartedTasks: {
+            /** Runs */
+            runs?: components["schemas"]["StartedRun"][];
+        };
+        /**
          * SteeringDelivery
          * @enum {string}
          */
@@ -10081,6 +10131,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScoreStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_started_tasks_api_v1_projects__project__started_tasks_get: {
+        parameters: {
+            query: {
+                key: string[];
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedTasks"];
                 };
             };
             /** @description Validation Error */

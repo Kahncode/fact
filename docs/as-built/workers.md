@@ -145,6 +145,8 @@ A failure to record a run's start or end is a warning, never the run's failure. 
 
 `record_step_instructions` replaces a step's list of instructions with every one its session received, its context's and then those taken while it ran. It is called once the step ended, only when some reached the running session.
 
+`read_started_tasks` reads which tasks a planning commit edits a run has started, and `apply_proposal` reads it again before it writes ([planning](planning.md), Started tasks).
+
 `read_open_tasks` and `file_follow_ups` are the `follow_ups` step at a run's end ([planning](planning.md), Follow-ups). The step reports what was created, appended, covered and rejected. A retry repeats nothing: the idea is found again by its marker, and each section added to an idea carries `<!-- fact:follow-up <run id>/<n> -->`.
 
 ## Credentials of a control activity

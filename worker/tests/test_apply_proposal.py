@@ -10,6 +10,7 @@ from fact.core.github import github_client
 from fact.core.proposal import ApplyProposalInput, Proposal, ProposedTask, TaskEdit
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
+from fact.core.started_tasks import STARTED_TASK_ERROR
 from fact.core.tasks import TaskStatus
 from fact.worker.activities import task_status
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
@@ -82,8 +83,9 @@ async def test_it_writes_the_proposal_and_hydrates_each_task_written(
     hydrated: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        hydrated.append(request.url.raw_path.decode())
-        return httpx.Response(200, json={})
+        if request.url.path.endswith("/hydrate"):
+            hydrated.append(request.url.raw_path.decode())
+        return httpx.Response(200, json={"runs": []})  # no task started
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
@@ -92,6 +94,35 @@ async def test_it_writes_the_proposal_and_hydrates_each_task_written(
     assert result.created == {"a": "gh:acme/widget#2"}
     assert writer.edits == [EDITED]
     assert hydrated == ["/api/v1/tasks/gh:acme/widget%232/hydrate", "/api/v1/tasks/gh:acme/widget%231/hydrate"]
+
+
+async def test_a_proposal_editing_a_task_a_run_started_meanwhile_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer = NumberingWriter()
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: writer)
+    asked: list[list[str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/v1/projects/acme/started-tasks"
+        asked.append(request.url.params.get_list("key"))
+        return httpx.Response(
+            200,
+            json={
+                "runs": [{"task_key": EDITED, "run_id": "impl-1", "open": True, "created_at": "2026-12-01T00:00:00Z"}]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        with pytest.raises(ApplicationError) as err:
+            await activities.apply_proposal(SPEC)
+
+    assert asked == [[EDITED]]
+    assert (err.value.type, err.value.non_retryable) == (STARTED_TASK_ERROR, True)
+    assert EDITED in str(err.value)
+    assert "impl-1" in str(err.value)
+    assert (writer.made, writer.edits) == ({}, [])  # nothing created, nothing edited
 
 
 async def test_a_source_that_cannot_create_tasks_is_refused(tmp_path: Path) -> None:

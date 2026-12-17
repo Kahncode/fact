@@ -46,6 +46,7 @@ __all__ = [
     "READ_OPEN_TASKS",
     "READ_POOL_HOLD",
     "READ_SCORE_TARGETS",
+    "READ_STARTED_TASKS",
     "RECORD_EXPOSURE",
     "RECORD_GATE_ANSWERED",
     "RECORD_GATE_OPENED",
@@ -161,6 +162,8 @@ APPLY_PROPOSAL = "apply_proposal"
 FILE_FOLLOW_UPS = "file_follow_ups"
 # read the project's open tasks from the API's mirror, for the `dedupe` session that checks the follow-ups against them
 READ_OPEN_TASKS = "read_open_tasks"
+# read which tasks a run that is not a planning run has started, for a planning commit's check before it lands
+READ_STARTED_TASKS = "read_started_tasks"
 CLASSIFY_SIGNALS = "classify_signals"
 LABEL_CHANGE_SET = "label_change_set"
 COLLECT_COMMENTS = "collect_comments"

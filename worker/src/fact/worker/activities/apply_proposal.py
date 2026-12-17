@@ -8,6 +8,13 @@ are dropped and logged), then asks the API to hydrate every task it wrote, so th
 proposal that would leave the session's tracker task (`task_key`) an idea is refused before anything is written.
 It is idempotent, so Temporal retries it freely: a task an earlier attempt created is found by its marker.
 
+Before its first write it reads which of the tasks it would edit or supersede a run has started, from fact's own runs
+(`GET /api/v1/projects/{project}/started-tasks`, `fact.core.started_tasks`), and refuses the whole proposal, writing
+nothing, when `started_refusal` says so (`ApplicationError` of type `TaskStarted`): a planning commit checked it before
+the spec landed, and a task may have started since. A run created at or after `writing_since`, when the commit began
+writing tasks, never counts: an earlier attempt's own writes may have started it (the session's own task marked ready).
+`read_started_tasks` is that read alone, for the commit's first check.
+
 With `notify` (a run nobody watches, `report`), it then sends one `task_filed` notification per task created
 (`POST /api/v1/notifications`, best effort: a failure logs), about that task, keyed `<run id>:task_filed:<task key>`, so
 a retried Apply, which finds its tasks again, sends no second one. A secret the GitHub client scrubbed from a title or a
@@ -19,13 +26,20 @@ made (a planning session's Commit plan, an interactive Apply). The framework's `
 from urllib.parse import quote
 
 import httpx
-from fact.core.activity_contract import APPLY_PROPOSAL
+from fact.core.activity_contract import APPLY_PROPOSAL, READ_STARTED_TASKS
 from fact.core.activity_inputs import NotifyInput
 from fact.core.enums import NotificationType
 from fact.core.github import GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.proposal import ApplyProposalInput, ApplyResult, ProposedTask
 from fact.core.settings import get_settings
+from fact.core.started_tasks import (
+    STARTED_TASK_ERROR,
+    StartedTasks,
+    StartedTasksInput,
+    checked_keys,
+    started_refusal,
+)
 from fact.core.tasks.proposals import TaskWriter, apply
 from fact.worker.activities.task_status import API_PREFIX, TaskStatusActivities, permanent
 from fact.worker.scrubbed_posts import notify_scrubbed
@@ -66,10 +80,37 @@ class ApplyProposalActivities(TaskStatusActivities):
             raise ApplicationError(msg, non_retryable=True)
         return source
 
+    @activity.defn(name=READ_STARTED_TASKS)
+    async def read_started_tasks(self, spec: StartedTasksInput) -> StartedTasks:
+        """Return the runs, not planning runs, started on `spec.keys`, from the API."""
+        with bind_run(spec.run_id):
+            return await self._started(spec)
+
+    async def _started(self, spec: StartedTasksInput) -> StartedTasks:
+        if not spec.keys:
+            return StartedTasks()
+        if self._http is None:
+            msg = "no API client: which tasks a run has started cannot be read"
+            raise ApplicationError(msg, non_retryable=True)
+        base = (self._settings or get_settings()).api_url.rstrip("/")
+        url = f"{base}{API_PREFIX}/projects/{quote(spec.project, safe='')}/started-tasks"
+        response = await self._http.get(url, params=[("key", key) for key in spec.keys])
+        response.raise_for_status()
+        return StartedTasks.model_validate(response.json())
+
+    async def _refuse_started(self, spec: ApplyProposalInput) -> None:
+        """Refuse the proposal, before anything is written, when it edits or supersedes a task a run has started."""
+        keys = checked_keys(spec.proposal, spec.task_key)
+        started = await self._started(StartedTasksInput(run_id=spec.run_id, project=spec.project, keys=keys))
+        problem = started_refusal(spec.proposal, spec.task_key, started, spec.run_id, spec.writing_since)
+        if problem is not None:
+            raise ApplicationError(problem, type=STARTED_TASK_ERROR, non_retryable=True)
+
     @activity.defn(name=APPLY_PROPOSAL)
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:
         with bind_run(spec.run_id):
             writer = await self._writer(spec.project)
+            await self._refuse_started(spec)
             api_url = (self._settings or get_settings()).api_url
             try:
                 async with notify_scrubbed(self._http, api_url, spec.run_id, "apply_proposal"):
