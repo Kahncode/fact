@@ -188,7 +188,7 @@ A run's waits for review last at most 30 days together, then the run fails. One 
 
 ## Follow-ups
 
-Some agent answers leave work for later, in their `follow_ups`. The run keeps those of every passed session, and the framework's `follow_ups` step files them once at the run's end, as one idea. A workflow needs no code for it.
+Some agent answers leave work for later, in their `follow_ups`. The run keeps those of every passed session, and the framework's `follow_ups` step files them once at the run's end, as one idea. Their `human_actions` are filed in the same step, each as its own human task blocked by the run's task ([Planning](planning.md#human-actions)). A workflow needs no code for it.
 
 It runs on every end but a stop, a failed run included, so what an agent delivered is not lost with the run.
 

@@ -2,15 +2,15 @@
   "properties": {
     "decisions": {
       "type": "array",
-      "description": "One decision per follow-up, each follow-up once.",
+      "description": "One decision per follow-up and human action, each once.",
       "items": {
         "type": "object",
         "properties": {
-          "follow_up": { "type": "integer", "description": "The follow-up's number, from 1." },
+          "follow_up": { "type": "integer", "description": "The follow-up's or human action's number, from 1." },
           "decision": {
             "type": "string",
             "enum": ["new", "adds_to", "covered"],
-            "description": "new: no open task is about it; adds_to: an open idea is, and this adds to it; covered: an open task covers it whole."
+            "description": "new: no open task is about it; adds_to: an open idea is, and this follow-up adds to it (never a human action); covered: an open task covers it whole."
           },
           "key": { "type": "string", "description": "adds_to: the idea's key; covered: the covering task's key; new: empty." },
           "text": { "type": "string", "description": "adds_to: the text to add to the idea; else empty." },

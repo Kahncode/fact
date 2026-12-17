@@ -56,6 +56,8 @@ No one is there to talk to during this session, so decide and go on: when the ta
 - In a review round (the context starts with `## Review round`), the change is already committed and its PR open: make what the reviewer asked on top of it. Never change a repository whose PR is already merged; if the review needs one, answer `blocked` and say so.
 - Never commit secrets, and never write outside `$workspace`.
 
+$shared_human_actions
+
 $shared_testing
 
 ## Final answer
@@ -71,6 +73,7 @@ End with the structured answer:
 - `spec_ambiguous`: `true` when the task or the docs left open a choice that changes what gets built, so you had to pick an answer yourself; `false` when they said everything you needed.
 - `assumptions`: each assumption you made where the task or the docs did not say, one sentence each, such as a default value, a name or a behavior you chose; `[]` when you made none. They are listed in the PR description and stay in git history, so a person can review them later.
 - `follow_ups`: the work you leave for later, as above; `[]` when none.
+- `human_actions`: the steps only a person can take for the result to work, as above; `[]` when none.
 - `blocker`: when blocked, what stopped you and what would unblock it.
 - `human_need`: when blocked on something only a person can give: `action` when only a person can do the work (an account, a secret, a setting, their own machine), `instruction` when you need information or a decision. Leave it out for any other blocker.
 - `action`: with `human_need` `action`: the steps the person must take, self-contained and in order, as you would write them on the issue. fact asks them on the task; once the person answers Done (with optional instructions), this session is resumed to check what it can and carry on.

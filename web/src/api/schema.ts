@@ -4846,7 +4846,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "idea" | "planned" | "ready";
+            state: "idea" | "planned" | "ready" | "human";
             /** Title */
             title: string;
         };

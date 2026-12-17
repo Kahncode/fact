@@ -13,10 +13,14 @@ follow-ups (`rejected`) in its outputs; with nothing to write it only lists them
 Once created, the idea sends one `task_filed` notification, as an unattended Apply does (`apply_proposal`'s
 `_notify_filed`: same title, body, link and dedupe key `<run id>:task_filed:<task key>`, so a retry sends no second
 one), always, since no person files a follow-up; best effort, a failure logs and never changes the step.
-An append sends nothing. Filing is bookkeeping: a failure to create or append is the step's `warning`, never an
+An append sends nothing.
+The same proposal holds a human task per new human action (`human`: `type:human`, `fact:needs-human`, blocked by the
+run's task, idempotent by its marker): listed in the outputs' `human_actions` (title to key), with those an open task
+covers (`covered_actions`) and the answers that were not valid human actions (`rejected_actions`, a warning). A human
+task sends no `task_filed`: its `task_held` comes when it is due. Filing is bookkeeping: a failure to create or append is the step's `warning`, never an
 error, so it never fails the run.
 
-`read_open_tasks` reads the project's open ideas, planned and ready tasks from the API's mirror
+`read_open_tasks` reads the project's open ideas, planned, ready and human tasks from the API's mirror
 (`GET /api/v1/projects/{project}/open-tasks`) for the `dedupe` session; a failure fails the activity, and the step
 then files every follow-up as new.
 """
@@ -61,7 +65,7 @@ class FollowUpActivities(ApplyProposalActivities):
 
     @activity.defn(name=READ_OPEN_TASKS)
     async def read_open_tasks(self, spec: OpenTasksInput) -> OpenTasks:
-        """Return the project's open ideas, planned and ready tasks from the API's mirror."""
+        """Return the project's open ideas, planned, ready and human tasks from the API's mirror."""
         with bind_run(spec.run_id):
             if self._http is None:
                 msg = "no API client: the open tasks cannot be read"
@@ -75,25 +79,30 @@ class FollowUpActivities(ApplyProposalActivities):
     async def file_follow_ups(self, spec: FileFollowUpsInput) -> FileFollowUpsResult:
         with bind_run(spec.run_id):
             tasks = spec.proposal.create if spec.proposal is not None else []
+            ideas = [task for task in tasks if not task.human]  # a human task sends no `task_filed`
             inputs = {
-                "follow_ups": [task.title for task in tasks],
+                "follow_ups": [task.title for task in ideas],
+                "human_actions": [task.title for task in tasks if task.human],
                 "adds_to": {a.title: a.key for a in spec.appends},
                 "covered": [c.title for c in spec.covered],
                 "rejected": spec.rejected,
+                "covered_actions": [c.title for c in spec.covered_actions],
+                "rejected_actions": spec.rejected_actions,
             }
             reporting = self._reporter.step(
                 spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt, inputs=inputs
             )
             async with reporting as step:
                 created, problem = await self._create(spec)
-                await self._notify_filed(spec.run_id, spec.project, tasks, created)
+                filed = {task.ref: created[task.ref] for task in ideas if task.ref in created}
+                await self._notify_filed(spec.run_id, spec.project, ideas, filed)
                 appended, not_appended = await self._append(spec)
                 problems = _problems(spec, [p for p in (problem, not_appended) if p])
                 for line in problems:
                     step.log(line)
                 warning = "; ".join(problems) or None
                 outputs = _outputs(spec, created, appended, warning)
-                step.finish(StepOutcome.PASSED, _summary(created, appended, len(spec.covered)), outputs=outputs)
+                step.finish(StepOutcome.PASSED, _summary(spec, created, appended), outputs=outputs)
             log.info("follow_ups_filed", created=len(created), appended=len(appended), warning=warning)
             return FileFollowUpsResult(created=created, appended=appended, warning=warning)
 
@@ -106,7 +115,7 @@ class FollowUpActivities(ApplyProposalActivities):
             result = await apply(writer, spec.proposal, spec.run_id)
         except Exception as exc:  # noqa: BLE001 - filing is bookkeeping: whatever failed is the step's warning
             log.warning("follow_ups_not_created", error=str(exc))
-            return {}, f"the follow-ups could not be created: {exc}"
+            return {}, f"the follow-ups and human tasks could not be created: {exc}"
         for key in result.created.values():
             await self._hydrate(key)
         return result.created, result.dropped_text()
@@ -147,12 +156,15 @@ async def _append_section(writer: TaskWriter, append: FollowUpAppend) -> None:
 def _outputs(
     spec: FileFollowUpsInput, created: dict[str, str], appended: list[str], warning: str | None
 ) -> dict[str, object]:
-    covered = {c.title: {"key": c.key, "why": c.why} for c in spec.covered}
+    humans = [task for task in (spec.proposal.create if spec.proposal is not None else []) if task.human]
     outputs: dict[str, object] = {
         "created": created,
         "appended": appended,
-        "covered": covered,
+        "covered": {c.title: {"key": c.key, "why": c.why} for c in spec.covered},
         "rejected": spec.rejected,
+        "human_actions": {task.title: created[task.ref] for task in humans if task.ref in created},
+        "covered_actions": {c.title: {"key": c.key, "why": c.why} for c in spec.covered_actions},
+        "rejected_actions": spec.rejected_actions,
     }
     if created or appended:  # as an Apply records them on its step: the step panel's Tasks
         outputs["tasks"] = {"created": list(created.values()), "edited": appended}
@@ -166,13 +178,21 @@ def _problems(spec: FileFollowUpsInput, found: list[str]) -> list[str]:
     problems += found
     if spec.rejected:
         problems.append(f"{len(spec.rejected)} answers were not valid follow-ups: " + "; ".join(spec.rejected))
+    if spec.rejected_actions:
+        refused = "; ".join(spec.rejected_actions)
+        problems.append(f"{len(spec.rejected_actions)} answers were not valid human actions: {refused}")
     return problems
 
 
-def _summary(created: dict[str, str], appended: list[str], covered: int) -> str:
-    parts = [f"Filed the follow-ups as {', '.join(created.values())}."] if created else []
+def _summary(spec: FileFollowUpsInput, created: dict[str, str], appended: list[str]) -> str:
+    tasks = spec.proposal.create if spec.proposal is not None else []
+    ideas = [created[t.ref] for t in tasks if not t.human and t.ref in created]
+    humans = [created[t.ref] for t in tasks if t.human and t.ref in created]
+    parts = [f"Filed the follow-ups as {', '.join(ideas)}."] if ideas else []
+    if humans:
+        parts.append(f"Filed the human tasks {', '.join(humans)}.")
     if appended:
         parts.append(f"Added to {', '.join(appended)}.")
-    if covered:
+    if covered := len(spec.covered) + len(spec.covered_actions):
         parts.append(f"{covered} already covered by open tasks.")
     return " ".join(parts) or "No follow-up filed."

@@ -31,6 +31,8 @@ $context
 - When the context says the failed jobs were re-run already, CI failed again after fact re-ran them: look for the cause in the change first. If it is still outside, answer `blocked` with `retryable` `true` when it looks temporary, and a person is asked.
 - Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
 
+$shared_human_actions
+
 $shared_testing
 
 ## Final answer
@@ -42,6 +44,7 @@ End with the structured answer:
 - `status`: `done` only when the fix is committed; `blocked` when you could not fix it, such as a failure only CI can show and you cannot explain, or a CI problem outside the repository (a runner outage, a missing secret).
 - `summary`: what failed in CI, why, and how you fixed it.
 - `assumptions`: each assumption you made where the task or the docs did not say, one sentence each; leave it out or `[]` when you made none. They are added to the PR description.
+- `human_actions`: the steps only a person can take for the result to work, as above; `[]` when none.
 - `blocker`: when blocked, what stopped you and what would unblock it.
 - `human_need`: when blocked on something only a person can give: `action` when only a person can do the work (an account, a secret, a setting, their own machine), `instruction` when you need information or a decision. Leave it out for any other blocker.
 - `action`: with `human_need` `action`: the steps the person must take, self-contained and in order, as you would write them on the issue. fact asks them on the task; once the person answers Done (with optional instructions), this session is resumed to check what it can and carry on.

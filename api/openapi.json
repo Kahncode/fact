@@ -3936,7 +3936,8 @@
             "enum": [
               "idea",
               "planned",
-              "ready"
+              "ready",
+              "human"
             ],
             "title": "State",
             "type": "string"

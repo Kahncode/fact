@@ -24,7 +24,9 @@ def _row(n: int, labels: list[str], **extra: object) -> MirroredTask:
     return MirroredTask(**(fields | extra))
 
 
-async def test_it_lists_the_open_ideas_planned_and_ready_tasks_newest_first(app: FastAPI, client: AsyncClient) -> None:
+async def test_it_lists_the_open_ideas_planned_ready_and_human_tasks_newest_first(
+    app: FastAPI, client: AsyncClient
+) -> None:
     async with app.state.sessions() as session:
         session.add_all(
             [
@@ -36,6 +38,7 @@ async def test_it_lists_the_open_ideas_planned_and_ready_tasks_newest_first(app:
                 _row(6, ["fact:idea"], project="remote", repo="Kahncode/remote"),  # another project
                 _row(7, ["fact:ready"], key="fact:fact/nightly", repo=None),  # internal
                 _row(8, ["fact:ready", "fact:idea"]),  # the most binding label wins
+                _row(9, ["type:human", "fact:needs-human"]),  # a human task
             ]
         )
         await session.commit()
@@ -45,6 +48,7 @@ async def test_it_lists_the_open_ideas_planned_and_ready_tasks_newest_first(app:
     assert response.status_code == 200  # noqa: PLR2004
     body = response.json()
     assert [(t["key"], t["state"]) for t in body["tasks"]] == [
+        ("gh:Kahncode/fact#9", "human"),
         ("gh:Kahncode/fact#8", "ready"),
         ("gh:Kahncode/fact#3", "ready"),
         ("gh:Kahncode/fact#2", "planned"),
@@ -52,5 +56,5 @@ async def test_it_lists_the_open_ideas_planned_and_ready_tasks_newest_first(app:
     ]
     idea = body["tasks"][-1]
     assert (len(idea["body_start"]), idea["body_cut"]) == (BODY_START_CHARS, True)
-    assert (body["tasks"][2]["body_start"], body["tasks"][2]["body_cut"]) == ("Body 2.", False)
+    assert (body["tasks"][3]["body_start"], body["tasks"][3]["body_cut"]) == ("Body 2.", False)
     assert body["omitted"] == 0

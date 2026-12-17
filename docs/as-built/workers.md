@@ -147,7 +147,7 @@ A failure to record a run's start or end is a warning, never the run's failure. 
 
 `read_started_tasks` reads which tasks a planning commit edits a run has started, and `apply_proposal` reads it again before it writes ([planning](planning.md), Started tasks).
 
-`read_open_tasks` and `file_follow_ups` are the `follow_ups` step at a run's end ([planning](planning.md), Follow-ups). The step reports what was created, appended, covered and rejected. A retry repeats nothing: the idea is found again by its marker, and each section added to an idea carries `<!-- fact:follow-up <run id>/<n> -->`.
+`read_open_tasks` and `file_follow_ups` are the `follow_ups` step at a run's end ([planning](planning.md), Follow-ups). The step reports what was created, appended, covered and rejected, the human tasks it filed for the run's human actions included. A retry repeats nothing: the idea and the human tasks are found again by the proposal's marker, and each section added to an idea carries `<!-- fact:follow-up <run id>/<n> -->`.
 
 ## Credentials of a control activity
 

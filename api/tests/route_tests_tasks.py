@@ -3,7 +3,7 @@
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/open-tasks", "GET"): [
-        "test_open_tasks.test_it_lists_the_open_ideas_planned_and_ready_tasks_newest_first"
+        "test_open_tasks.test_it_lists_the_open_ideas_planned_ready_and_human_tasks_newest_first"
     ],
     ("/api/v1/projects/{project}/started-tasks", "GET"): [
         "test_started_tasks.test_it_lists_the_runs_that_started_each_task_but_planning_runs"

@@ -1,10 +1,15 @@
-"""The `file_follow_ups` tests' world: a fake task source, the activities on a project, and the step they report."""
+"""
+The `file_follow_ups` tests' world: a fake task source, the activities on a project, and the step they report.
+
+`Filer` is the fake `file_follow_ups` the workflow tests run.
+"""
 
 import json
 from pathlib import Path
 
 import httpx
-from fact.core.follow_ups import FileFollowUpsInput
+from fact.core.activity_contract import FILE_FOLLOW_UPS
+from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult
 from fact.core.proposal import Proposal, ProposedTask
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
@@ -12,6 +17,7 @@ from fact.core.tasks import TaskStatus
 from fact.worker.activities.follow_ups import FollowUpActivities
 from fact.worker.registry import StaticRegistry
 from fact.worker.reporting import StepReporter
+from temporalio import activity
 
 PROJECT_FILE = """name: acme
 fact: "~0.8"
@@ -34,6 +40,7 @@ class FakeWriter:
 
     def __init__(self, fail: Exception | None = None) -> None:
         self.created: list[list[str]] = []
+        self.blockers: list[tuple[str, str]] = []
         self.fail = fail
 
     async def find_marked(self, markers: list[str]) -> dict[str, str]:
@@ -54,7 +61,8 @@ class FakeWriter:
 
     async def set_parent(self, key: str, parent: str) -> None: ...
 
-    async def add_blocker(self, key: str, blocker: str) -> None: ...
+    async def add_blocker(self, key: str, blocker: str) -> None:
+        self.blockers.append((key, blocker))
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None: ...
 
@@ -100,3 +108,20 @@ async def _file_twice(
         await activities.file_follow_ups(spec)
         await activities.file_follow_ups(spec)
     return sent
+
+
+class Filer:
+    """`file_follow_ups`: records each call, creates a key per task, or fails with `fail`."""
+
+    def __init__(self, fail: Exception | None = None) -> None:
+        self.calls: list[FileFollowUpsInput] = []
+        self.fail = fail
+
+    @activity.defn(name=FILE_FOLLOW_UPS)
+    async def file_follow_ups(self, spec: FileFollowUpsInput) -> FileFollowUpsResult:
+        self.calls.append(spec)
+        if self.fail is not None:
+            raise self.fail
+        tasks = spec.proposal.create if spec.proposal is not None else []
+        created = {t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(tasks)}
+        return FileFollowUpsResult(created=created, appended=list(dict.fromkeys(a.key for a in spec.appends)))

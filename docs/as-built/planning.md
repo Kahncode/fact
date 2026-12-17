@@ -131,7 +131,7 @@ A run files at most one idea: `Follow-ups from <task title>`, labelled `fact:ide
 
 ### Dedupe
 
-Before it files, the step reads the project's open ideas, planned and ready tasks from the mirror: the 300 most recently updated, each with the first 600 characters of its body. The run's own task and internal tasks are left out.
+Before it files, the step reads the project's open ideas, planned, ready and human tasks from the mirror (a task labelled `type:human` is in the state `human`, whatever else it carries): the 300 most recently updated, each with the first 600 characters of its body. The run's own task and internal tasks are left out.
 
 With any open task, a read-only session gets the follow-ups and the list, as untrusted data, and decides for each. It runs in the run's checkout without setup and never asks a person.
 
@@ -144,3 +144,13 @@ When the list cannot be read, the session fails, or its answer skips a follow-up
 Filing never changes the run's outcome: a failure is the step's warning. What was created or appended to joins the `tasks` output, so a run that only left follow-ups ends `succeeded`, or `nothing_to_do` when its agent said there was nothing to do.
 
 A dry run files nothing.
+
+### Human actions
+
+The same sessions may answer `human_actions`, each a title and a body and nothing else: a step only a person can take for the task's result to work. The four prompts place `.fact/prompts/shared/human_actions.md`, which tells it apart from `blocked`. An answer with a status, labels or an unknown field is refused and listed on the step (`rejected_actions`), as a follow-up is. The run keeps those of every passed session, one per title, on its `follow_up_steps` component (`fact.sdk.follow_ups`).
+
+The dedupe session gets them after the follow-ups, in the same numbering, and answers `new` or `covered` for each. An `adds_to` on one is refused and the action filed as new, with the warning. When the session's answer cannot be used, each is filed as new.
+
+The `follow_ups` step files each new one as its own human task, in the same proposal as the idea (`human: true`, ref `human-<n>`, `n` its place on the run): `type:human` and `fact:needs-human`, blocked by the run's task, so it is due once that task closes as completed (an internal task blocks nothing). Its body opens with the same line as the idea's, naming the task, the run and its PRs, then holds the agent's body whole. The proposal's marker makes a retry find it rather than create it twice. It sends no `task_filed`: its `task_held` comes once it is due. The step lists them in `human_actions` (title to key) and those an open task covers in `covered_actions`, and they join the run's `tasks` output.
+
+They are filed at every end but a stop, with or without a change set or follow-ups. A failed run's human task waits for the run that completes its task; when that run reports the step again, the dedupe session finds it covered by the open human task.
