@@ -19,6 +19,7 @@ if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 
 import temporal_env
+from fact.worker import reporting
 from fact.worker.runners import sandbox_harness
 
 
@@ -28,6 +29,16 @@ def _no_failed_harness_fills() -> Iterator[None]:
     sandbox_harness._FAILED.clear()  # noqa: SLF001 - the worker's process-local memory, reset between tests
     yield
     sandbox_harness._FAILED.clear()  # noqa: SLF001
+
+
+@pytest.fixture(autouse=True)
+def _own_step_logs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Give each test its own step logs folder: a `StepReporter` given none writes to one shared by the whole machine.
+
+    Tests using the same run id would share a log there, and Windows refuses to remove one another test holds open.
+    """
+    monkeypatch.setattr(reporting, "DEFAULT_LOG_DIR", tmp_path / "fact-steps")
 
 
 @pytest.fixture(scope="module", autouse=True)

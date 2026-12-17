@@ -108,7 +108,7 @@ The work the factory does for itself, not for a product, is a project too: `_fac
 - Its `.fact/` ships with fact, in `factory/.fact/`, and loads from the factory's pin, so it changes only with an upgrade. It is versioned like any project's.
 - Its runner pool is a factory setting, since nobody edits a `project.yaml` for it.
 - Its tasks are internal tasks whose subject is the project each works on, and the subject's repositories make the run's workspace.
-- It pays for its runs. AI edit is the exception: it runs on its subject's pool, and its cost counts toward that project.
+- It pays for its runs. AI edit is the exception: it runs on its subject's pool, or on the factory's while the subject's config does not read ([chats](ui-chats.md#ai-edit)), and its cost counts toward that project.
 
 Being a project rather than an exception keeps one path: its runs have tasks, stages, gates, costs and a run page like any other, and their costs land on the factory, where they are billed.
 

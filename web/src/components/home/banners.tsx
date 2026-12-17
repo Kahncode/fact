@@ -9,6 +9,7 @@ import { fixMessage } from "@/components/needs-you/fix-message";
 import { Button } from "@/components/ui/button";
 import { Callout, type CalloutTone } from "@/components/ui/callout";
 import { useAllowed } from "@/lib/access";
+import { EDIT_CHAT } from "@/lib/chats";
 import { isFactory } from "@/lib/factory";
 import { apiDate, formatDateTime, formatExact } from "@/lib/format";
 import { LOGIN_PATH } from "@/lib/session";
@@ -37,7 +38,8 @@ export function CodeSpans({ text }: { text: string }) {
   );
 }
 
-function FixWithAi({ project, problem }: { project: string; problem: Problem }) {
+/** Opens AI edit on a refused config, its first message prefilled; nothing for a problem with no refusal. */
+export function FixWithAi({ project, problem }: { project: string; problem: Problem }) {
   const navigate = useNavigate();
   const known = useQuery(projectQuery(project)).data;
   const factVersion = useQuery(versionQuery).data?.fact_version;
@@ -56,7 +58,11 @@ function FixWithAi({ project, problem }: { project: string; problem: Problem }) 
           home: known.home_repo,
           factVersion,
         });
-        void navigate({ to: "/projects/$project/edit", params: { project }, search: { message } });
+        void navigate({
+          to: "/projects/$project/chats/$key",
+          params: { project, key: EDIT_CHAT },
+          state: { message },
+        });
       }}
     >
       <Icon name="ai" />

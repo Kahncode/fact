@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "vitest";
 
 import type { Chat } from "@/components/chats/model";
-import { NEW_CHAT } from "@/lib/chats";
+import { EDIT_CHAT, NEW_CHAT } from "@/lib/chats";
 import { chatToOpen, rememberChat } from "@/lib/last-chat";
 
 beforeEach(() => {
@@ -34,6 +34,7 @@ test("Chats opens the last chat opened there while it is listed, else the newest
 
   rememberChat("demo", { project: "demo", key: "old" });
   rememberChat("demo", { project: "demo", key: NEW_CHAT }); // no chat yet
+  rememberChat("demo", { project: "demo", key: EDIT_CHAT });
   expect(opens(CHATS)).toBe("old");
   expect(opens(CHATS.filter(({ key }) => key !== "old"))).toBe("turn"); // settled since
   expect(chatToOpen("demo", CHATS, "your_turn")?.key).toBe("turn"); // not in the filter

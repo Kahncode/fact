@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from fact.api import organizations
+from fact.api.auth import pool_tokens
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
 from fact.core.models import Project, Run, RunOutputRow
@@ -96,6 +97,29 @@ async def test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_co
     current = (await client.get(EDIT)).json()
     assert (current["state"], current["key"], current["run_id"]) == ("running", KEY, started["run"]["run_id"])
     assert (await client.post(EDIT, json={})).status_code == HTTPStatus.CONFLICT  # one edit at a time
+
+
+async def test_an_edit_of_a_project_whose_config_does_not_read_runs_on_the_factorys_pool(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, checkout: Path
+) -> None:
+    """No pool of it is known, so no runner could join it: the factory's runs the edit that fixes it, and reaches it."""
+    config = checkout / ".fact" / "project.yaml"
+    valid = config.read_text(encoding="utf-8")
+    config.write_text(valid + "unknown_key: 1\n", encoding="utf-8")
+
+    run_id = (await _start(client, "Fix it"))["run"]["run_id"]
+
+    _, spec = temporal.started[-1]
+    assert (spec.subject, spec.runner_pool) == (PROJECT, f"{FACTORY_PROJECT}/local")
+    config.write_text(valid, encoding="utf-8")  # fixed while it runs: the run stays where it started
+    step = {"stage_id": "edit", "executor": "agent", "attempt": 1, "queued_at": "2026-01-01T00:00:00Z"}
+    for pool, status in ((f"{FACTORY_PROJECT}/local", HTTPStatus.CREATED), (f"{PROJECT}/local", HTTPStatus.FORBIDDEN)):
+        async with app.state.sessions() as session:
+            token = (await pool_tokens.create(session, pool, "pc")).token
+            await session.commit()
+        headers = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": pool}
+        answer = await client.post(f"/api/v1/runs/{run_id}/steps", json=step, headers=headers)
+        assert answer.status_code == status, answer.text
 
 
 async def test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews(

@@ -3,6 +3,7 @@ import {
   createMemoryHistory,
   createRootRoute,
   createRouter,
+  type HistoryState,
   RouterProvider,
 } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
@@ -14,9 +15,14 @@ export function renderWithQuery(ui: ReactElement) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-/** The same, inside a router showing `ui` at every path, for components that link or navigate. */
-export function renderWithRouter(ui: ReactElement) {
+/**
+ * The same, inside a router showing `ui` at every path, for components that link or navigate; it starts at `path`, with
+ * what a navigation there hands over (`state`).
+ */
+export function renderWithRouter(ui: ReactElement, path = "/", state: HistoryState = {}) {
   const root = createRootRoute({ component: () => ui, notFoundComponent: () => ui });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
+  const history = createMemoryHistory();
+  history.replace(path, state);
+  const router = createRouter({ routeTree: root, history });
   return { router, ...renderWithQuery(<RouterProvider router={router} />) };
 }

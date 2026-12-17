@@ -91,9 +91,9 @@ async def _works_for_pool(state: State, found: FoundTask) -> RunnerPoolSettings 
     """
     Return the pool of the project an AI edit works for (`FoundTask.works_for`), None for any other run; 409 without one.
 
-    The pool its `.fact/project.yaml` names, or last named when it cannot be read now (`read_member`): AI edit works on
-    a refused `.fact/`. A `github` pool is refused: its job loads the project's own version, never the factory's. None
-    for a gate's chat on a factory run (`FoundTask.factory_pool`): it runs on the factory's pool, as its gated run.
+    The pool its `.fact/project.yaml` names, or last named when GitHub does not answer now (`read_member`). A `github`
+    pool is refused: its job loads the project's own version, never the factory's. None for a run on the factory's pool
+    (`FoundTask.factory_pool`): an AI edit of a project whose config does not read, a gate's chat on a factory run.
     """
     ref = found.works_for
     if ref is None or found.factory_pool:

@@ -45,7 +45,12 @@ export function ProjectChatPage() {
       opened={{ project, key }}
       filter={filterOf(search)}
       onFilter={(filter) =>
-        void navigate({ search: asSearch(filter), replace: true, resetScroll: false })
+        void navigate({
+          search: asSearch(filter),
+          state: true, // an AI edit's prefilled message stays
+          replace: true,
+          resetScroll: false,
+        })
       }
       onOpen={(chat, replace = false) =>
         void navigate({

@@ -8,7 +8,6 @@ import { rootRoute } from "@/root-route";
 import { inboxSearch } from "@/route-search";
 import { chatsSearch } from "@/lib/chats-search";
 import { ProjectChatPage, ProjectChatsPage } from "@/routes/chats";
-import { EditPage } from "@/routes/edit";
 import { ProjectHomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
 import { InsightsPage } from "@/routes/insights";
@@ -126,26 +125,6 @@ export const projectChatRoute = createRoute({
   component: ProjectChatPage,
 });
 
-// A project's AI edit, the session page's AI edit variant; `?message=` prefills its first message, sent only by Send.
-export const projectEditRoute = createRoute({
-  getParentRoute: () => projectRoute,
-  path: "edit",
-  validateSearch: (search: Record<string, unknown>): { message?: string | undefined } => ({
-    message: typeof search.message === "string" && search.message ? search.message : undefined,
-  }),
-  component: function ProjectEdit() {
-    const { project } = projectEditRoute.useParams();
-    const navigate = projectEditRoute.useNavigate();
-    return (
-      <EditPage
-        project={project}
-        message={projectEditRoute.useSearch().message}
-        onStarted={() => void navigate({ search: {}, replace: true })}
-      />
-    );
-  },
-});
-
 // One run's page; the step attempt whose side panel is open is `?step=<id>`.
 export const projectRunRoute = createRoute({
   getParentRoute: () => projectRoute,
@@ -195,7 +174,7 @@ export const projectSettingsRoute = createRoute({
     return (
       <SettingsPage
         project={project}
-        onDeleted={(deleted) => void navigate({ to: "/", search: { deleted } })}
+        onDeleted={(deleted) => void navigate({ to: "/", state: { deletedProject: deleted } })}
       />
     );
   },

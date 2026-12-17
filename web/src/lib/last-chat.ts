@@ -6,7 +6,7 @@ import {
   type Chat,
   type ChatFilter,
 } from "@/components/chats/model";
-import { NEW_CHAT } from "@/lib/chats";
+import { EDIT_CHAT, NEW_CHAT } from "@/lib/chats";
 
 // The chat the Chats tab comes back to (docs/spec/ui-chats.md, Chats): the last one opened there, kept in
 // the browser (localStorage) per scope, a project's tab or Home's.
@@ -15,9 +15,9 @@ function storageKey(project: string | undefined): string {
   return project === undefined ? "fact:last-chat" : `fact:last-chat:${project}`;
 }
 
-/** Remember the opened chat; a new chat before its first message is none yet. */
+/** Remember the opened chat; one before its first message is none yet. */
 export function rememberChat(scope: string | undefined, chat: Pick<Chat, "project" | "key">): void {
-  if (chat.key === NEW_CHAT) return;
+  if (chat.key === NEW_CHAT || chat.key === EDIT_CHAT) return;
   try {
     localStorage.setItem(storageKey(scope), chatId(chat));
   } catch {

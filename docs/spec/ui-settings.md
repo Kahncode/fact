@@ -65,6 +65,8 @@ A token never expires: one that never joined stays listed until Cancel.
 
 A pool with no runner shows an empty state with Connect a runner.
 
+While fact cannot read `.fact/project.yaml` and knows no pool of the project, the section says so, with **Fix with AI**.
+
 The factory project's pool is on Admin's Pools page, not in its Settings, which give a factory admin **Open Pools**.
 
 ## Connect a runner

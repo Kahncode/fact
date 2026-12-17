@@ -40,6 +40,8 @@ An onboarding's cost is the factory's.
 
 An AI edit's and an analysis' run works for the project (`runs.for_project_id`). It runs on the project's pool, its cost counts in the project's Insights and not the factory's, and a token of that pool reaches it.
 
+An AI edit started while the project's `.fact/project.yaml` does not parse or validate runs on the factory's pool instead. The run keeps that (`runs.factory_pool`), so only the factory's pool tokens reach it, even once the config is fixed while it runs. A failed read, such as GitHub being unreachable, does not move it: the pool is then the last one the project named.
+
 All three use a light workspace: the subject's home alone, no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
 
 The agents of onboarding and AI edit read, search and edit files and run git. They have no general shell, so they run none of the repository's code; what git itself could run through hooks or config stays in the sandbox. The analysis agent only reads.

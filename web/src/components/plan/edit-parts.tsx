@@ -19,7 +19,7 @@ import { CHECK } from "@/lib/session-outputs";
 // The AI edit variant of the session page (docs/spec/ui-chats.md, AI edit): its panel, the `.fact/`
 // diff of the session's work branch; its commit, Open PR, off with its reason until the last turn's `fact-check`
 // passed; its guide; and, once the run ended, what takes the composer's place: the PR's link, a draft's composer (Send
-// resumes it) beside Discard draft, or a start, and a message from the page's address, prefilled and editable, that
+// resumes it) beside Discard draft, or a start, and a message from the navigation, prefilled and editable, that
 // nothing sends before Send.
 
 type Edit = Schemas["CurrentEdit"];
@@ -170,7 +170,7 @@ function startWords(edit: Edit): string {
 }
 
 /**
- * The composer's place once no run goes: for a draft, or with a message from the page's address, an editable field
+ * The composer's place once no run goes: for a draft, or with a message from the navigation, an editable field
  * whose Send starts or continues the edit (a draft resumes, the message its first prompt), Discard draft beside it;
  * else the edit's state in words with its actions (Continue, AI edit), each starting with no message.
  */
@@ -185,7 +185,7 @@ export function EditEnded({
   edit: Edit;
   run: Run | undefined;
   message: string | undefined;
-  onStarted: () => void;
+  onStarted: (key: string) => void;
 }) {
   const start = useStartEdit(project);
   const [composing, setComposing] = useState(message ?? "");
@@ -194,7 +194,12 @@ export function EditEnded({
   const continues = edit.state === "open_pr";
   const go = (text: string) => {
     // its page shows the new run at once, so this part is gone when the start answers: the promise still settles
-    start.mutateAsync(text).then(onStarted, () => undefined);
+    start.mutateAsync(text).then(
+      (started) => {
+        onStarted(started.key);
+      },
+      () => undefined,
+    );
   };
   const error = start.error && (
     <Callout tone="error" role="alert">

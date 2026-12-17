@@ -130,4 +130,4 @@ Which repositories the run gets depends on the subject:
 
 The workspace and the run's GitHub tokens hold only the repositories the API admitted, the subject's included.
 
-An AI edit and an analysis work for their subject: the run goes on the subject's runner pool and counts in its Insights. A subject without a pool fact knows, or on a `github` pool, refuses the start (409): a GitHub job loads the project's own version, never the factory's.
+An AI edit and an analysis work for their subject: the run goes on the subject's runner pool and counts in its Insights. An AI edit of a subject whose config does not parse or validate goes on the factory's pool ([factory project](factory-project.md)). Otherwise a subject without a pool fact knows, or on a `github` pool, refuses the start (409): a GitHub job loads the project's own version, never the factory's.
