@@ -8,7 +8,7 @@ The UI's session, hosted or local (`docs/spec/access.md`, Auth).
   no cookie
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
   carried in the cookie; all null for a local sign-in or a service token), and whether they are a factory admin (the
-  UI's Admin entry; the local sign-in is one), and the factory's halt, which every page shows (`fact.api.factory_halt`);
+  UI's Admin entry; the local sign-in is one) and may invite (`fact.api.routers.invitations`), and the factory's halt, which every page shows (`fact.api.factory_halt`);
   the UI sends a 401 to its login page, which a cookie whose account no `users` row has gets too
   (`fact.api.auth.viewer`)
 - `POST /api/v1/auth/logout` (`user`, `signed_in(stale=True)`): clear the session cookie, one of an unknown account
@@ -51,6 +51,7 @@ class SessionOut(BaseModel):
     avatar_url: str | None = None  # an https URL
     provider: str | None = None  # how they signed in with Supabase: `github`, `email`, ...
     factory_admin: bool = False  # they operate the factory: the UI shows Admin (`/admin`)
+    can_invite: bool = False  # a factory admin of a factory set up to invite: the UI shows Invite someone
     halt: HaltOut | None = None  # the factory's halt (the kill switch): every page shows it in a banner
     user_id: int | None = None  # fact's id of the person (`users.id`), the UI's analytics person; None for the service
 
@@ -95,13 +96,15 @@ async def create_session(request: Request, response: Response) -> None:
 async def read_session(request: Request, session: Annotated[AsyncSession, Depends(get_session)]) -> SessionOut:
     caller = request.state.caller
     identity = caller.identity or Identity()
+    admin = is_factory_admin(request.state.viewer)
     return SessionOut(
         auth_class=caller.auth_class,
         name=identity.name,
         email=identity.email,
         avatar_url=identity.avatar_url,
         provider=identity.provider,
-        factory_admin=is_factory_admin(request.state.viewer),
+        factory_admin=admin,
+        can_invite=admin and request.app.state.inviter is not None,
         halt=await factory_halt.read(session),
         user_id=request.state.viewer.user_id,
     )

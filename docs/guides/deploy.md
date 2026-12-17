@@ -96,7 +96,7 @@ Then read [Operate the hosted factory](operate-hosted.md): the kill switch, back
 
 ## Accounts and signing in
 
-1. Create the account in Supabase, **Authentication > Users > Add user > Create new user** with **Auto Confirm User**, with the primary email address of the person's GitHub account. Accounts are created only there. Not **Send invitation**: its link signs in by email, without a GitHub identity, which fact refuses for anyone but a factory admin.
+1. Invite the person: **Invite someone** in a factory admin's user menu, with the primary email address of their GitHub account. It creates their account on Supabase, confirmed, and sends them fact's invitation, whose button opens `https://app.sofact.dev/login`. Inviting an address again sends the email again. The entry shows once the factory can invite: `FACT_SUPABASE__SECRET_KEY` and `FACT_EMAIL__RESEND_API_KEY` set ([Email through Resend](deploy-accounts.md#email-through-resend)). The first factory admin, whom nobody can invite, is created in Supabase, **Authentication > Users > Add user > Create new user** with **Auto Confirm User**. Never use the dashboard's **Send invitation**: Supabase's link signs in by email, without a GitHub identity, which fact refuses for anyone but a factory admin; with fact's templates in place, its button opens the login page instead.
 2. For a factory admin, who reaches every project, set the flag in **SQL Editor**. Only the dashboard can write it, never the person, and it counts from their next sign-in:
 
    ```sql
@@ -104,7 +104,7 @@ Then read [Operate the hosted factory](operate-hosted.md): the kill switch, back
    ```
 
 3. Anyone else signs in with GitHub and can add a project of their own: the GitHub App must be public for them to install it on their repository. To work on an existing project they need a GitHub role on its home: `write` or `maintain` makes them a `member`, `admin` an `admin`, and `read` a `viewer` when the home is private.
-4. Open `https://app.sofact.dev/login` and sign in with GitHub, whose email must be the account's. The login page offers nothing else, a factory admin included.
+4. Open `https://app.sofact.dev/login` and sign in with GitHub, whose email must be the account's. The login page offers nothing else. A factory admin may also open `https://app.sofact.dev/admin/login`, where a signed-out browser asking for an admin page lands, and sign in with GitHub or a link by email: the link creates no account and comes back through `/login`, the one URL Supabase allows (`https://app.sofact.dev/login**`).
 
 fact reads the person's role on every project from GitHub when they sign in. An account with no role sees only public projects until it adds its own. One with no GitHub identity and no admin flag is refused (403) and gets no session.
 

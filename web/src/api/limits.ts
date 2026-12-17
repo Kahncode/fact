@@ -17,6 +17,7 @@ export const LIMITS = {
   GitHubJobDispatchIn: { ref: 250, repository: 300, workflow: 200 },
   GitHubJobIn: { repository: 300, workflow: 200 },
   InstructionIn: { text: 8000 },
+  InvitationIn: { email: 320 },
   KillSwitchIn: { reason: 2000 },
   MessageIn: { choice: 100, text: 16000 },
   NotificationCreate: { dedupe_key: 300, title: 300 },

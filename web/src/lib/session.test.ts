@@ -71,7 +71,7 @@ describe("an error Supabase sends back", () => {
 
   it.each([
     ["signup_disabled", "not_invited"], // sign-ups are off: nobody invited this GitHub account
-    ["otp_expired", "needs_github"], // a link in an email, used or too old
+    ["otp_expired", "email_link_expired"], // a link in an email, used or too old
   ])("coded %s is %s", (code, expected) => {
     const hash = `#error=access_denied&error_code=${code}&error_description=Refused`;
     expect(returnedError({ search: "", hash })).toBe(expected);

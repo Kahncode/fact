@@ -18,7 +18,12 @@ function serve(initial: Schemas["HaltOut"] | null) {
   const state = { halt: initial, calls: [] as string[] };
   server.use(
     http.get("/api/v1/auth/session", ({ response }) =>
-      response(200).json({ auth_class: "user", factory_admin: true, halt: state.halt }),
+      response(200).json({
+        auth_class: "user",
+        factory_admin: true,
+        can_invite: false,
+        halt: state.halt,
+      }),
     ),
     http.get("/api/v1/admin/halt", ({ response }) => response(200).json(state.halt)),
     http.put("/api/v1/admin/halt", async ({ request, response }) => {

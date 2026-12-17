@@ -33,15 +33,18 @@ import { LOGIN_PATH, PRIVACY_PATH } from "@/lib/session";
 // chats), `/projects`,
 // `/new/project`, `/privacy` (the privacy notice, open signed out), `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
-// A signed-out browser sees `/login` (outside the app shell) and the pages of a public project, read only (Public view);
-// any other page goes to `/login`, and back to the page it asked for once signed in.
+// A signed-out browser sees `/login` and `/admin/login` (outside the app shell) and the pages of a public project, read
+// only (Public view); a page under `/admin` goes to `/admin/login`, any other to `/login`, and back to the page it asked
+// for once signed in.
+
+function loginSearch(search: Record<string, unknown>): { redirect?: string | undefined } {
+  return { redirect: typeof search.redirect === "string" ? search.redirect : undefined };
+}
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: LOGIN_PATH,
-  validateSearch: (search: Record<string, unknown>): { redirect?: string | undefined } => ({
-    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
-  }),
+  validateSearch: loginSearch,
   component: function Login() {
     return <LoginPage redirect={loginRoute.useSearch().redirect} onSignedIn={goTo} />;
   },
@@ -91,6 +94,16 @@ const adminIndexRoute = createRoute({
   },
 });
 
+// The factory admins' login page, signed out and outside the app shell (`FRAMELESS`).
+const adminLoginRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "login",
+  validateSearch: loginSearch,
+  component: function AdminLogin() {
+    return <LoginPage admin redirect={adminLoginRoute.useSearch().redirect} onSignedIn={goTo} />;
+  },
+});
+
 const adminPoolsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "pools",
@@ -124,7 +137,7 @@ export const routeTree = rootRoute.addChildren([
   homeChatsRoute,
   projectsRoute,
   newProjectRoute,
-  adminRoute.addChildren([adminIndexRoute, adminPoolsRoute, adminDangerZoneRoute]),
+  adminRoute.addChildren([adminIndexRoute, adminLoginRoute, adminPoolsRoute, adminDangerZoneRoute]),
   projectRoute.addChildren([
     projectHomeRoute,
     inboxRoute,

@@ -14,6 +14,7 @@ _SECRET_PARTS = (
     "authorization",
     "cookie",
     "credential",
+    "email",  # not a secret, but an address is personal data no log keeps (an invitation's, say)
     "jwt",
     "passphrase",
     "passwd",
