@@ -30,7 +30,7 @@ An open issue labeled `fact:ready` in a task repository of the project is a cand
 
 fact reads from an issue:
 
-- its work type, from the `type:*` label other than `type:epic`, whatever the label order;
+- its work type, from the `type:*` label other than `type:epic` and `type:human`, whatever the label order;
 - its complexity, from `complexity:*`;
 - its priority, from `priority:*`, the highest when there are several;
 - its acceptance criteria, from the checklist under an "Acceptance criteria" heading.
@@ -76,7 +76,8 @@ fact also closes the issue itself, as completed:
 - once the whole change set is merged, which covers the larger ones; closing an issue GitHub already closed does no harm;
 - when a run ends `nothing_to_do`, after a comment naming the run and its reason;
 - when a run ends `succeeded` with only a `tasks` output, after a comment naming the keys it filed;
-- when a parent without a work type has no open sub-issue left.
+- when a parent without a work type has no open sub-issue left;
+- when a person chooses Done on a [human task](planning.md#human-tasks).
 
 ## Issue status
 
@@ -90,7 +91,7 @@ The status is still worth writing: people see where work stands in GitHub's own 
 
 | Who | Moves |
 | --- | --- |
-| Whoever plans | Backlog on an issue created or left `fact:planned`, Todo on one created or set `fact:ready` |
+| Whoever plans | Backlog on an issue created or left `fact:planned`, Todo on one created or set `fact:ready`, and on a human task |
 | A run's start | Backlog, Todo or no status to In progress |
 | A run's PRs opening | In progress to In review |
 | Closing | Done, Not planned or Duplicate, set by the tracker |
@@ -124,11 +125,12 @@ The names are the same in every task source: label groups in Linear, plain label
 | `fact:ready` | You, or the planner | The factory may pick this issue up. A sub-issue also needs every ancestor ready, and waits on every ancestor's dependencies |
 | `fact:planned` | The planner | Planned, not approved. A parent stays so until you approve its plan by setting it `fact:ready` |
 | `fact:idea` | You, the planner, or a run's follow-ups | Still needs a [planning session](planning.md#ideas). fact never runs it nor lets it be marked ready, whatever else it carries |
-| `fact:needs-human` | The factory; removed by you or Run now | Waiting on a person. The factory does not touch the issue until a person answers |
+| `fact:needs-human` | The factory, or the planner on a human task; removed by you or Run now | Waiting on a person. The factory does not touch the issue until a person answers |
 | `fact:factory-<name>` | A maintainer | Routes the issue to the factory of that name instead of production |
 | `fact:auto-merge`, `fact:needs-review` | The factory, on PRs | How [classify](change-sets.md) routed the change set. A PR carries exactly one |
 | `type:incident`, `type:bug`, `type:feature`, `type:chore` | You or the planner | The work type, one per issue |
 | `type:epic` | You or the planner | For people: a parent holding a plan. It can sit beside a work type, and fact ignores it |
+| `type:human` | You, the planner, or a run's human actions | A [human task](planning.md#human-tasks): only a person can do it. Always with `fact:needs-human`, never beside a work type. fact never runs it nor lets it be marked ready, whatever else it carries |
 | `complexity:trivial`, `complexity:standard`, `complexity:complex` | You or the planner | How large or risky the change is. The default is standard |
 | `priority:urgent`, `priority:high`, `priority:medium`, `priority:low` | You or the planner | Orders ready tasks within a project. The default is medium |
 
@@ -138,14 +140,16 @@ Only the factory named by `fact:factory-<name>` (such as `fact:factory-staging`)
 
 When fact writes a planning proposal, the labels a task gets are fact's to decide, not the agent's. A task may get:
 
-- a `type:*` and a `complexity:*` of the table above;
+- a `type:*` and a `complexity:*` of the table above, but for `type:human`;
 - any label outside the `fact:*`, `type:*`, `complexity:*` and `priority:*` namespaces.
 
 Anything else, such as `type:security`, `complexity:small` or a `fact:*` or `priority:*` label the proposal's own fields decide, is dropped and never created on the repository. An edit never removes a `fact:*` or `priority:*` label either.
 
 A dropped label is always named: in the result and its log, in the planning conversation, or as the `follow_ups` step's warning.
 
-A run's follow-up issue carries `fact:idea` alone.
+A task the proposal marks human gets `type:human` and `fact:needs-human` from that field, and no `complexity:*`.
+
+A run's follow-up issue carries `fact:idea` alone. Each of its human actions carries `type:human` and `fact:needs-human`.
 
 ### Sync labels
 

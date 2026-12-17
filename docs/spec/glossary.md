@@ -55,11 +55,13 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Priority**: `urgent`, `high`, `medium` or `low`; a task without one is `medium`.
 - **Effective priority**: the highest of a task's own priority and those of the ready tasks it blocks in its project.
 - **Parent issue**: an issue with sub-issues, which are its dependencies.
-- **Work type**: an issue's `type:*` label other than `type:epic`, such as `type:feature`. A parent that has one has work of its own.
+- **Work type**: an issue's `type:*` label other than `type:epic` and `type:human`, such as `type:feature`. A parent that has one has work of its own.
 - **Epic**: a parent that holds a plan of work, labeled `type:epic` for people. fact ignores the label.
 - **Complexity**: a task's level, `trivial`, `standard` or `complex`, which a project's `route` hook may use.
 - **Hold**: what keeps a ready task from starting. One only a person can lift is the label `fact:needs-human`.
 - **Follow-up**: work an agent leaves for later. A run files its follow-ups as one idea.
+- **Human task**: a task only a person can do, such as turning on a repository setting, labeled `type:human`. fact never runs it ([planning](planning.md#human-tasks)).
+- **Human action (of a run)**: a step a run's agent reports that a person must take once the change merged. Each becomes a human task. A step the run itself cannot go past is a gate.
 - **Dropped**: said of a task closed without being done: not planned, or a duplicate.
 - **Task mirror**: fact's copy of its projects' tasks as last read from the tracker. It is a cache, never the truth.
 - **Task sync**: what keeps the mirror current.

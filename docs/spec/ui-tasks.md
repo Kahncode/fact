@@ -86,6 +86,8 @@ Why: an idea, a draft and a planned task are one flow to the person who follows 
 | `Dropped` | Closed without being done: not planned, or a duplicate |
 | `Closed` | Its tracker deleted it or moved it elsewhere |
 
+A [human task](planning.md#human-tasks) shows `Planned` while it waits on a dependency or an ancestor, its detail line naming what, then `Needs you` once it is due.
+
 A session task shows `Planning`, then `Done` or `Dropped`. A scheduled task shows `Ready`, or `Planned` when it is off.
 
 What holds a `Ready` task is its detail line, never a state of its own:
@@ -115,7 +117,7 @@ The Tasks tab has one Status filter, on these states.
 | `Running` | Open the run |
 | `Needs you` | Those of its [Needs you card](ui-inbox.md) |
 
-An idea is never marked ready.
+An idea is never marked ready, nor is a human task, which has no Run now either.
 
 The button that opens a session with the agent has one name per situation, on every page and card: **Plan** up to `Planned`, when there is work to plan; **Chat** once the task is past it, gates and held tasks included; **Open draft** while the task holds a draft.
 

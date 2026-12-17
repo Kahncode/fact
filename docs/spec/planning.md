@@ -68,7 +68,7 @@ Split for:
 
 - independent work that can run in parallel;
 - different contexts;
-- a part that waits on a person;
+- a part that waits on a person; a step only a person can take is a [human task](#human-tasks);
 - a small foundation the rest needs first;
 - a task past its context budget.
 
@@ -94,6 +94,27 @@ A task likely to wait on a person (an open design question, a review, a human ac
 
 The first task of the longest chain gets a higher priority than its siblings, so the chain starts first.
 
+## Human tasks
+
+A *human task* is a task only a person can do: turn on a repository setting, create an account, add a secret, check something by hand in another service.
+
+The planner files one for each such step the plan needs. It never leaves the step as a line in the spec or under another task's `Out of scope`. Why: nothing tracks a line of text. The work merges, nobody takes the step, and the feature fails in use.
+
+It carries `type:human` and `fact:needs-human`, and no `fact:ready`, work type or `complexity:*`. fact never runs it and it can never be marked ready. The label `type:human` is what lets **Done** close it: on any other held task, Done only releases the hold, and the scheduler would then start an agent on work the person just did.
+
+Its body says what to do, where, and how to check it worked, for a person who did not follow the session.
+
+Dependencies say when the step is due:
+
+- a step the agent's work cannot be done without, such as a secret its tests read, blocks that task;
+- a step that only makes sense after a merge, such as turning on the service a new workflow deploys to, is blocked by the task that adds it.
+
+A human task [reaches the Inbox](ui-inbox.md#a-human-task) only once it is due: everything it depends on is done, and every ancestor is ready. Why: asking earlier asks for something the person cannot do yet.
+
+A person closes it as completed, with Done or in the tracker, which unblocks what depends on it.
+
+A task is not complete while its body asks a person to do something: the planner splits that part out before marking the task ready.
+
 ## Ideas
 
 An *idea* is an issue labeled `fact:idea` that still needs a planning session. The [task mirror](task-mirror.md) keeps it and the Tasks tab lists it in the state `idea`.
@@ -108,7 +129,7 @@ The project's backlog page stays the planner's context and is edited like the sp
 
 A run that implements, fixes or reworks never asks anyone about work outside its task. Its sessions (`implement`, `fix_checks`, `fix_ci`, `address_review`) may answer `follow_ups`, each a title and a markdown body.
 
-There is no status and no label field, so an agent cannot express anything but an idea. An answer with a status, a label or an unknown field is refused as invalid, never downgraded, and listed on the step.
+A follow-up has no status and no label field, so an agent cannot express anything but an idea. An answer with a status, a label or an unknown field is refused as invalid, never downgraded, and listed on the step.
 
 ### The bar
 
@@ -142,7 +163,7 @@ A session that fails or answers something invalid changes nothing: every follow-
 
 A framework step at the run's end, `follow_ups`, files all the `new` ones as one `fact:idea` issue, with no status and no other label. It is not a project step, and a project writes no code for it.
 
-A run files at most one follow-up issue, whatever the number of items, and there is no cap on the items it holds. Why: a person then triages one notification per run, not a stream of them.
+A run files at most one idea, whatever the number of items, and there is no cap on the items it holds. Why: a person then triages one notification per run, not a stream of them.
 
 The issue is written by the same code as a planning proposal, once per run, idempotent by the proposal's marker.
 
@@ -155,6 +176,24 @@ A failure to create the issue is a warning on the step and never changes the run
 The new issue always sends one `task_filed` [notification](notifications.md), since no person files a follow-up. Its card has **Plan** and **Drop**. A retry sends no second one, and an idea that only had a section appended sends nothing. A notification that fails is logged and never changes the step.
 
 **Plan** turns the idea into planned tasks, split as the session decides.
+
+### Human actions
+
+The same sessions may also answer `human_actions`, each a title and a markdown body: a step only a person can take for the change to work once merged, which the plan did not foresee. A step the run cannot go past is not one: the session is `blocked` and [asks the person](asking-a-person.md).
+
+Most runs have none. The agent never leaves such a step as prose in the PR alone.
+
+The `follow_ups` step files each as its own [human task](#human-tasks), never inside the idea. Why: an idea asks to be planned, and this only needs doing. A human task never runs, so filing one gives an agent no way to start work.
+
+- It is blocked by the run's task, so it reaches the Inbox once the change merged.
+- Its body opens with a line naming the task (linked), the run and its PRs, so the person sees that an agent wrote it, then holds the agent's body whole.
+- fact sets its labels. An answer with a status, a label or an unknown field is refused and listed on the step, as for a follow-up.
+- It is filed once per run and action, by a marker, and joins the run's `tasks` output.
+- It sends no `task_filed`: its `task_held` tells the person once it is due.
+
+Only a run with a change set files them. Without one there is nothing to make work, and the task's next run reports its own.
+
+The `dedupe` session checks them too, against every open task, human tasks included, so a step the planner already filed is not filed twice. It answers `new` or `covered`, never `adds_to`. When it fails, each is filed as `new`.
 
 ## Planning outside fact's UI
 
