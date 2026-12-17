@@ -3,10 +3,11 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// An onboarding project's reads and actions (docs/spec/onboarding.md, Onboarding a project): its task in the
-// factory project with the task's latest run, Restart and Abandon (both the project's admins': the run is the
-// factory's, but takes its access from the project it onboards). The key starts with `runs`, so a run hint refetches
-// it (`@/lib/live-updates`): Restart's new run shows once started.
+// A project's setup (docs/spec/onboarding.md): whether it is live yet, and Abandon. The setup itself is the project's AI
+// edit (`@/api/edit-queries`).
+
+/** Until the project is live, how often it is asked again: a push to its repository tells no page by itself. */
+const ONBOARDING_MS = 10_000;
 
 export function onboardingQuery(project: string) {
   return queryOptions({
@@ -20,10 +21,11 @@ export function onboardingQuery(project: string) {
       }
       return data;
     },
+    refetchInterval: (query) => (query.state.data?.status === "onboarding" ? ONBOARDING_MS : false),
   });
 }
 
-/** Abandon: stop the run if it goes, close the onboarding PR when asked, close the task and delete the project. */
+/** Abandon: stop the run if it goes, close its PR when asked, close the task and delete the project. */
 export function useAbandon(project: string) {
   const client = useQueryClient();
   return useMutation({
@@ -41,23 +43,5 @@ export function useAbandon(project: string) {
           client.invalidateQueries({ queryKey: [key] }),
         ),
       ),
-  });
-}
-
-/** Restart: a new run of the onboarding task, with the choices New project stored on it. */
-export function useRestart(project: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/onboarding/restart",
-        {
-          params: { path: { project } },
-        },
-      );
-      if (error) throw refusal(error, response);
-      return data;
-    },
-    onSuccess: () => client.invalidateQueries({ queryKey: ["runs"] }),
   });
 }

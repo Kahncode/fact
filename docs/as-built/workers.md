@@ -137,7 +137,7 @@ None of the `record_*` activities, `notify`, `report_status` and `write_handoff`
 | `apply_proposal`, `open_plan_pr`, `merge_plan_pr` | A planning session's commit | [Planning](planning.md) |
 | `open_change_set` to `merge_change_set`, reviews, replies | The change set on GitHub | [Change sets](change-sets.md) |
 | `write_handoff` | The note left for the task's next run | [Run lifecycle](run-lifecycle.md) |
-| `detect_home`, `seed_home`, `activate_project`, `repository_setup` | Onboarding, on the factory's version alone | [Onboarding](onboarding.md) |
+| `seed_home` | A new project's setup, on the factory's version alone | [Onboarding](onboarding.md) |
 | `dispatch_github_runner`, `cancel_github_runner` | A `github` pool's job | [GitHub runners](github-runners.md) |
 | `record_scores`, `record_exposure`, `read_experiment` | Scoring and experiments | [Experiments and benchmarks](experiments-and-benchmarks.md) |
 

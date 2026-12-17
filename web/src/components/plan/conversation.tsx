@@ -18,7 +18,7 @@ import {
 } from "@/lib/plan-changes";
 import { questionIds } from "@/lib/proposal";
 import type { Notice } from "@/lib/transcript-notices";
-import { useSessionCopy } from "@/lib/session-variant";
+import { useSessionCopy, useSessionVariant } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
 // The planning view's conversation (docs/spec/ui-chats.md, Planning view): the task's messages as the
@@ -103,7 +103,9 @@ function Note({ children }: { children: ReactNode }) {
   return <li className="py-1 font-mono text-xs text-muted-foreground">{children}</li>;
 }
 
+/** What a checkpoint edited; a new project's setup says it in its reply and its files alone. */
 function EditedNote({ edited }: { edited: FileChange[] }) {
+  if (useSessionVariant() === "setup") return null;
   return (
     <Note>
       ▸{" "}

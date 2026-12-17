@@ -1,7 +1,8 @@
 """
-The factory project's routing: an onboarding task runs `onboard`.
+The factory project's routing, which every project must have: a task of work type `onboard` runs `onboard`.
 
-AI edit's runs name their workflow (`edit`) and never route; any other task is no work of the factory's.
+The tasks the factory opens today (a new project's setup, an AI edit, an analysis, a gate's chat) name their workflow and
+never route; any other task is no work of the factory's.
 """
 
 from fact.sdk import TaskInfo, Workflow, route

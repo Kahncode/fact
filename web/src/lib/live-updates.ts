@@ -109,7 +109,7 @@ function targets(client: QueryClient, change: Change): Target[] {
  * The stream topics of the page at these route parameters: a run page's run (its steps included), a project page's
  * project, else `home` (every project's hints: Home, the global inbox, the Runs and Projects pages). Every page but
  * `home`, which has them already, adds `notifications`: the shell's badge and desktop notifications are about every
- * project, whatever page shows. An onboarding view adds the factory project's: its run is the factory's.
+ * project, whatever page shows. A project's setup adds the factory project's: its run is the factory's.
  */
 export function pageTopics(params: {
   project?: string | undefined;

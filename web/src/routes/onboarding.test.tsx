@@ -1,203 +1,206 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { OnboardingPage } from "@/routes/onboarding";
-import { runDetail, step, NO_TELEMETRY } from "@/test/fixtures";
 import { asSignedIn } from "@/test/read-only";
+import { NO_TELEMETRY, runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-const KEY = "fact:_factory/onboard-widgets";
+// A new project's setup (docs/spec/onboarding.md, The page): its chat up to its PR's merge, then Connect a runner.
+
+const KEY = "fact:_factory/edit-1";
 const PR = {
   repo: "example/widgets",
   number: 3,
   url: "https://github.com/example/widgets/pull/3",
-  state: "open",
-  merge_review: null,
 };
-
-// The onboarding run, stopped at `detect` with its onboarding PR open.
-const ENDED = runDetail({
+const RUN = runDetail({
   task_key: KEY,
   workflow_type: "onboard",
-  status: "finished",
-  outcome: "stopped",
+  trigger: "plan",
+  status: "running",
   cost_usd: "1.25",
-  prs: [PR],
-  manifest: [
-    { id: "detect", label: "Detect", executor: "github" },
-    { id: "configure", label: "Configure", executor: "gate" },
+  steps: [
+    step({
+      stage_id: "checkpoint",
+      executor: "shell",
+      status: "finished",
+      outputs: {
+        pushed: {},
+        changes: [
+          { repo: PR.repo, path: ".fact/repo.yaml", status: "A", diff: "@@ -0,0 +1 @@\n+test: []" },
+        ],
+      },
+    }),
   ],
-  steps: [step({ stage_id: "detect", executor: "github", outcome: "stopped" })],
 });
+const REPLY = "From your CI: **Test** is `npm test`.";
+const READY: Schemas["SessionStatus"] = {
+  stage_id: "talk",
+  state: "waiting",
+  turns: 1,
+  reply: "",
+  can_apply: false,
+  plan_complete: false,
+  can_commit: true,
+  check_passed: true,
+};
 
-function serve() {
-  server.use(
-    http.get("/api/v1/projects/{project}/onboarding", ({ response }) =>
-      response(200).json({
-        project: "widgets",
-        status: "onboarding",
-        task: { key: KEY, title: "Onboard widgets", state: "open", labels: [] },
-        run: ENDED,
-      }),
-    ),
-    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(ENDED)),
-  );
+interface Served {
+  edit?: Schemas["CurrentEdit"];
+  session?: Schemas["SessionStatus"];
+  onboarding?: Partial<Schemas["Onboarding"]>;
 }
 
-test("the view shows the run's stages, its cost as the factory's and its links", async () => {
-  serve();
-  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
-
-  expect(await screen.findByRole("listitem", { name: /^Detect: Current/ })).toHaveAttribute(
-    "aria-current",
-    "step",
-  );
-  expect(screen.getByRole("listitem", { name: /^Configure: To come/ })).toBeInTheDocument();
-  expect(screen.getByText(/\$1\.25/).parentElement).toHaveTextContent("paid by the factory");
-  expect(screen.getByRole("link", { name: /its page in _factory/ })).toHaveAttribute(
-    "href",
-    "/projects/_factory/runs/r1",
-  );
-  expect(screen.getByRole("link", { name: /example\/widgets#3/ })).toHaveAttribute("href", PR.url);
-  expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
-});
-
-test("once the run ended, Restart starts a new run of the onboarding task", async () => {
-  serve();
-  const started = vi.fn();
+/** Serve the setup; record what the page posts. */
+function serve({
+  edit = { state: "running", key: KEY, run_id: "r1" },
+  session = READY,
+  onboarding = {},
+}: Served) {
+  const calls: string[] = [];
+  const run = edit.state === "running" ? RUN : { ...RUN, status: "finished" as const };
   server.use(
-    http.post("/api/v1/projects/{project}/onboarding/restart", ({ params, response }) => {
-      started(params.project);
+    http.get("/api/v1/projects/{project}/onboarding", ({ response }) =>
+      response(200).json({ project: "widgets", status: "onboarding", ...onboarding }),
+    ),
+    http.get("/api/v1/projects/{project}/edit", ({ response }) => response(200).json(edit)),
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(run)),
+    http.get("/api/v1/runs/{run_id}/session", ({ response }) => response(200).json(session)),
+    http.get("/api/v1/runs/{run_id}/conversation", ({ response }) =>
+      response(200).json([
+        {
+          id: 1,
+          run_id: "r1",
+          stage_id: "talk",
+          author_type: "agent",
+          author: "agent",
+          source: "session",
+          body: REPLY,
+          at: "2026-12-17T10:00:00Z",
+        },
+      ]),
+    ),
+    http.post("/api/v1/runs/{run_id}/session/commit", ({ response }) => {
+      calls.push("open pr");
+      return response(200).json({ run_id: "r1", human_touches: 1 });
+    }),
+    http.post("/api/v1/runs/{run_id}/session/messages", async ({ request, response }) => {
+      calls.push(`say "${(await request.json()).text}"`);
+      return response(200).json({ run_id: "r1", human_touches: 1, queued: false, replaced: false });
+    }),
+    http.post("/api/v1/projects/{project}/edit", async ({ request, response }) => {
+      calls.push(`start "${(await request.json()).message}"`);
       return response(201).json({
-        run_id: "r2",
-        workflow_id: "run-2",
-        workflow_type: "onboard",
-        project: "_factory",
+        key: KEY,
+        run: { run_id: "r2", workflow_id: "w", workflow_type: "onboard", project: "_factory" },
+        resumed: false,
       });
     }),
   );
-  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
+  return calls;
+}
 
-  fireEvent.click(await screen.findByRole("button", { name: "Restart" }));
+function open() {
+  return renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
+}
 
-  await vi.waitFor(() => {
-    expect(started).toHaveBeenCalledWith("widgets");
-  });
+test("the setup is a chat that names no stage, run or cost, and opens the PR", async () => {
+  const calls = serve({});
+  open();
+
+  expect(await screen.findByText(/From your CI/)).toBeInTheDocument();
+  expect(screen.getByText("Show the files fact writes")).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/_factory|\$1\.25|checkpoint|transcript/i);
+  expect(screen.queryByRole("region", { name: /Connect a runner/ })).not.toBeInTheDocument();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Open PR" }));
+  await expect.poll(() => calls).toEqual(["open pr"]);
 });
 
-test("Abandon offers to close the onboarding PR, then leaves the view", async () => {
-  serve();
-  const abandoned = vi.fn();
-  const asked = vi.fn();
+test("a config that fails fact's check holds the PR, and one click asks the agent to fix it", async () => {
+  const calls = serve({ session: { ...READY, can_commit: false, check_passed: false } });
+  open();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Ask the agent to fix it" }));
+
+  expect(screen.getByRole("button", { name: "Open PR" })).toBeDisabled();
+  await expect.poll(() => calls).toEqual(['say "Fix what the check found."']);
+});
+
+test("the open PR is linked to merge on GitHub, and a message changes it", async () => {
+  const calls = serve({ edit: { state: "open_pr", key: KEY, run_id: "r1", pr: PR } });
+  open();
+
+  expect(await screen.findByRole("link", { name: /Review on GitHub/ })).toHaveAttribute(
+    "href",
+    PR.url,
+  );
+  expect(screen.getByText("Waiting for the PR to be merged")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+    target: { value: "Drop the lint step" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await expect.poll(() => calls).toEqual(['start "Drop the lint step"']);
+});
+
+test.each([
+  ["its PR was closed", null, /is not set up/],
+  ["the merged config is invalid", "unknown key: pool.", /unknown key: pool\./],
+])("with no setup open since %s, it can be started again", async (_why, problem, says) => {
+  const calls = serve({ edit: { state: "none" }, onboarding: { config_problem: problem } });
+  open();
+
+  expect(await screen.findByText(says)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Set it up" }));
+  await expect.poll(() => calls).toEqual(['start ""']);
+});
+
+test("Abandon offers to close the PR, then leaves the page", async () => {
+  serve({ edit: { state: "open_pr", key: KEY, run_id: "r1", pr: PR } });
+  const closed: boolean[] = [];
   server.use(
     http.post("/api/v1/projects/{project}/abandon", async ({ request, response }) => {
-      asked(await request.json());
-      return response(200).json({ task_key: KEY, closed_prs: [PR.url] });
+      closed.push((await request.json()).close_pr);
+      return response(200).json({ task_key: KEY, closed_prs: [], pr_errors: [] });
     }),
   );
-  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={abandoned} />);
+  const left = vi.fn();
+  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={left} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Abandon" }));
-  const closePr = screen.getByRole("checkbox", { name: "Also close the onboarding PR on GitHub" });
-  expect(closePr).toBeChecked();
+  await screen.findByRole("link", { name: /Review on GitHub/ });
+  fireEvent.click(screen.getByRole("button", { name: "Abandon" }));
+  expect(screen.getByRole("checkbox", { name: "Also close the PR on GitHub" })).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "Abandon widgets" }));
 
   await vi.waitFor(() => {
-    expect(abandoned).toHaveBeenCalled();
+    expect(left).toHaveBeenCalled();
   });
-  expect(asked).toHaveBeenCalledWith({ close_pr: true });
+  expect(closed).toEqual([true]);
 });
 
-test("the setup stage's checklist shows as advice once recorded, and the run went on past it", async () => {
-  const checks = [
-    {
-      id: "merge",
-      title: "Merge method and auto-merge",
-      status: "advice",
-      message: "Turn on Allow auto-merge",
-      link: "https://github.com/example/widgets/settings",
-    },
-  ];
-  const run = runDetail({
-    ...ENDED,
-    manifest: [
-      { id: "setup", label: "Repository setup", executor: "github" },
-      { id: "review", label: "Review .fact/", executor: "gate" },
-    ],
-    steps: [
-      step({
-        id: "s1",
-        stage_id: "setup",
-        executor: "github",
-        outputs: { repositories: [{ full_name: "example/widgets", home: true, checks }] },
-      }),
-      step({ id: "s2", stage_id: "review", executor: "gate", outcome: "stopped" }),
-    ],
-  });
+/** Serve the project live, its pool without a runner; record the pool tokens made. */
+function serveLive() {
+  serve({ onboarding: { status: "active" } });
+  const made: string[] = [];
   server.use(
-    http.get("/api/v1/projects/{project}/onboarding", ({ response }) =>
+    http.get("/api/v1/projects/{project}", ({ response }) =>
       response(200).json({
-        project: "widgets",
-        status: "onboarding",
-        task: { key: KEY, title: "Onboard widgets", state: "open", labels: [] },
-        run,
-      }),
+        id: 4,
+        name: "widgets",
+        home_repo: PR.repo,
+        status: "active",
+        paused: false,
+        repositories: [],
+        settings: { runner_pool: "default" },
+      } as unknown as Schemas["ProjectDetail"]),
     ),
-    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(run)),
-  );
-  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
-
-  const advice = await screen.findByRole("region", { name: "Repository setup" });
-  expect(advice).toHaveTextContent("Advice only");
-  expect(screen.getByRole("listitem", { name: "Merge method and auto-merge" })).toHaveTextContent(
-    "Turn on Allow auto-merge",
-  );
-  expect(screen.getByRole("listitem", { name: /^Review \.fact\/: Current/ })).toBeInTheDocument();
-});
-
-// The onboarding run at `scaffold`, its `connect` gate open beside it.
-const CONNECTING = runDetail({
-  task_key: KEY,
-  workflow_type: "onboard",
-  status: "running",
-  outcome: null,
-  manifest: [
-    { id: "detect", label: "Detect the repository", executor: "github" },
-    { id: "connect", label: "Connect a runner", executor: "gate" },
-    { id: "scaffold", label: "Scaffold .fact/", executor: "shell" },
-    { id: "activate", label: "Activate the project", executor: "github" },
-  ],
-  steps: [
-    step({ id: "s1", stage_id: "detect", executor: "github" }),
-    step({
-      id: "s2",
-      stage_id: "connect",
-      executor: "gate",
-      status: "waiting",
-      outcome: null,
-      outputs: { gate_id: "connect-1" },
-    }),
-  ],
-});
-
-function serveConnecting(answered: string[] = []) {
-  server.use(
-    http.get("/api/v1/projects/{project}/onboarding", ({ response }) =>
-      response(200).json({
-        project: "widgets",
-        status: "onboarding",
-        task: { key: KEY, title: "Onboard widgets", state: "open", labels: [] },
-        run: CONNECTING,
-        choices: { task_source: "github" },
-        connect_pool: "default",
-      }),
-    ),
-    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(CONNECTING)),
     http.get("/api/v1/pools/{project}", ({ response }) => response(200).json([])),
     http.get("/api/v1/version", ({ response }) =>
       response(200).json({
-        fact_version: "0.15.0",
+        fact_version: "0.27.0",
         factory_sha: "3e1f9c2",
         open: [],
         telemetry: NO_TELEMETRY,
@@ -205,6 +208,7 @@ function serveConnecting(answered: string[] = []) {
     ),
     http.post("/api/v1/pools/{project}/{pool}/tokens", async ({ params, request, response }) => {
       const { name } = await request.json();
+      made.push(params.pool);
       const record = {
         id: 1,
         pool: `${params.project}/${params.pool}`,
@@ -214,61 +218,35 @@ function serveConnecting(answered: string[] = []) {
       };
       return response(201).json({ record, token: "fact_pool_abc" });
     }),
-    http.post("/api/v1/runs/{run_id}/gates/{gate_id}", async ({ params, request, response }) => {
-      const body = await request.json();
-      answered.push(`${params.gate_id} ${body.decision}`);
-      return response(200).json({ run_id: params.run_id, human_touches: 1 });
-    }),
   );
+  return made;
 }
 
-test("while `connect` is open, Connect a runner shows beside the current stage, and Connect later answers it", async () => {
-  const answered: string[] = [];
-  serveConnecting(answered);
-  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
+test("once live, the page offers Connect a runner, and Connect later opens the project", async () => {
+  const made = serveLive();
+  open();
 
-  expect(
-    await screen.findByRole("listitem", { name: /^Scaffold \.fact\/: Current/ }),
-  ).toHaveAttribute("aria-current", "step");
-  const stages = within(screen.getByRole("navigation", { name: "Onboarding stages" }))
-    .getAllByRole("listitem")
-    .map((item) => item.textContent);
-  expect(stages).toEqual([
-    "Detect the repository",
-    "Scaffold .fact/",
-    "Connect a runner · meanwhile",
-    "Activate the project",
-  ]);
+  expect(await screen.findByRole("heading", { name: "widgets is live" })).toBeInTheDocument();
   const panel = await screen.findByRole("region", {
     name: "Connect a runner to widgets / default",
   });
-  const command = await within(panel).findByLabelText("The command");
-  expect(command.textContent).toContain("--pool widgets/default --token fact_pool_abc");
-  expect(command.textContent).not.toContain("--type"); // the terminal asks
-  expect(within(panel).getByRole("list", { name: "Requirements" })).toHaveTextContent("git");
-
-  fireEvent.click(screen.getByRole("button", { name: "Connect later" }));
-
-  await expect.poll(() => answered).toEqual(["connect-1 approve"]);
+  expect(await within(panel).findByLabelText("The command")).toHaveTextContent(
+    "--pool widgets/default --token fact_pool_abc",
+  );
+  expect(made).toEqual(["default"]);
+  expect(screen.getByRole("link", { name: "Connect later" })).toHaveAttribute(
+    "href",
+    "/projects/widgets",
+  );
 });
 
-test("a member sees the Connect step read-only: no token is made and Connect later is not offered", async () => {
-  const made = vi.fn();
-  serveConnecting();
-  server.use(
-    http.post("/api/v1/pools/{project}/{pool}/tokens", ({ response }) => {
-      made();
-      return response(422).json({ detail: [] });
-    }),
-  );
+test("a member of a live project makes no token and is sent to the project", async () => {
+  const made = serveLive();
   renderWithRouter(
     asSignedIn("write", <OnboardingPage project="widgets" onAbandoned={() => undefined} />),
   );
 
-  expect(
-    await screen.findByText("A project admin connects the runner from here."),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Open widgets" })).toBeInTheDocument();
   expect(screen.queryByLabelText("The command")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Connect later" })).not.toBeInTheDocument();
-  expect(made).not.toHaveBeenCalled();
+  expect(made).toEqual([]);
 });

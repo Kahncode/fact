@@ -17,7 +17,8 @@ frees the
 slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), and prunes
 the old webhook deliveries (`fact.api.webhooks.deliveries`).
 
-`sync_and_start` is what `python -m fact.api.sync` runs: the pass, then the end of every open run whose Temporal
+`sync_and_start` is what `python -m fact.api.sync` runs: the pass, then every onboarding project whose home holds a
+valid `.fact/` goes live (`fact.api.onboarding_activation`), then the end of every open run whose Temporal
 workflow already closed or is gone (`fact.api.sync.closed_runs`, a lost run's restart in `fact.api.sync.lost_runs`),
 then the termination of every open workflow no run row holds (`fact.api.sync.orphans`), then the analyses of the
 experiments whose `analyze` cron fired (`fact.api.analyses.start_due_analyses`), then `start_next` for every pool (`start_all`), so a slot that
@@ -40,6 +41,7 @@ from fact.api.human_tasks import notify_due
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
+from fact.api.onboarding_activation import activate_waiting
 from fact.api.project_access import Limits, Refreshed, refresh_pairs, stale_pairs
 from fact.api.project_problem_inbox import keep_all
 from fact.api.projects import registry
@@ -87,6 +89,7 @@ class SyncReport:
     drifted: list[str] = field(default_factory=list)  # projects whose benchmark `drift` cron started a fill
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
     access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
+    activated: list[str] = field(default_factory=list)  # onboarding projects whose `.fact/` is now valid
     analyses: list[str] = field(default_factory=list)  # run ids of the experiments' analyses their cron started
     branches: list[str] = field(default_factory=list)  # repositories whose default branch checks were read again
 
@@ -206,6 +209,8 @@ async def sync_and_start(state: State, app: GitHubApp | None, deadline: Deadline
     `state` carries what a start needs (as `app.state` does).
     """
     report = await sync_pass(state.settings, state.sessions, app, deadline, state.temporal)
+    if app is not None:
+        report.activated = await activate_waiting(state)
     report.reconciled = await record_closed_runs(state)
     report.orphans = await terminate_orphans(state, datetime.now(UTC))
     report.drifted = await drift_due(state, datetime.now(UTC))

@@ -20,14 +20,14 @@ Playwright scenarios to sign in with (`web/e2e/fixtures.ts`). Runs, steps, outpu
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
 with a PR to review (`prs_ready`), a running one of `gh:example/demo#2` waiting at a gate (`gate_waiting`), one whose checks looped, and one
 running its agent step, whose output a scenario appends to (`seeded_live`), and the onboarding project `widgets`, its
-run in `_factory` waiting at `review` (`seeded_onboarding`), after a history of finished runs over two
+setup's PR open (`seeded_onboarding`), after a history of finished runs over two
 workflow versions on past days, for the workflow dashboard (`seeded_history`), and the Improve tab's benchmark tasks,
 experiments and scorers (`seeded_improve`). The project's tasks are the fake GitHub's
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
-and accepts a start, whose run stays queued (an onboarding run is recorded started at `detect`, a planning run waiting in
-its interactive step, whose actions `seeded_planning` takes as the `plan` workflow would, and an AI edit's run of
-`demo`, whose actions `seeded_edit` takes as the factory's `edit` workflow would).
+and accepts a start, whose run stays queued (a planning run waits in its interactive step, whose actions `seeded_planning`
+takes as the `plan` workflow would, and an AI edit's run of `demo` or a new project's setup, whose actions
+`seeded_edit` takes as the factory's `edit` and `onboard` workflows would).
 """
 
 import argparse
@@ -46,7 +46,6 @@ from pathlib import Path
 import seeded_edit
 import seeded_github
 import seeded_improve
-import seeded_onboarding
 import seeded_planning
 import seeded_roles
 import uvicorn
@@ -148,7 +147,6 @@ class SeededServer:
     async def stop(self) -> None:
         """Stop the stand-ins acting in the background, then the API."""
         self._ready.clear()
-        await seeded_onboarding.stop()
         await seeded_planning.stop()
         seeded_edit.stop()
         if self._lifespan is not None:

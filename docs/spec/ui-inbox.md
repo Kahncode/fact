@@ -85,16 +85,11 @@ Every button says what it does. The actions by situation:
 | PRs wait for a review | none | **Review PR #n**: the review happens on GitHub |
 | A held task no run held | Needs human action | **Done**; **Chat** |
 | A task held by a run's end | Needs instruction | **Reschedule**; **Open the last run**; **Open the step**; **Chat** |
-| Onboarding's review | Needs instruction | **Open PR**, or **Activate project** when the home's `.fact/` was valid and nothing changed; **Request changes**, its text "What should change?" required; **Stop** |
-| Onboarding's runner | Needs instruction | **Connect a runner**, a link to the onboarding view; **Connect later** |
 | A red default branch | none | **Plan** |
 | A project problem or a refusal | none | See [project-problems.md](project-problems.md) |
 
 - Done, Answer, Try again and Approve resume the run, their text reaching it as the gate's note.
 - Stop opens the run page's Stop form (a reason, or terminate at once). It shows only while a run is open, so never on a held card.
-- Request changes sends onboarding back to writing, with the note.
-- Connect later passes the gate without a runner.
-- An onboarding card is chosen by what its gate records, never guessed from its stage or summary.
 
 Checks out of fixes offer Try again, not Answer, because an answer is required text and a person who only wants another try has nothing to say.
 
@@ -104,7 +99,7 @@ A question that comes with choices shows them as buttons, one click answering, w
 
 Every gate's card also has **Chat** (secondary): it opens a chat about the task and the run beside the card, resuming the one that exists. Its outcome answers the gate ([asking-a-person.md](asking-a-person.md#talking-it-through)).
 
-In the Inbox, `a` takes the card's primary action and `x` its Stop, each shown on its button. On a choice they are its first and second button. Request changes has no key. On onboarding's runner card `a` opens the onboarding view and `x` does nothing.
+In the Inbox, `a` takes the card's primary action and `x` its Stop, each shown on its button. On a choice they are its first and second button.
 
 ### A held task
 

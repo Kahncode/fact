@@ -6,7 +6,7 @@ and survives worker restarts. Its step (executor `gate`) is recorded through con
 outage must not lose a person's answer. Opening a gate also creates a `gate_waiting` notification, once per gate, and
 reports `gate_opened` to the task's source (`fact:needs-human`); answering the last open one reports `gate_answered`.
 
-A gate opened beside the run's other stages (`open_beside`, a `PendingGate`: onboarding's `connect`) leaves the run
+A gate opened beside the run's other stages (`open_beside`, a `PendingGate`) leaves the run
 `running` while they go on, and records its answer as soon as it comes; `PendingGate.wait` is where the run waits on
 it, a long wait like any gate's.
 
@@ -26,11 +26,10 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import NOTIFY, RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
     from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
-    from fact.core.enums import GateCard, HumanNeed, NotificationSeverity, NotificationType, StepOutcome
+    from fact.core.enums import HumanNeed, NotificationSeverity, NotificationType, StepOutcome
     from fact.core.gates import (
         APPROVE_LABEL,
         DECLINE_LABEL,
-        GATE_CARD,
         GateAnswer,
         GateDecision,
         OpenGate,
@@ -199,10 +198,7 @@ class HumanSteps(SteeringSteps):
         details = gate.details
         need = str(details.get("summary", "")) or f"gate {gate.gate_id} ({gate.stage})"
         yes, no = details.get(APPROVE_LABEL), details.get(DECLINE_LABEL)
-        buttons = {
-            GateCard.REVIEW: [yes or "Open PR", no or "Request changes", "Stop"],
-            GateCard.CONNECT: ["Connect a runner", yes or "Connect later"],
-        }.get(details.get(GATE_CARD), [yes or "Approve", no or "Decline"])
+        buttons = [yes or "Approve", no or "Decline"]
         if details.get("human_need") == HumanNeed.RETRY:  # checks out of fixes; `ask_person` words its own comment
             buttons = ["Try again", "Stop"]
         named = [f"**{button}**" for button in buttons]

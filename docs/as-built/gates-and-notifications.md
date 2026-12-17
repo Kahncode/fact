@@ -50,7 +50,6 @@ The gate's `details` say what it needs, and the API reads it back from the gate'
 - `human_need: instruction`: a decision or information, as the answer to a question.
 - `human_need: retry`: checks out of fixes. The buttons are Try again, with optional instructions, and Stop, which is the run page's Stop, so the run ends `stopped`.
 - No `human_need`: a choice. The buttons are Approve and Decline, or the names the workflow gives with `self.gate(..., approve="Deploy", decline="Don't deploy")`.
-- `card` (`review` or `connect`) and `subject`: onboarding's two gates, which have cards of their own ([Onboarding](onboarding.md)).
 
 `retry` exists because Approve and Reject say nothing true where nothing is approved, and because an instruction gate requires an answer, while a person who only wants another try has nothing to say. It is fact's own need: an agent's answer schema offers only `action` and `instruction`.
 

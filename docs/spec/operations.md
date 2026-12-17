@@ -65,7 +65,7 @@ Halt stops anything new from starting, across the factory, in every environment.
 
 While halted, `start_next` starts no task and grants no slot, so a run that asks for one waits.
 
-Every start is refused, with an answer saying the factory is halted and since when: Run now, Plan, a new chat or a message that resumes a draft, AI edit, onboarding and its Restart, a lost run's restart, an upgrade's restarts, scoring runs and benchmark runs.
+Every start is refused, with an answer saying the factory is halted and since when: Run now, Plan, a new chat or a message that resumes a draft, AI edit, a new project's setup, a lost run's restart, an upgrade's restarts, scoring runs and benchmark runs.
 
 A scheduled task's fire is recorded and starts once the factory is released.
 

@@ -36,7 +36,7 @@ A prompt naming `$sdk_api` gets fact's SDK snapshot (`sdk/api-snapshot.json`): t
 
 A factory run works for its subject, the project its task names, and access to the run comes from the subject. Writing on it needs `admin` there, while the subject's members and viewers read it. Whoever registered a project can therefore act on its onboarding with no role on `_factory`.
 
-An onboarding's cost is the factory's.
+A new project's setup costs the factory, not the project.
 
 An AI edit's and an analysis' run works for the project (`runs.for_project_id`). It runs on the project's pool, its cost counts in the project's Insights and not the factory's, and a token of that pool reaches it.
 
@@ -44,41 +44,25 @@ An AI edit started while the project's `.fact/project.yaml` does not parse or va
 
 All three use a light workspace: the subject's home alone, no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
 
-The agents of onboarding and AI edit read, search and edit files and run git. They have no general shell, so they run none of the repository's code; what git itself could run through hooks or config stays in the sandbox. The analysis agent only reads.
+The agents of a setup and of AI edit read, search and edit files and run git. They have no general shell, so they run none of the repository's code; what git itself could run through hooks or config stays in the sandbox. The analysis agent only reads.
 
-The route hook sends a task of work type `onboard` to `onboard` and refuses any other. AI edit's and the analysis' tasks name their workflow, so they never route.
+The route hook sends a task of work type `onboard` to `onboard` and refuses any other. Every task it has today names its workflow, a setup's included, so none routes.
 
 ## Onboarding
 
-Creating a project opens the task `fact:_factory/onboard-<name>` and starts its run. The routes around it, and the reasons behind its stages, are in [onboarding](onboarding.md).
+`onboard` is AI edit on a repository with no usable `.fact/` yet: the same session task, with a starter written first and a prompt of its own. The routes around it, and how the project goes live, are in [onboarding](onboarding.md).
 
-New project's one choice, the task source (`github` or `internal`), is stored on the task and reaches every run of it, a restarted one included. How the project merges and which agent it uses are the stock workflows'. A request naming another choice is refused; a retired choice stored on an older task is ignored.
+New project's one choice, the task source (`github` or `internal`), is stored on the task and reaches every run of it. How the project merges and which agent it uses are the stock workflows'. A request naming another choice is refused; a retired choice stored on an older task is ignored.
 
-`detect` reads GitHub. A home that is unreachable, archived, read-only for the App or registered already ends the run `needs_human` with the reason. An onboarding PR left open by an earlier run is taken up again, and nothing is written.
+An empty home first gets a commit with a README (`seed_home`), so the PR has a base.
 
-`connect` is a gate opened beside the other stages, so the run stays `running` while a person sets up a machine, and waits on it only before `activate`. The first heartbeat of a runner on the project's pool answers it, and so does **Connect later**: activation never depends on a machine.
-
-A pool token can be made for an onboarding project before any config is merged, for the pool its home's `project.yaml` names, else the scaffold's `default`.
-
-An empty home first gets a commit with a README, so the PR has a base.
-
-`scaffold` runs `fact-scaffold` in the sandbox. It writes `.fact/project.yaml` and `.fact/repo.yaml` where they are missing, and nothing else: the project extends `stock`, so its workflows, hooks and prompts are fact's. Why: [Projects extend a base](../adr/2026-12-13-projects-extend-a-base.md).
+`scaffold` runs `fact-scaffold` in the sandbox. It writes `.fact/project.yaml` and `.fact/repo.yaml` where they are missing, and nothing else: the project extends `stock`, so its workflows, hooks and prompts are fact's. A resumed draft's branch has them already and keeps what its agent changed. Why: [Projects extend a base](../adr/2026-12-13-projects-extend-a-base.md).
 
 The scaffolded `project.yaml` names the home as its one repository, its GitHub issues as the tasks or none, one pool `default` with 2 concurrent runs, the stock planner, the default planning paths and an empty `classify:`. It leaves out how a runner runs the pool, which each runner decides.
 
-When the default branch has no `project.yaml`, the scaffold writes it from the choices even if a restarted run's branch holds one, since that one carries an earlier run's choices.
+`talk` is the interactive step, on the prompt `onboard`. The agent speaks first: it fills in both files from the CI workflows, then the manifests, then the README, and shows the commands with where each came from. After each turn `check` runs `fact-check .fact` in the sandbox, since this `.fact/` is not trusted yet, and the agent fixes what it names on its next turn.
 
-`write` is an agent session that fills in both files from the CI workflows, then the manifests, then the README, and cites where each value came from. It runs where the scaffold wrote into a repository with code, and again on every note the review sends back.
-
-`check` runs `fact-check .fact` in the sandbox, since this `.fact/` is not trusted yet. Its fix session has `write`'s tools and the prompt `repair`. Out of fixes, a person is asked.
-
-`setup` records the setup checklist of the home and its task repository once, after the first check. It is advice and never fails the run.
-
-`review` is a gate carrying the `.fact/` diff as the agents left it, with `write`'s notes. Its buttons are **Open PR** (**Activate project** when the default branch's config needed no change), **Request changes**, which sends the note back to `write`, and Stop. A rejection without a note, possible only through the API, ends the run `needs_human`.
-
-`ship` opens the onboarding PR and waits for a person to merge it on GitHub. It fixes no CI: a red PR ends the run `needs_human`. A PR closed without merging ends it `stopped`.
-
-`activate` makes the project active, creates fact's labels when its tasks are GitHub issues, closes the onboarding task as completed and records the run's `project` output. When the API refuses the activation, the project stays `onboarding` and the run ends `needs_human` saying why.
+**Open PR** opens the PR and ends the run `succeeded`, as AI edit's does. A message after that starts a new session on the same branch, which skips the starter.
 
 The sandbox runs `fact-scaffold` and `fact-check` from fact's `main`, through `uvx`.
 

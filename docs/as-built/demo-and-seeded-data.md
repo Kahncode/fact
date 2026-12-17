@@ -46,7 +46,7 @@ Temporal and GitHub are stand-ins. The Temporal one answers a gate as the run's 
 | Project | What it shows |
 | --- | --- |
 | `demo` | Paused and public. Runs in every state (one waiting at a gate, one whose agent output is still being written), finished runs over two workflow versions for Insights, a chat in each state, its tracker's tasks (one ready, one held for a person, one planned, and a due [human task](task-holds.md#human-tasks) in the Inbox), planning and AI edit sessions that answer, and the Improve tab's benchmarks, experiments and scorers. |
-| `widgets` | An onboarding project whose run waits at `review`, with `connect` open beside it. |
+| `widgets` | An onboarding project whose setup's PR is open, waiting to be merged. |
 | `vault` | A private project with a viewer, a member and an admin. `--roles-file` writes each one's session cookie. |
 | `empty` | An active project with nothing in it, for the empty state of each tab. |
 

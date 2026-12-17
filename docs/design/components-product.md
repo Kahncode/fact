@@ -48,14 +48,12 @@ Its buttons are always on a line of their own, at its left, and the action it as
 | A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop**, **Chat** |
 | Checks out of fixes | **Try again** (primary, `retry`), **Stop**, **Chat** |
 | A gate that is a choice | **Approve** (primary, `approve`), **Decline** (secondary, `decline`), or the names its workflow gave them, **Chat** |
-| Onboarding's review | **Open PR** (primary, `pr`; or **Activate project**, `start`, when the home's `.fact/` needed no change), **Request changes** (secondary, `edit`, off until **What should change?** has text), **Stop**, **Chat** |
-| Onboarding's connect | **Connect a runner** (primary, `add`, a link to the onboarding view), **Connect later** (secondary, `time`), **Chat**; no note |
 | A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
 | A task held by a run's end | **Reschedule** (primary, `retry`), **Open the last run** (secondary, `runs`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
 | A red default branch | **Plan** (secondary, `ai`) |
 | A refused project version | **Fix with AI** (destructive, `ai`), **Open** the file (secondary, `external`) |
 
-Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats. Request changes has no key. On onboarding's connect, `a` opens the onboarding view and `x` does nothing.
+Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats.
 
 When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
 
@@ -195,6 +193,8 @@ In a planning chat, `/` at the start of the message opens the **command menu** (
 
 A gate's chat has no Discard and no commit beside Send. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`).
 
+A new project's setup (`onboarding/setup-chat`) is the same conversation and composer alone, centered at the narrow page width: no panel, header facts or Pause, and **Abandon** (secondary, `delete`, its `ConfirmDialog` offering to close the PR) where planning has Discard. The files it writes are folded under the conversation (**Show the files fact writes**). Its guide shows only what stands in the way of the PR; once the PR is open, a neutral `Callout` with **Review on GitHub** (primary, `external`) and a pulsing `running` dot with "Waiting for the PR to be merged".
+
 Once a session ended, a draft keeps the composer, with Discard draft before Send; Send resumes it with the message. Otherwise a `Callout` takes the composer's place, with what comes next:
 
 - after a commit, Continue and New task;
@@ -231,7 +231,7 @@ A row opens in place on `paper-sunken`. A failed one is on the `status-failed` t
 
 `repository-setup/setup-checklist`. One repository's setup checks, advice only, in a card. A row per check holds a small `StatusChip` (Passed `passed`, Advice `waiting`, Unknown `queued`; never failed), its title, its message and the GitHub page to change it on.
 
-The only action a row carries is fact's own **Sync labels** (secondary, small), on the labels row. Settings shows one section per repository; the onboarding view shows it under the current stage.
+The only action a row carries is fact's own **Sync labels** (secondary, small), on the labels row. Settings shows one section per repository.
 
 ### RepositoryConfirmations
 
@@ -254,7 +254,7 @@ The table has a row per runner: its machine id over its token's name, Runs as (D
 
 ### ConnectRunner
 
-`runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and in onboarding's Connect step (without). It has numbered steps, each a mono number in a bordered square and a subsection title. The first decides the others:
+`runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and at the end of onboarding (without). It has numbered steps, each a mono number in a bordered square and a subsection title. The first decides the others:
 
 1. Where will it run?: `RadioCards`, and a `Checkbox` under them to run tasks without a sandbox.
 2. Which agents will it run?: a `Checkbox` per agent, the project's own disabled, and a `Select` for Pi's provider.

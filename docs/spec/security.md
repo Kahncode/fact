@@ -35,7 +35,7 @@ Code that comes from a repository runs only in a run's sandbox, never in a facto
 
 An active project's workflows run on the project's own runner, outside the sandbox. Activating a project trusts its workflows with what its runner holds, never with the factory's secrets.
 
-Until a maintainer merges the onboarding PR, a repository's `.fact/` is external, including what the onboarding agent wrote after reading the repository. Onboarding imports it only in the sandbox.
+Until a maintainer puts it on the home's default branch, a repository's `.fact/` is external, including what the setup's agent wrote after reading the repository. It is imported only in the sandbox.
 
 ### Projects are isolated from the factory and from each other
 

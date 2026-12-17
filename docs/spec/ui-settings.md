@@ -85,7 +85,7 @@ Why: on a server, the install and join lines alone fail, because an account, its
 
 The terminal asks the rest: Docker or not, slots, harnesses and their secrets ([what `join` asks](connecting-a-runner.md#what-join-asks)). The panel says so beside the command, and asks none of it itself.
 
-Onboarding shows the same panel. Only a runner set up again, already known to run without a sandbox, has `--type local` in its command.
+The last step of onboarding shows the same panel. Only a runner set up again, already known to run without a sandbox, has `--type local` in its command.
 
 **Prepare the server** installs git, git LFS, and Docker when missing, makes an account for the runner without sudo, lets it use Docker, and keeps its services running from boot. The person names the account, `fact` by default. The commands are for Debian and Ubuntu.
 

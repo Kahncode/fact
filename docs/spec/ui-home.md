@@ -81,7 +81,7 @@ The table is sorted by what needs you. A row shows:
 - how many of its tasks need you, its runs going and next up;
 - over the last 7 days: change sets merged (the line, the count, the last merge), failed runs and cost.
 
-An onboarding project's row says its onboarding step and what waits there instead of its numbers; its cost is the factory's. The row opens the onboarding view, any other row the project.
+An onboarding project's row says it is onboarding instead of its numbers. The row opens its setup, any other row the project.
 
 The factory project is listed too, with its runs, tasks and cost. Its state is Built in, and it is described by what it does. Its settings are read-only.
 
@@ -93,25 +93,14 @@ The factory project is listed too, with its runs, tasks and cost. Its state is B
 2. the project's name;
 3. for a home without `.fact/project.yaml`, **Tasks**, under **Set up the project**.
 
-Where its tasks run is not asked: the form says that a runner, the person's computer or a cloud server, is connected while fact sets the project up.
-
 Nothing is asked about merging or agents, because a new project extends the stock configuration ([onboarding.md](onboarding.md)).
 
-A home that already has `.fact/project.yaml` gets a neutral note that fact checks the file and uses it as it is.
+A home that already has `.fact/project.yaml` gets a neutral note that fact uses it as it is: the project is live at once.
 
-Creating the project starts its onboarding and opens its onboarding view.
+Creating the project opens its setup.
 
-### The onboarding view
+### The setup page
 
-Every page under `/projects/<project>` opens `/projects/<project>/onboarding` until the project is active: there is no Home, Inbox or tab before then.
+Every page under `/projects/<project>` opens `/projects/<project>/onboarding` until the project is live: there is no Home, Inbox or tab before then.
 
-The view is the onboarding run laid out as a wizard:
-
-- Its stages are steps down the side: done, current, to come.
-- The current stage fills the main pane: an agent's output live, folded as [step output](ui-runs.md) is, and a gate as a form, answered in place rather than in the Inbox.
-- The run's cost is marked as the factory's.
-- Links lead to the run's page under the factory project and, once it is open, to the onboarding PR.
-
-The PR is reviewed and merged on GitHub; the view builds nothing for it.
-
-Leaving and coming back finds the run where it is. **Stop** shows while the run goes, **Restart** and **Abandon** once it ended. What onboarding does is in [onboarding.md](onboarding.md).
+It is a chat in which an agent writes fact's config, then the wait for its PR to be merged, then Connect a runner. What it shows at each point is in [onboarding.md](onboarding.md#the-page).

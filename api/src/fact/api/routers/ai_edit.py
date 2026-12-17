@@ -13,18 +13,23 @@ not parse or validate), its cost the project's. 409 while an edit runs.
 `GET /projects/{project}/edit` reads the project's current edit: none, a draft, an open PR (its number and URL), or
 running (its run). `POST /projects/{project}/edit/discard` discards its draft as planning's Discard does
 (`fact.api.routers.planning_drafts.discard`), the work branch deleted from the home. Each write is audited.
+
+An onboarding project's edit is its setup (`docs/spec/onboarding.md`): its page uses these same routes, and a new one
+starts the factory's `onboard` workflow with New project's choices.
 """
 
 from typing import Annotated
 
 from fact.api import audit
-from fact.api.ai_edit import Edit, EditState, continuation, create_task, current_edit, factory_id
+from fact.api.ai_edit import Edit, EditState, continuation, create_setup_task, create_task, current_edit, factory_id
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.authors import author_of
 from fact.api.deps import get_session
+from fact.api.onboarding import setup_choices
 from fact.api.planning_sessions import session_not_started
+from fact.api.projects import is_onboarding
 from fact.api.routers.planning_drafts import DraftDiscarded, discard
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_instructions import INSTRUCTIONS_MAX_CHARS
@@ -32,6 +37,7 @@ from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.factory_project import FACTORY_PROJECT, is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -87,7 +93,7 @@ async def _project(session: AsyncSession, name: str) -> Project:
     return row
 
 
-async def _start(  # noqa: PLR0913 - the start's own parts
+async def start_session(  # noqa: PLR0913 - the start's own parts
     request: Request,
     session: AsyncSession,
     key: str,
@@ -113,6 +119,13 @@ async def _start(  # noqa: PLR0913 - the start's own parts
     )
 
 
+async def _new_task(session: AsyncSession, row: Project, message: str) -> MirroredTask:
+    """Create the project's next edit task: its setup's while it is onboarding, with the choices it was created with."""
+    if is_onboarding(row):
+        return await create_setup_task(session, row.name, message, await setup_choices(session, row.name))
+    return await create_task(session, row.name, message)
+
+
 @router.post(
     "/projects/{project}/edit",
     dependencies=[project("admin", by_project())],
@@ -126,24 +139,25 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
         detail = f"{row.name} has an AI edit running: run {edit.run.id} ({edit.task.key if edit.task else ''})"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     if edit.state == "draft" and edit.task is not None:  # Resume: its saved session picks up the new message
-        run = await _start(request, session, edit.task.key, message=body.message.strip())
+        run = await start_session(request, session, edit.task.key, message=body.message.strip())
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
     elif edit.state == "open_pr" and edit.task is not None and edit.pr is not None:
         # the task's body stays the person's first message; the new message joins the conversation as an instruction
         context = await continuation(request.app.state.settings, session, edit.task, edit.pr)
-        run = await _start(request, session, edit.task.key, instructions=body.message, opening_context=context)
+        run = await start_session(request, session, edit.task.key, instructions=body.message, opening_context=context)
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
     else:
-        task = edit.task or await create_task(session, row.name, body.message)
+        task = edit.task or await _new_task(session, row, body.message)
         if edit.task is not None:  # an open edit task that never ran: it takes this message
             task.body = body.message
             await session.commit()
-        key = task.key
+        key, setup = task.key, is_onboarding(row)  # read now: a refusal's rollback expires the row
         try:
-            run = await _start(request, session, key)
+            run = await start_session(request, session, key)
         except Exception:  # a refusal, Temporal down or anything else: a new edit task got no run, so it goes
             await session.rollback()
-            await session_not_started(session, key)
+            if not setup:  # a setup's stays: it holds New project's choices, and starting reuses it
+                await session_not_started(session, key)
             raise
         started = EditStarted(key=key, run=run, resumed=False)
     detail = {"run_id": started.run.run_id, "resumed": started.resumed, "state": edit.state}

@@ -10,7 +10,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Repository**: one GitHub repository of a project. Every branch, PR and CI run belongs to one.
 - **Home repository**: the repository that holds a project's `.fact/` folder.
 - **Confirmed repository**: one a project admin who administers it on GitHub has confirmed for the project. Only a confirmed repository gets a run's tokens.
-- **Onboarding**: the state of a project from the moment a person adds it until its config is merged on its home and it is *activated*. Nothing of it is loaded or scheduled meanwhile.
+- **Onboarding**: the state of a project from the moment a person adds it until its home's default branch holds a valid `.fact/`, when it goes *live* (`active`). Nothing of it is loaded or scheduled meanwhile.
 - **Project registry**: the list of projects a factory serves, with their home repositories. It is data in the database.
 - **Project config**: what a project decides about how its tasks run, in `.fact/` in its home repository ([project config](project-config.md)).
 - **Base**: a `.fact/` tree that a project's own is laid over (`extends`).

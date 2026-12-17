@@ -103,7 +103,7 @@ The task list and a task's page carry its schedule: the cron, the next fire and 
 
 `create_internal_task` (`api/src/fact/api/internal_tasks.py`) adds a task with a title, a body, a work type and a priority, ready at once. A key already taken raises `InternalTaskExistsError`.
 
-It has no route of its own. Its callers are planning sessions started from scratch, AI edit, onboarding, experiment analyses, benchmark tasks and scorer tasks.
+It has no route of its own. Its callers are planning sessions started from scratch, AI edit (a new project's setup included), experiment analyses, benchmark tasks and scorer tasks.
 
 The task sync never touches such a row.
 

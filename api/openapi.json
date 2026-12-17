@@ -40,13 +40,17 @@
             "title": "Stopped Run"
           },
           "task_key": {
-            "title": "Task Key",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
           }
         },
-        "required": [
-          "task_key"
-        ],
         "title": "Abandoned",
         "type": "object"
       },
@@ -1973,15 +1977,6 @@
         "title": "GateAnswerIn",
         "type": "object"
       },
-      "GateCard": {
-        "description": "The card of a gate that is not a plain choice, in its details' `card` (`fact.core.gates.GATE_CARD`).\n\nOnboarding's two gates (`factory/.fact/workflows/onboard.py`) write it; any other gate has none.",
-        "enum": [
-          "review",
-          "connect"
-        ],
-        "title": "GateCard",
-        "type": "string"
-      },
       "GateChat": {
         "description": "A gate's chat: its task, the project it is about, its last run, and its gate.",
         "properties": {
@@ -3582,16 +3577,6 @@
             "title": "Body",
             "type": "string"
           },
-          "card": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GateCard"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3701,17 +3686,6 @@
             "title": "Severity",
             "type": "string"
           },
-          "subject": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subject"
-          },
           "task_key": {
             "anyOf": [
               {
@@ -3778,19 +3752,9 @@
         "type": "string"
       },
       "Onboarding": {
-        "description": "The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).",
+        "description": "Where a project's setup stands, beside its edit (`GET /projects/{project}/edit`).",
         "properties": {
-          "choices": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OnboardingChoices"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "connect_pool": {
+          "config_problem": {
             "anyOf": [
               {
                 "type": "string"
@@ -3799,34 +3763,20 @@
                 "type": "null"
               }
             ],
-            "title": "Connect Pool"
+            "title": "Config Problem"
           },
           "project": {
             "title": "Project",
             "type": "string"
           },
-          "run": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RunOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "status": {
             "title": "Status",
             "type": "string"
-          },
-          "task": {
-            "$ref": "#/components/schemas/OnboardingTask"
           }
         },
         "required": [
           "project",
-          "status",
-          "task"
+          "status"
         ],
         "title": "Onboarding",
         "type": "object"
@@ -3846,54 +3796,6 @@
           }
         },
         "title": "OnboardingChoices",
-        "type": "object"
-      },
-      "OnboardingTask": {
-        "properties": {
-          "close_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Close Reason"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "labels": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Labels",
-            "type": "array"
-          },
-          "state": {
-            "title": "State",
-            "type": "string"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          }
-        },
-        "required": [
-          "key",
-          "title",
-          "state"
-        ],
-        "title": "OnboardingTask",
         "type": "object"
       },
       "OpenGate": {
@@ -5026,7 +4928,7 @@
         "type": "object"
       },
       "ProjectCreated": {
-        "description": "The project, `onboarding`, with its onboarding task and the run started for it.",
+        "description": "The project: `active` when its home had a valid `.fact/`, else `onboarding` with its setup task and run.",
         "properties": {
           "access": {
             "default": "read",
@@ -5127,8 +5029,15 @@
             "type": "string"
           },
           "task_key": {
-            "title": "Task Key",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
           },
           "visibility": {
             "default": "private",
@@ -5144,8 +5053,7 @@
           "id",
           "name",
           "home_repo",
-          "repositories",
-          "task_key"
+          "repositories"
         ],
         "title": "ProjectCreated",
         "type": "object"
@@ -11208,16 +11116,6 @@
             "title": "Body",
             "type": "string"
           },
-          "card": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GateCard"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "decline_label": {
             "anyOf": [
               {
@@ -11279,17 +11177,6 @@
               }
             ],
             "title": "Run Id"
-          },
-          "subject": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subject"
           },
           "task_key": {
             "anyOf": [
@@ -14411,7 +14298,7 @@
         "summary": "List Projects"
       },
       "post": {
-        "description": "Register the project `onboarding`, open its onboarding task and start it, past the pool's cap.",
+        "description": "Register the project; make it live if its home is set up already, else open its setup task and start it.",
         "operationId": "create_project_api_v1_projects_post",
         "requestBody": {
           "content": {
@@ -14530,7 +14417,7 @@
     },
     "/api/v1/projects/{project}/abandon": {
       "post": {
-        "description": "Stop the onboarding run if it goes, close its PRs (`close_pr`), close the task not planned, delete the project.",
+        "description": "Stop the setup's run if it goes, close its PRs (`close_pr`), close the task not planned, delete the project.",
         "operationId": "abandon_api_v1_projects__project__abandon_post",
         "parameters": [
           {
@@ -14576,46 +14463,6 @@
           }
         },
         "summary": "Abandon"
-      }
-    },
-    "/api/v1/projects/{project}/activate": {
-      "post": {
-        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.\n\nA repository it names beyond the home waits for an admin of it to confirm it: no run gets a token for it until then.",
-        "operationId": "activate_project_api_v1_projects__project__activate_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Activate Project"
       }
     },
     "/api/v1/projects/{project}/benchmarks": {
@@ -15896,7 +15743,7 @@
     },
     "/api/v1/projects/{project}/onboarding": {
       "get": {
-        "description": "Return the project's onboarding task and its latest run; 404 when the project or the task is unknown.",
+        "description": "Return whether the project is onboarding, and what is wrong with the `.fact/` its home has, if anything.",
         "operationId": "get_onboarding_api_v1_projects__project__onboarding_get",
         "parameters": [
           {
@@ -15932,46 +15779,6 @@
           }
         },
         "summary": "Get Onboarding"
-      }
-    },
-    "/api/v1/projects/{project}/onboarding/restart": {
-      "post": {
-        "description": "Start a new run of the onboarding task, with its stored choices, as Run now does; 409 once it is not onboarding.",
-        "operationId": "restart_onboarding_api_v1_projects__project__onboarding_restart_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Restart Onboarding"
       }
     },
     "/api/v1/projects/{project}/open-tasks": {

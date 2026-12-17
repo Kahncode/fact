@@ -1,9 +1,9 @@
 """
-New project's choices on the onboarding task, fact's labels at activation, and who acts on the onboarding run.
+New project's choices on the setup task, fact's labels once the project is live, and who acts on its setup.
 
-The run belongs to the factory project, but takes its access from its subject (`docs/spec/onboarding.md`, Onboarding a
-project, Who acts on it): the registrant, the subject's admin with no role on `_factory`, answers its gates, stops and
-restarts it; the subject's viewers read it; anyone else does not see it.
+The run belongs to the factory project, but takes its access from its subject (`docs/spec/onboarding.md`, Who acts on
+it): the registrant, the subject's admin with no role on `_factory`, talks to it and stops it; the subject's viewers read
+it; anyone else does not see it.
 """
 
 from collections.abc import AsyncIterator
@@ -16,9 +16,10 @@ from analytics_stub import StubPostHog
 from fact.api import organizations
 from fact.api.analytics import AnalyticsEvent
 from fact.api.mirror.store import find
+from fact.api.onboarding_activation import activate_waiting
 from fact.core.access_models import User
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
-from fact.core.gates import GateAnswer
+from fact.core.gates import SessionAck, SessionAction
 from fact.core.models import Project
 from fact.core.types import RunInput
 from fastapi import FastAPI
@@ -31,6 +32,7 @@ from sqlalchemy import select
 from task_repo import PROJECT_YAML, TASK_REPO
 
 CHOICES = {"task_source": "internal"}
+EDIT = f"/api/v1/projects/{NAME}/edit"
 
 
 @dataclass
@@ -58,13 +60,12 @@ def github(monkeypatch: pytest.MonkeyPatch) -> LabelledHome:
 
 
 class FakeTemporal(FakeRoute):
-    """Start workflows, take gate answers and cancels, recording each; route every task to `onboard`."""
+    """Start workflows, take messages and cancels, recording each."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.route = lambda _task: "onboard"
         self.started: list[RunInput] = []
-        self.answers: list[GateAnswer] = []
+        self.messages: list[str] = []
         self.cancelled: list[str] = []
 
     async def start_workflow(self, _type: str, arg: RunInput, **_kwargs: object) -> None:
@@ -75,13 +76,14 @@ class FakeTemporal(FakeRoute):
 
     @dataclass
     class Handle:
-        """A workflow's handle: its gate answers and its cancel are recorded."""
+        """A workflow's handle: its messages and its cancel are recorded."""
 
         temporal: FakeTemporal
         workflow_id: str
 
-        async def execute_update(self, _name: str, answer: GateAnswer, **_kwargs: object) -> None:
-            self.temporal.answers.append(answer)
+        async def execute_update(self, _name: str, action: SessionAction, **_kwargs: object) -> SessionAck:
+            self.temporal.messages.append(action.text)
+            return SessionAck()
 
         async def cancel(self, *, reason: str) -> None:  # noqa: ARG002
             self.temporal.cancelled.append(self.workflow_id)
@@ -118,10 +120,10 @@ async def test_the_choices_are_stored_on_the_task_and_every_run_of_it_takes_them
     run_id = await _register(ada, CHOICES)
     await finish(client, run_id, "stopped")
 
-    restarted = await ada.post(f"/api/v1/projects/{NAME}/onboarding/restart")
+    restarted = await ada.post(EDIT, json={})
 
     assert restarted.status_code == HTTPStatus.CREATED, restarted.text
-    assert [spec.onboarding_choices for spec in temporal.started] == [CHOICES, CHOICES]  # Restart reuses them
+    assert [spec.onboarding_choices for spec in temporal.started] == [CHOICES, CHOICES]  # starting again reuses them
     async with app.state.sessions() as session:
         task = await find(session, KEY)
         assert task is not None
@@ -151,42 +153,42 @@ async def test_choices_new_project_does_not_offer_are_refused(ada: AsyncClient, 
 
 
 @pytest.mark.usefixtures("temporal")
-async def test_activating_a_project_whose_tasks_are_github_issues_creates_facts_labels(
-    client: AsyncClient, ada: AsyncClient, github: LabelledHome
+async def test_going_live_with_github_issues_as_the_tasks_creates_facts_labels(
+    app: FastAPI, ada: AsyncClient, github: LabelledHome
 ) -> None:
     await _register(ada)
     github.project_yaml = PROJECT_YAML.replace(TASK_REPO, HOME)  # merged: the home's issues are the tasks
 
-    activated = await client.post(f"/api/v1/projects/{NAME}/activate")
+    assert await activate_waiting(app.state) == [NAME]
 
-    assert activated.status_code == HTTPStatus.OK, activated.text
     assert any('"fact:ready"' in body for body in github.created)
 
 
-async def test_the_registrant_answers_the_onboarding_gate_and_stops_the_run(
+async def test_the_registrant_talks_to_the_setup_and_stops_it(
     app: FastAPI, ada: AsyncClient, temporal: FakeTemporal
 ) -> None:
     run_id = await _register(ada)
+    message = {"text": "Run the e2e tests too"}
     async with _as(app, await person(app, "vic", {NAME: "viewer"})) as vic:
         viewed = await vic.get(f"/api/v1/runs/{run_id}")
-        viewer_answer = await vic.post(f"/api/v1/runs/{run_id}/gates/review", json={"decision": "approve"})
-        viewer_stop = await vic.post(f"/api/v1/runs/{run_id}/stop", json={})
-        viewer_restart = await vic.post(f"/api/v1/projects/{NAME}/onboarding/restart")
+        refused = [
+            await vic.post(f"/api/v1/runs/{run_id}/session/messages", json=message),
+            await vic.post(f"/api/v1/runs/{run_id}/stop", json={}),
+            await vic.post(EDIT, json={}),
+        ]
     async with _as(app, await person(app, "eve")) as eve:
         unseen = await eve.get(f"/api/v1/runs/{run_id}")
-        stranger_answer = await eve.post(f"/api/v1/runs/{run_id}/gates/review", json={"decision": "approve"})
 
-    answered = await ada.post(f"/api/v1/runs/{run_id}/gates/review", json={"decision": "approve"})
+    sent = await ada.post(f"/api/v1/runs/{run_id}/session/messages", json=message)
     stopped = await ada.post(f"/api/v1/runs/{run_id}/stop", json={"reason": "later"})
 
     assert viewed.status_code == HTTPStatus.OK, viewed.text  # its viewers read it
-    statuses = [viewer_answer.status_code, viewer_stop.status_code, viewer_restart.status_code]
-    assert statuses == [HTTPStatus.FORBIDDEN] * 3
-    assert (unseen.status_code, stranger_answer.status_code) == (HTTPStatus.NOT_FOUND, HTTPStatus.NOT_FOUND)
-    assert answered.status_code == HTTPStatus.OK, answered.text
+    assert [r.status_code for r in refused] == [HTTPStatus.FORBIDDEN] * 3
+    assert unseen.status_code == HTTPStatus.NOT_FOUND
+    assert sent.is_success, sent.text
     assert stopped.status_code == HTTPStatus.ACCEPTED, stopped.text
-    assert [a.gate_id for a in temporal.answers] == ["review"]
-    assert temporal.cancelled == [f"run-fact-_factory-onboard-{NAME}-1"]
+    assert temporal.messages == [message["text"]]
+    assert temporal.cancelled == ["run-fact-_factory-edit-1-1"]
 
 
 async def _user_and_project(app: FastAPI, login: str) -> tuple[str, str]:
@@ -214,7 +216,7 @@ async def test_new_project_sends_project_registered_with_its_choices_and_run_sta
     assert (started.person, started.groups) == (ada_id, {"project": str(factory_id)})  # the run is the factory's
     assert started.properties == {
         "run_id": run_id,
-        "trigger": "manual",
+        "trigger": "plan",
         "workflow": "onboard",
         "pool_type": "runners",
         "dry": False,
@@ -224,15 +226,14 @@ async def test_new_project_sends_project_registered_with_its_choices_and_run_sta
 
 @pytest.mark.usefixtures("temporal")
 async def test_activation_sends_project_activated_once_for_its_registrant(
-    app: FastAPI, client: AsyncClient, ada: AsyncClient, github: LabelledHome, posthog: StubPostHog
+    app: FastAPI, ada: AsyncClient, github: LabelledHome, posthog: StubPostHog
 ) -> None:
     await _register(ada, CHOICES)
     github.project_yaml = PROJECT_YAML.replace(TASK_REPO, HOME)
 
-    first = await client.post(f"/api/v1/projects/{NAME}/activate")  # the onboard workflow, as the service
-    again = await client.post(f"/api/v1/projects/{NAME}/activate")  # its repositories recorded again
+    first, again = await activate_waiting(app.state), await activate_waiting(app.state)
 
-    assert (first.status_code, again.status_code) == (HTTPStatus.OK, HTTPStatus.OK)
+    assert (first, again) == ([NAME], [])
     ada_id, project_id = await _user_and_project(app, "ada")
     activated = posthog.one(AnalyticsEvent.PROJECT_ACTIVATED)
     assert (activated.person, activated.groups) == (ada_id, {"project": project_id})

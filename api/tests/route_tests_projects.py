@@ -5,8 +5,8 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
     ("/api/v1/project-activity", "GET"): ["test_project_activity.test_activity_counts_each_project"],
     ("/api/v1/projects", "POST"): [
-        "test_project_onboarding.test_a_new_project_is_onboarding_with_a_run_of_the_factory_projects_task",
-        "test_project_onboarding.test_a_start_that_fails_keeps_the_project_and_restart_starts_it",
+        "test_project_onboarding.test_a_new_project_is_set_up_by_a_session_of_the_factorys_own",
+        "test_project_onboarding.test_a_start_that_fails_keeps_the_setup_task_which_the_page_starts_again",
         "test_projects.test_creating_a_project_whose_home_the_app_cannot_reach_registers_nothing",
     ],
     ("/api/v1/projects/{project}", "GET"): [
@@ -61,17 +61,9 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_onboarding.test_a_repository_says_whether_its_default_branch_has_a_project_yaml",
         "test_onboarding.test_a_person_who_does_not_admin_the_repository_is_not_told",
     ],
-    ("/api/v1/projects/{project}/onboarding/restart", "POST"): [
-        "test_onboarding_choices.test_the_choices_are_stored_on_the_task_and_every_run_of_it_takes_them",
-        "test_onboarding_choices.test_the_registrant_answers_the_onboarding_gate_and_stops_the_run",
-    ],
     ("/api/v1/projects/{project}/onboarding", "GET"): [
-        "test_project_onboarding.test_a_new_project_is_onboarding_with_a_run_of_the_factory_projects_task",
-        "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",
-    ],
-    ("/api/v1/projects/{project}/activate", "POST"): [
-        "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_it_is_activated",
-        "test_projects.test_an_onboarded_project_runs_tasks_without_fact_yaml",
+        "test_project_onboarding.test_a_new_project_is_set_up_by_a_session_of_the_factorys_own",
+        "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_its_home_holds_a_valid_config",
     ],
     ("/api/v1/projects/{project}/route-holds/release", "POST"): [
         "test_start_next_routing.test_a_new_config_version_made_current_releases_the_routing_hold",

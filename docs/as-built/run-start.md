@@ -59,7 +59,7 @@ A person's start ignores these. It removes `fact:needs-human` from a held task b
 
 ## Choosing the workflow
 
-A task that names its workflow takes it: a scheduled task, planning, AI edit and an onboarding restart. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
+A task that names its workflow takes it: a scheduled task, planning, AI edit and a new project's setup. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
 
 `route` is a pure function in the project's `.fact/hooks/route.py`. It takes a `TaskInfo` (`core/src/fact/core/hooks.py`) and answers a workflow class. A project that extends the stock uses the stock's hook unless it writes its own. Every project must have exactly one, and [the check](workflows.md) calls it over sample tasks.
 

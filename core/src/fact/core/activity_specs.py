@@ -11,7 +11,6 @@ from datetime import timedelta
 from typing import Literal
 
 from fact.core.activity_contract import (
-    ACTIVATE_PROJECT,
     AGENT_STEP,
     APP_SLUG,
     APPLY_PROPOSAL,
@@ -23,7 +22,6 @@ from fact.core.activity_contract import (
     COLLECT_COMMENTS,
     DELIVER_STEERING,
     DESCRIBE_CHANGE_SET,
-    DETECT_HOME,
     DISPATCH_GITHUB_RUNNER,
     FACT_DIR_CHANGED,
     FILE_FOLLOW_UPS,
@@ -56,7 +54,6 @@ from fact.core.activity_contract import (
     RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
     REPORT_STATUS,
-    REPOSITORY_SETUP,
     REQUEST_REVIEW,
     RERUN_CI,
     RESTORE_SESSION,
@@ -207,10 +204,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     WAIT_FOR_ANSWER: ActivitySpec("control", ANSWER_TIMEOUT, LONG_WAIT_RETRY),
     APP_SLUG: _CONTROL,
     FIRE_SCHEDULED_TASK: _EXTERNAL,  # on `FACTORY_QUEUE`, beside its workflow: one call to the API
-    DETECT_HOME: _CONTROL,  # reads only
     SEED_HOME: _EXTERNAL,  # idempotent: a home with a commit is left as it is
-    ACTIVATE_PROJECT: _EXTERNAL,  # idempotent: activating again records the repositories again
-    REPOSITORY_SETUP: _CONTROL,  # reads only
     DISPATCH_GITHUB_RUNNER: _CONTROL,  # idempotent: an attempt finds the Actions run an earlier one dispatched
     CANCEL_GITHUB_RUNNER: _CONTROL,  # an Actions run already completed is left as it is
 }

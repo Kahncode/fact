@@ -13,7 +13,8 @@ from routing_env import FakeRoute
 from run_start_env import Connection
 
 NAME, HOME = "acme", "acme/home"  # PROJECT_YAML names acme/home, role `backend`
-KEY = f"fact:{FACTORY_PROJECT}/onboard-{NAME}"
+KEY = f"fact:{FACTORY_PROJECT}/edit-1"  # its setup is the first edit of the factory's
+NEEDED = {"contents": "write", "pull_requests": "write"}
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,8 @@ class FakeHome:
 
     project_yaml: str | None = None
     closed: list[str] = field(default_factory=list)
+    granted: dict[str, str] = field(default_factory=lambda: dict(NEEDED))  # the App's permissions on the home
+    archived: bool = False
     permissions: dict[str, str] = field(default_factory=dict)  # login -> its permission on the home
 
     async def app_info(self) -> _Info:
@@ -43,6 +46,9 @@ class FakeHome:
 
     async def reachable_repositories(self) -> list[str]:
         return [HOME, "acme/other"]
+
+    def app_jwt(self) -> str:
+        return "jwt"
 
     async def installation_token(self, full_name: str) -> _Token:
         if full_name != HOME:
@@ -56,7 +62,9 @@ class FakeHome:
     def _handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path == f"/repos/{HOME}":
-            return httpx.Response(200, json={"full_name": HOME, "default_branch": "trunk"})
+            return httpx.Response(200, json={"full_name": HOME, "default_branch": "trunk", "archived": self.archived})
+        if path == f"/repos/{HOME}/installation":
+            return httpx.Response(200, json={"permissions": self.granted})
         if path == f"/repos/{HOME}/contents/.fact/project.yaml" and self.project_yaml is not None:
             return httpx.Response(200, text=self.project_yaml)
         prefix = f"/repos/{HOME}/collaborators/"
@@ -76,23 +84,24 @@ def github(monkeypatch: pytest.MonkeyPatch) -> FakeHome:
 
 
 class FakeTemporal(FakeRoute):
-    """Start and terminate workflows, recording both; route every task to `onboard`, as the factory's hook does."""
+    """Start and terminate workflows, recording both."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.route = lambda _task: "onboard"
         self.started: list[tuple[str, RunInput]] = []
+        self.types: list[str] = []
         self.terminated: list[str] = []
 
     async def start_workflow(
         self,
-        _type: str,
+        workflow_type: str,
         arg: RunInput,
         *,
         id: str,  # noqa: A002, ARG002
         task_queue: str,
         **_kwargs: object,
     ) -> None:
+        self.types.append(workflow_type)
         self.started.append((task_queue, arg))
 
     def get_workflow_handle(self, workflow_id: str) -> FakeTemporal.Handle:

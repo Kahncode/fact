@@ -3,9 +3,9 @@ import { useState } from "react";
 import { expect, test } from "vitest";
 
 import { LIMITS } from "@/api/limits";
-import { asReader } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
-import { GateCard, type GateDetails } from "@/components/needs-you/gate";
+import { GateCard } from "@/components/needs-you/gate";
+import type { ChoiceLabels } from "@/components/needs-you/gate-choice";
 import type { Decision } from "@/components/needs-you/gate-fields";
 import { http, server } from "@/test/server";
 
@@ -21,7 +21,7 @@ function Gate({
 }: {
   decided: Decision[];
   need?: "action" | "instruction" | "retry" | null;
-  details?: GateDetails;
+  details?: ChoiceLabels;
 }) {
   const [note, setNote] = useState("");
   return (
@@ -113,46 +113,6 @@ test("a choice's buttons have the names its workflow gave them", () => {
   expect(decided).toEqual(["reject", "approve"]);
 });
 
-test("the review gate is Activate project when nothing changed, and Request changes needs a note", () => {
-  const decided: Decision[] = [];
-  render(
-    <Gate
-      decided={decided}
-      details={{
-        card: "review",
-        approve_label: "Activate project",
-        decline_label: "Request changes",
-      }}
-    />,
-  );
-  const changes = screen.getByRole("button", { name: "Request changes" });
-  expect(changes).toBeDisabled();
-  fireEvent.change(screen.getByRole("textbox", { name: "What should change?" }), {
-    target: { value: "use pnpm" },
-  });
-  fireEvent.click(changes);
-  fireEvent.click(screen.getByRole("button", { name: "Activate project" }));
-  expect(decided).toEqual(["reject", "approve"]);
-});
-
-test("a reader sees the onboarding cards' buttons that write disabled, and the link to connect a runner", async () => {
-  renderWithRouter(asReader(<Gate decided={[]} details={{ card: "review" }} />));
-  for (const name of [/Open PR/, /Request changes/]) {
-    expect(await screen.findByRole("button", { name })).toBeDisabled();
-  }
-});
-
-test("a reader of the connect card can open the onboarding view but not connect later", async () => {
-  renderWithRouter(
-    asReader(<Gate decided={[]} details={{ card: "connect", subject: "widgets" }} />),
-  );
-  expect(await screen.findByRole("button", { name: "Connect later" })).toBeDisabled();
-  expect(screen.getByRole("link", { name: /Connect a runner/ })).toHaveAttribute(
-    "href",
-    "/projects/widgets/onboarding",
-  );
-});
-
 // Every gate's card ends with Chat (docs/spec/ui-inbox.md, Answering a gate): it opens the gate's chat, which reads the
 // run's branch, and shows it in its project's Chats. No card offers Discuss or Plan.
 
@@ -161,8 +121,7 @@ const CHAT_KEY = "fact:_factory/gate-r1.needs_human-1";
 test.each([
   ["a blocked agent's question", "instruction", undefined],
   ["checks out of fixes", "retry", undefined],
-  ["onboarding's review", null, { card: "review" }],
-  ["onboarding's connect", null, { card: "connect", subject: "widgets" }],
+  ["a project's own choice", null, { approve_label: "Deploy" }],
 ] as const)("Chat on %s's card opens the gate's chat", async (_gate, need, details) => {
   const opened: string[] = [];
   server.use(

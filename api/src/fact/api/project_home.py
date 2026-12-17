@@ -40,6 +40,10 @@ class HomeConfigError(HomeError):
     """The home (or the checkout) is read, but its `.fact/project.yaml` is missing or invalid: the project's to fix."""
 
 
+class HomeNoConfigError(HomeConfigError):
+    """The home's default branch has no `.fact/project.yaml`: a project not set up yet."""
+
+
 async def _read_file(app: GitHubApp, home: str) -> str:
     try:
         token = await app.installation_token(home)
@@ -51,7 +55,7 @@ async def _read_file(app: GitHubApp, home: str) -> str:
             response = await client.get(f"/repos/{home}/contents/{PROJECT_YAML}", headers={"Accept": RAW})
         except GitHubNotFoundError as exc:
             msg = f"{home} has no {PROJECT_YAML} on its default branch"
-            raise HomeConfigError(msg) from exc
+            raise HomeNoConfigError(msg) from exc
     return response.text
 
 

@@ -18,9 +18,9 @@ import { overLimit } from "@/lib/limits";
 
 // New project (docs/spec/ui-home.md, Projects and New project): pick a repository the GitHub App
 // reaches, name the project and, for a home without `.fact/project.yaml`, choose where its tasks come from. Where they
-// run is the onboarding view's Connect a runner. The project extends fact's stock workflows, so how it merges and
-// which agent it runs are theirs. Creating it starts its onboarding run with that choice
-// (docs/spec/onboarding.md, Onboarding a project, Start).
+// run is asked once it is live, by Connect a runner. The project extends fact's stock workflows, so how it merges and
+// which agent it runs are theirs. Creating it opens its setup with that choice
+// (docs/spec/onboarding.md).
 
 type Choices = Schemas["OnboardingChoices"];
 
@@ -81,8 +81,7 @@ function ConfigOptions({
   if (config.data.has_config) {
     return (
       <Callout>
-        <code>{home}</code> already has a <code>.fact/</code> folder. fact checks it and uses it as
-        it is.
+        <code>{home}</code> already has a <code>.fact/</code> folder. fact uses it as it is.
       </Callout>
     );
   }
@@ -157,10 +156,6 @@ function Create({
       </Section>
       <Section title="Set up the project">
         <ConfigOptions home={home} choices={choices} onChange={setChoices} />
-        <p className="text-sm text-muted-foreground">
-          While fact sets it up, you connect a runner for its tasks: your computer or a cloud
-          server.
-        </p>
       </Section>
       <div className="flex flex-col gap-3">
         <Button
@@ -170,7 +165,7 @@ function Create({
           pending={create.isPending}
         >
           <Icon name="add" />
-          Create and onboard
+          Create project
         </Button>
         {create.isError && (
           <ErrorState message={`Could not create the project: ${create.error.message}`} />

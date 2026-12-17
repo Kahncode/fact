@@ -16,8 +16,8 @@ import { currentDemo } from "@/lib/demo";
 import { isOnboardingPath } from "@/lib/onboarding";
 
 // A project's pages; their tabs are in the header (`AppShell`), and the banners of its most severe problem and of a
-// public view top each of them. Until the project is active, every page of it opens its onboarding view, and once it is, the
-// view opens its Home. A page the viewer is not allowed (`@/lib/access`: a viewer's onboarding, a member's Settings
+// public view top each of them. Until the project is live, every page of it opens its setup, whose last step, Connect a
+// runner, stays there once it is. A page the viewer is not allowed (`@/lib/access`: a viewer's onboarding, a member's Settings
 // and AI edit) opens its Home; the Inbox is every reader's, read only for a viewer.
 
 /** The pages not every viewer has, with what the viewer must be allowed to open each. */
@@ -61,13 +61,8 @@ export function ProjectLayout() {
     return <Navigate to="/projects/$project" params={{ project }} replace />;
   }
   if (settled && allowed.write) {
-    const onboarding = data.status === "onboarding";
-    if (onboarding !== isOnboardingPath(pathname)) {
-      return onboarding ? (
-        <Navigate to="/projects/$project/onboarding" params={{ project }} replace />
-      ) : (
-        <Navigate to="/projects/$project" params={{ project }} replace />
-      );
+    if (data.status === "onboarding" && !isOnboardingPath(pathname)) {
+      return <Navigate to="/projects/$project/onboarding" params={{ project }} replace />;
     }
   }
   return (

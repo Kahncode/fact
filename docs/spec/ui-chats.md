@@ -122,7 +122,7 @@ AI edit lets a project's admin change its `.fact/` (workflows, prompts, config) 
 
 Why: editing a workflow by hand needs the SDK in your head; an agent that has its reference does not. It also works on a project whose `.fact/` is refused, which must be fixable from fact.
 
-It runs on the project's runner pool. While `.fact/project.yaml` does not parse or validate, it runs on the factory's pool, as onboarding does. Why: such a project cannot work yet, and fact knows no pool of it to connect a runner to, so the edit that fixes it cannot wait for one.
+It runs on the project's runner pool. While `.fact/project.yaml` does not parse or validate, it runs on the factory's pool, as a new project's setup does. Why: such a project cannot work yet, and fact knows no pool of it to connect a runner to, so the edit that fixes it cannot wait for one.
 
 It opens in Chats, beside the list, at `chats/edit`. It is the same page as planning, a variant of it and never a copy, with these differences:
 
@@ -138,6 +138,8 @@ Discard, Pause, the idle stop and resuming a draft work as planning's, and a dra
 - **Fix with AI** on a refusal, and updating deprecated uses, open it with the first message prefilled and editable. Nothing starts before Send.
 
 **One edit at a time per project.** While a draft or an edit's PR is open, the header shows **Draft edit** or **Edit in review: PR #n** beside the button, and AI edit continues it. A draft resumes. An open PR gets a new session on its work branch, with its conversation, the PR's link and its review comments as context.
+
+A new project's first `.fact/` is written by the same session, on a page of its own ([onboarding](onboarding.md)).
 
 fact never merges that PR, and does not answer its reviews itself. Why: a project's `.fact/` decides what fact runs, so a person reviews every change to it.
 

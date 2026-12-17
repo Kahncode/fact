@@ -253,11 +253,5 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         dispatch.cancel_github_runner,
     ]
     if factory:  # the factory's code: never registered for a project's version
-        onboarding = OnboardingActivities(github, reporter, settings.api_url, http)
-        activities += [
-            onboarding.detect_home,
-            onboarding.seed_home,
-            onboarding.activate_project,
-            onboarding.repository_setup,
-        ]
+        activities.append(OnboardingActivities(github).seed_home)
     return activities

@@ -8,7 +8,7 @@ A planning session is a planning run built on the *interactive session*: a durab
 
 Why one primitive: every feature that waits on the planner needs the same thing, so it is built once.
 
-An interactive session runs on its run's runner pool: a project's sessions on the project's pool. Only onboarding runs outside its subject project, in the factory project.
+An interactive session runs on its run's runner pool: a project's sessions on the project's pool. A new project's setup runs on the factory's, since the project has no runner yet.
 
 The person talks to the planner in the web UI, never through a comment on the issue: that entry point is a risk. A mention of the App during a planning run gets a reply pointing to the planning view.
 
@@ -75,7 +75,7 @@ Why: a container per chat costs seconds and memory per session, and a chat nobod
 
 Sessions of one project can read and write each other's folders. This is accepted: they are the same project's, run for its members, and their agents only read, search, edit and run git. It is the one exception to [sandboxes sharing nothing writable](sandboxes.md).
 
-Projects never share a container, and the repository cache stays read-only. Onboarding keeps a container of its own, since the factory's pool serves every subject.
+Projects never share a container, and the repository cache stays read-only. A session on the factory's pool (a new project's setup, an AI edit of a config that does not read) keeps a container of its own, since that pool serves every project.
 
 A run holds its slot and workspace only while the person works: during a turn, and for `interactive.idle_stop` (30 minutes) after its last reply. Then the run ends and the session lives on as its [draft](#drafts).
 

@@ -104,11 +104,11 @@ A project's workflows load only once it is active, its config merged on its home
 
 The work the factory does for itself, not for a product, is a project too: `_factory`.
 
-- Its workflows are `onboard` ([onboarding](onboarding.md)) and `edit` (AI edit, [chats](ui-chats.md)). Creating a repository from scratch comes later.
+- Its workflows are `edit` (AI edit, [chats](ui-chats.md)) and `onboard`, the same session for a new project's first `.fact/` ([onboarding](onboarding.md)). Creating a repository from scratch comes later.
 - Its `.fact/` ships with fact, in `factory/.fact/`, and loads from the factory's pin, so it changes only with an upgrade. It is versioned like any project's.
 - Its runner pool is a factory setting, since nobody edits a `project.yaml` for it.
 - Its tasks are internal tasks whose subject is the project each works on, and the subject's repositories make the run's workspace.
-- It pays for its runs. AI edit is the exception: it runs on its subject's pool, or on the factory's while the subject's config does not read ([chats](ui-chats.md#ai-edit)), and its cost counts toward that project.
+- It pays for its runs. AI edit of a live project is the exception: it runs on its subject's pool, or on the factory's while the subject's config does not read ([chats](ui-chats.md#ai-edit)), and its cost counts toward that project.
 
 Being a project rather than an exception keeps one path: its runs have tasks, stages, gates, costs and a run page like any other, and their costs land on the factory, where they are billed.
 

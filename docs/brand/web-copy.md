@@ -70,7 +70,7 @@ Commits on `docs/web-copy-review`:
    - The inbox is the inbox: Home loads "the inbox", the Inbox page too, the pane is an "Inbox item".
    - Loading messages always `Loading the <thing>…`; action errors name the thing and the action.
    - Messages with state, cause and action: the Paused banner, the Danger zone's pause and delete rows, "Terminate at once".
-   - New project's button says what it does, **Create and onboard**; "Average" is spelled out in Insights; "No cost reported" is one label.
+   - New project's button says what it does, **Create project**; "Average" is spelled out in Insights; "No cost reported" is one label.
    - Dates follow the browser, the chart axis too (tests pin one locale so they read the same anywhere).
 3. **Server texts**: the held reason "its run needs you", the run-less held title "<task> waits for you", a script step's "needs you (exit code 2)", and the ready notification's title counts PRs ("1 PR ready for review", not "1 PR(s)").
 

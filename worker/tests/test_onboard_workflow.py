@@ -1,217 +1,144 @@
-"""The factory's `onboard` workflow (`factory/.fact/workflows/onboard.py`) on fake activities."""
+"""The factory's `onboard` workflow (`factory/.fact/workflows/onboard.py`, a new project's setup) on fake activities."""
 
-import pytest
+import importlib
+import sys
+
 from fact.core.activity_contract import (
-    ACTIVATE_PROJECT,
     AGENT_STEP,
-    DETECT_HOME,
+    CHECKPOINT,
     OPEN_CHANGE_SET,
-    PREPARE_WORKSPACE,
-    RECORD_GATE_OPENED,
-    REPORT_STATUS,
+    RECORD_MESSAGE,
+    RECORD_OUTPUT,
     SCRIPT_STEP,
     SEED_HOME,
 )
-from fact.core.enums import OutputType, RunOutcome, StepOutcome
-from fact.core.gates import GateAnswer, GateDecision
-from fact.core.harness_protocol import HarnessRequest
-from fact.core.onboarding import HomeState
-from fact.harness.claude_code.adapter import build_argv
-from onboard_env import (
-    APPROVE,
-    CHOICES,
-    CONNECTED,
-    DIFF,
-    NOTES,
-    REVIEW,
-    Onboard,
-    Onboarding,
-    _asked,
-    _gate,
-    _home,
-    _run,
-)
-from standard_env import RUNNER_QUEUE
+from fact.core.conversation import RecordMessageInput
+from fact.core.enums import ChangeSetState, RunOutcome, StepOutcome
+from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
+from fact.core.onboarding import ScaffoldResult, SeedHomeInput
+from fact.core.run_output_keys import CHANGE_SET_KEY
+from fact.core.settings import REPO_ROOT
+from fact.core.step_inputs import AgentStepInput, ScriptStepInput
+from fact.core.types import RunInput, RunResult, StepResult, Task
+from gate_harness import until_status
+from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
-from standard_inputs import BRANCH, PR
+from standard_harness import workers
+from standard_inputs import REPO, run_input
+from temporal_env import terminate_if_running, time_skipping_env
+from temporalio import activity
+from temporalio.client import WorkflowHandle
+
+sys.path.insert(0, str(REPO_ROOT / "factory" / ".fact" / "workflows"))
+Onboard = importlib.import_module("onboard").Onboard
+
+PR_TEXT = {"title": "chore(fact): set up fact", "body": "`test`: `npm test`, from ci.yml."}
 
 
-@pytest.mark.parametrize("state", [HomeState.NO_FACT, HomeState.EMPTY])
-async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activated(state: HomeState) -> None:
-    onboarding = Onboarding(_home(state), decisions=REVIEW)
+class Setup:
+    """The setup's own activities: every turn answers `PR_TEXT`, every check passes; `done` lists what ran, in order."""
 
-    result, fakes = await _run(onboarding)
+    def __init__(self) -> None:
+        self.done: list[str] = []
+        self.seeded: list[SeedHomeInput] = []
+        self.scaffolds: list[ScriptStepInput] = []
+        self.turns: list[AgentStepInput] = []
 
-    assert result.outcome == RunOutcome.SUCCEEDED
-    assert _asked(onboarding) == ["review"]  # no `configure`: the choices came with the task
-    assert "configure" not in {stage["id"] for stage in Onboard.manifest()}
-    review = _gate(onboarding, "review").details
-    assert review["diff"] == DIFF
-    # each gate says its card, the project it is about and, for review, what approving does
-    assert (review["card"], review["subject"], review["approve_label"]) == ("review", "widget", "Open PR")
-    assert review["decline_label"] == "Request changes"
-    connect = _gate(onboarding, "connect").details
-    assert (connect["card"], connect["subject"]) == ("connect", "widget")
-    asked = [r.detail for r in fakes.of(REPORT_STATUS) if r.event == "gate_opened"]
-    connect_comment = "(choose **Connect a runner** or **Connect later** in fact's inbox)"
-    review_comment = "(choose **Open PR**, **Request changes** or **Stop** in fact's inbox)"
-    assert asked == [  # the task's comment names the buttons the cards show
-        f"This project needs a machine to run its tasks. {connect_comment}",
-        f"Review the config fact wrote for this project. Nothing is on your default branch yet. {review_comment}",
-    ]
-    [scaffold, _, shown] = onboarding.of(SCRIPT_STEP)
-    assert scaffold.input["choices"] == CHOICES  # New project's, from the run input
-    assert shown.input["diff_only"]  # review shows the diff as the agents left it
-    filled = state == HomeState.NO_FACT  # an empty repository has nothing to read
-    assert [a.prompt_name for a in onboarding.of(AGENT_STEP)] == (["write"] if filled else [])
-    assert _gate(onboarding, "review").details["notes"] == (NOTES if filled else "")
-    assert onboarding.queues["check"] == RUNNER_QUEUE  # the check ran in the runner, not in a factory process
-    assert len(onboarding.of(SEED_HOME)) == (1 if state == HomeState.EMPTY else 0)
-    assert fakes.of(PREPARE_WORKSPACE)[0].shallow
-    assert len(fakes.of(OPEN_CHANGE_SET)) == 1
-    [activated] = onboarding.of(ACTIVATE_PROJECT)
-    assert (activated.project, activated.task_key) == ("widget", "fact:_factory/onboard-widget")
-    assert {o.output_type for o in result.outputs} == {OutputType.CHANGE_SET, OutputType.PROJECT}
+    @activity.defn(name=SEED_HOME)
+    async def seed_home(self, spec: SeedHomeInput) -> None:
+        self.done.append("seed")
+        self.seeded.append(spec)
 
+    @activity.defn(name=SCRIPT_STEP)
+    async def script_step(self, spec: ScriptStepInput) -> StepResult:
+        self.done.append(spec.stage_id)
+        if spec.stage_id == "check":
+            return StepResult(outcome=StepOutcome.PASSED, summary="passes")
+        self.scaffolds.append(spec)
+        result = ScaffoldResult(written=[".fact/project.yaml", ".fact/repo.yaml"])
+        return StepResult(outcome=StepOutcome.PASSED, outputs={"result": result.model_dump(mode="json")})
 
-async def test_a_home_whose_fact_is_valid_is_activated_on_approval_without_a_pr() -> None:
-    onboarding = Onboarding(_home(HomeState.FACT), diff="", decisions=REVIEW)
+    @activity.defn(name=AGENT_STEP)
+    async def agent_step(self, spec: AgentStepInput) -> StepResult:
+        self.done.append("turn")
+        self.turns.append(spec)
+        outputs = {"reply": "reply", "status": "done", "summary": "turn", "output": PR_TEXT}
+        return StepResult(outcome=StepOutcome.PASSED, outputs=outputs, session_id="s-1")
 
-    result, fakes = await _run(onboarding)
+    @activity.defn(name=RECORD_MESSAGE)
+    async def record_message(self, spec: RecordMessageInput) -> None:
+        """Record nothing: the conversation is the interactive step's own tests'."""
 
-    assert result.outcome == RunOutcome.SUCCEEDED
-    assert _asked(onboarding) == ["review"]
-    assert _gate(onboarding, "review").details["approve_label"] == "Activate project"
-    assert fakes.of(OPEN_CHANGE_SET) == []
-    assert len(onboarding.of(ACTIVATE_PROJECT)) == 1
+    @property
+    def real(self) -> list:
+        return [self.seed_home, self.script_step, self.agent_step, self.record_message]
 
 
-async def test_an_open_onboarding_pr_is_waited_on_again_without_another() -> None:
-    onboarding = Onboarding(_home(HomeState.PR_OPEN, pr=PR), decisions=CONNECTED)
-
-    result, fakes = await _run(onboarding)
-
-    assert result.outcome == RunOutcome.SUCCEEDED
-    assert _asked(onboarding) == []
-    assert onboarding.of(SCRIPT_STEP) == []  # nothing written again
-    [opened] = fakes.of(OPEN_CHANGE_SET)  # GitHub's open PR on the task branch is reused, never a second one
-    assert opened.branch == BRANCH
-    assert len(onboarding.of(ACTIVATE_PROJECT)) == 1
+def _input() -> RunInput:
+    task = Task(key="fact:_factory/edit-1", id="edit-1", title="Set up widget", body="")
+    choices = {"task_source": "internal"}
+    update = {"project": FACTORY_PROJECT, "subject": "widget", "task": task, "home_repo": REPO}
+    return run_input().model_copy(update={**update, "onboarding_choices": choices})
 
 
-@pytest.mark.parametrize("state", [HomeState.ARCHIVED, HomeState.REGISTERED])
-async def test_an_archived_or_registered_home_ends_the_run_at_detect(state: HomeState) -> None:
-    onboarding = Onboarding(_home(state))
+async def _waiting(handle: WorkflowHandle, turns: int) -> SessionStatus:
+    def ready(status: object) -> bool:
+        session = getattr(status, "session", None)
+        return session is not None and session.state == SessionState.WAITING and session.turns == turns
 
-    result, fakes = await _run(onboarding)
-
-    assert (result.outcome, result.summary) == (RunOutcome.NEEDS_HUMAN, f"the home is {state}")
-    assert fakes.of(PREPARE_WORKSPACE) == []
-    assert onboarding.of(ACTIVATE_PROJECT) == []
-
-
-async def test_a_closed_pr_ends_the_run_stopped() -> None:
-    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions=REVIEW)
-
-    result, _ = await _run(onboarding, FakeActivities(gate_decisions=None, pr_state="closed"))
-
-    assert result.outcome == RunOutcome.STOPPED
-    assert onboarding.of(ACTIVATE_PROJECT) == []
+    status = await until_status(handle, ready, idle=True, timer=True)
+    assert status.session is not None
+    return status.session
 
 
-async def test_a_rejected_review_ends_the_run_needs_human() -> None:
-    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions={"review": GateDecision.REJECT})
+async def test_a_setup_shows_the_config_takes_changes_then_opens_the_pr_and_ends() -> None:
+    setup, fakes = Setup(), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Onboard, real=setup.real):
+        handle = await env.client.start_workflow(
+            Onboard.run, _input(), id="run-onboard", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            opened = await _waiting(handle, 1)
+            change = SessionAction(action=SessionActionType.SEND, text="Run the e2e tests too", author="Ada")
+            await handle.execute_update(SEND_MESSAGE, change)
+            await _waiting(handle, 2)
+            await handle.execute_update(SEND_MESSAGE, SessionAction(action=SessionActionType.COMMIT, author="Ada"))
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
 
-    result, fakes = await _run(onboarding)
-
-    assert result.outcome == RunOutcome.NEEDS_HUMAN
-    assert fakes.of(OPEN_CHANGE_SET) == []
-
-
-async def test_a_review_rejected_with_a_note_runs_write_again_with_it() -> None:
-    note = "lint is `npm run lint`, not eslint directly"
-    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions=REVIEW, review_notes=[note])
-
-    result, fakes = await _run(onboarding)
-
-    assert result.outcome == RunOutcome.SUCCEEDED
-    assert _asked(onboarding) == ["review", "review"]
-    first, again = onboarding.of(AGENT_STEP)
-    assert (first.prompt_name, again.prompt_name) == ("write", "write")
-    assert note not in first.context
-    assert note in again.context
-    assert len(fakes.of(OPEN_CHANGE_SET)) == 1
-
-
-async def test_a_fact_dir_the_check_refuses_is_repaired_until_it_passes() -> None:
-    onboarding = Onboarding(
-        _home(HomeState.FACT, range_ok=False),
-        diff="",
-        check_outcomes=[StepOutcome.FAILED_ERROR, StepOutcome.FAILED_ERROR],
-        decisions=REVIEW,
-    )
-
-    result, _ = await _run(onboarding)
-
-    assert result.outcome == RunOutcome.SUCCEEDED
-    repairs = onboarding.of(AGENT_STEP)  # a person wrote this `.fact/`: no `write` session fills it in
-    assert [(r.stage_id, r.prompt_name) for r in repairs] == [("write", "repair")] * 2
-    assert "cannot import name 'Old'" in repairs[0].context  # the check's output
-    assert [s.stage_id for s in onboarding.of(SCRIPT_STEP)] == ["scaffold", "check", "check", "check", "scaffold"]
-    assert _asked(onboarding) == ["review"]
+    assert setup.done == ["seed", "scaffold", "turn", "check", "turn", "check"]
+    assert opened.can_commit  # the first reply is enough to open the PR
+    assert setup.seeded[0].home == REPO
+    (scaffold,) = setup.scaffolds
+    assert (scaffold.input["project"], scaffold.input["home"]) == ("widget", REPO)
+    assert scaffold.input["choices"] == {"task_source": "internal"}  # New project's
+    opening = setup.turns[0]
+    assert opening.prompt_name == "onboard"
+    assert "Project `widget`" in (opening.instructions_context or "")
+    turns = [c for c in fakes.of(CHECKPOINT) if c.allowed_paths]
+    assert turns
+    assert all(c.allowed_paths == [".fact/**"] for c in turns)
+    assert result.outcome == RunOutcome.SUCCEEDED  # it waits for no merge, no runner
+    assert fakes.of(OPEN_CHANGE_SET)[0].title == PR_TEXT["title"]
+    change_set = [o.output for o in fakes.of(RECORD_OUTPUT) if o.output.key == CHANGE_SET_KEY]
+    assert change_set[-1].state == ChangeSetState.OPEN
 
 
-async def test_out_of_repairs_the_check_asks_at_the_needs_human_gate() -> None:
-    onboarding = Onboarding(
-        _home(HomeState.FACT), check_outcome=StepOutcome.FAILED_CHECKS, decisions={"needs_human": GateDecision.REJECT}
-    )
+async def test_a_message_on_the_open_pr_continues_on_its_branch_without_starting_over() -> None:
+    setup = Setup()
+    continued = _input().model_copy(update={"opening_context": "Continues this AI edit: Drop the lint step"})
+    env = await time_skipping_env()
+    async with workers(env.client, FakeActivities(), Onboard, real=setup.real):
+        handle = await env.client.start_workflow(
+            Onboard.run, continued, id="run-onboard-continued", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await _waiting(handle, 1)
+        finally:
+            await terminate_if_running(handle)
 
-    result, _ = await _run(onboarding)
-
-    assert result.outcome == RunOutcome.NEEDS_HUMAN
-    assert _asked(onboarding) == ["needs_human"]
-    details = _gate(onboarding, "needs_human").details
-    assert "after 3 fix sessions" in details["summary"]
-    assert details["human_need"] == "retry"
-
-
-async def test_the_agents_read_edit_and_run_git_but_have_no_general_shell() -> None:
-    onboarding = Onboarding(_home(HomeState.NO_FACT), check_outcomes=[StepOutcome.FAILED_ERROR], decisions=REVIEW)
-
-    await _run(onboarding)
-
-    sessions = onboarding.of(AGENT_STEP)
-    assert {s.prompt_name for s in sessions} == {"write", "repair"}
-    for session in sessions:
-        assert session.factory_prompts  # the factory's own prompts, never the repository's
-        argv = build_argv(HarnessRequest(prompt="x", tools=list(session.harness.tools)), ["claude"])
-        allowed = argv[argv.index("--allowedTools") + 1 :]
-        assert "Bash(git:*)" in allowed
-        assert "Bash" not in allowed  # git only, no general shell
-        assert argv[argv.index("--permission-mode") + 1] == "dontAsk"  # nothing the rules do not allow runs
-
-
-async def test_connect_opens_at_the_start_and_the_other_stages_go_on_meanwhile() -> None:
-    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions={"review": APPROVE})
-    later = GateAnswer(gate_id="connect-1", decision=APPROVE)
-
-    result, _ = await _run(onboarding, connect=later)
-
-    assert result.outcome == RunOutcome.SUCCEEDED
-    order = [(n, getattr(spec, "stage_id", "")) for n, spec in onboarding.calls if n != DETECT_HOME]
-    assert order[0] == (RECORD_GATE_OPENED, "connect")  # first, once `detect` found a home to onboard
-    assert (SCRIPT_STEP, "scaffold") in order  # the agents' stages ran while it was open
-    opened = _gate(onboarding, "connect")
-    assert not opened.waits  # the run is not `waiting` on it meanwhile
-    assert "connect" in {stage["id"] for stage in Onboard.manifest()}
-
-
-async def test_activate_waits_for_connect_and_runs_once_connect_later_answers_it() -> None:
-    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions={"review": APPROVE})
-    later = GateAnswer(gate_id="connect-1", decision=APPROVE)  # Connect later, from the onboarding view
-
-    result, fakes = await _run(onboarding, connect=later)  # answered only once the PR merged and the run waits
-
-    assert result.outcome == RunOutcome.SUCCEEDED
-    assert len(fakes.of(OPEN_CHANGE_SET)) == 1
-    assert len(onboarding.of(ACTIVATE_PROJECT)) == 1
+    assert setup.done == ["turn", "check"]
+    assert "Drop the lint step" in (setup.turns[0].instructions_context or "")
