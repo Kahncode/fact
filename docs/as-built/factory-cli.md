@@ -192,11 +192,19 @@ An image is fact's only with both its label and a `fact-sandbox/` name. Why both
 
 Images are listed before the pins are read. A worker builds an image only once its pin exists, so a new image is never taken for an orphan.
 
-Docker's build cache is never pruned: its records carry no label, so a prune would also remove the cache of other projects. The repository cache volumes (`fact-repos-*`) are not removed either.
+Docker's build cache is never pruned: its records carry no label, so a prune would also remove the cache of other projects.
+
+It removes each repository cache volume (`fact-repos-*`, labeled `fact.repos=true`) that no container mounts, running or stopped, and no open run can use. An open run's sandbox, its cache container and a shared light container each mount theirs. Every cache of a pool of a project with an open run (its own project or the one it works for, `fact.cli.retention.open_projects`) stays too, mounted or not.
+
+A run's cache is unmounted from the end of its refresh, which removes the cache container, to the start of the sandbox or light container that clones from it. A cleanup in that gap would remove the filled cache, and the run's `docker run` would then make an empty volume of that name without fact's label, which no later cleanup or reset touches. The open runs are read after the volumes are listed, so a run queued before then is seen.
+
+Mounts are listed once the ended runs' containers are gone, so a cache only they used goes in the same cleanup (a `--dry-run`, which removes no container, keeps it).
+
+Why removing an unused cache is safe: the next run on its pool fills it again, so it costs that run time only. Docker refuses to remove a volume a container mounted since it was listed. A volume with the name but not the label is never touched.
 
 ## `fact reset`
 
-`fact reset` wipes the factory's data: the database, `temporal.db`, `artifacts/`, `step-logs/`, `workspaces/`, `repos/`, `pinned/` and `run/`. It also removes every container, volume and sandbox image fact made, the repository cache volumes excepted.
+`fact reset` wipes the factory's data: the database, `temporal.db`, `artifacts/`, `step-logs/`, `workspaces/`, `repos/`, `pinned/` and `run/`. It also removes every container, volume and sandbox image fact made, the repository cache volumes included.
 
 It refuses while `fact dev` runs or a recorded process is alive, and asks first unless `--yes`.
 

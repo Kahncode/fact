@@ -4,7 +4,8 @@
 What is fact's goes by its names and labels (`fact.core.sandboxes`): an image labeled `fact.sandbox=true` and tagged
 `fact-sandbox/...` (another name for the same image is someone's and stays; an untagged one may be an image someone
 built `FROM` a sandbox, which inherits every label, so it stays too), a container `fact-run-<run_id>` or labeled
-`fact.run`, a volume `fact-ws-<run_id>` or labeled `fact.run`, a tools volume `fact-tools-...` or labeled `fact.tools`.
+`fact.run`, a volume `fact-ws-<run_id>` or labeled `fact.run`, a tools volume `fact-tools-...` or labeled `fact.tools`, a
+repository cache volume (`fact-repos-...`) labeled `fact.repos=true`, by its label alone.
 Anything else in Docker is never touched.
 
 - `fact cleanup` removes the containers and volumes of the runs whose files it removes (every ended run, or those
@@ -18,8 +19,9 @@ Anything else in Docker is never touched.
   (`fact-tools-betterleaks-<version>-<platform>`, `fact.worker.runners.sandbox_tools`) whose version neither a
   remaining factory pin's `fact.core.betterleaks.VERSION` nor this checkout's is. Docker's build cache is not
   pruned: its records carry no label, and `docker builder prune` would also remove the cache of builds that are not
-  fact's.
-- `fact reset` removes every one of them, every tools volume included.
+  fact's. Then every repository cache volume no container mounts and no open run can use (`_clean_repos`); the next
+  run fills a removed one again, so removing one costs that run time only.
+- `fact reset` removes every one of them, every tools and repository cache volume included.
 
 With Docker not running (or not installed) the sandbox part is skipped, said so, and the rest of the command goes on.
 """
@@ -34,9 +36,11 @@ from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Vo
 from fact.core import betterleaks
 from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.pins import FACTORY_SUBDIR, PROJECTS_SUBDIR, on_disk
+from fact.core.pools import pool_key, pool_slug
 from fact.core.sandboxes import (
     BETTERLEAKS_VOLUME_PREFIX,
     HARNESS_VOLUME_PREFIX,
+    REPOS_VOLUME_PREFIX,
     SANDBOXES_SUBDIR,
     image_tag,
     stock_tag,
@@ -68,6 +72,7 @@ class _Found:
     harness: list[Volume]  # `fact-harness` installed at a factory SHA (`fact-tools-harness-<sha>`)
     betterleaks: list[Volume]  # the pinned betterleaks (`fact-tools-betterleaks-<version>-<platform>`)
     tools: list[Volume]  # every tools volume, those two and any other (`fact.tools`)
+    repos: list[Volume]  # every repository cache volume (`fact.repos=true`)
 
 
 def _list(docker: DockerCli, report: Report) -> _Found | None:
@@ -84,6 +89,7 @@ def _list(docker: DockerCli, report: Report) -> _Found | None:
             [v for v in volumes if v.name.startswith(HARNESS_VOLUME_PREFIX)],
             [v for v in volumes if v.name.startswith(BETTERLEAKS_VOLUME_PREFIX)],
             [v for v in volumes if v.is_tools and v.run_id is None],
+            [v for v in volumes if v.is_repos and v.run_id is None],
         )
     except DockerError as exc:
         report.note(f"{SKIPPED} ({exc})")
@@ -169,6 +175,35 @@ def _clean_betterleaks(settings: Settings, report: Report, docker: DockerCli, vo
             report.remove(label, why, _action(lambda n=volume.name: docker.remove_volume(n)))
 
 
+def _clean_repos(
+    report: Report, docker: DockerCli, volumes: Iterable[Volume], open_projects: Callable[[], Collection[str]]
+) -> None:
+    """
+    Remove each repository cache volume no container mounts and no open run can use; the next run fills it again.
+
+    Mounts are listed once the ended runs' containers are gone, so a cache only they mounted goes too. A run's cache
+    is unmounted from its refresh to its container's start, so each cache of a project with an open run stays.
+    """
+    volumes = list(volumes)
+    if not volumes:
+        return
+    try:
+        mounted = docker.mounted_volumes()
+    except DockerError as exc:
+        report.keep("repository cache volumes", f"the volumes containers mount cannot be listed ({exc})")
+        return
+    busy = tuple(f"{REPOS_VOLUME_PREFIX}{pool_slug(pool_key(project, ''))}" for project in open_projects())
+    for volume in volumes:
+        label = f"repository cache volume {volume.name}"
+        if volume.name in mounted:
+            report.keep(label, "a container mounts it")
+        elif volume.name.startswith(busy):
+            report.keep(label, "a run of its project is open and may use it")
+        else:
+            why = "no container mounts it and no open run uses it: the next run fills it again"
+            report.remove(label, why, _action(lambda n=volume.name: docker.remove_volume(n)))
+
+
 def _in_use(image: Image, containers: Iterable[Container]) -> str | None:
     for container in containers:
         if container.image in (image.ref, image.id) or (
@@ -212,11 +247,18 @@ def _remove_runs(
     return left
 
 
-def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended: dict[str, str]) -> None:
+def clean_sandboxes(
+    settings: Settings,
+    report: Report,
+    docker: DockerCli,
+    ended: dict[str, str],
+    open_projects: Callable[[], Collection[str]] = frozenset,
+) -> None:
     """
     `fact cleanup`'s sandbox part, after the pins and runs' files are cleaned (`report` says which pins went).
 
-    `ended` maps each run whose files went (`fact.cli.retention.clean_ended_runs`) to why its sandbox goes.
+    `ended` maps each run whose files went (`fact.cli.retention.clean_ended_runs`) to why its sandbox goes;
+    `open_projects` names the projects with an open run (`fact.cli.retention.open_projects`), whose caches stay.
     """
     found = _list(docker, report)
     if found is None:
@@ -224,6 +266,7 @@ def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended
     containers = _remove_runs(report, docker, found, ended.get)
     _clean_harness(settings, report, docker, found.harness)
     _clean_betterleaks(settings, report, docker, found.betterleaks)
+    _clean_repos(report, docker, found.repos, open_projects)
     tags = named_tags(settings, report)
     if tags is None:
         return
@@ -237,7 +280,7 @@ def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended
 
 
 def reset_sandboxes(report: Report, docker: DockerCli) -> None:
-    """`fact reset`'s sandbox part: every container, volume (tools volumes too) and image fact made."""
+    """`fact reset`'s sandbox part: every container, volume (tools and repository cache volumes too) and image fact made."""
     found = _list(docker, report)
     if found is None:
         return
@@ -245,6 +288,10 @@ def reset_sandboxes(report: Report, docker: DockerCli) -> None:
     for volume in found.tools:
         why = "`uv run fact reset` removes every tools volume"
         report.remove(f"tools volume {volume.name}", why, _action(lambda n=volume.name: docker.remove_volume(n)))
+    for volume in found.repos:
+        why = "`uv run fact reset` removes every repository cache"
+        what = f"repository cache volume {volume.name}"
+        report.remove(what, why, _action(lambda n=volume.name: docker.remove_volume(n)))
     _remove_images(
         report,
         docker,

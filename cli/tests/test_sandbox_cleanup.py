@@ -18,6 +18,7 @@ class FakeDocker(DockerCli):
     def __init__(self, images: list[Image], containers: list[Container], volumes: list[Volume]) -> None:
         self.images_, self.containers_, self.volumes_ = images, containers, volumes
         self.up = True
+        self.mounted: set[str] = set()
 
     def check(self) -> None:
         if not self.up:
@@ -32,6 +33,9 @@ class FakeDocker(DockerCli):
 
     def volumes(self) -> list[Volume]:
         return list(self.volumes_)
+
+    def mounted_volumes(self) -> set[str]:
+        return set(self.mounted)
 
     def remove_image(self, ref: str) -> None:
         self.images_ = [i for i in self.images_ if i.ref != ref]
@@ -213,13 +217,44 @@ def test_cleanup_removes_the_betterleaks_volumes_of_versions_no_factory_pin_pins
     ]
 
 
-def test_reset_removes_every_tools_volume(docker: FakeDocker) -> None:
+def test_reset_removes_every_tools_and_repository_cache_volume(docker: FakeDocker) -> None:
     docker.volumes_ += [
         Volume(f"fact-tools-harness-{OLD}", "", "harness"),
         Volume("fact-tools-betterleaks-1.0.0-linux-x64", "", "betterleaks"),
         Volume("renamed", "", "betterleaks"),
+        Volume("fact-repos-acme.box-1", "", repos_label="true"),
+        Volume("fact-repos-acme.box-2", "", repos_label="true"),
+        Volume("fact-repos-someone", ""),  # the name, without fact's label: not fact's
     ]
+    docker.mounted = {"fact-repos-acme.box-2"}
 
     reset_sandboxes(_report()[0], docker)
 
-    assert [v.name for v in docker.volumes_] == ["pgdata"]
+    assert [v.name for v in docker.volumes_] == ["pgdata", "fact-repos-someone"]
+
+
+def test_cleanup_lists_the_repository_caches_no_container_mounts_and_no_open_run_uses(settings: Settings) -> None:
+    unused, mounted, busy = (
+        Volume("fact-repos-acme.box-1", "", repos_label="true"),
+        Volume("fact-repos-acme.box-2", "", repos_label="true"),
+        Volume("fact-repos-busy.box-1", "", repos_label="true"),  # refreshed, its container not started yet
+    )
+    volumes = [unused, mounted, busy, Volume("fact-repos-someone", ""), Volume("pgdata", "")]
+    docker = FakeDocker([], [], list(volumes))
+    docker.mounted = {mounted.name, "pgdata"}
+    report, lines = _report(dry_run=True)
+
+    clean_sandboxes(settings, report, docker, ended={}, open_projects=lambda: {"busy"})
+
+    listed = [line for line in lines if line.startswith("would remove")]
+    assert listed == [
+        (
+            f"would remove repository cache volume {unused.name}: no container mounts it and no open run uses it: "
+            "the next run fills it again"
+        )
+    ]
+    assert docker.volumes_ == volumes
+
+    clean_sandboxes(settings, _report()[0], docker, ended={}, open_projects=lambda: {"busy"})
+
+    assert docker.volumes_ == volumes[1:]
