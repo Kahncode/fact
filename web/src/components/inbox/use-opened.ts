@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
 import { notificationQuery, runQuery } from "@/api/queries";
@@ -77,7 +76,6 @@ export function useOpened(
     setStopping(false);
   }
   const { answer, markRead } = useInboxActions();
-  const navigate = useNavigate();
   const run = useQuery({ ...runQuery(opened?.run_id ?? ""), enabled: Boolean(opened?.run_id) });
   const writable = opened !== undefined && writes(opened);
   const onRead = useCallback((item: Notification) => {
@@ -93,14 +91,12 @@ export function useOpened(
   // an open gate: what its card's buttons and the keys act on
   const decidable = Boolean(opened?.run_id && gateId && opened.resolved_at === null && writable);
   const need = opened?.human_need;
-  const card = opened?.card;
   /** Answer the open gate, as its card's buttons do. */
   const decide = (decision: Decision) => {
     if (!opened?.run_id || !gateId || !decidable || noteTooLong(note)) {
       return;
     }
     if (need === "instruction" && !note.trim()) return; // an answer says something
-    if (card === "review" && decision === "reject" && !note.trim()) return; // Request changes says what
     const id = opened.id;
     const openNext = () => {
       onSelect(next(id));
@@ -110,22 +106,13 @@ export function useOpened(
       { onSuccess: openNext },
     );
   };
-  /**
-   * The inbox's keys on the open gate: `a` its card's primary action, `x` its Stop (a choice's second button). On
-   * onboarding's connect gate `a` opens the project's onboarding view and `x` does nothing.
-   */
+  /** The inbox's keys on the open gate: `a` its card's primary action, `x` its Stop (a choice's second button). */
   const press = (key: "a" | "x") => {
-    if (card === "connect") {
-      if (key === "a" && opened?.subject && gateId && opened.resolved_at === null) {
-        void navigate({ to: "/projects/$project/onboarding", params: { project: opened.subject } });
-      }
-      return;
-    }
     if (key === "a") {
       decide("approve");
       return;
     }
-    if (need || card === "review") {
+    if (need) {
       if (decidable && !noteTooLong(note)) setStopping(true); // Stop asks why, as on the run's page
       return;
     }

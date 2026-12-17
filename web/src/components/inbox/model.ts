@@ -66,7 +66,7 @@ export const NEED_LOOKS: Record<HumanNeed, { icon: IconName; tone: string; label
 
 /**
  * What the item waits on a person for: its need as the API says it (a gate's `human_need`, a held task's from what held
- * it); without one, a gate (onboarding's, a project's own) waits on a decision, an instruction, and a hold needs an
+ * it); without one, a gate (a project's own) waits on a decision, an instruction, and a hold needs an
  * action unless a run's end made it (as the API reads it, `fact.api.human_needs`).
  */
 export function needOfItem(

@@ -32,7 +32,7 @@ from fact.core.tasks.github_fields import priority, work_type
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 OWNER = "example"
-INSTALLATION = {"id": 1, "account": {"login": OWNER}}
+INSTALLATION = {"id": 1, "account": {"login": OWNER}, "permissions": {"contents": "write", "pull_requests": "write"}}
 APP = {"id": 1, "slug": "fact-seeded", "name": "fact (seeded)"}
 SHOP_YAML = f"""name: shop
 fact: ">=0.0.0"

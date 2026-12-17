@@ -1,10 +1,10 @@
 import { expect, test } from "./fixtures";
 
 // New project against the seeded API (`scripts/seeded_api.py`), whose fake GitHub App reaches `example/shop` (which has a
-// `.fact/project.yaml`) and `example/no-config` (which has none). Creating a project starts its onboarding run in
-// `_factory` (accepted, as no worker runs here, and recorded started at `detect`).
+// `.fact/project.yaml`) and `example/no-config` (which has none). Creating a project opens its setup
+// (`onboarding.spec.ts`).
 
-test("a new project is created onboarding and opens on its onboarding view", async ({ page }) => {
+test("a new project is created onboarding and opens on its setup", async ({ page }) => {
   await page.goto("/projects");
   await page.getByRole("link", { name: "New project" }).click();
   await expect(page).toHaveURL(/\/new\/project$/);
@@ -20,33 +20,14 @@ test("a new project is created onboarding and opens on its onboarding view", asy
   const tasks = page.getByRole("radiogroup", { name: "Tasks", exact: true });
   await tasks.getByRole("radio", { name: /fact's own tasks/ }).check();
   await expect(page.getByRole("radiogroup", { name: "Agent" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Create and onboard" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
 
   await expect(page).toHaveURL(/\/projects\/no-config\/onboarding$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Onboarding no-config");
-  // The stand-in records the start after the create's request committed the run, so on a slow machine it can land
-  // between the page's first read and its stream's subscription, and the stream has no replay: wait for it, then reload.
-  await expect
-    .poll(async () => {
-      const onboarding = (await (
-        await page.request.get("/api/v1/projects/no-config/onboarding")
-      ).json()) as {
-        run?: { status?: string } | null;
-      };
-      return onboarding.run?.status;
-    })
-    .toBe("running");
-  await page.reload();
-  const stages = page.getByRole("navigation", { name: "Onboarding stages" });
-  await expect(
-    stages.getByRole("listitem", { name: /^Detect the repository: Current/ }),
-  ).toBeVisible();
-  await expect(stages.getByRole("listitem", { name: /^Scaffold \.fact\/: To come/ })).toBeVisible();
-  await expect(stages.getByRole("listitem", { name: /^Configure/ })).toHaveCount(0);
-  // no tabs before the project is active
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Set up no-config");
+  // no tabs before the project is live
   await expect(page.getByRole("navigation", { name: "Project" })).toHaveCount(0);
 
-  // every other page of the project opens the onboarding view
+  // every other page of the project opens its setup
   await page.goto("/projects/no-config/tasks");
   await expect(page).toHaveURL(/\/projects\/no-config\/onboarding$/);
 });

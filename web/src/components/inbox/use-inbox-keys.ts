@@ -24,8 +24,8 @@ function move(order: readonly Notification[], at: number, step: number) {
 
 /**
  * The inbox's shortcuts, in the registry under "Inbox": `j`/`k` move, Enter opens, `a` is a gate's primary action
- * (answer, mark done, a choice's first button, Open PR, onboarding's Connect a runner), `x` opens its Stop (a choice's
- * second button; nothing on onboarding's connect gate). Nothing
+ * (answer, mark done, a choice's first button), `x` opens its Stop (a choice's
+ * second button). Nothing
  * dismisses an item: it leaves the inbox once what it asks for is done.
  */
 export function useInboxKeys({ order, cursor, setCursor, open, press }: Keys) {

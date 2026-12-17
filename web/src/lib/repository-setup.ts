@@ -21,18 +21,3 @@ export const SETUP_STATUS_LABELS: Record<SetupCheck["status"], string> = {
 
 /** The check fact fixes itself with Sync labels, on the task repository. */
 export const LABELS_CHECK = "labels";
-
-function isSetup(value: unknown): value is RepositorySetup {
-  if (typeof value !== "object" || value === null) return false;
-  const setup = value as Partial<RepositorySetup>;
-  return typeof setup.full_name === "string" && Array.isArray(setup.checks);
-}
-
-/** The checklist the onboarding run's `setup` step recorded in its outputs (`repositories`), if it did. */
-export function setupOfOutputs(
-  outputs: Record<string, unknown> | null | undefined,
-): RepositorySetup[] | undefined {
-  const repositories = outputs?.repositories;
-  if (!Array.isArray(repositories) || !repositories.every(isSetup)) return undefined;
-  return repositories;
-}

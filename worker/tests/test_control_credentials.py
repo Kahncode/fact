@@ -36,7 +36,7 @@ FACTORY_ONLY = {
     # dispatches through the API with its run's token (`ApiGitHubJobs`)
     "github_runner.py": "the factory project's dispatch uses the App; a project's asks the API",
 }
-ONBOARDING = {"detect_home", "seed_home", "activate_project", "repository_setup"}
+ONBOARDING = {"seed_home"}
 
 
 def _reaches_for_the_factory(tree: ast.AST) -> list[str]:

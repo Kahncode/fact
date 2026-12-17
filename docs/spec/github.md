@@ -75,7 +75,7 @@ A local factory polls the same way, with nothing to wake it. A smee.io channel c
 
 Setup is a checklist per repository that fact reads and a person acts on by hand in GitHub. It is advice only.
 
-It shows in the project's Settings, one section per repository, and as the onboarding run's `setup` stage. fact reads it with the App's existing permissions and writes nothing. Only the project's admins see it.
+It shows in the project's Settings, one section per repository. fact reads it with the App's existing permissions and writes nothing. Only the project's admins see it.
 
 | Check result | Meaning |
 | --- | --- |

@@ -30,7 +30,6 @@ EXTERNAL = {
     names.REQUEST_REVIEW,
     names.FIRE_SCHEDULED_TASK,
     names.SEED_HOME,
-    names.ACTIVATE_PROJECT,
 }
 # the run's own workspace and bookkeeping, and reads (GitHub's included); the GitHub runner's dispatch and cancel are
 # the run's own runner, not its work
@@ -75,8 +74,6 @@ INSIDE = {
     names.COLLECT_COMMENTS,
     names.WAIT_FOR_ANSWER,
     names.APP_SLUG,
-    names.DETECT_HOME,
-    names.REPOSITORY_SETUP,
     names.DISPATCH_GITHUB_RUNNER,
     names.CANCEL_GITHUB_RUNNER,
 }

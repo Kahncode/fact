@@ -30,7 +30,7 @@ Across projects, each item offers what its own project's role allows.
 
 The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel.
 
-A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Onboarding's two gates have cards of their own. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats.
+A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats.
 
 The gate to answer is read from the notification's key, `<run id>:gate:<gate id>`. That key is fact's own contract, already used to resolve the notification, so the API needs no field for it.
 
@@ -190,7 +190,7 @@ New project offers the repositories fact's GitHub App reaches. It asks where the
 
 The list of reachable repositories is read again whenever the page gets the focus, so a repository the App was just installed on shows up on coming back from GitHub; the `installation_id` and `setup_action` GitHub adds to `/new/project` are ignored. The picker tells an empty list (the App reaches no repository the person is an admin of, with the App's install link) from a filter that matches nothing. A repository that is already a project's home cannot be picked and links to that project. Before a project of one's own, an empty list gives way to the four steps to a first project (`components/projects/first-steps.tsx`), the first with **Install the GitHub App**.
 
-An onboarding project opens on its onboarding view until it is active. The view lays the factory's run out as a wizard: its stages, the current one with what it needs, Connect a runner beside it while that is open, and the setup checklist as advice. It names the run's cost as the factory's.
+An onboarding project opens on its setup (`routes/onboarding.tsx`) until it is live. The page is AI edit's session with the `setup` words (`components/onboarding/setup-chat.tsx`), which link no run and show no cost. It asks every 10 seconds whether the project is live, then shows Connect a runner (`project-live.tsx`) and stays open on it.
 
 While the run goes it can be stopped. Once it ended, Restart runs the same task again, picking up what is on GitHub, and Abandon deletes the project and can close its PR.
 

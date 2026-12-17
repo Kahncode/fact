@@ -139,9 +139,9 @@ git prunes an unreachable object only after two weeks, far longer than a light w
 
 ## Chats share a container
 
-A chat is a run of a workflow that is both light and planning: planning and AI edit, not onboarding. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
+A chat is a run of a workflow that is both light and planning: planning, AI edit and a new project's setup. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
 
-Onboarding keeps a container of its own, as its pool serves every subject.
+A chat on the factory's pool keeps a container of its own (`fact.sdk.run_workspace.shares_sandbox`): that pool serves every project, and sessions sharing a container reach each other's files. These are a new project's setup, and an AI edit of a project whose config does not read.
 
 On `local` the session folder is the run's workspace folder, holding the marker `.fact-session`.
 

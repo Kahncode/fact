@@ -8,7 +8,6 @@ import { NeedsYouCard } from "@/components/needs-you/card";
 import { DecisionCard, type ChoiceLabels } from "@/components/needs-you/gate-choice";
 import { Asked, NoteField, type GateControls } from "@/components/needs-you/gate-fields";
 import { GateChatButton } from "@/components/needs-you/gate-chat-button";
-import { ConnectGateCard, ReviewGateCard } from "@/components/needs-you/gate-onboarding";
 import { StopButton } from "@/components/needs-you/gate-stop";
 import { useGateStop } from "@/components/needs-you/use-gate-stop";
 import { Button } from "@/components/ui/button";
@@ -18,8 +17,7 @@ import { noteTooLong } from "@/lib/gate-note";
 // A gate's card, by what it needs (docs/spec/ui-inbox.md, Needs you card): an action gate shows the
 // steps, Done (with optional instructions) and Stop; an instruction gate the question, Answer (the answer) and Stop.
 // Checks out of fixes show Try again (with optional instructions) and Stop. Done, Answer and Try again approve the gate with
-// the text as its note, which resumes the run; Stop is the run page's Stop. Onboarding's two gates have cards of their
-// own (`gate-onboarding.tsx`, by the `card` their details record). Any other gate with no need is a choice (a project's
+// the text as its note, which resumes the run; Stop is the run page's Stop. A gate with no need is a choice (a project's
 // own): Approve and Decline, or the names its workflow gave them. Every card ends with Chat, which talks the gate through
 // with an agent first (`GateChatButton`). The inbox drives it (its `a`/`x` keys and its own answer); everywhere else it
 // answers the gate itself.
@@ -109,12 +107,6 @@ function NeedCard({
   );
 }
 
-/** What a gate's details say beyond its need: its choice's button names, and an onboarding gate's card and project. */
-export interface GateDetails extends ChoiceLabels {
-  card?: Schemas["GateCard"] | null | undefined;
-  subject?: string | null | undefined;
-}
-
 export function GateCard({
   question,
   need,
@@ -126,8 +118,8 @@ export function GateCard({
   question: string;
   /** What the gate needs (its `human_need`); none for a choice. */
   need: HumanNeed | null | undefined;
-  /** A choice's own button names, or onboarding's own card. */
-  details?: GateDetails | undefined;
+  /** A choice's own button names. */
+  details?: ChoiceLabels | undefined;
   /** The gate's run, which Stop stops. */
   runId: string | null | undefined;
   /** The gate, which Chat talks through; none: no Chat. */
@@ -141,27 +133,6 @@ export function GateCard({
         need={need}
         question={question}
         runId={runId ?? undefined}
-        controls={controls}
-        chat={chat}
-      />
-    );
-  }
-  if (details?.card === "review") {
-    return (
-      <ReviewGateCard
-        question={question}
-        approveLabel={details.approve_label}
-        runId={runId ?? undefined}
-        controls={controls}
-        chat={chat}
-      />
-    );
-  }
-  if (details?.card === "connect") {
-    return (
-      <ConnectGateCard
-        question={question}
-        subject={details.subject}
         controls={controls}
         chat={chat}
       />
@@ -182,7 +153,7 @@ export function OwnGate({
   gateId: string;
   question: string;
   need: HumanNeed | null | undefined;
-  details?: GateDetails | undefined;
+  details?: ChoiceLabels | undefined;
 }) {
   const answer = useAnswerGate(runId);
   const [note, setNote] = useState("");

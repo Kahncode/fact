@@ -10,7 +10,6 @@ cancellation, which the SDK's one call helper applies, so no workflow or step se
 from fact.core.pools import pool_slug
 
 __all__ = [
-    "ACTIVATE_PROJECT",
     "AGENT_INTERRUPTED",
     "AGENT_STEP",
     "APPLY_PROPOSAL",
@@ -24,7 +23,6 @@ __all__ = [
     "CONTROL_QUEUE",
     "DELIVER_STEERING",
     "DESCRIBE_CHANGE_SET",
-    "DETECT_HOME",
     "DISPATCH_GITHUB_RUNNER",
     "FACTORY_QUEUE",
     "FACT_DIR_CHANGED",
@@ -59,7 +57,6 @@ __all__ = [
     "RECORD_STEP_INSTRUCTIONS",
     "RECORD_STEP_OUTCOME",
     "REPORT_STATUS",
-    "REPOSITORY_SETUP",
     "REQUEST_REVIEW",
     "RERUN_CI",
     "RESTORE_SESSION",
@@ -173,12 +170,8 @@ REQUEST_REVIEW = "request_review"
 WAIT_FOR_ANSWER = "wait_for_answer"
 APP_SLUG = "app_slug"
 FIRE_SCHEDULED_TASK = "fire_scheduled_task"  # `fire_schedule`'s one activity: tells the API the task is due
-# the factory's `onboard` workflow (`fact.core.onboarding`): read the home on GitHub, give an empty one its first
-# commit, and make the project active once its `.fact/` is merged
-DETECT_HOME = "detect_home"
+# the factory's `onboard` workflow (`fact.core.onboarding`): give an empty home its first commit
 SEED_HOME = "seed_home"
-ACTIVATE_PROJECT = "activate_project"
-REPOSITORY_SETUP = "repository_setup"  # the setup checklist of each repository, read from GitHub: advice only
 # a `github` pool's run: dispatch the project's runner workflow once and record its Actions run; cancel it at the end
 DISPATCH_GITHUB_RUNNER = "dispatch_github_runner"
 CANCEL_GITHUB_RUNNER = "cancel_github_runner"

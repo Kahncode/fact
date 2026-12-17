@@ -22,7 +22,7 @@ Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves
 
 A runner whose Docker is down advertises no free slot on a `docker` pool, with the reason as its hold. A runner unseen for 2 minutes is gone, and one that says it stopped (`DELETE /runner/heartbeat`) at once.
 
-A machine's first heartbeat on a pool, or its first after being gone, tells the open pages through `/stream`, so they show the runner connect. In an onboarding project, it also answers the gate waiting for a runner.
+A machine's first heartbeat on a pool, or its first after being gone, tells the open pages through `/stream`, so they show the runner connect.
 
 Each start takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. Two starts in a row therefore never go past what a runner offered.
 

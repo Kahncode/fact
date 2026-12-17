@@ -186,8 +186,7 @@ class FactWorkflow:
         """
         Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
 
-        Onboarding's `connect` (`fact.sdk.pending_gate.PendingGate`): its answer is recorded as soon as it comes, and `wait`
-        returns it, waiting for it as `gate` does when it has not come yet.
+        Its answer is recorded as soon as it comes, and `wait` (`fact.sdk.pending_gate.PendingGate`) returns it, waiting for it as `gate` does when it has not come yet.
         """
         return await self.fact_run.human.open_beside(stage, details)
 

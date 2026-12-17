@@ -51,7 +51,7 @@ A policy (`api/src/fact/api/auth/policy.py`) is a dependency that carries its da
 
 A `user` route that names a project, run, task, gate, step or artifact declares `project(...)`: `read` or `admin` on a GET, `write` or `admin` otherwise.
 
-`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, onboarding's restart and abandon, and starting an AI edit.
+`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, onboarding's abandon, and starting an AI edit or a setup.
 
 `factory_admin()` guards the operator routes: the scheduler, versions, the list of all pools, insights across projects and the kill switch.
 

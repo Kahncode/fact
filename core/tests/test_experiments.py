@@ -7,7 +7,7 @@ from fact.core.config_files import ConfigError
 from fact.core.experiments import Assignment, ExperimentConfig, VariantConfig, assign, assign_one
 from fact.core.project_config import load_project_config
 
-BASE = "name: p\nfact: '~0.26'\nrepositories: [{full_name: a/b, role: x}]\n"
+BASE = "name: p\nfact: '~0.27'\nrepositories: [{full_name: a/b, role: x}]\n"
 RUNS = [f"run{i:05d}" for i in range(10_000)]
 
 

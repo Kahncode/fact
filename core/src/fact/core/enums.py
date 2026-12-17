@@ -11,9 +11,11 @@ class RunStatus(StrEnum):
 
 
 class ProjectStatus(StrEnum):
-    """Where a project stands (`docs/spec/onboarding.md`, Onboarding a project)."""
+    """Where a project stands (`docs/spec/onboarding.md`)."""
 
-    ONBOARDING = "onboarding"  # a name and a home: nothing of it is loaded or scheduled until its run activates it
+    ONBOARDING = (
+        "onboarding"  # a name and a home: nothing of it is loaded or scheduled until its home holds a valid `.fact/`
+    )
     ACTIVE = "active"
 
 
@@ -140,17 +142,6 @@ class HumanNeed(StrEnum):
     ACTION = "action"  # work only a person can do (accounts, secrets, their machine): they do it and answer Done
     INSTRUCTION = "instruction"  # a decision or information: they answer the question
     RETRY = "retry"  # checks out of fixes: they try again, with instructions or without (never an agent's answer)
-
-
-class GateCard(StrEnum):
-    """
-    The card of a gate that is not a plain choice, in its details' `card` (`fact.core.gates.GATE_CARD`).
-
-    Onboarding's two gates (`factory/.fact/workflows/onboard.py`) write it; any other gate has none.
-    """
-
-    REVIEW = "review"  # Open PR (or Activate project), Request changes with a required note, and Stop
-    CONNECT = "connect"  # Connect a runner (opens the onboarding view of the gate's `subject`) and Connect later
 
 
 class NotificationType(StrEnum):

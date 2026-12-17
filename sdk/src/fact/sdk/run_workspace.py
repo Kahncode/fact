@@ -12,13 +12,27 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import PREPARE_WORKSPACE, TEARDOWN_WORKSPACE
     from fact.core.enums import StepOutcome
+    from fact.core.factory_project import is_factory
+    from fact.core.pools import pool_owner
     from fact.core.sandboxes import LIGHT_SANDBOX
-    from fact.core.types import WorkspaceHandle, WorkspaceSpec
+    from fact.core.types import RunInput, WorkspaceHandle, WorkspaceSpec
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
     from fact.sdk.checks import shell_step
     from fact.sdk.outcomes import needs_human
 
 SETUP_STAGE = "setup"
+
+
+def shares_sandbox(run: RunInput) -> bool:
+    """
+    Whether a chat's session folder goes in its pool's shared light sandbox, never a dry run's.
+
+    Only on a pool of the project it works on, as sessions sharing a sandbox reach each other's files. The factory's
+    pool serves every project (a new project's setup, an AI edit of a config that does not read): a sandbox each.
+    """
+    if run.dry:
+        return False
+    return not is_factory(pool_owner(run.runner_pool)) or is_factory(run.subject or run.project)
 
 
 class RunWorkspace:
@@ -103,8 +117,7 @@ class RunWorkspace:
             sandbox_args=list(cls.sandbox_args),
             shallow=cls.shallow_clone,
             light=cls.light_workspace,
-            # a session folder in its pool's shared light sandbox, which mounts the cache: never a dry run's
-            chat=cls.light_workspace and cls.planning and not self.input.dry,
+            chat=cls.light_workspace and cls.planning and shares_sandbox(self.input),
             dry=self.input.dry,  # each repository cut at its `base_sha`, no remote, no token (`fact.core.dry_run`)
         )
         await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue

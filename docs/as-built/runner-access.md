@@ -14,7 +14,7 @@ A pool token (`fact_pool_...`) is the long-lived key of one runner for one pool,
 
 A project's admins create and revoke the tokens of its pools in Settings; a factory admin does so for the factory's own pools. The routes are `POST /api/v1/pools/{project}/{pool}/tokens` and `DELETE .../tokens/{id}`. `PATCH .../tokens/{id}` renames one: a token's name is its runner's and is checked nowhere, so the token keeps working.
 
-A token is made only for a pool the project declares, 404 otherwise. An onboarding project declares none yet: its token is for the pool [onboarding](onboarding.md) connects, 502 when its home cannot be read.
+A token is made only for a pool the project declares, 404 otherwise. An onboarding project declares none yet: its runner is connected once it is live.
 
 The first heartbeat binds a token to that machine. From then on a call with it from another machine id is 403, saying to connect that machine with a token of its own. Two machines racing on one token bind it once.
 

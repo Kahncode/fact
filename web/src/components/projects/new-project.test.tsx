@@ -54,7 +54,7 @@ test("creating shows the API's refusal", async () => {
 
   expect(await screen.findByRole("textbox", { name: "Project name" })).toHaveValue("home");
   await screen.findByRole("radiogroup", { name: "Tasks" });
-  fireEvent.click(screen.getByRole("button", { name: "Create and onboard" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create project" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Could not create the project: name: String should match pattern",
@@ -90,7 +90,7 @@ test("a home without .fact/ asks only Tasks, and creating sends the one chosen",
   expect(screen.queryByRole("radiogroup", { name: "Agent" })).not.toBeInTheDocument();
 
   fireEvent.click(within(tasks).getByRole("radio", { name: /fact's own tasks/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Create and onboard" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create project" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("stop here");
   expect(sent).toEqual({
@@ -106,7 +106,7 @@ test("a home with .fact/ says it is used as it is, and asks nothing", async () =
   fireEvent.click(await screen.findByRole("radio", { name: "acme/home" }));
 
   expect(await screen.findByText(/already has a/)).toHaveTextContent(
-    "acme/home already has a .fact/ folder. fact checks it and uses it as it is.",
+    "acme/home already has a .fact/ folder. fact uses it as it is.",
   );
   expect(screen.queryByRole("radiogroup", { name: "Tasks" })).not.toBeInTheDocument();
 });

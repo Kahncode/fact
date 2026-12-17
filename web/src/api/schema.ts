@@ -524,7 +524,7 @@ export interface paths {
         put?: never;
         /**
          * Create Project
-         * @description Register the project `onboarding`, open its onboarding task and start it, past the pool's cap.
+         * @description Register the project; make it live if its home is set up already, else open its setup task and start it.
          */
         post: operations["create_project_api_v1_projects_post"];
         delete?: never;
@@ -565,31 +565,9 @@ export interface paths {
         put?: never;
         /**
          * Abandon
-         * @description Stop the onboarding run if it goes, close its PRs (`close_pr`), close the task not planned, delete the project.
+         * @description Stop the setup's run if it goes, close its PRs (`close_pr`), close the task not planned, delete the project.
          */
         post: operations["abandon_api_v1_projects__project__abandon_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/activate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Activate Project
-         * @description Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.
-         *
-         *     A repository it names beyond the home waits for an admin of it to confirm it: no run gets a token for it until then.
-         */
-        post: operations["activate_project_api_v1_projects__project__activate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1066,31 +1044,11 @@ export interface paths {
         };
         /**
          * Get Onboarding
-         * @description Return the project's onboarding task and its latest run; 404 when the project or the task is unknown.
+         * @description Return whether the project is onboarding, and what is wrong with the `.fact/` its home has, if anything.
          */
         get: operations["get_onboarding_api_v1_projects__project__onboarding_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/onboarding/restart": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Restart Onboarding
-         * @description Start a new run of the onboarding task, with its stored choices, as Run now does; 409 once it is not onboarding.
-         */
-        post: operations["restart_onboarding_api_v1_projects__project__onboarding_restart_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3283,7 +3241,7 @@ export interface components {
             /** Stopped Run */
             stopped_run?: string | null;
             /** Task Key */
-            task_key: string;
+            task_key?: string | null;
         };
         /** @enum {string} */
         Access: "read" | "write" | "control" | "merge" | "rerun";
@@ -4195,14 +4153,6 @@ export interface components {
             note: string;
         };
         /**
-         * GateCard
-         * @description The card of a gate that is not a plain choice, in its details' `card` (`fact.core.gates.GATE_CARD`).
-         *
-         *     Onboarding's two gates (`factory/.fact/workflows/onboard.py`) write it; any other gate has none.
-         * @enum {string}
-         */
-        GateCard: "review" | "connect";
-        /**
          * GateChat
          * @description A gate's chat: its task, the project it is about, its last run, and its gate.
          */
@@ -4764,7 +4714,6 @@ export interface components {
             approve_label?: string | null;
             /** Body */
             body: string;
-            card?: components["schemas"]["GateCard"] | null;
             /**
              * Created At
              * Format: date-time
@@ -4792,8 +4741,6 @@ export interface components {
             run_id: string | null;
             /** Severity */
             severity: string;
-            /** Subject */
-            subject?: string | null;
             /** Task Key */
             task_key?: string | null;
             /** Title */
@@ -4811,18 +4758,15 @@ export interface components {
         NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
-         * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
+         * @description Where a project's setup stands, beside its edit (`GET /projects/{project}/edit`).
          */
         Onboarding: {
-            choices?: components["schemas"]["OnboardingChoices"] | null;
-            /** Connect Pool */
-            connect_pool?: string | null;
+            /** Config Problem */
+            config_problem?: string | null;
             /** Project */
             project: string;
-            run?: components["schemas"]["RunOut"] | null;
             /** Status */
             status: string;
-            task: components["schemas"]["OnboardingTask"];
         };
         /**
          * OnboardingChoices
@@ -4838,19 +4782,6 @@ export interface components {
              * @enum {string}
              */
             task_source: "github" | "internal";
-        };
-        /** OnboardingTask */
-        OnboardingTask: {
-            /** Close Reason */
-            close_reason?: string | null;
-            /** Key */
-            key: string;
-            /** Labels */
-            labels?: string[];
-            /** State */
-            state: string;
-            /** Title */
-            title: string | null;
         };
         /** OpenGate */
         OpenGate: {
@@ -5300,7 +5231,7 @@ export interface components {
         };
         /**
          * ProjectCreated
-         * @description The project, `onboarding`, with its onboarding task and the run started for it.
+         * @description The project: `active` when its home had a valid `.fact/`, else `onboarding` with its setup task and run.
          */
         ProjectCreated: {
             /**
@@ -5343,7 +5274,7 @@ export interface components {
              */
             status: "onboarding" | "active";
             /** Task Key */
-            task_key: string;
+            task_key?: string | null;
             /**
              * Visibility
              * @default private
@@ -7455,7 +7386,6 @@ export interface components {
             approve_label?: string | null;
             /** Body */
             body: string;
-            card?: components["schemas"]["GateCard"] | null;
             /** Decline Label */
             decline_label?: string | null;
             /** Gate Id */
@@ -7469,8 +7399,6 @@ export interface components {
             notification_type: string;
             /** Run Id */
             run_id: string | null;
-            /** Subject */
-            subject?: string | null;
             /** Task Key */
             task_key?: string | null;
             /** Title */
@@ -9216,37 +9144,6 @@ export interface operations {
             };
         };
     };
-    activate_project_api_v1_projects__project__activate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_benchmark_tasks_api_v1_projects__project__benchmarks_get: {
         parameters: {
             query?: never;
@@ -10082,37 +9979,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Onboarding"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    restart_onboarding_api_v1_projects__project__onboarding_restart_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunStarted"];
                 };
             };
             /** @description Validation Error */

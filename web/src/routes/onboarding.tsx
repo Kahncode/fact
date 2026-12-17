@@ -1,100 +1,67 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 
-import type { Schemas } from "@/api/client";
+import { editQuery } from "@/api/edit-queries";
 import { onboardingQuery } from "@/api/onboarding-queries";
-import { runQuery } from "@/api/run-queries";
-import { Icon } from "@/components/icons";
-import { ConnectStep } from "@/components/onboarding/connect-step";
-import { CurrentStage } from "@/components/onboarding/current-stage";
-import { OnboardingActions } from "@/components/onboarding/onboarding-actions";
-import { SetupAdvice } from "@/components/onboarding/setup-advice";
-import { OnboardingStages } from "@/components/onboarding/stages";
-import { Page } from "@/components/page";
+import { FillMain } from "@/components/fill-main";
+import { AbandonButton } from "@/components/onboarding/abandon";
+import { ProjectLive } from "@/components/onboarding/project-live";
+import { SetupChat } from "@/components/onboarding/setup-chat";
+import { Page, PageTitle } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
-import { FACTORY_PROJECT } from "@/lib/factory";
-import { formatUsd } from "@/lib/format";
-import { CONNECT_STAGE, wizardStages } from "@/lib/onboarding";
-import { setupOfOutputs } from "@/lib/repository-setup";
-import { runState } from "@/lib/run-status";
+import { useAllowed } from "@/lib/access";
+import { PAGE_CLASSES } from "@/lib/page";
+import { SessionVariantContext } from "@/lib/session-variant";
+import { cn } from "@/lib/utils";
 
-// `/projects/<project>/onboarding` (docs/spec/ui-home.md, Projects and New project): the onboarding
-// run laid out as a wizard, which every page of the project opens until it is active. Its stages down the side, the
-// current one in the main pane (with Connect a runner beside it while that is open), its cost (the factory's), the
-// links to the run's page under `_factory` and to the onboarding PR, and its actions. Leaving and coming back finds the run where it is: Temporal keeps it.
+// `/projects/<project>/onboarding` (docs/spec/onboarding.md, The page): the first page a new project's person sees, one
+// thing at a time. While the project is onboarding, the setup's chat (`SetupChat`), up to its PR's merge; once its home
+// holds a valid `.fact/` the project is live, and the page offers Connect a runner (`ProjectLive`), then its Home. The
+// run behind the chat is the factory's own and is never named here.
 
-type Run = Schemas["RunDetail"];
-type Onboarding = Schemas["Onboarding"];
-
-function Facts({ run }: { run: Run }) {
+/** The setup, until the project is live: its chat as tall as the window, Abandon at its bottom left. */
+function Setup({
+  project,
+  problem,
+  onAbandoned,
+}: {
+  project: string;
+  problem: string | null | undefined;
+  onAbandoned: () => void;
+}) {
+  const { admin } = useAllowed();
+  const edit = useQuery(editQuery(project));
   return (
-    <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-      <div className="flex gap-1.5">
-        <dt className="text-muted-foreground">Run</dt>
-        <dd>
-          <Link
-            to="/projects/$project/runs/$runId"
-            params={{ project: FACTORY_PROJECT, runId: run.id }}
-            className="text-sage-ink hover:underline"
-          >
-            {runState(run)} · its page in {FACTORY_PROJECT}
-          </Link>
-        </dd>
-      </div>
-      <div className="flex gap-1.5">
-        <dt className="text-muted-foreground">Cost</dt>
-        <dd>
-          <span className="font-mono tabular-nums">
-            {formatUsd(run.cost_usd)}
-            {run.cost_unknown_steps > 0 && " +?"}
-          </span>{" "}
-          <span className="text-muted-foreground">paid by the factory</span>
-        </dd>
-      </div>
-      {(run.prs ?? []).map((pr) => (
-        <div key={pr.url} className="flex gap-1.5">
-          <dt className="text-muted-foreground">Onboarding PR</dt>
-          <dd>
-            <a
-              href={pr.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-sage-ink hover:underline"
-            >
-              {pr.repo}#{pr.number} <Icon name="external" />
-            </a>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Wizard({ run, onboarding }: { run: Run; onboarding: Onboarding }) {
-  const stages = wizardStages(run);
-  const current = stages.find((stage) => stage.place === "current");
-  // Connect a runner, while open, beside the stage the agents are at
-  const connect = stages.find((s) => s.stage === CONNECT_STAGE && s.place === "meanwhile");
-  // the `setup` stage's checklist, shown as advice under whichever stage is current once it is recorded
-  const setup = setupOfOutputs(stages.find((stage) => stage.stage === "setup")?.step?.outputs);
-  return (
-    <div className="flex flex-col gap-6 md:flex-row">
-      <div className="md:w-60 md:shrink-0">
-        <OnboardingStages stages={stages} />
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-6">
-        {connect && onboarding.connect_pool && (
-          <ConnectStep
-            project={onboarding.project}
-            runId={run.id}
-            stage={connect}
-            pool={onboarding.connect_pool}
+    <FillMain>
+      <div className={cn("flex min-h-0 flex-col gap-4 pt-6 pb-10 lg:h-full", PAGE_CLASSES.narrow)}>
+        <PageTitle title={`Set up ${project}`} />
+        {edit.isPending && <Loading label="Loading the setup…" size="page" />}
+        {edit.isError && (
+          <ErrorState
+            message={`Could not load the setup: ${edit.error.message}`}
+            onRetry={() => void edit.refetch()}
           />
         )}
-        <CurrentStage run={run} stage={current} />
-        {setup && current?.stage !== "setup" && <SetupAdvice repositories={setup} />}
+        {edit.data && (
+          // a new run is a new session: its composer and its reads start afresh
+          <SetupChat
+            key={edit.data.run_id ?? "none"}
+            project={project}
+            edit={edit.data}
+            problem={problem}
+            abandon={
+              admin && (
+                <AbandonButton
+                  project={project}
+                  hasPr={Boolean(edit.data.pr)}
+                  onAbandoned={onAbandoned}
+                />
+              )
+            }
+          />
+        )}
       </div>
-    </div>
+    </FillMain>
   );
 }
 
@@ -105,39 +72,37 @@ export function OnboardingPage({
   project: string;
   onAbandoned: () => void;
 }) {
+  const client = useQueryClient();
   const onboarding = useQuery(onboardingQuery(project));
-  const runId = onboarding.data?.run?.id;
-  const run = useQuery({ ...runQuery(runId ?? ""), enabled: runId !== undefined });
-  const title = `Onboarding ${project}`;
-  if (onboarding.isPending || (runId !== undefined && run.isPending)) {
+  const live = onboarding.data?.status === "active";
+  // the rest of the app learns it too: the header's tabs, the project's other pages
+  useEffect(() => {
+    if (live) void client.invalidateQueries({ queryKey: ["projects"] });
+  }, [live, client]);
+  if (onboarding.isPending || onboarding.isError) {
     return (
-      <Page title={title}>
-        <Loading label="Loading the onboarding…" size="page" />
+      <Page title={`Set up ${project}`} width="narrow">
+        {onboarding.isError ? (
+          <ErrorState
+            message="Could not load the setup."
+            onRetry={() => void onboarding.refetch()}
+          />
+        ) : (
+          <Loading label="Loading the setup…" size="page" />
+        )}
       </Page>
     );
   }
-  if (onboarding.isError || run.isError) {
-    const retry = () => void (onboarding.isError ? onboarding.refetch() : run.refetch());
+  if (live) {
     return (
-      <Page title={title}>
-        <ErrorState message="Could not load the onboarding." onRetry={retry} />
-      </Page>
+      <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.narrow)}>
+        <ProjectLive project={project} />
+      </main>
     );
   }
-  const detail = run.data;
   return (
-    <Page title={title}>
-      <p className="-mt-3 text-sm text-muted-foreground">
-        The factory&apos;s task <code>{onboarding.data.task.key}</code> sets up the project&apos;s{" "}
-        <code>.fact/</code>; the project becomes active once its onboarding PR is merged.
-      </p>
-      {detail ? (
-        <Facts run={detail} />
-      ) : (
-        <p className="text-sm text-muted-foreground">The onboarding run did not start.</p>
-      )}
-      <OnboardingActions project={project} run={detail} onAbandoned={onAbandoned} />
-      {detail && <Wizard run={detail} onboarding={onboarding.data} />}
-    </Page>
+    <SessionVariantContext value="setup">
+      <Setup project={project} problem={onboarding.data.config_problem} onAbandoned={onAbandoned} />
+    </SessionVariantContext>
   );
 }

@@ -11,4 +11,5 @@ a breaking migration (`fact.cli.breaking`). Keep it a literal integer.
 
 # 7: each project's runs moved to its own Temporal namespace (`fact.core.temporal_namespaces`): the new API no longer
 # reaches the older generation's runs, still in the factory's namespace, and its task sync would take them for lost
-API_COMPAT = 7
+# 8: the `onboard` workflow no longer activates the project: the route it called is gone
+API_COMPAT = 8

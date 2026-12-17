@@ -8,7 +8,7 @@ A project brings its own compute. No project runs on the factory's pools, which 
 
 A project runs only while its own runner is connected, so a new project's first run depends on this step.
 
-A project admin connects a machine from the project's [onboarding](onboarding.md) or from the Runners section of its [Settings](ui-settings.md). **Connect a runner** makes a pool token and gives one command, `fact runner join`, which works on a new machine and on one already running a runner.
+A project admin connects a machine at the end of the project's [onboarding](onboarding.md) or from the Runners section of its [Settings](ui-settings.md). **Connect a runner** makes a pool token and gives one command, `fact runner join`, which works on a new machine and on one already running a runner.
 
 One machine often serves several projects, such as one person's keys and PC across their projects, so one runner joins the pools of any number of projects and holds one token per pool.
 

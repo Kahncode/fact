@@ -1,5 +1,5 @@
 """
-The seeded API's AI edit runs, for the Playwright scenario of the AI edit page (Settings' AI edit, Open PR, Pause).
+The seeded API's AI edit runs, for the Playwright scenarios of the AI edit page and of a new project's setup.
 
 There is no worker: an AI edit start (`POST /projects/demo/edit`, the factory's `edit` workflow) is recorded running at
 its `edit` step with the agent's opening message (it speaks first: what is out of date), and its interactive step is
@@ -8,6 +8,9 @@ refused. A message gets a reply, the PR's title and summary as the step's output
 `.fact/project.yaml` (`outputs.changes`) and a `fact-check` that passed; Open PR records the change set `open` with a
 made-up PR (nothing is written to the fake GitHub) and ends the run `succeeded`; Pause ends it `stopped`, keeping its
 draft. The status query answers the step's `SessionStatus`.
+
+A new project's setup (the factory's `onboard` workflow) is played the same way, but for its opening turn: it shows the
+config found (`seeded_onboarding.OPENING`) with its check passed, so Open PR is on at once.
 """
 
 from collections.abc import Callable
@@ -17,6 +20,8 @@ from http import HTTPStatus
 from typing import Any
 
 import httpx
+import seeded_onboarding
+from fact.core.factory_project import ONBOARD_WORKFLOW
 from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.types import RunInput
 from fastapi import HTTPException
@@ -43,6 +48,9 @@ PR_NUMBER = 50  # the made-up PR Open PR "opens"
 class _Session:
     run_id: str
     home: str
+    stage: str = STAGE
+    path: str = PATH
+    diff: str = DIFF
     turns: int = 1
     reply: str = OPENING
     output: dict[str, Any] | None = None
@@ -51,7 +59,7 @@ class _Session:
 
     def status(self) -> SessionStatus:
         return SessionStatus(
-            stage_id=STAGE,
+            stage_id=self.stage,
             state=SessionState.WAITING,
             turns=self.turns,
             reply=self.reply,
@@ -69,14 +77,31 @@ SESSIONS: dict[str, _Session] = {}  # by workflow id
 def record_start(
     client: Callable[[], httpx.AsyncClient], workflow: str, workflow_id: str, start: RunInput, home: str
 ) -> None:
-    """For an AI edit start, record its run at its `edit` step with the agent's opening message, once it is stored."""
-    if workflow != WORKFLOW:
+    """For an AI edit's or a setup's start, record its run at its interactive step with the agent's opening message."""
+    if workflow == ONBOARD_WORKFLOW:
+        session = _Session(
+            run_id=start.run_id,
+            home=start.home_repo or home,
+            stage=seeded_onboarding.STAGE,
+            path=seeded_onboarding.PATH,
+            diff=seeded_onboarding.DIFF,
+            reply=seeded_onboarding.OPENING,
+            output={"title": "chore(fact): set up fact", "body": "The repository's commands."},
+            check_passed=True,
+        )
+        manifest = seeded_onboarding.MANIFEST
+    elif workflow == WORKFLOW:
+        session, manifest = _Session(run_id=start.run_id, home=home), MANIFEST
+    else:
         return
-    session = _Session(run_id=start.run_id, home=home)
     SESSIONS[workflow_id] = session
-    keep(
-        started(client, session.run_id, lambda api: say(api, session, "agent", "Edit", OPENING, stage=STAGE), MANIFEST)
-    )
+
+    async def opening(api: httpx.AsyncClient) -> None:
+        if workflow == ONBOARD_WORKFLOW:
+            await _checkpoint(api, session)
+        await say(api, session, "agent", "Edit", session.reply, stage=session.stage)
+
+    keep(started(client, session.run_id, opening, manifest))
 
 
 def owns(workflow_id: str) -> bool:
@@ -92,10 +117,10 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
     """Take a person's action as the `edit` workflow's interactive step would, its turn answered at once."""
     session = SESSIONS[workflow_id]
     if action.action == SessionActionType.SEND:
-        await say(api, session, "person", action.author or "you", action.text, stage=STAGE)
+        await say(api, session, "person", action.author or "you", action.text, stage=session.stage)
         session.turns, session.reply, session.output, session.check_passed = session.turns + 1, REPLY, OUTPUT, True
         await _checkpoint(api, session)
-        await say(api, session, "agent", "Edit", REPLY, stage=STAGE)
+        await say(api, session, "agent", "Edit", REPLY, stage=session.stage)
     elif action.action == SessionActionType.COMMIT:
         await _open_pr(api, workflow_id, session)
     elif action.action == SessionActionType.PAUSE:  # the run ends `stopped`: the session lives on as its draft
@@ -116,7 +141,7 @@ async def _checkpoint(api: httpx.AsyncClient, session: _Session) -> None:
     now = datetime.now(UTC).isoformat()
     step = {"stage_id": "checkpoint", "executor": "shell", "started_at": now, "attempt": session.turns}
     step_id = ok(await api.post(f"/api/v1/runs/{session.run_id}/steps", json=step))["id"]
-    changes = [{"repo": session.home, "path": PATH, "status": "M", "diff": DIFF}]
+    changes = [{"repo": session.home, "path": session.path, "status": "M", "diff": session.diff}]
     update = {"status": "finished", "outcome": "passed", "outputs": {"pushed": {}, "changes": changes}}
     ok(await api.patch(f"/api/v1/steps/{step_id}", json=update))
 
@@ -131,7 +156,7 @@ async def _open_pr(api: httpx.AsyncClient, workflow_id: str, session: _Session) 
         "data": {"prs": [{"repo": session.home, "number": PR_NUMBER, "url": url}]},
     }
     ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/change_set", json=change_set))
-    await say(api, session, "fact", "fact", f"Opened {url}", stage=STAGE)
+    await say(api, session, "fact", "fact", f"Opened {url}", stage=session.stage)
     SESSIONS.pop(workflow_id)
     ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "succeeded"}))
 

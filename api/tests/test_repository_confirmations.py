@@ -13,6 +13,7 @@ from http import HTTPStatus
 import httpx
 import pytest
 from fact.api import organizations
+from fact.api.onboarding_activation import activate_waiting
 from fact.api.run_start import FoundTask, admitted_workspace
 from fact.core.audit_models import AuditEntry
 from fact.core.enums import ProjectStatus
@@ -29,7 +30,7 @@ from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
 HOME_ONLY = f"""name: acme
-fact: "~0.26"
+fact: "~0.27"
 runner_pool: local
 repositories:
   - full_name: {HOME}
@@ -55,6 +56,9 @@ class FakeGitHub:
     project_yaml: str | None = None
     asked: list[str] = field(default_factory=list)  # each `<repo>:<login>` read
 
+    def app_jwt(self) -> str:
+        return "jwt"
+
     async def installation_token(self, full_name: str) -> _Token:
         if full_name not in self.permissions:
             msg = f"the App is not installed on {full_name}"
@@ -66,6 +70,8 @@ class FakeGitHub:
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
+        if path == f"/repos/{HOME}/installation":
+            return httpx.Response(200, json={"permissions": {"contents": "write", "pull_requests": "write"}})
         if path == f"/repos/{HOME}":
             return httpx.Response(200, json={"full_name": HOME, "default_branch": "main"})
         if path == f"/repos/{HOME}/contents/.fact/project.yaml" and self.project_yaml is not None:
@@ -101,7 +107,7 @@ async def _confirmed(app: FastAPI) -> dict[str, bool]:
         return {r.full_name: r.confirmed_at is not None for r in rows}
 
 
-async def _active(app: FastAPI, client: AsyncClient, github: FakeGitHub, project_yaml: str) -> None:
+async def _active(app: FastAPI, github: FakeGitHub, project_yaml: str) -> None:
     """Register acme as its admin ada would, then activate it with `project_yaml` on its home."""
     github.permissions[HOME] = {"ada": "admin", "bob": "admin", "cy": "admin"}  # the project's admins, by its home
     async with _as(app, await person(app, "ada", login="ada")) as ada:
@@ -115,14 +121,13 @@ async def _active(app: FastAPI, client: AsyncClient, github: FakeGitHub, project
         assert row is not None
         row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
     github.project_yaml = project_yaml
-    activated = await client.post(f"/api/v1/projects/{NAME}/activate")
-    assert activated.status_code == HTTPStatus.OK, activated.text
+    assert await activate_waiting(app.state) == [NAME]
 
 
 async def test_activation_confirms_the_home_and_leaves_another_repository_waiting(
-    app: FastAPI, client: AsyncClient, github: FakeGitHub
+    app: FastAPI, github: FakeGitHub
 ) -> None:
-    await _active(app, client, github, PROJECT_YAML)
+    await _active(app, github, PROJECT_YAML)
 
     assert await _confirmed(app) == {HOME: True, LIB: False}
     assert f"{LIB}:ada" not in github.asked  # nothing checks it on its own: an admin of it confirms it
@@ -131,7 +136,7 @@ async def test_activation_confirms_the_home_and_leaves_another_repository_waitin
 async def test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_adding_none_changes_nothing(
     app: FastAPI, client: AsyncClient, github: FakeGitHub
 ) -> None:
-    await _active(app, client, github, HOME_ONLY)
+    await _active(app, github, HOME_ONLY)
     version = {"repositories": [{"full_name": HOME, "role": "app"}, {"full_name": LIB, "role": "lib"}]}
     github.asked.clear()
 
@@ -151,9 +156,9 @@ async def test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_add
 
 
 async def test_only_a_project_admin_who_is_admin_on_the_repository_confirms_it(
-    app: FastAPI, client: AsyncClient, github: FakeGitHub
+    app: FastAPI, github: FakeGitHub
 ) -> None:
-    await _active(app, client, github, PROJECT_YAML)
+    await _active(app, github, PROJECT_YAML)
     github.permissions[LIB] = {"bob": "write", "cy": "admin"}
     bob = await person(app, "bob", {NAME: "admin"}, login="bob")
     cy = await person(app, "cy", {NAME: "admin"}, login="cy")

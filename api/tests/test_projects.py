@@ -46,6 +46,9 @@ class FakeHomes:
     files: dict[str, str | None] = field(default_factory=dict)
     issues: MirrorGitHub | None = None  # serves acme's task repository
 
+    def app_jwt(self) -> str:
+        return "jwt"
+
     async def installation_token(self, full_name: str) -> _Token:
         if full_name not in self.files and full_name != TASK_REPO:
             msg = f"the App is not installed on {full_name}"
@@ -59,6 +62,10 @@ class FakeHomes:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self._handle))
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path in {f"/repos/{h}/installation" for h in self.files}:
+            return httpx.Response(200, json={"permissions": {"contents": "write", "pull_requests": "write"}})
+        if request.url.path.endswith("/installation"):
+            return httpx.Response(404, json={"message": "Not Found"})
         if request.url.path in {f"/repos/{h}" for h in self.files}:
             return httpx.Response(200, json={"default_branch": "main"})
         if self.issues is not None and "/contents/" not in request.url.path:
@@ -92,12 +99,11 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
 
 
 async def _onboard(client: AsyncClient, name: str = PROJECT) -> dict:
-    """Create the project and activate it, as its onboarding run does once its PR merged."""
+    """Create the project, live at once: its home holds a valid `.fact/`."""
     created = await client.post("/api/v1/projects", json={"name": name, "home": HOME})
     assert created.status_code == HTTPStatus.CREATED, created.text
-    activated = await client.post(f"/api/v1/projects/{name}/activate")
-    assert activated.status_code == HTTPStatus.OK, activated.text
-    return activated.json()
+    assert created.json()["status"] == "active"
+    return created.json()
 
 
 @pytest.mark.usefixtures("github")

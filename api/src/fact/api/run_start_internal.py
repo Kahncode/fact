@@ -6,7 +6,9 @@ alone, from its registered row, nothing of its `.fact/` read (it may be refused)
 run's project, with all its repositories, checked out on the gated run's branch (`gated_run`); it runs on its subject's
 pool, but a factory run's (onboarding's: its subject has no `.fact/project.yaml` nor a runner yet) runs on the
 factory's, where its gated run runs (`FoundTask.factory_pool`). So does an AI edit whose subject's config does not parse
-or validate: such a project has no pool to connect a runner to, so the edit that fixes it cannot wait for one.
+or validate: such a project has no pool to connect a runner to, so the edit that fixes it cannot wait for one. An
+onboarding project's edit is its setup, a plain factory run: it works for no project, so the factory's pool runs it and
+the factory pays for it (`docs/spec/onboarding.md`).
 """
 
 from fact.api.mirror.internal import task_of
@@ -67,7 +69,8 @@ async def find_internal(
     chat = gate_of_chat(row.key)  # a gate's chat works for its subject too, on the gated run's branch
     subject = await _subject(settings, session, registered, row.subject, home_only=edit)
     branch, factory_pool = await gated_run(session, chat[0]) if chat is not None else (None, False)
-    if subject is not None and is_edit_task(row.key):
+    setup = edit and await _is_onboarding(session, row.subject)  # a factory run, on its pool and at its cost
+    if subject is not None and is_edit_task(row.key) and not setup:
         factory_pool = bool((await read_member(settings, subject.ref)).config_error)
     return FoundTask(
         ref,
@@ -78,11 +81,16 @@ async def find_internal(
         due_since=row.due_since,
         scheduled=row.cron is not None,
         subject=subject,
-        works_for=subject.ref if (edit or chat) and subject is not None else None,
+        works_for=subject.ref if (edit or chat) and not setup and subject is not None else None,
         onboarding_choices=row.onboarding_choices,
         branch=branch,
         factory_pool=factory_pool,
     )
+
+
+async def _is_onboarding(session: AsyncSession, name: str | None) -> bool:
+    status = await session.scalar(select(Project.status).where(func.lower(Project.name) == (name or "").lower()))
+    return status == ProjectStatus.ONBOARDING
 
 
 async def gated_run(session: AsyncSession, run_id: str) -> tuple[str, bool]:
