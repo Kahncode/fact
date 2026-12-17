@@ -3,14 +3,16 @@ Ask Temporal which worker deployment versions still need a worker.
 
 A version needs one while it is current or ramping (new runs go to it), while its drainage status is `DRAINING`
 (runs are still pinned to it), or while a workflow pinned to it is open: the status is refreshed every few minutes, and
-a server that just started may not know the version yet. Any other has nothing left to serve. Each version
+a server that just started may not know the version yet. Any other has nothing left to serve. A server that just
+started, or one under load, answers some calls with a passing error (`TRANSIENT`) while its system workflows catch up:
+the call is tried again until the check's time is up, so such an error never stands for "Temporal cannot tell". Each version
 is asked in its project's namespace (`fact.core.temporal_namespaces`), its deployment named `wf-<project>`. Temporal is
 reached as the workers reach it: over TLS and with a Temporal JWT when the settings say so (a runner outside the cloud),
 the JWT asked of the API for each check.
 """
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 
 import httpx
@@ -28,12 +30,33 @@ from temporalio.client import Client
 from temporalio.service import RPCError, RPCStatusCode, TLSConfig
 
 TIMEOUT_S = 10.0  # the whole check
+RETRY_S = 0.5  # between two tries of a call Temporal answered with a passing error
+# what a server that just started, or one under load, answers while its system workflows catch up: worth asking again
+TRANSIENT = frozenset(
+    {
+        RPCStatusCode.UNAVAILABLE,
+        RPCStatusCode.RESOURCE_EXHAUSTED,
+        RPCStatusCode.DEADLINE_EXCEEDED,
+        RPCStatusCode.ABORTED,
+    }
+)
 JWT_PATH = "/api/v1/runner/temporal-token"
 Version = tuple[str, str]  # (deployment name, build id)
 SERVING = (
     WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT,
     WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING,
 )
+
+
+async def _asked[T](call: Callable[[], Awaitable[T]]) -> T:
+    """Make the call, again after `RETRY_S` while Temporal answers with a passing error; the check's timeout ends it."""
+    while True:
+        try:
+            return await call()
+        except RPCError as exc:
+            if exc.status not in TRANSIENT:
+                raise
+        await asyncio.sleep(RETRY_S)
 
 
 def needs_worker(response: DescribeWorkerDeploymentVersionResponse) -> bool:
@@ -50,7 +73,7 @@ async def _needs_worker(client: Client, version: Version) -> bool:
         deployment_version=WorkerDeploymentVersion(deployment_name=deployment, build_id=build_id),
     )
     try:
-        response = await client.workflow_service.describe_worker_deployment_version(request)
+        response = await _asked(lambda: client.workflow_service.describe_worker_deployment_version(request))
     except RPCError as exc:
         if exc.status != RPCStatusCode.NOT_FOUND:
             raise
@@ -62,14 +85,16 @@ async def _needs_worker(client: Client, version: Version) -> bool:
 
 async def _has_open_workflows(client: Client, version: Version) -> bool:
     try:
-        await client.workflow_service.describe_namespace(DescribeNamespaceRequest(namespace=client.namespace))
+        await _asked(
+            lambda: client.workflow_service.describe_namespace(DescribeNamespaceRequest(namespace=client.namespace))
+        )
     except RPCError as exc:
         if exc.status == RPCStatusCode.NOT_FOUND:  # its project was never served, or was deleted
             return False
         raise
     deployment, build_id = version
     query = f'ExecutionStatus="Running" AND TemporalWorkerDeploymentVersion="{deployment}:{build_id}"'
-    return (await client.count_workflows(query)).count > 0
+    return (await _asked(lambda: client.count_workflows(query))).count > 0
 
 
 def in_namespace(base: Client, settings: Settings, version: Version) -> Client:

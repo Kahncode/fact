@@ -75,18 +75,19 @@ def test_a_stopped_factory_s_drained_versions_go_and_one_with_an_open_run_stays(
     monkeypatch.setattr(shutil, "which", lambda _name: server)
     before = _files(stopped)
 
-    dry = Report(dry_run=True, echo=lambda _line: None)
+    said: list[str] = []  # what cleanup says, so a failure shows why it kept or removed each
+    dry = Report(dry_run=True, echo=said.append)
     run_cleanup(stopped, dry, None, repo=source)
 
-    assert f"generation record {DRAINED.id}" in dry.removed
+    assert f"generation record {DRAINED.id}" in dry.removed, said
     assert f"generation record {PINNED.id}" not in dry.removed
     assert _files(stopped) == before
 
-    report = Report(dry_run=False, echo=lambda _line: None)
+    report = Report(dry_run=False, echo=said.append)
     run_cleanup(stopped, report, None, repo=source)
 
-    assert report.failures == 0
-    assert _kept(stopped) == [PINNED.id, CURRENT.id]
+    assert report.failures == 0, said
+    assert _kept(stopped) == [PINNED.id, CURRENT.id], said
     assert {p.name for p in (stopped.pinned_dir / "projects" / "fact").iterdir()} == {"2" * 40, "3" * 40}
     assert run_dir(stopped).records() == {}  # its server has ended
     assert not DevLock(stopped.data_dir / LOCK_NAME).held()
