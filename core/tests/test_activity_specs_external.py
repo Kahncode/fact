@@ -71,6 +71,7 @@ INSIDE = {
     names.RECORD_STEP_OUTCOME,
     names.RECORD_STEP_INSTRUCTIONS,
     names.READ_OPEN_TASKS,
+    names.READ_STARTED_TASKS,
     names.COLLECT_COMMENTS,
     names.WAIT_FOR_ANSWER,
     names.APP_SLUG,

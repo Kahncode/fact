@@ -51,11 +51,12 @@ The current proposal is the run's `proposal` output, stored after every turn and
 
 The person may commit once the planner's last answer said `plan_complete`, which any new message clears, and once the proposal says what becomes of the session's own task. The commit is one operation, in this order. fact never pushes a default branch: the spec lands through a PR like any change, so the branch can carry a ruleset that no installation token bypasses.
 
-1. **`land_plan`**, in the workspace: each clone commits what it holds, fetches the default branch and merges it into the work branch. Then each work branch that adds something is pushed.
-2. **`open_plan_pr`**, per repository: opens the work branch's PR, or reuses its open one, and checks its files.
-3. **`wait_for_ci`**, in stage `plan_ci`: the PR's checks must pass.
-4. **`merge_plan_pr`**: squash-merges the PR as one commit, at the head that was checked, and deletes the work branch. Its subject, the PR's title too, is the proposal's `commit_title`, which the planner writes; without one it is `docs: plan <task key>`.
-5. **`apply_proposal`**: writes the tasks.
+1. **`read_started_tasks`**, a control activity: reads which tasks the proposal edits or supersedes a run has started (below). A refusal lands nothing.
+2. **`land_plan`**, in the workspace: each clone commits what it holds, fetches the default branch and merges it into the work branch. Then each work branch that adds something is pushed.
+3. **`open_plan_pr`**, per repository: opens the work branch's PR, or reuses its open one, and checks its files.
+4. **`wait_for_ci`**, in stage `plan_ci`: the PR's checks must pass.
+5. **`merge_plan_pr`**: squash-merges the PR as one commit, at the head that was checked, and deletes the work branch. Its subject, the PR's title too, is the proposal's `commit_title`, which the planner writes; without one it is `docs: plan <task key>`.
+6. **`apply_proposal`**: writes the tasks.
 
 The run then ends `succeeded`, with the tasks as its `tasks` output.
 
@@ -70,6 +71,14 @@ Every PR is opened and checked before any is merged, so one refused file merges 
 fact waits until GitHub shows the PR at the head it pushed, reads the file list, then reads the head again, so the list is of that commit. A head fact did not push, a PR with more files than GitHub lists (3,000), or one that changes nothing stops the commit.
 
 A merge GitHub refuses stops the commit with GitHub's reason, and the PR stays open. A push refused as not a fast-forward, or for a held secret, stops it too.
+
+### Started tasks
+
+A task is started once a run that is not a planning run was started on it, whatever became of that run. fact reads it from its own runs, `GET /api/v1/projects/{project}/started-tasks` (`fact.api.routers.started_tasks`): the runs of each key whose trigger is not `plan`, of the project or run for it, each with its run page and whether it is still open. A control activity reads it with the run token it already holds. The issue's status is never read: fact only writes it.
+
+`fact.core.started_tasks.started_refusal` refuses a proposal that edits a started task, the session's own included, naming each with its open run, else the run that started it. It refuses superseding the session's task while a run on it other than the committing run is open; one whose runs all ended may be superseded. A new task may name a started one as its parent or blocker: only edits and the superseded task are checked.
+
+The check runs twice. Commit plan runs it before `land_plan`, so nothing lands. `apply_proposal` runs it again before its first write, since a task may start while the spec lands: it writes nothing and fails with an `ApplicationError` of type `TaskStarted`, which the conversation says as "the spec landed, but no task was written". Once the edit is removed, committing again lands nothing new and writes the rest, finding any task already created by its marker. The moment between that second read and the write itself is not covered.
 
 ### Committing again
 
@@ -86,7 +95,7 @@ A `Proposal` holds the tasks to create, the edits to existing ones, and `subject
 - `edit`: an edit of that task marks it planned or ready.
 - `supersede`: the task closes as not planned, with one comment that links the tasks created.
 
-A proposal that would leave the session's tracker task an idea is refused before anything is written. A session task needs no `subject`.
+A proposal that would leave the session's tracker task an idea is refused before anything is written. A session task needs no `subject`. So is one that edits a [started task](#started-tasks), whoever writes it: `apply_proposal` checks every proposal, an unattended one too.
 
 ### Applying one
 

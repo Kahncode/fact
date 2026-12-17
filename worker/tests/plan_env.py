@@ -8,6 +8,7 @@ from fact.core.activity_contract import (
     LAND_PLAN,
     MERGE_PLAN_PR,
     OPEN_PLAN_PR,
+    READ_STARTED_TASKS,
     RECORD_MESSAGE,
     RECORD_OUTPUT,
     WAIT_FOR_CI,
@@ -25,6 +26,7 @@ from fact.core.plan_inputs import (
     OpenPlanPRResult,
 )
 from fact.core.proposal import ApplyProposalInput, ApplyResult
+from fact.core.started_tasks import StartedTasks, StartedTasksInput
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import PRRef, RunInput, RunResult, StepResult
 from gate_harness import until_status
@@ -61,6 +63,9 @@ class Planner:
         self.opened: list[OpenPlanPRInput] = []
         self.merged: list[MergePlanPRInput] = []
         self.applied: list[ApplyProposalInput] = []
+        self.started: list[StartedTasks] = []  # what each read of the started tasks answers, in turn; then none
+        self.read_started: list[StartedTasksInput] = []
+        self.apply_errors: list[ApplicationError] = []  # what each Apply raises, in turn, before `apply_failures`
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
@@ -105,12 +110,20 @@ class Planner:
             self.wait_for_ci,
             self.merge_plan_pr,
             self.apply_proposal,
+            self.read_started_tasks,
         ]
+
+    @activity.defn(name=READ_STARTED_TASKS)
+    async def read_started_tasks(self, spec: StartedTasksInput) -> StartedTasks:
+        self.read_started.append(spec)
+        return self.started.pop(0) if self.started else StartedTasks()
 
     @activity.defn(name=APPLY_PROPOSAL)
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:
         self.order.append("apply")
         self.applied.append(spec)
+        if self.apply_errors:
+            raise self.apply_errors.pop(0)
         if self.apply_failures:
             self.apply_failures -= 1
             msg = "GitHub is down"

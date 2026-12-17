@@ -5,6 +5,9 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/open-tasks", "GET"): [
         "test_open_tasks.test_it_lists_the_open_ideas_planned_and_ready_tasks_newest_first"
     ],
+    ("/api/v1/projects/{project}/started-tasks", "GET"): [
+        "test_started_tasks.test_it_lists_the_runs_that_started_each_task_but_planning_runs"
+    ],
     ("/api/v1/tasks/{key:path}/hydrate", "POST"): [
         "test_task_hydrate.test_hydrate_mirrors_the_task_and_drops_it_once_deleted",
         "test_task_hydrate.test_a_label_report_status_adds_is_in_the_mirror_when_it_returns",

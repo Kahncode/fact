@@ -456,6 +456,12 @@
     "policy": "project(write, by_project(project))"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/started-tasks",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/task-crawl",
     "class": "user",

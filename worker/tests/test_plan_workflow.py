@@ -12,6 +12,7 @@ from fact.core.conversation import AuthorType
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.gates import SessionActionType
 from fact.core.plan_inputs import LandPlanResult, OpenPlanPRResult
+from fact.core.started_tasks import STARTED_TASK_ERROR, StartedRun, StartedTasks
 from gate_harness import until_status
 from plan_env import PR, PROPOSAL, PUSHED, Plan, Planner, _act, _proposals, _start, _waiting
 from standard_fakes import FakeActivities
@@ -19,6 +20,7 @@ from standard_harness import workers
 from standard_inputs import BRANCH, REPO, issue_run_input, run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio.client import WorkflowUpdateFailedError
+from temporalio.exceptions import ApplicationError
 
 EDITED = {"create": [{"ref": "api", "title": "feat(api): the widget route, edited", "ready": True}]}
 OUTSIDE = "the plan changes files outside the planning paths (docs/**), nothing was merged: acme/widget: core/app.py"
@@ -172,6 +174,46 @@ async def test_a_commit_that_would_leave_its_tracker_task_an_idea_is_refused() -
             await terminate_if_running(handle)
 
     assert planner.order == []
+
+
+SUBJECT, STARTED = "gh:acme/widget#5", "gh:acme/widget#6"
+ON_ISSUE = {
+    **PROPOSAL,
+    "subject": "edit",
+    "edit": [{"key": SUBJECT, "ready": True}, {"key": STARTED, "title": "feat(api): the widget route, renamed"}],
+}
+
+
+async def test_a_commit_editing_a_started_task_lands_nothing_and_one_started_meanwhile_writes_nothing() -> None:
+    turns = [{"reply": "Proposed.", "output": ON_ISSUE, "plan_complete": True}]
+    planner, fakes = Planner(turns, [PUSHED, LandPlanResult()]), FakeActivities()
+    run = StartedRun(task_key=STARTED, run_id="impl-1", url="https://fact.test/projects/acme/runs/impl-1", open=False)
+    planner.started = [StartedTasks(runs=[run])]  # the first commit's check; then no task is started, until Apply's
+    planner.apply_errors = [ApplicationError(f"{STARTED} has started", type=STARTED_TASK_ERROR, non_retryable=True)]
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, issue_run_input(), "run-plan-started")
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionType.COMMIT)
+            refused = (await _waiting(handle, 1)).commit_error or ""
+            assert planner.order == []  # nothing landed
+            assert STARTED in refused
+            assert run.url in refused  # named with the run that started it
+            await _act(handle, SessionActionType.COMMIT)  # the task started while the spec landed
+            assert "the spec landed, but no task was written" in ((await _waiting(handle, 1)).commit_error or "")
+            removed = {**ON_ISSUE, "edit": ON_ISSUE["edit"][:1]}
+            await _act(handle, SessionActionType.EDIT, output=removed)
+            await until_status(handle, lambda s: s.session is not None and STARTED not in str(s.session.output))
+            await _act(handle, SessionActionType.COMMIT)  # the edit removed: the rest is written
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert planner.order == ["land", "open_pr", "plan_ci", "merge", "apply", "land", "apply"]
+    assert [spec.keys for spec in planner.read_started] == [[SUBJECT, STARTED], [SUBJECT, STARTED], [SUBJECT]]
+    assert [edit.key for edit in planner.applied[-1].proposal.edit] == [SUBJECT]
 
 
 async def test_a_continued_session_starts_from_its_stored_proposal() -> None:

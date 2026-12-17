@@ -20,6 +20,11 @@ proposal on the run (the `proposal` output). **Commit plan** is one operation, i
    leaves it an idea, before anything lands).
 3. The tasks become the run's `tasks` output, and the interactive step returns, so the run ends `succeeded`.
 
+Before 1, the commit refuses a proposal that edits a task a run has started, or supersedes one whose run is still
+open (`fact.core.started_tasks`): `read_started_tasks` (control) reads fact's own runs on those tasks, and nothing
+lands. `apply_proposal` checks again before its first write, since a task may start while the spec lands; refused
+then, it writes nothing, and committing again once the edits are removed writes the rest.
+
 fact never pushes a default branch: it changes only through the PR, so it can carry a ruleset no installation token
 bypasses (`docs/spec/security.md`, Security strategy). A failure in 1 or 2 raises `CommitError`, which
 the interactive step says in the conversation and leaves the session open: committing again retries, a spec already
@@ -33,10 +38,16 @@ It uses the run's `checkpoints` and `pull_requests` too.
 """
 
 from temporalio import workflow
-from temporalio.exceptions import ActivityError
+from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import APPLY_PROPOSAL, LAND_PLAN, MERGE_PLAN_PR, OPEN_PLAN_PR
+    from fact.core.activity_contract import (
+        APPLY_PROPOSAL,
+        LAND_PLAN,
+        MERGE_PLAN_PR,
+        OPEN_PLAN_PR,
+        READ_STARTED_TASKS,
+    )
     from fact.core.change_set_inputs import PRDescription
     from fact.core.enums import StepOutcome
     from fact.core.plan_inputs import (
@@ -48,6 +59,13 @@ with workflow.unsafe.imports_passed_through():
         OpenPlanPRResult,
     )
     from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal, subject_refusal
+    from fact.core.started_tasks import (
+        STARTED_TASK_ERROR,
+        StartedTasks,
+        StartedTasksInput,
+        checked_keys,
+        started_refusal,
+    )
     from fact.core.types import PRRef
     from fact.sdk.component import Component
 
@@ -95,13 +113,34 @@ class PlanningSteps(Component):
         task_key = self.run.input.task.key
         if (problem := subject_refusal(proposal, task_key)) is not None:
             raise CommitError(problem)
+        await self._refuse_started(proposal, task_key)
         await self.land(proposal.commit_title)
         try:
             return await self.write(proposal, task_key=task_key)
         except ActivityError as exc:
             self.run.raise_if_stopped()
-            msg = f"the spec landed, but the tasks were not written: {exc.cause or exc}. Commit again to retry."
+            if isinstance(exc.cause, ApplicationError) and exc.cause.type == STARTED_TASK_ERROR:
+                msg = f"the spec landed, but no task was written: {exc.cause.message} Then commit again to write the rest."
+            else:
+                msg = f"the spec landed, but the tasks were not written: {exc.cause or exc}. Commit again to retry."
             raise CommitError(msg) from exc
+
+    async def _refuse_started(self, proposal: Proposal, task_key: str) -> None:
+        """Refuse, before anything lands, a proposal editing a started task or superseding one whose run is open."""
+        run = self.run
+        keys = checked_keys(proposal, task_key)
+        if not keys:
+            return
+        spec = StartedTasksInput(run_id=run.input.run_id, project=run.input.project, keys=keys)
+        try:
+            started = await run.activity(READ_STARTED_TASKS, spec, StartedTasks)
+        except ActivityError as exc:
+            run.raise_if_stopped()
+            msg = f"which tasks a run has started could not be read, nothing landed: {exc.cause or exc}. Commit again."
+            raise CommitError(msg) from exc
+        if (problem := started_refusal(proposal, task_key, started, run.input.run_id)) is not None:
+            msg = f"nothing landed: {problem}"
+            raise CommitError(msg)
 
     async def land(self, commit_title: str | None = None) -> list[PRRef]:
         """Land every work branch through its PR, squash-merged as `commit_title`; return the PRs merged."""

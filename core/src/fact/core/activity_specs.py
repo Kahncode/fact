@@ -43,6 +43,7 @@ from fact.core.activity_contract import (
     READ_OPEN_TASKS,
     READ_POOL_HOLD,
     READ_SCORE_TARGETS,
+    READ_STARTED_TASKS,
     RECORD_EXPOSURE,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
@@ -193,6 +194,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     FILE_FOLLOW_UPS: _EXTERNAL,  # idempotent, like `apply_proposal`
     READ_OPEN_TASKS: _CONTROL,  # reads only
     READ_SCORE_TARGETS: _CONTROL,  # reads only
+    READ_STARTED_TASKS: _CONTROL,  # reads only
     # a scoring run's own result, which a dry run writes: scores of its project's runs, never GitHub or a person
     RECORD_SCORES: _CONTROL,
     # the run's own bookkeeping, which a dry run writes too: the analysis counts only live runs

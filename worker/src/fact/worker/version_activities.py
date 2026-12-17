@@ -108,6 +108,7 @@ def _control_activities(c: _Control) -> list[Activity]:
     scoring = ScoringActivities(settings.api_url, http)
     experiments = ExperimentActivities(settings.api_url, http)
     tasks = {"registry": c.registry, "checkouts": c.checkouts, "github": github}
+    proposals = ApplyProposalActivities(settings, http, **tasks)
     return [
         change_set.open_change_set,
         change_set.label_change_set,
@@ -132,7 +133,8 @@ def _control_activities(c: _Control) -> list[Activity]:
         control.record_step_outcome,
         control.record_step_instructions,
         TaskStatusActivities(settings, http, **tasks).report_status,
-        ApplyProposalActivities(settings, http, **tasks).apply_proposal,
+        proposals.apply_proposal,
+        proposals.read_started_tasks,
         follow_ups.file_follow_ups,
         follow_ups.read_open_tasks,
         ClassifyActivities(github, settings, c.registry, c.checkouts).classify_signals,

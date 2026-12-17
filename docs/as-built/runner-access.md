@@ -66,7 +66,7 @@ Some of its routes reach a little wider, never outside the run's project:
 
 - `POST /api/v1/notifications` takes notifications about its own run only, a key already used by another run's included;
 - the task writes (`POST /api/v1/tasks/{key}/labels`, `/close`, `/hydrate`) take the project's internal tasks and the issues of its task repository;
-- `GET /api/v1/projects/{project}/open-tasks` takes its own project;
+- `GET /api/v1/projects/{project}/open-tasks` and `/started-tasks` take its own project;
 - `PUT /api/v1/runs/{run_id}/scores` takes any run of its project, ended or not, since a scoring run scores others. The token's run is recorded as the scoring run.
 
 A dry run's token writes no task. `POST /api/v1/tasks/{key}/fire` takes the service credential only.
