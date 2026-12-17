@@ -55,7 +55,6 @@ CI's `web` job runs all of these but the screenshots, plus `pnpm gen:api:check`,
 ### Analytics
 
 - The UI sends pageviews alone, by route template (`src/lib/analytics.ts`). Every other event is the API's.
-- Change the privacy notice (`src/routes/privacy.tsx`) together with what Sentry or PostHog receive.
 
 ### Tests
 

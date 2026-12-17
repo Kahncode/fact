@@ -9,8 +9,6 @@ export const LOGIN_PATH = "/login";
 export const ADMIN_LOGIN_PATH = "/admin/login";
 /** Where a factory admin goes once signed in from `/admin/login`. */
 export const ADMIN_PATH = "/admin";
-/** The privacy notice: open signed out too. */
-export const PRIVACY_PATH = "/privacy";
 
 /** How long a confirmed session is trusted without asking again, so navigating does not wait on the API each time. */
 export const SESSION_FRESH_MS = 30_000;

@@ -6,7 +6,7 @@ The two tools serve different jobs. Sentry groups and traces errors better than 
 
 OpenTelemetry to a backend chosen later is more work for no gain.
 
-Both are in the EU, both are off without their keys, and the app's privacy notice names both.
+Both are in the EU, and both are off without their keys.
 
 ## Errors, monitors and alerts
 
@@ -124,4 +124,4 @@ There is no automatic capture and no session replay.
 
 A signed-out visitor of a public project is counted without cookies.
 
-The site keeps no analytics: [site](site.md). The app's privacy notice says what is collected.
+The site keeps no analytics: [site](site.md).
