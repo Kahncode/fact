@@ -27,4 +27,4 @@ illustration:
   }
 ---
 
-Let agents run wild and you get code nobody can maintain. Writing it is the easy part. Architecture and maintainability are hard, and you don't want to be crushed by years of technical debt, fixing AI slop one line at a time. That's where models are still weak, and where you matter most. fact gives you the tools to watch, control and steer it.
+Let agents run wild and you get code nobody can maintain. Writing it is the easy part. Architecture and maintainability are hard<span class="wide-only">, and you don't want to be crushed by years of technical debt, fixing AI slop one line at a time</span>. That's where models are still weak, and where you matter most. fact gives you the tools to watch, control and steer it.

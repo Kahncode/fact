@@ -8,7 +8,6 @@ import type { Options } from "roughjs/bin/core";
 
 const NS = "http://www.w3.org/2000/svg";
 const DRAWN = "pencil-drawn";
-const STACKED = 900;
 
 interface Box {
   x: number;
@@ -47,13 +46,14 @@ function arrowPath(from: Box, to: Box, bend: number): [string, string] {
     [x1, y1] = [to.x + to.w * 0.3, to.y + to.h + 6];
     [cx, cy] = [(x0 + x1) / 2 - 30, (y0 + y1) / 2];
   } else {
-    [x0, y0] = [from.x + from.w + 4, from.y + from.h / 2];
-    [x1, y1] = [to.x - 8, to.y + to.h / 2];
+    [x0, y0] = [from.x + from.w + 3, from.y + from.h / 2];
+    [x1, y1] = [to.x - 5, to.y + to.h / 2];
     [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2 + bend];
   }
   const angle = Math.atan2(y1 - cy, x1 - cx);
+  const size = Math.min(16, Math.hypot(x1 - x0, y1 - y0) * 0.6); // a short arrow has a small head
   const head = (turn: number) =>
-    `${String(x1 - 16 * Math.cos(angle + turn))} ${String(y1 - 16 * Math.sin(angle + turn))}`;
+    `${String(x1 - size * Math.cos(angle + turn))} ${String(y1 - size * Math.sin(angle + turn))}`;
   return [
     `M${String(x0)} ${String(y0)}Q${String(cx)} ${String(cy)} ${String(x1)} ${String(y1)}`,
     `M${head(0.5)}L${String(x1)} ${String(y1)}L${head(-0.5)}`,
@@ -66,10 +66,10 @@ function underPath(r: Box, at: number, inset: number): string {
   return `M${String(r.x - 4 + inset)} ${String(y + 2)}L${String(r.x + r.w + 6 - inset)} ${String(y - 2)}`;
 }
 
-/** Three short emphasis ticks off a box's top right corner, the marks a hand draws beside what matters. */
+/** Three short emphasis ticks off a box's right end, below the line above, the marks a hand draws beside what matters. */
 function ticksPath(r: Box): string {
-  const [x, y] = [r.x + r.w + 2, r.y + r.h * 0.22];
-  return [-1.1, -0.45, 0.2]
+  const [x, y] = [r.x + r.w + 2, r.y + r.h * 0.45];
+  return [-0.65, -0.1, 0.45]
     .map((angle, i) => {
       const [from, to] = [8, 26 + (i % 2) * 6];
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
@@ -92,6 +92,19 @@ function boxIn(element: Element, section: DOMRect): Box | null {
   return { x: r.left - section.left, y: r.top - section.top, w: r.width, h: r.height };
 }
 
+/** The last line of a marked text in its section's coordinates: where a title wraps, only that line is underlined. */
+function lastLineIn(element: Element, section: DOMRect): Box | null {
+  const box = boxIn(element, section);
+  if (!box) return null;
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const lines = [...range.getClientRects()].filter((r) => r.width > 1);
+  const last = lines.at(-1);
+  const height = parseFloat(getComputedStyle(element).lineHeight);
+  if (!last || !height || box.h < height * 1.5) return box;
+  return { x: last.left - section.left, y: box.y + box.h - height, w: last.width, h: height };
+}
+
 function annotate(section: HTMLElement, reduced: boolean) {
   const bounds = section.getBoundingClientRect();
   const svg = document.createElementNS(NS, "svg");
@@ -112,7 +125,7 @@ function annotate(section: HTMLElement, reduced: boolean) {
 
   for (const word of section.querySelectorAll<HTMLElement>("[data-pencil]")) {
     const doodle = DOODLES[word.dataset.pencil ?? ""];
-    const r = boxIn(word, bounds);
+    const r = lastLineIn(word, bounds);
     if (!doodle || !r) continue;
     const { paths, color } = doodle(r);
     const ink = {
@@ -127,8 +140,6 @@ function annotate(section: HTMLElement, reduced: boolean) {
       add(pen.path(d, ink), 0.2 + i * 0.35);
     });
   }
-  // the arrows join things side by side; stacked in one column (below 900 px) they would cross the cards
-  if (innerWidth <= STACKED) return;
   section.querySelectorAll<HTMLElement>("[data-pencil-arrow]").forEach((source, i) => {
     const target = document.getElementById(source.dataset.pencilArrow ?? "");
     const from = boxIn(source, bounds);
@@ -136,8 +147,11 @@ function annotate(section: HTMLElement, reduced: boolean) {
     if (!from || !to) return;
     const [line, head] = arrowPath(from, to, Number(source.dataset.pencilBend ?? -30));
     const delay = 0.8 + i * 0.5;
-    add(pen.path(line, { ...base, roughness: 1.6 }), delay);
-    add(pen.path(head, { ...base, roughness: 1.2 }), delay + 0.5);
+    // the hand's wobble is in pixels: over a short gap it would scribble the arrow out, so one steadier stroke
+    const short = to.x - from.x - from.w < 70;
+    const hand = short ? { ...base, roughness: 0.5, disableMultiStroke: true } : base;
+    add(pen.path(line, short ? hand : { ...base, roughness: 1.6 }), delay);
+    add(pen.path(head, short ? hand : { ...base, roughness: 1.2 }), delay + 0.5);
   });
 }
 

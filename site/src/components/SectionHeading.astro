@@ -1,13 +1,18 @@
 ---
 // A section's eyebrow and title. `mark` names the words the pencil marks, with `doodle` (src/scripts/pencil.ts: an
 // underline by default, a double underline or emphasis ticks); it is drawn beside the text, never on data.
-import { splitMark } from "../lib/copy";
+// `illustration` is the section's, shown here only below 900 px, small in the top right corner; the section places its
+// own large one for a wide screen.
+import type { z } from "astro/zod";
+import { type IllustrationSlot, splitMark } from "../lib/copy";
+import Illustration from "./Illustration.astro";
 
 interface Props {
   title: string;
   eyebrow?: string | undefined;
   mark?: string | undefined;
   doodle?: string | undefined;
+  illustration?: z.infer<typeof IllustrationSlot>;
   size?: "section" | "display";
   class?: string;
 }
@@ -17,12 +22,14 @@ const {
   eyebrow,
   mark,
   doodle = "underline",
+  illustration,
   size = "section",
   class: className,
 } = Astro.props;
 const [before, marked, after] = splitMark(title, mark);
 ---
 
+{illustration && <Illustration {...illustration} width={400} height={400} class="corner" />}
 {eyebrow && (
   <p class="section-eyebrow mb-3 font-mono text-[13px] font-medium tracking-[0.06em] text-sage-ink uppercase">
     {eyebrow}
@@ -31,7 +38,7 @@ const [before, marked, after] = splitMark(title, mark);
 <h2
   class:list={[
     "mb-4",
-    size === "display" ? "text-[clamp(36px,5.4vw,64px)]" : "text-[clamp(32px,4vw,48px)]",
+    size === "display" ? "text-[clamp(32px,5.4vw,64px)]" : "text-[clamp(29px,4vw,48px)]",
     className,
   ]}
 >

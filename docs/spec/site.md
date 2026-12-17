@@ -58,7 +58,7 @@ They are [namespaced like the app's](../adr/2026-11-30-urls-are-namespaced-never
 - Section edges are torn like paper, over a faint dot grid and paper grain.
 - The hero's wall of runs: columns of run lines scrolling in step, at low contrast, behind the cards.
 
-**Illustrations** are large beside a section's copy on a wide screen and a small doodle in the section's corner on a phone. An illustration is never the hero and never the subject.
+**Illustrations** are large beside a section's copy on a wide screen. On a phone they sit in the section's top-right corner, large enough to read, with the text running round them and never under them. An illustration is never the hero and never the subject.
 
 They and the logomark are drawn as masks the page fills with tokens, so they follow the theme and any token change. How they are made and drawn is in [Pencil images](../design/pencil-images.md).
 

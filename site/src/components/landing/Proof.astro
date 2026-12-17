@@ -38,6 +38,7 @@ const shown = data.figures.flatMap((figure) => {
   <div class="split">
     <div class="copy">
       <SectionHeading
+        illustration={data.illustration}
         title={data.title}
         eyebrow={data.eyebrow}
         mark={data.mark}
@@ -66,7 +67,7 @@ const shown = data.figures.flatMap((figure) => {
         </div>
       )}
     </div>
-    <div class="flex min-w-0 items-center justify-center">
+    <div class="wide-only flex min-w-0 items-center justify-center">
       <Illustration {...data.illustration} width={500} height={480} class="pointer-events-none" />
     </div>
   </div>

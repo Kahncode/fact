@@ -30,10 +30,12 @@ lifecycle:
   - { label: Ship, status: not_started }
   - { label: Learn, status: not_started }
 
-# "Config as code": the graph beside the workflow's code.
+# "Config as code": the graph beside the workflow's code; each check is its own stage.
 workflow:
   - { label: implement, status: passed, line: "11m 08s" }
-  - { label: checks, status: waiting, line: "needs you" }
+  - { label: lint, status: passed, line: "24s" }
+  - { label: test, status: passed, line: "3m 12s" }
+  - { label: review, status: running, line: "1m 40s" }
   - { label: ship, status: not_started }
 
 # "For humans": a sample day, fact's runs against the times it asked for you.
@@ -41,7 +43,8 @@ day:
   start_hour: 8
   end_hour: 18
   hour_step: 2
-  bars: 110
+  # the runs, spread over `lanes` rows: how many go on at once
+  lanes: 5
   runs: 37
   merged: 14
   # when fact asked for you, as a fraction of the day

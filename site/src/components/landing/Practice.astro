@@ -1,6 +1,6 @@
 ---
 // "Fighting AI slop": the copy and the shepherd illustration; the lead-in, then the taped cards, one per practice,
-// two by two.
+// two by two; on a phone one card lists them all.
 import { z } from "astro/zod";
 import { IllustrationSlot, landing } from "../../lib/copy";
 import Illustration from "../Illustration.astro";
@@ -28,13 +28,13 @@ const looks = [
 <Section id="practice">
   <div class="split">
     <div class="copy">
-      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+      <SectionHeading illustration={data.illustration} title={data.title} eyebrow={data.eyebrow} />
       <div class="body-copy">
         <Content />
       </div>
       <Illustration {...data.illustration} width={560} height={380} class="mt-6" />
     </div>
-    <div class="grid content-center gap-6 sm:grid-cols-2">
+    <div class="practices grid content-center gap-6 sm:grid-cols-2">
       <p class="font-hand text-[26px] leading-tight font-bold text-sage-ink sm:col-span-2">
         {data.lead}
       </p>
@@ -50,3 +50,31 @@ const looks = [
     </div>
   </div>
 </Section>
+
+<style>
+  /* four taped cards in a column are a long scroll: one sheet, a line between its entries */
+  @media (max-width: 639px) {
+    .practices {
+      gap: 0;
+    }
+    .practices > p {
+      margin-bottom: 16px;
+    }
+    .practices > :global(.note-card) {
+      transform: none !important;
+      border-radius: 0;
+      border-bottom-width: 0;
+      padding: 12px 16px;
+    }
+    .practices > :global(.note-card:nth-child(2)) {
+      border-radius: 6px 6px 0 0;
+    }
+    .practices > :global(.note-card:last-child) {
+      border-bottom-width: 1px;
+      border-radius: 0 0 6px 6px;
+    }
+    .practices > :global(.note-card:not(:nth-child(2)) > .tape) {
+      display: none;
+    }
+  }
+</style>

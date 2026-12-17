@@ -26,14 +26,14 @@ const { lifecycle } = await samples(z.object({ lifecycle: GraphNodes }));
     height={360}
     class="pointer-events-none min-[901px]:absolute min-[901px]:-top-6 min-[901px]:right-4"
   />
-  <div class="relative z-[1] mb-10 max-w-[640px]">
-    <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+  <div class="relative z-[1] mb-8 max-[901px]:flow-root max-w-[640px]">
+    <SectionHeading illustration={data.illustration} title={data.title} eyebrow={data.eyebrow} />
     <div class="body-copy [&_p]:max-w-none">
       <Content />
     </div>
   </div>
   <RunGraph nodes={lifecycle} label={data.eyebrow} class="relative z-[1]" />
-  <p class="mt-3 -rotate-1 font-hand text-[24px] leading-tight font-bold text-sage-ink">
+  <p class="mt-3 -rotate-1 font-hand text-[24px] leading-tight font-bold text-sage-ink max-[901px]:mt-5 max-[901px]:text-center">
     {data.caption}
   </p>
 </Section>

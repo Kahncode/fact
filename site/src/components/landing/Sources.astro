@@ -1,6 +1,7 @@
 ---
-// "Integrations": the sources, each stamped (today, soon, yours), flowing into a task and its merged change, the
-// pencil's arrows between them, and the hand note under them.
+// "Integrations": the sources, each stamped (today, soon, yours), flowing into a task and the PR that fixes it, left to
+// right at every width (three narrow columns on a phone, each stamp under its name; by the
+// container's width, as the column beside the copy can be as narrow), the pencil's arrows between them, and the hand note under.
 import { z } from "astro/zod";
 import { landing } from "../../lib/copy";
 import Chip from "../Chip.astro";
@@ -31,40 +32,51 @@ const { data, Content } = await landing("sources", Sources);
         <Content />
       </div>
     </div>
-    <div class="relative grid grid-cols-1 items-center gap-4 sm:grid-cols-[1.15fr_1fr_1fr] sm:gap-x-14">
-      <div class="grid gap-3" id="srcs" data-pencil-arrow="iss" data-pencil-bend="-10">
-        {data.sources.map((source) => (
-          <NoteCard class="flex items-center justify-between gap-2.5 px-3.5 py-3">
-            <span>{source.name}</span>
-            <Soon label={source.stamp} tone={source.stamp === data.soon ? "soon" : "done"} />
-          </NoteCard>
-        ))}
+    <div class="@container min-w-0">
+      <div class="relative grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,1.05fr)] items-center gap-x-5 @min-[340px]:gap-x-8 @min-[500px]:grid-cols-[1.15fr_1fr_1fr] @min-[500px]:gap-x-14">
+        <div
+          class="grid gap-2 @min-[500px]:gap-3"
+          id="srcs"
+          data-pencil-arrow="iss"
+          data-pencil-bend="-10"
+        >
+          {data.sources.map((source) => (
+            <NoteCard class="flex items-start justify-between gap-1 px-2 py-2 @min-[340px]:px-2.5 text-[13px] leading-tight flex-col @min-[500px]:flex-row @min-[500px]:items-center @min-[500px]:gap-2.5 @min-[500px]:px-3.5 @min-[500px]:py-3 @min-[500px]:text-sm">
+              <span>{source.name}</span>
+              <Soon label={source.stamp} tone={source.stamp === data.soon ? "soon" : "done"} />
+            </NoteCard>
+          ))}
+        </div>
+        <NoteCard
+          id="iss"
+          tilt={-1.2}
+          tapes={["left:20px;top:-12px;transform:rotate(-4deg)"]}
+          class="p-2 @min-[340px]:p-2.5 @min-[500px]:p-4"
+          data-pencil-arrow="prc"
+          data-pencil-bend="-10"
+        >
+          <Chip status="passed">{data.issue.chip}</Chip>
+          <b class="mt-2 mb-1 block font-heading text-[15px] leading-tight font-semibold @min-[500px]:text-base">
+            {data.issue.title}
+          </b>
+          <p class="font-mono text-xs text-ink-muted">{data.issue.note}</p>
+        </NoteCard>
+        <NoteCard
+          id="prc"
+          tilt={1}
+          tapes={["right:14px;top:-12px;transform:rotate(5deg)"]}
+          class="p-2 @min-[340px]:p-2.5 @min-[500px]:p-4"
+        >
+          <Chip pr="open">{data.change.chip}</Chip>
+          <b class="mt-2 mb-1 block font-heading text-[15px] leading-tight font-semibold @min-[500px]:text-base">
+            {data.change.title}
+          </b>
+          <p class="font-mono text-xs text-ink-muted">{data.change.note}</p>
+        </NoteCard>
+        <HandNote tilt={-2} place="left:30px;bottom:-56px" class="max-[901px]:col-span-3">
+          {data.note}
+        </HandNote>
       </div>
-      <NoteCard
-        id="iss"
-        tilt={-1.2}
-        tapes={["left:20px;top:-12px;transform:rotate(-4deg)"]}
-        class="p-4"
-        data-pencil-arrow="prc"
-        data-pencil-bend="-10"
-      >
-        <Chip status="passed">{data.issue.chip}</Chip>
-        <b class="mt-2 mb-1 block font-heading text-base font-semibold">{data.issue.title}</b>
-        <p class="font-mono text-xs text-ink-muted">{data.issue.note}</p>
-      </NoteCard>
-      <NoteCard
-        id="prc"
-        tilt={1}
-        tapes={["right:14px;top:-12px;transform:rotate(5deg)"]}
-        class="p-4"
-      >
-        <Chip pr="merged">{data.change.chip}</Chip>
-        <b class="mt-2 mb-1 block font-heading text-base font-semibold">{data.change.title}</b>
-        <p class="font-mono text-xs text-ink-muted">{data.change.note}</p>
-      </NoteCard>
-      <HandNote tilt={-2} place="left:30px;bottom:-56px">
-        {data.note}
-      </HandNote>
     </div>
   </div>
 </Section>
