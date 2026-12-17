@@ -89,6 +89,7 @@ CI fails on a stale generated file, the site's figures aside. Never edit one by 
 | `api/route-policies.json` | A new route, or a changed class or policy | `uv run python scripts/route_policies_snapshot.py` |
 | `sdk/api-snapshot.json` | An intended change to `fact.sdk` or the project or schedule schema | `uv run python scripts/sdk_snapshot.py` |
 | Token blocks of `web/design/index.html` and `web/src/styles/index.css` | `web/design/tokens.json` changed | `uv run python scripts/design_system.py` (`--check`) |
+| `deploy/supabase/emails/` | The layout of fact's emails (`fact.api.invitations.emails`) changed | `uv run python scripts/supabase_emails.py`, then paste each into Supabase ([Email through Resend](deploy-accounts.md#email-through-resend)) |
 | `site/src/styles/tokens.css` | The same | `uv run python scripts/site_tokens.py` (`--check`) |
 | `site/src/data/facts.json`, the site's figures | When they are refreshed | `uv run python scripts/site_facts.py` |
 | The pencil images' masks in `web/` and `site/` | A source in `brand/pencil/` changed | `uv run scripts/pencil_masks.py` (`--check`) |

@@ -97,6 +97,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `testing/` | Test helpers every package's tests import by name: the one way to start a Temporal environment, the pinned Temporal CLI and time-skipping test server, CI's test shards and their durations |
 | `docker/` | The images: `api`, `control-worker`, `temporal`, `temporal-ui`, `cloudflared` and `demo` |
 | `deploy/temporal/` | The `temporal` image's config, entrypoint and server with fact's authorizer |
+| `deploy/supabase/emails/` | Supabase's *Invite user* and *Magic link* templates, in the layout of fact's emails, pasted into the Supabase dashboard |
 | `.railway/railway.py` | The hosted factory as Infrastructure as Code |
 | `.github/workflows/` | CI (which deploys version bumps), the `Deploy` and `Railway plan` workflows, and the daily tare dashboard |
 | `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
