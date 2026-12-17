@@ -80,7 +80,7 @@ A clone has new commits when its branch's head is not one the run pushed, not `o
 | The clone is refused (`origin`, config) | a warning on the checkpoint step at once; the run goes on |
 | Any other failure | retried; on the last attempt a warning, and the run goes on |
 
-Each checkpoint also reports the clones with uncommitted changes, and a clone whose status git cannot read counts as one. A long wait keeps such a workspace instead of tearing it down ([Run lifecycle](run-lifecycle.md)).
+Each checkpoint also reports the clones with uncommitted changes, and a clone whose status git cannot read counts as one. A long wait's checkpoint that leaves one ends the run `failed`, since the teardown would lose them ([Run lifecycle](run-lifecycle.md)).
 
 A step declared `writes=False` never checkpoints. If it moved a branch's head, its step gets `outputs.warning`.
 
@@ -96,6 +96,8 @@ The end checkpoint first commits what each clone holds uncommitted: tracked chan
 A clone with a merge or a rebase in progress, or off its task branch, is left as it is: a commit there would record conflict markers, or be one no push takes. A commit that fails is logged and leaves the clone dirty.
 
 Under a path limit no WIP commit is made: the limit's refusal and reset win.
+
+A long wait's checkpoint (`CheckpointInput.before_wait`) makes one even under a path limit, `wip: <stage> #<attempt> before a wait, uncommitted work`, since the workspace goes. The handoff note names it as unfinished work like a failed step's.
 
 ### Planning checkpoints
 
@@ -118,6 +120,8 @@ A path outside the globs resets every clone to its head at the step's start and 
 The start heads are read by an activity, not taken from what the run pushed, so a reset never drops the commits of an earlier step whose checkpoint failed. The limit is checked by the checkpoint and not by the agent activity, because a worker stop skips the activity's end while the checkpoint still pushes.
 
 `Interactive(paths=...)` limits each turn of a session the same way.
+
+A long wait's checkpoint during a limited step refuses nothing (`undo_outside` in `fact.worker.path_limit`). Each path outside the globs gets back its content at the step's start, or at the newest commit a long wait pushed since, and is removed if it had none. When the step's own commits touch such a path, they are undone first with `git reset --soft`, their other changes kept in the files. The rest is committed and pushed, so no pushed commit holds a path outside the limit. A read-only step gets back everything it changed, as its refusal does, and the work another step left uncommitted before it is pushed.
 
 ### Read-only sessions
 

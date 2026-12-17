@@ -11,8 +11,9 @@ cancelled and counts as not pushed.
 
 A checkpoint is only a push: every commit it pushes joins `pushed_heads` (so the run owns it, `fact.sdk.heads`) and
 `pushed`, the last commit per repository, which the handoff note names. It records no output and never touches a PR.
-It also notes the repositories whose clone holds uncommitted changes (`dirty`), which a long wait's teardown keeps.
-Best effort: a failed push is a warning on its step and the run goes on. A push refused as not a fast-forward, the
+It also notes the repositories whose clone holds uncommitted changes (`dirty`), and why it did not push (`problem`).
+Best effort: a failed push is a warning on its step and the run goes on; before a long wait, `fact.sdk.long_waits`
+retries it. A push refused as not a fast-forward, the
 remote branch holding a commit this run did not push, ends the run `needs_human`, as any taken-over branch does
 (`fact.sdk.heads`), as does one fact refused because its
 commits hold a secret the runner holds (`CheckpointResult.secret`; the commits stay in the workspace).
@@ -66,7 +67,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.run_output_keys import DISCARDED
     from fact.core.step_inputs import StepOutcomeInput
-    from fact.core.types import StepResult
+    from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.activities import call_activity
     from fact.sdk.outcomes import RunEnded, needs_human
     from fact.sdk.path_limits import PathLimitSteps
@@ -101,6 +102,7 @@ class CheckpointSteps(PathLimitSteps):
     conflict: str | None = None  # a commit's merge conflict the last planning checkpoint found, left for the agent
     changes: StepChanges | None = None  # what the last checkpoint's step changed (`StepChangesInput`); None: nothing
     committed: tuple[str, ...] = ()  # the repositories where the last checkpoint committed its step's uncommitted work
+    problem: str | None = None  # why the last checkpoint did not push every commit, when it says
 
     def __init__(self, run: Run) -> None:
         super().__init__(run)
@@ -151,20 +153,24 @@ class CheckpointSteps(PathLimitSteps):
             " A step is asked to commit its own work"
         )
 
-    async def checkpoint(self, *, wip: str = "", changes: StepChangesInput | None = None) -> bool:
+    async def checkpoint(
+        self, *, wip: str = "", changes: StepChangesInput | None = None, before_wait: bool = False
+    ) -> bool:
         """
         Push every task branch with commits the run has not pushed; nothing without a checked-out workspace.
 
         With `wip` (`wip_message`, a writing step's end) it first commits each clone's uncommitted work with that
         message, unless a path limit runs or this is a planning checkpoint, which commits on its own. With `changes`
         (a writing step's end) it records what the step's commits changed since its start, kept in `self.changes`.
+        With `before_wait` (a long wait's, `fact.sdk.long_waits`) a path limit refuses nothing: the activity undoes
+        what the step changed outside it, and commits the rest with `wip` (`CheckpointInput.before_wait`).
 
         Return whether every commit is pushed now (no workspace counts), so the workspace may go: a planning
         checkpoint that found a merge conflict did not, nor a dry run's, which never pushes. Shielded: a stop arriving
         meanwhile waits for the push, then goes on. A foreign push, or a push refused for a secret, ends the run.
         """
         self.dirty = None
-        self.refused = self.conflict = None
+        self.refused = self.conflict = self.problem = None
         self.changes = None
         self.committed = ()
         if self.run.handle is None or not self.run.checked_out:
@@ -177,7 +183,7 @@ class CheckpointSteps(PathLimitSteps):
         if self.planning and workflow.cancellation_reason() == DISCARDED:  # Discard deletes the work branch
             self.dirty = []
             return True
-        pushing = asyncio.create_task(self._push(wip, None if self.planning else changes))
+        pushing = asyncio.create_task(self._push(wip, None if self.planning else changes, before_wait=before_wait))
         try:
             return await asyncio.shield(pushing)
         except asyncio.CancelledError:
@@ -196,15 +202,13 @@ class CheckpointSteps(PathLimitSteps):
             else:
                 self.wip.pop(name, None)
 
-    async def _push(self, wip: str, changes: StepChangesInput | None) -> bool:
+    def _spec(
+        self, handle: WorkspaceHandle, wip: str, changes: StepChangesInput | None, attempt: int, *, before_wait: bool
+    ) -> CheckpointInput:
         run = self.run
-        handle = run.handle
-        if handle is None:
-            return True
-        attempt = run.attempts(CHECKPOINT_STAGE) + 1  # claimed only once a step is recorded
         # a planning checkpoint takes a paths limit (`Interactive(paths=...)`, AI edit's), never a read-only one
         limit = self.limit if self.limit is not None and not (self.planning and self.limit.read_only) else None
-        spec = CheckpointInput(
+        return CheckpointInput(
             run_id=run.input.run_id,
             handle=handle,
             repos=list(run.input.repos),
@@ -215,42 +219,63 @@ class CheckpointSteps(PathLimitSteps):
             read_only=limit is not None and limit.read_only,
             since=dict(limit.since) if limit is not None else {},
             since_trees=dict(limit.trees) if limit is not None else {},
-            wip=wip if self.limit is None and not self.planning else "",
+            wip=wip if (self.limit is None or before_wait) and not self.planning else "",
             changes=changes,
+            before_wait=before_wait,
         )
+
+    async def _push(self, wip: str, changes: StepChangesInput | None, *, before_wait: bool = False) -> bool:
+        run = self.run
+        handle = run.handle
+        if handle is None:
+            return True
+        attempt = run.attempts(CHECKPOINT_STAGE) + 1  # claimed only once a step is recorded
+        spec = self._spec(handle, wip, changes, attempt, before_wait=before_wait)
         # Not `run.activity`, as a stopped run checkpoints too; still bound by a GitHub runner job's limit.
         call = call_activity(CHECKPOINT, spec, CheckpointResult, handle=handle)
         try:
             result = await run.github_runner.within_limit(CHECKPOINT, call)
         except ActivityError as exc:
             run.claim_attempt(CHECKPOINT_STAGE, attempt)  # its step, if it got one, recorded the error
+            self.problem = f"the checkpoint failed: {exc.cause or exc}"
             workflow.logger.warning("checkpoint failed for run %s; the run goes on: %s", spec.run_id, exc.cause or exc)
             return False
         except RunEnded:  # cancelled at the job's limit: not pushed, and the run's next step ends it
             run.claim_attempt(CHECKPOINT_STAGE, attempt)
             workflow.logger.warning("checkpoint of run %s cancelled at its GitHub runner job's limit", spec.run_id)
             return False
-        self.dirty = list(result.dirty)
-        self.refused, self.conflict = result.refused, result.conflict
-        self.changes = result.changes
-        self.committed = tuple(result.committed)
-        self._note_outside(result.outside)
-        run.pushed_heads.update(result.pushed.values())
-        run.pushed.update(result.pushed)
-        self._note_wip(result, unfinished=not spec.wip.endswith(PASSED_WIP))
+        self._note(spec, result)
         if result.recorded:
             run.claim_attempt(CHECKPOINT_STAGE, attempt)
             outcome = StepOutcome.PASSED
             if result.foreign is not None or result.secret is not None:
                 outcome = StepOutcome.NEEDS_HUMAN
-            elif result.warning is not None or result.refused is not None or result.conflict is not None:
+            elif self.problem is not None:
                 outcome = StepOutcome.FAILED_ERROR
             run.human.note_outcome(CHECKPOINT_STAGE, attempt, outcome)
         for problem in (result.warning, result.refused, result.conflict):
             if problem is not None:
                 workflow.logger.warning("run %s: %s", spec.run_id, problem)
         _raise_if_ended(result)
-        return result.warning is None and result.refused is None and result.conflict is None
+        return self.problem is None
+
+    def _note(self, spec: CheckpointInput, result: CheckpointResult) -> None:
+        """Keep what the checkpoint `spec` found and pushed, on the component and the run."""
+        run = self.run
+        self.dirty = list(result.dirty)
+        self.refused, self.conflict = result.refused, result.conflict
+        self.changes = result.changes
+        self.committed = tuple(result.committed)
+        self.problem = result.warning or result.refused or result.conflict
+        if spec.before_wait and result.outside:  # undone, the rest pushed: nothing to refuse
+            workflow.logger.warning(
+                "run %s: undone before the wait, outside its paths: %s", spec.run_id, result.outside
+            )
+        else:
+            self._note_outside(result.outside)
+        run.pushed_heads.update(result.pushed.values())
+        run.pushed.update(result.pushed)
+        self._note_wip(result, unfinished=not spec.wip.endswith(PASSED_WIP))
 
 
 def _raise_if_ended(result: CheckpointResult) -> None:

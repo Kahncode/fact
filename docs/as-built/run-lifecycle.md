@@ -153,16 +153,20 @@ Every agent session of the next run reads the note at the end of its task block 
 
 ## Long waits
 
-A wait on a person may last weeks, so a run holds no slot during one, and gives its workspace up when nothing would be lost (`sdk/src/fact/sdk/long_waits.py`). Long waits are an open gate, an agent's question, the wait for review, and an interactive session left idle or paused. Waiting for CI is not one: it keeps both.
+A wait on a person may last weeks, so a run holds no slot and no workspace during one (`sdk/src/fact/sdk/long_waits.py`). Long waits are an open gate, an agent's question, the wait for review, and an interactive session left idle or paused. Waiting for CI is not one: it keeps both.
 
 Before the wait, the run:
 
 1. gives its slot back, so the pool's next task may start;
-2. checkpoints its branch;
+2. checkpoints its branch (`before_wait`): what each clone holds uncommitted becomes one commit, `wip: <stage> #<attempt> before a wait, uncommitted work`, and is pushed ([Pushes](pushes.md));
 3. saves the files of the agent session the wait is in, if any;
 4. tears the workspace down.
 
-The workspace is kept through the wait, with a warning in the workflow's log, when a checkpoint did not push every commit, when a clone holds uncommitted changes (an agent that asked before committing), or when the session could not be saved. The session then resumes on the files it left.
+A step limited to paths first gets back what it changed outside them, its other changes kept; a read-only step gets back everything it changed. Neither is refused for it: the undo is logged on the checkpoint and in the workflow's log.
+
+A push or a session save that fails is retried on workflow timers, the delay doubling from 1 minute up to 15, for an hour: 8 tries. The run keeps its workspace meanwhile, and its status (`waiting`) says what it retries and why. The timers and what was already saved are in Temporal's history, so a worker restart loses nothing.
+
+Still failing after the hour, the run ends `failed`, its summary, and so its handoff note, naming what was not saved; its workspace is left as it is. Uncommitted work the checkpoint could not commit (a merge in progress, a clone off its task branch) ends it at once, as a retry would not change it. A push that ends a run anywhere still ends it here: a head fact did not push, or a held secret (`needs_human`).
 
 The next step that needs a workspace asks for a slot, prepares a fresh workspace from the pushed branch, puts the saved sessions back and runs setup again. It may land on another runner of the pool.
 
