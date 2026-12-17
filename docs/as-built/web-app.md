@@ -26,7 +26,7 @@ Routes are declared in code, not generated from files, so a fresh clone type-che
 
 A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes a task key, `new` or `edit` (the project's AI edit): a key always holds a `:`, so neither is ever one.
 
-Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/admin/pools`, `/admin/kill-switch`, `/login` and `/privacy`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
+Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/admin/pools`, `/admin/danger-zone`, `/login`, `/admin/login` and `/privacy`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 
@@ -50,7 +50,7 @@ A field shows a counter from 90% of its limit, and past it an error, with its fo
 
 The header holds the project switcher, the command box, the `?` button, the inbox badge with its unresolved count, and the user menu. Under them are a project's tabs, or Home's.
 
-Login and the privacy notice have no frame around them. An onboarding project shows no tabs, since it has one page.
+The two login pages and the privacy notice have no frame around them. An onboarding project shows no tabs, since it has one page.
 
 The switcher keeps the tab you are on when you pick another project.
 
@@ -107,9 +107,11 @@ A step's output follows a stream of its own ([web pages](web-pages.md)).
 
 The browser's session is the API's cookie ([auth](auth.md)). Hosted, the login page signs in with GitHub alone through Supabase, then exchanges the access token for the cookie once. An account nobody invited comes back from Supabase with `error_code=signup_disabled` (sign-ups are off): the page says it is not invited, with **Keep me posted** to the landing page's last section. A 403 from the exchange (no GitHub identity) and a link in an email that no longer works (`otp_expired`) ask the person to sign in with GitHub. Any other failure shows what failed (`lib/session.ts`, `returnedError` and `startSession`). Without Supabase's public settings in the build, it asks for the one-time link `fact dev` prints.
 
+Factory admins have `/admin/login`, the same page with an email field and **Email a sign-in link** below GitHub (`routes/login-email.tsx`, `shouldCreateUser: false`, so it creates no account). Supabase sends people back only to `/login`, the one URL allowed, so both ways of signing in from it come back to `/login?redirect=<the admin page>` (`/admin` when none was asked for), and `/login` shows the email field too when `redirect` is `/admin` or a page under it. There a link that no longer works says it was used already or is too old, and the field asks for a new one, instead of asking for GitHub.
+
 A confirmed session is trusted for 30 seconds, so moving between pages does not wait for the API, and any 401 ends that trust. An API out of reach is not a sign-out: the page shows its own offline state.
 
-A signed-out browser goes to `/login` and back to the page it asked for, except for a page of a public project, which opens read only. A private project and an unknown one look the same to it.
+A signed-out browser goes to `/login` (`/admin/login` from `/admin` or a page under it) and back to the page it asked for, except for a page of a public project, which opens read only. A private project and an unknown one look the same to it.
 
 ### Who may do what
 

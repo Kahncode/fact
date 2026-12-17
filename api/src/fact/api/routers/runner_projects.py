@@ -4,7 +4,8 @@ What a runner reads and reports about its pool's projects, as `runner` routes on
 The factory's own credential serves no pool: these routes refuse it (403).
 
 `GET /api/v1/runner/projects` lists the projects it loads (`fact.worker.registry`): with a pool token, those on its
-pool (`fact.api.auth.scope.pool_projects`) and the factory's. `POST /api/v1/runner/notifications` records the `error` notification of a
+pool (`fact.api.auth.scope.pool_projects`) and the factory's, each with its `status`: an `onboarding` one is listed so
+`fact runner join` takes its pool's token, and the runner loads it once it is active. `POST /api/v1/runner/notifications` records the `error` notification of a
 project version it refused (a sandbox that does not build, which only a runner sees; `fact.worker.refusals`), keyed
 `version_refused:<project>:...`, only for a project of its pool (403); a key it sent before changes nothing. With no
 project it records a factory-addressed `machine` refusal of its own machine, keyed
@@ -27,7 +28,7 @@ name, each as they say (`fact.core.runner_settings`).
 """
 
 from http import HTTPStatus
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fact.api.auth import RUNNER
 from fact.api.auth.authenticator import Caller
@@ -70,6 +71,7 @@ class RunnerProject(BaseModel):
     name: str
     home_repo: str
     path: str | None  # the project's checkout on the API's machine, if it has one
+    status: Literal["onboarding", "active"] = "active"  # `onboarding`: the runner loads none of it yet
     # the pushes GitHub's webhook recorded for its config, None while webhooks are off (`fact.api.config_pushes`)
     config_pushes: ConfigPushes | None = None
 
@@ -102,8 +104,8 @@ def _own_machine_key(request: Request, key: str, refusal: Refusal | None = None)
 
 @router.get("/runner/projects")
 async def runner_projects(request: Request, session: Session) -> list[RunnerProject]:
-    """List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes."""
-    refs = await pool_projects(request, await registered(session))
+    """List the projects the runner loads, by name: those of its pools (onboarding included), and the factory's, with their pushes."""
+    refs = await pool_projects(request, await registered(session, onboarding=True))
     rows = {p.name: p for p in await session.scalars(select(Project).where(Project.name.in_([r.name for r in refs])))}
     settings = request.app.state.settings
     return [
@@ -111,9 +113,11 @@ async def runner_projects(request: Request, session: Session) -> list[RunnerProj
             name=r.name,
             home_repo=r.home,
             path=r.path.as_posix() if r.path else None,
-            config_pushes=pushes_of(settings, rows[r.name]) if r.name in rows else None,
+            status=rows[r.name].status,
+            config_pushes=pushes_of(settings, rows[r.name]),
         )
         for r in refs
+        if r.name in rows
     ]
 
 

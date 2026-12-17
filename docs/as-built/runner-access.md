@@ -40,7 +40,7 @@ A run that works for another project, as an AI edit does, is on that project's p
 
 Some routes are about the pools a runner serves: its projects, active runs, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 
-`GET /api/v1/runner/projects` lists the projects that own the runner's pools, and the factory project, whose AI edit runs on every pool.
+`GET /api/v1/runner/projects` lists the projects that own the runner's pools, and the factory project, whose AI edit runs on every pool. Each has its `status`. An `onboarding` project is listed so `fact runner join` takes its pool's token while it is set up; the runner loads it once it is active.
 
 `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of those projects, for the runner's keep-awake. Why all of them rather than the runs it holds: a machine must not sleep with a run of its pool still queued.
 

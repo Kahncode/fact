@@ -37,7 +37,7 @@ Sign-ups are off, so the accounts that exist are the allowlist: a factory admin 
 1. In **Authentication > Sign In / Providers**, turn off **Allow new users to sign up**. Keep **Confirm email** on.
 2. Enable the **Email** provider: it sends the sign-in links.
 3. Enable the **GitHub** provider with the client ID and a client secret of the fact GitHub App (its **General** page, **Client secrets > Generate**). A separate GitHub OAuth App with the same callback URL also works.
-4. In **Authentication > URL Configuration**, set **Site URL** to `https://app.sofact.dev`, and add `https://app.sofact.dev/login**` to **Redirect URLs**: the login page sends Supabase back to itself.
+4. In **Authentication > URL Configuration**, set **Site URL** to `https://app.sofact.dev`, and add `https://app.sofact.dev/login**` to **Redirect URLs**: both login pages, `/login` and `/admin/login`, send Supabase back to `/login`, with `?redirect=` naming the page to open.
 
 With sign-ups off, a GitHub sign-in works only for an account that already exists with the same email address.
 

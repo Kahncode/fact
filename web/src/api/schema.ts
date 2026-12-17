@@ -1878,7 +1878,7 @@ export interface paths {
         };
         /**
          * Runner Projects
-         * @description List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes.
+         * @description List the projects the runner loads, by name: those of its pools (onboarding included), and the factory's, with their pushes.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
@@ -6403,6 +6403,12 @@ export interface components {
             name: string;
             /** Path */
             path: string | null;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "onboarding" | "active";
         };
         /** RunnerRefusal */
         RunnerRefusal: {

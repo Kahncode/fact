@@ -18,7 +18,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 ### User menu
 
-`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only, with **Invite someone** (icon `mail`) under it when the factory can invite (`can_invite`); a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Privacy (icon `privacy`), opening the notice the login page links too; Sign out. **Invite someone** opens `shell/invite-dialog`, a [dialog](components.md#dialog): an Email field with the hint that it is the primary email of their GitHub account, **Send invitation** (icon `mail`) and Close. A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an `ErrorState` with the API's answer.
+`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only, with **Invite someone** (icon `mail`) under it when the factory can invite (`can_invite`); a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Privacy (icon `privacy`), opening the privacy notice; Sign out. **Invite someone** opens `shell/invite-dialog`, a [dialog](components.md#dialog): an Email field with the hint that it is the primary email of their GitHub account, **Send invitation** (icon `mail`) and Close. A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an `ErrorState` with the API's answer.
 
 ### Page banners
 
@@ -265,14 +265,18 @@ The table has a row per runner: its machine id over its token's name, Runs as (D
 
 Each command is in a sunken `CopyBox`, under the line saying where and as whom to run it. What each step asks is in [Connect a runner](../spec/ui-settings.md#connect-a-runner).
 
-### AdminKillSwitch
+### DangerSection
 
-`admin/admin-kill-switch`. Laid out as Pools, in two `Section`s, each with a one-line description.
+`settings/danger-section`. A Danger zone's frame, for a project's Settings and for Admin: a red heading over one card with a red border, holding rows a light red line parts. A row (`settings/danger-row`) has its words at the left and one outlined red button at the right, under them on a phone.
 
-- **Kill switch** shows the halt's state in a `Callout`: `neutral` with `start` ("Running."), or `error` with `held` (who halted it, since when, why). **Halt** (destructive, small, `held`) or **Release** (primary, small, `start`) sits at the heading's right.
-- **Stop all open runs** has the destructive button (`stop`), its answer a `success` `Callout` naming how many runs were asked.
+### AdminDangerZone
 
-Each button opens its reason form under the heading, as Stop run's: a required reason with its limit, the action and a secondary Cancel. There is no `ConfirmDialog`, as nothing is deleted.
+`admin/admin-danger-zone`. A `DangerSection` of two rows.
+
+- **Halt the factory**, with **Halt factory** (`held`). While halted the row says who halted it, since when and why, with **Release factory** (`start`).
+- **Stop all open runs** (`stop`), its answer a `success` `Callout` naming how many runs were asked.
+
+Each button gives way to its reason form, under its row, as Stop run's: a required reason with its limit, the action and a secondary Cancel. There is no `ConfirmDialog`, as nothing is deleted.
 
 ## Improve
 

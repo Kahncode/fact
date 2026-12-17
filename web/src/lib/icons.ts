@@ -62,7 +62,7 @@ import {
   Lock,
   KeyRound,
   UserCheck,
-  Power,
+  OctagonAlert,
   Server,
   ShieldUser,
   Star,
@@ -120,7 +120,7 @@ export const Icons = {
   user: User, // a session without an account: local `fact dev`
   admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin
   pools: Server, // runner pools: Admin's Pools
-  killSwitch: Power, // the factory's halt and Stop all: Admin's Kill switch
+  dangerZone: OctagonAlert, // the factory's halt and Stop all: Admin's Danger zone
   // actions: a button that does something gets its verb's icon before its label (navigation and Cancel get none)
   start: Play, // starts work now: Run now, Resume project
   ready: ListPlus, // Mark ready: the task joins the scheduler's queue
@@ -139,7 +139,7 @@ export const Icons = {
   makePublic: Globe, // Make public: anyone reads the project
   makePrivate: Lock, // Make private
   download: Download,
-  mail: Mail, // sends an email: Invite someone, Send invitation
+  mail: Mail, // sends an email: Invite someone, Send invitation, a factory admin's sign-in link (`/admin/login`)
   latest: ArrowDown, // brings a log or a transcript back to its last row, and follows it again (`VirtualList`)
   // the user menu's theme choice
   themeLight: Sun,

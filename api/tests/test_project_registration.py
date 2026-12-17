@@ -61,6 +61,18 @@ async def test_a_factory_admin_registers_on_any_home_and_sees_every_repository(a
     assert github.permissions == {}  # never asked
 
 
+@pytest.mark.usefixtures("temporal")
+async def test_a_factory_admin_lists_the_project_they_registered_on_a_home_they_admin(
+    app: FastAPI, github: FakeHome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(organizations, "new_project_organization", lambda _s, _p: DEFAULT_ORGANIZATION)  # hosted
+    github.permissions["root"] = "admin"
+    async with await _as(app, await person(app, "root", login="root", factory_admin=True)) as root:
+        await root.post("/api/v1/projects", json={"name": NAME, "home": HOME})
+        listed = await root.get("/api/v1/projects")
+    assert NAME in [p["name"] for p in listed.json()]
+
+
 async def test_a_person_sees_only_the_repositories_they_admin(app: FastAPI, github: FakeHome) -> None:
     github.permissions["ada"] = "admin"
     async with await _as(app, await person(app, "ada", login="ada")) as ada:

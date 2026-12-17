@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 HALT_ID = 1
 HALT_REASON_MAX_CHARS = 2000  # a person's reason; longer is refused (422), never cut
-RELEASE_HINT = "a factory admin releases it on Admin's Kill switch page"
+RELEASE_HINT = "a factory admin releases it on Admin's Danger zone page"
 
 
 class HaltOut(BaseModel):

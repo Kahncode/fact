@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { NewProject } from "@/components/projects/new-project";
-import { renderWithQuery } from "@/test/render";
+import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 const REACHABLE: Schemas["ReachableRepositories"] = {
@@ -26,11 +26,12 @@ function serve(hasConfig = false) {
   );
 }
 
-test("a home registered already cannot be picked", async () => {
+test("a home registered already cannot be picked, and links to its project", async () => {
   serve();
-  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  renderWithRouter(<NewProject onRegistered={() => undefined} />);
 
   expect(await screen.findByRole("radio", { name: "acme/web" })).toBeDisabled();
+  expect(screen.getByRole("link", { name: "web" })).toHaveAttribute("href", "/projects/web");
 });
 
 test("creating shows the API's refusal", async () => {
@@ -48,7 +49,7 @@ test("creating shows the API's refusal", async () => {
       }),
     ),
   );
-  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  renderWithRouter(<NewProject onRegistered={() => undefined} />);
   fireEvent.click(await screen.findByRole("radio", { name: "acme/home" }));
 
   expect(await screen.findByRole("textbox", { name: "Project name" })).toHaveValue("home");
@@ -62,7 +63,7 @@ test("creating shows the API's refusal", async () => {
 
 test("the suggested name drops the leading underscores system names keep", async () => {
   serve();
-  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  renderWithRouter(<NewProject onRegistered={() => undefined} />);
   fireEvent.click(await screen.findByRole("radio", { name: "acme/_tools" }));
 
   expect(await screen.findByRole("textbox", { name: "Project name" })).toHaveValue("tools");
@@ -79,7 +80,7 @@ test("a home without .fact/ asks only Tasks, and creating sends the one chosen",
       });
     }),
   );
-  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  renderWithRouter(<NewProject onRegistered={() => undefined} />);
   fireEvent.click(await screen.findByRole("radio", { name: "acme/home" }));
 
   const tasks = await screen.findByRole("radiogroup", { name: "Tasks" });
@@ -101,7 +102,7 @@ test("a home without .fact/ asks only Tasks, and creating sends the one chosen",
 
 test("a home with .fact/ says it is used as it is, and asks nothing", async () => {
   serve(true);
-  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  renderWithRouter(<NewProject onRegistered={() => undefined} />);
   fireEvent.click(await screen.findByRole("radio", { name: "acme/home" }));
 
   expect(await screen.findByText(/already has a/)).toHaveTextContent(
@@ -112,7 +113,7 @@ test("a home with .fact/ says it is used as it is, and asks nothing", async () =
 
 test("an empty list is told apart from a filter that matches nothing", async () => {
   serve();
-  const { unmount } = renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  const { unmount } = renderWithRouter(<NewProject onRegistered={() => undefined} />);
   fireEvent.change(await screen.findByRole("searchbox", { name: "Filter repositories" }), {
     target: { value: "nothing" },
   });
@@ -124,7 +125,7 @@ test("an empty list is told apart from a filter that matches nothing", async () 
       response(200).json({ ...REACHABLE, repositories: [] }),
     ),
   );
-  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  renderWithRouter(<NewProject onRegistered={() => undefined} />);
   expect(await screen.findByRole("link", { name: "Install it on one" })).toHaveAttribute(
     "href",
     REACHABLE.install_url,

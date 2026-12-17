@@ -104,7 +104,7 @@ Then read [Operate the hosted factory](operate-hosted.md): the kill switch, back
    ```
 
 3. Anyone else signs in with GitHub and can add a project of their own: the GitHub App must be public for them to install it on their repository. To work on an existing project they need a GitHub role on its home: `write` or `maintain` makes them a `member`, `admin` an `admin`, and `read` a `viewer` when the home is private.
-4. Open `https://app.sofact.dev/login` and sign in with GitHub, whose email must be the account's. The login page offers nothing else, a factory admin included.
+4. Open `https://app.sofact.dev/login` and sign in with GitHub, whose email must be the account's. The login page offers nothing else. A factory admin may also open `https://app.sofact.dev/admin/login`, where a signed-out browser asking for an admin page lands, and sign in with GitHub or a link by email: the link creates no account and comes back through `/login`, the one URL Supabase allows (`https://app.sofact.dev/login**`).
 
 fact reads the person's role on every project from GitHub when they sign in. An account with no role sees only public projects until it adds its own. One with no GitHub identity and no admin flag is refused (403) and gets no session.
 

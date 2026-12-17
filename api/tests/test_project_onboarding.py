@@ -100,7 +100,9 @@ async def test_nothing_reads_an_onboarding_project_until_it_is_activated(
     async def readers() -> list[set[str]]:
         async with app.state.sessions() as session:
             scheduled = {m.project for m in await members(settings, session)}
-        runners = {p["name"] for p in (await client.get("/api/v1/runner/projects", headers=runner)).json()}
+        listed = (await client.get("/api/v1/runner/projects", headers=runner)).json()
+        assert NAME in {p["name"] for p in listed}  # `fact runner join` takes its pool's token from the start
+        runners = {p["name"] for p in listed if p["status"] == "active"}  # what a runner loads
         return [{r.name for r in await registry(app.state.sessions)}, scheduled, runners]
 
     assert all(NAME not in names for names in await readers())  # the task sync, the scheduler, the runners
