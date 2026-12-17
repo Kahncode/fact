@@ -12,8 +12,8 @@ Each read also keeps the heads the API recorded from GitHub's `push` webhook for
 (`config_pushes`, `ApiRegistry.pushes`), which the config round compares instead of asking GitHub
 (`fact.worker.config_heads`); a project the API answers none for (webhooks off) is asked every round.
 
-An `onboarding` project (`GET /projects` says its `status`) is skipped: it is a name and a home, with no config to load
-until its onboarding run activates it; the round after that loads it. The runners' list holds active projects only.
+An `onboarding` project (both lists say its `status`) is skipped: it is a name and a home, with no config to load
+until its onboarding run activates it; the round after that loads it.
 """
 
 from collections.abc import Sequence

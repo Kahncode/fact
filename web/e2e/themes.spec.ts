@@ -13,7 +13,7 @@ import {
 } from "./theme-helpers";
 
 // The light and dark themes (docs/design/foundations.md, Dark theme) against the seeded API: the key pages render
-// in both themes (choosing one is `themes-choice.spec.ts`'s): every page the scenarios visit, the login page, AI edit's chat, Admin's Kill switch halted and not
+// in both themes (choosing one is `themes-choice.spec.ts`'s): every page the scenarios visit, the login page, AI edit's chat, Admin's Danger zone halted and not
 // (with the halted banner), an inbox item, the run graph, a step's log, a step's
 // filed tasks and the Insights charts included. With FACT_SCREENS set (`pnpm e2e:screens`), each screenshot is also
 // written to `e2e/.screens/<name>-<theme>.png`, and each key page is screenshotted, for a person or an agent to open and
@@ -108,15 +108,15 @@ for (const theme of THEMES) {
     expect(errors).toEqual([]);
   });
 
-  test(`Admin's Kill switch and the halted banner render in the ${theme} theme`, async ({
+  test(`Admin's Danger zone and the halted banner render in the ${theme} theme`, async ({
     page,
     playwright,
     seededApi,
   }) => {
     const errors = await withSystemTheme(page, theme);
-    await page.goto("/admin/kill-switch");
-    await expect(page.getByText(/starts work as usual/)).toBeVisible();
-    await screenshot("admin-kill-switch", theme, await page.screenshot({ fullPage: true }));
+    await page.goto("/admin/danger-zone");
+    await expect(page.getByRole("button", { name: "Halt factory" })).toBeVisible();
+    await screenshot("admin-danger-zone", theme, await page.screenshot({ fullPage: true }));
     // halted with the service token, as `docs/guides/deploy.md`'s curl does: the page and every page's banner say so
     const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
     const halted = await request.put("/api/v1/admin/halt", { data: { reason: "a bad release" } });
@@ -124,7 +124,7 @@ for (const theme of THEMES) {
     await page.reload();
     await expect(page.getByRole("button", { name: "Release" }).first()).toBeVisible();
     expect(await background(page, "body")).toBe(PAPER[theme]);
-    await screenshot("admin-kill-switch-halted", theme, await page.screenshot({ fullPage: true }));
+    await screenshot("admin-danger-zone-halted", theme, await page.screenshot({ fullPage: true }));
     await page.goto("/projects/demo");
     await expect(page.getByText("The factory is halted")).toBeVisible();
     await screenshot("demo-halted", theme, await page.screenshot({ fullPage: true }));

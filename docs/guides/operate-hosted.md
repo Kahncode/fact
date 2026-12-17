@@ -4,7 +4,7 @@ What to do when something goes wrong across the hosted factory: halt it, stop it
 
 ## Kill switch
 
-A factory admin halts the factory, and can stop every open run, for a bad release, a runaway loop or an incident. Both are on Admin's **Kill switch** page, `https://app.sofact.dev/admin/kill-switch`.
+A factory admin halts the factory, and can stop every open run, for a bad release, a runaway loop or an incident. Both are on Admin's **Danger zone** page, `https://app.sofact.dev/admin/danger-zone`.
 
 When the UI is down, use the commands below with the service token. Set `FACT_SERVICE_TOKEN`, from your password manager, in the shell for these commands only.
 

@@ -95,7 +95,7 @@ It writes no handoff note and keeps the workspace. The task's next run gets no n
 
 Both actions are API routes for a factory admin, and the service token passes too. They work with one `curl` when the UI is down.
 
-In the UI they are on Admin's **Kill switch** page.
+In the UI they are on Admin's **Danger zone** page.
 
 ## What is kept and what is cleaned up
 

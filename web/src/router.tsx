@@ -110,10 +110,10 @@ const adminPoolsRoute = createRoute({
   component: () => <AdminPage page="pools" />,
 });
 
-const adminKillSwitchRoute = createRoute({
+const adminDangerZoneRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "kill-switch",
-  component: () => <AdminPage page="kill-switch" />,
+  path: "danger-zone",
+  component: () => <AdminPage page="danger-zone" />,
 });
 
 const homeChatsRoute = createRoute({
@@ -137,7 +137,7 @@ export const routeTree = rootRoute.addChildren([
   homeChatsRoute,
   projectsRoute,
   newProjectRoute,
-  adminRoute.addChildren([adminIndexRoute, adminLoginRoute, adminPoolsRoute, adminKillSwitchRoute]),
+  adminRoute.addChildren([adminIndexRoute, adminLoginRoute, adminPoolsRoute, adminDangerZoneRoute]),
   projectRoute.addChildren([
     projectHomeRoute,
     inboxRoute,

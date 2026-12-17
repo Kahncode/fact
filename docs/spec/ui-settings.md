@@ -170,7 +170,7 @@ Onboarding's Abandon is the same delete.
 
 **Pools** (`/admin/pools`) shows the factory's own pools in the Runners section's cards: pause, resume, runners, Connect a runner. A line says which settings file declares them.
 
-**Kill switch** (`/admin/kill-switch`) says whether the factory is halted, by whom, since when and why, with:
+**Danger zone** (`/admin/danger-zone`), framed as a project's, says whether the factory is halted, by whom, since when and why, with:
 
 - **Halt** or **Release**, each with a required reason;
 - **Stop all open runs**, with a reason; its answer says how many runs were asked to stop.

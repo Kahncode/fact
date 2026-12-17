@@ -188,7 +188,7 @@ The projects page is one table sorted by what needs you, with a search and filte
 
 New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and never where they run, which Connect a runner settles.
 
-The list of reachable repositories is read again whenever the page gets the focus, so a repository the App was just installed on shows up on coming back from GitHub; the `installation_id` and `setup_action` GitHub adds to `/new/project` are ignored. The picker tells an empty list (the App reaches no repository the person is an admin of, with the App's install link) from a filter that matches nothing. Before a project of one's own, an empty list gives way to the four steps to a first project (`components/projects/first-steps.tsx`), the first with **Install the GitHub App**.
+The list of reachable repositories is read again whenever the page gets the focus, so a repository the App was just installed on shows up on coming back from GitHub; the `installation_id` and `setup_action` GitHub adds to `/new/project` are ignored. The picker tells an empty list (the App reaches no repository the person is an admin of, with the App's install link) from a filter that matches nothing. A repository that is already a project's home cannot be picked and links to that project. Before a project of one's own, an empty list gives way to the four steps to a first project (`components/projects/first-steps.tsx`), the first with **Install the GitHub App**.
 
 An onboarding project opens on its onboarding view until it is active. The view lays the factory's run out as a wizard: its stages, the current one with what it needs, Connect a runner beside it while that is open, and the setup checklist as advice. It names the run's cost as the factory's.
 
@@ -196,4 +196,4 @@ While the run goes it can be stopped. Once it ended, Restart runs the same task 
 
 ## Admin
 
-Admin is for factory admins: Pools, the factory project's own runner pools, and the Kill switch. Halting and releasing each ask for a reason, as does stopping all open runs. Nothing there is deleted, so nothing asks for a confirmation.
+Admin is for factory admins: Pools, the factory project's own runner pools, and the Danger zone, framed as a project's: a row halts or releases the factory, another stops all open runs. Halting and releasing each ask for a reason, as does stopping all open runs. Nothing there is deleted, so nothing asks for a confirmation.

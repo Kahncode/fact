@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { sessionHaltQuery } from "@/api/halt-queries";
 import { sessionQuery } from "@/api/queries";
-import { HaltLine, ReleaseForm } from "@/components/admin/admin-kill-switch";
+import { HaltLine, ReleaseForm } from "@/components/admin/admin-danger-zone";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";

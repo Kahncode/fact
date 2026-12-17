@@ -134,7 +134,7 @@ These settings, and `worker.keep_awake`, are read on the runner's machine, never
 
 ## Halting the factory
 
-The kill switch stops everything new. A factory admin sets it with a reason at `/admin/kill-switch`, or with `PUT /admin/halt` when the UI is down. `GET` reads it and `DELETE` releases it; each change is audited.
+The kill switch stops everything new. A factory admin sets it with a reason at `/admin/danger-zone`, or with `PUT /admin/halt` when the UI is down. `GET` reads it and `DELETE` releases it; each change is audited.
 
 While it holds:
 

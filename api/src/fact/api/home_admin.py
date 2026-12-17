@@ -3,9 +3,10 @@ Registering a project needs `admin` on its home repository (`docs/spec/access.md
 
 There is no `project_access` row before the project exists, so the person's permission is read from GitHub at that
 moment with their GitHub login (`project_access.github.is_repository_admin`). A factory admin and the factory's own
-service skip it. GitHub not answering is a refusal too: fail closed. Once the project exists, the `admin` GitHub
+service are never refused. GitHub not answering is a refusal too: fail closed. Once the project exists, the `admin` GitHub
 confirmed is recorded as the registrant's role on it (`grant_registrant`), so they read, list and abandon the
 onboarding they started: role resolution covers active projects only, and the sync refreshes the row like any other.
+A factory admin's is asked for as well, as their pages list only the projects they have a role on.
 """
 
 import asyncio
@@ -39,10 +40,10 @@ async def github_login(session: AsyncSession, viewer: Viewer) -> str | None:
 
 
 async def require_home_admin(session: AsyncSession, settings: Settings, viewer: Viewer, home: str) -> bool:
-    """Refuse (403) a person who is not `admin` on `home` now, by GitHub; True once GitHub confirmed it (not skipped)."""
-    if is_factory_admin(viewer):
-        return False
+    """Refuse (403) a person who is not `admin` on `home` now, by GitHub; True once GitHub confirmed it."""
     login = await github_login(session, viewer)
+    if is_factory_admin(viewer):  # never refused, but without the role their own project is listed nowhere
+        return login is not None and await _confirmed_admin(settings, login, home)
     refused = f"Registering a project needs admin on {home} on GitHub"
     if login is None:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"{refused}: sign in with GitHub")
@@ -53,6 +54,14 @@ async def require_home_admin(session: AsyncSession, settings: Settings, viewer: 
     if not admin:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"{refused}, which {login} does not have")
     return True
+
+
+async def _confirmed_admin(settings: Settings, login: str, home: str) -> bool:
+    """Whether GitHub confirms now that `login` is `admin` on `home`; False when it cannot be read."""
+    try:
+        return await is_repository_admin(github_app.shared_app(settings), login, home)
+    except AccessUnresolvedError, GitHubAppConfigError:
+        return False
 
 
 async def grant_registrant(session: AsyncSession, viewer: Viewer, project: Project) -> Viewer:

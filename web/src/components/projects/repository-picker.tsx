@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { reachableRepositoriesQuery } from "@/api/queries";
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 const SHOWN = 50; // repositories listed at once; the filter narrows the rest
 
-/** Pick a new project's home among the repositories the GitHub App reaches; a home registered already is disabled. */
+/** Pick a new project's home among the repositories the GitHub App reaches; a home registered already is disabled and links to its project. */
 export function RepositoryPicker({
   selected,
   onSelect,
@@ -98,7 +99,18 @@ export function RepositoryPicker({
             )}
           >
             <code>{repo.full_name}</code>
-            {repo.project && <span>home of {repo.project}</span>}
+            {repo.project && (
+              <span>
+                home of{" "}
+                <Link
+                  to="/projects/$project"
+                  params={{ project: repo.project }}
+                  className="text-sage-ink hover:underline"
+                >
+                  {repo.project}
+                </Link>
+              </span>
+            )}
           </Radio>
         ))}
       </fieldset>

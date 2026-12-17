@@ -6,7 +6,7 @@ import { AdminPage } from "@/routes/admin";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Admin's Kill switch: the halt's state with Halt or Release, each asking why, and Stop all open runs with a reason.
+// Admin's Danger zone: the halt's state with Halt or Release, each asking why, and Stop all open runs with a reason.
 
 const HALT: Schemas["HaltOut"] = {
   halted_at: "2026-12-13T10:00:00Z",
@@ -52,15 +52,14 @@ function submit(form: HTMLElement, reason: string, button: string) {
 
 test("halting asks why, then shows who halted it, since when and why, and Release", async () => {
   const state = serve(null);
-  renderWithRouter(<AdminPage page="kill-switch" />);
+  renderWithRouter(<AdminPage page="danger-zone" />);
 
   const nav = await screen.findByRole("navigation", { name: "Admin" });
-  expect(within(nav).getByRole("link", { name: "Kill switch" })).toHaveAttribute(
+  expect(within(nav).getByRole("link", { name: "Danger zone" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  expect(await screen.findByText(/starts work as usual/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Halt" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Halt factory" }));
   const form = screen.getByRole("form", { name: "Halt the factory" });
   expect(within(form).getByRole("button", { name: "Halt" })).toBeDisabled(); // a reason is required
   submit(form, "an incident", "Halt");
@@ -71,23 +70,23 @@ test("halting asks why, then shows who halted it, since when and why, and Releas
   expect(screen.getByText(/an incident/)).toBeInTheDocument();
   expect(screen.getByText(/by ada/)).toBeInTheDocument();
   expect(state.calls).toEqual(["halt an incident"]);
-  expect(screen.getByRole("button", { name: "Release" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Release factory" })).toBeEnabled();
 });
 
 test("releasing asks why, and the factory runs again", async () => {
   const state = serve(HALT);
-  renderWithRouter(<AdminPage page="kill-switch" />);
+  renderWithRouter(<AdminPage page="danger-zone" />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Release" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Release factory" }));
   submit(screen.getByRole("form", { name: "Release the factory" }), "fixed", "Release");
 
-  expect(await screen.findByText(/starts work as usual/)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Halt factory" })).toBeInTheDocument();
   expect(state.calls).toEqual(["release fixed"]);
 });
 
 test("Stop all open runs asks a reason and says how many runs it asked", async () => {
   const state = serve(HALT);
-  renderWithRouter(<AdminPage page="kill-switch" />);
+  renderWithRouter(<AdminPage page="danger-zone" />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Stop all open runs" }));
   submit(
