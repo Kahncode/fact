@@ -20,7 +20,8 @@ export function AdminPools() {
     <Section id={id} title="Pools">
       <p className="text-sm text-muted-foreground">
         The factory&apos;s own pools: they run onboarding and the factory&apos;s other work. No
-        project runs on them.
+        project runs on them. Declared under <code>pools</code> in <code>fact.yaml</code>, or{" "}
+        <code>fact.production.yaml</code> for the hosted factory; connected from here.
       </p>
       {pools.isPending && <Loading label="Loading the pools…" />}
       {pools.isError && (
