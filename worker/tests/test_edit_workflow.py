@@ -110,7 +110,7 @@ async def test_an_edit_limits_turns_to_fact_refuses_open_pr_until_the_check_pass
     assert "did not pass" in str(refused.value.cause)
     assert (opened.check_passed, opened.can_commit, fixed.check_passed, fixed.can_commit) == (False, False, True, True)
     opening, second = session.turns
-    assert "speak first" in opening.context  # no first message: the agent opens
+    assert "speak first" in (opening.instructions_context or "")  # no first message: the agent opens
     # the agent hears of the reset and of the failed check with the next message
     assert "src/app.py" in second.context
     assert "cannot import name 'Old'" in second.context
@@ -141,5 +141,5 @@ async def test_an_edit_continuing_its_open_pr_opens_on_the_apis_continuation() -
             await terminate_if_running(handle)
 
     (opening,) = session.turns
-    assert "Keep the old stage name" in opening.context
-    assert "speak first" not in opening.context
+    assert "Keep the old stage name" in (opening.instructions_context or "")
+    assert "speak first" not in (opening.instructions_context or "")

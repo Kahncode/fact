@@ -267,7 +267,7 @@ async def test_a_continued_session_starts_from_its_stored_proposal() -> None:
         finally:
             await terminate_if_running(handle)
 
-    opening = planner.turns[0].context
+    opening = planner.turns[0].instructions_context or ""  # Claude Code takes the context as its instructions
     assert "Your proposal from the last session" in opening
     assert PROPOSAL["create"][0]["title"] in opening  # the opening turn reads it
     assert [p["create"][0]["title"] for p in _proposals(fakes)] == [PROPOSAL["create"][0]["title"]]  # stored again

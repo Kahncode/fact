@@ -38,6 +38,8 @@ const NOT_TYPED = new Set([
   "BenchmarkCompareAsk.task_key", // the Benchmarks view's own
   "BenchmarkRunAsk.task_key",
   "Closing.reason", // the worker's
+  "CommandsReport.harness", // the worker's
+  "CommandsReport.repository",
   "ExposureIn.stage", // the worker's
   "ExposureIn.variant",
   "GitHubDispatchIn.repository", // the worker's
