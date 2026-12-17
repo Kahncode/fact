@@ -41,6 +41,8 @@ The name is taken from then on.
 
 The `onboard` workflow runs on the factory's runner pool in a light workspace: the home checked out from the runner's repository cache, no setup command, nothing of the repository executed.
 
+Its agent reads a repository nobody has vouched for, so its sandbox holds no harness credential and reaches only the [inference proxy](sandboxes.md#the-inference-proxy). A run that reaches its [token limit](sandboxes.md#the-run-token-limit) is stopped.
+
 Every stage starts from what `detect` read, so a new run after a failure or a stop picks up whatever an earlier one left on GitHub.
 
 ### 1. `detect`

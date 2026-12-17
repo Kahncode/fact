@@ -27,6 +27,7 @@ from fact.core.repository_setup_models import (
 BRANCH_RULES_TITLE = "Default branch rules"
 NEEDED = {"contents": "write", "pull_requests": "write"}  # push the task branch, open and merge its PRs
 NEEDED_ON_TASKS = {"issues": "write"}  # label, comment and close the tasks
+RERUN = {"actions": "write"}  # re-run the CI jobs that failed outside a change (`fact.sdk.ci_reruns`)
 # GitHub's switch for each merge method (`ChangeSet(merge_method=...)`), and its name on the settings page
 ALLOWED = {
     "squash": ("allow_squash_merge", "Allow squash merging"),
@@ -57,7 +58,13 @@ def access(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:  # noqa: 
     if lacking := [f"{name}: {level}" for name, level in needed.items() if granted.get(name) != level]:
         message = f"The GitHub App lacks {', '.join(lacking)} here: accept its permissions on the installation page."
         return out(SetupStatus.ADVICE, message)
-    return out(SetupStatus.PASSED, f"The GitHub App reaches {reads.full_name} with {', '.join(needed)} write.")
+    if granted.get("actions") != RERUN["actions"]:
+        message = (
+            "The GitHub App lacks actions: write here, so a CI job that failed outside a change waits for a person to"
+            " re-run it: accept its permissions on the installation page."
+        )
+        return out(SetupStatus.ADVICE, message)
+    return out(SetupStatus.PASSED, f"The GitHub App reaches {reads.full_name} with {', '.join(needed | RERUN)} write.")
 
 
 def merge(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:

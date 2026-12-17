@@ -46,6 +46,7 @@ __all__ = [
     "READ_OPEN_TASKS",
     "READ_POOL_HOLD",
     "READ_SCORE_TARGETS",
+    "READ_STARTED_TASKS",
     "RECORD_EXPOSURE",
     "RECORD_GATE_ANSWERED",
     "RECORD_GATE_OPENED",
@@ -60,6 +61,7 @@ __all__ = [
     "REPORT_STATUS",
     "REPOSITORY_SETUP",
     "REQUEST_REVIEW",
+    "RERUN_CI",
     "RESTORE_SESSION",
     "SAVE_SESSION",
     "SCRIPT_STEP",
@@ -131,6 +133,8 @@ OPEN_CHANGE_SET = "open_change_set"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
 # the failed jobs' whole logs, from the artifact store into the run's workspace, for the CI fix to read
 WRITE_CI_LOGS = "write_ci_logs"
+# the failed jobs of the head commit's Actions runs, re-run once for a cause outside the change (`fact.sdk.ci_reruns`)
+RERUN_CI = "rerun_ci"
 DESCRIBE_CHANGE_SET = "describe_change_set"
 WAIT_FOR_REVIEW = "wait_for_review"  # one round of polls per attempt, retried until something happens
 MERGE_CHANGE_SET = "merge_change_set"
@@ -158,6 +162,8 @@ APPLY_PROPOSAL = "apply_proposal"
 FILE_FOLLOW_UPS = "file_follow_ups"
 # read the project's open tasks from the API's mirror, for the `dedupe` session that checks the follow-ups against them
 READ_OPEN_TASKS = "read_open_tasks"
+# read which tasks a run that is not a planning run has started, for a planning commit's check before it lands
+READ_STARTED_TASKS = "read_started_tasks"
 CLASSIFY_SIGNALS = "classify_signals"
 LABEL_CHANGE_SET = "label_change_set"
 COLLECT_COMMENTS = "collect_comments"

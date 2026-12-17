@@ -10,7 +10,7 @@ Pull requests are not a way to request work: they are opened by the factory (`fa
 
 ## Writing an issue
 
-**The plan lives in the issue body**, always the latest one. Keep it current by editing the body, not by adding comments.
+**The plan lives in the issue body**, always the latest one. Until a run starts on it, keep it current by editing the body, not by adding comments. After that, never edit it (below).
 
 Write these sections, in this order: `## Goal`, `## Read first` (exact files and spec sections), `## Do`, `## Out of scope`, `## Acceptance criteria`.
 
@@ -19,6 +19,23 @@ The factory reads the acceptance criteria from the `- [ ]` checklist under the `
 Create issues only after the person confirmed the breakdown in the conversation, and after the spec changes they rely on are on `main` ([Planning](planning.md)).
 
 The PR, not the issue, describes the code as built.
+
+## Never edit an issue a run has started
+
+**Once an issue's status is In progress or later, never edit its title, body, labels or links: they are frozen.** No exception for a small fix or a clarification. The agent works from the text it was given when it started: an edit does not reach it, and leaves the issue saying something other than what is being built.
+
+When something must change after that:
+
+- new or different work is a new issue, blocked by the running one when it builds on its code;
+- a correction the running work needs goes to the person, who can send the run an instruction in the UI or stop it.
+
+**A `fact:ready` issue can start at any second**: the scheduler picks it up as soon as a slot is free and its blockers are closed. Reading its status and then editing it is a race. To edit one that has not started:
+
+1. Set it `fact:planned`, so no run starts it.
+2. Read its status again. If it is In progress or later, put `fact:ready` back and stop: it is frozen.
+3. Edit it, read it back, then set it `fact:ready` again.
+
+So file an issue `fact:ready` only when its text is final. While it is still being discussed, it is `fact:planned`.
 
 ## Approved mockups
 
@@ -38,7 +55,7 @@ A revised mockup replaces the file; git keeps the old one.
 
 ## Labels
 
-Every issue that runs gets exactly one of each of the first three groups.
+Every issue that runs gets exactly one of each of the first three groups. A [human task](#work-only-a-person-can-do) never runs and gets none of them.
 
 | Group | Values | Notes |
 | --- | --- | --- |
@@ -47,6 +64,7 @@ Every issue that runs gets exactly one of each of the first three groups.
 | `complexity:*` | `trivial`, `standard`, `complex` | `standard` unless the size says otherwise |
 | `priority:*` | `urgent`, `high`, `medium`, `low` | Optional; none means `medium` |
 | `type:epic` | | On parents that hold a plan |
+| `type:human` | | With `fact:needs-human`, on work only a person can do |
 
 `priority:*` orders the scheduler's starts within the project, and raises the issues it waits on.
 
@@ -54,7 +72,7 @@ The labels exist already (**Sync labels**, in the project's Settings tab, create
 
 ### `fact:ready` or `fact:planned`
 
-Create a leaf issue, standalone or a sub-issue, `fact:ready`. Create a parent `fact:planned`, unless the person said `fact:ready`.
+Create a leaf issue, standalone or a sub-issue, `fact:ready` once its text is final, as a run may start it at once. Create a parent `fact:planned`, unless the person said `fact:ready`.
 
 The person approves a plan by setting its parent `fact:ready`; a sub-issue runs only once every ancestor is ready ([Scheduling](../spec/scheduling.md)). Never set a parent `fact:ready` yourself.
 
@@ -62,9 +80,17 @@ An issue waiting on an answer from the person stays `fact:planned`, with a comme
 
 ### Work only a person can do
 
-`fact:needs-human` means fact will not touch the issue until a person answers. The factory sets it and only a person clears it.
+**Every step only a person can take is its own issue**, a [human task](../spec/planning.md#human-tasks): a repository setting, an account, a secret, a manual check in another service. Never leave it as a line in the spec, under another issue's `## Out of scope` or in a PR body, where nothing tracks it.
 
-Add it yourself only to an issue a person must do, when the person you work with agreed: it holds the issue, which keeps `fact:ready`. Never remove it. The same work may instead be left without `fact:ready` and assigned to the person (`--add-assignee Kahncode`).
+- **Look for them in every breakdown**: for each task, ask what a person must do before it can be done, and what a person must do after it merged for it to work. List them with the tasks the person confirms.
+- **Labels**: `type:human` and `fact:needs-human`, optionally a `priority:*`. Never `fact:ready`, a work type or a `complexity:*`: with `fact:ready`, releasing the hold would start an agent on it. Status Todo.
+- **Body**: `## Goal` (what it unlocks, and what fails without it), `## Do` (numbered steps with the exact page, setting, value or command) and `## Acceptance criteria` (how the person checks it worked). Write it for someone who did not follow the session. Never write a secret's value.
+- **Links**: it blocks a task that cannot be done without it. A step that only makes sense after a merge is blocked by the task that merges.
+- **Do it instead** when the session can: a setting the person agrees you change now with `gh` is not filed.
+
+The person closes it as completed once it is done, which unblocks what depends on it.
+
+`fact:needs-human` on any other issue is the factory's hold: the factory sets it, only a person clears it, and you never add or remove it.
 
 fact never writes `fact:running`; a person may delete that label from the repository.
 
@@ -136,7 +162,7 @@ Touching the same files or area, a natural reading order, or "it would be tidier
 
 Keep the dependency graph wide and shallow, so most issues are ready at once. Give the first issue of the longest chain `priority:high`, so the chain starts first.
 
-An issue likely to wait on a person (an open design question, a review, a human action, a risky change) holds everything that depends on it. Nothing depends on it unless it truly must; split out the part that does not need its outcome.
+An issue likely to wait on a person (an open design question, a review, a human task, a risky change) holds everything that depends on it. Nothing depends on it unless it truly must; split out the part that does not need its outcome.
 
 Link leaves with GitHub's blocked-by links. If you cannot add them, write a `Depends on #3, #4` line in the body. An issue runs only once everything it depends on is closed as completed.
 
@@ -155,9 +181,11 @@ Write a body to a file in the scratchpad and pass it with `--body-file`.
 | Do | Command |
 | --- | --- |
 | Create | `gh issue create --title "..." --body-file <file> --label fact:ready --label type:feature --label complexity:standard` |
+| Create a human task | `gh issue create --title "..." --body-file <file> --label type:human --label fact:needs-human` |
 | Read | `gh issue view <n> --json number,title,body,labels,comments,state,stateReason` |
 | List | `gh issue list --state open --label <label> --json number,title,labels` |
 | Comment | `gh issue comment <n> --body-file <file>` |
+| Read the status, before any edit | `gh api graphql -f query='{repository(owner:"Kahncode",name:"fact"){issue(number:<n>){status{name}}}}'` |
 | Change labels | `gh issue edit <n> --add-label ... --remove-label ...` |
 | Create a sub-issue | `gh issue create --parent <parent> ...` |
 | Make an issue a sub-issue | `gh issue edit <parent> --add-sub-issue <child>` |
@@ -168,6 +196,8 @@ A run's task key looks like `gh:Kahncode/fact#12`; the issue number is the part 
 Close as completed only work that is really done: the factory closes its own issues when their PRs merge, and a completed close satisfies dependencies.
 
 ### Blocked-by links
+
+Create an issue that has a blocker `fact:planned`, add the link, then set it `fact:ready`: created ready, it can start before the link exists.
 
 The link takes the blocker's database id, not its `#number`:
 

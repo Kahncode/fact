@@ -122,7 +122,7 @@ How a runner runs the pool (`docker` or `local`) is that runner's own choice. Th
 
 A runner serves exactly the pools it holds a pool token of: the token is its only credential, and the service token serves no pool. Make one for each pool the runner will serve:
 
-- `_factory/docker`, the factory's own pool, where onboarding and AI edit run: a factory admin makes its token in Admin, Pools (`/admin/pools`);
+- `_factory/docker`, the factory's own pool, where onboarding runs: a factory admin makes its token in Admin, Pools (`/admin/pools`);
 - the pool each project runs on, such as `fact/docker`: an admin of the project makes its token in the project's Settings, Runners.
 
 Without the UI, use the API with the service token. Set `FACT_SERVICE_TOKEN` in the shell for these commands only, never in a runner's `.env`, and name the token after the machine (`pc`):

@@ -34,7 +34,9 @@ with workflow.unsafe.imports_passed_through():
         MAX_ERROR_RETRIES,
         MAX_RESUMES,
         RESUME_DELAY,
+        HandBack,
         error_retry_context,
+        handed_back,
         interrupted_session,
         retry_reason,
     )
@@ -61,6 +63,7 @@ class _Options:
     message: bool = False  # `context` is the person's message to the resumed session
     harness: Harness | None = None  # the step's own (`Agent(harness=...)`); None: its workflow's, else the SDK's
     set_up: bool = True  # False: the checkout without the repositories' setup (`Run.checkout`)
+    hand_back: HandBack | None = None  # takes a blocked result back before it is resumed or asked (`fact.sdk.sessions`)
 
 
 class AgentSteps(Component):
@@ -76,6 +79,7 @@ class AgentSteps(Component):
         harness: Harness | None = None,
         set_up: bool = True,
         supersede_on_base_merge: bool = False,
+        hand_back: HandBack | None = None,
     ) -> StepResult:
         """
         Run an agent session on `.fact/prompts/<prompt>.md` and return its last step's result: branch on its outcome.
@@ -104,11 +108,14 @@ class AgentSteps(Component):
         result on the old head), a base merged into the branch since the question ends the session instead: it is not
         resumed, its result is `superseded` (passed, `outputs.superseded`), and the person's note is queued for the
         next session (`HumanSteps.steer`). Without it, the answer still applies to the work: the session resumes.
+
+        `hand_back` sees each blocked result first (`fact.sdk.sessions.HandBack`): one it takes back is returned at once,
+        neither resumed nor asked about (a CI fix's temporary cause, `fact.sdk.ci_reruns`).
         """
-        options = _Options(writes=writes, harness=harness, set_up=set_up)
+        options = _Options(writes=writes, harness=harness, set_up=set_up, hand_back=hand_back)
         result = await self._resumed(stage_id, prompt, context, None, options)
         acted = False  # a person did what the session asked (an action gate's Done)
-        while ask and (need := need_of(result)) is not None:
+        while ask and not handed_back(result) and (need := need_of(result)) is not None:
             merges = self.run.base_sync.base_merges  # an `answer` session's workspace may take the base too
             answered = await self.run.asking.ask_person(stage_id, need, result.session_id)
             if answered.answer.decision != GateDecision.APPROVE:
@@ -185,6 +192,10 @@ class AgentSteps(Component):
                 resume, options = result.session_id if can_resume else None, replace(options, message=False)
                 context = retry if resume else f"{first_context}\n\n{retry}"  # no session to resume: start it over
                 continue
+            if options.hand_back is not None and result.outcome == StepOutcome.NEEDS_HUMAN:
+                taken = await options.hand_back(result)
+                if taken is not None:  # its caller's now: not resumed after a delay
+                    return taken
             reason = retry_reason(result)
             if reason is None or resumes == MAX_RESUMES:
                 return result

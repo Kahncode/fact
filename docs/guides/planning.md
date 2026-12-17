@@ -12,6 +12,7 @@ Where a planning session writes what it decides, and how it publishes. Planning 
 | A new or sharpened domain term | [`docs/spec/glossary.md`](../spec/glossary.md) |
 | Work not planned yet | [`docs/spec/backlog.md`](../spec/backlog.md) (`/next-in-backlog` surveys it), or a `fact:idea` issue |
 | An open question | "Still open" in the spec page it belongs to |
+| A step only a person can take | A [human task](issues.md#work-only-a-person-can-do), filed with the plan's other issues |
 | A decision that meets the bar below | An ADR in `docs/adr/`, linked in one line from the page it explains |
 | A brand or copy decision | `docs/brand/` (below) |
 | How the web app looks | `docs/design/` and `web/design/` (below) |

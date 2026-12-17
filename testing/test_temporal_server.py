@@ -9,6 +9,7 @@ import psutil
 import pytest
 import temporal_cli
 import temporal_server
+import temporal_test_server
 from temporalio.testing import WorkflowEnvironment
 
 TESTING = Path(__file__).resolve().parent
@@ -41,8 +42,29 @@ async def test_without_a_cli_a_test_fails_saying_how_to_install_it(
 ) -> None:
     assert not any(path.exists() for path in clis.values())
     monkeypatch.setattr(WorkflowEnvironment, "start_local", None)  # never reached: it would download one
-    with pytest.raises(RuntimeError, match=r"testing/temporal_cli\.py \.tools"):
+    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py \.tools"):
         await temporal_server.start_local()
+
+
+def test_the_time_skipping_server_is_the_images_else_the_pinned_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(temporal_server, "TEST_SERVER", tmp_path / "opt" / "temporal-test-server")
+    monkeypatch.setattr(temporal_server, "TOOLS", tmp_path / "tools")
+    for place in (temporal_test_server.installed_path(temporal_server.TOOLS), temporal_server.TEST_SERVER):
+        place.parent.mkdir(parents=True)
+        place.write_bytes(b"")
+        assert Path(temporal_server.test_server()) == place
+
+
+async def test_without_a_time_skipping_server_a_test_fails_saying_how_to_install_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(temporal_server, "TEST_SERVER", tmp_path / "opt" / "temporal-test-server")
+    monkeypatch.setattr(temporal_server, "TOOLS", tmp_path / "tools")
+    monkeypatch.setattr(WorkflowEnvironment, "start_time_skipping", None)  # never reached: it would download one
+    with pytest.raises(RuntimeError, match=r"scripts/install_tools\.py \.tools"):
+        await temporal_server.start_time_skipping()
 
 
 # A test process that started a server and then hangs; it prints `pids`, its own and the server's.
@@ -85,7 +107,8 @@ def test_a_killed_test_process_leaves_no_server_running(source: str) -> None:
     assert alive == []
 
 
-def test_the_sandbox_image_holds_the_pinned_cli() -> None:
-    """Its Dockerfile cannot import the pin: the image's whole build context is its own folder."""
-    dockerfile = TESTING.parent / ".fact" / "sandboxes" / "python" / "Dockerfile"
-    assert f"ARG TEMPORAL_CLI_VERSION={temporal_cli.VERSION}\n" in dockerfile.read_text(encoding="utf-8")
+def test_the_sandbox_image_holds_the_pinned_servers() -> None:
+    """Its Dockerfile cannot import the pins: the image's whole build context is its own folder."""
+    dockerfile = (TESTING.parent / ".fact" / "sandboxes" / "python" / "Dockerfile").read_text(encoding="utf-8")
+    assert f"ARG TEMPORAL_CLI_VERSION={temporal_cli.VERSION}\n" in dockerfile
+    assert f"ARG TEMPORAL_TEST_SERVER_VERSION={temporal_test_server.VERSION}\n" in dockerfile

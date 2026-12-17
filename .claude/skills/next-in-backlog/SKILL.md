@@ -23,6 +23,9 @@ Read these together:
   `gh issue list -R Kahncode/fact --label fact:idea --state open --limit 200 --json number,title,labels,createdAt`
 - Planned, not ready:
   `gh issue list -R Kahncode/fact --label fact:planned --state open --limit 200 --json number,title,labels,createdAt`
+- Human tasks, open steps only a person can take (`docs/guides/issues.md`, Work only a person can do):
+  `gh issue list -R Kahncode/fact --label fact:needs-human --state open --limit 200 --json number,title,labels,createdAt`,
+  those labeled `type:human`. The others are the factory's holds: leave them to the Inbox.
 - Untriaged: open issues with no `fact:*` label (the same list without `--label`, filtered to those with no label
   starting `fact:`).
 - Every issue number the backlog links, with its state
@@ -30,7 +33,8 @@ Read these together:
 
 Read an issue's body (`gh issue view <n> --json body,comments`) only when its title is not enough to place it.
 
-Done when: you hold the backlog's unfiled items, every idea, every planned issue and every untriaged issue.
+Done when: you hold the backlog's unfiled items, every idea, every planned issue, every human task and every untriaged
+issue.
 
 ## 2. Sort
 
@@ -44,7 +48,8 @@ SDK and API, Reliability, Runners, Site, Agent quality, Insights, ...). Within e
    may promote, rather than plan again.
 
 Note separately, without acting: stale backlog links (closed issues still listed, a duplicate's replacement), untriaged
-issues, `unverified` items, and items only a person can do (`needs you`).
+issues, `unverified` items, open human tasks (those blocking other work first), and backlog items only a person can do
+(`needs you`) that have no human task yet.
 
 ## 3. Choose together
 
@@ -52,22 +57,24 @@ Present, in the conversation:
 
 - A short menu: per theme at most three candidates, each one line (`#n title` or the backlog item, why it matters now,
   rough size). Lead with your recommendation and say why.
-- The promote batch, the stale links and the untriaged issues, one line each.
+- The promote batch, the human tasks (filed, and missing), the stale links and the untriaged issues, one line each.
 
 Then ask with `AskUserQuestion`: which item or theme to plan (your recommendation first, marked Recommended), and
-whether to fix stale links or promote the batch first. Ask follow-ups until one item or one theme is chosen. Several
-backlog items that belong together (one theme) can be one planning session.
+whether to fix stale links, file the missing human tasks or promote the batch first. Ask follow-ups until one item
+or one theme is chosen. Several backlog items that belong together (one theme) can be one planning session.
 
 Done when: the user named one item or theme to plan, and said yes or no to each side action.
 
 ## 4. Side actions, if chosen
 
-Only what the user approved:
+Only what the user approved, and never on an issue whose status is In progress or later: it is frozen
+(`docs/guides/issues.md`, Never edit an issue a run has started).
 
 - Stale links: fix `docs/spec/backlog.md` as `docs/guides/planning.md` says (its own worktree at `origin/main`,
   `docs(spec): ...` commit, rebase, push to `main`), and update its "Last checked" date.
 - Promote: `gh issue edit <n> -R Kahncode/fact --remove-label fact:planned --add-label fact:ready` and set the status to
-  Todo (`docs/guides/issues.md`, Commands).
+  Todo (`docs/guides/issues.md`, Commands). A run may start at once, so promote only an issue whose text is final.
+- Human tasks: file each missing one as `docs/guides/issues.md` says, and link it from its backlog line.
 - Triage: label as `docs/guides/issues.md` says.
 
 ## 5. Hand over

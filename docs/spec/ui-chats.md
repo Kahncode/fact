@@ -71,6 +71,22 @@ Commit plan is disabled, with a tooltip, until the planner says the plan is comp
 
 Why no dialog: it covered the plan being committed and repeated what the page already shows, and the button is off until the planner says the plan is complete.
 
+**The model picker.** Beside Discard and Pause, a button shows the chat's model with its harness's icon, when the step offers [choices](harnesses.md#a-person-picks-among-the-choices-a-chat-offers). It opens a menu of them, grouped by harness, each row with its icon, the default marked and the chosen one ticked.
+
+- In a new chat every choice is open. Once the chat has started, those of another harness are disabled: "New chat only: this one runs on Claude Code".
+- A choice the runner lacks a secret for is disabled, naming it.
+- A change applies to the next message, a queued one included, and never to the turn that is running.
+
+**Commands.** Typing `/` at the start of the message opens a menu above the field with the chat's [commands](harnesses.md#commands): the repository's skills, then `/compact`, each with its description and argument hint.
+
+- Typing filters by name. The arrows move, Enter or Tab puts the command in the field, and Escape closes the menu. Enter sends only once the menu is closed.
+- The list is the last one the harness reported for that repository, kept per repository and harness. It shows before the first message, when no agent is running yet.
+- The first chat of a repository on a harness has no menu until its agent has started. `/<name>` still works when typed.
+
+Why the last list and not a fresh one: asking needs an agent running on a runner, which a person opening an empty chat would wait for. A skill added since appears once the next chat has started.
+
+A command that the agent runs by itself shows as a notice and never as a failed turn: "Context compacted · 182K → 2.7K tokens".
+
 **Once the run ended**, what shows depends on how:
 
 - A draft keeps the composer. Send resumes it, with **Discard draft** beside it.

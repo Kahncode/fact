@@ -57,6 +57,8 @@ An issue runs only when every issue it depends on is done. A dependency is done 
 
 **Blocked-by links stay strict.** A blocker closed for any other reason (not planned, duplicate) does not unblock its dependent: fact adds `fact:needs-human` to the dependent, comments which blocker it was, and never starts it on its own.
 
+**A [human task](planning.md#human-tasks) is a dependency like any other.** It is never a candidate itself. What depends on it starts once a person closed it as completed.
+
 **A blocker fact cannot read holds its dependent.** A dependency or parent in a repository no project syncs cannot be known done, so fact adds `fact:needs-human` to the dependent and comments which reference it is.
 
 ## Parent issues and sub-issues
@@ -112,6 +114,8 @@ Failures in a row are counted back to the latest run a person started. Run histo
 A person restarts a held task with Run now, which starts it at once whatever the mirror says.
 
 An internal task carries the label on its mirror row and is held the same way.
+
+A [human task](planning.md#human-tasks) carries the label from the start and nothing releases it: it leaves by being closed.
 
 ## Run queue
 

@@ -55,7 +55,8 @@
           "read",
           "write",
           "control",
-          "merge"
+          "merge",
+          "rerun"
         ],
         "type": "string"
       },
@@ -9345,6 +9346,55 @@
         "title": "StartedBy",
         "type": "string"
       },
+      "StartedRun": {
+        "description": "A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_key",
+          "run_id",
+          "open",
+          "created_at"
+        ],
+        "title": "StartedRun",
+        "type": "object"
+      },
+      "StartedTasks": {
+        "description": "The runs that started the tasks asked about, oldest first; a task with none is not started.",
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/StartedRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "title": "StartedTasks",
+        "type": "object"
+      },
       "SteeringDelivery": {
         "enum": [
           "running_session",
@@ -16302,6 +16352,59 @@
           }
         },
         "summary": "Score Past Runs"
+      }
+    },
+    "/api/v1/projects/{project}/started-tasks": {
+      "get": {
+        "description": "List the runs, not planning runs, started on each `key` of the project's tasks, oldest first.",
+        "operationId": "list_started_tasks_api_v1_projects__project__started_tasks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 200,
+              "title": "Key",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedTasks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Started Tasks"
       }
     },
     "/api/v1/projects/{project}/task-crawl": {

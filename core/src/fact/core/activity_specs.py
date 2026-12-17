@@ -43,6 +43,7 @@ from fact.core.activity_contract import (
     READ_OPEN_TASKS,
     READ_POOL_HOLD,
     READ_SCORE_TARGETS,
+    READ_STARTED_TASKS,
     RECORD_EXPOSURE,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
@@ -57,6 +58,7 @@ from fact.core.activity_contract import (
     REPORT_STATUS,
     REPOSITORY_SETUP,
     REQUEST_REVIEW,
+    RERUN_CI,
     RESTORE_SESSION,
     SAVE_SESSION,
     SCRIPT_STEP,
@@ -174,6 +176,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # each attempt one round of polls over the open PRs; the run passes what is left of its 30 days
     WAIT_FOR_REVIEW: ActivitySpec("control", REVIEW_TIMEOUT, POLL_RETRY, attempt_duration=CONTROL_DURATION),
     MERGE_CHANGE_SET: _EXTERNAL,
+    RERUN_CI: _EXTERNAL,  # idempotent: an Actions run already re-run is not re-run again
     RECORD_RUN_STARTED: _CONTROL,
     RECORD_RUN_FINISHED: _CONTROL,
     RECORD_RUN_SLOT: _CONTROL,
@@ -191,6 +194,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     FILE_FOLLOW_UPS: _EXTERNAL,  # idempotent, like `apply_proposal`
     READ_OPEN_TASKS: _CONTROL,  # reads only
     READ_SCORE_TARGETS: _CONTROL,  # reads only
+    READ_STARTED_TASKS: _CONTROL,  # reads only
     # a scoring run's own result, which a dry run writes: scores of its project's runs, never GitHub or a person
     RECORD_SCORES: _CONTROL,
     # the run's own bookkeeping, which a dry run writes too: the analysis counts only live runs

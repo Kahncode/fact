@@ -13,8 +13,8 @@ takes the run id from the activity's input and the workflow id from Temporal, wi
   once refused (401);
 - every GitHub call goes through `RunScopedGitHub`, a `GitHubAccess` whose tokens the API mints for the acting run
   (`ApiGitHub`, with the run token), narrowed to its project's repositories: `control` permissions, `merge` for the
-  merge activities (`for_merge`); `ApiGitHub` keeps them by the acting run too (`scoped_github`), so a warm cache never
-  hands one to a workflow the API would refuse.
+  merge activities (`for_merge`), `rerun` for re-running Actions jobs (`for_rerun`); `ApiGitHub` keeps them by the
+  acting run too (`scoped_github`), so a warm cache never hands one to a workflow the API would refuse.
 
 A request outside an acting run raises `NoActingRunError`: never a fallback to the process's credential. A presigned
 storage request is sent without them (`auth=None`). The caches are process-local and only save calls.
@@ -202,3 +202,8 @@ class RunScopedGitHub:
 def for_merge[G](github: G) -> G:
     """Return `github` for a merge: a run's with `merge` permissions; the App's as it is."""
     return replace(github, access="merge") if isinstance(github, RunScopedGitHub) else github
+
+
+def for_rerun[G](github: G) -> G:
+    """Return `github` to re-run Actions jobs: a run's with `rerun` permissions (`actions: write`); the App's as it is."""
+    return replace(github, access="rerun") if isinstance(github, RunScopedGitHub) else github

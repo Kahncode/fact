@@ -15,6 +15,7 @@ on an internal task (a session task) needs neither.
 """
 
 import graphlib
+from datetime import datetime
 from enum import StrEnum
 
 from fact.core.tasks.base import is_internal, parse_key
@@ -190,6 +191,9 @@ class ApplyProposalInput(BaseModel):
     proposal: Proposal
     notify: bool = False
     task_key: str | None = None
+    # when the commit began writing tasks: a run created since is one its own writes may have started, never counted
+    # by the started-task check (`fact.core.started_tasks`)
+    writing_since: datetime | None = None
 
 
 class ApplyResult(BaseModel):

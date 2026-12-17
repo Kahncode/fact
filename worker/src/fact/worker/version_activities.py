@@ -28,6 +28,7 @@ from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.activities.change_set import ChangeSetActivities
 from fact.worker.activities.ci import CIActivities
 from fact.worker.activities.ci_logs import CILogActivities
+from fact.worker.activities.ci_rerun import CIRerunActivities
 from fact.worker.activities.classify import ClassifyActivities
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.conversation import ConversationActivities
@@ -107,10 +108,12 @@ def _control_activities(c: _Control) -> list[Activity]:
     scoring = ScoringActivities(settings.api_url, http)
     experiments = ExperimentActivities(settings.api_url, http)
     tasks = {"registry": c.registry, "checkouts": c.checkouts, "github": github}
+    proposals = ApplyProposalActivities(settings, http, **tasks)
     return [
         change_set.open_change_set,
         change_set.label_change_set,
         CIActivities(github, reporter).wait_for_ci,
+        CIRerunActivities(github, reporter).rerun_ci,
         ReviewWaitActivities(github).wait_for_review,
         conversation.collect_comments,
         conversation.post_replies,
@@ -130,7 +133,8 @@ def _control_activities(c: _Control) -> list[Activity]:
         control.record_step_outcome,
         control.record_step_instructions,
         TaskStatusActivities(settings, http, **tasks).report_status,
-        ApplyProposalActivities(settings, http, **tasks).apply_proposal,
+        proposals.apply_proposal,
+        proposals.read_started_tasks,
         follow_ups.file_follow_ups,
         follow_ups.read_open_tasks,
         ClassifyActivities(github, settings, c.registry, c.checkouts).classify_signals,

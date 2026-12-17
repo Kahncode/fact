@@ -12,11 +12,13 @@ uv run pytest core/tests
 
 The tests run on SQLite. Set `FACT_TEST_DATABASE_URL` to a Postgres server URL whose user may create databases, and each core and API database test gets a fresh database there.
 
-A test that scans for secrets needs the pinned betterleaks installed ahead; a test never downloads it. `scripts/setup.py` installs it, or once by hand:
+A test that scans for secrets needs the pinned betterleaks installed ahead; a test never downloads it. `scripts/setup.py` installs it with the other pinned tools, or once by hand:
 
 ```
-uv run python -I core/src/fact/core/betterleaks.py .tools
+uv run --no-project python -I scripts/install_tools.py .tools
 ```
+
+Every pinned tool is downloaded through `fact.core.release_download` (retried on a network error, a 429 or a 5xx, checked against its SHA-256); `scripts/release_downloads.py` refuses a release download anywhere else.
 
 ## Migrations
 

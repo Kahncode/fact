@@ -1,5 +1,7 @@
 # A security report, run by `report`: unattended, an agent explores the code with one subagent per axis, reports its
 # findings and files them as `planned` issues (never `ready`) for a person to triage. Changes no code. The cron is once a year while it is tried by hand with Run now; set the real one after the first run.
+# Off: it files its findings as public issues. Back on once they can be filed privately (#928).
+enabled: false
 title: Security report
 cron: "0 0 1 1 *"
 workflow: report

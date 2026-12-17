@@ -66,6 +66,7 @@ from fact.api.routers import (
     scoring,
     search,
     session,
+    started_tasks,
     stream,
     tasks,
     temporal_tokens,
@@ -170,6 +171,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     for module in (
         tasks,
         open_tasks,
+        started_tasks,
         project_tasks,
         project_task_ready,
         planning,

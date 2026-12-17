@@ -145,6 +145,8 @@ A failure to record a run's start or end is a warning, never the run's failure. 
 
 `record_step_instructions` replaces a step's list of instructions with every one its session received, its context's and then those taken while it ran. It is called once the step ended, only when some reached the running session.
 
+`read_started_tasks` reads which tasks a planning commit edits a run has started, and `apply_proposal` reads it again before it writes ([planning](planning.md), Started tasks).
+
 `read_open_tasks` and `file_follow_ups` are the `follow_ups` step at a run's end ([planning](planning.md), Follow-ups). The step reports what was created, appended, covered and rejected. A retry repeats nothing: the idea is found again by its marker, and each section added to an idea carries `<!-- fact:follow-up <run id>/<n> -->`.
 
 ## Credentials of a control activity
@@ -153,7 +155,7 @@ A project's control activities run on credentials of the run they act for, never
 
 Each API call carries a run token of the acting run. The runner asks the API for it, naming the project and the workflow, so a workflow that lies about its run id gets nothing. A token is kept until 10 minutes before it expires and asked again after a 401.
 
-Each GitHub call uses a token the API mints for the acting run, narrowed to the project's repositories. Its permissions are the `control` ones, and the `merge` ones for `merge_change_set` and `merge_plan_pr` alone.
+Each GitHub call uses a token the API mints for the acting run, narrowed to the project's repositories. Its permissions are the `control` ones, the `merge` ones for `merge_change_set` and `merge_plan_pr` alone, and the `rerun` ones for `rerun_ci` alone.
 
 Both caches are keyed by the whole acting run, so a warm cache never hands a token to a workflow the API would refuse.
 

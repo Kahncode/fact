@@ -73,6 +73,7 @@ class FakePRSteps:
     ci_pending_polls: int = 0  # polls of each wait for CI that find checks still running, before it ends
     review_pending_rounds: int = 0  # rounds of each wait for review that find nothing yet, before its event
     fix_ci_commits: bool = True  # False: a `fix_ci` session that passes but commits nothing, so the head stays
+    ci_job_id: int | None = 1  # the failed check's Actions job; None: another App's check, which no re-run reaches
     pr_state: ReviewEventType = "merged"  # what `wait_for_review` sees on each PR once `review_script` is empty
     review_script: list[ReviewEventType] = field(default_factory=list)  # first `wait_for_review` events, on the PR
     comments: list[Comment] = field(default_factory=list)  # what `collect_comments` reads
@@ -165,6 +166,8 @@ class FakePRSteps:
                 "log_excerpt": "E boom",
             }
             failure["log_ref"] = CI_LOG
+            if self.ci_job_id is not None:
+                failure["job_id"] = self.ci_job_id
             return StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="1 failed", outputs={"failures": [failure]})
         if self.ci_approval_waits > 0:
             self.ci_approval_waits -= 1

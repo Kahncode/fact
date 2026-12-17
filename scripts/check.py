@@ -112,6 +112,7 @@ def lint_commands(paths: list[str]) -> list[Command]:
             uv("ruff", "format", "."),
             uv("lint-imports"),
             uv("python", "scripts/docs_inert.py"),
+            uv("python", "scripts/release_downloads.py"),
             uv("python", "scripts/process_liveness.py"),
         ]
         if any(path.startswith(FACT_DIRS) for path in paths):

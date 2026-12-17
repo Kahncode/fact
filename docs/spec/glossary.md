@@ -55,11 +55,13 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Priority**: `urgent`, `high`, `medium` or `low`; a task without one is `medium`.
 - **Effective priority**: the highest of a task's own priority and those of the ready tasks it blocks in its project.
 - **Parent issue**: an issue with sub-issues, which are its dependencies.
-- **Work type**: an issue's `type:*` label other than `type:epic`, such as `type:feature`. A parent that has one has work of its own.
+- **Work type**: an issue's `type:*` label other than `type:epic` and `type:human`, such as `type:feature`. A parent that has one has work of its own.
 - **Epic**: a parent that holds a plan of work, labeled `type:epic` for people. fact ignores the label.
 - **Complexity**: a task's level, `trivial`, `standard` or `complex`, which a project's `route` hook may use.
 - **Hold**: what keeps a ready task from starting. One only a person can lift is the label `fact:needs-human`.
 - **Follow-up**: work an agent leaves for later. A run files its follow-ups as one idea.
+- **Human task**: a task only a person can do, such as turning on a repository setting, labeled `type:human`. fact never runs it ([planning](planning.md#human-tasks)).
+- **Human action (of a run)**: a step a run's agent reports that a person must take for the task's result to work. Each becomes a human task. A step the run itself cannot go past is a gate.
 - **Dropped**: said of a task closed without being done: not planned, or a duplicate.
 - **Task mirror**: fact's copy of its projects' tasks as last read from the tracker. It is a cache, never the truth.
 - **Task sync**: what keeps the mirror current.
@@ -124,6 +126,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Chat**: the UI's word for an interactive session a person talks to, such as a planning session, an AI edit or the chat of a gate, until it is settled.
 - **Settled**: committed or discarded.
 - **Planning run**: a run of the project's planning workflow.
+- **Command** (of a chat): what a person starts a message with, `/<name>`: one of the repository's skills, or `/compact`.
 - **Planning session**: a planning run as a person lives it: a conversation with a proposal growing beside it ([planning sessions](planning-sessions.md)).
 - **Proposal**: the spec changes and the tasks a planning session would create or edit.
 - **Draft**: what a session keeps between its runs: its proposal, conversation, work branch and the agent's saved session.
@@ -142,6 +145,9 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
 - **Workspace**: the folder of one run, with a git clone per repository.
 - **Sandbox**: where a run's coding work happens. Nothing in it is trusted.
+- **Inference proxy**: the container through which a factory pool's sandboxes reach the model. It holds the harness's credential, so they do not.
+- **Inference token**: what such a sandbox holds instead of the credential: good for one run, on one runner, while it is active.
+- **Run token limit**: the most model tokens a run on a factory pool may use. Not a limit on *run tokens*, the credentials a run calls the API with.
 - **Sandbox image**: the environment a sandbox starts from: the project's toolchain and the harness.
 
 ### Agents

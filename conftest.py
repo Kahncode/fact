@@ -228,7 +228,7 @@ def local_s3(_s3_server: str) -> S3Settings:
 
 
 # Where the tests find betterleaks when no image installed it: CI installs it here before the tests
-# (`python -I core/src/fact/core/betterleaks.py .tools`), and so can a developer, once.
+# (`python -I scripts/install_tools.py .tools`), and so can a developer, once.
 TEST_TOOLS = Path(__file__).parent / ".tools"
 
 
@@ -241,7 +241,7 @@ def _preinstalled_betterleaks() -> Path:
             return path
     msg = (
         f"betterleaks {betterleaks.VERSION} is not installed for the tests, which never download it:"
-        " run `uv run python -I core/src/fact/core/betterleaks.py .tools` once"
+        " run `uv run --no-project python -I scripts/install_tools.py .tools` once"
     )
     raise betterleaks.BetterleaksError(msg)
 

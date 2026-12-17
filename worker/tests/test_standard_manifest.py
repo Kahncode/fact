@@ -21,6 +21,7 @@ WRITTEN_OUT = [
     ("open_pr", "Open PR", GITHUB, None),
     ("wait_for_ci", "Wait for CI", GITHUB, "fix_ci"),
     ("fix_ci", "Fix CI", AGENT, "open_pr"),
+    ("rerun_ci", "Re-run CI", GITHUB, None),
     ("classify", "Classify", AGENT, None),
     ("label_prs", "Label PRs", GITHUB, None),
     ("sync_base", "Merge base branch", SHELL, None),

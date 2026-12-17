@@ -43,13 +43,13 @@ How we work with fact rather than a feature, and in 1.0 all the same ([upgrades]
 **Project isolation blocks external users** ([project isolation](project-isolation.md)). Two parts are left:
 
 - AI edit still runs in the factory's Temporal namespace, the last path from one project's runner to another's work (#887).
-- The inference proxy for the factory's own sessions, such as onboarding, is not designed. It comes before onboarding anyone else's project. `no issue`
+- The inference proxy and the run token limit for the factory's own sessions, such as onboarding ([sandboxes](sandboxes.md)). They come before onboarding anyone else's project (#1155, #1156).
 
 The rest of the bar for a hosted, publicly readable factory that runs maintainers' issues:
 
 | Item | Issue |
 | --- | --- |
-| Egress allowlist: a proxy with a default list that each project extends in `.fact/project.yaml`, which also refuses host and LAN addresses | no issue |
+| Egress allowlist for a project's own pools: a proxy with a default list that each project extends in `.fact/project.yaml`, which also refuses host and LAN addresses. The factory's pools have theirs ([sandboxes](sandboxes.md)) | no issue |
 | Edge protection: rate limits on anonymous traffic, bot management, managed firewall rules, Turnstile on the signup form, caching of anonymous reads of public projects. Research best practices, then spec | no issue |
 | Run Cloudflare's security skills over the site and the deployment before the public release, and fix what they find | no issue |
 | Dependency and secret scanning on fact's repository | no issue |
@@ -173,6 +173,7 @@ None of these has an issue.
 | Item | What |
 | --- | --- |
 | Organization config | Pools, defaults and budgets as files in an organization's config repository, loaded and versioned like project config. An organization with one repository keeps them there. Secrets stay with the runners, and live state in the database |
+| Skills from plugins in a run | The plugins a repository enables in `.claude/settings.json` work in fact's sandboxes. To settle: who installs them, since fact installs no tool at runtime. Until then a repository commits the skills it needs |
 | Several accounts of one harness provider | Fallback from one account to another on a runner, possibly through a proxy such as dario |
 | Billing | For other people's use of fact and for projects run for clients |
 | Mentions | Mentioning the App on an issue or a PR, outside a review, starts a session |

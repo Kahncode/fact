@@ -19,6 +19,7 @@ EXTERNAL = {
     names.OPEN_CHANGE_SET,
     names.LABEL_CHANGE_SET,
     names.MERGE_CHANGE_SET,
+    names.RERUN_CI,  # starts CI jobs again on GitHub
     names.NOTIFY,
     names.WRITE_HANDOFF,
     names.REPORT_STATUS,
@@ -70,6 +71,7 @@ INSIDE = {
     names.RECORD_STEP_OUTCOME,
     names.RECORD_STEP_INSTRUCTIONS,
     names.READ_OPEN_TASKS,
+    names.READ_STARTED_TASKS,
     names.COLLECT_COMMENTS,
     names.WAIT_FOR_ANSWER,
     names.APP_SLUG,

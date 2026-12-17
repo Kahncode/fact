@@ -72,6 +72,19 @@ async def test_refused_for_another_pools_run_an_ended_run_and_another_repository
     assert fake.minted == []
 
 
+async def test_a_permission_the_app_lacks_refuses_only_the_access_that_needs_it(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeApp(ungranted=frozenset({"actions:write"}))
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: fake)
+    run_id, own = await _run(client), await runner_headers(app, "fact/docker")
+    rerun = await client.post(_url(run_id), json={"access": "rerun", "repositories": [REPO]}, headers=own)
+    control = await client.post(_url(run_id), json={"access": "control", "repositories": [REPO]}, headers=own)
+    assert rerun.status_code == HTTPStatus.FORBIDDEN  # refused for good: the worker asks a person, never retries
+    assert "actions" in rerun.json()["detail"]
+    assert control.status_code == HTTPStatus.OK
+
+
 async def test_without_the_app_the_api_says_so(
     app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

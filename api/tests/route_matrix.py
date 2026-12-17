@@ -20,6 +20,7 @@ STEP = '{"stage_id": "implement", "executor": "agent", "attempt": 2, "queued_at"
 # (method, path) -> (query, body), `{project}` replaced by the project's name
 REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
     ("GET", "/api/v1/stream"): ("topic=project:{project}", ""),
+    ("GET", "/api/v1/projects/{project}/started-tasks"): ("key=gh:o/{project}%231", ""),
     ("POST", "/api/v1/runs"): ("", '{"project": "{project}"}'),  # no task: an allowed start is refused (422)
     ("HEAD", "/api/v1/artifacts/{key:path}"): ("", ""),
     ("PUT", "/api/v1/artifacts/{key:path}"): ("", "log"),

@@ -4,7 +4,8 @@ GitHub for runners (`docs/spec/secrets.md`, Credentials stay where they belong):
 `POST /api/v1/runner/runs/{id}/github-token` (`runner`) mints an installation token reaching only the repositories the
 caller names, each one of the run's project (`repositories` in its `.fact/project.yaml` the API admitted,
 `fact.api.repository_confirmations.admitted`; an internal task with a subject: the subject project's, which its
-workspace holds), with `read`, `write`, `control` or `merge` permissions (`fact.core.github.run_access`); a `control`
+workspace holds), with `read`, `write`, `control`, `merge` or `rerun` permissions (`fact.core.github.run_access`; 403 when the App's
+installation lacks one, such as `actions: write` for `rerun`, which GitHub refuses with a 422); a `control`
 or `merge` token, a project run's control activities', may also reach the project's task repository once it is
 confirmed. A `write` token is minted for that one push and never reused, since the runner revokes it as soon as the
 push ends (`fact.worker.git_push`); the others are shared while fresh. It is granted only for an active run (409 once
@@ -134,6 +135,9 @@ async def github_token(run_id: str, body: GitHubTokenIn, request: Request, sessi
         token = await app.repositories_token(body.repositories, permissions, fresh=body.access == "write")
     except GitHubError as exc:
         log.warning("runner_github_token_failed", run_id=run_id, error=str(exc))
+        if exc.status_code == HTTPStatus.UNPROCESSABLE_ENTITY:  # a permission the installation was not granted
+            detail = f"the GitHub App lacks a permission of {body.access} access ({permissions}): {exc}"
+            raise HTTPException(HTTPStatus.FORBIDDEN, detail) from exc
         raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused the token: {exc}") from exc
     return GitHubTokenOut(
         token=token.token, expires_at=token.expires_at, repositories=body.repositories, permissions=permissions

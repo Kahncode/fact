@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.core.github import FACT_LABELS, GitHubApp
 from fact.core.github.setup_reads import repository_setup
-from fact.core.repository_setup import branch_rules, checklist, merge, secret_scanning
+from fact.core.repository_setup import access, branch_rules, checklist, merge, secret_scanning
 from fact.core.repository_setup_models import MergePolicy, Read, RepositoryReads, SetupCheckId, SetupStatus
 
 HOME = "acme/app"
@@ -27,7 +27,7 @@ FULL_REPO = {
         "secret_scanning_push_protection": {"status": "enabled"},
     },
 }
-GRANTED = {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read"}
+GRANTED = {"contents": "write", "pull_requests": "write", "issues": "write", "actions": "write", "metadata": "read"}
 RECOMMENDED = [  # a PR and the required CI check: nothing fact[bot] cannot satisfy
     {"type": "pull_request", "parameters": {"required_approving_review_count": 0}},
     {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "ci-ok"}]}},
@@ -121,6 +121,12 @@ def test_what_the_app_cannot_read_is_unknown_never_failed() -> None:
     )
     assert {c.status for c in setup.checks} == {SetupStatus.UNKNOWN}
     assert all(c.link for c in setup.checks)
+
+
+def test_an_app_without_actions_write_is_advised_it_to_re_run_ci() -> None:
+    check = access(_reads(permissions=Read(value=GRANTED | {"actions": "read"})), MergePolicy())
+    assert check.status is SetupStatus.ADVICE
+    assert "actions: write" in check.message
 
 
 def test_missing_labels_and_no_ci_check_are_advice_on_the_home() -> None:

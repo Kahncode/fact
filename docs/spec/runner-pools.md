@@ -40,6 +40,8 @@ Everything about running the pool on a machine is the runner's, in its own setti
 | `type` | `docker` (the default: one hardened container per run) or `local` (on the host, with no sandbox and no sandbox image) |
 | Sandbox limits | `memory`, `cpus`, `pids` and `run_args`, for `docker` |
 
+A factory pool is the exception: a runner always runs it as `docker`, behind the [inference proxy](sandboxes.md#the-inference-proxy).
+
 ### Why the runner
 
 A project's admin approves a machine by making a pool token for it, and withdraws it by revoking the token. That is the whole trust decision, so the factory does not check how the machine runs the pool.
@@ -58,7 +60,7 @@ Its heartbeat says, per pool, how it runs the pool, and Settings shows it in the
 
 A runner always presents pool tokens. The factory's own credential is never a runner credential and serves no pool: the factory would otherwise serve projects' pools, against [project isolation](project-isolation.md).
 
-In development only, `fact dev` makes a token for each of the factory's own pools at its start and gives it to the runner it starts, so a fresh checkout runs onboarding and AI edit with no setup.
+In development only, `fact dev` makes a token for each of the factory's own pools at its start and gives it to the runner it starts, so a fresh checkout runs onboarding with no setup.
 
 A project's pool, fact's own included, is served only by a runner enrolled with that pool's token, on a developer's PC as anywhere.
 
@@ -152,6 +154,6 @@ Compute that fact hosts or pays for, a managed runner or a managed sandbox, serv
 
 Inference on managed compute goes through a proxy fact hosts, with a token per run, or through an egress proxy that adds the key, so the provider's key never enters the sandbox. Each customer's usage is metered and billed to them. The choice of proxy and the metering are not designed.
 
-The factory's own agent sessions, onboarding first, need that proxy before external users and 1.0, since they run on the factory's inference. Until it exists, onboarding is limited to the factory admins' own projects.
+The factory's own agent sessions, onboarding first, run on the factory's inference, so they go through the runner's [inference proxy](sandboxes.md#the-inference-proxy) already.
 
 Until billing exists, fact supports self-hosted runners only: compute and keys are the user's own.

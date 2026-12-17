@@ -159,7 +159,7 @@ class PullRequestSteps(Component):
             review = MergeReview.HUMAN_REVIEW if run.human_review else MergeReview.AUTO_MERGED
         await run.lifecycle.record_output(change_set_output(list(run.prs), state, merge_review=review))
 
-    async def wait_for_ci(self, pr: PRRef, stage_id: str = CI_STAGE) -> StepResult:
+    async def wait_for_ci(self, pr: PRRef, stage_id: str = CI_STAGE, rerun_jobs: Sequence[int] = ()) -> StepResult:
         """
         Wait for CI on the PR's head commit: `passed` or `failed_checks` (`outputs.timed_out` if it never ended).
 
@@ -167,7 +167,8 @@ class PullRequestSteps(Component):
         activity is held for the wait; each poll says whether it ends the wait (`fact.worker.activities.ci`). Each poll
         also reads the PR's head: a commit the run did not push ends the run `needs_human` (`fact.sdk.heads`), the
         poll's step ended `needs_human` too. A `github_event` on the PR (webhooks on: a push to it, a check suite done)
-        cuts the timer short (`fact.sdk.wakes`).
+        cuts the timer short (`fact.sdk.wakes`). `rerun_jobs`, the Actions jobs re-run just before (`fact.sdk.ci_reruns`),
+        count as pending until their new attempt is listed, so the wait never ends on their previous failure.
         """
         run = self.run
         attempt = run.next_attempt(stage_id)
@@ -185,6 +186,7 @@ class PullRequestSteps(Component):
                 done_before=done,
                 timeout_s=CI_TIMEOUT.total_seconds(),
                 own_heads=run.heads.owned(),
+                rerun_jobs=list(rerun_jobs),
             )
             targets = [wake_target(pr.repo, pr.number)]
             mark = run.wakes.mark(targets)  # before the poll, so a wake during it cuts the sleep short
