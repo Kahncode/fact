@@ -87,7 +87,7 @@ The terminal asks the rest: Docker or not, slots, harnesses and their secrets ([
 
 Onboarding's choice of a machine without a sandbox still puts `--type local` in the command.
 
-**Prepare the server** installs git, and Docker when missing, makes an account for the runner without sudo, lets it use Docker, and keeps its services running from boot. The person names the account, `fact` by default. The commands are for Debian and Ubuntu.
+**Prepare the server** installs git, git LFS, and Docker when missing, makes an account for the runner without sudo, lets it use Docker, and keeps its services running from boot. The person names the account, `fact` by default. The commands are for Debian and Ubuntu.
 
 The person stays signed in as themselves: each command that needs admin rights has its own `sudo`, and nothing asks them to become root. The runner's account has no password, so they enter it with `sudo -iu <account>`.
 

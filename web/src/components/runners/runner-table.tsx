@@ -115,10 +115,18 @@ function columns(project: string, pool: string, onOpen: OpenRunner): Column<Row>
     {
       id: "slots",
       header: "Slots",
+      hint: "How many tasks the machine takes at once, shared by every project it serves. On the machine, `fact runner configure --slots <n>` changes it.",
       cell: (row) => {
         if (!row.runner) return MUTED;
         const slots = String(row.runner.slots);
-        return row.runner.connected ? `${slots} · ${String(row.runner.free)} free` : slots;
+        return (
+          <>
+            {row.runner.connected ? `${slots} · ${String(row.runner.free)} free` : slots}
+            {row.runner.shared && (
+              <div className="text-xs text-muted-foreground">shared with other projects</div>
+            )}
+          </>
+        );
       },
     },
     {

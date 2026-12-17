@@ -51,23 +51,23 @@ class Home:
             raise HomeError(msg)
         return runner.setdefault("pools", [])
 
-    def env(self) -> dict[str, str]:
-        """Return what `.env` sets."""
-        if not self.dotenv.is_file():
+    def env(self, file: Path | None = None) -> dict[str, str]:
+        """Return what `.env` sets, or another env `file`."""
+        file = file or self.dotenv
+        if not file.is_file():
             return {}
-        return {k: v for k, v in dotenv_values(self.dotenv).items() if v is not None}
+        return {k: v for k, v in dotenv_values(file).items() if v is not None}
 
-    def set_env(self, name: str, value: str | None) -> None:
-        """Set `name` in `.env` (None: remove it), keeping every other line as written."""
-        lines = self.dotenv.read_text(encoding="utf-8").splitlines() if self.dotenv.is_file() else []
+    def set_env(self, name: str, value: str | None, file: Path | None = None) -> None:
+        """Set `name` in `.env` or another env `file` (None: remove it), keeping every other line as written."""
+        file = file or self.dotenv
+        lines = file.read_text(encoding="utf-8").splitlines() if file.is_file() else []
         pattern = re.compile(rf"^\s*(export\s+)?{re.escape(name)}\s*=")
         kept = [line for line in lines if not pattern.match(line)]
         if value is not None:
             kept.append(f"{name}={value}")
-        self.folder.mkdir(parents=True, exist_ok=True)
-        _replace(self.dotenv, "".join(f"{line}\n" for line in kept))
-        if os.name != "nt":
-            self.dotenv.chmod(0o600)  # it holds the tokens
+        file.parent.mkdir(parents=True, exist_ok=True)
+        _replace(file, "".join(f"{line}\n" for line in kept), private=True)
 
     def token(self, entry: dict[str, Any]) -> str | None:
         """Return the token of `entry` (the variable its `token_env` names: `.env`, else the environment)."""
@@ -85,9 +85,12 @@ class Home:
         return TOKEN_VAR.format(n)
 
 
-def _replace(path: Path, text: str) -> None:
-    """Write `path` through a temporary file, so a runner reading it never sees half of it."""
+def _replace(path: Path, text: str, *, private: bool = False) -> None:
+    """Write `path` through a temporary file, so a runner reading it never sees half of it; `private`: its owner's only."""
     temporary = path.with_name(f".{path.name}.tmp")
+    if private and os.name != "nt":  # before the secrets are in it
+        temporary.touch(mode=0o600)
+        temporary.chmod(0o600)
     temporary.write_text(text, encoding="utf-8")
     temporary.replace(path)
 

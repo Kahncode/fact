@@ -102,7 +102,7 @@ class RunnerSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    slots: int | None = Field(default=None, ge=1)  # None: `fact runner --slots`, else 1
+    slots: int | None = Field(default=None, ge=1)  # None: 1; `fact runner --slots` wins
     pools: list[RunnerPool] = []
 
     def entry(self, pool: str) -> RunnerPool | None:

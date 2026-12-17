@@ -43,10 +43,10 @@ def test_join_writes_the_type_only_when_given_and_never_a_token_in_fact_yaml(
     entries = {e["pool"]: e for e in _config(home)["runner"]["pools"]}
     assert entries["acme/docker"] == {
         "pool": "acme/docker",
-        "slots": 2,
         "token_env": "FACT_POOL_TOKEN_1",
         "type": "local",
     }
+    assert _config(home)["runner"]["slots"] == 2  # the machine's, kept by a join that names none  # noqa: PLR2004
     assert entries["beta/box"] == {"pool": "beta/box", "token_env": "FACT_POOL_TOKEN_2"}  # docker, the default
     config = (home / "fact.yaml").read_text(encoding="utf-8")
     assert "tok-acme" not in config
@@ -76,7 +76,7 @@ def test_join_installs_the_service_when_missing_and_starts_it(
 
 
 @pytest.mark.usefixtures("api")
-def test_two_projects_joined_are_one_runner_each_pool_with_its_own_token_and_slots(
+def test_two_projects_joined_are_one_runner_each_pool_with_its_own_token(
     home: Path, started: list[Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lock = DevLock(home / LOCK_NAME)
@@ -94,10 +94,11 @@ def test_two_projects_joined_are_one_runner_each_pool_with_its_own_token_and_slo
     settings = get_settings()
     assert settings.api_url == API
     assert settings.data_dir == home
-    assert [(e.pool, e.slots, e.pool_token().get_secret_value()) for e in settings.runner.pools] == [
-        ("acme/docker", 3, "tok-acme"),
-        ("beta/box", None, "tok-beta"),
+    assert [(e.pool, e.pool_token().get_secret_value()) for e in settings.runner.pools] == [
+        ("acme/docker", "tok-acme"),
+        ("beta/box", "tok-beta"),
     ]
+    assert settings.runner.slots == 3  # noqa: PLR2004 - the machine's
     headers = runner_headers(settings, "pc")
     assert (headers["Authorization"], headers[POOL_TOKENS_HEADER]) == ("Bearer tok-acme", "tok-beta")
     env = runner_env(settings)  # what each process it starts gets: the home to read again, not the pools
@@ -151,11 +152,12 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_where_to_add_a_mis
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
     assert "Runner: running" in lines
-    assert "acme/docker: connected, docker, 2 slot(s), 1 run(s): r-1" in lines
-    assert "beta/box: not connected, docker, 1 slot(s), 0 run(s)" in lines
+    assert "acme/docker: connected, docker, 1 run(s): r-1" in lines
+    assert "beta/box: not connected, docker, 0 run(s)" in lines
     missing = next(line for line in lines if "CODEX_API_KEY" in line)
     assert str(home / "pools" / "acme.docker.env") in missing
-    assert lines[lines.index("Runner: running") + 1].startswith("Error reports: on")
+    assert "Slots: 2, shared by its pools" in lines
+    assert any(line.startswith("Error reports: on") for line in lines)
 
 
 def test_status_says_error_reports_are_off_once_the_home_turns_them_off(tmp_path: Path) -> None:

@@ -19,7 +19,7 @@ its machine's queue
 `runner-<project>.<pool>-<machine id>`, and `prepare_workspace` on the pool's `runner-<project>.<pool>`
 (`version_workers.py`). A run's later workspace activities name the machine's queue in their handle, so they stick to
 the machine that prepared its workspace until teardown. It holds at most its machine's slots of workspaces at once
-(`runner.slots`, else `--slots`, else 1), whatever pools they are of, polls the pools' queues only while one is free,
+(`--slots`, else `runner.slots`, else 1), whatever pools they are of, polls the pools' queues only while one is free,
 the pool with the fewest workspaces first, and frees it at teardown (`machine_slots.py`, `slots.py`). It advertises its free slots to the API every 30 s
 (`capacity.py`); it watches its Claude account's usage from its agent steps (a draining generation's too; only the
 newest generation's reads the usage endpoint) and, once a window reaches its reserve, pauses every pool it serves until
@@ -94,7 +94,7 @@ class GenerationGoneError(RuntimeError):
 @dataclass(frozen=True)
 class RunnerOptions:
     pools: tuple[str, ...] = ()  # `<project>/<pool>` each, beside `runner.pools`
-    slots: int | None = None  # the machine's, without `runner.slots`; None: 1
+    slots: int | None = None  # the machine's; None: `runner.slots`, else 1
     machine_id: str | None = None  # None: this host's name
 
 

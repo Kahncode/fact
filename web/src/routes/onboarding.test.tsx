@@ -245,8 +245,7 @@ test("while `connect` is open, Connect a runner shows beside the current stage, 
   const command = await within(panel).findByLabelText("The command");
   expect(command.textContent).toContain("--pool widgets/default --token fact_pool_abc");
   expect(command.textContent).not.toContain("--type"); // Docker, the default
-  expect(within(panel).getByLabelText("The secrets")).toHaveTextContent("CLAUDE_CODE_OAUTH_TOKEN=");
-  expect(within(panel).getByRole("list", { name: "Requirements" })).toHaveTextContent("Docker");
+  expect(within(panel).getByRole("list", { name: "Requirements" })).toHaveTextContent("git");
 
   fireEvent.click(screen.getByRole("button", { name: "Connect later" }));
 

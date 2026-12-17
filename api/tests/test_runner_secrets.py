@@ -4,7 +4,7 @@ from http import HTTPStatus
 
 import pytest
 from fact.api.auth import pool_tokens
-from fact.api.routers import runner_projects
+from fact.api.routers import runner_secrets
 from fact.api.routers.project_settings import ProjectWorkflows
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -34,7 +34,7 @@ async def test_a_runner_reads_the_secret_names_its_pools_project_needs(
     async def read(*_: object) -> ProjectWorkflows:
         return workflows
 
-    monkeypatch.setattr(runner_projects, "get_project_workflows", read)
+    monkeypatch.setattr(runner_secrets, "get_project_workflows", read)
     url = "/api/v1/runner/projects/fact/secrets"
 
     response = await client.get(url, headers=await _runner(app, "fact/docker"))

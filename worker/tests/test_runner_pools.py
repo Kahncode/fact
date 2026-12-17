@@ -47,8 +47,8 @@ def test_each_pool_runs_as_its_entry_says(tmp_path: Path) -> None:
     assert pools.docker == ["beta/local"]  # only it is held while Docker is down
 
 
-@pytest.mark.parametrize(("in_settings", "option", "size"), [(5, 4, 5), (None, 4, 4), (None, None, 1)])
-def test_the_machines_slots_are_its_settings_else_the_option_else_one(
+@pytest.mark.parametrize(("in_settings", "option", "size"), [(5, 4, 4), (5, None, 5), (None, None, 1)])
+def test_the_machines_slots_are_the_option_else_its_settings_else_one(
     tmp_path: Path, in_settings: int | None, option: int | None, size: int
 ) -> None:
     pools = RunnerPools(_settings(tmp_path, _pool("acme/box"), slots=in_settings), None, slots=option)

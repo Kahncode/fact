@@ -22,7 +22,7 @@ A runner is one process that serves one or more pools, each with its own token. 
 
 A runner has one number of slots, the runs its machine takes at once, each in a sandbox of its own. Every pool it serves uses any free one, so no slot is idle while one of them has work.
 
-- When several pools have work, the next free slot goes to the pool with the fewest runs on that machine, then to the one that has waited longest.
+- When several pools have work, the next free slot goes to the pool with the fewest runs on that machine, then to the one given a slot longest ago.
 - A run going on is never interrupted for another pool. A pool that gets work again waits for a run to end, or to give its slot back in a long wait.
 - Each pool's `max_concurrent_runs` still applies.
 - A pool with no work never delays another's.

@@ -1798,7 +1798,11 @@ export interface paths {
          */
         put: operations["runner_heartbeat_api_v1_runner_heartbeat_put"];
         post?: never;
-        delete?: never;
+        /**
+         * Runner Stopped
+         * @description Count the caller's machine as gone from its pools now: its runner was stopped.
+         */
+        delete: operations["runner_stopped_api_v1_runner_heartbeat_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1918,6 +1922,26 @@ export interface paths {
          * @description Release them for a runner that made a version of a project of its pools current; 403 for any other project.
          */
         post: operations["runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/projects/{project}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runner Secrets
+         * @description Name the secrets a project of the caller's pools needs on its runner.
+         */
+        get: operations["runner_secrets_api_v1_runner_projects__project__secrets_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5142,6 +5166,11 @@ export interface components {
             pool: string;
             /** Runs */
             runs?: string[];
+            /**
+             * Shared
+             * @default false
+             */
+            shared: boolean;
             /** Slots */
             slots: number;
             /** Type */
@@ -6291,6 +6320,11 @@ export interface components {
             /** Runs */
             runs?: components["schemas"]["HeldRun"][];
             /**
+             * Shared
+             * @default false
+             */
+            shared: boolean;
+            /**
              * Slots
              * @default 0
              */
@@ -6366,6 +6400,11 @@ export interface components {
             run_id: string;
             status: components["schemas"]["RunStatus"];
         };
+        /** RunnerSecrets */
+        RunnerSecrets: {
+            /** Secrets */
+            secrets: string[];
+        };
         /**
          * RunnerSeen
          * @description A connected runner of a pool, as its last heartbeat advertised it.
@@ -6386,8 +6425,18 @@ export interface components {
             missing_secrets?: string[];
             /** Runs */
             runs?: string[];
+            /**
+             * Shared
+             * @default false
+             */
+            shared: boolean;
             /** Slots */
             slots: number;
+            /**
+             * Stopped
+             * @default false
+             */
+            stopped: boolean;
             /** Type */
             type?: ("docker" | "local") | null;
             /** Version */
@@ -11133,6 +11182,24 @@ export interface operations {
             };
         };
     };
+    runner_stopped_api_v1_runner_heartbeat_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     runner_notification_api_v1_runner_notifications_post: {
         parameters: {
             query?: never;
@@ -11307,6 +11374,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteHoldsReleased"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_secrets_api_v1_runner_projects__project__secrets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerSecrets"];
                 };
             };
             /** @description Validation Error */

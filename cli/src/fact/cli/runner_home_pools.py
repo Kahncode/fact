@@ -12,7 +12,7 @@ from fact.cli.public_temporal import UnreachableError, check_reachable, read_pub
 from fact.cli.runner_home import TOKEN_VAR, Home, HomeError
 from fact.core.factory_project import is_factory
 from fact.core.pools import pool_owner
-from fact.core.runner_auth import MACHINE_HEADER, default_machine_id
+from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, default_machine_id
 from fact.core.runner_home import pool_env_file
 from fact.core.runner_settings import DOCKER_ONLY_FIELDS, RunnerPool, RunType
 from pydantic import ValidationError
@@ -73,6 +73,21 @@ def check_temporal(api: str, token: str) -> None:
         raise HomeError(str(exc)) from exc
 
 
+def tell_stopped(home: Home) -> bool:
+    """Tell the API this machine's runner stopped, so it shows disconnected at once; return whether it heard."""
+    data = home.read()
+    api = (data.get("api") or {}).get("url")
+    tokens = [t for e in home.entries(data) if (t := home.token(e)) is not None]
+    if not api or not tokens:
+        return False
+    try:
+        with _client(api, tokens[0]) as http:
+            others = {POOL_TOKENS_HEADER: ",".join(tokens[1:])} if tokens[1:] else {}
+            return http.delete(f"{API_PREFIX}/runner/heartbeat", headers=others).is_success
+    except httpx.HTTPError:
+        return False
+
+
 def revoke(api: str, token: str) -> bool:
     """Revoke `token` (`DELETE /api/v1/runner/token`); return False when it was revoked already."""
     try:
@@ -89,6 +104,33 @@ def revoke(api: str, token: str) -> bool:
     return True
 
 
+def check_join(home: Home, *, api: str, pool: str, token: str) -> None:
+    """Raise `HomeError` unless `pool` can join: named right, its token taken by the home's API, Temporal in reach."""
+    try:
+        RunnerPool(pool=pool)
+    except ValidationError as exc:
+        msg = f"--pool names a pool as <project>/<pool>, not {pool!r}"
+        raise HomeError(msg) from exc
+    data = home.read()
+    current = (data.get("api") or {}).get("url")
+    if current and current.rstrip("/") != api.rstrip("/") and any(e.get("pool") != pool for e in home.entries(data)):
+        msg = f"this runner serves the API at {current}: one runner home joins one factory"
+        raise HomeError(msg)
+    check_token(api, pool, token)
+    if "address" not in (data.get("temporal") or {}):  # else the home names its own
+        check_temporal(api, token)
+
+
+def needed_secrets(api: str, pool: str, token: str) -> list[str]:
+    """Return the names of the secrets the pool's project needs on its runner; none when the API does not say."""
+    try:
+        with _client(api, token) as http:
+            response = http.get(f"{API_PREFIX}/runner/projects/{pool_owner(pool)}/secrets")
+            return list(response.raise_for_status().json()["secrets"])
+    except httpx.HTTPError, ValueError, KeyError, TypeError:
+        return []
+
+
 def add_pool(  # noqa: PLR0913 - what `join` takes
     home: Home,
     *,
@@ -99,40 +141,60 @@ def add_pool(  # noqa: PLR0913 - what `join` takes
     slots: int | None = None,
     env_file: Path | None = None,
 ) -> None:
-    """Add `pool` to the home, or replace its entry and token: its token in `.env`, its entry in `fact.yaml`."""
-    try:
-        RunnerPool(pool=pool, type=run_type or "docker", slots=slots)
-    except ValidationError as exc:
-        msg = f"--pool names a pool as <project>/<pool>, not {pool!r}"
-        raise HomeError(msg) from exc
-    if env_file is not None and not env_file.is_file():
+    """Add a pool `check_join` took to the home, or replace its entry and token: token in `.env`, entry in `fact.yaml`."""
+    data = home.read()
+    old = _find(home.entries(data), pool)
+    name = (old or {}).get("token_env") or home.free_token_var(data)
+    if env_file is not None:
+        copy_env_file(home, pool, env_file)
+    home.set_env(name, token)  # before the entry: a runner reading the entry finds its token
+    data.setdefault("api", {})["url"] = api.rstrip("/")
+    _put_entry(home, data, {"pool": pool, "token_env": name}, run_type, old)
+    _put_slots(data, slots)
+    home.write(data)
+
+
+def copy_env_file(home: Home, pool: str, env_file: Path) -> None:
+    """Copy `env_file` as the pool's own file of secrets."""
+    if not env_file.is_file():
         msg = f"--env-file {env_file} is not a file"
         raise HomeError(msg)
-    data = home.read()
+    target = pool_env_file(home.folder, pool)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(env_file, target)
+
+
+def _put_entry(
+    home: Home, data: dict[str, Any], entry: dict[str, Any], run_type: RunType | None, old: dict[str, Any] | None
+) -> None:
+    """Put the pool's entry in `data`, in its old one's place, keeping the sandbox limits written by hand there."""
     entries = home.entries(data)
-    current = (data.get("api") or {}).get("url")
-    if current and current.rstrip("/") != api.rstrip("/") and any(e.get("pool") != pool for e in entries):
-        msg = f"this runner serves the API at {current}: one runner home joins one factory"
-        raise HomeError(msg)
-    check_token(api, pool, token)
-    if "address" not in (data.get("temporal") or {}):  # else the home names its own
-        check_temporal(api, token)
-    old = _find(entries, pool)
-    entry: dict[str, Any] = {"pool": pool}
-    if slots is not None:
-        entry["slots"] = slots
-    entry["token_env"] = (old or {}).get("token_env") or home.free_token_var(data)
     if run_type is not None:
         entry["type"] = run_type
-    if old is not None and (run_type or "docker") == "docker":  # the limits written by hand stay
+    if old is None:
+        entries.append(entry)
+        return
+    if (run_type or "docker") == "docker":
         entry |= {k: v for k, v in old.items() if k in DOCKER_ONLY_FIELDS}
-    entries[:] = [e for e in entries if e.get("pool") != pool] + [entry]
-    data.setdefault("api", {})["url"] = api.rstrip("/")
-    home.set_env(entry["token_env"], token)  # before the entry: a runner reading the entry finds its token
-    if env_file is not None:
-        target = pool_env_file(home.folder, pool)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(env_file, target)
+    entries[entries.index(old)] = entry
+
+
+def _put_slots(data: dict[str, Any], slots: int | None) -> None:
+    if slots is not None:
+        data["runner"] = {"slots": slots, **{k: v for k, v in data["runner"].items() if k != "slots"}}
+
+
+def change_pool(home: Home, pool: str | None, *, run_type: RunType | None, slots: int | None) -> None:
+    """Change how this machine runs a joined `pool`, and the runs it takes at once (None: as it is)."""
+    data = home.read()
+    entries = home.entries(data)
+    if pool is not None and run_type is not None:
+        old = _find(entries, pool)
+        if old is None:
+            msg = f"this runner does not serve {pool} (`fact runner status`)"
+            raise HomeError(msg)
+        _put_entry(home, data, {k: v for k, v in old.items() if k in {"pool", "token_env"}}, run_type, old)
+    _put_slots(data, slots)
     home.write(data)
 
 

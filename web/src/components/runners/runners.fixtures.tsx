@@ -18,6 +18,7 @@ export const KRYOPC: Runner = {
   type: "docker",
   slots: 2,
   free: 0,
+  shared: false,
   last_seen: new Date().toISOString(),
   version: "0.15.0",
   hold: null,
@@ -32,6 +33,7 @@ export const STUDIO: Runner = {
   machine_id: "studio-mac",
   type: "local",
   free: 1,
+  shared: false,
   missing_secrets: ["CODEX_API_KEY"],
   runs: [],
 };

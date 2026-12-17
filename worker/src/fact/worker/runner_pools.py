@@ -6,13 +6,13 @@ A pool is keyed `<project>/<pool>` (`fact.core.pools`). The runner serves exactl
 those the worker's `--pool` names, and reads nothing of a pool from the factory (`docs/spec/runner-pools.md`, A runner
 decides how it runs a pool): each runs as its entry says (`type`, `docker` or `local`, and for `docker` its sandbox
 limits; a bare `--pool` without an entry as a default entry, `docker`). Together they hold at most the machine's slots
-(`runner.slots`, else `--slots`, else 1; `machine_slots.py`), each pool's workspaces on disk under
+(`--slots`, else `runner.slots`, else 1; `machine_slots.py`), each pool's workspaces on disk under
 `<data_dir>/run/slots/<generation>-<project>.<pool>.json`. A runner with no pool to serve says so and exits.
 
 The runner reads its settings again every minute (`reread`; `fact runner join`, `configure` and `leave` edit the runner
 home, `fact.core.runner_home`), and what changed applies without a restart:
 
-- the machine's slots, at once; fewer never stop a run, the machine takes no new one until it is under its new size;
+- the machine's slots, at once (unless `--slots` says them); fewer never stop a run, the machine takes no new one until it is under its new size;
 - an entry added is served from then on, and one removed is no longer: it takes no new run (on hold, so its workers
   send no poll), it leaves the heartbeat, and no version loaded since serves it. Its runs going on keep their workspaces
   until teardown, but no longer reach the API with the pool's token, so they fail: `fact runner leave` refuses while
@@ -90,7 +90,7 @@ class RunnerPools:
         self._next: dict[str, RunnerPool] = {}  # the entry each of those changes to
 
     def _machine_size(self) -> int:
-        return self.settings.runner.slots or self._size or 1
+        return self._size or self.settings.runner.slots or 1
 
     def start(self) -> None:
         """Take the pools to serve; `ValueError` when it has none."""

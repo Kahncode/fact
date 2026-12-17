@@ -21,7 +21,6 @@ its projects' versions, `fact.worker.process`). A `factory` refusal of a project
 home: the factory's to fix) is recorded through `POST /api/v1/runner/notifications` with no project, keyed
 `factory_refused:<cause>:<subject>` and naming the project in `refusal.project`, as the control worker sent it when it
 loaded projects; the same resolve route resolves it, by key or with the project's others.
-`GET /api/v1/runner/projects/{project}/secrets` names the secrets a project of its pools needs on its runner.
 `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of its pool's projects, for its keep-awake
 (`fact.worker.keep_awake`). No route gives a runner a pool's settings: it serves exactly the pools its own settings
 name, each as they say (`fact.core.runner_settings`).
@@ -36,12 +35,10 @@ from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_pools, pool_projects, require_project_pool
 from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
-from fact.api.harness_secrets import CLAUDE_CODE_TOKEN
 from fact.api.notification_resolve import key_prefix, resolve
 from fact.api.projects import registered, registered_ref
 from fact.api.routers.notifications import NotificationCreate, RefusalResolve, record_notification
 from fact.api.routers.project_repositories import VersionRepositories, record_version
-from fact.api.routers.project_settings import get_project_workflows
 from fact.api.routers.projects import find_project
 from fact.api.routers.scheduler import ActiveRuns
 from fact.api.run_counts import active_by_project
@@ -75,10 +72,6 @@ class RunnerProject(BaseModel):
     path: str | None  # the project's checkout on the API's machine, if it has one
     # the pushes GitHub's webhook recorded for its config, None while webhooks are off (`fact.api.config_pushes`)
     config_pushes: ConfigPushes | None = None
-
-
-class RunnerSecrets(BaseModel):
-    secrets: list[str]  # names only, never a value
 
 
 class RunnerRefusal(BaseModel):
@@ -232,21 +225,6 @@ async def own_project(request: Request, session: AsyncSession, project: str) -> 
     if is_factory(project) and caller_pools(request) is not None:
         raise HTTPException(HTTPStatus.FORBIDDEN, "a pool token never acts for the factory project's versions")
     await require_project_pool(request, await registered_ref(session, project))
-
-
-@router.get("/runner/projects/{project}/secrets")
-async def runner_secrets(project: str, request: Request, session: Session) -> RunnerSecrets:
-    """
-    Name the secrets a project of its pools needs on its runner, for `fact runner join` to ask for; never a value.
-
-    Read from the project's workflow code (`fact.api.harness_secrets`). A project with none of its own yet (being
-    onboarded, or taking fact's stock workflows) needs the stock ones'. One the code builds is missed here, and named
-    in the runner's heartbeat once it loads the project.
-    """
-    if project not in {pool_owner(p) for p in caller_pools(request)}:
-        raise HTTPException(HTTPStatus.FORBIDDEN, f"this pool token is not one of project {project}")
-    found = await get_project_workflows(project, request, session)
-    return RunnerSecrets(secrets=found.secrets or [CLAUDE_CODE_TOKEN])
 
 
 @router.put("/runner/projects/{project}/repositories")

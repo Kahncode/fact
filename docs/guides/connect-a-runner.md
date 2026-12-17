@@ -40,8 +40,9 @@ Change them there when the proxy's port or the CA changes.
    fact runner join --api https://api.sofact.dev --pool fact/docker --token <its token>
    ```
 
-4. Add the secrets its projects' harnesses reference to `.env` in the runner home, each under the name its `secret("NAME")` gives. Claude Code's is `CLAUDE_CODE_OAUTH_TOKEN`, made with `claude setup-token`.
-5. Check it with `fact runner status`: the service, each pool (connected or not), and the secrets each still lacks.
+   It asks how the machine runs the pool, how many runs it takes at once, which harnesses it runs, and their secrets, then connects. Claude Code's token is made with `claude setup-token`, which it starts for you.
+
+4. Check it any time with `fact runner status`: the service, each pool (connected or not), and the secrets each still lacks.
 
 **On a Linux server**, the UI's **Connect a runner** gives these commands for Debian and Ubuntu. From your own account, with sudo; they can run again without harm:
 
@@ -63,7 +64,11 @@ Then `sudo -iu <user>` for the rest: the account has no password, so `su - <user
 
 A running runner serves a pool joined later within a minute, without a restart. Joining `_factory` is the exception: run `fact runner stop` and `fact runner start` after it.
 
-Options of `join`: `--type local` runs the pool on the machine itself instead of in containers, `--slots <n>` sets how many runs go at once (default 1), and `--env-file <path>` gives a file of secrets to that pool alone. A pool's own secrets win over `.env`. `--no-service` runs it in the foreground instead.
+**Slots belong to the machine.** Every pool it serves shares them, the next free one going to the project with the fewest runs there. A project's own cap, `max_concurrent_runs`, still applies.
+
+**To change anything later**, run `fact runner configure`: it asks the same questions. `fact runner configure --slots 6` changes that alone. The runner applies it within a minute, with no restart.
+
+What `join` is told is not asked: `--type local` runs the pool on the machine itself instead of in containers, `--slots <n>` sets how many runs go at once, and `--env-file <path>` gives a file of secrets to that pool alone. `--yes` asks nothing. Secrets go in the runner home's `.env`, or in the pool's own file, which wins over it. `--no-service` runs the runner in the foreground instead.
 
 To try it, press **Run now** on a task of the project: its run page shows the steps the runner runs.
 

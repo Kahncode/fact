@@ -26,8 +26,10 @@ class StandInApi:
     def __init__(self) -> None:
         self.revoked: list[str] = []
         self.temporal: dict[str, str | None] | None = None  # the public frontend it gives runners
+        self.secrets: dict[str, list[str]] = {}  # the secret names each project needs
+        self.stopped: list[str] = []  # the tokens of the runners that said they stopped
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:
+    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911 - one answer per route
         token = request.headers["Authorization"].removeprefix("Bearer ")
         if token not in TOKENS or token in self.revoked:
             return httpx.Response(401)
@@ -36,6 +38,12 @@ class StandInApi:
             return httpx.Response(200, json=[{"name": n} for n in dict.fromkeys([owner, "_factory"])])
         if request.url.path == "/api/v1/version":
             return httpx.Response(200, json={"temporal": self.temporal})
+        if request.url.path.endswith("/secrets"):
+            project = request.url.path.split("/")[-2]
+            return httpx.Response(200, json={"secrets": self.secrets.get(project, [])})
+        if request.method == "DELETE" and request.url.path == "/api/v1/runner/heartbeat":
+            self.stopped += [token, *filter(None, request.headers.get("X-Fact-Pool-Tokens", "").split(","))]
+            return httpx.Response(204)
         if request.method == "DELETE" and request.url.path == "/api/v1/runner/token":
             self.revoked.append(token)
             return httpx.Response(204)

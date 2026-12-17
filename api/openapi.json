@@ -18408,7 +18408,7 @@
     },
     "/api/v1/runner/projects/{project}/secrets": {
       "get": {
-        "description": "Name the secrets a project of its pools needs on its runner, for `fact runner join` to ask for; never a value.\n\nRead from the project's workflow code (`fact.api.harness_secrets`). A project with none of its own yet (being\nonboarded, or taking fact's stock workflows) needs the stock ones'. One the code builds is missed here, and named\nin the runner's heartbeat once it loads the project.",
+        "description": "Name the secrets a project of the caller's pools needs on its runner.",
         "operationId": "runner_secrets_api_v1_runner_projects__project__secrets_get",
         "parameters": [
           {
