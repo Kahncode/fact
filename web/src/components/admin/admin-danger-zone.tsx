@@ -18,7 +18,6 @@ import { apiDate, formatDateTime, formatExact } from "@/lib/format";
 // button opens a form under its row asking why, as Stop does. Nothing is deleted, so nothing asks to confirm.
 
 type Halt = Schemas["HaltOut"];
-type Form = "halt" | "release" | "stop";
 
 const MAX = LIMITS.KillSwitchIn.reason;
 
