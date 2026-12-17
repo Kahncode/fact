@@ -44,10 +44,10 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   await page.getByRole("button", { name: "Spec 1" }).click();
   await expect(page.getByText("+Items export as CSV, archived ones left out.")).toBeVisible();
 
+  await expect(page.getByLabel("What the commit writes")).toContainText(
+    "docs(spec): items export as CSV",
+  );
   await page.getByRole("button", { name: /Commit plan/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Commit plan" });
-  await expect(dialog.getByText("spec/export.md")).toBeVisible();
-  await dialog.getByRole("button", { name: "Commit plan" }).click();
 
   await expect(page.getByRole("status").getByText("Committed")).toBeVisible();
   await page.getByRole("button", { name: "Tasks 2" }).click();
