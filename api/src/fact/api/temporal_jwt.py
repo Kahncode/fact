@@ -5,7 +5,7 @@ The API signs each JWT with `temporal_jwt_key` (RS256) and publishes its public 
 (`GET /api/v1/temporal/jwks`), which Temporal's JWT claim mapper reads from `TEMPORAL_JWKS_URL`. A JWT carries
 `permissions: ["<namespace>:worker", ...]`, one for each namespace the caller's runs live in (its pools' projects'
 and the factory's, `fact.core.temporal_namespaces`; the caller names them), which fact's authorizer lets poll and
-complete activity tasks on `runner-*` queues of that namespace only, and expires after `temporal.jwt_lifetime`: the runner asks for a new one before then. Its `sub` names who
+complete activity tasks on `runner-*` and `past-cap-*` queues of that namespace only, and expires after `temporal.jwt_lifetime`: the runner asks for a new one before then. Its `sub` names who
 asked (`pool:<pool>`, or `service` for the factory's own credential). Never log a JWT.
 """
 
