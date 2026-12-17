@@ -1,7 +1,6 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-# From 0.24.3: no earlier version fills `$shared_<name>`, which these prompts use.
-fact: "~0.24.3"
+fact: "~0.25"
 repositories:
   - full_name: Kahncode/fact
     role: factory

@@ -2,7 +2,8 @@
 What `start_next` may start, read from the task mirror alone: no task source, no GitHub.
 
 A project's tasks are its ready rows (an open issue labeled `fact:ready`, or a due internal task), each with why it
-waits, if it does: PAUSED (its project is paused, `projects.paused`), FACTORY (a factory problem refuses it: its `fact`
+waits, if it does: PAUSED (its project is paused, `projects.paused`), BUDGET (it spent its daily budget,
+`fact.api.budgets`), FACTORY (a factory problem refuses it: its `fact`
 range only allows newer versions), INCOMPATIBLE (its
 `fact` range excludes this version, from its `.fact/project.yaml` (checkout or home) or the newest worker generation's
 record), NEEDS_HUMAN (the label), PARENT (an
@@ -45,6 +46,8 @@ def _own_hold(row: MirroredTask, gated_by: str | None) -> Hold | None:
 def _project_hold(member: Member) -> Hold | None:
     if member.paused:
         return Hold.PAUSED
+    if member.over_budget:
+        return Hold.BUDGET
     if not member.incompatible:
         return None
     return Hold.FACTORY if member.factory_problem else Hold.INCOMPATIBLE

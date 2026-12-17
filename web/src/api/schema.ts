@@ -703,6 +703,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/budget/lift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lift Budget
+         * @description Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response.
+         */
+        post: operations["lift_budget_api_v1_projects__project__budget_lift_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/chats": {
         parameters: {
             query?: never;
@@ -3617,6 +3637,40 @@ export interface components {
             other: number;
         };
         /**
+         * DaySpend
+         * @description A project's spend of the day against its budget, as the scheduler, the banner and Settings read it.
+         */
+        DaySpend: {
+            /** Budget Usd */
+            budget_usd: string | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Held
+             * @description Whether the budget holds the project now: reached today, and not lifted.
+             */
+            readonly held: boolean;
+            /**
+             * Lifted
+             * @default false
+             */
+            lifted: boolean;
+            /** Reached At */
+            reached_at?: string | null;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
+            /** Spent Usd */
+            spent_usd: string;
+            /** Unknown Steps */
+            unknown_steps: number;
+        };
+        /**
          * DemoOut
          * @description The demo a snapshot serves (`fact.api.demo`): the UI opens its project and takes its moment as now.
          */
@@ -4111,7 +4165,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted";
+        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted";
         /**
          * HumanNeed
          * @description What a gate needs from a person: a blocked agent session's `action` or `instruction`, or fact's own `retry`.
@@ -4454,7 +4508,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red";
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
@@ -4885,7 +4939,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "project_paused" | "pool_paused" | "default_branch_red";
+        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
         /** ProjectActivity */
         ProjectActivity: {
             /**
@@ -5031,6 +5085,7 @@ export interface components {
             settings_lines?: {
                 [key: string]: components["schemas"]["LineRange"];
             };
+            spend?: components["schemas"]["DaySpend"] | null;
             /**
              * Status
              * @default active
@@ -5663,16 +5718,24 @@ export interface components {
         RunEndCause: "out_of_attempts" | "timed_out" | "not_passed";
         /**
          * RunHold
-         * @description What holds a run going on: its pool's pause, until when (None: until a person resumes it) and why.
+         * @description What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why.
          */
         RunHold: {
             /** Detail */
             detail: string;
+            /** @default pool_pause */
+            held_by: components["schemas"]["RunHoldCause"];
             /** Paused Until */
             paused_until: string | null;
             /** Pool */
             pool: string;
         };
+        /**
+         * RunHoldCause
+         * @description What holds a run going on (`RunHold.held_by`).
+         * @enum {string}
+         */
+        RunHoldCause: "pool_pause" | "daily_budget";
         /** RunOut */
         RunOut: {
             /** Cache Read Tokens */
@@ -6750,7 +6813,7 @@ export interface components {
          * StepOutcome
          * @enum {string}
          */
-        StepOutcome: "passed" | "failed_checks" | "failed_error" | "needs_human" | "over_budget" | "stopped_by_monitor" | "stopped";
+        StepOutcome: "passed" | "failed_checks" | "failed_error" | "needs_human" | "stopped_by_monitor" | "stopped";
         /**
          * StepStatus
          * @enum {string}
@@ -8961,6 +9024,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PointOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lift_budget_api_v1_projects__project__budget_lift_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaySpend"] | null;
                 };
             };
             /** @description Validation Error */

@@ -9,6 +9,7 @@ A hold is the reason a ready task waits. It is shown, never hidden: the preview,
 | Hold | Why | Ends when |
 | --- | --- | --- |
 | `paused` | its project is paused | the project is resumed |
+| `budget` | its project spent its [daily budget](runner-pools.md#daily-budget) | 00:00 UTC, or an admin's Lift for today |
 | `factory` | a factory problem refuses its project, such as a `fact` range only a newer fact satisfies | the factory is fixed; Home shows it |
 | `incompatible` | its project's `fact` range excludes this version, or its settings cannot be read | the project changes it |
 | `needs_human` | it carries `fact:needs-human` | a person releases it, or a routing hold's cause is fixed |

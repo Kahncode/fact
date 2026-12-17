@@ -118,6 +118,8 @@ class Project(Base):
     base_ref: Mapped[str | None] = mapped_column(String(255))
     base_pushed_sha: Mapped[str | None] = mapped_column(String(40))
     base_pushed_at: Mapped[datetime | None] = _ts()
+    # when an admin last lifted its daily budget's hold (Lift for today): it lifts that UTC day's (`fact.core.budget`)
+    budget_lifted_at: Mapped[datetime | None] = _ts()
 
 
 class Repository(Base):

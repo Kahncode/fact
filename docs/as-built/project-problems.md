@@ -15,6 +15,7 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `no_runner` | no runner of its pool is connected; a `github` pool never has this | error |
 | `runner_problem` | a runner holds its slots, lacks a secret or refused the project; one per machine | error, or warning while another runner of the pool can work |
 | `pool_reserve` | a runner paused the pool for its usage | warning |
+| `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
 | `project_paused` | a person paused the project | info |
 | `pool_paused` | a person paused the pool | info |
 | `default_branch_red` | a repository's default branch has a failed check; one per repository | warning |
@@ -34,6 +35,7 @@ The API keeps the items of the others itself, from the same computation. An item
 | `config_unreadable:<project>` | `error` |
 | `no_runner:<project>:<pool>` | `no_runner` |
 | `pool_paused:<project>:<pool>:<case>` | `pool_paused` |
+| `budget_reached:<project>` | `budget_reached` |
 | `project_paused:<project>` | `project_paused` |
 | `default_branch_red:<project>:<owner/repo>` | `default_branch_red` |
 
@@ -43,7 +45,9 @@ Why one computation: it decides both the banner and the Inbox, so they cannot di
 
 Every task sync pass brings every project's items up to date; a project that fails is logged and does not stop the others. Some events do it at once for their project: a project or pool paused or resumed, the first runner connecting to a pool, and a change in a default branch's checks.
 
-The sync pass is needed because some causes have no event, such as a runner that stops sending heartbeats.
+The sync pass is needed because some causes have no event, such as a runner that stops sending heartbeats or a new UTC day ending a budget's hold.
+
+The same pass sends the daily budget's warning: once a project's spend of the day reaches 80% of its budget, one `budget_warning` item keyed `budget_warning:<project>:<UTC day>`. It only informs, so reading it resolves it, and the key makes it once a day.
 
 ## A red default branch
 

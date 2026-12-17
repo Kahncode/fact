@@ -6,6 +6,7 @@ import { Page } from "@/components/page";
 import { DangerZone } from "@/components/settings/danger-zone";
 import { PROJECT_FILE, SettingsActions } from "@/components/settings/edit-on-github";
 import {
+  BudgetSection,
   ExperimentsSection,
   GeneralSection,
   RepositoriesSection,
@@ -84,6 +85,7 @@ export function SettingsPage({
             {!factory && <RepositorySetupSections project={project} />}
             <WorkflowsSection project={loaded} />
             {factory ? <RunnerPoolSection project={loaded} /> : <RunnersSection project={loaded} />}
+            <BudgetSection project={loaded} />
             <ExperimentsSection project={loaded} />
             {!factory && <DangerZone project={loaded} onDeleted={onDeleted} />}
           </>

@@ -11,6 +11,7 @@ the pool was already paused (`since`, the start of the pause as it goes on, kept
 """
 
 from datetime import UTC, datetime
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -59,14 +60,22 @@ class PoolPause(BaseModel):
         return f"pool {self.pool} is paused until {until} by {self.set_by}: {self.reason}"
 
 
+class RunHoldCause(StrEnum):
+    """What holds a run going on (`RunHold.held_by`)."""
+
+    POOL_PAUSE = "pool_pause"  # its pool's pause
+    DAILY_BUDGET = "daily_budget"  # its project spent its daily budget (`fact.core.budget`), until 00:00 UTC
+
+
 class RunHold(BaseModel):
-    """What holds a run going on: its pool's pause, until when (None: until a person resumes it) and why."""
+    """What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why."""
 
     model_config = ConfigDict(frozen=True)
 
     pool: str
     paused_until: datetime | None
-    detail: str  # `PoolPause.detail`: who paused the pool, until when and why
+    detail: str  # `PoolPause.detail` (who paused the pool, until when and why), or `DaySpend.detail`
+    held_by: RunHoldCause = RunHoldCause.POOL_PAUSE
 
     @classmethod
     def of(cls, pause: PoolPause) -> RunHold:

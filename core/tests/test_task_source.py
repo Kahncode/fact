@@ -21,7 +21,7 @@ from fact.core.types import Task
 def _config(*, github: bool = True) -> ProjectConfig:
     fields: dict[str, object] = {
         "name": "p",
-        "fact": "~0.24",
+        "fact": "~0.25",
         "repositories": [{"full_name": "acme/app", "role": "app"}],
     }
     if github:

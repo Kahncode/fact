@@ -1,7 +1,7 @@
 """
 A project's problems: what stops or weakens the whole project (`docs/spec/project-problems.md`, Project problems).
 
-Ten cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
+Eleven cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
 /api/v1/projects/{project}/problems` lists them ordered: errors, then warnings, then info, and within a severity in
 the order of `ProblemCase`. The UI shows the first as the project's one banner. Each is also an item of the project's
 Inbox, resolved by the same state:
@@ -20,16 +20,18 @@ Inbox, resolved by the same state:
    `fact.api.routers.runner_projects`); one per machine, an error while no runner of the pool can take work, else a
    warning.
 7. `pool_reserve`: the pool is paused by a runner's usage reserve, until its reset: a warning.
-8. `project_paused`: the project is paused: info.
-9. `pool_paused`: the pool is paused by a person: info.
-10. `default_branch_red`: a registered repository's default branch head has a failed check run or status, as last
+8. `budget_reached`: the project spent its daily budget (`fact.api.budgets`), held until 00:00 UTC unless an admin
+   lifted it for today: a warning.
+9. `project_paused`: the project is paused: info.
+10. `pool_paused`: the pool is paused by a person: info.
+11. `default_branch_red`: a registered repository's default branch head has a failed check run or status, as last
    read (`fact.api.branch_checks`, never GitHub from here): a warning per repository, informational (no action).
 
 The refusals' Inbox items are the workers' own notifications (`error`, `runner_problem`); those of the API's own read
-of case 1 and of cases 4, 7, 8, 9 and 10 are kept here (`keep_notifications`): created while the case lasts (reopened
-when it comes back), resolved once it passes, keyed by project and cause (and pool): `config_unreadable:<project>`,
-`no_runner:<project>:<pool>`, `pool_paused:<project>:<pool>:<case>`, `project_paused:<project>`,
-`default_branch_red:<project>:<owner/repo>`. The task sync's pass keeps every project's (`keep_all`), and the events
+of case 1 and of cases 4, 7, 8, 9, 10 and 11 are kept here (`keep_notifications`): created while the case lasts
+(reopened when it comes back), resolved once it passes, keyed by project and cause (and pool):
+`config_unreadable:<project>`, `no_runner:<project>:<pool>`, `pool_paused:<project>:<pool>:<case>`,
+`budget_reached:<project>`, `project_paused:<project>`, `default_branch_red:<project>:<owner/repo>`. The task sync's pass keeps every project's (`keep_all`), and the events
 that change them keep their project's at once: a project paused or resumed, a pool paused or resumed, a runner
 connecting, a default branch's checks read again changing (`keep_soon`).
 
@@ -71,6 +73,7 @@ KEPT: dict[ProblemCase, NotificationType] = {
     ProblemCase.CONFIG_REFUSED: NotificationType.ERROR,
     ProblemCase.NO_RUNNER: NotificationType.NO_RUNNER,
     ProblemCase.POOL_RESERVE: NotificationType.POOL_PAUSED,
+    ProblemCase.BUDGET_REACHED: NotificationType.BUDGET_REACHED,
     ProblemCase.PROJECT_PAUSED: NotificationType.PROJECT_PAUSED,
     ProblemCase.POOL_PAUSED: NotificationType.POOL_PAUSED,
     ProblemCase.DEFAULT_BRANCH_RED: NotificationType.DEFAULT_BRANCH_RED,
@@ -81,6 +84,7 @@ KEPT_PREFIXES = (
     CONFIG_UNREADABLE,
     f"{NotificationType.NO_RUNNER}:",
     f"{NotificationType.POOL_PAUSED}:",
+    f"{NotificationType.BUDGET_REACHED}:",
     f"{NotificationType.PROJECT_PAUSED}:",
     DEFAULT_BRANCH_RED,
 )
@@ -177,6 +181,26 @@ def _pool_problems(state: ProblemState) -> list[ProjectProblem]:
     return found
 
 
+def _budget_reached(state: ProblemState) -> list[ProjectProblem]:
+    """Case 8: the project spent its daily budget and no admin lifted it for today."""
+    spend = state.spend
+    if spend is None or not spend.held:
+        return []
+    title = (
+        f"Daily budget of ${spend.budget_usd:.2f} reached (${spend.spent_usd:.2f} spent today): no new task starts and"
+        " runs in progress hold at their next runner step until 00:00 UTC."
+    )
+    return [
+        ProjectProblem(
+            case=ProblemCase.BUDGET_REACHED,
+            severity=NotificationSeverity.WARNING,
+            title=title,
+            dedupe_key=f"{NotificationType.BUDGET_REACHED}:{state.project}",
+            paused_until=spend.resets_at,
+        )
+    ]
+
+
 def ordered(problems: Iterable[ProjectProblem]) -> list[ProjectProblem]:
     """Errors, then warnings, then info; within a severity, in the cases' order (a stable sort keeps the rest)."""
     return sorted(problems, key=lambda p: (SEVERITY_ORDER.index(p.severity), CASE_ORDER.index(p.case)))
@@ -185,7 +209,7 @@ def ordered(problems: Iterable[ProjectProblem]) -> list[ProjectProblem]:
 def problems_of(state: ProblemState) -> list[ProjectProblem]:
     """Every problem of the project, ordered (`ordered`)."""
     found = [*_config_refused(state), *_factory_held(state), *_pool_problems(state), *runner_problems(state)]
-    found += red_branch_problems(state)
+    found += [*_budget_reached(state), *red_branch_problems(state)]
     if state.paused:
         found.append(
             ProjectProblem(

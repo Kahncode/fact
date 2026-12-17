@@ -10,8 +10,8 @@ on every machine of the pool. `start_next`:
    re-read and start;
 2. grants nothing while the factory is halted (`fact.api.factory_halt`, hold `halted`) or the pool is at its cap (the
    runs holding a slot, `fact.api.slots`); else grants a slot (the `slot_granted` signal) to the pool's oldest run
-   asking for one that its pause does not hold (`fact.api.run_holds`), as runs already going go before new work, even
-   while the scheduler is off: once a pause ends, the runs it held go first;
+   asking for one no hold holds (its pause, its project's budget: `fact.api.run_holds`), as runs already going go
+   before new work, even while the scheduler is off: once a hold ends, the runs it held go first;
 3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`);
 4. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue);
@@ -145,7 +145,7 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
         held = await held_by_project(session)
         if sum(held.get(m.project, 0) for m in counted(found_members, pool.name)) >= pool.max_concurrent_runs:
             return NextStart(pool=pool.name, reason=f"max_concurrent_runs {pool.max_concurrent_runs} reached")
-        requests = await run_holds.unheld_requests(session, pool, [m.project for m in on])
+        requests = await run_holds.unheld_requests(session, pool, on)
     skipped: list[Skipped] = []
     if requests and (granted := await _grant_first(state, pool.name, requests, lease, skipped)) is not None:
         return granted
@@ -156,7 +156,7 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
             return NextStart(pool=pool.name, skipped=skipped, reason=held_by[0], hold=held_by[1])
         found = await candidates(settings, session, on, await active_by_project(session))
     if not found:  # nothing waits: a background run may take the slot, never while a run asks for one back
-        background = [m.project for m in on if not m.paused and not m.incompatible]
+        background = [m.project for m in on if not (m.paused or m.incompatible or m.over_budget)]
         if requests or (begun := await start_background(state, background)) is None:
             return NextStart(pool=pool.name, skipped=skipped, reason="nothing ready")
         started = NextStart(pool=pool.name, started=[begun], skipped=skipped)

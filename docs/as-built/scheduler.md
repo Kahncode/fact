@@ -46,7 +46,7 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 9. Read the candidates from the mirror.
 10. Re-read each in turn and start the first still valid.
 
-Runs already going come before new work, so step 4 comes before every switch and capacity check, and answers to the cap and the pool's pause alone. While the pool is paused it grants only a run a person started during the pause ([what a pause holds](runner-pools.md#what-a-pause-holds)). Once the pause ends, the runs it held are granted before any new task.
+Runs already going come before new work, so step 4 comes before every switch and capacity check, and answers to the cap and the pool's pause alone. While the pool is paused it grants only a run a person started during the pause ([what a pause holds](runner-pools.md#what-a-pause-holds)), and while its project's daily budget holds it, only a run a person started once the budget was reached ([daily budget](runner-pools.md#daily-budget)). Once the hold ends, the runs it held are granted before any new task.
 
 With no candidate and no run asking for a slot, a background run takes the slot: a scoring run, else a benchmark run ([experiments and benchmarks](experiments-and-benchmarks.md)). Background runs therefore never delay real work.
 

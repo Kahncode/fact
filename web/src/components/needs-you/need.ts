@@ -19,6 +19,7 @@ export const PROBLEM_TYPES: ReadonlySet<string> = new Set([
   "runner_problem",
   "pool_paused",
   "project_paused",
+  "budget_reached",
   "default_branch_red",
 ]);
 

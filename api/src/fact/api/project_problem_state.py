@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+from fact.api.budgets import held_spends
 from fact.api.capacity import connected
 from fact.api.pool_pauses import effective_pauses
 from fact.api.pools import Member, factory_pools, read_member
@@ -68,6 +69,7 @@ async def state_of(settings: Settings, session: AsyncSession, project: Project) 
         notifications=await _notifications(session, project),
         config_error=member.config_error,
         red_branches=await _red_branches(session, project),
+        spend=(await held_spends(session, {project.name: member.budget_usd})).get(project.name),
     )
 
 

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
+from fact.core.budget import DaySpend
 from fact.core.capacity import RunnerSeen
 from fact.core.enums import NotificationSeverity
 from fact.core.models import Notification
@@ -23,6 +24,7 @@ class ProblemCase(StrEnum):
     RUNNER_PROBLEM = "runner_problem"
     DEPRECATED_CONFIG = "deprecated_config"  # #844: no source yet
     POOL_RESERVE = "pool_reserve"
+    BUDGET_REACHED = "budget_reached"
     PROJECT_PAUSED = "project_paused"
     POOL_PAUSED = "pool_paused"
     DEFAULT_BRANCH_RED = "default_branch_red"  # a warning, so after `pool_reserve` among the warnings
@@ -40,7 +42,8 @@ class ProjectProblem(BaseModel):
     pool: str | None = None  # the pool it is about, keyed `<project>/<pool>`
     machine_id: str | None = None  # the runner it is about
     refusal: Refusal | None = None  # a refusal's: whose problem it is, its file and line
-    paused_until: datetime | None = None  # a usage reserve's pause: when it ends (the UI shows it in local time)
+    # a usage reserve's pause, or a daily budget's hold: when it ends (the UI shows it in local time)
+    paused_until: datetime | None = None
     reason: str = ""  # a pool pause's reason, as its sender wrote it
 
 
@@ -68,6 +71,7 @@ class ProblemState:
     notifications: list[Notification] = field(default_factory=list)  # its open refusals, and the factory's naming it
     config_error: str = ""  # why the API's own read of its `.fact/project.yaml` fails to parse or validate
     red_branches: list[RedBranch] = field(default_factory=list)  # its repositories whose default branch is red
+    spend: DaySpend | None = None  # its spend of the day against its daily budget; None: it sets none
 
 
 def pool_name(key: str) -> str:

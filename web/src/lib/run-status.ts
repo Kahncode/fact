@@ -16,7 +16,6 @@ const STEP_OUTCOME_LABELS: Record<string, string> = {
   failed_checks: "Checks failed",
   failed_error: "Failed",
   needs_human: "Needs you",
-  over_budget: "Over budget",
   stopped_by_monitor: "Stopped by a monitor",
   stopped: "Stopped",
 };
