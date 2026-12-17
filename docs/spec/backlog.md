@@ -129,7 +129,7 @@ None of these has an issue.
 
 ### The local factory in Docker
 
-Run the pinned local factory as containers, as the Supabase CLI runs its stack: Postgres, Temporal, the API and one worker container per generation, with the CLI a thin Docker client. `no issue`
+Run the pinned local factory as containers, as the Supabase CLI runs its stack: Postgres, Temporal, the API and one worker container per generation, with the CLI a thin Docker client. #1126
 
 - It removes pinned checkouts and their builds, process adoption and stop files, the host's Temporal, Node and Python, most Windows-only failures, and the gap between a local and a hosted factory. CI builds one image per commit of `main`, so a pin becomes a `docker pull`. Draining is unchanged.
 - It costs a worker container that mounts the Docker socket, which is root on the host in effect. A `local` pool then needs an optional runner on the host, for projects that use host toolchains. A harness's credentials reach a runner container as environment variables or a mounted folder.
