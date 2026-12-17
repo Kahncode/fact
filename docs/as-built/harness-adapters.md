@@ -190,7 +190,7 @@ Pi has no permission checks, so `permission_mode` and `isolation` change nothing
 
 Pi declares `instructions`: they are appended to its system prompt with `--append-system-prompt <file>` (the same file as Claude Code's, which Pi reads because the path exists).
 
-An interactive turn that starts the session or whose message starts with `/` asks `pi --mode rpc -ne --no-session` (with `--approve` in a clone) for `get_commands`, which Pi answers without a model. The harness reports its skills (`skill:<name>`, run as `/skill:<name> args`, which Pi expands in json mode too) and its prompt templates. Pi's own commands, `/compact` among them, work only in its terminal and are not listed: such a message goes to the model as text.
+An interactive turn that starts the session or whose message starts with `/` asks `pi --mode rpc -ne --no-session` (with `--approve` in a clone) for `get_commands`, which Pi answers without a model. The harness reports its skills by their bare names and its prompt templates; a message starting with `/<skill>` is sent to Pi as `/skill:<skill>`, Pi's own name for it, which Pi expands in json mode too. Pi's own commands, `/compact` among them, work only in its terminal and are not listed: such a message goes to the model as text.
 
 Both were checked on Pi 1.10 in this sandbox, without a model: `get_commands` lists a project skill under `.agents/skills/`, and the source shows `/skill:` expanded for every prompt and `--append-system-prompt` reading a file.
 

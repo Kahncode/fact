@@ -11,6 +11,7 @@ from fact.core.harness_commands import AgentCommand, CommandsEvent
 from fact.core.harness_protocol import HarnessRequest, HarnessResult, UsageEvent, parse_event
 from fact.harness.pi import adapter
 from fact.harness.pi.adapter import CORRECTIVE_PROMPT, run_pi
+from fact.harness.pi.commands import PiCommands
 from fact.harness.pi.extension import SUBMIT_TOOL
 from fact.harness.pi.sessions import SESSIONS_DIR
 from fact.harness.pi.stream import limit_resets_at
@@ -227,15 +228,29 @@ async def test_an_interactive_turn_appends_its_instructions_and_reports_the_skil
     (run.cwd / "répo one").mkdir()
     run.streams(submit(ANSWER))
 
-    await run(instructions="Plan, never push.", working_directory="répo one", prompt_override="/skill:hello Ada")
+    await run(instructions="Plan, never push.", working_directory="répo one", prompt_override="/hello Ada")
 
     (call,) = run.calls()  # the listing is no session
     file = Path(call["argv"][call["argv"].index("--append-system-prompt") + 1])
     assert file.read_text(encoding="utf-8") == "Plan, never push."  # noqa: ASYNC240 - one small file
     assert not file.is_relative_to(run.cwd / "répo one")
-    assert call["prompt"] == "/skill:hello Ada"
+    assert call["prompt"] == "/skill:hello Ada"  # the skill's bare name, as Pi names it
     (listed,) = [e for e in run.events() if isinstance(e, CommandsEvent)]
     assert listed.commands == [
-        AgentCommand(name="skill:hello", description="Say hello to someone"),
+        AgentCommand(name="hello", description="Say hello to someone"),
         AgentCommand(name="fix-tests", description="Fix failing tests"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("text", "sent"),
+    [
+        ("/hello", "/skill:hello"),
+        ("/fix-tests now", "/fix-tests now"),  # a prompt template: Pi runs it by its own name
+        ("/hellothere Ada", "/hellothere Ada"),
+        ("say /hello", "say /hello"),
+    ],
+)
+def test_only_a_prompt_starting_with_a_skill_is_turned_into_pis_skill_command(text: str, sent: str) -> None:
+    listed = PiCommands(commands=[], skills=frozenset({"hello"}))
+    assert listed.prompt(text) == sent

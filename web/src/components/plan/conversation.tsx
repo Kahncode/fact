@@ -93,12 +93,12 @@ function QueuedMessage({
   );
 }
 
-/** A line of what happened (`fact`'s own message, what a checkpoint edited): mono 12 px, muted. */
 /** A command the agent ran by itself (`/compact`), or one refused in a chat: a notice, never a failed turn. */
 function commandNotice(text: string): Notice {
   return { noticeType: "compaction", severity: "info", text, nativeType: undefined };
 }
 
+/** A line of what happened (`fact`'s own message, what a checkpoint edited): mono 12 px, muted. */
 function Note({ children }: { children: ReactNode }) {
   return <li className="py-1 font-mono text-xs text-muted-foreground">{children}</li>;
 }

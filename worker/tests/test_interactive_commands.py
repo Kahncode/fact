@@ -3,7 +3,7 @@ A command in an interactive step (`docs/spec/planning-sessions.md`, Skills): sen
 
 On Claude Code (`instructions`), a message starting with `/<name>` is the whole prompt, the notes fact has for the agent
 moved into that turn's instructions; a turn that ended `command` is a notice that leaves the output and the plan's
-completeness as they were.
+completeness as they were, and gives its notes, which no model read, to the next message.
 """
 
 from typing import Any
@@ -51,7 +51,7 @@ class Turns:
             {"reply": "What should it do?"},
             {"reply": "Two tasks.", "output": {"tasks": ["a", "b"]}, "plan_complete": True},
         ]
-        outputs = {"status": "done", "summary": "turn", **answers[len(self.specs) - 1]}
+        outputs = {"status": "done", "summary": "turn", **answers[min(len(self.specs), 2) - 1]}
         return StepResult(outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1")
 
     @activity.defn(name=RECORD_MESSAGE)
@@ -74,6 +74,8 @@ async def test_a_command_goes_alone_and_compact_is_a_notice_that_keeps_the_plan(
             await _waiting(handle, 2)
             await _act(handle, SessionActionType.SEND, "/compact keep the tasks")
             after = await _waiting(handle, 3)
+            await _act(handle, SessionActionType.SEND, "Go on")
+            await _waiting(handle, 4)
         finally:
             await terminate_if_running(handle)
 
@@ -82,5 +84,6 @@ async def test_a_command_goes_alone_and_compact_is_a_notice_that_keeps_the_plan(
     assert command.context == "/compact keep the tasks"  # the command starts the prompt: the note is not before it
     assert "created a, b" in (command.instructions_context or "")
     assert "created a, b" not in (turns.specs[1].instructions_context or "")
-    last = turns.messages[-1]
-    assert (last.author_type, last.source, last.body) == (AuthorType.FACT, MessageSource.COMMAND, NOTICE)
+    notice = [m for m in turns.messages if m.source == MessageSource.COMMAND]
+    assert [(m.author_type, m.body) for m in notice] == [(AuthorType.FACT, NOTICE)]
+    assert "created a, b" in turns.specs[3].context  # no model read the command turn's notes: the next message has them

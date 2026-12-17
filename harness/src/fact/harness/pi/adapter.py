@@ -10,7 +10,8 @@ a resumed one is opened by its file (`--session`). The provider's key comes from
 pool's secrets the step's harness value names): Pi reads `OPENROUTER_API_KEY`, `OPENAI_API_KEY` and the like itself.
 A request's `instructions` are appended to Pi's system prompt on every turn (`--append-system-prompt` with the file
 `fact.harness.protocol_io.instructions_file` wrote, which Pi reads), and an interactive turn that starts the session or
-whose message starts with `/` reports Pi's commands (`fact.harness.pi.commands`): `/skill:<name> args` runs a skill.
+whose message starts with `/` reports Pi's commands (`fact.harness.pi.commands`): `/<skill> args` runs a skill, turned
+into Pi's `/skill:<skill> args`.
 
 Every line of Pi's stream is printed on stdout as it comes (the raw transcript), translated into fact's events and
 read into the result. A session that ends without calling `submit_answer` gets one corrective turn, the same session
@@ -194,12 +195,14 @@ async def run_pi(
     cwd = session.cwd
     version = await cli_version(list(command or _binary()), cwd, build_env())
     events.write(MessageEvent(role="user", text=request.prompt))
-    if request.instructions is not None and (not request.resume_session_id or command_name(request.prompt)):
+    prompt = request.prompt
+    if request.instructions is not None and (not request.resume_session_id or command_name(prompt)):
         listing = list_argv(command or _binary(), request.arguments, in_clone=session.in_clone)
         if (listed := await list_commands(listing, cwd, build_env())) is not None:
-            events.write(CommandsEvent(commands=listed))
+            events.write(CommandsEvent(commands=listed.commands))
+            prompt = listed.prompt(prompt)  # `/<skill>` as Pi runs it
     try:
-        await _run_pi(argv, request.prompt, session, events)
+        await _run_pi(argv, prompt, session, events)
         if _needs_correction(session):
             session.corrected = True
             session.resume = sessions.session_file(session.folder, session.session_id)
