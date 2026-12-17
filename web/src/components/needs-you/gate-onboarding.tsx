@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
@@ -21,12 +21,15 @@ export function ReviewGateCard({
   approveLabel,
   runId,
   controls,
+  chat,
 }: {
   question: string;
   /** What approving does, as the workflow named it; Open PR without. */
   approveLabel: string | null | undefined;
   runId: string | undefined;
   controls: GateControls;
+  /** Chat, the card's last action. */
+  chat?: ReactNode;
 }) {
   const { note, onDecide, answering, error, shortcuts = false } = controls;
   const form = useId();
@@ -82,6 +85,7 @@ export function ReviewGateCard({
         Request changes
       </Button>
       {runId && <StopButton stop={stop} busy={busy} shortcuts={shortcuts} />}
+      {chat}
     </NeedsYouCard>
   );
 }
@@ -91,11 +95,14 @@ export function ConnectGateCard({
   question,
   subject,
   controls,
+  chat,
 }: {
   question: string;
   /** The project being onboarded. */
   subject: string | null | undefined;
   controls: GateControls;
+  /** Chat, the card's last action. */
+  chat?: ReactNode;
 }) {
   const { onDecide, answering, error, shortcuts = false } = controls;
   return (
@@ -122,6 +129,7 @@ export function ConnectGateCard({
         <Icon name="time" />
         Connect later
       </Button>
+      {chat}
     </NeedsYouCard>
   );
 }

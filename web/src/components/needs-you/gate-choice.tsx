@@ -23,10 +23,13 @@ export function DecisionCard({
   question,
   labels,
   controls,
+  chat,
 }: {
   question: string;
   labels: ChoiceLabels | undefined;
   controls: GateControls;
+  /** Chat, the card's last action. */
+  chat?: ReactNode;
 }) {
   const { note, onDecide, answering, error, shortcuts = false } = controls;
   const form = useId();
@@ -84,6 +87,7 @@ export function DecisionCard({
           {labels?.decline_label ?? "Decline"} {shortcuts && <Kbd>x</Kbd>}
         </>,
       )}
+      {chat}
     </NeedsYouCard>
   );
 }

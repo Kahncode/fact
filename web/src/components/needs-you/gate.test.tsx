@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test } from "vitest";
 
@@ -7,6 +7,7 @@ import { asReader } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { GateCard, type GateDetails } from "@/components/needs-you/gate";
 import type { Decision } from "@/components/needs-you/gate-fields";
+import { http, server } from "@/test/server";
 
 // A gate's answer longer than the API takes (`GateAnswerIn.note`) is refused with a 422 the person cannot read: the
 // field says so and Approve and Decline (or Done, Answer and Try again, for a gate with a need) wait until it is shortened (DESIGN.md, Components: Field, Limit).
@@ -29,6 +30,7 @@ function Gate({
       need={need}
       details={details}
       runId={undefined}
+      gateId={undefined}
       controls={{
         note,
         onNote: setNote,
@@ -149,4 +151,59 @@ test("a reader of the connect card can open the onboarding view but not connect 
     "href",
     "/projects/widgets/onboarding",
   );
+});
+
+// Every gate's card ends with Chat (docs/spec/ui-inbox.md, Answering a gate): it opens the gate's chat, which reads the
+// run's branch, and shows it in its project's Chats. No card offers Discuss or Plan.
+
+const CHAT_KEY = "fact:_factory/gate-r1.needs_human-1";
+
+test.each([
+  ["a blocked agent's question", "instruction", undefined],
+  ["checks out of fixes", "retry", undefined],
+  ["onboarding's review", null, { card: "review" }],
+  ["onboarding's connect", null, { card: "connect", subject: "widgets" }],
+] as const)("Chat on %s's card opens the gate's chat", async (_gate, need, details) => {
+  const opened: string[] = [];
+  server.use(
+    http.post("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ params, response }) => {
+      opened.push(`${params.run_id}/${params.gate_id}`);
+      return response(201).json({
+        key: CHAT_KEY,
+        project: "acme",
+        run_id: "c1",
+        running: true,
+        gate_run_id: params.run_id,
+        gate_project: "acme",
+        gate_id: params.gate_id,
+        gate_open: true,
+        question: "Ship it?",
+        human_need: need,
+      });
+    }),
+  );
+  const { router } = renderWithRouter(
+    <GateCard
+      question="Ship it?"
+      need={need}
+      details={details}
+      runId="r1"
+      gateId="needs_human-1"
+      controls={{
+        note: "",
+        onNote: () => undefined,
+        onDecide: () => undefined,
+        answering: undefined,
+      }}
+    />,
+  );
+  const card = await screen.findByRole("region", { name: "Needs you" });
+  expect(within(card).queryByRole("button", { name: /Discuss|Plan/ })).toBeNull();
+
+  fireEvent.click(within(card).getByRole("button", { name: "Chat" }));
+
+  await expect.poll(() => opened).toEqual(["r1/needs_human-1"]);
+  await expect
+    .poll(() => router.state.location.pathname)
+    .toBe(`/projects/acme/chats/${encodeURIComponent(CHAT_KEY)}`);
 });

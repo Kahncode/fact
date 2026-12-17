@@ -114,3 +114,24 @@ The task stays open after that run. The task sync closes it `completed` once the
 Each experiment has one analysis task, `fact:_factory/analyze-<project>.<experiment>`, made at its first analysis, never ready and hidden from the Tasks list.
 
 Its run gives one read-only session the experiment's numbers and sampled transcripts, and records the answer as the run's `report` output. What the agent reads, and what starts an analysis, are in [experiments and benchmarks](experiments-and-benchmarks.md).
+
+## A gate's chat
+
+A gate's chat is an interactive session in which a person talks a gate through with an agent before answering it ([asking a person](../spec/asking-a-person.md), Talking it through). It runs the factory's `chat` workflow (`factory/.fact/workflows/chat.py`).
+
+A gate has one chat, its task `fact:_factory/gate-<run id>.<gate id>`, whose key names the gate. Its subject is the gated run's project, or an onboarding run's task's subject. It is never ready, the scheduler never starts it, `POST /runs` refuses it, and the Tasks list hides it.
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | For those who may answer the gate: creates the task the first time, then resumes its open run as it is, or starts a new one. 409 once the gate is closed. Audited. |
+| `GET` on the same path | Reads the chat: its task, project, last run and gate. |
+
+A new run is a person's start with trigger `plan`, working for the subject (`Run.for_project_id`), so its cost counts in that project's Insights, apart from the gated run's. Its light workspace holds the subject's repositories on the gated run's branch (`FoundTask.branch`: the task's branch, or a scheduled task's own for that run), falling back to the default branch where the run pushed nothing.
+
+The API builds its first context (`fact.api.gate_chat_context`): the task and its whole conversation, the gate's need and question, every step of the run with what it recorded, the run's outputs and PRs, and the chat's own conversation when a new run continues it. The question and each step's outputs are untrusted blocks, cut through their own limit (16 KB and 4 KB), so a CI log excerpt cannot end its block.
+
+The agent has `Read`, `Glob` and `Grep` alone, and the step is `writes=False`: it changes no file, so nothing is pushed, and the workflow posts nothing. Each answer may carry a `ProposedAnswer` (decision and instructions), the session's output, which the chat's panel offers to the person to edit and send through the gate's own route.
+
+Between messages the session takes the long wait, so leaving and coming back continues it, a worker restart too. Its workflow sets `notify_end = False`: its end sends no notification and reports nothing to its task.
+
+The chat ends with its gate. When the gate's step finishes (`PATCH /steps/{id}`), or the gated run ends (`PATCH /runs/{id}`), the API closes the chat's task `completed` and stops its open run with the reason `gate closed`, after the response.

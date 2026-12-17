@@ -2,26 +2,27 @@
 Find an internal task to start (`fact.api.run_start`): its mirror row, its body, and its subject's repositories.
 
 An onboarding subject's are its registered rows; an AI edit's subject, and an experiment's analysis's, is its home
-alone, from its registered row, nothing of its `.fact/` read (it may be refused).
+alone, from its registered row, nothing of its `.fact/` read (it may be refused). A gate's chat's subject is the gated
+run's project, with all its repositories, checked out on the gated run's branch (`gated_branch`).
 """
 
 from fact.api.mirror.internal import task_of
 from fact.api.mirror.store import find
 from fact.api.project_home import HomeError
 from fact.api.project_schedules import read_prompt
-from fact.api.run_start import FoundTask, StartError, Subject
+from fact.api.run_start import FoundTask, StartError, Subject, run_number
 from fact.api.task_ref import TaskCheck, TaskReadError, project_files
 from fact.core.config_files import ConfigError
 from fact.core.enums import ProjectStatus
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import Project, Repository
+from fact.core.models import Project, Repository, Run
 from fact.core.project_config import RepositoryConfig
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import is_analyze_task, is_edit_task, parse_key
+from fact.core.tasks import branch_name, gate_of_chat, is_analyze_task, is_edit_task, parse_key
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,6 +59,7 @@ async def find_internal(
     config, workflows = await project_files(settings, ref)
     task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
     edit = is_edit_task(row.key) or is_analyze_task(row.key)  # works for its subject, on its home alone
+    chat = gate_of_chat(row.key)  # a gate's chat works for its subject too, on the gated run's branch
     subject = await _subject(settings, session, registered, row.subject, home_only=edit)
     return FoundTask(
         ref,
@@ -68,9 +70,24 @@ async def find_internal(
         due_since=row.due_since,
         scheduled=row.cron is not None,
         subject=subject,
-        works_for=subject.ref if edit and subject is not None else None,
+        works_for=subject.ref if (edit or chat) and subject is not None else None,
         onboarding_choices=row.onboarding_choices,
+        branch=await gated_branch(session, chat[0]) if chat is not None else None,
     )
+
+
+async def gated_branch(session: AsyncSession, run_id: str) -> str:
+    """
+    Return the branch the gated run `run_id` works on: its task's, or a scheduled task's own for that run.
+
+    404 when the run is unknown.
+    """
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise StartError(404, f"The gate's run {run_id} is unknown")
+    row = await find(session, run.task_key)
+    scheduled = row is not None and row.cron is not None
+    return branch_name(run.task_key, run_number(run.workflow_id) if scheduled else None)
 
 
 async def _subject(

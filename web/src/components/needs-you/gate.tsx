@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { useAnswerGate } from "@/api/run-actions";
@@ -7,6 +7,7 @@ import type { IconName } from "@/lib/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { DecisionCard, type ChoiceLabels } from "@/components/needs-you/gate-choice";
 import { Asked, NoteField, type GateControls } from "@/components/needs-you/gate-fields";
+import { GateChatButton } from "@/components/needs-you/gate-chat-button";
 import { ConnectGateCard, ReviewGateCard } from "@/components/needs-you/gate-onboarding";
 import { StopButton } from "@/components/needs-you/gate-stop";
 import { useGateStop } from "@/components/needs-you/use-gate-stop";
@@ -19,8 +20,9 @@ import { noteTooLong } from "@/lib/gate-note";
 // Checks out of fixes show Try again (with optional instructions) and Stop. Done, Answer and Try again approve the gate with
 // the text as its note, which resumes the run; Stop is the run page's Stop. Onboarding's two gates have cards of their
 // own (`gate-onboarding.tsx`, by the `card` their details record). Any other gate with no need is a choice (a project's
-// own): Approve and Decline, or the names its workflow gave them. The inbox drives it (its `a`/`x` keys and its
-// own answer); everywhere else it answers the gate itself.
+// own): Approve and Decline, or the names its workflow gave them. Every card ends with Chat, which talks the gate through
+// with an agent first (`GateChatButton`). The inbox drives it (its `a`/`x` keys and its own answer); everywhere else it
+// answers the gate itself.
 
 type HumanNeed = Schemas["HumanNeed"];
 
@@ -57,11 +59,13 @@ function NeedCard({
   question,
   runId,
   controls,
+  chat,
 }: {
   need: HumanNeed;
   question: string;
   runId: string | undefined;
   controls: GateControls;
+  chat: ReactNode;
 }) {
   const { answering, error, shortcuts = false } = controls;
   const form = useId();
@@ -100,6 +104,7 @@ function NeedCard({
         {fields.submit} {shortcuts && <Kbd>a</Kbd>}
       </Button>
       {runId && <StopButton stop={stop} busy={busy} shortcuts={shortcuts} />}
+      {chat}
     </NeedsYouCard>
   );
 }
@@ -115,6 +120,7 @@ export function GateCard({
   need,
   details,
   runId,
+  gateId,
   controls,
 }: {
   question: string;
@@ -124,11 +130,20 @@ export function GateCard({
   details?: GateDetails | undefined;
   /** The gate's run, which Stop stops. */
   runId: string | null | undefined;
+  /** The gate, which Chat talks through; none: no Chat. */
+  gateId: string | null | undefined;
   controls: GateControls;
 }) {
+  const chat = runId && gateId ? <GateChatButton runId={runId} gateId={gateId} /> : null;
   if (need) {
     return (
-      <NeedCard need={need} question={question} runId={runId ?? undefined} controls={controls} />
+      <NeedCard
+        need={need}
+        question={question}
+        runId={runId ?? undefined}
+        controls={controls}
+        chat={chat}
+      />
     );
   }
   if (details?.card === "review") {
@@ -138,13 +153,21 @@ export function GateCard({
         approveLabel={details.approve_label}
         runId={runId ?? undefined}
         controls={controls}
+        chat={chat}
       />
     );
   }
   if (details?.card === "connect") {
-    return <ConnectGateCard question={question} subject={details.subject} controls={controls} />;
+    return (
+      <ConnectGateCard
+        question={question}
+        subject={details.subject}
+        controls={controls}
+        chat={chat}
+      />
+    );
   }
-  return <DecisionCard question={question} labels={details} controls={controls} />;
+  return <DecisionCard question={question} labels={details} controls={controls} chat={chat} />;
 }
 
 /** A gate answered from where it shows: the run's page, its step's panel, its task's page. */
@@ -173,6 +196,13 @@ export function OwnGate({
     error: answer.error?.message,
   };
   return (
-    <GateCard question={question} need={need} details={details} runId={runId} controls={controls} />
+    <GateCard
+      question={question}
+      need={need}
+      details={details}
+      runId={runId}
+      gateId={gateId}
+      controls={controls}
+    />
   );
 }

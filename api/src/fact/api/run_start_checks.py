@@ -16,7 +16,7 @@ from fact.core.pools import RunnerPoolSettings, find_pool
 from fact.core.project_config import project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_session_task
+from fact.core.tasks import is_gate_chat_task, is_session_task
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
@@ -74,9 +74,11 @@ def _planning(found: FoundTask) -> FoundTask:
     """
     Return the task to run with the project's planning workflow; 422 when the project names none.
 
-    A session task naming its own workflow (an AI edit's, the factory's `edit`) runs that one.
+    A session task naming its own workflow (an AI edit's, the factory's `edit`) runs that one, as a gate's chat task
+    runs the factory's `chat`.
     """
-    if found.workflow is not None and is_session_task(found.check.task.key):
+    key = found.check.task.key
+    if found.workflow is not None and (is_session_task(key) or is_gate_chat_task(key)):
         return found
     workflow = found.config.workflows.plan
     if workflow is None:

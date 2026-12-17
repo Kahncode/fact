@@ -66,7 +66,7 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_its_workflows
 
     tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
     assert (loaded.project, loaded.task_queue) == (FACTORY_PROJECT, "wf-_factory")
-    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Edit", "Onboard"]
+    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Chat", "Edit", "Onboard"]
     onboarding = TaskInfo(key="fact:_factory/onboard-acme", source="internal", title="Onboard acme", type="onboard")
     assert loaded.hooks["route"](onboarding).__name__ == "Onboard"  # its route hook, beside its workflows
     assert (loaded.home_sha, loaded.config_version, loaded.version) == (sha, tree, version_id(sha, tree))
@@ -91,7 +91,7 @@ async def test_a_worker_without_a_checkout_loads_the_same_version_fetched_at_the
 
     tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
     assert loaded.version == version_id(sha, tree)  # the build id a checkout gives it: its runs are pinned to it
-    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Edit", "Onboard"]
+    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Chat", "Edit", "Onboard"]
     assert settings.data_dir in loaded.checkout.parents
     assert (loaded.checkout / ".fact" / "prompts" / "edit.md").is_file()  # where its runs' prompts are read
 
