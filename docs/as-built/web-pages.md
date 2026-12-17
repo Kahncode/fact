@@ -188,6 +188,8 @@ The projects page is one table sorted by what needs you, with a search and filte
 
 New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and always asks where they run.
 
+The list of reachable repositories is read again whenever the page gets the focus, so a repository the App was just installed on shows up on coming back from GitHub; the `installation_id` and `setup_action` GitHub adds to `/new/project` are ignored. The picker tells an empty list (the App reaches no repository the person is an admin of, with the App's install link) from a filter that matches nothing. Before a project of one's own, an empty list gives way to the four steps to a first project (`components/projects/first-steps.tsx`), the first with **Install the GitHub App**.
+
 An onboarding project opens on its onboarding view until it is active. The view lays the factory's run out as a wizard: its stages, the current one with what it needs, Connect a runner beside it while that is open, and the setup checklist as advice. It names the run's cost as the factory's.
 
 While the run goes it can be stopped. Once it ended, Restart runs the same task again, picking up what is on GitHub, and Abandon deletes the project and can close its PR.
