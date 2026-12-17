@@ -153,12 +153,7 @@ export function ConnectRunner({
             This command has a new token. The one made before no longer works.
           </p>
         )}
-        <RunnerCommand
-          command={command()}
-          token={token}
-          firstName={firstName}
-          connected={runner !== undefined}
-        />
+        <RunnerCommand command={command()} token={token} firstName={firstName} />
         <p className="text-sm">
           It then asks the rest in the terminal: Docker or not, how many tasks at once, the
           harnesses and their secrets. Secrets stay on the machine; fact never sees them.

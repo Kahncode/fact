@@ -444,7 +444,8 @@ export interface paths {
         delete: operations["revoke_pool_token_api_v1_pools__project___pool__tokens__token_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Rename Pool Token */
+        patch: operations["rename_pool_token_api_v1_pools__project___pool__tokens__token_id__patch"];
         trace?: never;
     };
     "/api/v1/presigned/{key}": {
@@ -5204,6 +5205,11 @@ export interface components {
             /** Pool */
             pool: string;
         };
+        /** PoolTokenRename */
+        PoolTokenRename: {
+            /** Name */
+            name: string;
+        };
         /**
          * ProblemCase
          * @description The cases of Project problems, in their order within a severity.
@@ -8855,6 +8861,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_pool_token_api_v1_pools__project___pool__tokens__token_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                pool: string;
+                token_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoolTokenRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolTokenOut"];
+                };
             };
             /** @description Validation Error */
             422: {

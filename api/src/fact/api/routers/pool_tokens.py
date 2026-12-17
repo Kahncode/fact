@@ -17,6 +17,7 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
   (`fact.api.onboarding_connect.connect_pool`: its home's `runner_pool`, else the scaffold's `default`); the response
   is the only time the token is shown. A project's admin (who answers its onboarding's gates), a factory admin for the
   factory's.
+- `PATCH /api/v1/pools/{project}/{pool}/tokens/{id}`: rename it, which is its runner's name; the token keeps working.
 - `DELETE /api/v1/pools/{project}/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
 """
 
@@ -105,6 +106,10 @@ class RunnerPoolOut(BaseModel):
 
 
 class PoolTokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=TOKEN_NAME_MAX_CHARS)
+
+
+class PoolTokenRename(BaseModel):
     name: str = Field(min_length=1, max_length=TOKEN_NAME_MAX_CHARS)
 
 
@@ -247,6 +252,19 @@ async def create_pool_token(
     await audit.record(session, request, "pool.token_create", key, detail={"token_id": created.row.id})
     await session.commit()
     return PoolTokenCreated(record=_out(created.row), token=created.token)
+
+
+@router.patch("/pools/{project}/{pool}/tokens/{token_id}", dependencies=[ADMIN])
+async def rename_pool_token(  # noqa: PLR0913, PLR0917 - the path, the body and the request
+    project: str, pool: str, token_id: int, body: PoolTokenRename, request: Request, session: Session
+) -> PoolTokenOut:
+    key = pool_key(project, pool)
+    row = await tokens.rename(session, key, token_id, body.name.strip() or body.name)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Pool {key} has no token {token_id}")
+    await audit.record(session, request, "pool.token_rename", key, detail={"token_id": token_id})
+    await session.commit()
+    return _out(row)
 
 
 @router.delete(

@@ -9,7 +9,8 @@ is named by the whole SHA uv installed (read from the packages' `direct_url.json
 build id's 12 characters is found again under it. It is installed into a `.installing-<sha>` folder first and renamed
 once complete, so a half-installed venv is never taken for a version. `<data_dir>/versions/current` names the version
 the runner follows now: the installed `fact` is a thin launcher that runs `fact runner` from that venv
-(`fact.cli.relaunch`), so it never needs upgrading.
+(`fact.cli.relaunch`), so the runner never waits
+for it to be upgraded (`fact runner update`, `fact.cli.runner_update`, does that for the commands a person types).
 
 A drained version's generation record and venv are removed once its workers have exited (`VersionPruner`).
 A `fact runner` run from a checkout of fact, `fact control` and `fact dev --pinned` keep their checkouts
