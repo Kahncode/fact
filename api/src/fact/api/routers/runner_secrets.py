@@ -2,8 +2,8 @@
 The secrets a runner's projects need on it, by name, for `fact runner join` to ask for: `runner` routes only.
 
 `GET /api/v1/runner/projects/{project}/secrets` reads them from the project's workflow code (`fact.api.harness_secrets`),
-for a project of the caller's pools alone (403 otherwise). A project with no workflow of its own yet (being onboarded,
-or taking fact's stock ones) needs the stock ones'. One the code builds is missed here, and named in the runner's
+for a project of the caller's pools alone (403 otherwise). A project with no workflow yet (being onboarded) needs
+the stock ones'. One the code builds is missed here, and named in the runner's
 heartbeat once it loads the project. Never a value: fact stores none.
 """
 

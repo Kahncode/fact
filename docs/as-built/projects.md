@@ -40,7 +40,7 @@ Its config needs no repositories and no default workflow.
 
 The projects list does not carry the settings, since reading them may call GitHub once per project.
 
-`GET /api/v1/projects/{project}/workflows` lists each `.fact/workflows/<name>.yaml` with its stages' settings, and how each `ChangeSet` step of its code merges (method and auto-merge). An answer read from GitHub is kept for 180 seconds per project; a local checkout is read each time.
+`GET /api/v1/projects/{project}/workflows` lists each `.fact/workflows/<name>.yaml` with its stages' settings, and how each `ChangeSet` step of its code merges (method and auto-merge). A project that extends a base lists the base's files too, each naming its base, except those a file of its own replaces: the stock's come from the API's own `.fact/`, a repository base's from GitHub at its ref, so no runner needs to be connected (`api/src/fact/api/workflow_files.py`). A start takes its workflow's stage settings from the same files. During an upgrade the API's stock may be a version ahead of the one a runner still serves. An answer read from GitHub is kept for 180 seconds per project; a local checkout is read each time.
 
 The merge settings come from the code's syntax tree, because the API never imports a project's code. A value that is not a literal, or a name bound to one, is null and shown as set in code. One inherited from a class outside those files is not found.
 

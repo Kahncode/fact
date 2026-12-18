@@ -7860,6 +7860,18 @@ export interface components {
             running: boolean;
         };
         /**
+         * WorkflowBase
+         * @description Where a workflow file of a project's base is, for a link to it.
+         */
+        WorkflowBase: {
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+            /** Repo */
+            repo: string;
+        };
+        /**
          * WorkflowInsights
          * @description One workflow's numbers; with `version`, `headline`, `stages` and `manifest` count only that version's runs.
          */
@@ -7899,6 +7911,7 @@ export interface components {
         };
         /** WorkflowOut */
         WorkflowOut: {
+            base?: components["schemas"]["WorkflowBase"] | null;
             /**
              * Change Sets
              * @default []

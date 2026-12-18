@@ -10,7 +10,8 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 import httpx
-from fact.api.project_home import HomeError, project_settings, project_workflows
+from fact.api.project_home import HomeError, project_settings
+from fact.api.workflow_files import project_workflows
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubError
 from fact.core.project_config import ProjectConfig, for_project, load_project_config
@@ -47,16 +48,19 @@ class ProjectTasks:
 
 
 async def project_files(settings: Settings, ref: ProjectRef) -> tuple[ProjectConfig, dict[str, WorkflowConfig]]:
-    """Read the project's config and workflow files: from its local checkout, else its home's default branch."""
+    """Read the project's config and workflow files, its base's included: from its checkout, else its home on GitHub."""
     path = project_path(ref)
-    if path is None:
-        try:
-            return await project_settings(settings, ref), await project_workflows(settings, ref)
-        except HomeError as exc:
-            raise TaskReadError(str(exc)) from exc
-    config = for_project(
-        ref.name, await asyncio.to_thread(load_project_config, path, factory=is_factory(ref.name)), settings
-    )
+    try:
+        if path is None:
+            config = await project_settings(settings, ref)
+            return config, await project_workflows(settings, ref, config)
+        config = for_project(
+            ref.name, await asyncio.to_thread(load_project_config, path, factory=is_factory(ref.name)), settings
+        )
+        if config.extends is not None:
+            return config, await project_workflows(settings, ref, config)
+    except HomeError as exc:
+        raise TaskReadError(str(exc)) from exc
     return config, await asyncio.to_thread(load_workflow_configs, path)
 
 

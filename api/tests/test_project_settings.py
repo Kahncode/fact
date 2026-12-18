@@ -23,6 +23,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
             {
                 "name": "standard",
                 "path": ".fact/workflows/standard.yaml",
+                "base": None,
                 "stages": [
                     {"stage": "checks", "prompt": "fix_checks", "max_fixes": 3},
                 ],
@@ -38,6 +39,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
             {
                 "name": "hotfix",
                 "path": ".fact/workflows/standard.py",  # its code: it has no file of settings
+                "base": None,
                 "stages": [],
                 "change_sets": [
                     {
