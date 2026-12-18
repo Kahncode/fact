@@ -48,14 +48,20 @@ SERVING = (
 )
 
 
-async def _asked[T](call: Callable[[], Awaitable[T]]) -> T:
-    """Make the call, again after `RETRY_S` while Temporal answers with a passing error; the check's timeout ends it."""
+async def asked[T](call: Callable[[], Awaitable[T]]) -> T:
+    """
+    Make the call, again after `RETRY_S` while Temporal answers with a passing error or the call's own time is up.
+
+    The caller's `asyncio.timeout` around it ends the tries.
+    """
     while True:
         try:
             return await call()
         except RPCError as exc:
             if exc.status not in TRANSIENT:
                 raise
+        except TimeoutError:  # the call's own: the caller's arrives here as a cancellation
+            pass
         await asyncio.sleep(RETRY_S)
 
 
@@ -73,7 +79,7 @@ async def _needs_worker(client: Client, version: Version) -> bool:
         deployment_version=WorkerDeploymentVersion(deployment_name=deployment, build_id=build_id),
     )
     try:
-        response = await _asked(lambda: client.workflow_service.describe_worker_deployment_version(request))
+        response = await asked(lambda: client.workflow_service.describe_worker_deployment_version(request))
     except RPCError as exc:
         if exc.status != RPCStatusCode.NOT_FOUND:
             raise
@@ -85,7 +91,7 @@ async def _needs_worker(client: Client, version: Version) -> bool:
 
 async def _has_open_workflows(client: Client, version: Version) -> bool:
     try:
-        await _asked(
+        await asked(
             lambda: client.workflow_service.describe_namespace(DescribeNamespaceRequest(namespace=client.namespace))
         )
     except RPCError as exc:
@@ -94,7 +100,7 @@ async def _has_open_workflows(client: Client, version: Version) -> bool:
         raise
     deployment, build_id = version
     query = f'ExecutionStatus="Running" AND TemporalWorkerDeploymentVersion="{deployment}:{build_id}"'
-    return (await _asked(lambda: client.count_workflows(query))).count > 0
+    return (await asked(lambda: client.count_workflows(query))).count > 0
 
 
 def in_namespace(base: Client, settings: Settings, version: Version) -> Client:

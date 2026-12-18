@@ -186,7 +186,7 @@ While the factory is off, cleanup starts Temporal itself on `temporal.db`, alone
 
 A version with an open workflow pinned to it is kept whatever its drainage status. Why: Temporal refreshes the status every few minutes, and a server that just started may answer that it does not know a version.
 
-A version Temporal refuses to delete keeps its whole generation for the next cleanup. Temporal does so for about five minutes after the version's workers stopped polling.
+A version Temporal refuses to delete keeps its whole generation for the next cleanup. Cleanup says why. A delete Temporal does not answer within 5 seconds is asked again, for at most 30 seconds in all, since a server that just started can leave one unanswered. Temporal does so for about five minutes after the version's workers stopped polling.
 
 A generation whose versions are all the newest's loses its record and pins, but not the versions it shares ([upgrades](upgrades.md)).
 

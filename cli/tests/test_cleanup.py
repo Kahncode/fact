@@ -195,3 +195,15 @@ def test_cleanup_removes_a_superseded_generation_but_not_the_version_it_shares(
     assert previous.id not in [g.id for g in generations.all_generations(directory)]
     assert not (settings.pinned_dir / "projects" / "fact" / HOMES[3]).exists()
     assert current.versions()[0] not in temporal.deleted
+
+
+def test_cleanup_says_why_temporal_refused_a_version(settings: Settings, source: Path, temporal: Temporal) -> None:
+    first, *_ = _factory(settings, source)
+    temporal.refuse = set(first.versions())
+    said: list[str] = []
+    report = Report(dry_run=False, echo=said.append)
+
+    run_cleanup(settings, report, None, repo=source)
+
+    assert report.failures == 1
+    assert any(first.id in line and "it has active pollers" in line for line in said), said

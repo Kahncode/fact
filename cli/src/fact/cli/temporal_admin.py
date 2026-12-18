@@ -14,7 +14,7 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import timedelta
 
-from fact.cli.drainage import TIMEOUT_S, Version, in_namespace
+from fact.cli.drainage import TIMEOUT_S, Version, asked, in_namespace
 from fact.cli.supervisor import Changes, port_open
 from fact.core.schedule_config import TEMPORAL_SCHEDULE_PREFIX
 from fact.core.settings import Settings
@@ -31,6 +31,7 @@ from temporalio.service import RPCError, RPCStatusCode
 
 IDENTITY = "fact-cli"
 RETRY_S = 5.0  # between two tries at setting the retention
+DELETE_TRY_S = 5.0  # one try at deleting a version: a server that just started may never answer it
 
 
 async def _connect(settings: Settings) -> Client:
@@ -38,6 +39,7 @@ async def _connect(settings: Settings) -> Client:
 
 
 async def _delete(client: Client, version: Version) -> str | None:
+    """Delete one version, asked again while Temporal does not answer; return why it refused, None once it is gone."""
     deployment, build_id = version
     request = DeleteWorkerDeploymentVersionRequest(
         namespace=client.namespace,
@@ -45,7 +47,9 @@ async def _delete(client: Client, version: Version) -> str | None:
         identity=IDENTITY,
     )
     try:
-        await client.workflow_service.delete_worker_deployment_version(request)
+        await asked(
+            lambda: asyncio.wait_for(client.workflow_service.delete_worker_deployment_version(request), DELETE_TRY_S)
+        )
     except RPCError as exc:
         return None if exc.status == RPCStatusCode.NOT_FOUND else exc.message or str(exc)
     return None
@@ -64,7 +68,7 @@ def delete_versions(settings: Settings, versions: Sequence[Version]) -> dict[Ver
     try:
         return asyncio.run(run())
     except (RPCError, RuntimeError, OSError, TimeoutError) as exc:
-        return dict.fromkeys(versions, f"Temporal cannot be reached ({exc})")
+        return dict.fromkeys(versions, f"Temporal cannot be reached ({str(exc) or type(exc).__name__})")
 
 
 class TemporalUnreachableError(RuntimeError):
