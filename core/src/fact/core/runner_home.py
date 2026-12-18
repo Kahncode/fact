@@ -11,7 +11,8 @@ macOS, `$XDG_DATA_HOME/fact` else `~/.local/share/fact` elsewhere); `FACT_DATA_D
 - `pools/<project>.<pool>.env` (optional): any key it sets wins over `.env` for that pool alone.
 
 Both files are read through `Settings` (`fact.core.settings.config_file`: an installed `fact` reads this `fact.yaml`)
-and read again by the runner every minute, so a pool joined or left needs no restart (`fact runner join`, `leave`).
+and read again by the runner within a second of a change (it looks at their times every second, and reads them every
+minute whatever they say), so a pool joined or left needs no restart (`fact runner join`, `leave`).
 """
 
 import os

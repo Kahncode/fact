@@ -31,9 +31,9 @@ each config round and, once it answers, resolves the refusal and loads the pool'
 start it removes the session folders of chats whose run ended, and it stops its pools' shared light containers once
 idle (`light_sessions.py`).
 
-It reads its settings again every `READ_AGAIN_S` (`runner_config.read_again`): a pool `fact runner join` added to the runner
-home is served from then on, with its token on every call and its project loaded at the next config round, and one
-`leave` removed is served no more (`runner_pools.py`), without a restart; new slots, limits or a new type too.
+It reads its settings again within a second of a change to its home (`runner_config.keep_reading`): a pool `join`
+added is served, with its token on every call, advertised and its project loaded at once (its heartbeat and config
+round woken), and one `leave` removed is served no more (`runner_pools.py`), with no restart; slots, limits, type too.
 
 Every token its commands need, and the identity its clones commit as, come from the API
 for its runs (`run_github.py`). Every call it makes to the API carries the pool token of each pool it serves and its
@@ -76,7 +76,7 @@ from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_github import api_github
-from fact.worker.runner_config import Reissue, checked_settings, keep_reading
+from fact.worker.runner_config import Reissue, Wakes, checked_settings, keep_reading
 from fact.worker.runner_pools import RunnerPools, wanted
 from fact.worker.runners import LocalRunner
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
@@ -282,12 +282,13 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             bases=bases,
             pushes=lambda: registry.pushes,
         )
-        # it reads its pools again: one joined or left with no restart
+        versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
+        # it reads its pools again: one joined or left with no restart, advertised and loaded at once
+        wakes = Wakes(heartbeat=advertiser.woken, config=versions.woken)
         reading = asyncio.get_running_loop().create_task(
-            keep_reading(pools, http, machine_.id, type(settings), reissue=reissue)
+            keep_reading(pools, http, machine_.id, type(settings), reissue=reissue, wakes=wakes)
         )
         stack.push_async_callback(stop_task, reading)
-        versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         projects = await _make_current(clients, served, http, settings, runner_who(machine_))

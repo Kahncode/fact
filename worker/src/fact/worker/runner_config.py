@@ -1,14 +1,22 @@
 """
-A runner's settings (`fact.worker.runner_role`): checked at its start, and read again every `READ_AGAIN_S`.
+A runner's settings (`fact.worker.runner_role`): checked at its start, and read again as soon as the home changes.
 
 A runner holds no GitHub App key and no service token: `checked_settings` refuses to start with any
 (`fact.core.runner_auth.factory_secrets_held`). `read_again` serves the pools its settings name now: a pool
 `fact runner join` added to the runner home is served from then on, with its token on every call, and one `leave`
-removed is served no more (`runner_pools.py`), without a restart.
+removed is served no more (`runner_pools.py`), without a restart. `keep_reading` looks at the modification times of the
+home's `fact.yaml`, `.env` and `pools/*.env` every `LOOK_S` (stats alone: nothing is read while they stay the same)
+and reads the settings again once one changed, a file added or removed included, and every `READ_AGAIN_S` whatever
+they say. A read that changed the runner's settings wakes its heartbeat (`capacity.Advertiser`), and one that added a
+pool its config round too (`config_versions.ConfigVersions`): a pool joined is advertised and its project loaded within
+seconds, not at their next interval.
 """
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 from fact.core.logging import get_logger
@@ -20,14 +28,54 @@ from fact.core.runner_auth import (
     token_problem,
     without_factory_secrets,
 )
-from fact.core.settings import Settings
+from fact.core.runner_home import POOLS_DIR
+from fact.core.settings import Settings, config_file
 from fact.worker.runner_pools import RunnerPools
+from fact.worker.wake import Wake
 
 logger = get_logger(__name__)
-READ_AGAIN_S = 60.0  # how often the runner reads its settings again: a pool joined or left needs no restart
+READ_AGAIN_S = 60.0  # how often the runner reads its settings again whatever their files' times say
+LOOK_S = 1.0  # how often it looks at their files' times: a pool joined or left is taken within about a second
 
 
 type Reissue = Callable[[], Awaitable[None]]
+type Stamp = dict[str, tuple[int, int]]  # each home file present, by name, to its modification time and size
+
+
+@dataclass(frozen=True)
+class Wakes:
+    """The loops a read that changed the runner's settings wakes: its heartbeat; its config round for a pool added."""
+
+    heartbeat: Wake | None = None
+    config: Wake | None = None
+
+
+def home_stamp(home: Path) -> Stamp:
+    """Return the modification time and size of the home's `fact.yaml`, `.env` and `pools/*.env`, those present."""
+    stamp: Stamp = {}
+    for path in [home / "fact.yaml", home / ".env", *(home / POOLS_DIR).glob("*.env")]:
+        try:
+            info = path.stat()
+        except OSError:  # absent (or gone meanwhile): its absence is the stamp
+            continue
+        stamp[path.relative_to(home).as_posix()] = (info.st_mtime_ns, info.st_size)
+    return stamp
+
+
+class HomeWatch:
+    """Whether the runner reads its settings again now: a home file changed, or `READ_AGAIN_S` passed since the last."""
+
+    def __init__(self, home: Path, now: float, *, interval_s: float = READ_AGAIN_S) -> None:
+        self._home, self._interval_s = home, interval_s
+        self._stamp, self._read_at = home_stamp(home), now
+
+    def due(self, now: float) -> bool:
+        """Return whether to read now; when it does, the files' times and `now` are those of this read."""
+        stamp = home_stamp(self._home)
+        if stamp == self._stamp and now - self._read_at < self._interval_s:
+            return False
+        self._stamp, self._read_at = stamp, now
+        return True
 
 
 def set_credential(http: httpx.AsyncClient, settings: Settings, machine_id: str) -> None:
@@ -37,19 +85,21 @@ def set_credential(http: httpx.AsyncClient, settings: Settings, machine_id: str)
     http.headers.update(runner_headers(settings, machine_id))
 
 
-async def read_again(
+async def read_again(  # noqa: PLR0913 - the runner's pools, credential and the loops it wakes
     pools: RunnerPools,
     http: httpx.AsyncClient,
     machine_id: str,
     read: Callable[[], Settings],
     *,
     reissue: Reissue | None = None,
+    wakes: Wakes | None = None,
 ) -> bool:
     """
     Read the runner's settings again and serve the pools they name now; return whether the pools changed.
 
     A pool joined: its token on every call from now on, then served (`RunnerPools.reread`); a pool left: no longer
-    served, its token no longer sent. Settings that do not read (a hand edit with a mistake) change nothing.
+    served, its token no longer sent. Settings that do not read (a hand edit with a mistake) change nothing. A change
+    (pools, slots, a pool's type or limits) wakes `wakes.heartbeat`; a pool added, `wakes.config` too.
     """
     try:
         fresh = read()
@@ -66,6 +116,11 @@ async def read_again(
     added, left = pools.reread(fresh)
     if (added or left) and reissue is not None:
         await reissue()
+    wakes = wakes or Wakes()
+    if wakes.heartbeat is not None:
+        wakes.heartbeat.set()
+    if added and wakes.config is not None:
+        wakes.config.set()
     return bool(added or left)
 
 
@@ -76,13 +131,19 @@ async def keep_reading(  # noqa: PLR0913
     read: Callable[[], Settings],
     *,
     reissue: Reissue | None = None,
-    interval_s: float = READ_AGAIN_S,
+    wakes: Wakes | None = None,
+    home: Path | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    clock: Callable[[], float] = time.monotonic,
 ) -> None:
-    """`read_again` every `interval_s`, until canceled."""
+    """`read_again` once a file of `home` (the settings' folder) changed, or `READ_AGAIN_S` passed, until canceled."""
+    watch = HomeWatch(home or config_file().parent, clock())
     while True:
-        await asyncio.sleep(interval_s)
+        await sleep(LOOK_S)
+        if not watch.due(clock()):
+            continue
         try:
-            await read_again(pools, http, machine_id, read, reissue=reissue)
+            await read_again(pools, http, machine_id, read, reissue=reissue, wakes=wakes)
         except Exception:  # a bug here must not stop the runner: it serves the pools it has
             logger.exception("runner_settings_read_failed")
 

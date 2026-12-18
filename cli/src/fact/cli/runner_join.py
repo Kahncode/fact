@@ -4,9 +4,11 @@
 `join` adds a pool to the runner home, after the API took its token, and `configure` changes one joined or the
 machine's slots. With a person at the terminal they ask what the options do not say (`fact.cli.runner_setup`); with
 `--yes`, or no terminal, they ask nothing, and `configure` changes what its options name alone. A runner running reads
-the home again every minute (`fact.worker.runner_config.read_again`), so neither needs a restart. With no runner
-running, `join` installs the runner's user service when missing and starts it (`fact.cli.runner_service`;
-`--no-service`: the runner in the foreground). Never prints a token or a secret.
+the home again within a second of a change (`fact.worker.runner_config.keep_reading`), so neither needs a restart:
+`join` waits up to `JOIN_WAIT_S` for its pool to be connected, then shows the status. With no runner running, `join`
+installs the runner's user service when missing and starts it (`fact.cli.runner_service`; `--no-service`: the runner
+in the foreground), waiting for it only when asking (`CONNECT_WAIT_S`: a first start installs a version). Never prints
+a token or a secret.
 """
 
 from collections.abc import Callable
@@ -18,13 +20,14 @@ from fact.cli import prompts, runner_home_commands
 from fact.cli.prompts import Option, Prompts, TerminalPrompts
 from fact.cli.runner_home import Home, HomeError
 from fact.cli.runner_home_pools import add_pool, change_pool, check_join, copy_env_file, needed_secrets
-from fact.cli.runner_home_status import runner_running, status_lines, wait_connected
+from fact.cli.runner_home_status import CONNECT_WAIT_S, runner_running, status_lines, wait_connected
 from fact.cli.runner_service import SERVICE_LOG, ServiceError
 from fact.cli.runner_setup import RunnerSetup
 from fact.cli.runner_version import api_url, warn_outdated
 from fact.core.runner_home import pool_env_file, runner_home
 from fact.core.runner_settings import RunType
 
+JOIN_WAIT_S = 15.0  # how long `join` waits for a running runner to connect its pool: it reads the home within a second
 NOTHING_GIVEN = "without a terminal to ask in, name what to change: --slots, --type or --env-file"
 PROMPTS: Callable[[], Prompts] = TerminalPrompts  # tests put a stand-in here
 
@@ -56,7 +59,7 @@ def join(  # noqa: PLR0913 - its command-line options
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Ask nothing: take the options and the defaults.")] = False,
 ) -> None:
     """
-    Join a pool, asking how this machine runs it; a running runner takes it within a minute.
+    Join a pool, asking how this machine runs it; a running runner takes it within seconds.
 
     Else the runner's user service is installed when missing and started (`--no-service`: the runner runs in the
     foreground, until Ctrl-C).
@@ -77,14 +80,15 @@ def join(  # noqa: PLR0913 - its command-line options
     except KeyboardInterrupt:
         typer.echo(f"\nStopped: {pool} is not joined. The same command again asks what is left.", err=True)
         raise typer.Exit(1) from None
-    running = runner_running(home.folder)
-    typer.echo(f"Joined {pool}." + (" The runner takes it within a minute." if running else ""))
+    typer.echo(f"Joined {pool}.")
+    if runner_running(home.folder):  # it reads the home within a second, and advertises the pool at once
+        _wait(home, pool, "Waiting for the runner to connect it...", JOIN_WAIT_S)
+        return
     if not asking:
         _show(home, pool)
-    if not running:
-        _start(home, pool, no_service=no_service)
+    _start(home, pool, no_service=no_service)
     if asking:
-        _wait(home, pool)
+        _wait(home, pool, "Waiting for the runner to connect; the first time, it installs its fact version...")
 
 
 def _show(home: Home, pool: str) -> None:
@@ -110,10 +114,10 @@ def _start(home: Home, pool: str, *, no_service: bool) -> None:
         raise _fail(msg) from None
 
 
-def _wait(home: Home, pool: str) -> None:
-    """Show the runner's status once it connected for `pool`, or what to look at."""
-    typer.echo("Waiting for the runner to connect; the first time, it installs its fact version...")
-    connected = wait_connected(home.folder, pool)
+def _wait(home: Home, pool: str, waiting: str, timeout_s: float = CONNECT_WAIT_S) -> None:
+    """Show the runner's status once it connected for `pool` (within `timeout_s`), or what to look at."""
+    typer.echo(waiting)
+    connected = wait_connected(home.folder, pool, timeout_s=timeout_s)
     typer.echo("")
     for line in status_lines(home):
         typer.echo(line)
@@ -150,9 +154,7 @@ def configure(
     except KeyboardInterrupt:
         typer.echo("\nStopped: only the secrets already given are changed.", err=True)
         raise typer.Exit(1) from None
-    applied = (
-        "The runner applies it within a minute." if runner_running(home.folder) else "`fact runner start` runs it."
-    )
+    applied = "The runner applies it now." if runner_running(home.folder) else "`fact runner start` runs it."
     typer.echo(f"Saved. {applied}")
 
 

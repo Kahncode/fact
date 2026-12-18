@@ -1,9 +1,9 @@
 """
 New project config versions while the worker runs: load each one beside the old, drain the old one, then stop it.
 
-Every `worker.config_poll_seconds` the worker asks each registered project's home for its default branch's SHA
-(`git ls-remote`; with GitHub webhooks on, the head a `push` recorded, asked only as a fallback: `config_heads.py`).
-When the SHA moved, it reads that commit's `.fact/` tree hash in the current version's clone
+Every `worker.config_poll_seconds` (at once when `woken`) the worker asks each registered project's home for its default
+branch's SHA (`git ls-remote`; with GitHub webhooks on, the head a `push` recorded, asked only as a fallback:
+`config_heads.py`). When the SHA moved, it reads that commit's `.fact/` tree hash in the current version's clone
 (`VersionOps.tree`): the same tree (a commit outside `.fact/`) keeps the version, nothing loaded. Otherwise it loads
 that version (`loader.load_project`), starts its Temporal workers under its own build id and makes it current; the old
 one drains: its workers poll until Temporal reports no run pinned to it (`deployments.version_drained`), then stop. A
@@ -31,7 +31,6 @@ generation. A new fact version still needs `fact use` and a new generation. The 
 the factory's own (`factory_loader.py`), so its new version comes only with a new generation.
 """
 
-import asyncio
 from collections.abc import Callable
 
 from fact.core.factory_project import is_factory
@@ -43,6 +42,7 @@ from fact.worker.loader import ProjectWorkflows
 from fact.worker.refusal_book import RefusalBook
 from fact.worker.version_ops import VersionOps, base_sha_of, pin
 from fact.worker.version_stacks import WorkerStacks
+from fact.worker.wake import Wake
 
 log = get_logger(__name__)
 
@@ -60,6 +60,7 @@ class ConfigVersions:
         self._refusals = RefusalBook(ops.refused, ops.key, ops.resolve, ops.sweep)
         self.dropping: set[str] = set()  # deleted projects whose removal is not done yet
         self._watching = True
+        self.woken = Wake()  # set: the next round runs now (a runner's pool joined: its project loaded at once)
 
     async def start(
         self,
@@ -103,9 +104,9 @@ class ConfigVersions:
         await self._workers.aclose()
 
     async def run(self, interval_s: float) -> None:
-        """Watch and drain every `interval_s` until canceled; a round that fails is logged and the next one runs."""
+        """Watch and drain every `interval_s`, or once woken, until canceled; a failed round is logged, the next runs."""
         while True:
-            await asyncio.sleep(interval_s)
+            await self.woken.sleep(interval_s)
             try:
                 await self.check()
             except Exception:

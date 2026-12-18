@@ -73,6 +73,7 @@ def test_leave_refuses_while_the_pool_has_runs_unless_forced(
         lock.release()
     assert forced.exit_code == 0, forced.output
     assert "ends its 1 run(s) going on (r-1)" in forced.output
+    assert "Waiting for the runner to drop acme/docker...\n" in forced.output
     assert api.revoked == ["tok-acme"]
 
 
