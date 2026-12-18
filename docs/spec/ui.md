@@ -53,6 +53,7 @@ At the root there are only fixed words:
 | `/chats` | Home's Chats: every project's chats |
 | `/projects` | Every project |
 | `/new/project` | New project; `/new/<resource>` for what is created later, such as an organization |
+| `/github/installed` | No page: the GitHub App's Setup URL, where GitHub returns after an install or a change of its repositories. It goes at once to the page the install link was on (GitHub's `state`), or Home without one |
 | `/admin` | Factory admin pages: `/admin/pools`, `/admin/danger-zone`; `/admin/login`, the [admins' sign-in](access.md#sign-in-is-github-by-invitation), open signed out |
 | `/login` | Sign in |
 | `/api`, `/auth`, `/health` | The API's own |

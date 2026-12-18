@@ -9,6 +9,7 @@ import { Radio } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { CARD } from "@/components/ui/surface";
 import { GITHUB_APP_DOCS } from "@/lib/docs";
+import { installUrlFrom, useHere } from "@/lib/github-install";
 import { cn } from "@/lib/utils";
 
 const SHOWN = 50; // repositories listed at once; the filter narrows the rest
@@ -23,6 +24,7 @@ export function RepositoryPicker({
 }) {
   const reachable = useQuery(reachableRepositoriesQuery);
   const [filter, setFilter] = useState("");
+  const here = useHere();
   if (reachable.isPending) {
     return <Loading label="Loading the repositories fact can reach on GitHub…" />;
   }
@@ -52,7 +54,7 @@ export function RepositoryPicker({
         {installUrl && (
           <>
             {" "}
-            <a href={installUrl} className="text-sage-ink hover:underline">
+            <a href={installUrlFrom(installUrl, here)} className="text-sage-ink hover:underline">
               Install it on one
             </a>
             .
@@ -117,7 +119,7 @@ export function RepositoryPicker({
       {installUrl && (
         <p className="text-sm text-muted-foreground">
           Not listed?{" "}
-          <a href={installUrl} className="text-sage-ink hover:underline">
+          <a href={installUrlFrom(installUrl, here)} className="text-sage-ink hover:underline">
             Install the GitHub App on it
           </a>
           .

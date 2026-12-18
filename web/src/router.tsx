@@ -20,6 +20,7 @@ import { IMPROVE_ROUTES } from "@/improve-routes";
 import { rootRoute } from "@/root-route";
 import { inboxSearch } from "@/route-search";
 import { AdminPage } from "@/routes/admin";
+import { GitHubInstalledPage } from "@/routes/github-installed";
 import { homeChatsSearch } from "@/lib/chats-search";
 import { HomeChatsPage } from "@/routes/chats";
 import { HomePage } from "@/routes/home";
@@ -30,7 +31,7 @@ import { LOGIN_PATH } from "@/lib/session";
 
 // Pages and URLs (docs/spec/ui.md): `/` (your inbox across projects), `/chats` (every project's
 // chats), `/projects`,
-// `/new/project`, `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
+// `/new/project`, `/github/installed` (where GitHub returns after the App's install), `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
 // A signed-out browser sees `/login` and `/admin/login` (outside the app shell) and the pages of a public project, read
 // only (Public view); a page under `/admin` goes to `/admin/login`, any other to `/login`, and back to the page it asked
@@ -69,6 +70,22 @@ const newProjectRoute = createRoute({
         }
       />
     );
+  },
+});
+
+const githubRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/github",
+});
+
+const githubInstalledRoute = createRoute({
+  getParentRoute: () => githubRoute,
+  path: "installed",
+  validateSearch: (search: Record<string, unknown>): { state?: string | undefined } => ({
+    state: typeof search.state === "string" ? search.state : undefined,
+  }),
+  component: function GitHubInstalled() {
+    return <GitHubInstalledPage state={githubInstalledRoute.useSearch().state} />;
   },
 });
 
@@ -129,6 +146,7 @@ export const routeTree = rootRoute.addChildren([
   homeChatsRoute,
   projectsRoute,
   newProjectRoute,
+  githubRoute.addChildren([githubInstalledRoute]),
   adminRoute.addChildren([adminIndexRoute, adminLoginRoute, adminPoolsRoute, adminDangerZoneRoute]),
   projectRoute.addChildren([
     projectHomeRoute,

@@ -43,6 +43,8 @@ fact reaches GitHub through a GitHub App, a local factory too. Create one under 
 | Homepage URL | `https://github.com/Kahncode/fact` |
 | Callback URL | `http://localhost:8000/github/callback`, a placeholder GitHub requires and fact does not use |
 | OAuth during installation, device flow | Off |
+| Post installation, Setup URL | `http://localhost:5173/github/installed`, or the dev server's actual port. GitHub sends the person there after an install, and fact takes them back to the page they left |
+| Post installation, Redirect on update | On: adding a repository to an account that already has the App is an *update*, and without it fact's **Install the GitHub App on it** link would leave the person on GitHub |
 | Webhook | Off: a local factory polls the same events. To receive deliveries, forward them through a smee.io channel |
 | Contents, Pull requests, Issues | Read and write |
 | Workflows | Read and write: agents may change any file, `.github/workflows/` included |
