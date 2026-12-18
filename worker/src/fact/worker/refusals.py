@@ -22,12 +22,13 @@ machine and pool, the home SHA, the sandbox, the file and line), titled by whose
 """
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 
 import httpx
 from fact.core.enums import NotificationType
 from fact.core.logging import get_logger
+from fact.core.pools import pool_owner
 from fact.core.refusals import (
     CONTROL,
     FACTORY_REFUSED,
@@ -56,11 +57,18 @@ MACHINE_PROBLEMS = {
 
 @dataclass(frozen=True)
 class Who:
-    """The worker refusing: the control worker, or a runner by its machine id (and the pool it serves, if one)."""
+    """The worker refusing: the control worker, or a runner by its machine id and the pools it serves, read live."""
 
     worker: RefusalWorker = RefusalWorker.CONTROL
     machine_id: str | None = None
-    pool: str | None = None
+    pools: Collection[str] = ()  # the runner's own, which it changes as pools are joined and left
+
+    def pool_of(self, item: Refused) -> str | None:
+        """Return the pool the refusal concerns: the one it names, else its project's here, else the runner's only one."""
+        if item.pool is not None:
+            return item.pool
+        own = next((p for p in self.pools if item.project is not None and pool_owner(p) == item.project), None)
+        return own or (next(iter(self.pools)) if len(self.pools) == 1 else None)
 
     @property
     def runner(self) -> bool:
@@ -103,7 +111,7 @@ def _title(item: Refused, who: Who) -> str:
         problem = MACHINE_PROBLEMS.get(item.cause, MACHINE_PROBLEMS[LOAD])
         if not who.runner:
             return f"Worker `{CONTROL}`: {problem}"
-        pool = item.pool or who.pool
+        pool = who.pool_of(item)
         return f"Runner `{who.machine_id}`" + (f" (pool `{pool}`)" if pool else "") + f": {problem}"
     if item.refusal_class == RefusalClass.FACTORY:
         return _factory_title(item)
@@ -118,7 +126,7 @@ def refusal_of(item: Refused, who: Who) -> Refusal:
         refusal_class=item.refusal_class,
         worker=who.worker,
         machine_id=who.machine_id if who.runner else None,
-        pool=item.pool or who.pool,
+        pool=who.pool_of(item),
         home_sha=item.home_sha,
         sandbox=item.sandbox,
         file=item.file,

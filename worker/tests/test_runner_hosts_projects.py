@@ -86,6 +86,16 @@ def test_a_runner_holding_the_app_key_or_the_service_token_does_not_start() -> N
             checked_settings(settings, environ)
 
 
+async def test_a_runner_that_never_loaded_a_project_reads_the_head_of_the_first_it_joins(tmp_path: Path) -> None:
+    repo = HomeRepo(tmp_path)
+    sha = repo.push({".fact/workflows/quick.py": QUICK})
+    settings = Settings(data_dir=tmp_path / "fresh")  # a new runner's: no `pinned/` yet
+    workers = VersionWorkers(None, settings, None, Clones(repo.bare), None)  # type: ignore[arg-type] - never reached
+    ops = version_ops(workers, Served([], current=True), FACTORY, StaticRegistry())
+
+    assert await ops.head(HOME) == sha
+
+
 @pytest.mark.usefixtures("runs_local")
 async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
