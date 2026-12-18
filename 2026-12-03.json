@@ -5893,5 +5893,1890 @@
     "net": 15851,
     "files_changed": 646,
     "largest_commit": 6000
+  },
+  "rework": {
+    "14": {
+      "end": "724a6e709973b801e523c805b2589b93383e6438",
+      "added": 18449,
+      "survived": 13347,
+      "moved": 1969,
+      "reworked": 3133,
+      "modules": {
+        ".": {
+          "added": 1028,
+          "survived": 687,
+          "moved": 51,
+          "reworked": 290
+        },
+        "api": {
+          "added": 3751,
+          "survived": 2678,
+          "moved": 437,
+          "reworked": 636
+        },
+        "core": {
+          "added": 1213,
+          "survived": 969,
+          "moved": 146,
+          "reworked": 98
+        },
+        "harness": {
+          "added": 866,
+          "survived": 743,
+          "moved": 86,
+          "reworked": 37
+        },
+        "sdk": {
+          "added": 1528,
+          "survived": 1219,
+          "moved": 107,
+          "reworked": 202
+        },
+        "site": {
+          "added": 91,
+          "survived": 59,
+          "moved": 15,
+          "reworked": 17
+        },
+        "web": {
+          "added": 5347,
+          "survived": 3454,
+          "moved": 624,
+          "reworked": 1269
+        },
+        "worker": {
+          "added": 4625,
+          "survived": 3538,
+          "moved": 503,
+          "reworked": 584
+        }
+      },
+      "files": {
+        ".fact/prompts/plan.schema.json": {
+          "added": 9,
+          "survived": 8,
+          "moved": 0,
+          "reworked": 1
+        },
+        ".fact/workflows/plan.py": {
+          "added": 12,
+          "survived": 9,
+          "moved": 0,
+          "reworked": 3
+        },
+        ".fact/workflows/standard.py": {
+          "added": 29,
+          "survived": 5,
+          "moved": 5,
+          "reworked": 19
+        },
+        ".gitattributes": {
+          "added": 4,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 4
+        },
+        ".github/workflows/ci.yaml": {
+          "added": 6,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 3
+        },
+        ".pre-commit-config.yaml": {
+          "added": 8,
+          "survived": 6,
+          "moved": 0,
+          "reworked": 2
+        },
+        "api/openapi.json": {
+          "added": 522,
+          "survived": 488,
+          "moved": 0,
+          "reworked": 34
+        },
+        "api/route-policies.json": {
+          "added": 27,
+          "survived": 24,
+          "moved": 0,
+          "reworked": 3
+        },
+        "api/src/fact/api/authors.py": {
+          "added": 28,
+          "survived": 23,
+          "moved": 0,
+          "reworked": 5
+        },
+        "api/src/fact/api/draft_branches.py": {
+          "added": 50,
+          "survived": 48,
+          "moved": 0,
+          "reworked": 2
+        },
+        "api/src/fact/api/held_notifications.py": {
+          "added": 26,
+          "survived": 24,
+          "moved": 0,
+          "reworked": 2
+        },
+        "api/src/fact/api/insight_workflow.py": {
+          "added": 11,
+          "survived": 10,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/src/fact/api/mirror/compute.py": {
+          "added": 15,
+          "survived": 13,
+          "moved": 0,
+          "reworked": 2
+        },
+        "api/src/fact/api/mirror/trust.py": {
+          "added": 44,
+          "survived": 41,
+          "moved": 0,
+          "reworked": 3
+        },
+        "api/src/fact/api/notification_resolve.py": {
+          "added": 10,
+          "survived": 6,
+          "moved": 0,
+          "reworked": 4
+        },
+        "api/src/fact/api/onboarding.py": {
+          "added": 28,
+          "survived": 1,
+          "moved": 10,
+          "reworked": 17
+        },
+        "api/src/fact/api/planning_expiry.py": {
+          "added": 7,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 7
+        },
+        "api/src/fact/api/planning_sessions.py": {
+          "added": 196,
+          "survived": 170,
+          "moved": 0,
+          "reworked": 26
+        },
+        "api/src/fact/api/project_delete.py": {
+          "added": 3,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/src/fact/api/repository_admins.py": {
+          "added": 154,
+          "survived": 0,
+          "moved": 12,
+          "reworked": 142
+        },
+        "api/src/fact/api/routers/artifacts.py": {
+          "added": 3,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/src/fact/api/routers/human.py": {
+          "added": 10,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 10
+        },
+        "api/src/fact/api/routers/interactive.py": {
+          "added": 53,
+          "survived": 26,
+          "moved": 0,
+          "reworked": 27
+        },
+        "api/src/fact/api/routers/notifications.py": {
+          "added": 73,
+          "survived": 0,
+          "moved": 70,
+          "reworked": 3
+        },
+        "api/src/fact/api/routers/planning.py": {
+          "added": 76,
+          "survived": 64,
+          "moved": 0,
+          "reworked": 12
+        },
+        "api/src/fact/api/routers/project_onboarding.py": {
+          "added": 15,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 15
+        },
+        "api/src/fact/api/routers/project_repositories.py": {
+          "added": 42,
+          "survived": 24,
+          "moved": 2,
+          "reworked": 16
+        },
+        "api/src/fact/api/routers/project_tasks.py": {
+          "added": 69,
+          "survived": 26,
+          "moved": 39,
+          "reworked": 4
+        },
+        "api/src/fact/api/routers/run_outputs.py": {
+          "added": 11,
+          "survived": 10,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/src/fact/api/routers/run_start.py": {
+          "added": 54,
+          "survived": 28,
+          "moved": 14,
+          "reworked": 12
+        },
+        "api/src/fact/api/routers/runner_github.py": {
+          "added": 13,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 11
+        },
+        "api/src/fact/api/routers/runs.py": {
+          "added": 19,
+          "survived": 3,
+          "moved": 11,
+          "reworked": 5
+        },
+        "api/src/fact/api/routers/search.py": {
+          "added": 5,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/src/fact/api/routers/stream.py": {
+          "added": 22,
+          "survived": 21,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/src/fact/api/run_instructions.py": {
+          "added": 95,
+          "survived": 94,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/src/fact/api/run_start.py": {
+          "added": 40,
+          "survived": 20,
+          "moved": 16,
+          "reworked": 4
+        },
+        "api/src/fact/api/schedule_switch.py": {
+          "added": 39,
+          "survived": 37,
+          "moved": 0,
+          "reworked": 2
+        },
+        "api/src/fact/api/sync/actions.py": {
+          "added": 35,
+          "survived": 29,
+          "moved": 0,
+          "reworked": 6
+        },
+        "api/src/fact/api/task_filter.py": {
+          "added": 10,
+          "survived": 7,
+          "moved": 0,
+          "reworked": 3
+        },
+        "api/src/fact/api/task_planned_by.py": {
+          "added": 35,
+          "survived": 34,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/src/fact/api/task_queue.py": {
+          "added": 16,
+          "survived": 15,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/tests/conftest.py": {
+          "added": 8,
+          "survived": 7,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/tests/issues_env.py": {
+          "added": 66,
+          "survived": 62,
+          "moved": 0,
+          "reworked": 4
+        },
+        "api/tests/mirror_github.py": {
+          "added": 28,
+          "survived": 27,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/tests/route_matrix_oracle.py": {
+          "added": 14,
+          "survived": 13,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/tests/test_audit.py": {
+          "added": 13,
+          "survived": 12,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/tests/test_insight_workflow.py": {
+          "added": 39,
+          "survived": 0,
+          "moved": 31,
+          "reworked": 8
+        },
+        "api/tests/test_interactive.py": {
+          "added": 96,
+          "survived": 71,
+          "moved": 0,
+          "reworked": 25
+        },
+        "api/tests/test_issue_trust.py": {
+          "added": 179,
+          "survived": 177,
+          "moved": 0,
+          "reworked": 2
+        },
+        "api/tests/test_planning.py": {
+          "added": 163,
+          "survived": 108,
+          "moved": 13,
+          "reworked": 42
+        },
+        "api/tests/test_planning_drafts.py": {
+          "added": 107,
+          "survived": 106,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/tests/test_pool_pauses.py": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/tests/test_project_delete.py": {
+          "added": 11,
+          "survived": 10,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/tests/test_project_settings.py": {
+          "added": 16,
+          "survived": 12,
+          "moved": 2,
+          "reworked": 2
+        },
+        "api/tests/test_project_tasks.py": {
+          "added": 76,
+          "survived": 6,
+          "moved": 65,
+          "reworked": 5
+        },
+        "api/tests/test_public_projects.py": {
+          "added": 43,
+          "survived": 38,
+          "moved": 0,
+          "reworked": 5
+        },
+        "api/tests/test_repository_admins.py": {
+          "added": 237,
+          "survived": 0,
+          "moved": 101,
+          "reworked": 136
+        },
+        "api/tests/test_routes.py": {
+          "added": 52,
+          "survived": 7,
+          "moved": 34,
+          "reworked": 11
+        },
+        "api/tests/test_runner_github.py": {
+          "added": 35,
+          "survived": 26,
+          "moved": 8,
+          "reworked": 1
+        },
+        "api/tests/test_runs.py": {
+          "added": 12,
+          "survived": 10,
+          "moved": 0,
+          "reworked": 2
+        },
+        "core/src/fact/core/activity_contract.py": {
+          "added": 28,
+          "survived": 10,
+          "moved": 2,
+          "reworked": 16
+        },
+        "core/src/fact/core/activity_inputs.py": {
+          "added": 116,
+          "survived": 3,
+          "moved": 104,
+          "reworked": 9
+        },
+        "core/src/fact/core/enums.py": {
+          "added": 13,
+          "survived": 12,
+          "moved": 0,
+          "reworked": 1
+        },
+        "core/src/fact/core/fact_harness.py": {
+          "added": 20,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 6
+        },
+        "core/src/fact/core/follow_ups.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "core/src/fact/core/gates.py": {
+          "added": 11,
+          "survived": 9,
+          "moved": 0,
+          "reworked": 2
+        },
+        "core/src/fact/core/harness_protocol.py": {
+          "added": 174,
+          "survived": 162,
+          "moved": 0,
+          "reworked": 12
+        },
+        "core/src/fact/core/onboarding.py": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "core/src/fact/core/proposal.py": {
+          "added": 51,
+          "survived": 47,
+          "moved": 0,
+          "reworked": 4
+        },
+        "core/src/fact/core/repository_setup.py": {
+          "added": 37,
+          "survived": 34,
+          "moved": 0,
+          "reworked": 3
+        },
+        "core/src/fact/core/review_inputs.py": {
+          "added": 5,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 2
+        },
+        "core/src/fact/core/settings.py": {
+          "added": 12,
+          "survived": 0,
+          "moved": 3,
+          "reworked": 9
+        },
+        "core/src/fact/core/stock_sandboxes/light/Dockerfile": {
+          "added": 2,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 1
+        },
+        "core/src/fact/core/tasks/base.py": {
+          "added": 19,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 3
+        },
+        "core/src/fact/core/tasks/github_creates.py": {
+          "added": 30,
+          "survived": 24,
+          "moved": 0,
+          "reworked": 6
+        },
+        "core/src/fact/core/tasks/github_issues.py": {
+          "added": 29,
+          "survived": 27,
+          "moved": 0,
+          "reworked": 2
+        },
+        "core/src/fact/core/tasks/github_views.py": {
+          "added": 2,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 1
+        },
+        "core/src/fact/core/tasks/issue_trust.py": {
+          "added": 173,
+          "survived": 169,
+          "moved": 1,
+          "reworked": 3
+        },
+        "core/src/fact/core/tasks/views.py": {
+          "added": 15,
+          "survived": 11,
+          "moved": 0,
+          "reworked": 4
+        },
+        "core/src/fact/core/types.py": {
+          "added": 66,
+          "survived": 32,
+          "moved": 30,
+          "reworked": 4
+        },
+        "core/tests/fake_github_tracker.py": {
+          "added": 16,
+          "survived": 15,
+          "moved": 0,
+          "reworked": 1
+        },
+        "core/tests/test_apply_proposal.py": {
+          "added": 61,
+          "survived": 60,
+          "moved": 0,
+          "reworked": 1
+        },
+        "core/tests/test_issue_trust.py": {
+          "added": 53,
+          "survived": 49,
+          "moved": 0,
+          "reworked": 4
+        },
+        "core/tests/test_repository_setup.py": {
+          "added": 28,
+          "survived": 27,
+          "moved": 0,
+          "reworked": 1
+        },
+        "factory/.fact/workflows/onboard.py": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "harness/src/fact/harness/claude_code/adapter.py": {
+          "added": 139,
+          "survived": 124,
+          "moved": 12,
+          "reworked": 3
+        },
+        "harness/src/fact/harness/claude_code/collector.py": {
+          "added": 84,
+          "survived": 74,
+          "moved": 0,
+          "reworked": 10
+        },
+        "harness/src/fact/harness/claude_code/events.py": {
+          "added": 88,
+          "survived": 76,
+          "moved": 2,
+          "reworked": 10
+        },
+        "harness/src/fact/harness/claude_code/sessions.py": {
+          "added": 40,
+          "survived": 32,
+          "moved": 0,
+          "reworked": 8
+        },
+        "harness/src/fact/harness/process.py": {
+          "added": 82,
+          "survived": 76,
+          "moved": 0,
+          "reworked": 6
+        },
+        "pyproject.toml": {
+          "added": 23,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 7
+        },
+        "scripts/image_smoke.py": {
+          "added": 11,
+          "survived": 7,
+          "moved": 0,
+          "reworked": 4
+        },
+        "scripts/pencil_masks.py": {
+          "added": 235,
+          "survived": 186,
+          "moved": 0,
+          "reworked": 49
+        },
+        "scripts/seeded_api.py": {
+          "added": 26,
+          "survived": 10,
+          "moved": 9,
+          "reworked": 7
+        },
+        "scripts/seeded_factory.py": {
+          "added": 149,
+          "survived": 145,
+          "moved": 0,
+          "reworked": 4
+        },
+        "scripts/seeded_github.py": {
+          "added": 52,
+          "survived": 50,
+          "moved": 0,
+          "reworked": 2
+        },
+        "scripts/seeded_live.py": {
+          "added": 8,
+          "survived": 7,
+          "moved": 0,
+          "reworked": 1
+        },
+        "scripts/seeded_planning.py": {
+          "added": 63,
+          "survived": 50,
+          "moved": 11,
+          "reworked": 2
+        },
+        "scripts/tests/test_pencil_masks.py": {
+          "added": 122,
+          "survived": 78,
+          "moved": 0,
+          "reworked": 44
+        },
+        "scripts/tests/test_web_sketches.py": {
+          "added": 52,
+          "survived": 0,
+          "moved": 14,
+          "reworked": 38
+        },
+        "scripts/web_sketches.py": {
+          "added": 109,
+          "survived": 0,
+          "moved": 12,
+          "reworked": 97
+        },
+        "sdk/api-snapshot.json": {
+          "added": 437,
+          "survived": 431,
+          "moved": 0,
+          "reworked": 6
+        },
+        "sdk/src/fact/sdk/agents.py": {
+          "added": 7,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 6
+        },
+        "sdk/src/fact/sdk/base.py": {
+          "added": 28,
+          "survived": 26,
+          "moved": 0,
+          "reworked": 2
+        },
+        "sdk/src/fact/sdk/change_set_flow.py": {
+          "added": 59,
+          "survived": 32,
+          "moved": 18,
+          "reworked": 9
+        },
+        "sdk/src/fact/sdk/checkpoints.py": {
+          "added": 80,
+          "survived": 9,
+          "moved": 57,
+          "reworked": 14
+        },
+        "sdk/src/fact/sdk/checks.py": {
+          "added": 5,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 2
+        },
+        "sdk/src/fact/sdk/classify.py": {
+          "added": 17,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 1
+        },
+        "sdk/src/fact/sdk/converse.py": {
+          "added": 25,
+          "survived": 22,
+          "moved": 0,
+          "reworked": 3
+        },
+        "sdk/src/fact/sdk/failures.py": {
+          "added": 38,
+          "survived": 34,
+          "moved": 0,
+          "reworked": 4
+        },
+        "sdk/src/fact/sdk/interactive.py": {
+          "added": 157,
+          "survived": 81,
+          "moved": 22,
+          "reworked": 54
+        },
+        "sdk/src/fact/sdk/interactive_drafts.py": {
+          "added": 65,
+          "survived": 52,
+          "moved": 4,
+          "reworked": 9
+        },
+        "sdk/src/fact/sdk/interactive_session.py": {
+          "added": 46,
+          "survived": 40,
+          "moved": 0,
+          "reworked": 6
+        },
+        "sdk/src/fact/sdk/interactive_turns.py": {
+          "added": 91,
+          "survived": 82,
+          "moved": 0,
+          "reworked": 9
+        },
+        "sdk/src/fact/sdk/library_stages.py": {
+          "added": 12,
+          "survived": 9,
+          "moved": 0,
+          "reworked": 3
+        },
+        "sdk/src/fact/sdk/lifecycle.py": {
+          "added": 38,
+          "survived": 30,
+          "moved": 0,
+          "reworked": 8
+        },
+        "sdk/src/fact/sdk/onboarding.py": {
+          "added": 7,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 7
+        },
+        "sdk/src/fact/sdk/planning.py": {
+          "added": 175,
+          "survived": 162,
+          "moved": 2,
+          "reworked": 11
+        },
+        "sdk/src/fact/sdk/review_wait.py": {
+          "added": 29,
+          "survived": 24,
+          "moved": 0,
+          "reworked": 5
+        },
+        "sdk/src/fact/sdk/sessions.py": {
+          "added": 5,
+          "survived": 1,
+          "moved": 1,
+          "reworked": 3
+        },
+        "sdk/src/fact/sdk/template/prompts/plan.schema.json": {
+          "added": 9,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 9
+        },
+        "sdk/src/fact/sdk/template/workflows/plan.py": {
+          "added": 12,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 12
+        },
+        "sdk/src/fact/sdk/types.py": {
+          "added": 16,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 16
+        },
+        "sdk/tests/test_checkpoint_limits.py": {
+          "added": 45,
+          "survived": 43,
+          "moved": 0,
+          "reworked": 2
+        },
+        "sdk/tests/test_workflow.py": {
+          "added": 2,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 1
+        },
+        "site/src/assets/illustrations/factory.jpg": {
+          "added": 3,
+          "survived": 0,
+          "moved": 1,
+          "reworked": 2
+        },
+        "site/src/assets/illustrations/shepherd.jpg": {
+          "added": 3,
+          "survived": 0,
+          "moved": 1,
+          "reworked": 2
+        },
+        "site/src/assets/illustrations/tightrope.jpg": {
+          "added": 3,
+          "survived": 0,
+          "moved": 1,
+          "reworked": 2
+        },
+        "site/src/components/Illustration.astro": {
+          "added": 11,
+          "survived": 8,
+          "moved": 0,
+          "reworked": 3
+        },
+        "site/src/components/PencilImage.astro": {
+          "added": 33,
+          "survived": 29,
+          "moved": 0,
+          "reworked": 4
+        },
+        "site/src/lib/pencil.ts": {
+          "added": 20,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 4
+        },
+        "web/design/index.html": {
+          "added": 98,
+          "survived": 61,
+          "moved": 0,
+          "reworked": 37
+        },
+        "web/e2e/home.spec.ts": {
+          "added": 4,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/e2e/plan.spec.ts": {
+          "added": 72,
+          "survived": 47,
+          "moved": 0,
+          "reworked": 25
+        },
+        "web/e2e/projects.spec.ts": {
+          "added": 27,
+          "survived": 23,
+          "moved": 0,
+          "reworked": 4
+        },
+        "web/e2e/public.spec.ts": {
+          "added": 30,
+          "survived": 10,
+          "moved": 0,
+          "reworked": 20
+        },
+        "web/e2e/screens.mjs": {
+          "added": 20,
+          "survived": 18,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/e2e/themes.spec.ts": {
+          "added": 108,
+          "survived": 55,
+          "moved": 35,
+          "reworked": 18
+        },
+        "web/playwright.config.ts": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/public/brand/sketches/boat-240.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/boat-480.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/clock-240.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/clock-480.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/coffee-240.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/coffee-480.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/folder-240.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/folder-480.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/seedling-240.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/seedling-480.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/signpost-240.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/signpost-480.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/ticked-240.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/public/brand/sketches/ticked-480.webp": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/src/api/planning-queries.ts": {
+          "added": 44,
+          "survived": 30,
+          "moved": 0,
+          "reworked": 14
+        },
+        "web/src/api/task-queries.ts": {
+          "added": 39,
+          "survived": 31,
+          "moved": 0,
+          "reworked": 8
+        },
+        "web/src/components/compact-number.tsx": {
+          "added": 2,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/inbox/inbox.test.tsx": {
+          "added": 53,
+          "survived": 27,
+          "moved": 25,
+          "reworked": 1
+        },
+        "web/src/components/inbox/inbox.tsx": {
+          "added": 57,
+          "survived": 54,
+          "moved": 2,
+          "reworked": 1
+        },
+        "web/src/components/inbox/use-opened.ts": {
+          "added": 20,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 4
+        },
+        "web/src/components/insights/stage-panel.tsx": {
+          "added": 45,
+          "survived": 40,
+          "moved": 0,
+          "reworked": 5
+        },
+        "web/src/components/insights/stage-sparkline.tsx": {
+          "added": 152,
+          "survived": 149,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/src/components/insights/stages.tsx": {
+          "added": 79,
+          "survived": 78,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/insights/workflow-insights.test.tsx": {
+          "added": 89,
+          "survived": 30,
+          "moved": 57,
+          "reworked": 2
+        },
+        "web/src/components/insights/workflow-links.test.tsx": {
+          "added": 6,
+          "survived": 5,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/needs-you/card.tsx": {
+          "added": 4,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/needs-you/draft.test.tsx": {
+          "added": 60,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 60
+        },
+        "web/src/components/needs-you/draft.tsx": {
+          "added": 43,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 43
+        },
+        "web/src/components/needs-you/filed.test.tsx": {
+          "added": 24,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 24
+        },
+        "web/src/components/needs-you/filed.tsx": {
+          "added": 19,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 19
+        },
+        "web/src/components/needs-you/held.test.tsx": {
+          "added": 118,
+          "survived": 109,
+          "moved": 5,
+          "reworked": 4
+        },
+        "web/src/components/needs-you/held.tsx": {
+          "added": 105,
+          "survived": 90,
+          "moved": 0,
+          "reworked": 15
+        },
+        "web/src/components/needs-you/needs-you.tsx": {
+          "added": 9,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 5
+        },
+        "web/src/components/needs-you/refusal.test.tsx": {
+          "added": 7,
+          "survived": 6,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/needs-you/refusal.tsx": {
+          "added": 3,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/onboarding/onboarding-actions.tsx": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/output/output-toolbar.tsx": {
+          "added": 12,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 9
+        },
+        "web/src/components/output/step-output.test.tsx": {
+          "added": 79,
+          "survived": 46,
+          "moved": 17,
+          "reworked": 16
+        },
+        "web/src/components/output/transcript-items.tsx": {
+          "added": 39,
+          "survived": 34,
+          "moved": 0,
+          "reworked": 5
+        },
+        "web/src/components/output/transcript-view.tsx": {
+          "added": 22,
+          "survived": 5,
+          "moved": 5,
+          "reworked": 12
+        },
+        "web/src/components/pencil-image.tsx": {
+          "added": 55,
+          "survived": 48,
+          "moved": 0,
+          "reworked": 7
+        },
+        "web/src/components/plan/commit-dialog.tsx": {
+          "added": 163,
+          "survived": 0,
+          "moved": 1,
+          "reworked": 162
+        },
+        "web/src/components/plan/composer.tsx": {
+          "added": 96,
+          "survived": 86,
+          "moved": 2,
+          "reworked": 8
+        },
+        "web/src/components/plan/conversation.tsx": {
+          "added": 74,
+          "survived": 51,
+          "moved": 7,
+          "reworked": 16
+        },
+        "web/src/components/plan/live-turn.tsx": {
+          "added": 2,
+          "survived": 0,
+          "moved": 1,
+          "reworked": 1
+        },
+        "web/src/components/plan/plan-header.tsx": {
+          "added": 82,
+          "survived": 58,
+          "moved": 2,
+          "reworked": 22
+        },
+        "web/src/components/plan/plan-panel.tsx": {
+          "added": 72,
+          "survived": 62,
+          "moved": 0,
+          "reworked": 10
+        },
+        "web/src/components/plan/proposal-tasks.tsx": {
+          "added": 41,
+          "survived": 40,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/plan/session-actions.tsx": {
+          "added": 187,
+          "survived": 131,
+          "moved": 2,
+          "reworked": 54
+        },
+        "web/src/components/plan/spec-changes.tsx": {
+          "added": 75,
+          "survived": 61,
+          "moved": 0,
+          "reworked": 14
+        },
+        "web/src/components/run/step-panel.tsx": {
+          "added": 14,
+          "survived": 8,
+          "moved": 0,
+          "reworked": 6
+        },
+        "web/src/components/run/usage-tables.tsx": {
+          "added": 5,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/settings/workflows-section.tsx": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/src/components/shell/app-shell.tsx": {
+          "added": 5,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/src/components/shell/command-box.test.tsx": {
+          "added": 8,
+          "survived": 7,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/shell/project-tabs.tsx": {
+          "added": 3,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/components/sketches.test.tsx": {
+          "added": 54,
+          "survived": 33,
+          "moved": 0,
+          "reworked": 21
+        },
+        "web/src/components/sketches.tsx": {
+          "added": 32,
+          "survived": 5,
+          "moved": 0,
+          "reworked": 27
+        },
+        "web/src/components/states.tsx": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/tasks/finished-tasks.tsx": {
+          "added": 4,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/tasks/new-task.tsx": {
+          "added": 13,
+          "survived": 7,
+          "moved": 0,
+          "reworked": 6
+        },
+        "web/src/components/tasks/next-run-instructions.tsx": {
+          "added": 56,
+          "survived": 45,
+          "moved": 0,
+          "reworked": 11
+        },
+        "web/src/components/tasks/run-now-form.tsx": {
+          "added": 48,
+          "survived": 43,
+          "moved": 0,
+          "reworked": 5
+        },
+        "web/src/components/tasks/task-actions.tsx": {
+          "added": 70,
+          "survived": 33,
+          "moved": 1,
+          "reworked": 36
+        },
+        "web/src/components/tasks/task-detail.test.tsx": {
+          "added": 143,
+          "survived": 80,
+          "moved": 48,
+          "reworked": 15
+        },
+        "web/src/components/tasks/task-detail.tsx": {
+          "added": 15,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/tasks/task-fields.tsx": {
+          "added": 30,
+          "survived": 29,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/tasks/task-filters.tsx": {
+          "added": 52,
+          "survived": 13,
+          "moved": 0,
+          "reworked": 39
+        },
+        "web/src/components/tasks/task-sidebar.tsx": {
+          "added": 11,
+          "survived": 10,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/tasks/task-status.tsx": {
+          "added": 12,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 11
+        },
+        "web/src/components/tasks/tasks-all.test.tsx": {
+          "added": 27,
+          "survived": 21,
+          "moved": 0,
+          "reworked": 6
+        },
+        "web/src/components/tasks/tasks-list.tsx": {
+          "added": 15,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 14
+        },
+        "web/src/components/tasks/tasks-scheduled.tsx": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/components/tasks/use-plan.ts": {
+          "added": 13,
+          "survived": 10,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/src/components/ui/confirm-dialog.tsx": {
+          "added": 44,
+          "survived": 42,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/lib/commands.test.ts": {
+          "added": 4,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/lib/icons.ts": {
+          "added": 9,
+          "survived": 6,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/src/lib/next-run-instructions.ts": {
+          "added": 9,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 9
+        },
+        "web/src/lib/plan-changes.ts": {
+          "added": 97,
+          "survived": 95,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/lib/planning-draft.ts": {
+          "added": 41,
+          "survived": 36,
+          "moved": 0,
+          "reworked": 5
+        },
+        "web/src/lib/proposal.ts": {
+          "added": 27,
+          "survived": 15,
+          "moved": 0,
+          "reworked": 12
+        },
+        "web/src/lib/sketches.ts": {
+          "added": 25,
+          "survived": 15,
+          "moved": 0,
+          "reworked": 10
+        },
+        "web/src/lib/task-states.ts": {
+          "added": 58,
+          "survived": 56,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/lib/task-status.test.ts": {
+          "added": 116,
+          "survived": 48,
+          "moved": 66,
+          "reworked": 2
+        },
+        "web/src/lib/task-status.ts": {
+          "added": 121,
+          "survived": 114,
+          "moved": 0,
+          "reworked": 7
+        },
+        "web/src/lib/tasks-search.test.ts": {
+          "added": 105,
+          "survived": 91,
+          "moved": 0,
+          "reworked": 14
+        },
+        "web/src/lib/tasks-search.ts": {
+          "added": 34,
+          "survived": 21,
+          "moved": 0,
+          "reworked": 13
+        },
+        "web/src/lib/transcript.ts": {
+          "added": 69,
+          "survived": 53,
+          "moved": 0,
+          "reworked": 16
+        },
+        "web/src/router.tsx": {
+          "added": 12,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 11
+        },
+        "web/src/routes/plan.test.tsx": {
+          "added": 270,
+          "survived": 62,
+          "moved": 160,
+          "reworked": 48
+        },
+        "web/src/routes/plan.tsx": {
+          "added": 426,
+          "survived": 88,
+          "moved": 151,
+          "reworked": 187
+        },
+        "web/src/routes/project.tsx": {
+          "added": 3,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/routes/run.test.tsx": {
+          "added": 12,
+          "survived": 0,
+          "moved": 11,
+          "reworked": 1
+        },
+        "web/src/routes/settings.test.tsx": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/test/events.jsonl": {
+          "added": 16,
+          "survived": 15,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/src/fact/worker/activities/agent.py": {
+          "added": 105,
+          "survived": 68,
+          "moved": 5,
+          "reworked": 32
+        },
+        "worker/src/fact/worker/activities/agent_outcome.py": {
+          "added": 84,
+          "survived": 80,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker/src/fact/worker/activities/apply_proposal.py": {
+          "added": 27,
+          "survived": 26,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/src/fact/worker/activities/ci.py": {
+          "added": 25,
+          "survived": 1,
+          "moved": 18,
+          "reworked": 6
+        },
+        "worker/src/fact/worker/activities/classify.py": {
+          "added": 61,
+          "survived": 58,
+          "moved": 0,
+          "reworked": 3
+        },
+        "worker/src/fact/worker/activities/conversation.py": {
+          "added": 17,
+          "survived": 15,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/activities/cost_comment.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/activities/follow_ups.py": {
+          "added": 4,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/activities/onboarding.py": {
+          "added": 10,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 10
+        },
+        "worker/src/fact/worker/activities/plan_pr.py": {
+          "added": 166,
+          "survived": 153,
+          "moved": 0,
+          "reworked": 13
+        },
+        "worker/src/fact/worker/activities/plan_push.py": {
+          "added": 240,
+          "survived": 87,
+          "moved": 102,
+          "reworked": 51
+        },
+        "worker/src/fact/worker/activities/push.py": {
+          "added": 32,
+          "survived": 24,
+          "moved": 1,
+          "reworked": 7
+        },
+        "worker/src/fact/worker/activities/review_wait.py": {
+          "added": 8,
+          "survived": 5,
+          "moved": 0,
+          "reworked": 3
+        },
+        "worker/src/fact/worker/activities/sessions.py": {
+          "added": 48,
+          "survived": 45,
+          "moved": 0,
+          "reworked": 3
+        },
+        "worker/src/fact/worker/ci_checks.py": {
+          "added": 68,
+          "survived": 62,
+          "moved": 4,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/cost_comment.py": {
+          "added": 9,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 9
+        },
+        "worker/src/fact/worker/factory_clone.py": {
+          "added": 19,
+          "survived": 17,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/git_push.py": {
+          "added": 56,
+          "survived": 47,
+          "moved": 2,
+          "reworked": 7
+        },
+        "worker/src/fact/worker/harness_files.py": {
+          "added": 161,
+          "survived": 160,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/src/fact/worker/harness_session.py": {
+          "added": 121,
+          "survived": 112,
+          "moved": 4,
+          "reworked": 5
+        },
+        "worker/src/fact/worker/loader.py": {
+          "added": 4,
+          "survived": 1,
+          "moved": 1,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/path_limit.py": {
+          "added": 68,
+          "survived": 66,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/plan_changes.py": {
+          "added": 36,
+          "survived": 21,
+          "moved": 0,
+          "reworked": 15
+        },
+        "worker/src/fact/worker/plan_land.py": {
+          "added": 135,
+          "survived": 62,
+          "moved": 1,
+          "reworked": 72
+        },
+        "worker/src/fact/worker/process.py": {
+          "added": 7,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker/src/fact/worker/reporting.py": {
+          "added": 6,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/run_github.py": {
+          "added": 27,
+          "survived": 23,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker/src/fact/worker/runner_role.py": {
+          "added": 8,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 7
+        },
+        "worker/src/fact/worker/runners/docker.py": {
+          "added": 41,
+          "survived": 18,
+          "moved": 13,
+          "reworked": 10
+        },
+        "worker/src/fact/worker/runners/docker_cache.py": {
+          "added": 92,
+          "survived": 85,
+          "moved": 1,
+          "reworked": 6
+        },
+        "worker/src/fact/worker/runners/local.py": {
+          "added": 7,
+          "survived": 6,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/src/fact/worker/runners/repo_cache.py": {
+          "added": 138,
+          "survived": 131,
+          "moved": 2,
+          "reworked": 5
+        },
+        "worker/src/fact/worker/runners/sandbox_git.py": {
+          "added": 38,
+          "survived": 35,
+          "moved": 0,
+          "reworked": 3
+        },
+        "worker/src/fact/worker/runners/workspace_files.py": {
+          "added": 10,
+          "survived": 9,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/src/fact/worker/step_protocol.py": {
+          "added": 27,
+          "survived": 25,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/turn_timing.py": {
+          "added": 8,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 6
+        },
+        "worker/src/fact/worker/version_repositories.py": {
+          "added": 53,
+          "survived": 22,
+          "moved": 0,
+          "reworked": 31
+        },
+        "worker/src/fact/worker/version_workers.py": {
+          "added": 10,
+          "survived": 0,
+          "moved": 5,
+          "reworked": 5
+        },
+        "worker/src/fact/worker/workspace_git.py": {
+          "added": 11,
+          "survived": 10,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/tests/agent_env.py": {
+          "added": 119,
+          "survived": 112,
+          "moved": 3,
+          "reworked": 4
+        },
+        "worker/tests/change_set_github.py": {
+          "added": 31,
+          "survived": 30,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/tests/fixtures/fake_harness.py": {
+          "added": 37,
+          "survived": 34,
+          "moved": 0,
+          "reworked": 3
+        },
+        "worker/tests/planning_git.py": {
+          "added": 33,
+          "survived": 31,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/tests/standard_pr_fakes.py": {
+          "added": 26,
+          "survived": 22,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker/tests/test_checkpoint_paths.py": {
+          "added": 71,
+          "survived": 69,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/tests/test_control_activities.py": {
+          "added": 10,
+          "survived": 9,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/tests/test_cost_comment.py": {
+          "added": 12,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 12
+        },
+        "worker/tests/test_docker_agent.py": {
+          "added": 58,
+          "survived": 55,
+          "moved": 0,
+          "reworked": 3
+        },
+        "worker/tests/test_docker_repo_cache.py": {
+          "added": 80,
+          "survived": 75,
+          "moved": 0,
+          "reworked": 5
+        },
+        "worker/tests/test_docker_runner.py": {
+          "added": 35,
+          "survived": 4,
+          "moved": 30,
+          "reworked": 1
+        },
+        "worker/tests/test_follow_ups_activity.py": {
+          "added": 90,
+          "survived": 42,
+          "moved": 28,
+          "reworked": 20
+        },
+        "worker/tests/test_git_push.py": {
+          "added": 95,
+          "survived": 3,
+          "moved": 70,
+          "reworked": 22
+        },
+        "worker/tests/test_handoff.py": {
+          "added": 3,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/tests/test_interactive.py": {
+          "added": 12,
+          "survived": 2,
+          "moved": 8,
+          "reworked": 2
+        },
+        "worker/tests/test_lifecycle_follow_ups.py": {
+          "added": 8,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker/tests/test_onboard_activation.py": {
+          "added": 27,
+          "survived": 0,
+          "moved": 1,
+          "reworked": 26
+        },
+        "worker/tests/test_onboard_workflow.py": {
+          "added": 5,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker/tests/test_plan_land.py": {
+          "added": 205,
+          "survived": 163,
+          "moved": 0,
+          "reworked": 42
+        },
+        "worker/tests/test_plan_pr.py": {
+          "added": 159,
+          "survived": 158,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/tests/test_plan_workflow.py": {
+          "added": 285,
+          "survived": 138,
+          "moved": 128,
+          "reworked": 19
+        },
+        "worker/tests/test_prompts.py": {
+          "added": 41,
+          "survived": 31,
+          "moved": 0,
+          "reworked": 10
+        },
+        "worker/tests/test_standard_base_sync.py": {
+          "added": 17,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/tests/test_standard_classify.py": {
+          "added": 35,
+          "survived": 34,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/tests/test_standard_instructions.py": {
+          "added": 46,
+          "survived": 44,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/tests/test_standard_questions.py": {
+          "added": 24,
+          "survived": 19,
+          "moved": 0,
+          "reworked": 5
+        },
+        "worker/tests/test_task_status.py": {
+          "added": 15,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/tests/test_turn_timing.py": {
+          "added": 6,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 5
+        },
+        "worker/tests/test_version_repositories.py": {
+          "added": 75,
+          "survived": 51,
+          "moved": 4,
+          "reworked": 20
+        },
+        "worker/tests/test_wait_for_ci.py": {
+          "added": 86,
+          "survived": 47,
+          "moved": 31,
+          "reworked": 8
+        },
+        "worker/tests/test_wait_for_review.py": {
+          "added": 42,
+          "survived": 24,
+          "moved": 10,
+          "reworked": 8
+        }
+      }
+    }
   }
 }
