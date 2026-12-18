@@ -22,7 +22,7 @@ test("Add task copies a task into a benchmark task and opens its timeline", asyn
 
   // the new task's page: no point yet
   await expect(page).toHaveURL(/\/improve\/benchmarks\/fact%3Ademo%2Fbench-3$/);
-  await expect(page.getByText("No point yet")).toBeVisible();
+  await expect(page.getByText("No points yet")).toBeVisible();
 
   // the seeded task's timeline: its two charts and its points
   await page.goto("/projects/demo/improve/benchmarks");

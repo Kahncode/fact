@@ -117,7 +117,7 @@ export function ExperimentsView({ project }: { project: string }) {
       >
         {(data) =>
           data.length === 0 ? (
-            <Empty title="No experiment yet" sketch="seedling">
+            <Empty title="No experiments yet" sketch="seedling" size="page">
               Got a hunch?
             </Empty>
           ) : (

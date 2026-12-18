@@ -47,9 +47,10 @@ export function Loading({
 
 /**
  * Nothing there yet: its sketch (one per meaning, `sketches.tsx`), what is empty (the title, a line in the heading
- * font, not a heading in the outline) and, always, a line under it saying what fills it or what to do. `page` when it
- * is the whole content of a page or tab (the list it would hold is all there is): centred in the space the content
- * would take; `section` (default) for a panel or a section within a page.
+ * font, not a heading in the outline) and, always, a line of a few words under it, never an explanation. Pass
+ * `size="page"` when it is the whole content of a page or tab, beside its title and sidebar (the list it would hold is
+ * all there is): centred in the space the content would take. `section` (default) is only for a panel or a section
+ * within a page that shows something else. The rules are in docs/design/patterns.md, Empty.
  */
 export function Empty({
   title,

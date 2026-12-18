@@ -290,7 +290,9 @@ Each button gives way to its reason form, under its row, as Stop run's: a requir
 
 The tab's `SideNav`: Benchmarks, Experiments and Scorers with their counts. On a task's or an experiment's page, its view's item holds it as the current sub-item.
 
-Each view is one `DataTable` with its own empty state: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, `clock` for a task with no point, `coffee` for an experiment not analysed.
+Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, and `clock` for a task with no points.
+
+An experiment not analysed yet is `coffee` at the `section` size, as its page shows its numbers and arms too.
 
 ### Change
 

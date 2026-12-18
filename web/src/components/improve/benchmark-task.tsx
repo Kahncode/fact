@@ -117,7 +117,7 @@ function Body({
   const timeline = points.filter((point) => !point.experiment);
   if (points.length === 0) {
     return (
-      <Empty title="No point yet" sketch="clock">
+      <Empty title="No points yet" sketch="clock" size="page">
         It takes a few laps.
       </Empty>
     );

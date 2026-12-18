@@ -44,7 +44,15 @@ The line is a few words in the [voice](../brand/voice.md), never an explanation:
 | Size | When | Look |
 | --- | --- | --- |
 | `page` | It is the whole content of a page or tab: the list it would hold is all there is | Centred in at least half the viewport, title `text-2xl`. |
-| `section` (default) | A panel, or a section within a page | Title `text-lg`. |
+| `section` (default) | A panel, or a section within a page that shows something else | Title `text-lg`. |
+
+Before you add or change an empty state, check each of these:
+
+- **Size.** If nothing else is left on the page but its title, its actions and its sidebar, pass `size="page"`. The default is `section`, so a page that leaves `size` out is wrong. A tab's view beside a `SideNav` (Improve's lists) is a page, not a section.
+- **Component.** Use `Empty`, never a centred block or a sketch placed by hand.
+- **Title.** The title of an empty list is plural, without a full stop: "No runs yet", "No experiments yet".
+- **Sketch.** Reuse the one whose [meaning](pencil-images.md#sketches) fits, and add the new use to that table.
+- **Neighbours.** Open the same state on another list page (Runs, Tasks) and compare: they must look alike.
 
 A list a filter emptied gets one quiet line with Clear filters (`NoMatch`), never a sketch, so a miss never reads as a real empty state. Chats' Your turn leaves Clear filters out, because All is in the switch right above it.
 

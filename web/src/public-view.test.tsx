@@ -231,7 +231,7 @@ test.each([
     await expect
       .poll(() => router.state.location.pathname)
       .toBe("/projects/demo/improve/benchmarks");
-    expect(await screen.findByText("No benchmark task yet")).toBeInTheDocument();
+    expect(await screen.findByText("No benchmark tasks yet")).toBeInTheDocument();
     await expectReadOnly(screen.getByRole("button", { name: /Add task/ }), hint);
   },
 );
@@ -249,7 +249,7 @@ test("Improve, after Insights, opens Benchmarks with its sidebar item current", 
   const nav = within(await screen.findByRole("navigation", { name: "Improve" }));
   expect(nav.getByRole("link", { name: /^Benchmarks/ })).toHaveAttribute("aria-current", "page");
   expect(nav.getByRole("link", { name: /^Experiments/ })).not.toHaveAttribute("aria-current");
-  expect(await screen.findByText("No benchmark task yet")).toBeInTheDocument();
+  expect(await screen.findByText("No benchmark tasks yet")).toBeInTheDocument();
   const tabs = within(screen.getByRole("navigation", { name: "Project" }));
   expect(tabs.getByRole("link", { name: "Improve" })).toHaveAttribute("aria-current", "page");
 });
