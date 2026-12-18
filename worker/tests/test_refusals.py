@@ -22,7 +22,7 @@ async def test_a_refused_version_sends_one_error_notification_per_version() -> N
     build = "sandbox 'base' failed to build: #5 DONE 0.4s"
     first = Refused("acme", build, sha, "base", RefusalClass.PROJECT, file=".fact/sandboxes/base/Dockerfile")
     restart = replace(first, error=build.replace("0.4s", "0.7s"))  # build output differs
-    runner = Who(RefusalWorker.RUNNER, "kryopc", "docker")
+    runner = Who(RefusalWorker.RUNNER, "kryopc", ("docker",))
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         await notify_refused(http, "http://api.test", [first])
         await notify_refused(http, "http://api.test", [restart], runner)  # a runner's own route
@@ -63,6 +63,24 @@ async def test_a_factory_problem_is_one_notification_with_no_project_named_by_it
         "Worker `control`: Docker is not available",
     )
     assert sent[0]["refusal"]["project"] is None  # a machine is of no project
+
+
+async def test_a_runner_names_the_failing_projects_pool_even_one_joined_since_it_started() -> None:
+    sent: list[dict] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(204)
+
+    pools = {"_factory/docker": object()}
+    who = Who(RefusalWorker.RUNNER, "kryopc", pools)
+    pools["acme/default"] = object()  # joined while it runs
+    disk = Refused("acme", "No such file or directory", cause="filesystem")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        await notify_refused(http, "http://api.test", [disk], who)
+
+    assert sent[0]["refusal"]["pool"] == "acme/default"  # the API addresses it to the pool's project
+    assert sent[0]["title"] == "Runner `kryopc` (pool `acme/default`): a disk or file-system error"
 
 
 async def test_a_factory_refusal_names_the_project_whose_config_could_name_another_pool() -> None:
@@ -107,7 +125,7 @@ async def test_a_runner_sends_and_resolves_a_factory_refusal_of_its_project_thro
         sent.append((request.url.path, json.loads(request.content)))
         return httpx.Response(204)
 
-    who = Who(RefusalWorker.RUNNER, "kryopc", "acme/docker")
+    who = Who(RefusalWorker.RUNNER, "kryopc", ("acme/docker",))
     newer = Refused("acme", "needs fact ~9.0", "a" * 40, None, RefusalClass.FACTORY, "fact_version", "~9.0")
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         await notify_refused(http, "http://api.test", [newer], who)

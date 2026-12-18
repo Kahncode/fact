@@ -90,7 +90,7 @@ async def test_a_runner_sweeps_its_own_machine_by_key_but_docker_and_what_still_
         return httpx.Response(204)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        who = Who(RefusalWorker.RUNNER, "kryopc", "docker")
+        who = Who(RefusalWorker.RUNNER, "kryopc", ("docker",))
         await sweep_runner(http, API, who, {"machine_refused:runner:kryopc:git"})
 
     assert sent == [
@@ -111,7 +111,7 @@ async def test_a_runner_restarted_once_docker_is_up_resolves_its_docker_refusal(
         return None
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        who = Who(RefusalWorker.RUNNER, "kryopc", "docker")
+        who = Who(RefusalWorker.RUNNER, "kryopc", ("docker",))
         watch = DockerWatch(http, API, who, ["docker"], {}, cwd=tmp_path, check=docker_up)
         await watch.check()
         await watch.check()  # once
