@@ -26,7 +26,9 @@ function ConnectIt({ project, pool }: { project: string; pool: string }) {
           </Link>
         </Button>
         {!connected && (
-          <span className="text-sm text-muted-foreground">Its tasks wait for a runner.</span>
+          <span className="text-sm text-muted-foreground">
+            fact starts no task until a runner connects. You can connect one later in Settings.
+          </span>
         )}
       </div>
     </>

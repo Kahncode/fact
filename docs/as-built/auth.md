@@ -175,7 +175,7 @@ The UI's Supabase URL and publishable key are build variables, so no public rout
 
 ## Invitations
 
-A factory admin invites a person from the user menu (**Invite someone**), with one email address. `POST /api/v1/invitations` (`factory_admin()`) does two things, both safe to repeat:
+A factory admin invites a person from Admin's **Invite beta-tester** page (`/admin/invite`), with one email address. `POST /api/v1/invitations` (`factory_admin()`) does two things, both safe to repeat:
 
 1. It creates the account with Supabase Auth's admin API, `POST <url>/auth/v1/admin/users` with `email_confirm: true` and `supabase.secret_key`. An address that already has an account (`422`, `email_exists`) is no error.
 2. It sends fact's invitation through Resend's API, from `email.sender`. Its one button opens `<ui.url>/login` and carries no token, so it neither expires nor signs anyone in.

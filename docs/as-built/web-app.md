@@ -26,7 +26,7 @@ Routes are declared in code, not generated from files, so a fresh clone type-che
 
 A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes a task key, `new` or `edit` (the project's AI edit): a key always holds a `:`, so neither is ever one.
 
-Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/github/installed` (no page: it redirects at once, see [web pages](web-pages.md)), `/admin/pools`, `/admin/danger-zone`, `/login` and `/admin/login`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
+Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/github/installed` (no page: it redirects at once, see [web pages](web-pages.md)), `/admin/pools`, `/admin/invite`, `/admin/danger-zone`, `/login` and `/admin/login`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 

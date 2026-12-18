@@ -163,7 +163,7 @@ test("no runner connected leads an admin to connect one", async () => {
   const banner = await screen.findByRole("status");
   expect(within(banner).getByRole("link", { name: "Connect a runner" })).toHaveAttribute(
     "href",
-    "/projects/acme/settings",
+    "/projects/acme/settings#runners",
   );
 });
 

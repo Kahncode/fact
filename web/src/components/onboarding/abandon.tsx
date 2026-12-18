@@ -17,9 +17,9 @@ export function AbandonButton({
   project: string;
   /** Its PR is open: the dialog offers to close it. */
   hasPr: boolean;
-  onAbandoned: () => void;
+  onAbandoned: () => Promise<void>;
 }) {
-  const abandon = useAbandon(project);
+  const abandon = useAbandon(project, onAbandoned);
   const [confirming, setConfirming] = useState(false);
   const [closePr, setClosePr] = useState(true);
   return (
@@ -59,7 +59,7 @@ export function AbandonButton({
             setConfirming(false);
           }}
           onConfirm={() => {
-            abandon.mutate(hasPr && closePr, { onSuccess: onAbandoned });
+            abandon.mutate(hasPr && closePr);
           }}
         />
       )}

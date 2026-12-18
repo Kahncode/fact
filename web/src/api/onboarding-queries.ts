@@ -26,7 +26,11 @@ export function onboardingQuery(project: string) {
 }
 
 /** Abandon: stop the run if it goes, close its PR when asked, close the task and delete the project. */
-export function useAbandon(project: string) {
+/**
+ * Abandon the setup: `onAbandoned` leaves its page first, then the lists refresh. Refreshing first would refetch the
+ * deleted project while its page is still open: a 404, the page's Not found, and the leaving callback lost with it.
+ */
+export function useAbandon(project: string, onAbandoned: () => Promise<void>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (closePr: boolean) => {
@@ -37,11 +41,13 @@ export function useAbandon(project: string) {
       if (error) throw refusal(error, response);
       return data;
     },
-    onSuccess: () =>
-      Promise.all(
+    onSuccess: async () => {
+      await onAbandoned();
+      await Promise.all(
         ["projects", "runs", "notifications"].map((key) =>
           client.invalidateQueries({ queryKey: [key] }),
         ),
-      ),
+      );
+    },
   });
 }

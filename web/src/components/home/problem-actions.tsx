@@ -5,6 +5,7 @@ import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { RUNNERS_ANCHOR } from "@/lib/runners";
 
 // The actions of a project problem (docs/spec/project-problems.md, Project problems), an admin's, shared by its
 // banner and its Inbox item's card.
@@ -96,11 +97,11 @@ export function LiftBudget({ project }: { project: string }) {
   );
 }
 
-/** Open the project's Settings, where its runner pool is. */
+/** Open the project's Settings at its Runners section, where its runner pool is. */
 export function ToSettings({ project, children }: { project: string; children: string }) {
   return (
     <Button size="sm" variant="secondary" asChild>
-      <Link to="/projects/$project/settings" params={{ project }}>
+      <Link to="/projects/$project/settings" params={{ project }} hash={RUNNERS_ANCHOR}>
         <Icon name="settings" />
         {children}
       </Link>

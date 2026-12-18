@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import type { Schemas } from "@/api/client";
 import { projectPoolsQuery } from "@/api/pool-queries";
@@ -11,6 +12,7 @@ import { Empty, ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
 import { useAllowed } from "@/lib/access";
 import { spanOf } from "@/lib/github";
+import { RUNNERS_ANCHOR } from "@/lib/runners";
 
 // Settings' Runners section (docs/spec/ui-settings.md, Runners): one card per pool the project declares,
 // for its admins only (members, viewers and the public view never see it; `@/lib/access`). The pools are declared in
@@ -36,13 +38,20 @@ function NoPools({ project }: { project: string }) {
 
 export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] }) {
   const { admin } = useAllowed();
-  const id = useId();
   const pools = useQuery({ ...projectPoolsQuery(project.name), enabled: admin });
+  const hash = useLocation({ select: (location) => location.hash });
+  const loaded = pools.isSuccess;
+  // the section renders once the project has loaded, after the router looked for the anchor: scroll to it then
+  useEffect(() => {
+    if (loaded && hash === RUNNERS_ANCHOR) {
+      document.getElementById(RUNNERS_ANCHOR)?.scrollIntoView({ block: "start" });
+    }
+  }, [loaded, hash]);
   if (!admin) return null;
   const lines = spanOf(["pools", "runner_pool"].map((key) => project.settings_lines?.[key]));
   return (
     <Section
-      id={id}
+      id={RUNNERS_ANCHOR}
       title="Runners"
       actions={<ViewOnGitHub project={project} path={PROJECT_FILE} lines={lines} />}
     >
