@@ -1,7 +1,9 @@
 """
 `fact cleanup` while the factory is off: it starts Temporal itself to tell which old versions runs are pinned to.
 
-Needs the `temporal` CLI (dev server): the time-skipping test server has no Worker Deployment Versioning.
+Needs the `temporal` CLI (dev server): the time-skipping test server has no Worker Deployment Versioning. The
+`temporal.db` holding a run pinned to an old version is built once for the module (one server start); each test
+copies it, so it starts only the one server cleanup starts.
 """
 
 import asyncio
@@ -19,6 +21,7 @@ from fact.cli.removal import Report
 from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.settings import Settings
+from fact.core.settings_sections import TemporalSettings
 from fact.core.temporal_namespaces import project_namespace
 from versioned_workflow import make_current, pinned, until, worker
 
@@ -27,11 +30,11 @@ DRAINED, PINNED, CURRENT = (
 )
 
 
-async def _run_pinned_to_an_old_version(settings: Settings) -> None:
-    """Leave a `temporal.db` with an open workflow pinned to `PINNED`, `CURRENT` the current version."""
+async def _run_pinned_to_an_old_version(db_path: Path) -> None:
+    """Leave a `temporal.db` at `db_path` with an open workflow pinned to `PINNED`, `CURRENT` the current version."""
     env_cm = await temporal_server.start_local(
-        namespace=project_namespace(settings.temporal, "fact"),
-        dev_server_extra_args=["--db-filename", str(settings.temporal_db_path)],
+        namespace=project_namespace(TemporalSettings(), "fact"),
+        dev_server_extra_args=["--db-filename", str(db_path)],
     )
     async with env_cm as env, AsyncExitStack() as stack:
         [(queue, old)], [(_, new)] = PINNED.versions(), CURRENT.versions()
@@ -41,6 +44,24 @@ async def _run_pinned_to_an_old_version(settings: Settings) -> None:
         await until(lambda: pinned(handle))
         await stack.enter_async_context(worker(env.client, queue, new))
         await make_current(env.client, queue, new)
+
+
+@pytest.fixture(scope="module")
+def pinned_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Build, once per module, a `temporal.db` with a run pinned to `PINNED`; its server has ended on return."""
+    db_path = tmp_path_factory.mktemp("pinned temporal") / "temporal.db"
+    asyncio.run(_run_pinned_to_an_old_version(db_path))
+    return db_path
+
+
+def _copy_db(db_path: Path, settings: Settings) -> None:
+    """Copy the database at `db_path`, with any SQLite `-wal`/`-shm` beside it, to `settings`' own `temporal.db`."""
+    target = settings.temporal_db_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    for suffix in ("", "-wal", "-shm"):
+        source = db_path.with_name(db_path.name + suffix)
+        if source.exists():
+            shutil.copy2(source, target.with_name(target.name + suffix))
 
 
 @pytest.fixture
@@ -67,22 +88,34 @@ def _files(settings: Settings) -> dict[Path, int]:
     return {p: p.stat().st_mtime_ns for p in settings.data_dir.rglob("*")}
 
 
-def test_a_stopped_factory_s_drained_versions_go_and_one_with_an_open_run_stays(
-    stopped: Settings, source: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    asyncio.run(_run_pinned_to_an_old_version(stopped))
+@pytest.fixture
+def with_a_pinned_run(stopped: Settings, pinned_db: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
+    """Give the stopped factory its own copy of the module's `temporal.db`, and cleanup the pinned `temporal`."""
+    _copy_db(pinned_db, stopped)
     server = temporal_server.dev_server()
     monkeypatch.setattr(shutil, "which", lambda _name: server)
-    before = _files(stopped)
+    return stopped
+
+
+def test_a_dry_run_names_the_drained_version_and_not_the_pinned_one_and_changes_nothing(
+    with_a_pinned_run: Settings, source: Path
+) -> None:
+    before = _files(with_a_pinned_run)
 
     said: list[str] = []  # what cleanup says, so a failure shows why it kept or removed each
     dry = Report(dry_run=True, echo=said.append)
-    run_cleanup(stopped, dry, None, repo=source)
+    run_cleanup(with_a_pinned_run, dry, None, repo=source)
 
     assert f"generation record {DRAINED.id}" in dry.removed, said
-    assert f"generation record {PINNED.id}" not in dry.removed
-    assert _files(stopped) == before
+    assert f"generation record {PINNED.id}" not in dry.removed, said
+    assert _files(with_a_pinned_run) == before
 
+
+def test_a_stopped_factory_s_drained_versions_go_and_one_with_an_open_run_stays(
+    with_a_pinned_run: Settings, source: Path
+) -> None:
+    stopped = with_a_pinned_run
+    said: list[str] = []  # what cleanup says, so a failure shows why it kept or removed each
     report = Report(dry_run=False, echo=said.append)
     run_cleanup(stopped, report, None, repo=source)
 
