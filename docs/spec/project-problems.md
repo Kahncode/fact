@@ -6,7 +6,7 @@ What stops a project from running, or weakens it, how fact shows it, and how a r
 
 A problem of a whole project is one of a short list of cases, all shown the same way, in two places and nowhere else:
 
-- **A banner** on every page of the project, for every member. It shows the most severe problem that applies, styled by its severity, with its action for admins only.
+- **A banner** on every page of the project but its setup's, for every member. It shows the most severe problem that applies, styled by its severity, with its action for admins only.
 - **An item in the project's Inbox** for each problem, resolved by the same state. The Inbox lists them all.
 
 Why one mechanism: these things are configured once and go wrong rarely, so one way of showing them beats several, and the Inbox already lists what needs a person.
@@ -18,7 +18,7 @@ Both are read from state and gone as soon as their cause is. The banner takes er
 | 1 | **Config refused** | Error while no version of the project runs, else warning: "runs use the previous version" | **Fix with AI**, **Open `<file>`** |
 | 2 | **Held by a factory problem** | Error | None: the factory's admins see it on Home |
 | 3 | **Repository to confirm** | Error while no version runs, else warning | **Confirm**, for an admin who is `admin` on it on GitHub |
-| 4 | **No runner connected** to its pool | Error | **Connect a runner** |
+| 4 | **No runner connected** to its pool | Error | **Connect a runner**: Settings, scrolled to Runners (`settings#runners`) |
 | 5 | **A runner's problem** | Error while no runner of the pool can take work, else warning: "other runners carry on" | **Open Runners** |
 | 6 | **Deprecated uses in `.fact/`** | Warning | **Fix with AI** |
 | 7 | **Runner pool paused by its usage reserve**, until a reset | Warning | **Resume** |

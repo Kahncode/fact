@@ -18,7 +18,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 ### User menu
 
-`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only, with **Invite someone** (icon `mail`) under it when the factory can invite (`can_invite`); a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Sign out. **Invite someone** opens `shell/invite-dialog`, a [dialog](components.md#dialog): an Email field with the hint that it is the primary email of their GitHub account, **Send invitation** (icon `mail`) and Close. A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an `ErrorState` with the API's answer.
+`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Sign out.
 
 ### Page banners
 
@@ -268,6 +268,10 @@ Each command is in a sunken `CopyBox`, under the line saying where and as whom t
 ### DangerSection
 
 `settings/danger-section`. A Danger zone's frame, for a project's Settings and for Admin: a red heading over one card with a red border, holding rows a light red line parts. A row (`settings/danger-row`) has its words at the left and one outlined red button at the right, under them on a phone.
+
+### AdminInvite
+
+`admin/admin-invite`. Admin's **Invite beta-tester** (icon `mail`), in its sidebar when the factory can invite (`can_invite`): a `Section` holding a form, not a dialog. An Email field with the hint that it is the primary email of their GitHub account, then **Send invitation** (icon `mail`). A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an `ErrorState` with the API's answer.
 
 ### AdminDangerZone
 

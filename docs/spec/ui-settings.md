@@ -81,7 +81,7 @@ Why: on a server, the install and join lines alone fail, because an account, its
    - on a server, **Prepare the server**: one block of `sudo` commands, the only step with admin rights (below);
    - no such step for a machine that already runs a runner.
 3. **The command**: install fact at the factory's version, then `fact runner join` with a new pool token in it. On a server it comes after the switch to the runner's account, and installs uv first. A machine that already runs a runner gets the join line alone.
-4. **Waiting for your runner**, with what to check when nothing comes. It turns into "Connected: `<machine id>`" live, once the first heartbeat arrives.
+4. **Waiting for your runner**: "Waiting for your runner to connect. It takes about a minute once the commands are done.", with **Troubleshooting** folded under it for when nothing comes. It turns into "Connected: `<machine id>`" live, once the first heartbeat arrives. Its words speak of what the person sees (the runner connecting), never of the mechanism (heartbeats).
 
 The terminal asks the rest: Docker or not, slots, harnesses and their secrets ([what `join` asks](connecting-a-runner.md#what-join-asks)). The panel says so beside the command, and asks none of it itself.
 
@@ -162,13 +162,15 @@ The control worker then cleans up what it held for the project: it stops its wor
 
 Once deleted, the UI goes Home. The project leaves the switcher and Home's cards, and its pages answer as any unknown project's do: not found.
 
-Onboarding's Abandon is the same delete.
+Onboarding's Abandon is the same delete, and also goes Home.
 
 ## Admin
 
 **Admin** is in the user menu, for factory admins and in a local `fact dev`. It opens `/admin`: pages for operating the factory, picked in a left sidebar.
 
 **Pools** (`/admin/pools`) shows the factory's own pools in the Runners section's cards: pause, resume, runners, Connect a runner. A line says which settings file declares them.
+
+**Invite beta-tester** (`/admin/invite`), listed only where the factory can send [invitations](access.md#sign-in-is-github-by-invitation), is the invitation's form on the page itself: one email address and **Send invitation**. No dialog: it is a page of its own, like the others.
 
 **Danger zone** (`/admin/danger-zone`), framed as a project's, says whether the factory is halted, by whom, since when and why, with:
 
