@@ -17,13 +17,12 @@ from fact.api.auth.policy import home_admin
 from fact.api.deps import get_session
 from fact.api.home_admin import admin_homes
 from fact.api.project_home import HomeError, has_project_file
+from fact.api.projects import projects_by_home
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.github.app_models import install_url
-from fact.core.models import Project
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from pydantic import BaseModel
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER, home_admin()])
@@ -49,11 +48,6 @@ class RepositoryConfig(BaseModel):
     has_config: bool  # its default branch has `.fact/project.yaml`: New project asks none of the template's options
 
 
-async def _projects_by_home(session: AsyncSession) -> dict[str, str]:
-    rows = await session.execute(select(func.lower(Project.home_repo), Project.name))
-    return dict(rows.all())
-
-
 @router.get("/github/repositories")
 async def reachable_repositories(request: Request, session: Session) -> ReachableRepositories:
     """List the repositories the GitHub App can reach and the person admins, to pick a new project's home from."""
@@ -66,7 +60,7 @@ async def reachable_repositories(request: Request, session: Session) -> Reachabl
     except (GitHubError, httpx.HTTPError) as exc:
         return ReachableRepositories(error=f"cannot list the App's repositories: {exc}")
     names = await admin_homes(session, app, request.state.viewer, names)
-    homes = await _projects_by_home(session)
+    homes = await projects_by_home(session)
     return ReachableRepositories(
         app_slug=info.slug,
         install_url=install_url(info.slug),

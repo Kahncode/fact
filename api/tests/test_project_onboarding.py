@@ -109,6 +109,25 @@ async def test_a_home_fact_cannot_work_on_is_refused_before_anything_is_created(
     assert NAME not in {p["name"] for p in (await client.get("/api/v1/projects")).json()}
 
 
+@pytest.mark.usefixtures("temporal")
+async def test_the_factory_s_own_repository_can_be_a_project_s_home(
+    app: FastAPI, client: AsyncClient, github: FakeHome
+) -> None:
+    github.project_yaml = PROJECT_YAML
+    async with app.state.sessions() as session:
+        factory = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
+        factory.home_repo = HOME
+        await session.commit()
+
+    async def taken_by() -> str | None:
+        listed = (await client.get("/api/v1/github/repositories")).json()["repositories"]
+        return next(r["project"] for r in listed if r["full_name"] == HOME)
+
+    assert await taken_by() is None
+    assert (await _create(client))["status"] == "active"
+    assert await taken_by() == NAME
+
+
 @pytest.mark.usefixtures("github", "temporal")
 async def test_a_home_another_project_has_is_refused(client: AsyncClient) -> None:
     await _create(client)
