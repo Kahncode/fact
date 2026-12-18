@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from fact.core.github.app_models import install_url
 from fact.core.github.labels import FACT_LABELS, differs
 from fact.core.repository_setup_models import (
     MergePolicy,
@@ -48,7 +49,11 @@ def _unreadable(read: Read) -> str:
 
 def access(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:  # noqa: ARG001 - every check's shape
     """Check the App reaches the repository with the permissions fact needs."""
-    out = _check(SetupCheckId.ACCESS, "GitHub App access", reads.page("/settings/installations"))
+    # not installed: the App's install link, which carries a way back (`state`); else the installation page, where
+    # its permissions are accepted (and which GitHub leaves with no way back)
+    slug = reads.app_slug if reads.permissions.missing else None
+    link = install_url(slug) if slug else reads.page("/settings/installations")
+    out = _check(SetupCheckId.ACCESS, "GitHub App access", link)
     if reads.permissions.missing:
         return out(SetupStatus.ADVICE, f"The GitHub App is not installed on {reads.full_name}: install it there.")
     if reads.permissions.error:

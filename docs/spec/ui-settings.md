@@ -35,6 +35,8 @@ fact never writes the default branch from here.
 
 **Repository setup** is advice only and never blocks anything. Each check reads Passed, Advice or Unknown, never failed, with the GitHub page to change it on. The one action fact does itself is **Sync labels** ([github.md](github.md)).
 
+For a repository the App is not installed on, the GitHub App access check links to the App's install page, carrying the page it is shown on, so the person comes back there once it is installed ([ui.md](ui.md)). Every other result of that check links to the repository's installation page, where new permissions are accepted; GitHub sends no way back from it.
+
 **Workflows** shows, per workflow, the task types and complexities it takes, the harness and model per stage, prompts, limits and other parameters, and each change set step's merge method and auto-merge, as its code declares them. Workflows have no tab of their own: how they perform is on [Insights](ui-insights.md).
 
 ## Runners

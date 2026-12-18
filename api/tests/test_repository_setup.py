@@ -87,6 +87,7 @@ async def test_every_repository_gets_every_check_and_github_is_only_read(
     assert home["labels"]["status"] == "advice"  # none of fact's labels yet
     assert home["branch_rules"]["status"] == "advice"  # no ruleset: the recommended one is named
     assert _checks(setups[1])["access"]["status"] == "advice"  # the App is not installed on it
+    assert _checks(setups[1])["access"]["link"] == "https://github.com/apps/fact-factory/installations/new"
     assert [r for r in github.requests if r.method != "GET"] == []
 
 

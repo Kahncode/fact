@@ -100,6 +100,8 @@ Each repository has the same checks: the App's permissions, the merge settings f
 
 Each check is `passed`, `advice` (with the GitHub page to change it on) or `unknown`, when the App cannot read it. The answer is 200 even without an App.
 
+The App access check links to the App's install page (`fact.core.github.app_models.install_url`, which onboarding's `install_url` uses too) when the App is not installed on the repository, its slug read from GitHub; the checklist adds the page it is shown on as `state` (`lib/github-install.ts`), so GitHub's return comes back there. Every other result of that check, and a slug GitHub does not answer, links to the repository's installation page, where new permissions are accepted and which GitHub leaves with no way back.
+
 A default branch with classic branch protection is `unknown`, not advice: reading its required reviews needs the `Administration` permission, which fact never asks for. Rulesets are readable.
 
 What the workflows need of the merge settings comes from their `ChangeSet` steps, and from the step's defaults (squash, auto-merge on) when they cannot be read. A value set by code is left out.

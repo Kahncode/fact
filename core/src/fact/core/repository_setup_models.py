@@ -79,6 +79,7 @@ class RepositoryReads:
     workflows: Read = field(default_factory=Read)  # the home's CI workflow files, as text
     rules: Read = field(default_factory=Read)  # the rules on the default branch (`rules/branches/{branch}`)
     branch: Read = field(default_factory=Read)  # the default branch (`branches/{branch}`): `protected`
+    app_slug: str | None = None  # the App's, read when it is not installed on the repository: its install link
 
     def page(self, path: str = "") -> str:
         return f"{GITHUB}/{self.full_name}{path}"

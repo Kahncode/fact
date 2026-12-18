@@ -148,6 +148,8 @@ class FakeGitHub:
             return httpx.Response(404, json={"message": "Not Found"})
         if path.endswith("/installation"):
             return httpx.Response(200, json={"id": 7, "account": {"login": "acme"}})
+        if path == "/app":
+            return httpx.Response(200, json={"id": 1, "slug": "fact-app", "name": "fact"})
         if path == "/app/installations/7/access_tokens":
             body = {"token": "ghs_x", "expires_at": "2099-01-01T00:00:00+00:00", "permissions": GRANTED}
             return httpx.Response(201, json=body)
@@ -177,6 +179,11 @@ async def test_the_reads_only_get_besides_minting_the_token_and_cover_each_repos
     assert [s.full_name for s in setups] == [HOME, OTHER]
     assert _status(setups[0], SetupCheckId.LABELS) is SetupStatus.ADVICE  # no label on it yet
     assert _status(setups[1], SetupCheckId.ACCESS) is SetupStatus.ADVICE  # not installed
+    links = {s.full_name: next(c.link for c in s.checks if c.id == SetupCheckId.ACCESS) for s in setups}
+    assert links == {  # installing has a way back; accepting permissions happens on the installation page
+        HOME: f"https://github.com/{HOME}/settings/installations",
+        OTHER: "https://github.com/apps/fact-app/installations/new",
+    }
     writes = [r for r in github.requests if r.method != "GET"]
     assert {(r.method, r.url.path) for r in writes} == {("POST", "/app/installations/7/access_tokens")}
 

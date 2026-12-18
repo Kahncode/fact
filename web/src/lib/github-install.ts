@@ -16,6 +16,11 @@ export function installUrlFrom(installUrl: string, here: string) {
   return url.toString();
 }
 
+/** Whether `link` is the App's install page (`github.com/apps/<slug>/installations/new`), which can carry `state`. */
+export function isInstallUrl(link: string) {
+  return /^https:\/\/github\.com\/apps\/[^/?#]+\/installations\/new(?:[?#]|$)/.test(link);
+}
+
 /**
  * Where `/github/installed` goes: `state` when it is a path of this app, `/` otherwise. `state` comes back from GitHub
  * as anyone may have written it, so a path to another site (`//host`, `/\host`, a scheme) is refused.

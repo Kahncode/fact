@@ -40,6 +40,11 @@ class AppInfo:
     name: str
 
 
+def install_url(slug: str) -> str:
+    """Return the App's install page, which installs it or adds repositories to it, and carries a `state` back."""
+    return f"https://github.com/apps/{slug}/installations/new"
+
+
 @dataclass(frozen=True)
 class BotIdentity:
     """Commit author for fact[bot]: `name` is `<slug>[bot]`, `email` its GitHub noreply address."""

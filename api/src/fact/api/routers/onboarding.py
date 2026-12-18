@@ -19,6 +19,7 @@ from fact.api.home_admin import admin_homes
 from fact.api.project_home import HomeError, has_project_file
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
+from fact.core.github.app_models import install_url
 from fact.core.models import Project
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from pydantic import BaseModel
@@ -68,7 +69,7 @@ async def reachable_repositories(request: Request, session: Session) -> Reachabl
     homes = await _projects_by_home(session)
     return ReachableRepositories(
         app_slug=info.slug,
-        install_url=f"https://github.com/apps/{info.slug}/installations/new",
+        install_url=install_url(info.slug),
         repositories=[ReachableRepository(full_name=n, project=homes.get(n.lower())) for n in names],
     )
 
