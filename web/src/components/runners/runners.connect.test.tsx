@@ -57,7 +57,7 @@ test("Connect a runner shows the command with a new token once, then Connected a
   expect(command.textContent).not.toContain("--type");
   expect(state.calls).toEqual(["token Runner 4"]); // made once, named past its runners and tokens
   expect(panel).toHaveTextContent("It then asks the rest in the terminal");
-  expect(within(panel).getByRole("status")).toHaveTextContent("Waiting for the first heartbeat");
+  expect(within(panel).getByRole("status")).toHaveTextContent("Waiting for your runner to connect");
 
   state.pools = [
     pool({ connections: [KRYOPC, STUDIO, { ...KRYOPC, token_id: 9, machine_id: "new-pc" }] }),

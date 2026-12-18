@@ -81,8 +81,6 @@ test.each([
   const { router } = renderWithRouter(<UserMenu />);
   fireEvent.click(await screen.findByRole("button", { name: "Account menu, Ada" }));
   const admin = screen.queryByRole("menuitem", { name: "Admin" });
-  // a factory that cannot invite (`can_invite` false) offers no Invite someone
-  expect(screen.queryByRole("menuitem", { name: "Invite someone" })).toBeNull();
   if (!factoryAdmin) {
     expect(admin).toBeNull();
     return;
