@@ -117,7 +117,7 @@ Why: whoever runs the factory must be able to get in when GitHub sign-in is brok
 
 Sign-ups are off on Supabase: an account exists only because a factory admin invited the person.
 
-**Invite someone**, in a factory admin's user menu, opens a dialog that asks for one email address, the primary one of the person's GitHub account. Sending it creates their account on Supabase, confirmed, and sends them fact's invitation, whose button opens the login page. The link carries no credential, so it neither expires nor signs anyone in.
+**Invite beta-tester**, a page of [Admin](ui-settings.md#admin) (`/admin/invite`) listed where the factory can send invitations, asks for one email address, the primary one of the person's GitHub account. Sending it creates their account on Supabase, confirmed, and sends them fact's invitation, whose button opens the login page. The link carries no credential, so it neither expires nor signs anyone in.
 
 Inviting an address that already has an account sends the email again. Accounts are listed and removed on Supabase's dashboard: a page of people waits until there are enough of them to need one.
 

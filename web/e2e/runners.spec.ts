@@ -47,7 +47,7 @@ test("Connect a runner turns Connected at the runner's first heartbeat", async (
   await expect(command).toContainText("fact runner join");
   const token = /--token (\S+)/.exec((await command.textContent()) ?? "")?.[1] ?? "";
   expect(token).toMatch(/^fact_pool_/);
-  await expect(panel.getByRole("status")).toContainText("Waiting for the first heartbeat");
+  await expect(panel.getByRole("status")).toContainText("Waiting for your runner to connect");
 
   const runner = await playwright.request.newContext({
     extraHTTPHeaders: {

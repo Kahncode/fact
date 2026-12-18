@@ -104,7 +104,9 @@ function serve({
 }
 
 function open() {
-  return renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
+  return renderWithRouter(
+    <OnboardingPage project="widgets" onAbandoned={() => Promise.resolve()} />,
+  );
 }
 
 test("the setup is a chat that names no stage, run or cost, and opens the PR", async () => {
@@ -167,7 +169,7 @@ test("Abandon offers to close the PR, then leaves the page", async () => {
       return response(200).json({ task_key: KEY, closed_prs: [], pr_errors: [] });
     }),
   );
-  const left = vi.fn();
+  const left = vi.fn(() => Promise.resolve());
   renderWithRouter(<OnboardingPage project="widgets" onAbandoned={left} />);
 
   await screen.findByRole("link", { name: /Review on GitHub/ });
@@ -243,7 +245,7 @@ test("once live, the page offers Connect a runner, and Connect later opens the p
 test("a member of a live project makes no token and is sent to the project", async () => {
   const made = serveLive();
   renderWithRouter(
-    asSignedIn("write", <OnboardingPage project="widgets" onAbandoned={() => undefined} />),
+    asSignedIn("write", <OnboardingPage project="widgets" onAbandoned={() => Promise.resolve()} />),
   );
 
   expect(await screen.findByRole("link", { name: "Open widgets" })).toBeInTheDocument();

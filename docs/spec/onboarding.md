@@ -96,13 +96,15 @@ The start goes past the pool's cap, since a person is waiting.
 | No setup is open | Why, and **Set it up** |
 | The project is live | **Connect a runner** |
 
-**Abandon** is there until the project is live. It stops the session, deletes the project as [Delete project](ui-settings.md) does, and offers to close the PR. The task and its runs stay, as the factory project's history.
+**Abandon** is there until the project is live. It stops the session, deletes the project as [Delete project](ui-settings.md) does, and offers to close the PR. Then the page opens the user's Home. The task and its runs stay, as the factory project's history.
 
 Leaving and coming back finds the chat where it was: an idle session keeps its draft, and a message resumes it.
 
 ## The runner comes last
 
-Once the project is live, the page shows **Connect a runner**: the panel of [Settings](ui-settings.md#connect-a-runner), unchanged, for the pool the project's config names.
+Once the project is live, the page shows **Connect a runner**: the panel of [Settings](ui-settings.md#connect-a-runner), unchanged, for the pool the project's config names. The page shows no problem banner: its "No runner connected" would repeat, in red, what the page is already for.
+
+Beside **Connect later**: "fact starts no task until a runner connects. You can connect one later in Settings."
 
 **Connect later** opens the project's Home, whose "No runner connected" banner offers the same panel until one connects. Once a runner is connected, the same place opens the project.
 
