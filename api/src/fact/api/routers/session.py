@@ -51,7 +51,7 @@ class SessionOut(BaseModel):
     avatar_url: str | None = None  # an https URL
     provider: str | None = None  # how they signed in with Supabase: `github`, `email`, ...
     factory_admin: bool = False  # they operate the factory: the UI shows Admin (`/admin`)
-    can_invite: bool = False  # a factory admin of a factory set up to invite: the UI shows Invite someone
+    can_invite: bool = False  # a factory admin of a factory set up to invite: Admin lists Invite beta-tester
     halt: HaltOut | None = None  # the factory's halt (the kill switch): every page shows it in a banner
     user_id: int | None = None  # fact's id of the person (`users.id`), the UI's analytics person; None for the service
 

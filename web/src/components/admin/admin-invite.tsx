@@ -60,12 +60,7 @@ export function AdminInvite() {
             Invitation sent to {sent}.
           </Callout>
         )}
-        <Button
-          type="submit"
-          className="self-start"
-          disabled={!address}
-          pending={invite.isPending}
-        >
+        <Button type="submit" className="self-start" disabled={!address} pending={invite.isPending}>
           <Icon name="mail" />
           Send invitation
         </Button>

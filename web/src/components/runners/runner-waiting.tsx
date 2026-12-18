@@ -16,9 +16,7 @@ function NothingYet({
   const server = where === "server";
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer text-xs text-sage-ink">
-        Troubleshooting
-      </summary>
+      <summary className="cursor-pointer text-xs text-sage-ink">Troubleshooting</summary>
       <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
         <li>
           Run <code>fact runner status</code>

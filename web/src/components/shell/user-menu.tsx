@@ -206,9 +206,7 @@ export function UserMenu() {
               <div className="truncate text-xs text-ink-muted">{who.detail}</div>
             </div>
           </div>
-          {session?.factory_admin && !signedOut && (
-            <EntryGroup entries={[admin]} onClose={close} />
-          )}
+          {session?.factory_admin && !signedOut && <EntryGroup entries={[admin]} onClose={close} />}
           <MenuSeparator />
           <ThemeChoices />
           {groups(signedOut).map((group) => (

@@ -135,7 +135,13 @@ export const routeTree = rootRoute.addChildren([
   homeChatsRoute,
   projectsRoute,
   newProjectRoute,
-  adminRoute.addChildren([adminIndexRoute, adminLoginRoute, adminPoolsRoute, adminInviteRoute, adminDangerZoneRoute]),
+  adminRoute.addChildren([
+    adminIndexRoute,
+    adminLoginRoute,
+    adminPoolsRoute,
+    adminInviteRoute,
+    adminDangerZoneRoute,
+  ]),
   projectRoute.addChildren([
     projectHomeRoute,
     inboxRoute,
