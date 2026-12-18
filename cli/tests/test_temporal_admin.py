@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import pytest
 import temporal_server
-from fact.cli import temporal_admin
+from fact.cli import drainage, temporal_admin
 from fact.cli.dev_commands import temporal_endpoint
 from fact.core.activity_contract import workflow_queue
 from fact.core.settings import Settings
@@ -61,3 +61,27 @@ async def test_a_drained_version_is_deleted_and_the_current_one_refused(env: Wor
         return errors.keys() == {(queue, "new")}  # the current version stays; one never polled counts as gone
 
     await until(deleted)  # once Temporal sees `old` drained and without pollers
+
+
+class _SilentOnce:
+    """A Temporal that just started: it never answers the first delete, and answers the next."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.namespace = NAMESPACE
+        self.workflow_service = self
+
+    async def delete_worker_deployment_version(self, _request: object) -> None:
+        self.calls += 1
+        if self.calls == 1:
+            await asyncio.Event().wait()
+
+
+async def test_a_delete_temporal_never_answers_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(temporal_admin, "DELETE_TRY_S", 0.01)
+    monkeypatch.setattr(drainage, "RETRY_S", 0)
+    silent = _SilentOnce()
+
+    async with asyncio.timeout(10):
+        assert await temporal_admin._delete(silent, ("wf-x", "b")) is None  # type: ignore[arg-type]  # noqa: SLF001
+    assert silent.calls > 1
