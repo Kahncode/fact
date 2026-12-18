@@ -1,31 +1,25 @@
 """
-Read a project's `.fact/project.yaml` and workflow files from its home repository on GitHub, through the GitHub App.
+Read a project's `.fact/project.yaml` from its home repository on GitHub, through the GitHub App.
 
 New project asks whether a repository's default branch has the file (`has_project_file`, through
 `GET /api/v1/github/repositories/{owner}/{name}/config`), to hide the template's options for one that has. `GET /api/v1/projects/{project}` reads the project-wide settings the same way when the project has no local
-checkout (once, with the text its line ranges come from: `project_settings_text`), and
-`GET /api/v1/projects/{project}/workflows` its `.fact/workflows/*.yaml` and `*.py` (`workflow_files`: one listing, then
-every file in parallel), whose code says the `ChangeSet` steps they declare (`fact.api.workflow_steps`).
+checkout (once, with the text its line ranges come from: `project_settings_text`). Its workflow files, with those of the
+base it extends, are `fact.api.workflow_files`'s.
 """
 
 import asyncio
-from dataclasses import dataclass
-from pathlib import Path
 
 import httpx
-from fact.api.workflow_steps import SOURCE_SUFFIX
-from fact.core.config_files import ConfigError, parse_config
+from fact.core.config_files import ConfigError
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
 from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig, for_project, parse_project_config
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
-from fact.core.workflow_config import WORKFLOW_SUFFIX, WORKFLOWS_DIR, WorkflowConfig
 
 RAW = "application/vnd.github.raw+json"
 PROJECT_YAML = f"{FACT_DIR}/{PROJECT_FILE}"
-WORKFLOWS_FOLDER = f"{FACT_DIR}/{WORKFLOWS_DIR}"
 
 
 class HomeError(Exception):
@@ -128,75 +122,3 @@ async def project_settings_text(
 async def project_settings(settings: Settings, ref: ProjectRef, app: GitHubApp | None = None) -> ProjectConfig:
     """Read the project-wide settings: from its local checkout when it has one, else its home's default branch."""
     return (await project_settings_text(settings, ref, app))[0]
-
-
-@dataclass(frozen=True)
-class WorkflowFiles:
-    """The text of each workflow's settings (`*.yaml`) and code (`*.py`) under `.fact/workflows/`, by name."""
-
-    where: str  # the home (`owner/repo`) or the checkout they were read from, naming them in errors
-    configs: dict[str, str]
-    sources: dict[str, str]
-
-
-def _wanted(name: str) -> bool:
-    return name.endswith((WORKFLOW_SUFFIX, SOURCE_SUFFIX)) and not name.startswith("_")
-
-
-def _split(where: str, texts: dict[str, str]) -> WorkflowFiles:
-    def by(suffix: str) -> dict[str, str]:
-        return {n.removesuffix(suffix): t for n, t in sorted(texts.items()) if n.endswith(suffix)}
-
-    return WorkflowFiles(where, by(WORKFLOW_SUFFIX), by(SOURCE_SUFFIX))
-
-
-async def _home_workflow_files(app: GitHubApp, home: str) -> WorkflowFiles:
-    """List `.fact/workflows/` on the home's default branch once, then read its files in parallel."""
-    token = await app.installation_token(home)
-    async with app.api_client(token.token) as client:
-        try:
-            listing = (await client.get(f"/repos/{home}/contents/{WORKFLOWS_FOLDER}")).json()
-        except GitHubNotFoundError:
-            return WorkflowFiles(home, {}, {})
-        names = [item["name"] for item in listing if item["type"] == "file" and _wanted(item["name"])]
-        responses = await asyncio.gather(
-            *(client.get(f"/repos/{home}/contents/{WORKFLOWS_FOLDER}/{n}", headers={"Accept": RAW}) for n in names)
-        )
-    return _split(home, {name: r.text for name, r in zip(names, responses, strict=True)})
-
-
-def _local_workflow_files(home_path: Path) -> WorkflowFiles:
-    folder = home_path / WORKFLOWS_FOLDER
-    files = [p for p in folder.glob("*") if p.is_file() and _wanted(p.name)] if folder.is_dir() else []
-    return _split(str(home_path), {p.name: p.read_text("utf-8") for p in files})
-
-
-async def workflow_files(settings: Settings, ref: ProjectRef) -> WorkflowFiles:
-    """Read the workflow files: from the local checkout when there is one, else the home's default branch."""
-    path = project_path(ref)
-    try:
-        if path is not None:
-            return await asyncio.to_thread(_local_workflow_files, path)
-        return await _home_workflow_files(github_app.shared_app(settings), ref.home)
-    except GitHubAppConfigError as exc:
-        msg = f"the GitHub App is not configured: {exc}"
-        raise HomeError(msg) from exc
-    except (GitHubError, httpx.HTTPError, OSError) as exc:
-        msg = f"cannot read the workflow files of {path or ref.home}: {exc}"
-        raise HomeError(msg) from exc
-
-
-def parse_workflows(files: WorkflowFiles) -> dict[str, WorkflowConfig]:
-    """Parse each workflow's settings file, by workflow name; `HomeError` names an invalid one."""
-    try:
-        return {
-            name: parse_config(text, f"{files.where}:{WORKFLOWS_FOLDER}/{name}{WORKFLOW_SUFFIX}", WorkflowConfig)
-            for name, text in files.configs.items()
-        }
-    except ConfigError as exc:
-        raise HomeError(str(exc)) from exc
-
-
-async def project_workflows(settings: Settings, ref: ProjectRef) -> dict[str, WorkflowConfig]:
-    """Read each workflow file's settings, by workflow name: from the local checkout when there is one, else GitHub."""
-    return parse_workflows(await workflow_files(settings, ref))

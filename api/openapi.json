@@ -12553,6 +12553,30 @@
         "title": "WorkerProcessOut",
         "type": "object"
       },
+      "WorkflowBase": {
+        "description": "Where a workflow file of a project's base is, for a link to it.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "repo",
+          "ref"
+        ],
+        "title": "WorkflowBase",
+        "type": "object"
+      },
       "WorkflowInsights": {
         "description": "One workflow's numbers; with `version`, `headline`, `stages` and `manifest` count only that version's runs.",
         "properties": {
@@ -12662,6 +12686,16 @@
       },
       "WorkflowOut": {
         "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "change_sets": {
             "default": [],
             "items": {

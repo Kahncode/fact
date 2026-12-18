@@ -74,6 +74,14 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
       ],
       lines: { start: 1, end: 9 },
     },
+    {
+      name: "plan",
+      path: ".fact/workflows/plan.yaml",
+      base: { name: "stock", repo: "acme/fact", ref: "c79323c" },
+      stages: [],
+      change_sets: [],
+      lines: { start: 1, end: 4 },
+    },
   ],
 };
 

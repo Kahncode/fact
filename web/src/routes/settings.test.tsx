@@ -42,6 +42,18 @@ test("the header edits the project file on GitHub; each pencil shows its section
   expect(order).toEqual(["General", "Repositories", "Workflows", "Runners", "Danger zone"]);
 });
 
+test("a workflow of the base the project extends says so and opens there", async () => {
+  serve({ paused: false, calls: [] });
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+
+  const workflow = await screen.findByRole("article", { name: "plan" });
+  expect(workflow).toHaveTextContent("from fact's stock workflows");
+  expect(within(workflow).getByRole("link")).toHaveAttribute(
+    "href",
+    "https://github.com/acme/fact/blob/c79323c/.fact/workflows/plan.yaml#L1-L4",
+  );
+});
+
 test("AI edit starts the project's edit and opens its chat, where the agent speaks first", async () => {
   const state: State = { paused: false, calls: [] };
   serve(state);
