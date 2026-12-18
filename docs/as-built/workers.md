@@ -60,7 +60,7 @@ New slots and sandbox limits apply at once, the limits to the containers started
 
 A pool whose `type` changed takes no new run until its runs on the machine have ended, then runs the new way at the next config round (`pool_switch.py`). A pool going from `local` to `docker` first gets the sandbox images of the versions served; while they do not build, the pool stays on hold and says why. No worker is stopped: the runner a version's activities hold follows the pool's entry (`PoolRunner`).
 
-A pool added gets its token on every call at once, a fresh Temporal JWT is asked for, and its project is loaded at the next config round.
+A pool added gets its token on every call at once, a fresh Temporal JWT is asked for, and its project is loaded in a config round run at once, which the read wakes (`wake.Wake`).
 
 A pool removed leaves the heartbeat and the pools new versions serve, its token is no longer sent, and its slots are held so its workers poll no new run. Joined again, it takes the same slots back.
 
