@@ -77,6 +77,14 @@ async def _branch_reads(client: httpx.AsyncClient, base: RepositoryReads, repo: 
     return replace(base, repo=repo, labels=labels, workflows=workflows, rules=rules, branch=protection)
 
 
+async def _app_slug(app: GitHubApp) -> str | None:
+    """Return the App's slug for its install link, or None when GitHub does not answer (the link stays as it was)."""
+    try:
+        return (await app.app_info()).slug
+    except GitHubError, httpx.HTTPError, KeyError:
+        return None
+
+
 async def read_repository(app: GitHubApp, full_name: str, *, home: bool, task_repository: bool) -> RepositoryReads:
     """Read what the checklist needs of one repository; a read the App cannot make carries its error."""
     base = RepositoryReads(full_name=full_name, home=home, task_repository=task_repository)
@@ -86,7 +94,8 @@ async def read_repository(app: GitHubApp, full_name: str, *, home: bool, task_re
         failed = _failed(exc)
         unread = Read(error=f"the App has no token for {full_name}: {failed.error}")
         fields = dict.fromkeys(("repo", "labels", "workflows", "rules", "branch"), unread)
-        return replace(base, permissions=failed, **fields)
+        slug = await _app_slug(app) if failed.missing else None
+        return replace(base, permissions=failed, app_slug=slug, **fields)
     base = replace(base, permissions=Read(value=dict(token.permissions)))
     owner, name = split_full_name(full_name)
     async with app.api_client(token.token) as client:
