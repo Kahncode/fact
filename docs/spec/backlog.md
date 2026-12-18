@@ -156,6 +156,8 @@ None of these has an issue.
 - A health view per scheduled task: success rate, last runs, an automatic pause with its reason.
 - Suspending a project: hidden, nothing loaded or scheduled, its history kept.
 - A waiver for experimental use at sign-in: where it shows, acceptance per account, again on a change, and a legal read.
+- Banning a person from fact: their sessions and [API tokens](access.md#api-tokens) stop at once. Removing their account on Supabase stops neither.
+- An API token owned by a project, for a team's bot, that survives its maker leaving.
 - A public list and search of showcase projects: who curates it, and what `/` shows a visitor who is not signed in.
 
 ### Insights, phase 2

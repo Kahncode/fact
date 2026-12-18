@@ -10,7 +10,7 @@ Each route declares exactly one class:
 
 | Class | Who | Credential |
 | --- | --- | --- |
-| `user` | A person signed in to the UI | A session cookie, or Supabase Auth's token |
+| `user` | A person, in the UI or through a program | A session cookie, Supabase Auth's token, or an [API token](#api-tokens) |
 | `runner` | A runner, on its own pools' runs only | A pool token, or a credential limited to one run |
 | `service` | The factory's own processes | The service token |
 | `webhook` | GitHub | The App's webhook signature |
@@ -20,11 +20,11 @@ Each route declares exactly one class:
 
 A GitHub runners job has no pool token. It exchanges its OIDC token for credentials limited to the one run it was dispatched for: [GitHub runners](github-runners.md).
 
-Pool and service tokens are random, stored hashed, scoped and revocable.
+Pool, service and API tokens are random, stored hashed, scoped and revocable.
 
 A project's admin makes and revokes its pools' tokens, a factory admin the factory's pools'. A runner revokes its own.
 
-The CLI has no token: its commands operate the local machine, and everything else is the UI.
+The CLI has no token: its commands operate the local machine. Everything else is the UI, or a program calling the API with a person's [API token](#api-tokens).
 
 Admins reach Temporal through its UI behind Cloudflare Access, or its CLI with an admin token. Neither is public.
 
@@ -37,6 +37,37 @@ A Bearer token with a stream client of our own would be more code for the same s
 Hosted, the UI exchanges its Supabase token for the cookie. Locally, `fact dev` opens a one-time sign-in URL that sets it.
 
 A cookie names its account. One whose account is gone, or is now another's, is refused like any invalid credential, never read as a person with no access or with another person's roles. Only sign-out accepts it, to clear it.
+
+### API tokens
+
+A person makes an API token so a program can call the API as them: a script, or an agent diagnosing a run. It is sent as a Bearer token.
+
+A token acts as its person and never does more than they can. Their roles are checked on every call, so access lost on GitHub is lost to their tokens too. What it writes is recorded in the audit log under their name, with the token's name, so a script's action can be told from the person's own.
+
+Its rights are those people already have, chosen when it is made:
+
+| | Read (default) | Read and write |
+| --- | --- | --- |
+| **Without Admin** (default) | What a `viewer` or `member` reads in their projects | Also what a `member` does, answering gates included |
+| **Admin** | Also what their admin role reads | Also every admin action |
+
+**Admin** is offered only to a person who is `admin` on a project, or a factory admin. It carries the admin role they have: on the projects they administer, and for a factory admin on every project and on the factory itself (pools, scheduler, versions, halting, invitations). Without it, a factory admin's token reaches only the projects they have a role on.
+
+Why factory admins' own tokens and not a token of the factory's: the audit log keeps naming who acted, and there is one page and one rule for all.
+
+A token covers every project its person has a role on, those added later included. There is no list of projects to pick and no finer permission: one set of rights for people and their tokens is simpler to build and to reason about.
+
+An agent that only looks, such as one diagnosing a run, gets a Read token: with Read and write it could answer the gates meant for its person.
+
+It expires after 30 days, 90 days (default) or 1 year. There is no token without an end: unlike a pool token it is bound to no machine, so a copy works anywhere.
+
+The one exception: a token never makes another token, of the API or of a pool. Why: a leaked one could otherwise outlive its own revocation.
+
+The token is random and shown once; only its hash is stored. A long-lived session JWT was rejected: revoking one needs a stored row anyway, and it would carry all of the person's rights.
+
+Removing a person's account on Supabase does not stop their tokens, as it does not end their session cookie: the tokens work until they expire or are revoked, with the roles GitHub still gives and any factory admin flag. This is accepted until people can be [banned](backlog.md).
+
+They are made and revoked on [the API tokens page](ui-settings.md#api-tokens).
 
 ### The change stream is per subscription
 

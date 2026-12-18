@@ -26,6 +26,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 ### People and access
 
 - **User**: a person's account.
+- **API token**: the secret a person's program calls the API with, as that person. Never "API key", which is a model provider's.
 - **Role**: what a person is on a project: `viewer`, `member` or `admin`, derived from their GitHub permission on the home repository ([access](access.md)).
 - **Viewer**: whoever makes a request: a signed-in person, a runner, the service, a webhook or an anonymous visitor. It is also a role's name; context tells them apart.
 - **Project access**: the stored rows of people's roles, which every access check reads.

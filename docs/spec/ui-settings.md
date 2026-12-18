@@ -1,6 +1,6 @@
 # Project settings and Admin
 
-A project's Settings tab: its configuration read from git, its runners, and the Danger zone. Also the Admin pages, for whoever operates the factory.
+A project's Settings tab: its configuration read from git, its runners, and the Danger zone. Also a person's API tokens, and the Admin pages, for whoever operates the factory.
 
 ## Project settings
 
@@ -165,6 +165,16 @@ The control worker then cleans up what it held for the project: it stops its wor
 Once deleted, the UI goes Home. The project leaves the switcher and Home's cards, and its pages answer as any unknown project's do: not found.
 
 Onboarding's Abandon is the same delete, and also goes Home.
+
+## API tokens
+
+**API tokens** is in the user menu, for every signed-in person. It opens `/account/api-tokens`, one simple page to make and revoke [API tokens](access.md#api-tokens).
+
+It lists the person's own tokens: name, rights, when each expires and when it was last used, with **Revoke**. A revoked token stops working at its next call and leaves the list. An expired one stays, marked Expired, until the person removes it, so they see why a script stopped.
+
+Revoke asks to confirm, since whatever uses the token stops at once. Removing an expired one does not ask.
+
+**Create token** asks for a name, Read or Read and write, the expiry and, for an admin, the **Admin** checkbox, off by default. The token is then shown once, with Copy.
 
 ## Admin
 
