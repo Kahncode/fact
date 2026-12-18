@@ -75,7 +75,9 @@ The App's base permissions and events are those of [the development App](develop
 2. **General > Webhook**: active, **Webhook URL** `https://api.sofact.dev/api/v1/github/webhook`, **Secret** the webhook secret. Keep the development App's events subscribed.
 3. **Permissions & events > Account permissions > Email addresses**: read-only. Supabase's GitHub sign-in reads the account's email address through the App; without it every GitHub sign-in fails.
 4. **Permissions & events > Organization permissions > Members**: read-only. Then subscribe to the **Member**, **Membership**, **Team** and **Team add** events, which GitHub offers only with that permission.
-5. Check that the App is installed on every repository the projects use.
+5. **General > Post installation > Setup URL**: `https://app.sofact.dev/github/installed` (`https://<web host>/github/installed`). After an install or a change of the App's repositories, GitHub sends the person there, and fact takes them back to the page whose link they followed, or to Home after a change made on GitHub.
+6. **General > Post installation > Redirect on update**: on. Adding a repository to an account that already has the App installed is an *update*: without the redirect, fact's **Install the GitHub App on it** link would leave the person on GitHub.
+7. Check that the App is installed on every repository the projects use.
 
 Changing a permission asks each installation to accept it again, on the App's **Install App** page.
 

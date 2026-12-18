@@ -105,9 +105,10 @@ test("with no project and no repository reached, the page leads with the steps, 
 
   const steps = await screen.findByRole("list", { name: "Steps to your first project" });
   expect(steps.children).toHaveLength(4);
+  // the way back from GitHub's install is this page (lib/github-install.ts)
   expect(screen.getByRole("link", { name: "Install the GitHub App" })).toHaveAttribute(
     "href",
-    INSTALL_URL,
+    `${INSTALL_URL}?state=%2Fnew%2Fproject`,
   );
   expect(screen.queryByRole("searchbox", { name: "Filter repositories" })).not.toBeInTheDocument();
 });

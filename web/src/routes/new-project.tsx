@@ -11,8 +11,8 @@ import { noProjectYet } from "@/lib/factory";
  * `/new/project`: create a project, which starts its onboarding, then open its onboarding view (`onRegistered`).
  * Before there is a project of your own the home opens here, so the page then says what a project is, and leads with
  * the steps to one while the GitHub App reaches no repository the person is an admin of (docs/spec/ui-home.md, Before
- * the first project). GitHub's install sends the person back here with `?installation_id=&setup_action=`, which the
- * page ignores: the list is read again as it opens.
+ * the first project). The install link carries this page in GitHub's `state`, so GitHub's
+ * return to `/github/installed` brings the person back here, where the list is read again (lib/github-install.ts).
  */
 export function NewProjectPage({
   deleted,

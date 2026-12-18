@@ -125,10 +125,11 @@ test("an empty list is told apart from a filter that matches nothing", async () 
       response(200).json({ ...REACHABLE, repositories: [] }),
     ),
   );
-  renderWithRouter(<NewProject onRegistered={() => undefined} />);
+  renderWithRouter(<NewProject onRegistered={() => undefined} />, "/new/project?from=settings");
+  // the way back from GitHub's install is this page, its search included (lib/github-install.ts)
   expect(await screen.findByRole("link", { name: "Install it on one" })).toHaveAttribute(
     "href",
-    REACHABLE.install_url,
+    "https://github.com/apps/fact-factory/installations/new?state=%2Fnew%2Fproject%3Ffrom%3Dsettings",
   );
   expect(screen.queryByRole("searchbox")).toBeNull();
 });

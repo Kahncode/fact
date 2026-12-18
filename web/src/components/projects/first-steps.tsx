@@ -1,11 +1,14 @@
 import { Step } from "@/components/runners/setup-parts";
 import { Button } from "@/components/ui/button";
+import { installUrlFrom, useHere } from "@/lib/github-install";
 
 // Before the first project, while fact reaches no repository the person is an admin of (docs/spec/ui-home.md, Before
-// the first project): the four steps to a working project, the first one open. GitHub sends the person back to
-// `/new/project` after the install, and the list is read again when the page gets the focus.
+// the first project): the four steps to a working project, the first one open. The install link carries this page in GitHub's `state`, so
+// GitHub's return to `/github/installed` brings the person back here (lib/github-install.ts), and the list is read
+// again as they arrive and whenever the page gets the focus.
 
 export function FirstSteps({ installUrl }: { installUrl: string | null | undefined }) {
+  const here = useHere();
   return (
     <ol aria-label="Steps to your first project" className="flex flex-col gap-4">
       <Step n={1} title="Give fact access to a repository">
@@ -14,7 +17,7 @@ export function FirstSteps({ installUrl }: { installUrl: string | null | undefin
         </p>
         {installUrl && (
           <Button className="self-start" asChild>
-            <a href={installUrl}>Install the GitHub App</a>
+            <a href={installUrlFrom(installUrl, here)}>Install the GitHub App</a>
           </Button>
         )}
       </Step>
