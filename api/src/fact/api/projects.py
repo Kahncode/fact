@@ -33,7 +33,7 @@ from fact.core.models import Project, Repository
 from fact.core.project_config import RepositoryConfig, load_project_config
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
@@ -61,6 +61,17 @@ async def registered_ref(session: AsyncSession, name: str, *, onboarding: bool =
     if project is None or (not onboarding and is_onboarding(project)):
         return None
     return ref_of(project)
+
+
+async def projects_by_home(session: AsyncSession) -> dict[str, str]:
+    """
+    Return the name of the project each home is taken by, by home (lower-cased): a home holds one project's `.fact/`.
+
+    The factory project takes none: it loads `factory/.fact/` from the factory's own version, never its home's
+    `.fact/`, so the project working on fact's repository has that home (`fact.worker.generation.check_duplicates`).
+    """
+    query = select(func.lower(Project.home_repo), Project.name).where(Project.name != FACTORY_PROJECT)
+    return dict((await session.execute(query)).all())
 
 
 async def paused_projects(session: AsyncSession) -> set[str]:

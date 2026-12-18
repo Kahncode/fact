@@ -32,7 +32,7 @@ from fact.api.onboarding import close_prs, open_prs, read_home, register
 from fact.api.onboarding_activation import activate_if_ready, config_problem
 from fact.api.project_delete import ProjectBusyError, delete_rows, publish
 from fact.api.project_home import HomeError
-from fact.api.projects import is_onboarding
+from fact.api.projects import is_onboarding, projects_by_home
 from fact.api.routers.ai_edit import start_session
 from fact.api.routers.projects import find_project, project_out
 from fact.api.run_start import active_run_id
@@ -115,8 +115,7 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
     confirmed = await require_home_admin(session, settings, viewer, body.home)
     if await session.scalar(select(Project).where(func.lower(Project.name) == body.name.lower())) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already")
-    same_home = select(Project.name).where(func.lower(Project.home_repo) == body.home.lower())
-    if (other := await session.scalar(same_home)) is not None:
+    if (other := (await projects_by_home(session)).get(body.home.lower())) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {other} has {body.home} as its home already")
     try:
         branch = await read_home(settings, body.home)
