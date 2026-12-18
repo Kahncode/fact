@@ -54,7 +54,7 @@ A runner serves exactly the pools of its `runner.pools` settings and its `--pool
 
 A pool with a `runner.pools` entry runs as the entry says: `type` `docker` (the default) or `local`, and for `docker` the limits `memory`, `cpus`, `pids`, `run_args` and `allow_unsafe_sandbox_args` (a workflow's `sandbox_args` that weaken the isolation pass, [sandboxes](sandboxes.md)). A `local` entry that sets one of these limits is refused. A bare `--pool` runs `docker` with fact's default limits.
 
-A runner reads its settings again every minute, so no change needs a restart ([the factory CLI](factory-cli.md), The runner home). Settings that do not read change nothing.
+A runner reads its settings again within a second of a change to its home's files (and every minute whatever their times say), and wakes its heartbeat, and its config round for a pool added, so a pool joined is advertised and loaded at once; no change needs a restart ([the factory CLI](factory-cli.md), The runner home). Settings that do not read change nothing.
 
 New slots and sandbox limits apply at once, the limits to the containers started from then on.
 

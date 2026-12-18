@@ -9,8 +9,9 @@ limits; a bare `--pool` without an entry as a default entry, `docker`). Together
 (`--slots`, else `runner.slots`, else 1; `machine_slots.py`), each pool's workspaces on disk under
 `<data_dir>/run/slots/<generation>-<project>.<pool>.json`. A runner with no pool to serve says so and exits.
 
-The runner reads its settings again every minute (`reread`; `fact runner join`, `configure` and `leave` edit the runner
-home, `fact.core.runner_home`), and what changed applies without a restart:
+The runner reads its settings again within a second of a change to the runner home (`reread`, from
+`runner_config.keep_reading`; `fact runner join`, `configure` and `leave` edit it, `fact.core.runner_home`), and what
+changed applies without a restart:
 
 - the machine's slots, at once (unless `--slots` says them); fewer never stop a run, the machine takes no new one until it is under its new size;
 - an entry added is served from then on, and one removed is no longer: it takes no new run (on hold, so its workers

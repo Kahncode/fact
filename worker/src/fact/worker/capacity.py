@@ -1,7 +1,8 @@
 """
 A runner's live capacity: the slots it advertises (`docs/spec/project-isolation.md`, Control and runners).
 
-`Advertiser` runs one round every `HEARTBEAT_S`: a round of the runner's usage watch (`usage_watch.UsageWatch`, which
+`Advertiser` runs one round every `HEARTBEAT_S`, or at once when woken (`woken`: the runner's settings read again
+changed its pools, slots, a pool's type or limits, `runner_config.read_again`): a round of the runner's usage watch (`usage_watch.UsageWatch`, which
 pauses the pools it serves once its Claude account reaches its reserve), then the heartbeat (`PUT /runner/heartbeat`):
 its machine id, and for each pool it serves how it runs it (`type`), the machine's slots and the free ones (those no
 workspace holds, of any pool), whether other pools share them (`shared`: never which), none free while the pool is held
@@ -13,7 +14,6 @@ Each heartbeat is also written to `record` (`<data_dir>/run/heartbeats/<generati
 whether the API took it), which `fact runner status` reads. Nothing here is a run's state.
 """
 
-import asyncio
 import json
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -28,6 +28,7 @@ from fact.core.runner_settings import RunnerPool
 from fact.core.version import VERSION
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import Refusal, UsageWatch
+from fact.worker.wake import Wake
 
 log = get_logger(__name__)
 
@@ -56,6 +57,7 @@ class Advertiser:
         self._pools = pools if pools is not None else {}  # how it runs each pool (`runner_pools.RunnerPools.pools`)
         self._missing = missing if missing is not None else {}  # pool to the secret names it lacks (`Machine`)
         self._record = record  # where the last heartbeat is written, for `fact runner status`
+        self.woken = Wake()  # set: the next round runs now (a pool joined, left or changed)
 
     def heartbeat(self) -> dict[str, Any]:
         """Return the heartbeat's body now: how it runs each pool, its slots, none free while held, and what it holds."""
@@ -104,7 +106,7 @@ class Advertiser:
         await self.beat()
 
     async def run(self) -> None:
-        """Each `HEARTBEAT_S`: a round of the usage watch, then advertise, until canceled."""
+        """Each `HEARTBEAT_S`, or once woken: a round of the usage watch, then advertise, until canceled."""
         while True:
             try:
                 if self._watch is not None:
@@ -112,4 +114,4 @@ class Advertiser:
                 await self.beat()
             except Exception:  # a bug here must not stop the heartbeats: the pool would lose this runner
                 log.exception("runner_heartbeat_failed")
-            await asyncio.sleep(HEARTBEAT_S)
+            await self.woken.sleep(HEARTBEAT_S)

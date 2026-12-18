@@ -62,11 +62,11 @@ Then `sudo -iu <user>` for the rest: the account has no password, so `su - <user
 | macOS | `~/Library/Application Support/fact` |
 | Windows | `%LOCALAPPDATA%\fact` |
 
-A running runner serves a pool joined later within a minute, without a restart. Joining `_factory` is the exception: run `fact runner stop` and `fact runner start` after it.
+A running runner serves a pool joined later within seconds, without a restart: `join` waits for it to connect, then shows its status. Joining `_factory` is the exception: run `fact runner stop` and `fact runner start` after it.
 
 **Slots belong to the machine.** Every pool it serves shares them, the next free one going to the project with the fewest runs there. A project's own cap, `max_concurrent_runs`, still applies.
 
-**To change anything later**, run `fact runner configure`: it asks the same questions. `fact runner configure --slots 6` changes that alone. The runner applies it within a minute, with no restart.
+**To change anything later**, run `fact runner configure`: it asks the same questions. `fact runner configure --slots 6` changes that alone. The runner applies it at once, with no restart.
 
 What `join` is told is not asked: `--type local` runs the pool on the machine itself instead of in containers, `--slots <n>` sets how many runs go at once, and `--env-file <path>` gives a file of secrets to that pool alone. `--yes` asks nothing. Secrets go in the runner home's `.env`, or in the pool's own file, which wins over it. `--no-service` runs the runner in the foreground instead.
 

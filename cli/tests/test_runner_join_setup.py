@@ -82,7 +82,7 @@ def person(monkeypatch: pytest.MonkeyPatch) -> Person:
     found = Person()
     monkeypatch.setattr(runner_join, "PROMPTS", lambda: found)
     monkeypatch.setattr(prompts, "interactive", lambda: True)
-    monkeypatch.setattr(runner_join, "wait_connected", lambda *_: True)
+    monkeypatch.setattr(runner_join, "wait_connected", lambda *_a, **_k: True)
     return found
 
 

@@ -34,6 +34,10 @@ ALLOWED: dict[str, str] = {
         "the harness volumes whose fill failed in this worker, so later prepares skip a fill that would fail again;"
         " losing it costs one more try of the fill, and a run without the volume runs uvx as before"
     ),
+    "worker/src/fact/worker/wake.py::self._event": (
+        "ends a runner loop's sleep early (its heartbeat, its config round) once its settings changed; losing it"
+        " costs only the wait to the loop's next interval, and no run's state is in it"
+    ),
 }
 
 

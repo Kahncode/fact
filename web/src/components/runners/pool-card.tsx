@@ -222,7 +222,7 @@ export function PoolCard({ project, pool }: { project: string; pool: Pool }) {
           <RunnerTable project={project} pool={pool} onOpen={open ? undefined : openRow} />
           <p className="text-xs text-muted-foreground">
             Remove disconnects that machine from this pool: its token stops working, and the runner
-            drops the pool within a minute.
+            drops the pool within seconds.
           </p>
         </>
       )}

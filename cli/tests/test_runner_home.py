@@ -12,10 +12,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from fact.cli import runner_join
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.main import app
 from fact.cli.runner_home import Home
 from fact.cli.runner_home_status import status_lines
+from fact.cli.runner_service import SERVICE_LOG
 from fact.core.runner_auth import POOL_TOKENS_HEADER, RUNNER_POOLS_VAR, runner_env, runner_headers
 from fact.core.runner_home import HEARTBEATS_SUBDIR
 from fact.core.settings import CONFIG_VAR, get_settings, reset_settings
@@ -75,19 +77,29 @@ def test_join_installs_the_service_when_missing_and_starts_it(
     assert "Service: stopped" in status.output.splitlines()
 
 
+def _beat(home: Path, pools: list[str]) -> None:
+    """Write the heartbeat a runner of `home` sent the API for `pools`, as `capacity.Advertiser` records it."""
+    beat = {"sent_at": datetime.now(UTC).isoformat(), "ok": True, "pools": [{"pool": p, "runs": []} for p in pools]}
+    (home / HEARTBEATS_SUBDIR).mkdir(parents=True, exist_ok=True)
+    (home / HEARTBEATS_SUBDIR / "source.json").write_text(json.dumps(beat), encoding="utf-8")
+
+
 @pytest.mark.usefixtures("api")
 def test_two_projects_joined_are_one_runner_each_pool_with_its_own_token(
     home: Path, started: list[Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _beat(home, ["acme/docker", "beta/box"])  # the running runner connected each pool once it read the home
     lock = DevLock(home / LOCK_NAME)
-    lock.acquire()  # a runner runs on the home: it takes each pool at its next read
+    lock.acquire()  # a runner runs on the home: it takes each pool within a second
     try:
-        output = _join("--pool", "acme/docker", "--token", "tok-acme", "--slots", "3")
+        output = _join("--pool", "acme/docker", "--token", "tok-acme", "--slots", "3", "--yes")
         _join("--pool", "beta/box", "--token", "tok-beta")
+        configured = CliRunner().invoke(app, ["runner", "configure", "--slots", "3"])
     finally:
         lock.release()
     assert started == []
-    assert "within a minute" in output
+    assert "acme/docker: connected, docker, 0 run(s)" in output.splitlines()  # waited for it, then its status
+    assert "Saved. The runner applies it now." in configured.output
 
     monkeypatch.setenv(CONFIG_VAR, str(home / "fact.yaml"))  # as the runner reads it (`runner_home.use_home`)
     reset_settings()
@@ -104,6 +116,22 @@ def test_two_projects_joined_are_one_runner_each_pool_with_its_own_token(
     env = runner_env(settings)  # what each process it starts gets: the home to read again, not the pools
     assert RUNNER_POOLS_VAR not in env
     assert env[CONFIG_VAR] == str((home / "fact.yaml").resolve())
+
+
+@pytest.mark.usefixtures("api")
+def test_join_with_a_runner_running_that_does_not_connect_the_pool_names_the_service_log(
+    home: Path, started: list[Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner_join, "JOIN_WAIT_S", 0.0)  # its 15 s passed with no heartbeat of the pool
+    lock = DevLock(home / LOCK_NAME)
+    lock.acquire()
+    try:
+        output = _join("--pool", "acme/docker", "--token", "tok-acme", "--yes")
+    finally:
+        lock.release()
+    assert started == []
+    assert "acme/docker: not connected, docker, 0 run(s)" in output.splitlines()
+    assert f"Not connected yet. See {home / SERVICE_LOG}" in output
 
 
 @pytest.mark.usefixtures("started")

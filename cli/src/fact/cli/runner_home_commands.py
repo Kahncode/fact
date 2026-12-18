@@ -6,7 +6,7 @@ The runner home (`fact.core.runner_home`: the platform's user data folder, `FACT
 token and how the runner runs it, never a token), `.env` (the tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares) and
 `pools/<project>.<pool>.env` (a pool's own, winning over `.env` for it alone). `join` and `configure` are `fact.cli.runner_join`'s;
 `leave` revokes the token (`DELETE /api/v1/runner/token`) and removes the pool: a runner running reads the home
-again every minute (`fact.worker.runner_config.read_again`), so it needs no restart. `status` shows the service and reads the last heartbeat each runner process wrote
+again within a second of a change (`fact.worker.runner_config.keep_reading`), so it needs no restart. `status` shows the service and reads the last heartbeat each runner process wrote
 (`<data_dir>/run/heartbeats/`, `fact.worker.capacity`). `start`, `stop` and `service install|uninstall` work the
 service, `stop` telling the factory too (`DELETE /api/v1/runner/heartbeat`); `uninstall` removes it, revokes every pool token of the home and deletes the home after asking. Each command
 operates this machine alone (`docs/spec/ui.md`, The UI is the product). Never prints a token.
@@ -74,7 +74,7 @@ def leave(
     ] = False,
 ) -> None:
     """
-    Leave a pool: revoke its token and remove it from the runner home; a running runner drops it within a minute.
+    Leave a pool: revoke its token and remove it from the runner home; a running runner drops it within seconds.
 
     A run going on reaches the API with its pool's token, so revoking it fails the run: `leave` refuses while the
     pool has runs, unless `--force`.
@@ -93,7 +93,7 @@ def leave(
 
     def wait() -> None:
         if runner_running(home.folder):
-            typer.echo(f"Waiting for the runner to drop {pool} (within a minute or two)...")
+            typer.echo(f"Waiting for the runner to drop {pool}...")
             wait_dropped(home.folder, pool)
 
     try:

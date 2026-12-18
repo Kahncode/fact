@@ -45,7 +45,7 @@ const WHERE = [
   {
     value: "existing",
     title: "A machine already running a fact runner",
-    help: "Add this pool to its runner, which takes it within a minute.",
+    help: "Add this pool to its runner, which takes it within seconds.",
   },
 ] as const;
 

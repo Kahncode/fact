@@ -130,7 +130,7 @@ The runner home is `FACT_DATA_DIR`, else `%LOCALAPPDATA%\fact` on Windows, `~/Li
 
 A harness's secret is read from the pool's file, then `.env`, then the environment.
 
-The runner reads the home again every minute, so hand edits work too, and one that does not read changes nothing. A runner started from a checkout reads the checkout's `fact.yaml` unless `FACT_CONFIG` points at the home.
+The runner reads the home again within a second of a change to `fact.yaml`, `.env` or `pools/*.env` (it looks at their modification times every second, and reads them every minute whatever they say), so hand edits work too, and one that does not read changes nothing. A runner started from a checkout reads the checkout's `fact.yaml` unless `FACT_CONFIG` points at the home.
 
 ### Joining and leaving a pool
 
@@ -140,13 +140,13 @@ With a person at the terminal, and no `--yes`, it then asks how the machine runs
 
 For Claude Code it runs `claude setup-token` in the same terminal, and the person pastes the token. Why not read it from the command: it draws its own screen, which another program reads badly, on Windows above all.
 
-It writes the token, then the entry, then installs and starts the user service. A runner already running takes the pool within a minute, and nothing is installed. `--no-service` runs the runner in the foreground.
+It writes the token, then the entry, then installs and starts the user service. A runner already running takes the pool within seconds, and nothing is installed: `join` waits up to 15 s for the pool to be connected, then shows the status, or says it is not connected yet and names the service log. With no runner running, it waits up to 180 s when asking, since a first start installs a version. `--no-service` runs the runner in the foreground.
 
 `fact runner configure` asks the same questions of a pool joined, with what is set as the defaults. With an option it changes that alone and asks nothing, as does `join` for what its options give.
 
 `fact runner leave` refuses while the pool has runs going on, unless `--force`, because they reach the API with its token and would fail.
 
-It removes the entry first, waits up to 150 s until no heartbeat lists the pool, then revokes the token, and only then drops its variable. Why that order: one invalid token refuses the runner's whole call, so revoking first would cut its other pools off.
+It removes the entry first, waits up to 150 s until no heartbeat lists the pool (a running runner drops it within seconds), then revokes the token, and only then drops its variable. Why that order: one invalid token refuses the runner's whole call, so revoking first would cut its other pools off.
 
 `leave` keeps the pool's env file, which may hold secrets a person wrote.
 
