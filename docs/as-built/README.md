@@ -164,7 +164,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 | `repos/` | Clones: the repository cache (`cache/`), bases (`bases/`) and the factory clone (`factory/`). |
 | `pinned/` | Pinned versions: `factory/<sha>/`, `projects/<project>/<sha>/`, and `current`. |
 | `versions/` | The versions an installed runner runs, one environment each. |
-| `run/` | Process records, logs and stop files, worker generations, slots, the runners' last heartbeats, and an upgrade in progress. |
+| `run/` | Process records, logs and stop files, worker generations, slots, the runners' last heartbeats, the sandbox images' background builds (`sandbox-builds/`), and an upgrade in progress. |
 | `tools/` | The betterleaks binary, where no image provides it. |
 | `github-job/` | The log of a GitHub runners job. |
 | `local-token`, `dev-pool-tokens.json` | The local credential of the API's clients, and the pool tokens of `fact dev`'s runner. |

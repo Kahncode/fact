@@ -14,7 +14,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.pools import pool_owner
-    from fact.core.sandboxes import LIGHT_SANDBOX
+    from fact.core.sandboxes import STOCK_SANDBOX
     from fact.core.types import RunInput, WorkspaceHandle, WorkspaceSpec
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
     from fact.sdk.checks import shell_step
@@ -112,8 +112,9 @@ class RunWorkspace:
             run_id=self.input.run_id,
             task_key=self.input.task.key,
             repos=self.input.repos if checkout else [],
-            # None: the worker maps it to the pool default of the run's own version; a light one takes the stock image
-            sandbox=cls.sandbox or (LIGHT_SANDBOX if cls.light_workspace else None),
+            # None: the worker maps it to the default of the run's own version, else the stock image; a light one
+            # takes the stock image (`fact.core.sandboxes.chosen_sandbox`)
+            sandbox=cls.sandbox or (STOCK_SANDBOX if cls.light_workspace else None),
             sandbox_args=list(cls.sandbox_args),
             shallow=cls.shallow_clone,
             light=cls.light_workspace,

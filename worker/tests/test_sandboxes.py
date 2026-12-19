@@ -4,20 +4,21 @@ import json
 import shutil
 import subprocess
 import uuid
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
 import pytest
 from docker_env import needs_docker
 from fact.core.refusals import RefusalClass
 from fact.core.runner_settings import RunnerPool, RunnerSettings
+from fact.core.sandboxes import STOCK_SANDBOX
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.settings_sections import ProjectRef
-from fact.worker import sandboxes
+from fact.worker import sandbox_builds, sandboxes, version_checks
 from fact.worker.generation import Refused, load_projects, serve
 from fact.worker.loader import load_project
 from fact.worker.runners import LocalRunner
-from fact.worker.sandboxes import LABEL_NAME, LABEL_PROJECT, LABEL_SANDBOX, image_tag
+from fact.worker.sandboxes import LABEL_NAME, LABEL_PROJECT, LABEL_SANDBOX, SandboxBuild, image_tag
 from home_repo import with_route
 
 WORKFLOW = """
@@ -108,6 +109,16 @@ def project() -> Iterator[str]:
 
 
 @pytest.fixture
+def unchecked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Skip the check of what an image holds: these images are `FROM scratch`, to build offline."""
+
+    async def nothing_missing(_build: SandboxBuild, _clis: object) -> list[str]:
+        return []
+
+    monkeypatch.setattr(sandbox_builds, "missing_requirements", nothing_missing)
+
+
+@pytest.fixture
 def home(tmp_path: Path) -> Home:
     return Home(tmp_path)
 
@@ -128,18 +139,19 @@ def test_changing_a_file_changes_the_tag(tmp_path: Path) -> None:
 
 
 @needs_docker
+@pytest.mark.usefixtures("unchecked")
 async def test_builds_each_sandbox_once(
     settings: Settings, home: Home, project: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     home.push(_sandbox_files())
     built: list[str] = []
-    real_build = sandboxes._build  # noqa: SLF001
+    real_build = sandbox_builds.build_image
 
-    async def counting_build(project: str, name: str, folder: Path, tag: str, cache: str | None) -> None:
-        built.append(name)
-        await real_build(project, name, folder, tag, cache)
+    async def counting_build(build: SandboxBuild, cache: str | None, *, no_cache: bool = False) -> None:
+        built.append(build.name)
+        await real_build(build, cache, no_cache=no_cache)
 
-    monkeypatch.setattr(sandboxes, "_build", counting_build)
+    monkeypatch.setattr(sandbox_builds, "build_image", counting_build)
 
     loaded = await load_project(project, "acme/home", lambda _: _url(home), settings.pinned_dir, "f" * 40)
     again = await load_project(project, "acme/home", lambda _: _url(home), settings.pinned_dir, "f" * 40)
@@ -159,6 +171,7 @@ async def test_builds_each_sandbox_once(
 
 
 @needs_docker
+@pytest.mark.usefixtures("unchecked")
 async def test_a_failed_build_refuses_the_version_only(settings: Settings, tmp_path: Path, project: str) -> None:
     broken, fine = Home(tmp_path / "broken"), Home(tmp_path / "fine")
     broken.push(_sandbox_files(dockerfile="FROM scratch\nRUN false\n"))
@@ -241,3 +254,25 @@ async def test_a_runner_with_a_local_entry_for_the_pool_builds_no_image_and_need
 
     assert refused == []
     assert (loaded.pool.name, loaded.run_as.type, loaded.sandbox_images) == (f"{project}/docker", "local", {})
+
+
+async def test_a_project_naming_no_sandbox_loads_on_a_docker_runner_with_the_stock_image(
+    settings: Settings, home: Home, project: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No `default_sandbox` and no `.fact/sandboxes/`: its workflows run on fact's stock image, never refused."""
+    workflow = WORKFLOW.replace('    sandbox = "tiny"\n', "")
+    home.push(
+        {".fact/workflows/boxed.py": workflow, ".fact/project.yaml": CONFIG.replace("default_sandbox: base\n", "")}
+    )
+    asked: list[Mapping[str, Collection[str]]] = []
+
+    async def built(_project: str, _checkout: Path, needs: Mapping[str, Collection[str]], _cache: object) -> dict:
+        asked.append(needs)
+        return {name: f"{name}:built" for name in needs}
+
+    monkeypatch.setattr(version_checks, "build_sandboxes", built)
+
+    loaded = await load_project(project, "acme/home", lambda _: _url(home), settings.pinned_dir, "f" * 40)
+
+    assert loaded.sandbox_images == {STOCK_SANDBOX: f"{STOCK_SANDBOX}:built"}
+    assert [set(needs) for needs in asked] == [{STOCK_SANDBOX}]

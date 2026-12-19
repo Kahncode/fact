@@ -21,6 +21,7 @@ from fact.core.config_files import ConfigError
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.git_inputs import SyncBaseInput
 from fact.core.project_config import FACT_DIR, REPO_FILE, Command, parse_repo_config
+from fact.core.sandboxes import chosen_sandbox
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.worker.base_merge import merge_base
 from fact.worker.reporting import StepContext, StepReporter
@@ -63,8 +64,8 @@ class WorkspaceActivities:
     @activity.defn(name=PREPARE_WORKSPACE)
     async def prepare_workspace(self, spec: WorkspaceSpec) -> WorkspaceHandle:
         attempt = activity.info().attempt if activity.in_activity() else 1
-        if spec.sandbox is None:  # the workflow names none: its own version's default, never another's
-            spec = spec.model_copy(update={"sandbox": self._default_sandbox})
+        if spec.sandbox is None:  # the workflow names none: its own version's default (never another's), else stock
+            spec = spec.model_copy(update={"sandbox": chosen_sandbox(None, self._default_sandbox, light=spec.light)})
         # on its last attempts past the size, as a light one: refusals alone never fail a run
         claimed = self._claim(spec.run_id, past_cap=spec.light or attempt >= LAST_CLAIMS)
         try:
