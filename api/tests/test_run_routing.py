@@ -88,22 +88,30 @@ async def test_run_now_whose_route_raises_answers_the_error_and_holds_nothing(
         assert list(await session.scalars(select(Notification))) == []
 
 
-async def test_a_route_that_does_not_answer_is_502_or_409_naming_the_pool_without_a_runner(
+async def test_a_route_too_slow_is_502_and_one_nothing_ran_says_what_its_runners_do(
     app: FastAPI, client: AsyncClient
 ) -> None:
     fake = FailingClient()
     fake.route = lambda _task: TimeoutError()
     app.state.temporal = Connection(fake)  # type: ignore[arg-type]
 
-    alone = await start(client, task_key="gh:acme/app#4")
-    async with app.state.sessions() as session:  # a runner of acme's pool connects
-        await capacity.record(
-            session, "pc", [capacity.PoolSlots(pool="acme/local", slots=1, free=1)], datetime.now(UTC)
-        )
-    served = await start(client, task_key="gh:acme/app#4")
+    async def connect(hold: str | None = None) -> None:
+        slots = capacity.PoolSlots(pool="acme/local", slots=1, free=1, hold=hold)
+        async with app.state.sessions() as session:
+            await capacity.record(session, "pc", [slots], datetime.now(UTC))
 
-    assert alone.status_code == HTTPStatus.CONFLICT, alone.text
-    assert "acme/local" in alone.json()["detail"]  # no runner connected: never the project's error
-    assert served.status_code == HTTPStatus.BAD_GATEWAY, served.text
-    assert served.json()["detail"] == "routing failed: route did not answer within 10 s"
+    slow = await start(client, task_key="gh:acme/app#4")
+    fake.taken = False
+    alone = await start(client, task_key="gh:acme/app#4")
+    await connect()
+    silent = await start(client, task_key="gh:acme/app#4")
+    await connect(hold="still getting the acme project ready")
+    loading = await start(client, task_key="gh:acme/app#4")
+
+    assert slow.status_code == HTTPStatus.BAD_GATEWAY, slow.text
+    assert "`route` hook took longer than 10 s" in slow.json()["detail"]
+    assert {r.status_code for r in (alone, silent, loading)} == {HTTPStatus.CONFLICT}
+    assert "no runner is connected to pool acme/local" in alone.json()["detail"]
+    assert "Connected, but not running it: pc." in silent.json()["detail"]
+    assert "Runner pc: still getting the acme project ready." in loading.json()["detail"]
     assert fake.ids == []

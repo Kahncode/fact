@@ -98,6 +98,23 @@ async def test_a_scheduled_start_whose_route_raises_holds_the_task_once_and_star
     assert [title for title, _, _ in await _held(client)] == ["Issue 1 is held: routing failed"]  # nor notification
 
 
+async def test_a_scheduled_start_nothing_runs_the_project_for_holds_no_task_and_starts_it_later(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal
+) -> None:
+    temporal.route, temporal.taken = lambda _task: TimeoutError(), False  # connected, but no worker takes the call
+
+    result = await start_next(app.state, POOL)
+
+    assert "no runner is ready for the issues project" in result.skipped[0].reason
+    assert NEEDS_HUMAN not in github.issues[1].labels
+    assert (github.comments, await _held(client), temporal.started) == ([], [], [])
+
+    temporal.route = lambda _task: "standard"  # its runner runs it now
+    await start_next(app.state, POOL)
+
+    assert temporal.started == ["run-gh-acme-app-1-1"]
+
+
 async def test_a_new_config_version_made_current_releases_the_routing_hold(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
