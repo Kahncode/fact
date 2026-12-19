@@ -70,7 +70,8 @@ async def test_a_light_workspace_shares_the_cache_s_objects_and_the_next_one_fet
 
 
 async def _host_git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:  # noqa: ARG001
-    argv = ["git", *args]
+    # a fetch's maintenance goes on in the background, its lock files coming and going under a test that walks the cache
+    argv = ["git", "-c", "maintenance.auto=false", *args]
     result = await asyncio.to_thread(subprocess.run, argv, cwd=cwd, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         raise RunnerError(result.stderr)
