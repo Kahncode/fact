@@ -31,7 +31,7 @@ Calls are serialized per pool by a database lock, a Postgres advisory lock when 
 
 ### No timers in the API
 
-The API never schedules work on an in-process timer, neither a sleep until a due time nor a periodic loop. Time-based work is started from outside it: by a cron (the task sync's) or by Temporal.
+The API never schedules work on an in-process timer, neither a sleep until a due time nor a periodic loop. Time-based work is started from outside it: by the task sync, a service of its own, or by Temporal.
 
 Why: the API runs as several instances, so each would fire, and long-lived tasks in its event loop starve its requests.
 

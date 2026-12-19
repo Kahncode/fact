@@ -37,7 +37,7 @@ Why both a switch and `enabled`: the file is the definition, and a toggle in the
 
 The row is the task's truth, not a cache. Its title, cron, workflow and body come from the file on the home's default branch. fact alone writes its labels and whether it is due.
 
-The task sync reads `.fact/schedules/` whole on each pass, and so does a hosted `push` webhook that touches `.fact/`.
+The task sync reads `.fact/schedules/` whole on each pass. So do a project going live and a hosted `push` webhook that touches `.fact/`, at once: it is one folder of small files.
 
 ## Firing
 
@@ -45,7 +45,7 @@ Each scheduled task has one Temporal Schedule with its cron. The API creates, up
 
 A fire starts `fire_schedule`, the one workflow of the factory itself, whose one control activity tells the API the task is due. The API marks it due and calls `start_next` for the project's pool.
 
-Why Temporal: [the API has no timers](scheduling.md#no-timers-in-the-api), the task sync's hourly cron is too coarse, and another cron is another service to run. Temporal times it durably.
+Why Temporal: [the API has no timers](scheduling.md#no-timers-in-the-api), the task sync's hourly pass is too coarse. Temporal times it durably.
 
 Temporal never starts the project's workflow itself, because that would bypass `start_next`, its slots and its caps.
 

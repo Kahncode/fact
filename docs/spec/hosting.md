@@ -17,7 +17,7 @@ flowchart LR
     end
     subgraph RW["Railway project, one environment"]
         API["api: FastAPI + UI, start_next, webhooks"]
-        SY["sync (cron, hourly)"]
+        SY["sync (always on)"]
         CW["control-worker (replicas)"]
         T["temporal (TLS, JWT authorizer)"]
         TDB[("temporal-db")]
@@ -52,7 +52,7 @@ flowchart LR
 | Piece | Where | What it does |
 | --- | --- | --- |
 | `api` | Railway, `app.sofact.dev` for browsers, `api.sofact.dev` for the webhook, runners and CI, both proxied by Cloudflare | Serves the UI and the API, runs `start_next`, takes GitHub's webhooks. Migrations are its pre-deploy command |
-| `sync` | Railway cron, private, every hour | The task sync. A pass stops after 55 minutes, so passes never overlap |
+| `sync` | Railway, private, always on, one instance | The [task sync](task-mirror.md#the-sync-job): a full pass every hour, and the first sync of a new project with an external tracker |
 | `control-worker` | Railway, private | The factory project's workflows and `fire_schedule`, with their control activities, never a project's code |
 | `temporal` | Railway, `temporal.sofact.dev` | The Temporal server: the factory's namespace and one per project |
 | `temporal-db` | Railway Postgres, private, with backups | Temporal's own database. Nothing else uses it |
