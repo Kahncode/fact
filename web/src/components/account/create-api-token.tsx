@@ -17,6 +17,8 @@ import { Select } from "@/components/ui/select";
 // token once, with Copy, and how to send it.
 
 type Access = "read" | "write";
+/** Whether each choice lets the token write. */
+const WRITES: Record<Access, boolean> = { read: false, write: true };
 type Days = ApiTokenCreate["days"];
 
 const ACCESS = [
@@ -83,7 +85,7 @@ export function CreateApiTokenDialog({
           if (!trimmed) return;
           create.mutate({
             name: trimmed,
-            write: access === "write",
+            write: WRITES[access],
             admin: adminOffered && admin,
             days,
           });

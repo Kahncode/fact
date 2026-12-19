@@ -4,7 +4,7 @@ The route matrix: every route allows exactly what its policy says to every calle
 Each route of `route_matrix_table.TABLE` is sent by every principal (people of each role and a factory admin
 among them) about a public, a private and an internal
 project and must answer what the table says; a route with no row, or a row with no route, fails, and so does a route
-made looser than its row (a policy changed in place, `can` letting anyone in). One seeded API serves the whole matrix:
+made looser than its row (a policy changed in place, `can` letting anyone in). One seeded API serves each half of it:
 an allowed write is sent `{}` and refused (422) when it takes a body, and none that passes removes what a later
 request is decided on (a project, a run, a pool token in use).
 """
@@ -20,7 +20,7 @@ from fact.api.auth.policy import Policy
 from fact.core.github import app as github_app
 from fact.core.settings import Settings
 from route_matrix import app_routes, mismatches
-from route_matrix_client import Outcome, Who
+from route_matrix_client import TOKENS, Outcome, Who
 from route_matrix_seed import INTERNAL, PRIVATE, PUBLIC, Seeded, UnreachableGitHub, seeded_app
 from route_matrix_table import TABLE
 
@@ -40,9 +40,20 @@ def test_every_route_has_a_row_and_every_row_a_route(settings: Settings) -> None
     assert sorted(TABLE.keys() - served) == [], "a row of route_matrix_table.TABLE with no route"
 
 
-async def test_every_route_answers_each_caller_as_its_table_row_says(seeded: Seeded) -> None:
+# The callers in two halves, each on a world of its own, so each stays well inside the test timeout: the API tokens,
+# and everyone else. Each half keeps `Who`'s order, the refused ones first.
+CALLERS = {
+    "tokens": [who for who in Who if who in TOKENS],
+    "others": [who for who in Who if who not in TOKENS],
+}
+
+
+@pytest.mark.parametrize("callers", CALLERS.values(), ids=CALLERS.keys())
+async def test_every_route_answers_each_caller_as_its_table_row_says(seeded: Seeded, callers: list[Who]) -> None:
     found = [
-        cell for method, path in sorted(TABLE, key=_reads_first) for cell in await mismatches(seeded, method, path)
+        cell
+        for method, path in sorted(TABLE, key=_reads_first)
+        for cell in await mismatches(seeded, method, path, callers)
     ]
     assert found == []
 
