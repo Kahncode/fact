@@ -100,7 +100,8 @@ def _children(folder: Path) -> list[Path]:
     return sorted(p for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
 
 
-def _recent(path: Path, now: float) -> bool:
+def recent(path: Path, now: float) -> bool:
+    """Whether `path` changed within `ORPHAN_GRACE_S`: a pin `fact use` or a worker is making, or one prepared again."""
     try:
         return now - path.stat().st_mtime < ORPHAN_GRACE_S
     except OSError:
@@ -134,7 +135,7 @@ def _sweep_factory(pins: _Pins, root: Path, report: Report) -> None:
             continue  # not a pin of ours
         elif path.name in pins.factory:
             report.keep(label, "current, or used by a kept generation, a running process or `fact dev`")
-        elif (why := _why_removed(pins, factory=path.name)) == ORPHAN and _recent(path, pins.now):
+        elif (why := _why_removed(pins, factory=path.name)) == ORPHAN and recent(path, pins.now):
             report.keep(label, "no generation uses it yet, but it is recent (a pin in progress?)")
         else:
             remove_checkout(report, path, label, why)
@@ -153,16 +154,18 @@ def _sweep_projects(pins: _Pins, root: Path, report: Report) -> None:
                 report.keep(label, "used by a kept generation")
             elif pins.source_worker:
                 report.keep(label, "a worker from the source tree is running and may load it")
-            elif (why := _why_removed(pins, project=key)) == ORPHAN and _recent(path, pins.now):
+            elif (why := _why_removed(pins, project=key)) == ORPHAN and recent(path, pins.now):
                 report.keep(label, "no generation uses it yet, but it is recent (a worker starting?)")
             else:
                 remove_checkout(report, path, label, why)
 
 
-def sweep_pins(settings: Settings, state: State, decision: Decision, report: Report, now: float) -> None:
-    """Remove every pin and `.trash-` folder under `pinned_dir` that nothing kept needs."""
+def sweep_pins(  # noqa: PLR0913
+    settings: Settings, state: State, decision: Decision, report: Report, now: float, *, also: Iterable[str] = ()
+) -> None:
+    """Remove every pin and `.trash-` folder under `pinned_dir` that nothing kept needs (`also`: factory pins kept)."""
     kept = [g for g, _ in decision.keep]
-    factory = {g.factory for g in kept} | {r.build for r in state.live.values() if r.build != SOURCE_BUILD}
+    factory = {g.factory for g in kept} | {r.build for r in state.live.values() if r.build != SOURCE_BUILD} | set(also)
     factory |= {sha for sha in (state.current, running_pin(settings.data_dir)) if sha is not None}
     source_worker = any(r.build == SOURCE_BUILD and r.role.startswith("worker") for r in state.live.values())
     pins = _Pins(

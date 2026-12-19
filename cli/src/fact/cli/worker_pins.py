@@ -5,9 +5,11 @@ A version is checked out as `fact use` does (`pinned_dir/factory/<sha>`, a detac
 --locked`), but neither its LFS files nor its UI are built: a worker needs neither. A later `fact use` of the same SHA
 keeps the checkout and adds them. The versions are fetched from this checkout's `origin` when it is a git checkout
 (a runner's clone of fact); where there is none (the control worker's image, whose disk starts empty) from a clone of
-`upgrade.repository` under `<data_dir>/repos/factory`, made at first use.
+`upgrade.repository` under `<data_dir>/repos/factory`, made at first use. A drained version's checkout is removed by
+the supervisor's cleanup (`fact.cli.leftovers`).
 """
 
+import os
 from pathlib import Path
 
 from fact.cli.use import (
@@ -40,8 +42,10 @@ def prepare_version(settings: Settings, sha: str, uv: str, repo: Path) -> Path:
     full = latest(sha, repo)
     checkout = factory_checkout(settings, full)
     if venv_python(checkout).exists() and (checkout / "pyproject.toml").is_file():
-        return checkout  # prepared before: a restart, or a version both a generation and `fact use` pinned
+        os.utime(checkout)  # in use again: a cleanup now keeps it until a generation names it (`fact.cli.leftovers`)
+        return checkout  # prepared before: a restart, a rollback, or a version both a generation and `fact use` pinned
     _checkout(repo, checkout, full)
     copy_secrets(repo, checkout)
     _run(sync_argv(uv), checkout)
+    os.utime(checkout)
     return checkout

@@ -38,6 +38,8 @@ An older generation whose build ids are all the newest's is superseded, which ha
 
 Why: the newest's workers poll the same versions, so the older one's would never drain. `fact cleanup` then removes its record and not the versions, which would go from under the newest's runs.
 
+Under `fact runner` and `fact control`, the supervisor then deletes the drained generation's record once its workers have exited, and removes what only it used: its venv or factory pin, its project checkouts, its logs, its sandbox images and tools volumes, and what uv's cache holds for its commit. Under `fact dev`, `fact cleanup` does that ([the factory CLI](factory-cli.md), What a runner removes by itself).
+
 While Temporal does not answer, no older generation is started or stopped. After a shutdown or a reboot, every generation that still has runs starts again.
 
 ### A run no worker serves
@@ -106,6 +108,8 @@ Why the API keeps that list: the control worker's disk is empty after each resta
 An older version it cannot prepare is logged and tried again while it has open runs, so the API's version always starts. Once the older one is served, the API's version starts again as the newest.
 
 The supervisor of a checkout or of an image is not upgraded by this; only the workers it runs are. An installed runner's is ([the factory CLI](factory-cli.md), An installed runner).
+
+Each supervisor removes what its drained versions leave, and a runner the workspaces of runs that ended over 7 days ago, in a thread that never holds an upgrade ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
 ### Restarting the runs left behind
 

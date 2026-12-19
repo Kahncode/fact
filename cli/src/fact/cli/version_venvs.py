@@ -12,26 +12,21 @@ the runner follows now: the installed `fact` is a thin launcher that runs `fact 
 (`fact.cli.relaunch`), so the runner never waits
 for it to be upgraded (`fact runner update`, `fact.cli.runner_update`, does that for the commands a person types).
 
-A drained version's generation record and venv are removed once its workers have exited (`VersionPruner`).
-A `fact runner` run from a checkout of fact, `fact control` and `fact dev --pinned` keep their checkouts
-(`fact.cli.worker_pins`, `fact.cli.use`). A venv of packages serves the factory project (`_factory`) too: its worker
+uv installs them with a cache of fact's own (`fact.cli.version_cache`), which keeps what it holds per commit bounded.
+A version found or installed is touched, so a cleanup that runs meanwhile takes it for one in use (`fact.cli.leftovers`,
+which removes a drained version's venv once its workers have exited). A venv of packages serves the factory project (`_factory`) too: its worker
 fetches `factory/.fact` at the version's SHA (`fact.worker.factory_loader`).
 """
 
 import json
+import os
 import re
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
-from fact.cli.generations import Generations
-from fact.cli.processes import RunDir
 from fact.cli.removal import delete
-from fact.cli.supervisor import Changes
 from fact.cli.use import PinError, _run, venv_python
-from fact.core import generations
-from fact.core.generations import worker_names
-from fact.core.process_records import find_process
+from fact.cli.version_cache import CACHE_SUBDIR
 from fact.core.settings import Settings
 
 VERSIONS_SUBDIR = "versions"
@@ -69,8 +64,14 @@ def venv_argv(uv: str, venv: Path) -> list[str]:
     return [uv, "venv", "--quiet", "--relocatable", "--python", python, str(venv)]
 
 
-def install_argv(uv: str, python: Path, repository: str, sha: str) -> list[str]:
-    return [uv, "pip", "install", "--quiet", "--python", str(python), *requirements(repository, sha)]
+def install_argv(uv: str, python: Path, repository: str, sha: str, cache: Path) -> list[str]:
+    pkgs = requirements(repository, sha)
+    return [uv, "pip", "install", "--quiet", "--cache-dir", str(cache), "--python", str(python), *pkgs]
+
+
+def cache_dir(settings: Settings) -> Path:
+    """Return the uv cache the versions are installed with (`fact.cli.version_cache`)."""
+    return versions_dir(settings) / CACHE_SUBDIR
 
 
 def site_packages(version: Path) -> list[Path]:
@@ -113,7 +114,7 @@ def install(settings: Settings, sha: str, uv: str) -> Path:
         msg = f"invalid factory SHA {sha!r}"
         raise PinError(msg)
     if (found := find(settings, sha)) is not None:
-        return found  # installed before: a restart, or a version the API lists twice
+        return in_use(found)  # installed before: a restart, a version the API lists twice, or a rollback
     root = versions_dir(settings)
     root.mkdir(parents=True, exist_ok=True)
     staging = root / f"{STAGING_PREFIX}{sha}"
@@ -121,14 +122,21 @@ def install(settings: Settings, sha: str, uv: str) -> Path:
         msg = f"cannot remove {staging}: {error}"
         raise PinError(msg)
     _run(venv_argv(uv, staging / ".venv"), root)
-    _run(install_argv(uv, venv_python(staging), settings.upgrade.repository, sha), root, timeout=INSTALL_TIMEOUT_S)
+    argv = install_argv(uv, venv_python(staging), settings.upgrade.repository, sha, cache_dir(settings))
+    _run(argv, root, timeout=INSTALL_TIMEOUT_S)
     target = version_dir(settings, installed_commit(staging))
     if ready(target):  # the same commit, installed under another name of it meanwhile
         delete(staging)
-        return target
+        return in_use(target)
     delete(target)
     staging.rename(target)
-    return target
+    return in_use(target)
+
+
+def in_use(version: Path) -> Path:
+    """Touch a version about to run, so a cleanup keeps it until a generation names it (`fact.cli.leftovers`)."""
+    os.utime(version)
+    return version
 
 
 def current_file(settings: Settings) -> Path:
@@ -148,47 +156,3 @@ def current_version(settings: Settings) -> Path:
         msg = f"no fact version installed at {file}"
         raise PinError(msg)
     return version
-
-
-class VersionPruner:
-    """
-    Called by the supervisor on every poll after `Generations`: removes each drained generation and its venv.
-
-    A generation `Generations` found drained goes once none of its workers is alive (its record, then the venv no
-    remaining generation names); the current version is always kept.
-    """
-
-    def __init__(
-        self, settings: Settings, *, workers: Generations, run_dir: RunDir, log: Callable[[str], None]
-    ) -> None:
-        self._settings, self._workers, self._run_dir, self._log = settings, workers, run_dir, log
-
-    def __call__(self) -> Changes | None:
-        directory = self._workers.directory
-        records = self._run_dir.records()
-        for generation in generations.all_generations(directory):
-            if generation.id not in self._workers.drained or generation.id in self._workers.running:
-                continue
-            found = [records.get(name) for name in worker_names(generation)]
-            if any(r is not None and find_process(r) is not None for r in found):
-                continue  # still stopping gracefully
-            generations.delete(directory, generation.id)
-            self._log(f"generation {generation.id} is drained: removing it")
-        self._remove_unused()
-        return None
-
-    def _remove_unused(self) -> None:
-        root = versions_dir(self._settings)
-        if not root.is_dir():
-            return
-        keep = {g.factory for g in generations.all_generations(self._workers.directory)}
-        file = current_file(self._settings)
-        if file.is_file():
-            keep.add(file.read_text(encoding="utf-8").strip())
-        for path in sorted(root.iterdir()):
-            if not _SHA.match(path.name) or path.name in keep:
-                continue
-            if (error := delete(path)) is not None:
-                self._log(f"cannot remove version {path.name[:12]} yet ({error}); retrying")
-                continue
-            self._log(f"version {path.name[:12]} is drained: removed its venv")

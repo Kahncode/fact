@@ -1758,6 +1758,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/ended-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ended Runs
+         * @description Name those of the given runs that are the runner's pools' and have ended, with when.
+         */
+        post: operations["ended_runs_api_v1_runner_ended_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/github-identity": {
         parameters: {
             query?: never;
@@ -4089,6 +4109,31 @@ export interface components {
             /** Resumed */
             resumed: boolean;
             run: components["schemas"]["RunStarted"];
+        };
+        /** EndedRun */
+        EndedRun: {
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /** EndedRunsIn */
+        EndedRunsIn: {
+            /** Run Ids */
+            run_ids: string[];
+        };
+        /** EndedRunsOut */
+        EndedRunsOut: {
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            /** Runs */
+            runs: components["schemas"]["EndedRun"][];
         };
         /**
          * Estimate
@@ -11392,6 +11437,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActiveRuns"];
+                };
+            };
+        };
+    };
+    ended_runs_api_v1_runner_ended_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndedRunsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndedRunsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

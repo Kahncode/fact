@@ -1,8 +1,9 @@
 """
 What every sandbox image must hold, checked once a project's image is built.
 
-`docs/spec/sandboxes.md`, A project's own image: `git`, `git-lfs`, the CLI of each harness fact ships that the project's workflows run in it, the user `fact`
-(uid 1000) and a `/workspace` it can write.
+`docs/spec/sandboxes.md`, A project's own image: `git`, `git-lfs`, the CLI of each harness fact ships that the project's
+workflows run in it, the user `fact` (uid 1000) and a `/workspace` it can write, as `fact.core.sandbox_contract` declares
+them (the SDK API snapshot holds that declaration, so a requirement added moves fact's version).
 
 The check is one throwaway container of the image, as uid 1000 with no network, running a POSIX shell script that prints
 each requirement it lacks. An image without `sh` lacks everything the script would look for, and is told so. A harness of
@@ -12,26 +13,36 @@ the project's own (`harness(command=[...])`) is its own to install, so its progr
 from collections.abc import Collection, Iterable
 
 from fact.core.harness_spec import FACT_HARNESS, Harness
+from fact.core.sandbox_contract import (
+    HARNESS_CLIS,
+    PROGRAMS,
+    SANDBOX_UID,
+    SANDBOX_USER,
+    STOCK_ARG,
+    WORKSPACE,
+    user_requirement,
+    workspace_requirement,
+)
 from fact.worker.sandboxes import SandboxBuild, SandboxError, docker
 
-HARNESS_CLIS = {"claude-code": "claude", "codex": "codex", "pi": "pi"}  # each harness fact ships, and its CLI
 MISSING = "missing: "  # the prefix of each line the script prints
-_SCRIPT = f"""
-command -v git >/dev/null 2>&1 || echo "{MISSING}git"
-git lfs version >/dev/null 2>&1 || echo "{MISSING}git-lfs"
-for cli in "$@"; do command -v "$cli" >/dev/null 2>&1 || echo "{MISSING}the $cli CLI on PATH"; done
-[ "$(id -un 2>/dev/null)" = fact ] || echo "{MISSING}the user fact (uid 1000)"
-[ -d /workspace ] && [ -w /workspace ] || echo "{MISSING}a /workspace the user fact can write"
-exit 0
-"""
+_SCRIPT = "\n".join(
+    [
+        *(f'{check} >/dev/null 2>&1 || echo "{MISSING}{name}"' for name, check in PROGRAMS.items()),
+        f'for cli in "$@"; do command -v "$cli" >/dev/null 2>&1 || echo "{MISSING}the $cli CLI on PATH"; done',
+        f'[ "$(id -un 2>/dev/null)" = {SANDBOX_USER} ] || echo "{MISSING}{user_requirement()}"',
+        f'[ -d {WORKSPACE} ] && [ -w {WORKSPACE} ] || echo "{MISSING}{workspace_requirement()}"',
+        "exit 0",
+    ]
+)
 NO_SHELL = (126, 127)  # `docker run` when the image has no `sh` to start
 NO_SHELL_MISSING = (
-    "a POSIX shell (`sh`), so nothing else could be checked: git, git-lfs, the harnesses' CLIs, the user fact "
-    "(uid 1000) and a /workspace it can write"
+    f"a POSIX shell (`sh`), so nothing else could be checked: {', '.join(PROGRAMS)}, the harnesses' CLIs, "
+    f"{user_requirement()} and {workspace_requirement()}"
 )
 RECOMMENDATION = (
-    "build it on fact's stock image, which has all of it: start its Dockerfile with `ARG FACT_STOCK_IMAGE` and "
-    "`FROM ${FACT_STOCK_IMAGE}`, then add only what the project needs"
+    f"build it on fact's stock image, which has all of it: start its Dockerfile with `ARG {STOCK_ARG}` and "
+    f"`FROM ${{{STOCK_ARG}}}`, then add only what the project needs"
 )
 
 
@@ -48,7 +59,19 @@ def harness_clis(harnesses: Iterable[Harness]) -> frozenset[str]:
 
 async def missing_requirements(build: SandboxBuild, clis: Collection[str]) -> list[str]:
     """Return each requirement the image of `build` lacks, `clis` its harnesses' CLIs; raise `SandboxError` if unsure."""
-    args = ["run", "--rm", "--network", "none", "--user", "1000", "--entrypoint", "sh", build.tag, "-c", _SCRIPT]
+    args = [
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--user",
+        str(SANDBOX_UID),
+        "--entrypoint",
+        "sh",
+        build.tag,
+        "-c",
+        _SCRIPT,
+    ]
     code, lines = await docker([*args, "sh", *sorted(clis)], build.folder)
     if code in NO_SHELL:
         return [NO_SHELL_MISSING]

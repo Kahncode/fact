@@ -116,9 +116,35 @@ Before any version is installed, the launcher supervises by itself. Every proces
 
 A version is installed in `.installing-<sha>` and renamed once complete, so a half install is never taken for a version. The folder carries the whole SHA uv installed, so a version named by a build id's 12 characters is found again.
 
-A drained version's record and venv go once its workers have exited.
+uv installs each version with a cache of fact's own, `<data_dir>/versions/.uv-cache` (`version_cache.py`), never the user's. Why: installing from git leaves a checkout, built wheels and the wheels unpacked from them (`archive-v*`, linked from the built ones) of each commit in uv's cache, which uv removes only with the whole cache.
+
+A drained version goes once its workers have exited, with everything only it used ([What a runner removes by itself](#what-a-runner-removes-by-itself)).
 
 It connects to the Temporal that `GET /api/v1/version` names (address, certificate name, CA certificate) unless its own settings name a `temporal.address`. Why: none of that is secret and fact knows it, so nobody copies it to the machine.
+
+### What a runner removes by itself
+
+A runner and the control worker remove what drained versions and ended runs leave, with nobody at the machine and no database (`drained_cleanup.py`, `leftovers.py`). This works the same in an installed runner, a runner run from a checkout and the control worker, for what each holds.
+
+Once a generation is drained and none of its workers is alive, the supervisor deletes its record. A pass then removes what no remaining generation names:
+
+- the version's code: an installed runner's venv (`versions/<sha>`), or the factory pin of a checkout or the control worker, followed by `git worktree prune`;
+- its project versions' checkouts (`pinned/projects/<project>/<sha>`);
+- its workers' logs;
+- in uv's cache, the checkout, built wheels and unpacked wheels of each commit no installed version, and no install under way, is;
+- on a runner, the harness and betterleaks volumes and the sandbox images no remaining version uses. An installed runner has no factory pins: what keeps those volumes is the versions installed, their SHAs and the betterleaks version each pins.
+
+What stays is what the remaining records name, the current version (`versions/current`, `pinned/current`: a checkout `fact use` made current is never removed), the version the supervisor runs from and the builds of live processes. An image or volume a drained version shares with a remaining one stays. Every rule is `fact cleanup`'s, shared with it (`cleanup_pins.py`, `cleanup_logs.py`, `sandbox_versions.py`).
+
+A version, pin or checkout that no record names yet is kept for an hour after it last changed. Installing or preparing a version touches it, even when it is already there, and so does a worker that reuses a project checkout. A sandbox image built within the hour stays too.
+
+Why the hour: a version being installed, or prepared again for a rollback, is not recorded yet. Another factory on the same machine may also be loading an image this one no longer names.
+
+A runner also removes the workspace of each run that ended over 7 days ago: its folder, container and volume (`ended_workspaces.py`). It asks `POST /api/v1/runner/ended-runs` about the runs it holds a workspace of. The API names those of the runner's own pools that ended, and when, by its own clock. A run it does not name (open, unknown, another pool's) keeps its workspace, as does every run while the API cannot be asked.
+
+The supervisor deletes records on its loop. The removals run in a thread of their own, one pass at a time, every 10 minutes and as soon as a generation was forgotten. A slow removal therefore holds neither the loop nor a new version's start. Heartbeats are the workers' own.
+
+A pass that fails is logged, and the next one tries again. A removal renames first, so what a pass cut short is never taken for a version. One Windows refuses, a file still in use, is logged and tried at the next pass. With Docker not running, the rest goes on, and the Docker part waits for a later pass.
 
 ### The runner home
 

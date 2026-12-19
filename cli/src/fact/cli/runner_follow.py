@@ -17,13 +17,14 @@ from pathlib import Path
 
 import httpx
 import typer
-from fact.cli import drainage, version_venvs
+from fact.cli import drainage, leftovers, version_venvs
 from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.api_follow import ApiFollower, reader
 from fact.cli.cloud_upgrade import CloudUpgrade
 from fact.cli.console import emit
 from fact.cli.dev_commands import worker_command
 from fact.cli.dev_lock import CONTROL, LOCK_NAME, RUNNER, AlreadyRunningError, DevLock
+from fact.cli.drained_cleanup import DrainedCleanup
 from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.public_temporal import read_public, resolved, temporal_env
@@ -33,7 +34,7 @@ from fact.cli.runner_home_status import status_lines
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, run_all
 from fact.cli.use import PinError, venv_python
 from fact.cli.worker_pins import factory_repo, prepare_version
-from fact.core.factory_sha import FACTORY_SHA_VAR
+from fact.core.factory_sha import FACTORY_SHA_VAR, factory_sha
 from fact.core.generations import Generation
 from fact.core.local_auth import auth_headers
 from fact.core.runner_auth import runner_env, runner_headers
@@ -150,6 +151,7 @@ def _supervise(  # noqa: PLR0913
     run_dir = RunDir(settings.data_dir / "run")
     headers = runner_headers(settings, machine_id) if runner else auth_headers(settings)
     in_use = partial(drainage.versions_in_use, settings, headers=headers)
+    repo: Path | None = None  # the repository the factory pins are worktrees of: none for venvs
     if packaged:  # each version a venv of the four packages: no clone of fact
         prepare: Callable[[str], Path] = partial(version_venvs.install, settings, uv=uv)
         workers = Generations(
@@ -199,10 +201,21 @@ def _supervise(  # noqa: PLR0913
         restarters: list[Restarter] = [follower, workers]
         if packaged:
             restarters.insert(0, _version_restart(settings, log, launcher=launcher, in_version=in_version))
-            restarters.append(version_venvs.VersionPruner(settings, workers=workers, run_dir=run_dir, log=log))
         elif not runner:  # only the control worker stops and restarts the old versions' runs
             restarters.append(CloudUpgrade(settings, workers=workers, log=log))
+        machine = _machine(packaged=packaged, runner=runner, repo=repo, in_version=in_version)
+        sweep = leftovers.pass_of(settings, machine, headers=headers, log=log)
+        restarters.append(DrainedCleanup(workers=workers, run_dir=run_dir, sweep=sweep, log=log))
         return run_all(specs, run_dir, chain(*restarters), workers.exited)
+
+
+def _machine(*, packaged: bool, runner: bool, repo: Path | None, in_version: bool) -> leftovers.Machine:
+    """Return what this supervisor's machine holds, and the version it runs from, which its cleanup keeps."""
+    if packaged:
+        own = Path(sys.prefix).parent.name if in_version else None  # `versions/<sha>/.venv`
+    else:
+        own = factory_sha() if runs_from_checkout() else None  # a pin's checkout, or a clone of fact
+    return leftovers.Machine(packaged=packaged, runner=runner, repo=repo, own=own)
 
 
 def _version_restart(

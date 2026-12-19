@@ -15,7 +15,6 @@ open run can use, and what interrupted runs of fact's own tests left (`fact.cli.
 `--dry-run` prints what it would do and changes nothing.
 """
 
-import subprocess
 from pathlib import Path
 from typing import Annotated
 
@@ -27,35 +26,10 @@ from fact.cli.cleanup_temporal import temporal_to_ask
 from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.processes import RunDir
-from fact.cli.removal import Report
+from fact.cli.removal import Report, prune_worktrees
 from fact.cli.retention import clean_ended_runs, open_projects, parse_duration
 from fact.core.process_records import find_process, recorded
 from fact.core.settings import REPO_ROOT, Settings, get_settings
-
-
-def prune_worktrees(repo: Path, report: Report) -> None:
-    """Run `git worktree prune` in the source tree; a failure is printed, not fatal."""
-    if report.dry_run:
-        report.note(f"would run `git worktree prune` in {repo}")
-        return
-    try:
-        result = subprocess.run(
-            ["git", "worktree", "prune"],  # noqa: S607
-            cwd=repo,
-            capture_output=True,
-            stdin=subprocess.DEVNULL,
-            text=True,
-            check=False,
-        )
-    except OSError as exc:
-        report.failures += 1
-        report.note(f"could not run `git worktree prune` in {repo}: {exc}")
-        return
-    if result.returncode != 0:
-        report.failures += 1
-        report.note(f"`git worktree prune` failed in {repo}: {(result.stderr or result.stdout).strip()}")
-        return
-    report.note(f"ran `git worktree prune` in {repo}")
 
 
 def clean_records(settings: Settings, runs: RunDir, report: Report) -> None:

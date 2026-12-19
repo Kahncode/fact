@@ -5,11 +5,13 @@ The snapshot holds fact's version and what a project's `.fact/` depends on: ever
 with its signature and, for a class, its public members' signatures (for an enum, its values); the JSON schemas of
 `.fact/project.yaml` and of a schedule file, `.fact/schedules/<name>.yaml` (their prose descriptions left out); and the
 step protocol of project `Script` steps (`fact.core.step_protocol`) and the harness protocol of agent sessions
-(`fact.core.harness_protocol`).
+(`fact.core.harness_protocol`); and the sandbox contract (`fact.core.sandbox_contract`): the build arguments a project's
+Dockerfile gets and each requirement of its image.
 
 `check` compares the committed snapshot with the live one (`fact.core.schema_diff`): a change with the version where
 the snapshot left it fails, and so does a breaking change (a name, member or field removed, a signature or a type
-changed, a field made required) that moved only the patch, where before 1.0 it needs the minor. A signature that only
+changed, a field made required, a build argument removed, a requirement added to the image) that moved only the patch,
+where before 1.0 it needs the minor; a requirement dropped is compatible. A signature that only
 adds keyword-only parameters with defaults (`Agent(..., writes=True)`) is an addition: every existing call still works.
 Once the version moved
 far enough, regenerate the snapshot: `uv run python scripts/sdk_snapshot.py`, which refuses to write it otherwise.
@@ -23,7 +25,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from fact.core import harness_protocol, schema_diff, step_protocol
+from fact.core import harness_protocol, sandbox_contract, schema_diff, step_protocol
 from fact.core.project_config import ProjectConfig
 from fact.core.schedule_config import ScheduleConfig
 from fact.core.version import VERSION, Bump, breaking_bump, bump
@@ -33,6 +35,8 @@ REGENERATE_COMMAND = "uv run python scripts/sdk_snapshot.py"
 VERSION_KEY = "version"
 _RANK: dict[Bump, int] = {"patch": 0, "minor": 1, "major": 2}
 _PROSE = frozenset({"description", "title"})
+SANDBOX_KEY = "sandbox_contract"
+REQUIRES_KEY = "image_requires"  # compared the other way round: a requirement added breaks, one dropped does not
 
 type Json = Any
 
@@ -124,6 +128,7 @@ def live_snapshot(version: str = VERSION) -> dict[str, Json]:
         "schedule_yaml": _without_prose(ScheduleConfig.model_json_schema()),
         "step_protocol": _without_prose(step_protocol.contract()),
         "harness_protocol": _without_prose(harness_protocol.contract()),
+        SANDBOX_KEY: sandbox_contract.contract(),
     }
 
 
@@ -142,6 +147,31 @@ def read_snapshot(path: Path = SNAPSHOT_PATH) -> dict[str, Json]:
 
 def _content(snapshot: dict[str, Json]) -> dict[str, Json]:
     return {k: v for k, v in snapshot.items() if k != VERSION_KEY}
+
+
+def _split_requirements(content: dict[str, Json]) -> tuple[dict[str, Json], set[str]]:
+    """Return `content` without the sandbox image's requirements, and those requirements."""
+    sandbox = dict(content.get(SANDBOX_KEY, {}))
+    requires = set(sandbox.pop(REQUIRES_KEY, []))
+    return ({**content, SANDBOX_KEY: sandbox} if SANDBOX_KEY in content else content), requires
+
+
+def _differences(published: dict[str, Json], live: dict[str, Json]) -> schema_diff.Differences:
+    """
+    Compare the snapshots' contents: a removal or change breaks, an addition does not, but for the image's requirements.
+
+    A requirement a project's image must meet is the other way round: one added breaks every image that lacks it, one
+    dropped breaks none. A snapshot without the sandbox contract gains it whole, as one addition.
+    """
+    old, old_requires = _split_requirements(_content(published))
+    new, new_requires = _split_requirements(_content(live))
+    if SANDBOX_KEY not in old:
+        old_requires = new_requires
+    differences = schema_diff.compare(_extended(old, new), new)
+    path = f"/{SANDBOX_KEY}/{REQUIRES_KEY}"
+    differences.breaking += [f"added {path}: {item}" for item in sorted(new_requires - old_requires)]
+    differences.added += [f"dropped {path}: {item}" for item in sorted(old_requires - new_requires)]
+    return differences
 
 
 def _extended(published: Json, live: Json, *, members: bool = False) -> Json:
@@ -214,7 +244,7 @@ def refusal(published: dict[str, Json], live: dict[str, Json]) -> list[str]:
     moved = bump(old, new)
     if new != old and moved is None:
         return [f"fact's version went back from {old} to {new}"]
-    differences = schema_diff.compare(_extended(_content(published), _content(live)), _content(live))
+    differences = _differences(published, live)
     if not differences:
         if moved is None and _content(published) != _content(live):  # only compatible extensions: still a change
             return [f"the SDK API changed but fact's version is still {old}: move the patch in the root pyproject.toml"]

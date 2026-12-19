@@ -1638,6 +1638,66 @@
         "title": "EditStarted",
         "type": "object"
       },
+      "EndedRun": {
+        "properties": {
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "ended_at"
+        ],
+        "title": "EndedRun",
+        "type": "object"
+      },
+      "EndedRunsIn": {
+        "properties": {
+          "run_ids": {
+            "items": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Run Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_ids"
+        ],
+        "title": "EndedRunsIn",
+        "type": "object"
+      },
+      "EndedRunsOut": {
+        "properties": {
+          "now": {
+            "format": "date-time",
+            "title": "Now",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/EndedRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "now",
+          "runs"
+        ],
+        "title": "EndedRunsOut",
+        "type": "object"
+      },
       "Estimate": {
         "description": "A median over `n` runs, with its bootstrap interval (`low` to `high`, `LEVEL` coverage).",
         "properties": {
@@ -18466,6 +18526,45 @@
           }
         },
         "summary": "Runner Active Runs"
+      }
+    },
+    "/api/v1/runner/ended-runs": {
+      "post": {
+        "description": "Name those of the given runs that are the runner's pools' and have ended, with when.",
+        "operationId": "ended_runs_api_v1_runner_ended_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndedRunsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndedRunsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ended Runs"
       }
     },
     "/api/v1/runner/github-identity": {

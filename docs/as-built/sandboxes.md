@@ -87,7 +87,7 @@ Images are built when a runner loads a version, from that version's own checkout
 
 Only runners build images. The control worker has no Docker and only checks that the folders exist. A version can thus be made current on one runner while its image does not build on another; that runner notifies it.
 
-An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` shares.
+An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` and a runner's own cleanup share: an image no remaining project version names goes once its version drained ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
 The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log. `fact.sdk.check` reports a sandbox a workflow or `default_sandbox` names that has no `Dockerfile`, so a setup or an AI edit fails before its PR.
 
@@ -103,7 +103,7 @@ A GitHub runners job's buildx builder runs in a container of its own and cannot 
 
 ### What an image must hold
 
-Once a project image is built, one throwaway container of it, as uid 1000 with no network, checks for `git`, `git-lfs`, the CLIs of the harnesses fact ships that the workflows run in it, the user `fact` and a `/workspace` it can write (`sandbox_needs.py`). An image lacking any of it is removed and the version refused, as for a failed build, with one message naming everything missing and recommending the stock image. A harness of the project's own is its own to install, so its program is not looked for.
+Once a project image is built, one throwaway container of it, as uid 1000 with no network, checks for `git`, `git-lfs`, the CLIs of the harnesses fact ships that the workflows run in it, the user `fact` and a `/workspace` it can write (`sandbox_needs.py`). An image lacking any of it is removed and the version refused, as for a failed build, with one message naming everything missing and recommending the stock image. A harness of the project's own is its own to install, so its program is not looked for. The build argument and these requirements are declared once, in `core/src/fact/core/sandbox_contract.py`, which the build, this check and the SDK API snapshot (`sdk/api-snapshot.json`, `sandbox_contract`) all read: a build argument removed or a requirement added moves fact's minor before 1.0, a build argument added or a requirement dropped its patch.
 
 ### Built again after a week
 

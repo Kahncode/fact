@@ -58,6 +58,7 @@ async def pinned_checkout(url: str, pinned_dir: Path, project: str, sha: str) ->
     if (path / ".git").exists():
         code, lines = await run_git(["rev-parse", "HEAD"], path)
         if code == 0 and lines and lines[0].strip() == sha:
+            os.utime(path)  # in use again: the runner's cleanup keeps it until a generation names it
             return path
         log.warning("pinned_checkout_replaced", project=project, path=str(path))
     # A leading dot: never a SHA, so a clone cut short is never taken; the pid: two workers never share one folder.
