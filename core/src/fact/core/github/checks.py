@@ -1,8 +1,8 @@
 """
 Read a commit's checks through the GitHub REST API: its check runs and its commit statuses, each normalized (`CICheck`).
 
-The worker's CI waits judge them (`fact.worker.ci_checks`); the API reads a default branch's head with them
-(`fact.api.branch_checks`).
+The worker's CI waits and merges judge them by the default branch's rules (`fact.worker.merge_rules`); the API reads
+a default branch's head with them (`fact.api.branch_checks`).
 """
 
 from dataclasses import dataclass

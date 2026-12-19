@@ -73,13 +73,15 @@ def access(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:  # noqa: 
 
 
 def merge(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:
-    """Check the workflows' merge methods are allowed, and auto-merge too when a `ChangeSet` has `auto_merge` on."""
-    out = _check(SetupCheckId.MERGE, "Merge method and auto-merge", reads.page("/settings"))
+    """
+    Check the workflows' merge methods are allowed.
+
+    GitHub's own "Allow auto-merge" does not matter: fact merges through the API and never uses it.
+    """
+    out = _check(SetupCheckId.MERGE, "Merge method", reads.page("/settings"))
     if reads.repo.error:
         return out(SetupStatus.UNKNOWN, _unreadable(reads.repo))
     switches = [ALLOWED[m] for m in dict.fromkeys(policy.merge_methods) if m in ALLOWED]
-    if policy.auto_merge:
-        switches.append(("allow_auto_merge", "Allow auto-merge"))
     if not switches:
         return out(SetupStatus.PASSED, "fact's workflows merge nothing on GitHub: no merge setting is needed.")
     repo: Mapping[str, Any] = reads.repo.value or {}
