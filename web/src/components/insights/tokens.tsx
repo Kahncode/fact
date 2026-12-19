@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
+import { Empty } from "@/components/states";
 import { Heading } from "@/components/ui/heading";
 import { CompactNumber } from "@/components/compact-number";
 import type { Column } from "@/lib/table";
@@ -84,7 +85,7 @@ export function TokensTable({
   models: readonly ModelUsage[];
 }) {
   if (models.length === 0) {
-    return <p className="text-sm text-muted-foreground">No agent step finished in this range.</p>;
+    return <Empty title="No agent steps in this range" sketch="clock" size="small" />;
   }
   const rows = models.map(row);
   const footer: Row = {

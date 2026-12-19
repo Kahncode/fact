@@ -30,7 +30,7 @@ export function YourProjects({ summaries }: { summaries: ReturnType<typeof usePr
         />
       )}
       {projects.data?.length === 0 && (
-        <Empty title="No projects yet" sketch="seedling">
+        <Empty title="No projects yet" sketch="seedling" size="section">
           Room to grow.
         </Empty>
       )}

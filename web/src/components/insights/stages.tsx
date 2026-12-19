@@ -5,6 +5,7 @@ import { DataTable } from "@/components/data-table";
 import { AttemptsCell, CountShare, PerRunCell, StageName } from "@/components/insights/stage-cells";
 import type { SparkDay } from "@/components/insights/stage-sparkline";
 import type { StageLink } from "@/components/run/run-graph";
+import { Empty } from "@/components/states";
 import { formatDuration, formatUsd } from "@/lib/format";
 import { formatCost } from "@/lib/insights";
 import type { Column } from "@/lib/table";
@@ -186,7 +187,7 @@ export function StagesTable({
   link: StageLink;
 }) {
   if (stages.length === 0) {
-    return <p className="text-sm text-muted-foreground">No stage ran in this range.</p>;
+    return <Empty title="No stages in this range" sketch="boat" size="small" />;
   }
   return (
     <DataTable

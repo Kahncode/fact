@@ -227,7 +227,7 @@ export function NewPlanningChat({ project }: { project: string }) {
         pending={create.isPending}
         error={create.error}
         empty={
-          <Empty title={`What should ${project} do?`} sketch="cups">
+          <Empty title={`What should ${project} do?`} sketch="cups" size="section">
             Tell me what&apos;s on your mind.
           </Empty>
         }

@@ -388,13 +388,15 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-needs .grow { flex: 1 1 14rem; display: flex; gap: 10px; align-items: center; }
 .fx-needs .fx-icon { color: var(--status-waiting); }
 .fx-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-failed) 40%, transparent); border-radius: var(--radius); background: var(--card); color: var(--status-failed); }
-.fx-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; text-align: center; }
+.fx-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 256px; gap: 8px; padding: 40px 0; text-align: center; }
 .fx-empty .t { font: 400 18px/28px var(--font-heading); } .fx-empty .d { max-width: 52ch; color: var(--muted-foreground); }
 /* A pencil image (PencilImage): two masks filled with ink and sage; drawn by the script at the end of this page */
 .fx-pencil { display: inline-block; aspect-ratio: 1; flex: none; user-select: none; }
 .fx-pencil svg { display: block; width: 100%; height: 100%; }
 .fx-sketch { display: flex; flex: none; } /* sized inline: the area of a square of its size's side, at its own aspect */
 .fx-sketch .fx-pencil { width: 100%; height: 100%; }
+.fx-empty.small { min-height: 128px; justify-content: center; gap: 4px; padding: 16px 0; }
+.fx-empty.small .t { font-size: 16px; line-height: 24px; }
 .fx-empty.page { min-height: 50vh; justify-content: center; gap: 12px; padding: 48px 0; }
 .fx-empty.page .t { font-size: 24px; line-height: 32px; margin-top: 8px; }
 .fx-sketches { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
@@ -853,7 +855,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="feedback">
   <header>
     <h2>Feedback and states</h2>
-    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, its title and one short line, at the page size when it is a page's whole content and the section size within a page, every sketch the same area in a box of its own aspect; a filter that matched nothing gets one quiet line. The seven sketches are generated pencil drawings in the logomark's style. A <b>pencil image</b> (<code>PencilImage</code>: the logomark, a sketch) is two masks (<code>web/public/brand/pencil/</code>, made by <code>scripts/pencil_masks.py</code>) filled with <code>ink</code> and <code>sage</code>, so it reads as light pencil on the dark paper, with no square in either theme. The app masks with CSS <code>mask-image</code>; this page, opened from the disk where a browser refuses a CSS mask, draws the same masks as SVG.</p>
+    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, its title and one short line, at the page size when it is a page's whole content, the section size for a panel or main section, and the small size, where the line may be left out, for a list among several; every sketch the same area in a box of its own aspect; a filter that matched nothing gets one quiet line. The seven sketches are generated pencil drawings in the logomark's style. A <b>pencil image</b> (<code>PencilImage</code>: the logomark, a sketch) is two masks (<code>web/public/brand/pencil/</code>, made by <code>scripts/pencil_masks.py</code>) filled with <code>ink</code> and <code>sage</code>, so it reads as light pencil on the dark paper, with no square in either theme. The app masks with CSS <code>mask-image</code>; this page, opened from the disk where a browser refuses a CSS mask, draws the same masks as SVG.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
@@ -878,6 +880,10 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <div class="fx-surface"><div class="fx-empty">
         <span class="fx-sketch" aria-hidden="true" style="width:149px;height:110px"><span class="fx-pencil" data-name="folder"></span></span>
         <p class="t">No spec change yet</p><p class="d">Blank pages, for now.</p>
+      </div></div>
+      <div class="fx-surface"><div class="fx-empty small">
+        <span class="fx-sketch" aria-hidden="true" style="width:79px;height:52px"><span class="fx-pencil" data-name="boat"></span></span>
+        <p class="t">No steps yet</p>
       </div></div>
       <div class="fx-surface"><div class="fx-sketches">
         <figure><span class="fx-pencil" data-name="logomark" role="img" aria-label="fact" style="width:96px"></span><figcaption>logomark: the header, 96 px</figcaption></figure>

@@ -13,7 +13,7 @@ import {
 import { askOf, type InboxRow, type Notification } from "@/components/inbox/model";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { RelativeTime } from "@/components/relative-time";
-import { ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading } from "@/components/states";
 import { Surface } from "@/components/ui/surface";
 import { shortKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
@@ -130,7 +130,7 @@ export function NeedsYou({ project }: { project?: string | undefined }) {
         <ErrorState message="Could not load the inbox." onRetry={() => void list.refetch()} />
       )}
       {list.data && rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">Nothing in the inbox.</p>
+        <Empty title="Nothing in your inbox" sketch="coffee" size="small" />
       )}
       {rows.length > 0 && (
         <Surface padding="none" className="flex grow flex-col p-1">

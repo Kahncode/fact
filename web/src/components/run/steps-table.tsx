@@ -2,6 +2,7 @@ import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
+import { Empty } from "@/components/states";
 import { apiDate, elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { stepExecutorIcon } from "@/lib/icons";
 import { stepState, stepStatus } from "@/lib/run-status";
@@ -137,7 +138,7 @@ export function StepsTable({
   onSelect: (step: Step) => void;
 }) {
   if (run.steps.length === 0) {
-    return <p className="text-sm text-muted-foreground">No step has run yet.</p>;
+    return <Empty title="No steps yet" sketch="boat" size="small" />;
   }
   const labels = new Map((run.manifest ?? []).map((stage) => [stage.id, stage.label]));
   const ordered = [...run.steps].sort(

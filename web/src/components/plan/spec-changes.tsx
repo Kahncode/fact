@@ -56,7 +56,7 @@ export function SpecChanges({ changes, committed }: { changes: FileChange[]; com
   const copy = useSessionCopy();
   if (changes.length === 0) {
     return (
-      <Empty title={copy.noChange} sketch="folder">
+      <Empty title={copy.noChange} sketch="folder" size="section">
         {copy.noChangeWords}
       </Empty>
     );
