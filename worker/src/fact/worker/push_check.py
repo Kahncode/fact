@@ -30,6 +30,7 @@ from typing import Any
 
 from fact.core import secrets
 from fact.core.betterleaks import BetterleaksError
+from fact.core.payload_text import cut_text
 from fact.worker.runners.base import ExecExit, ExecLine
 from fact.worker.runners.process import DROPPED_LINE
 from fact.worker.runners.sandbox_git import TOKEN_ENV
@@ -121,7 +122,7 @@ async def _betterleaks(git: WorkspaceGit, revisions: list[str]) -> list[PushFind
         elif isinstance(item, ExecExit):
             code = item.exit_code
     if code != 0:
-        msg = f"betterleaks exited {code}: {' '.join(err)[-500:]}"
+        msg = f"betterleaks exited {code}: {cut_text(' '.join(err), secrets.STDERR_MAX_BYTES)}"
         raise PushCheckError(msg)
     try:
         return [_rule_finding(found) for found in json.loads("\n".join(out) or "[]") or []]
