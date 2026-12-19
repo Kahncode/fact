@@ -26,6 +26,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from fact.core.pools import pool_slug
+from fact.core.sandbox_contract import STOCK_ARG
 
 SANDBOXES_SUBDIR = Path(".fact") / "sandboxes"
 IMAGE_PREFIX = "fact-sandbox/"
@@ -40,7 +41,6 @@ LABEL_RUN = "fact.run"  # the run id, on the run's container and volume
 STOCK_SANDBOX = "stock"  # fact's stock image, by its name in a version's images
 STOCK_PROJECT = "fact-stock"  # the project part of the stock image's tag
 STOCK_FOLDER = Path(__file__).parent / "stock_sandbox"  # its build context
-STOCK_ARG = "FACT_STOCK_IMAGE"  # the build argument a project's image takes the stock image's tag from
 _STOCK_ARG = re.compile(rf"^\s*ARG\s+{STOCK_ARG}\b", re.IGNORECASE | re.MULTILINE)
 REPOS_VOLUME_PREFIX = "fact-repos-"  # a `docker` pool's repository cache: `fact-repos-<project>.<pool>-<hash>`
 LABEL_REPOS = "fact.repos"  # `true` on every repository cache volume

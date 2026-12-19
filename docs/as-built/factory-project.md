@@ -30,7 +30,7 @@ Every runner serves it on every pool it serves, because AI edit, analyses and a 
 
 A factory run reads its prompts from the worker's own copy of `factory/.fact/prompts/`, never from the workspace.
 
-A prompt naming `$sdk_api` gets fact's SDK snapshot (`sdk/api-snapshot.json`): the public names and signatures of `fact.sdk`, the schema of `.fact/project.yaml` and the script step protocol.
+A prompt naming `$sdk_api` gets fact's SDK snapshot (`sdk/api-snapshot.json`): the public names and signatures of `fact.sdk`, the schemas of `.fact/project.yaml` and of a schedule file, the step and harness protocols, and the sandbox contract.
 
 ## Whose run it is
 

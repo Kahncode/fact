@@ -3,6 +3,7 @@
 import copy
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -167,3 +168,45 @@ def test_a_compatible_extension_without_moving_the_version_fails(published: dict
 
     assert "still 0.1.0: move the patch" in refusal(published, live)[0]
     assert "still 0.1.0" in check(published, live)[0]
+
+
+REQUIRES = "/sandbox_contract/image_requires"
+
+
+@pytest.mark.parametrize(
+    ("change", "needs"),
+    [
+        (lambda c: c["build_args"].append("FACT_HARNESS_VERSION"), "patch"),
+        (lambda c: c["image_requires"].remove("the program git-lfs"), "patch"),
+        (lambda c: c["build_args"].remove("FACT_STOCK_IMAGE"), "minor"),
+        (lambda c: c["build_args"].__setitem__(0, "FACT_BASE_IMAGE"), "minor"),  # renamed
+        (lambda c: c["image_requires"].append("the program python3"), "minor"),
+    ],
+)
+def test_a_sandbox_contract_change_needs_its_bump(
+    published: dict, change: Callable[[dict], object], needs: str
+) -> None:
+    live = copy.deepcopy(published)
+    change(live["sandbox_contract"])
+    assert f"still 0.1.0: move the {needs}" in refusal(published, live)[0]
+
+    patched = live | {"version": "0.1.1"}
+    if needs == "patch":
+        assert not refusal(published, patched)
+    else:
+        assert "needs a minor bump" in refusal(published, patched)[0]
+        assert not refusal(published, live | {"version": "0.2.0"})
+
+
+def test_a_requirement_added_is_named_as_breaking(published: dict) -> None:
+    live = copy.deepcopy(published) | {"version": "0.1.1"}
+    live["sandbox_contract"]["image_requires"].append("the program python3")
+
+    assert f"  - added {REQUIRES}: the program python3" in refusal(published, live)
+
+
+def test_a_snapshot_without_the_sandbox_contract_gains_it_with_the_patch(published: dict) -> None:
+    older = copy.deepcopy(published)
+    del older["sandbox_contract"]
+
+    assert not refusal(older, published | {"version": "0.1.1"})

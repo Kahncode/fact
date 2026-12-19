@@ -20,7 +20,7 @@ uv run python scripts/sdk_snapshot.py
 ```
 
 - A workflow's behaviour is tested in `worker/tests`, which runs fact's own workflows against fake activities.
-- A change to a public name, its signature, `project.yaml`'s or a schedule file's schema, the step protocol or the harness protocol changes `api-snapshot.json`. Move fact's version in the root `pyproject.toml`, then run `scripts/sdk_snapshot.py`. Before 1.0, a breaking change moves the minor, any other the patch.
+- A change to a public name, its signature, `project.yaml`'s or a schedule file's schema, the step protocol, the harness protocol or the sandbox contract (`fact.core.sandbox_contract`: the build arguments a project's Dockerfile gets and what its image must have) changes `api-snapshot.json`. Move fact's version in the root `pyproject.toml`, then run `scripts/sdk_snapshot.py`. Before 1.0, a breaking change moves the minor, any other the patch; for the sandbox contract a requirement added or a build argument removed is breaking.
 - `fact-check` and `fact-scaffold` are this package's console scripts. `fact-scaffold` writes the `project.yaml` and `repo.yaml` a new project starts with, and no workflow, hook or prompt: the stock base gives those.
 
 ## Rules for changing `fact.sdk`
