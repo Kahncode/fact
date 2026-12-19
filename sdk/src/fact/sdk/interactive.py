@@ -77,12 +77,12 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.harness_spec import INSTRUCTIONS
     from fact.sdk import interactive_turns as turns
+    from fact.sdk.commit_error import CommitError
     from fact.sdk.interactive_choices import opening_choice
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_prompts import opening_prompt, turn_message
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
     from fact.sdk.interactive_turn_steps import InteractiveTurnSteps
-    from fact.sdk.planning import CommitError
     from fact.sdk.turn_clock import TurnClock
 
 
@@ -153,7 +153,7 @@ class InteractiveSteps(InteractiveTurnSteps):
         if self._session is None:
             return None
         status = self._session.status(self.run.input.task.key)
-        return status.model_copy(update={"conflict": self.run.checkpoints.conflict})
+        return status.model_copy(update={"conflict": self.run.checkpoints.conflict, "action": self.run.actions.current})
 
     async def _wait(self, session: Session) -> None:
         """

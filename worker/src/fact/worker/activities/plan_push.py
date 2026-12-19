@@ -180,9 +180,9 @@ class PlanPushActivities(LandPlanActivities):
             step.log(conflict)
             summary = f"{conflict}; pushed {heads}" if heads else f"{conflict}; nothing pushed"
             step.finish(StepOutcome.FAILED_ERROR, summary, outputs={**outputs, "conflict": stopped})
-            return CheckpointResult(pushed=pushed, recorded=True, conflict=conflict)
+            return CheckpointResult(pushed=pushed, recorded=True, conflict=conflict, work_files=len(changes))
         step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing new'}", outputs=outputs)
-        return CheckpointResult(pushed=pushed, recorded=True)
+        return CheckpointResult(pushed=pushed, recorded=True, work_files=len(changes))
 
     def _clone(self, spec: CheckpointInput | LandPlanInput, repo: RepoCheckout) -> Clone | None:
         worktree = spec.handle.repos.get(repo.full_name)

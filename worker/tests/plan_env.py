@@ -11,9 +11,7 @@ from fact.core.activity_contract import (
     READ_STARTED_TASKS,
     RECORD_MESSAGE,
     RECORD_OUTPUT,
-    WAIT_FOR_CI,
 )
-from fact.core.change_set_inputs import CIPoll, WaitForCIInput
 from fact.core.conversation import RecordMessageInput
 from fact.core.enums import OutputType, StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
@@ -40,7 +38,8 @@ from temporalio.exceptions import ApplicationError
 load_standard()  # puts `.fact/workflows/` on the path, so the sandbox can import `plan` again
 Plan = importlib.import_module("plan").Plan
 
-PROPOSAL = {"create": [{"ref": "api", "title": "feat(api): the widget route", "ready": True}]}
+TITLE = "docs(spec): widgets have a route"
+PROPOSAL = {"create": [{"ref": "api", "title": "feat(api): the widget route", "ready": True}], "commit_title": TITLE}
 PUSHED = LandPlanResult(pushed={REPO: "work1"}, branches={REPO: BRANCH})
 PR = PRRef(repo=REPO, number=8, url=f"https://github.com/{REPO}/pull/8", head_sha="work1")
 
@@ -66,6 +65,7 @@ class Planner:
         self.started: list[StartedTasks] = []  # what each read of the started tasks answers, in turn; then none
         self.read_started: list[StartedTasksInput] = []
         self.apply_errors: list[ApplicationError] = []  # what each Apply raises, in turn, before `apply_failures`
+        self.merges: list[MergePlanPRResult] = []  # what each poll of the merge answers, in turn; then merged
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
@@ -90,16 +90,11 @@ class Planner:
         self.opened.append(spec)
         return self.opens.pop(0) if self.opens else OpenPlanPRResult(pr=PR)
 
-    @activity.defn(name=WAIT_FOR_CI)
-    async def wait_for_ci(self, spec: WaitForCIInput) -> CIPoll:
-        self.order.append(spec.stage_id)
-        return CIPoll(result=StepResult(outcome=StepOutcome.PASSED, summary="no CI checks"), done=True)
-
     @activity.defn(name=MERGE_PLAN_PR)
     async def merge_plan_pr(self, spec: MergePlanPRInput) -> MergePlanPRResult:
         self.order.append("merge")
         self.merged.append(spec)
-        return MergePlanPRResult(merged="squashed1")
+        return self.merges.pop(0) if self.merges else MergePlanPRResult(merged="squashed1")
 
     def real(self) -> list:
         return [
@@ -107,7 +102,6 @@ class Planner:
             self.record_message,
             self.land_plan,
             self.open_plan_pr,
-            self.wait_for_ci,
             self.merge_plan_pr,
             self.apply_proposal,
             self.read_started_tasks,

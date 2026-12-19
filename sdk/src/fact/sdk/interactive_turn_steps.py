@@ -103,6 +103,8 @@ class InteractiveTurnSteps(Component):
         it without waiting for git. The state stays `thinking` until the checkpoint is done: no Send or Commit plan
         runs against an unpushed work branch. A failed or stopped turn checkpoints too (shielded, in the `finally`).
         A turn with a person's message (`clock`, from it) records its phase timings on its agent step once it ended.
+        A planning turn that called its plan complete with spec changes and no commit subject is followed by one that
+        asks the planner for it, without the person (`interactive_turns.missing_commit_title`).
         `rules` replaces the session's instructions for this turn (`fact.sdk.interactive_prompts.turn_message`).
         """
         self._clock = clock
@@ -112,6 +114,10 @@ class InteractiveTurnSteps(Component):
                 await self._record_timings(clock, result)
         finally:
             self._clock = None
+        if session.plan_complete and turns.missing_commit_title(session.output, spec_changed=session.spec_changed):
+            await self._turn_steps(
+                session, "\n\n".join([*session.notes, turns.ASK_COMMIT_TITLE]), None, session.instructions
+            )
 
     async def _turn_steps(
         self, session: Session, message: str, clock: TurnClock | None, rules: str | None
@@ -150,6 +156,7 @@ class InteractiveTurnSteps(Component):
             try:
                 if step.writes:
                     await run.checkpoints.checkpoint()
+                    session.spec_changed = bool(run.checkpoints.work_files)
             finally:
                 if limited:
                     outside = run.checkpoints.unlimit()

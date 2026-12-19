@@ -19,7 +19,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.asking import ANSWER_STAGE, QUESTION_STAGE
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
     from fact.sdk.follow_ups import FOLLOW_UPS_STAGE
-    from fact.sdk.planning import LAND_STAGE, MERGE_PLAN_STAGE, PLAN_CI_STAGE, PLAN_PR_STAGE
+    from fact.sdk.plan_land import LAND_STAGE, MERGE_PLAN_STAGE, PLAN_PR_STAGE
     from fact.sdk.run_workspace import SETUP_STAGE
     from fact.sdk.stages import Stage
 
@@ -32,11 +32,11 @@ WORKSPACE_STAGES = (
         "Checkpoint", StepExecutor.SHELL, id=CHECKPOINT_STAGE
     ),  # recorded by the `checkpoint` activity, when it pushes
 )
-PLANNING_STAGES = (  # a planning commit: its work branches pushed, their PRs opened, checked, waited on and merged
+PLANNING_STAGES = (  # a planning commit: its work branches pushed, their PRs opened, checked and merged
     Stage("Push the plan", StepExecutor.SHELL, id=LAND_STAGE),  # recorded by `land_plan`
     Stage("Open the plan's PR", StepExecutor.GITHUB, id=PLAN_PR_STAGE),  # recorded by `open_plan_pr`
-    Stage("Wait for the plan's checks", StepExecutor.GITHUB, id=PLAN_CI_STAGE),  # recorded by `wait_for_ci`
-    Stage("Merge the plan", StepExecutor.GITHUB, id=MERGE_PLAN_STAGE),  # recorded by `merge_plan_pr`
+    # recorded by `merge_plan_pr`, the wait for what GitHub's rules require included
+    Stage("Merge the plan", StepExecutor.GITHUB, id=MERGE_PLAN_STAGE),
 )
 ASKING_STAGES = (
     Stage("Ask Human", StepExecutor.GATE, id=QUESTION_STAGE),

@@ -14,6 +14,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+from fact.core.action_steps import ActionProgress
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS
 from fact.core.enums import StepOutcome
 from pydantic import BaseModel, ConfigDict, Field
@@ -214,6 +215,8 @@ class SessionStatus(_Model):
     phase: SessionPhase | None = None  # while a turn runs (`thinking`): where it is; None otherwise
     queued: QueuedMessage | None = None  # the message sent during the turn, its next one; Cancel drops it
     choice: str | None = None  # the step's choice the chat runs on (`Interactive(choices=...)`); None: it offers none
+    # the running action's steps (Commit plan, Open PR), or the last one's until the next starts (`fact.core.action_steps`)
+    action: ActionProgress | None = None
 
 
 class WorkflowStatus(_Model):

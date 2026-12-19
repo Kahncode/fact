@@ -119,6 +119,9 @@ class Session:
     phase: SessionPhase | None = None  # where the running turn is (`state` thinking)
     queued: QueuedMessage | None = None  # the message sent while a turn ran: the next turn's, once this one ends
     choice: str | None = None  # the step's choice its turns run on (`Interactive.choices`); None: it offers none
+    # a planning session's work branch changes files against the default branch, as its last checkpoint read: its
+    # proposal then needs a commit subject (`fact.sdk.interactive_turns.missing_commit_title`)
+    spec_changed: bool = False
 
     @property
     def harness(self) -> Harness | None:
@@ -133,6 +136,7 @@ class Session:
             plan_complete=self.plan_complete,
             task_key=task_key,
             check=None if check is None else (check.label, self.check_passed, self.check_summary or ""),
+            spec_changed=self.spec_changed,
         )
 
     def status(self, task_key: str) -> SessionStatus:

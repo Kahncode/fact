@@ -148,9 +148,13 @@ def commit_refusal(  # noqa: PLR0911 - one refusal per reason
     plan_complete: bool,
     task_key: str,
     check: tuple[str, bool | None, str] | None = None,
+    spec_changed: bool = False,
 ) -> str | None:
     """
     Say why the commit cannot run now: no output, a plan its agent did not call complete, a subject left an idea.
+
+    A proposal whose session changed the spec (`spec_changed`) and that has no commit subject is not complete either
+    (`missing_commit_title`): the planner is asked for it on its own (`fact.sdk.interactive`).
 
     With `check` (its label, whether its last run passed, what it said: `Interactive.check`), the check passing
     replaces the agent's word that the plan is complete.
@@ -166,9 +170,24 @@ def commit_refusal(  # noqa: PLR0911 - one refusal per reason
         return "there is no proposal to commit yet"
     if not plan_complete:
         return "the planner has not said the plan is complete: ask it to finish the plan first"
+    if missing_commit_title(output, spec_changed=spec_changed):
+        return NO_COMMIT_TITLE
     if isinstance(output, Proposal):
         return subject_refusal(output, task_key)
     return None
+
+
+NO_COMMIT_TITLE = "the proposal changes the spec but has no commit subject (commit_title): the planner is asked for it"
+ASK_COMMIT_TITLE = (
+    "Your plan changes the spec, but your proposal has no `commit_title`, so it cannot be committed. Answer again with "
+    "the whole proposal and its `commit_title`: one line, a conventional commit subject saying what was decided (never "
+    "only a task key), and `decisions`, one line each, if they are missing. Change nothing else."
+)
+
+
+def missing_commit_title(output: BaseModel | None, *, spec_changed: bool) -> bool:
+    """Whether `output` is a proposal with spec changes (`spec_changed`) and no commit subject: not complete."""
+    return spec_changed and isinstance(output, Proposal) and not output.commit_title
 
 
 def edit_refusal(model: type[BaseModel] | None, step_id: str, output: dict[str, Any] | None) -> str | None:

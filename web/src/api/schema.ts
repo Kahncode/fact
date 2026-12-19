@@ -3368,6 +3368,52 @@ export interface components {
         };
         /** @enum {string} */
         Access: "read" | "write" | "control" | "merge" | "rerun";
+        /**
+         * ActionProgress
+         * @description A session's action (`label`, such as Commit plan), its steps in order, and the PRs it opened.
+         */
+        ActionProgress: {
+            /** Ended At */
+            ended_at?: string | null;
+            /** Label */
+            label: string;
+            /** Prs */
+            prs?: components["schemas"]["PRRef"][];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Steps */
+            steps?: components["schemas"]["ActionStep"][];
+        };
+        /**
+         * ActionStep
+         * @description One step of an action: what it is, its state, when it started and ended, its result and link, or its error.
+         */
+        ActionStep: {
+            /** Ended At */
+            ended_at?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Label */
+            label: string;
+            /** Result */
+            result?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** @default pending */
+            state: components["schemas"]["ActionStepState"];
+            /** Step Id */
+            step_id: string;
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * ActionStepState
+         * @enum {string}
+         */
+        ActionStepState: "pending" | "running" | "passed" | "failed" | "skipped";
         /** ActiveRuns */
         ActiveRuns: {
             /** Active */
@@ -5110,7 +5156,18 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result" | "scores" | "report";
+        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result" | "scores" | "action" | "report";
+        /** PRRef */
+        PRRef: {
+            /** Head Sha */
+            head_sha: string;
+            /** Number */
+            number: number;
+            /** Repo */
+            repo: string;
+            /** Url */
+            url: string;
+        };
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -6958,6 +7015,7 @@ export interface components {
          * @description The interactive step a run is in: its state, its last reply and output, and what the person may do.
          */
         SessionStatus: {
+            action?: components["schemas"]["ActionProgress"] | null;
             /** Applied */
             applied?: {
                 [key: string]: unknown;

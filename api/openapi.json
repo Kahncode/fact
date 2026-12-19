@@ -64,6 +64,143 @@
         ],
         "type": "string"
       },
+      "ActionProgress": {
+        "description": "A session's action (`label`, such as Commit plan), its steps in order, and the PRs it opened.",
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "prs": {
+            "items": {
+              "$ref": "#/components/schemas/PRRef"
+            },
+            "title": "Prs",
+            "type": "array"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ActionStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "started_at"
+        ],
+        "title": "ActionProgress",
+        "type": "object"
+      },
+      "ActionStep": {
+        "description": "One step of an action: what it is, its state, when it started and ended, its result and link, or its error.",
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ActionStepState",
+            "default": "pending"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "step_id",
+          "label"
+        ],
+        "title": "ActionStep",
+        "type": "object"
+      },
+      "ActionStepState": {
+        "enum": [
+          "pending",
+          "running",
+          "passed",
+          "failed",
+          "skipped"
+        ],
+        "title": "ActionStepState",
+        "type": "string"
+      },
       "ActiveRuns": {
         "properties": {
           "active": {
@@ -4227,10 +4364,39 @@
           "session",
           "result",
           "scores",
+          "action",
           "report"
         ],
         "title": "OutputType",
         "type": "string"
+      },
+      "PRRef": {
+        "properties": {
+          "head_sha": {
+            "title": "Head Sha",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "number",
+          "url",
+          "head_sha"
+        ],
+        "title": "PRRef",
+        "type": "object"
       },
       "PauseIn": {
         "properties": {
@@ -9343,6 +9509,16 @@
       "SessionStatus": {
         "description": "The interactive step a run is in: its state, its last reply and output, and what the person may do.",
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "applied": {
             "anyOf": [
               {
