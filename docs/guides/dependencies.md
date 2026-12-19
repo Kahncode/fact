@@ -36,7 +36,7 @@ A CI job is a machine of its own, so each one installs its tools: once, before a
 
 This is for setup nobody watches: CI and images. A person at a terminal sees a failed installer and runs it again.
 
-- **Pinned**: an exact version and its SHA-256, checked before the file is used.
+- **Pinned**: an exact version and its SHA-256, checked before the file is used. The exception is fact's stock image, which takes the latest releases ([Versions in the stock image](../spec/sandboxes.md#versions-in-the-stock-image)).
 - **Retried**: several attempts with growing delays on a network error, a timeout, a 429 or a 5xx. Another 4xx fails at once.
 - **Cached** between CI runs: keyed on the version and checksum, so an unchanged pin downloads no release.
 - **Shared**: one downloader and one install step that every job reuses, never a new `urlopen` or `curl` copied from a neighbour. The downloader is `fact.core.release_download` (`fetch(url, sha256)`); the pins name their release beside it (`fact.core.betterleaks`, `testing/temporal_cli.py`, `testing/temporal_test_server.py`); `scripts/install_tools.py` installs them into `~/.fact/tools/`, for `scripts/setup.py` and for CI's install step, the local action `.github/actions/tools`, which restores `~/.fact/tools/` from GitHub's cache first. `scripts/release_downloads.py` (CI's `lint`, pre-commit) refuses a release download anywhere else, and a `curl` or `wget` in a workflow.

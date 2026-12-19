@@ -116,9 +116,7 @@ This is not a project's [daily budget](runner-pools.md#budgets), which holds run
 
 ## Sandbox images
 
-A workflow class names its sandbox, else the project's default applies. A sandbox is `.fact/sandboxes/<name>/Dockerfile` in the project's home repository.
-
-An image is Ubuntu with `git`, `git-lfs` and its harness's CLI on `PATH`, a non-root user `fact` (uid 1000), and the workspace under `/workspace`.
+A workflow class names its sandbox, else the project's `default_sandbox` applies, else fact's [stock image](#the-stock-image). A sandbox of the project's own is `.fact/sandboxes/<name>/Dockerfile` in its home repository.
 
 A runner builds the images when it loads a project version, from the pinned home checkout its workflows load from. It builds one image per distinct folder, tags it with the folder's hash, labels it as fact's and reuses it while the hash is unchanged.
 
@@ -127,6 +125,63 @@ The control worker never builds one, so it needs no Docker.
 A version whose image fails to build is refused, so it never becomes current.
 
 A run is given its image's tag and never builds or picks its own. A PR that edits a Dockerfile takes effect once it is merged and loaded.
+
+### The stock image
+
+fact ships one image, the *stock image*. Every project's runs use it unless the project names a sandbox, and so do chats and onboarding. A new project therefore runs with no Dockerfile to write.
+
+It holds what fact needs in a sandbox, and what most repositories need to install their packages:
+
+- Ubuntu with `git`, `git-lfs` and a compiler toolchain (`build-essential`);
+- uv, Python and Node;
+- the CLI of every harness fact ships;
+- the user `fact` (uid 1000) and a `/workspace` it can write.
+
+Databases, browsers and other languages stay out. A project that needs one has an image of its own.
+
+One image rather than a light one for chats and a fuller one for runs: the two would hold nearly the same things, and a runner builds and stores one.
+
+Each runner builds the stock image from fact's own files. It is published nowhere until a project's CI has to build on it ([Sandbox registry](#sandbox-registry)).
+
+### A project's own image
+
+A project's Dockerfile starts from the stock image and adds only what is missing. The runner passes it the stock image of its own fact version:
+
+```dockerfile
+ARG FACT_STOCK_IMAGE
+FROM ${FACT_STOCK_IMAGE}
+USER root
+RUN apt-get update && apt-get install --yes postgresql
+USER fact
+```
+
+A project image built on the stock image is built again when the stock image changes.
+
+Why: a Dockerfile written from nothing copies fact's own needs, then falls behind when they change.
+
+Extending it is recommended, in the docs and in what fact's agents write, and never required. A project may start from any image that has what fact needs: `git`, `git-lfs`, its harness's CLI on `PATH`, the user `fact` (uid 1000) and a `/workspace` it can write.
+
+A runner checks each image for these once it is built. One that lacks something is refused as a build that fails is, with a message that names everything missing and how to add it, the stock image first. Why: the same gap found by a run would fail in the middle of a task, with an error about something else.
+
+### Versions in the stock image
+
+The stock image pins no release. Each build takes the latest harness CLIs, uv and Ubuntu packages. Why: the CLIs release every few days, and a pin would be one more thing for a person to move each time. The cost is that two runners may hold different versions.
+
+Only the major versions of Ubuntu, Node and Python are fixed, and each build takes their latest patches. A new major can break a project that changed nothing, so fact moves it on purpose.
+
+fact does not test a new CLI before using it: it trusts its makers to release a stable one.
+
+### When an image is built again
+
+A runner builds an image again when its folder changes, when the stock image it is built on changes, and when it is a week old.
+
+Why the week: an unchanged Dockerfile is never built again by itself, so "latest" would stay the latest of the day the runner first built it. Not at each upgrade of fact: several in one day would each cost every runner a build, and a month without one would bring nothing new. The week is fixed, with no setting.
+
+The weekly build ignores Docker's cache, and goes on in the background while runs start on the current image. A run keeps the image it started with. The chats' shared container takes the new one the next time it is created.
+
+When it fails, the current image stays in use and the runner tries again the next day. This is logged and notifies nobody, since nothing waits on it.
+
+The image it replaces is removed once no container uses it.
 
 ### Sandbox registry
 

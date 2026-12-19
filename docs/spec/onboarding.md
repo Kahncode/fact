@@ -66,9 +66,11 @@ The run works in a light workspace of the home alone. Nothing of the repository 
 
 1. An empty home gets a first commit, so the PR has a base.
 2. A script writes fact's starter where `.fact/` lacks it: a `project.yaml` with `extends: stock` and the person's choice, and a `repo.yaml`. It writes no workflow, hook or prompt file, which the stock gives.
-3. The agent speaks first. It fills in the setup, lint, test and build commands, from the CI workflows first, as those are known to pass there, then the package manifests and the README. It shows the commands and where each came from, and asks at most two questions.
+3. The agent speaks first. It fills in the setup, lint, test and build commands, from the CI workflows first, as those are known to pass there, then the package manifests and the README. It shows the commands and where each came from, and asks at most two questions. When a command needs something the [stock image](sandboxes.md#the-stock-image) lacks, such as a database the CI starts, it adds a [sandbox of the project's own](sandboxes.md#a-projects-own-image) built on it, and says so in plain words: "Your tests need PostgreSQL, so I added it".
 4. The person asks for changes, or not. fact's check runs after each turn.
 5. **Open PR**, off until the check passed, opens the PR and ends the run.
+
+The setup does as much of the project's configuration as it can, so that the first task runs. It cannot build an image, so a mistake in a Dockerfile shows when a runner loads the project, as a refused version that an AI edit fixes.
 
 Nothing waits for the merge, and fact never merges the PR. Why: a project's `.fact/` decides what fact runs, so a person reviews every change to it, the first one included.
 

@@ -151,6 +151,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Inference token**: what such a sandbox holds instead of the credential: good for one run, on one runner, while it is active.
 - **Run token limit**: the most model tokens a run on a factory pool may use. Not a limit on *run tokens*, the credentials a run calls the API with.
 - **Sandbox image**: the environment a sandbox starts from: the project's toolchain and the harness.
+- **Stock image**: the sandbox image fact ships. A project uses it as it is, or builds its own on it. Not a *base*, which is a `.fact/` tree.
 
 ### Agents
 

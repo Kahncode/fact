@@ -61,13 +61,13 @@ Two targets, measured as acceptance criteria:
 
 Why a clone and not a worktree: on `docker`, runs sharing the cache would take over each other's worktree registrations.
 
-On the `docker` pool the sandbox is fact's stock light image (git and the harness CLI), shared with onboarding, not the project's own.
+On the `docker` pool the sandbox is fact's [stock image](sandboxes.md#the-stock-image), shared with onboarding, not the project's own.
 
 The agent reads, searches, edits files and runs git, and nothing else.
 
 ## Light sessions share a sandbox per pool, and nothing waits on disk
 
-On `docker`, the runner keeps one long-lived container of the light image per project pool. It holds every chat of that pool (planning and AI edit), each a folder of its own with its own clone and its own agent process.
+On `docker`, the runner keeps one long-lived container of the stock image per project pool. It holds every chat of that pool (planning and AI edit), each a folder of its own with its own clone and its own agent process.
 
 On `local`, each session is such a folder on the runner's disk, with no container.
 
