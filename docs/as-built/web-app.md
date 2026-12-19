@@ -14,6 +14,8 @@ The fonts are npm packages bundled into the build, so no request goes to a font 
 
 `fact dev` starts Vite's dev server on 5173, which proxies `/api` and `/auth` to the API. The proxy keeps the request's host, so the session cookie belongs to the UI's own origin.
 
+`pnpm dev:hosted` (`web/vite.hosted.ts`) proxies `/api` to `app.sofact.dev` instead, with the person's API token as the Bearer token. It drops cookies both ways, since a browser shares them between the ports of a host, and refuses calls from another origin, which the token would otherwise authenticate.
+
 A pinned factory and the `api` image serve the built UI from `web/dist`, which is never committed. The API answers `index.html` for any path no route takes outside `/api`, so a reload or a shared link opens the app there. An unknown API path still answers 404 JSON. `index.html` is sent with `Cache-Control: no-cache`, both at `/` and as the fallback for a UI route, so a browser asks for it again on every load and a reload after a deploy gets the new bundles it names; the other files keep their headers.
 
 The UI speaks to the API only over HTTP.
@@ -137,7 +139,7 @@ The terminal colours and the run graph take their colours from CSS variables too
 
 ## Telemetry
 
-Both services start only when `GET /api/v1/version` names their key, so dev and tests send nothing.
+Both services start only when `GET /api/v1/version` names their key, so dev and tests send nothing. The dev server on the hosted factory's data gets production's keys and starts neither (`src/lib/telemetry.ts`).
 
 Errors go to Sentry: uncaught ones, and API calls that failed with a 5xx or a network error. A 4xx is a refusal the page shows, and a call the page aborted is no bug. Such a report carries the method, the route template, the status and the request id that finds the API's logs; no replay, no tracing, nothing of the person.
 
