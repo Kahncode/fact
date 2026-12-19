@@ -2,7 +2,8 @@ name: Deploy
 
 # Deploys a commit of `main` to an environment by hand, an older one included (docs/guides/deploy-railway.md, Deploying
 # by hand). CI's `deploy` job deploys every version bump by itself; this is for going back, or for a commit that kept
-# the version.
+# the version. With no commit named, it deploys the newest green commit of `main` after the one the API runs, and
+# nothing when there is none (docs/spec/upgrades.md, Deploys).
 on:
   workflow_dispatch:
     inputs:
@@ -14,18 +15,50 @@ on:
         options: [production]
         default: production
       sha:
-        description: "Commit of main to deploy (its CI must be green)"
-        required: true
+        description: "Commit of main to deploy (its CI must be green); none: the newest green one"
+        required: false
+        default: ""
         type: string
       allow_api_compat_change:
         description: "Deploy even if API_COMPAT goes back (workers finishing runs on the newer version may fail)"
         type: boolean
         default: false
 
-run-name: Deploy ${{ inputs.sha }} to ${{ inputs.environment }}
+run-name: Deploy ${{ inputs.sha || 'the newest green commit' }} to ${{ inputs.environment }}
 
 jobs:
+  choose:
+    # The commit to deploy: the one named, else scripts/deploy_choice.py's choice, empty when there is nothing to deploy.
+    # Outside the deploys' concurrency group, so a run waits there only when it has something to deploy, and without
+    # the environment: it reads only CI's runs and the API's public version, never a production secret.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read  # CI's runs on `main`
+    outputs:
+      sha: ${{ inputs.sha || steps.choose.outputs.sha }}
+    steps:
+      - if: inputs.sha == ''
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: inputs.sha == ''
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+          enable-cache: false  # it syncs nothing: an empty cache must not take the key of the jobs that do
+      - id: choose
+        if: inputs.sha == ''
+        run: uv run --no-project python scripts/deploy_choice.py --environment "$ENVIRONMENT" >> "$GITHUB_OUTPUT"
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          GITHUB_TOKEN: ${{ github.token }}
+
   deploy:
+    needs: choose
+    if: needs.choose.outputs.sha != ''
+    # named after its commit, so a later run can tell what was deployed and how it ended
+    name: deploy ${{ needs.choose.outputs.sha }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}  # holds its secrets and SUPABASE_PROJECT_REF; only `main` may use it
     # CI's deploys (.github/workflows/ci.yaml): one at a time, whoever starts it
@@ -51,9 +84,10 @@ jobs:
       - run: >-
           uv run --no-project python scripts/manual_deploy.py "$SHA" --environment "$ENVIRONMENT"
           ${{ inputs.allow_api_compat_change && '--allow-api-compat-change' || '' }}
+          ${{ inputs.sha == '' && '--chosen' || '' }}
         timeout-minutes: 30
         env:
-          SHA: ${{ inputs.sha }}  # through the environment: never text of the command
+          SHA: ${{ needs.choose.outputs.sha }}  # through the environment: never text of the command
           ENVIRONMENT: ${{ inputs.environment }}
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}  # a Railway project token for that environment alone
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}  # scoped to that environment's Supabase project
