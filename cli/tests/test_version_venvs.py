@@ -1,6 +1,7 @@
 """`fact runner` installs each fact version it follows as a venv of four packages, with no checkout of fact."""
 
 import json
+import os
 import sys
 import textwrap
 from collections.abc import Iterator
@@ -10,8 +11,8 @@ from typing import Any
 
 import httpx
 import pytest
+from fact.cli import drained_cleanup, relaunch, runner, runner_credential, runner_follow, version_venvs
 from fact.cli import generations as cli_generations
-from fact.cli import relaunch, runner, runner_credential, runner_follow, version_venvs
 from fact.cli.api_follow import ApiFollower
 from fact.cli.processes import ChildSpec
 from fact.cli.supervisor import Changes, Restarter
@@ -137,6 +138,7 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
     )
     monkeypatch.setattr(cli_generations, "CHECK_INTERVAL_S", 0.0)
     monkeypatch.setattr(relaunch, "CHECK_INTERVAL_S", 0.0)
+    monkeypatch.setattr(drained_cleanup, "in_background", lambda work: work())  # each cleanup pass done at once
     now = [0.0]
     monkeypatch.setattr(runner_follow, "ApiFollower", partial(ApiFollower, clock=lambda: now[0]))
     supervised: dict[str, Any] = {}
@@ -152,6 +154,7 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
         changes = restarter()
         assert changes is not None
         supervised["started"] = list(changes.start)
+        os.utime(version_venvs.version_dir(settings, OLD), (0, 0))  # installed long ago: not one being installed
         api.open = {}  # OLD's last run ended: Temporal reports it drained
         in_use.clear()
         changes = restarter()

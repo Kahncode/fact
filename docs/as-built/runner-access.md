@@ -38,11 +38,13 @@ The check reads the pool the project uses now, not the one a run started on. Mov
 
 A run that works for another project, as an AI edit does, is on that project's pool, unless it started on the factory's (`runs.factory_pool`).
 
-Some routes are about the pools a runner serves: its projects, active runs, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
+Some routes are about the pools a runner serves: its projects, active runs, ended runs, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 
 `GET /api/v1/runner/projects` lists the projects that own the runner's pools, and the factory project, whose AI edit runs on every pool. Each has its `status`. An `onboarding` project is listed so `fact runner join` takes its pool's token while it is set up; the runner loads it once it is active.
 
 `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of those projects, for the runner's keep-awake. Why all of them rather than the runs it holds: a machine must not sleep with a run of its pool still queued.
+
+`POST /api/v1/runner/ended-runs` takes the ids of the runs the runner holds a workspace of, and names those of its pools that have ended, with when and the API's time, so it removes their workspaces after 7 days ([the factory CLI](factory-cli.md), What a runner removes by itself). Another pool's run, an unknown one or one still open is left out, never refused: the runner keeps what the answer does not name. Why ids it sends rather than a list of its pools' ended runs: the answer stays as small as its disk, whatever the factory's history.
 
 No route gives a runner a pool's settings: it serves the pools its own settings name, each as they say ([runners](runners.md)).
 
