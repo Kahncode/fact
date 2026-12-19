@@ -10,14 +10,12 @@ from dataclasses import dataclass
 
 from fact.api.mirror import store
 from fact.api.mirror.compute import refresh
+from fact.api.mirror.conflicts import committed
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import SyncedRepos
 from fact.core.github.app import GitHubApp
 from fact.core.task_mirror_models import MirroredTask
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-
-HYDRATE_ATTEMPTS = 2  # a second read when the sync inserted the same new row at the same moment
 
 
 @dataclass(frozen=True)
@@ -35,19 +33,15 @@ def seen(row: MirroredTask | None) -> tuple[object, ...] | None:
 
 
 async def rehydrate(session: AsyncSession, app: GitHubApp, synced: SyncedRepos, key: str) -> Refreshed:
-    """Hydrate issue `key` and commit; a GitHub error (`GitHubError`, `httpx.HTTPError`) is raised as it is."""
+    """
+    Hydrate issue `key` and commit; a GitHub error (`GitHubError`, `httpx.HTTPError`) is raised as it is.
+
+    A write conflict with another writer of the same rows (the sync inserting the same new row, or a deadlock) reads
+    the issue again and writes it over what that writer left, a bounded number of times (`fact.api.mirror.conflicts`).
+    """
     before = await store.find(session, key)
     was, project = seen(before), before.project if before else None
-    row = None
-    for attempt in range(HYDRATE_ATTEMPTS):
-        try:
-            row = await hydrate(session, app, synced, key)
-            await session.commit()
-            break
-        except IntegrityError:  # the sync made the same new row meanwhile: read it again over that row
-            await session.rollback()
-            if attempt == HYDRATE_ATTEMPTS - 1:
-                raise
+    row = await committed(session, lambda: hydrate(session, app, synced, key))
     after = await store.find(session, key)
     project = project or (after.project if after else None)
     return Refreshed(row, project if project is not None and seen(after) != was else None)

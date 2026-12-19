@@ -27,6 +27,11 @@ frees is used in the same pass: the safety net for anything time-based (a usage 
 The mirror is recomputed (`compute.refresh`) after each phase. The time box is checked between pages and batches, so
 a pass may overrun it by one request; what it did not reach, the next pass reads first (the saved cursor, the oldest
 rows). Each step's failure is logged and the pass goes on with the next one.
+
+A write conflict with another writer of the mirror (the webhook, a hydrate: the same new row, or a Postgres deadlock,
+`fact.api.mirror.conflicts`) never ends the pass: a phase that meets one is rolled back and left for the next pass,
+and each `refresh` is tried again a bounded number of times, then left too (its actions then act on no rows). Any
+other database error is raised.
 """
 
 from dataclasses import dataclass, field
@@ -38,7 +43,8 @@ from fact.api.benchmark_triggers import drift_due
 from fact.api.branch_checks import read_stale
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.human_tasks import notify_due
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.compute import Rows, refresh
+from fact.api.mirror.conflicts import committed, is_conflict
 from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.onboarding_activation import activate_waiting
@@ -63,7 +69,7 @@ from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.datastructures import State
 
@@ -94,6 +100,24 @@ class SyncReport:
     branches: list[str] = field(default_factory=list)  # repositories whose default branch checks were read again
 
 
+async def _given_up(session: AsyncSession, exc: Exception) -> None:
+    """Roll back a step that failed on GitHub or on a write conflict; any other database error is raised."""
+    await session.rollback()
+    if isinstance(exc, DBAPIError) and not is_conflict(exc):
+        raise exc
+
+
+async def _refresh(session: AsyncSession) -> Rows:
+    """Recompute the mirror and commit; one that keeps conflicting is logged, and the pass goes on with no rows."""
+    try:
+        return await committed(session, lambda: refresh(session))
+    except DBAPIError as exc:
+        if not is_conflict(exc):
+            raise
+        log.warning("task_sync_refresh_conflict", error=str(exc))
+        return {}
+
+
 async def _changes(ctx: SyncContext, report: SyncReport) -> None:
     for repo, project in ctx.synced.github.values():
         if ctx.deadline.passed():
@@ -101,8 +125,8 @@ async def _changes(ctx: SyncContext, report: SyncReport) -> None:
             return
         try:
             found = await read_changes(ctx, repo, project)
-        except (GitHubError, httpx.HTTPError, IntegrityError) as exc:  # a row hydrate made meanwhile: next pass
-            await ctx.session.rollback()
+        except (GitHubError, httpx.HTTPError, DBAPIError) as exc:  # a write conflict: the next pass reads it again
+            await _given_up(ctx.session, exc)
             log.warning("task_sync_changes_failed", repo=repo, error=str(exc))
             continue
         report.changes.append(found)
@@ -116,8 +140,8 @@ async def _crawl(ctx: SyncContext, report: SyncReport, settings: Settings) -> No
             report.crawled.append(
                 await crawl_repo(ctx, repo, project, interval, settings.task_sync.crawl_pages_per_pass)
             )
-        except (GitHubError, httpx.HTTPError, IntegrityError) as exc:  # the next pass goes on from its page
-            await ctx.session.rollback()
+        except (GitHubError, httpx.HTTPError, DBAPIError) as exc:  # the next pass goes on from its page
+            await _given_up(ctx.session, exc)
             log.warning("task_sync_crawl_failed", repo=repo, error=str(exc))
 
 
@@ -125,16 +149,14 @@ async def _github(ctx: SyncContext, report: SyncReport, settings: Settings) -> N
     max_age = timedelta(seconds=settings.task_sync.hydrate_max_age_seconds)
     await _changes(ctx, report)
     await _crawl(ctx, report, settings)
-    await refresh(ctx.session)
-    await ctx.session.commit()
+    await _refresh(ctx.session)
     try:
         report.hydrated = await hydrate_due(ctx, max_age)
         report.finished &= report.hydrated.finished
     except (GitHubError, httpx.HTTPError) as exc:
         await ctx.session.rollback()
         log.warning("task_sync_hydrate_failed", error=str(exc))
-    rows = await refresh(ctx.session)
-    await ctx.session.commit()  # the actions wait on GitHub: never with the write lock held
+    rows = await _refresh(ctx.session)  # committed: the actions wait on GitHub, never with the write lock held
     report.closed_parents = await close_finished_parents(ctx.session, ctx.app, rows)
     report.held = await hold_unreadable(ctx.session, ctx.app, rows, ctx.synced)
     report.held += await hold_untrusted(ctx.session, ctx.app, rows)
@@ -168,8 +190,7 @@ async def sync_pass(
             await _github(ctx, report, settings)
             report.access = await _access(session, app, settings, ctx)
             report.finished &= report.access.finished
-        await refresh(session)
-        await session.commit()
+        await _refresh(session)
         await _sweep(session, report)
         if app is not None:
             report.branches = await read_stale(session, app)
@@ -196,8 +217,8 @@ async def _sweep(session: AsyncSession, report: SyncReport) -> None:
         report.held_notified = [*await notify_held_tasks(session, now), *await notify_due(session, now)]
         report.pruned_deliveries = await prune_deliveries(session, now)
         await session.commit()
-    except IntegrityError as exc:  # a hydrate wrote the same notification meanwhile: the next pass
-        await session.rollback()
+    except DBAPIError as exc:  # a write conflict with a hydrate (the same notification, a deadlock): the next pass
+        await _given_up(session, exc)
         log.warning("task_sync_sweep_failed", error=str(exc))
 
 
