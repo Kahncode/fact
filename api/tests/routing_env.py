@@ -1,11 +1,13 @@
 """A fake Temporal client's `route` hook: `fact.hook` answered at once, as a project's workflow worker would."""
 
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from datetime import timedelta
 from typing import Any
 
 from fact.core.hooks import HOOK_WORKFLOW, HookInput, HookOutput, TaskInfo
+from temporalio.api.enums.v1 import EventType
+from temporalio.api.history.v1 import HistoryEvent
 from temporalio.client import WorkflowFailureError
 from temporalio.exceptions import ApplicationError
 
@@ -25,10 +27,20 @@ class FakeRoute:
     """
 
     build_id = BUILD_ID
+    taken = True  # a worker took the call, so a timeout is the hook's
 
     def __init__(self) -> None:
         self.routed: list[TaskInfo] = []
         self.route: Callable[[TaskInfo], str | BaseException] = lambda _task: "standard"
+
+    def get_workflow_handle(self, _workflow_id: str) -> FakeRoute:
+        return self
+
+    async def fetch_history_events(self, **_kwargs: object) -> AsyncIterator[HistoryEvent]:
+        """Return the history of the last `fact.hook` call: a worker took it when `taken`."""
+        yield HistoryEvent(event_type=EventType.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED)
+        if self.taken:
+            yield HistoryEvent(event_type=EventType.EVENT_TYPE_WORKFLOW_TASK_STARTED)
 
     async def execute_workflow(  # noqa: PLR0913 - Temporal's own keywords
         self,

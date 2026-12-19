@@ -15,6 +15,7 @@ from httpx import AsyncClient
 from routing_env import FakeRoute, pin_of
 from starlette.datastructures import State
 from task_repo import PROJECT, PROJECT_YAML, write
+from temporalio.api.history.v1 import HistoryEvent
 from temporalio.client import WorkflowExecutionStatus
 from temporalio.service import RPCError
 
@@ -155,6 +156,9 @@ async def _nothing() -> AsyncIterator[object]:
 class FakeHandle:
     def __init__(self, temporal: FakeTemporal, workflow_id: str) -> None:
         self.temporal, self.workflow_id = temporal, workflow_id
+
+    def fetch_history_events(self, **kwargs: object) -> AsyncIterator[HistoryEvent]:
+        return self.temporal.fetch_history_events(**kwargs)
 
     async def signal(self, name: str) -> None:
         self.temporal.signals.append((self.workflow_id, name))

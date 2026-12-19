@@ -4,8 +4,9 @@ Pick a start's workflow with the project's `route` hook (`fact.api.routing`), an
 A task naming its workflow (a scheduled task, planning, AI edit, an onboarding restart) never routes: `route_start`
 returns None for it. Any other start calls `route` with the task's `TaskInfo` and its trigger. When routing fails:
 
-- no runner of the run's pool connected, while `route` did not answer, is no error of the project's: 409 naming the
-  pool, holding nothing (a scheduled start is held by the pool's own none-connected hold before it gets here);
+- nothing took the call (`RoutingError.unserved`) is no error of the project's: 409 holding nothing, saying that no
+  runner of the run's pool is connected, or that those connected do not run the project's workflows. A scheduled start
+  is usually held by its pool before it gets here: none connected, or the runner's own hold;
 - a scheduled start holds the task (`fact.api.routing_holds`, once per error) and is refused (409), so `start_next`
   takes its next candidate;
 - a person's start answers the error, 409, or 502 for a timeout, holding nothing;
@@ -19,6 +20,7 @@ from fact.api.mirror import store as mirror_store
 from fact.api.routing import Routed, RoutingError, route, task_info
 from fact.api.routing_holds import hold_routing_failed
 from fact.api.run_start import FoundTask
+from fact.core.factory_project import is_factory
 from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
@@ -67,8 +69,9 @@ async def _refusal(  # noqa: PLR0913 - the start's facts
 ) -> HTTPException:
     """Hold a scheduled task for its routing error; the answer to give the start."""
     key = found.check.task.key
-    if error.timeout and await _none_connected(session, pool):
-        detail = f"no runner of pool {pool.name} is connected: connect one to start {key}"
+    if error.unserved:
+        detail = await _unserved(session, found, pool)
+        log.warning("project_not_served", task_key=key, project=found.ref.name, pool=pool.name, detail=detail)
         return HTTPException(status.HTTP_409_CONFLICT, detail)
     log.warning("routing_failed", task_key=key, project=found.ref.name, error=error.message, scheduled=scheduled)
     detail = f"routing failed: {error.message}"
@@ -78,8 +81,18 @@ async def _refusal(  # noqa: PLR0913 - the start's facts
     return HTTPException(status.HTTP_502_BAD_GATEWAY if error.timeout else status.HTTP_409_CONFLICT, detail)
 
 
-async def _none_connected(session: AsyncSession, pool: RunnerPoolSettings) -> bool:
-    """Whether the pool has runners waiting for work and none is connected (a `github` pool has none to wait)."""
-    if pool.runner_workflow is not None:
-        return False
-    return not (await connected(session, datetime.now(UTC))).get(pool.name)
+async def _unserved(session: AsyncSession, found: FoundTask, pool: RunnerPoolSettings) -> str:
+    """Say why nothing took the project's `route` call, from the runners connected to the run's pool."""
+    key, project = found.check.task.key, found.ref.name
+    if pool.runner_workflow is not None or is_factory(project):  # not this pool's runners: another's, or fact's own
+        return f"{key} did not start: nothing is running the {project} project right now. Try again in a few minutes."
+    runners = (await connected(session, datetime.now(UTC))).get(pool.name, [])
+    if not runners:
+        return f"{key} did not start: no runner is connected to pool {pool.name}. Connect one, then start it again."
+    if holds := [f"Runner {r.machine_id}: {r.hold}." for r in runners if r.hold]:
+        return f"{key} did not start: no runner is ready for the {project} project. {' '.join(holds)}"
+    names = ", ".join(r.machine_id for r in runners)
+    return (
+        f"{key} did not start: no runner is ready for the {project} project. Connected, but not running it: {names}."
+        " Try again in a few minutes. If it still fails, the runner's log on that machine says why."
+    )

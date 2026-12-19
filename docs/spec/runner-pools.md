@@ -35,6 +35,10 @@ A pool's tokens are stored hashed in the database.
 
 A project runs only while a long-lived runner of its pools is connected, since its workflows run there. Otherwise the scheduler holds it, saying none is connected.
 
+A runner offers slots for a project only while it runs that project's workflows. Until then, and whenever it stops, it says why, and the project's banner shows it.
+
+Why: a runner's heartbeat alone proves only that its process is up. Tasks started on one that does not run the project would wait for nobody.
+
 `fact runner join` enrols a machine: [connecting a runner](connecting-a-runner.md). `fact dev` starts a runner itself.
 
 ## A runner decides how it runs a pool

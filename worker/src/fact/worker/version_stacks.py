@@ -80,6 +80,13 @@ class WorkerStacks:
         stack = self._stacks.get(stack_key(version))
         return stack.running() if isinstance(stack, _OwnTask) else stack is not None
 
+    def serves(self, project: str) -> bool:
+        """Return whether a version of `project` has its workers running: its workflows run here."""
+        return any(
+            name == project and (not isinstance(stack, _OwnTask) or stack.running())
+            for (name, _), stack in self._stacks.items()
+        )
+
     async def start(self, version: ProjectWorkflows) -> None:
         """Start the version's workers; nothing is kept (all closed again) if they fail to start."""
         if not is_factory(version.project):

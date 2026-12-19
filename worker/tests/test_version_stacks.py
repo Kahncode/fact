@@ -53,7 +53,7 @@ async def test_a_served_version_without_workers_gets_them_again_next_round() -> 
     versions = ConfigVersions(world.ops(), watch=lambda: False)
     acme = version(OLD_SHA)
     await versions.start([acme], [])
-    await versions._workers.stop(acme)  # noqa: SLF001 - workers lost by whatever bug
+    await versions.workers.stop(acme)  # workers lost by whatever bug
 
     with structlog.testing.capture_logs() as logs:
         await versions.check()
