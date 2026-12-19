@@ -100,7 +100,7 @@ A run end that the scheduler does not retry adds the label, keeps `fact:ready`, 
 | --- | --- |
 | `stopped` | Held |
 | `needs_human` | Held |
-| `succeeded`, its change set still open (`pr_opened`) | Held |
+| `succeeded`, its change set still open (`pr_opened`) | Held, but an AI edit's or a setup's: its [chat](ui-chats.md#once-the-pr-is-open) waits for the person |
 | `succeeded`, its PR closed without merging (`closed`) | Held |
 | `failed`, below the cap | Retried, and holds nothing |
 | `failed`, reaching `concurrency.max_failed_runs` (default 3) in a row | Held, once |
