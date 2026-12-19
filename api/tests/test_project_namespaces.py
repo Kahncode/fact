@@ -1,5 +1,5 @@
 """
-A project's Temporal namespace: registered with the project, idempotently, and removed with it.
+A project's Temporal namespace: registered with the project and before its runner connects, and removed with it.
 
 The project's onboarding run is the factory project's, so it starts in the factory's own namespace.
 """
@@ -8,8 +8,15 @@ from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fact.api.auth import pool_tokens
+from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.api.temporal_namespaces import register_namespace
+from fact.core.enums import ProjectStatus
 from fact.core.github import app as github_app
+from fact.core.models import Project
+from fact.core.runner_auth import POOL_TOKENS_HEADER
 from fastapi import FastAPI
 from httpx import AsyncClient
 from onboarding_env import HOME, NAME, FakeHome, FakeTemporal
@@ -76,3 +83,23 @@ async def test_abandoning_a_project_removes_its_namespace(client: AsyncClient, t
 
     assert abandoned.status_code == HTTPStatus.OK, abandoned.text
     assert temporal.deleted == [f"fact-{NAME}"]
+
+
+async def test_a_runners_jwt_registers_the_missing_namespaces_of_its_projects_but_never_a_deleted_ones(
+    app: FastAPI, client: AsyncClient, temporal: NamespacedTemporal
+) -> None:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    app.state.temporal_jwt = TemporalJwtSigner(key.decode(), timedelta(minutes=10))
+    async with app.state.sessions() as session:
+        session.add(Project(name="older", home_repo="o/older", status=ProjectStatus.ACTIVE))  # than its namespace
+        await session.commit()
+        tokens = [(await pool_tokens.create(session, f"{name}/docker", "pc")).token for name in ("older", "deleted")]
+    runner = {"Authorization": f"Bearer {tokens[0]}", POOL_TOKENS_HEADER: tokens[1], "X-Fact-Machine-Id": "machine-1"}
+
+    for _ in range(2):  # its start, then a refresh
+        issued = await client.post("/api/v1/runner/temporal-token", headers=runner)
+        assert issued.status_code == HTTPStatus.OK, issued.text
+
+    assert temporal.registered == ["fact-older"]

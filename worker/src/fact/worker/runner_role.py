@@ -69,7 +69,7 @@ from fact.worker.generation import Served, make_current, serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.light_sessions import LightSessions, runner_clients
 from fact.worker.loader import ProjectWorkflows, factory_sha
-from fact.worker.namespaces import TemporalClients
+from fact.worker.namespaces import TemporalClients, in_namespaces
 from fact.worker.pool_switch import switch_pools
 from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task, version_ops
 from fact.worker.refusals import Who, notify_refused, resolve_refusals
@@ -262,7 +262,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         )  # before loading: without Docker it holds and refuses once, and the rounds load later
         refs = await (registry := ApiRegistry(http, settings.api_url, runner=True)).projects()
         bases = Bases.of(settings, local.remote_url, api_base_token(http, settings.api_url))  # one per process
-        served = await serve(settings, local, generation, refs, bases=bases)
+        served = await in_namespaces(clients, await serve(settings, local, generation, refs, bases=bases))
         await _refuse_now(http, settings, served, runner_who(machine_))
         usage.newest = lambda: still_newest(settings, served)  # a draining generation never reads the endpoint
         control = await run_scoped(stack, settings, http, github=run_github is not None)
