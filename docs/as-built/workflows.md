@@ -23,7 +23,7 @@ class Standard(Workflow):
 Class attributes set how the run works:
 
 - `harness`: the harness of every agent step that names none ([agent-sessions.md](agent-sessions.md)).
-- `sandbox`: a folder of the home's `.fact/sandboxes/`. None means the project's `default_sandbox`.
+- `sandbox`: a folder of the home's `.fact/sandboxes/`, or `stock`, fact's stock image. None means the project's `default_sandbox`, else the stock image.
 - `sandbox_args`: extra `docker run` arguments. They come last, after fact's hardening and the runner's own; a runner refuses those that weaken the isolation unless its pool's owner allows them, and `fact.sdk.check` reports them ([sandboxes.md](sandboxes.md)).
 - `light_workspace`: no `setup`, nothing of the repositories executed, started and resumed past the pool's cap (planning, onboarding, AI edit, a gate's chat).
 - `shallow_clone`: each repository cloned with only its tip.

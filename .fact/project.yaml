@@ -23,8 +23,8 @@ pools:
   - name: docker
     max_concurrent_runs: 3
 runner_pool: docker
-# .fact/sandboxes/python/: Python 3.15, uv, Node, Claude Code and Chromium for Playwright; the sandbox of every
-# workflow naming none (Standard among them)
+# .fact/sandboxes/python/: fact's stock image with pnpm, Chromium for Playwright and the tests' tools; the sandbox
+# of every workflow naming none (Standard among them)
 default_sandbox: python
 # Classify's path globs, added to each ChangeSet's own ClassifyRules paths (Standard names none).
 # The paths that hand out secrets or run on the host always ask for a review

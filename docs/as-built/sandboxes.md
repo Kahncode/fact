@@ -81,7 +81,7 @@ fact's own repository runs the harness of its clone, whatever is mounted ([harne
 
 ## Images
 
-A sandbox is a folder `.fact/sandboxes/<name>/` with its `Dockerfile`. A workflow names one, else the project's `default_sandbox` is used, and a version whose workflow has neither is refused.
+A sandbox is a folder `.fact/sandboxes/<name>/` with its `Dockerfile`. A workflow names one, else the project's `default_sandbox` is used, else fact's stock image (`fact.core.sandboxes.chosen_sandbox`). A light workspace naming none always takes the stock image. The same choice is made where a version loads (`version_checks.sandbox_names`), where a run's workspace is prepared (`prepare_workspace`) and in a GitHub runners job.
 
 Images are built when a runner loads a version, from that version's own checkout, never by a run. They therefore always match the workflows loaded.
 
@@ -89,11 +89,29 @@ Only runners build images. The control worker has no Docker and only checks that
 
 An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` shares.
 
-The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log.
+The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log. `fact.sdk.check` reports a sandbox a workflow or `default_sandbox` names that has no `Dockerfile`, so a setup or an AI edit fails before its PR.
 
-### The stock light image
+### The stock image
 
-A light workspace whose workflow names no sandbox runs in fact's stock light image, built from `core/src/fact/core/stock_sandboxes/light/` and shared by every project. It has uv and the three harnesses: Claude Code, Codex and Pi.
+The stock image is built from `core/src/fact/core/stock_sandbox/`, tagged `fact-sandbox/fact-stock/stock:<hash>`, and shared by every project's runs, chats and onboarding on a runner. It has Ubuntu 24.04 with `git`, `git-lfs` and `build-essential`, Python 3.15 and uv, Node 22, the three harnesses' CLIs (Claude Code, Codex and Pi), the user `fact` (uid 1000) and `/workspace`. It pins no release: each build takes the latest uv (`ghcr.io/astral-sh/uv:latest`), CLIs and Ubuntu packages (`apt-get upgrade`), and only the major versions of Ubuntu, Node and Python are fixed.
+
+### Images built on it
+
+A project Dockerfile that declares `ARG FACT_STOCK_IMAGE` is built on the stock image: the runner passes the stock image's tag there (`--build-arg`) and builds the stock image first (`worker/src/fact/worker/sandbox_builds.py`). Its tag's hash covers the stock folder too, so a change to the stock image's files gives it a new tag and a new build; one that starts from another image keeps its tag. `fact cleanup` computes the tags with the stock folder of its own checkout and of each remaining factory pin (`cli/src/fact/cli/sandbox_tags.py`), and keeps each of those stock images.
+
+A GitHub runners job's buildx builder runs in a container of its own and cannot start `FROM` an image of the VM's Docker. A project image built on the stock image is built there with `docker buildx bake`, the stock image a target of the same bake file given to it as the named context `fact-stock` (`sandbox_bake.py`).
+
+### What an image must hold
+
+Once a project image is built, one throwaway container of it, as uid 1000 with no network, checks for `git`, `git-lfs`, the CLIs of the harnesses fact ships that the workflows run in it, the user `fact` and a `/workspace` it can write (`sandbox_needs.py`). An image lacking any of it is removed and the version refused, as for a failed build, with one message naming everything missing and recommending the stock image. A harness of the project's own is its own to install, so its program is not looked for.
+
+### Built again after a week
+
+Every hour the newest generation's runner looks at each image its versions use (`sandbox_refresh.py`). One Docker says was created a week ago or more (`.Created`) is built again under the same tag without Docker's cache, in the background, the stock image first and every image built on it right after a new stock image. Runs keep starting on the current image until the tag moves; a run keeps the image it started with, and the chats' shared container takes the new one when it is next created.
+
+A build that fails leaves the current image in use, is logged and notifies nobody. When it failed is a file in `<data_dir>/run/sandbox-builds/failed/`, so the image is tried again a day later, a restart of the runner included. The image a build replaced is named in `replaced/` there and removed, never by force, once no container uses it. The weekly build runs no requirements check: its Dockerfile passed it already.
+
+In a GitHub runners job every image comes from GitHub's cache. One whose layers are a week old is built again at once without the cache, which writes fresh layers there.
 
 ## Without Docker
 

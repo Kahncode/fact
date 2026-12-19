@@ -1,7 +1,7 @@
 """
 `fact-harness codex` with the real `codex` CLI against a local stand-in for the OpenAI Responses API.
 
-Skipped where `codex` is not on PATH (`npm install --global @openai/codex`; fact's stock light image has it). It is what
+Skipped where `codex` is not on PATH (`npm install --global @openai/codex`; fact's stock image has it). It is what
 `codex()`'s `resume` capability rests on: a session whose only file is put back in a fresh workspace resumes with its
 context. It also checks a refused key and a usage limit as Codex itself reports them.
 """

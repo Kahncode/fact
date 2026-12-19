@@ -110,7 +110,7 @@ Commands are argument lists, never shell strings.
 | `repositories` | At least one: `full_name`, `role`, `default_branch` (`main`), `merge_order`. |
 | `task_source` | `{type: github, repo: owner/repo}`. Without one, the project has internal tasks only. |
 | `pools`, `runner_pool` | The project's runner pools and the one its runs use. None declared: one pool named `local`. |
-| `default_sandbox` | The sandbox of a workflow that names none, where a runner runs the pool in Docker. |
+| `default_sandbox` | The sandbox of a workflow that names none, where a runner runs the pool in Docker; none set, fact's stock image, below. |
 | `workflows.plan` | The planning workflow Plan and New task start; without one the project has no planner. |
 | `step_defaults` | Overrides of the step limits, per executor. |
 | `classify` | `always_review_paths` and `review_before_merge_paths`, globs added to every change set's own rules, each once ([change sets](change-sets.md)). |
@@ -132,6 +132,24 @@ The factory keys every pool by its owner and name, `<project>/<pool>`, and write
 Typed sections rather than a free mapping let a file set one value and keep the others' defaults.
 
 An unset `permission_mode` follows how the runner runs the pool: `auto` on the host, `bypassPermissions` in a container, where the container is the boundary.
+
+### default_sandbox
+
+A project's runs on a `docker` pool run in fact's stock image unless a workflow names a sandbox or `default_sandbox` names one ([sandboxes](sandboxes.md#images)). The stock image has Ubuntu 24.04 with `git`, `git-lfs` and `build-essential`, Python 3.15 and uv, Node 22, and the CLIs of Claude Code, Codex and Pi, run as `fact` (uid 1000) in `/workspace`. Most repositories need nothing more.
+
+A project that needs more adds `.fact/sandboxes/<name>/Dockerfile`, built on the stock image, and sets `default_sandbox: <name>`:
+
+```dockerfile
+ARG FACT_STOCK_IMAGE
+FROM ${FACT_STOCK_IMAGE}
+USER root
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends postgresql \
+    && rm -rf /var/lib/apt/lists/*
+USER fact
+```
+
+The runner passes its stock image's tag as `FACT_STOCK_IMAGE`, and builds the image again when the stock image's files change. A Dockerfile may start from any other image that holds what fact needs; the runner checks for it once the image is built. `fact.sdk.check` fails on a sandbox named without its folder and `Dockerfile`.
 
 ### The fact range
 

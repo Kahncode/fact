@@ -3,12 +3,12 @@ What a loaded version's config must hold before its workflows run (`loader.load_
 
 Its `fact` range includes this fact version (`project` when the factory moved past it, `factory` when it only allows
 newer ones), `.fact/project.yaml` parses (`project`; its `runner_pool` names one of its own pools),
-and on a `docker` pool each sandbox its workflows name has its folder and builds (`project`), with Docker available
+and on a `docker` pool each sandbox its workflows name (else the stock image) has its folder and builds (`project`), with Docker available
 (`machine`), and no workflow's `sandbox_args` weakens the isolation unless the pool's owner allows it (`project`).
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 
 from fact.core.config_files import ConfigError
@@ -24,10 +24,13 @@ from fact.core.project_config import (
 )
 from fact.core.refusals import RefusalClass
 from fact.core.runner_settings import RunnerPool
-from fact.core.sandboxes import LIGHT_SANDBOX, SANDBOXES_SUBDIR
+from fact.core.sandboxes import SANDBOXES_SUBDIR, STOCK_SANDBOX, chosen_sandbox
+from fact.sdk import check
 from fact.sdk.base import FactWorkflow
 from fact.worker.load_errors import DOCKER, IncompatibleProjectError, WorkflowLoadError
-from fact.worker.sandboxes import DockerUnavailableError, SandboxError, build_sandboxes
+from fact.worker.sandbox_builds import build_sandboxes
+from fact.worker.sandbox_needs import harness_clis
+from fact.worker.sandboxes import DockerUnavailableError, SandboxError
 
 PROJECT_YAML = f"{FACT_DIR}/{PROJECT_FILE}"
 
@@ -68,35 +71,32 @@ def project_config_of(checkout: Path, *, factory: bool = False) -> ProjectConfig
 
 def sandbox_names(
     project: str, checkout: Path, default_sandbox: str | None, workflows: tuple[type[FactWorkflow], ...]
-) -> set[str]:
+) -> dict[str, frozenset[str]]:
     """
-    Return every sandbox the workflows name (or the project's default for those naming none), each folder there.
+    Return every sandbox the workflows run in, each with the CLIs of the harnesses run there; each folder there.
 
-    A light workspace naming none takes fact's stock light image (`LIGHT_SANDBOX`), which has no folder in the project.
+    A workflow naming none runs in the project's `default_sandbox`, else in fact's stock image (`STOCK_SANDBOX`), as
+    a light workspace naming none always does (`fact.core.sandboxes.chosen_sandbox`): it has no folder in the project.
     """
-    names: set[str] = set()
+    needs: dict[str, frozenset[str]] = {}
     for cls in workflows:
-        if cls.light_workspace and cls.sandbox is None:
-            names.add(LIGHT_SANDBOX)
-            continue
-        name = cls.sandbox or default_sandbox
-        if name is None:
-            msg = f"project {project}: workflow {cls.__name__} names no sandbox and the project has no default_sandbox"
-            raise IncompatibleProjectError(msg, file=PROJECT_YAML)
+        name = chosen_sandbox(cls.sandbox, default_sandbox, light=cls.light_workspace)
         if not re.match(SANDBOX_NAME, name):
             msg = f"project {project}: workflow {cls.__name__} names an invalid sandbox {name!r}"
             raise IncompatibleProjectError(msg)
-        if not (checkout / SANDBOXES_SUBDIR / name).is_dir():
+        if name != STOCK_SANDBOX and not (checkout / SANDBOXES_SUBDIR / name).is_dir():
             msg = f"project {project}: sandbox {name!r} has no folder {SANDBOXES_SUBDIR.as_posix()}/{name}/"
             raise IncompatibleProjectError(msg, sandbox=name)
-        names.add(name)
-    return names
+        needs[name] = needs.get(name, frozenset()) | harness_clis(check.workflow_harnesses(cls))
+    return needs
 
 
-async def sandbox_images(project: str, checkout: Path, names: set[str], cache: str | None = None) -> Mapping[str, str]:
-    """Build (or find) each named sandbox's image and return its tag; refuse the version if one fails."""
+async def sandbox_images(
+    project: str, checkout: Path, needs: Mapping[str, Collection[str]], cache: str | None = None
+) -> Mapping[str, str]:
+    """Build (or find) each needed sandbox's image and return its tag; refuse the version if one fails."""
     try:
-        return await build_sandboxes(project, checkout, names, cache)
+        return await build_sandboxes(project, checkout, needs, cache)
     except SandboxError as exc:  # a folder missing, a Dockerfile that does not build: the project's to fix
         file = f"{SANDBOXES_SUBDIR.as_posix()}/{exc.sandbox}/Dockerfile"
         raise IncompatibleProjectError(str(exc), sandbox=exc.sandbox, file=file) from exc

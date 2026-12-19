@@ -26,7 +26,7 @@ Its config version is the git tree hash of `factory/.fact`, so its build id is `
 
 The worker's config polling skips it: a new version comes only with a new worker generation ([workflow versions](workflow-versions.md)).
 
-Every runner serves it on every pool it serves, because AI edit, analyses and a gate's chat run on the pool of the project they work for. A runner builds fact's stock light image for it when a `docker` pool may run it. Without Docker the image is left out with a warning, and only an edit on that pool fails.
+Every runner serves it on every pool it serves, because AI edit, analyses and a gate's chat run on the pool of the project they work for. A runner builds fact's stock image for it when a `docker` pool may run it. Without Docker the image is left out with a warning, and only an edit on that pool fails.
 
 A factory run reads its prompts from the worker's own copy of `factory/.fact/prompts/`, never from the workspace.
 

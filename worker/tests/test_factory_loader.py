@@ -1,13 +1,14 @@
 """The factory project loads from `factory/.fact/` of the worker's own factory checkout, versioned by its tree hash."""
 
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 from fact.core.factory_project import FACTORY_PROJECT, factory_home
 from fact.core.hooks import TaskInfo
 from fact.core.pools import RunnerPoolSettings
-from fact.core.sandboxes import LIGHT_SANDBOX
+from fact.core.sandboxes import STOCK_SANDBOX
 from fact.core.settings import REPO_ROOT, Settings
 from fact.core.settings_sections import ProjectRef, UpgradeSettings
 from fact.worker import factory_loader, generation
@@ -21,10 +22,10 @@ pytestmark = pytest.mark.usefixtures("harness_token", "runs_local")  # a runner 
 
 
 @pytest.fixture(autouse=True)
-def light_image(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Find fact's stock light image instead of building it: a runner builds it whenever Docker is there (CI)."""
+def stock_image(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Find fact's stock image instead of building it: a runner builds it whenever Docker is there (CI)."""
 
-    async def found(_project: str, _checkout: Path, names: set[str]) -> dict[str, str]:
+    async def found(_project: str, _checkout: Path, names: Mapping[str, object]) -> dict[str, str]:
         return {name: f"fact-stock-{name}:test" for name in names}
 
     monkeypatch.setattr(factory_loader, "sandbox_images", found)
@@ -72,7 +73,7 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_its_workflows
     assert (loaded.home_sha, loaded.config_version, loaded.version) == (sha, tree, version_id(sha, tree))
     assert loaded.checkout == root / "factory"
     assert loaded.pool.name == "_factory/local"  # the factory setting's pool, keyed: not a key of its project.yaml
-    assert LIGHT_SANDBOX in loaded.sandbox_images  # a runner's factory version takes fact's stock light image
+    assert STOCK_SANDBOX in loaded.sandbox_images  # a runner's factory version takes fact's stock image
 
 
 async def test_a_worker_without_a_checkout_loads_the_same_version_fetched_at_the_factory_sha(

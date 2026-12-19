@@ -11,7 +11,8 @@ Anything else in Docker is never touched.
 - `fact cleanup` removes the containers and volumes of the runs whose files it removes (every ended run, or those
   that ended before `--older-than`'s cutoff); a run that is open, or that the database does not know, keeps its
   sandbox. Then every sandbox image that no remaining project version names: a version names the tag of each
-  folder under `.fact/sandboxes/` of its pin (`pinned/projects/<project>/<sha>`) that this cleanup keeps. Images are
+  folder under `.fact/sandboxes/` of its pin (`pinned/projects/<project>/<sha>`) that this cleanup keeps, with the
+  stock image of this checkout and of every remaining factory pin (`sandbox_tags`). Images are
   listed before the pins are read, and a worker builds an image only once its pin exists, so an image built meanwhile
   is never taken for an orphan. An image a remaining container still uses is kept. Then every harness volume
   (`fact-tools-harness-<sha>`, `fact.worker.runners.sandbox_harness`) whose factory SHA neither a remaining factory pin
@@ -33,17 +34,15 @@ from pathlib import Path
 
 from fact.cli.removal import Report
 from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Volume
+from fact.cli.sandbox_tags import named_tags
 from fact.core import betterleaks
 from fact.core.factory_sha import UNKNOWN, factory_sha
-from fact.core.pins import FACTORY_SUBDIR, PROJECTS_SUBDIR, on_disk
+from fact.core.pins import FACTORY_SUBDIR, on_disk
 from fact.core.pools import pool_key, pool_slug
 from fact.core.sandboxes import (
     BETTERLEAKS_VOLUME_PREFIX,
     HARNESS_VOLUME_PREFIX,
     REPOS_VOLUME_PREFIX,
-    SANDBOXES_SUBDIR,
-    image_tag,
-    stock_tag,
 )
 from fact.core.settings import Settings
 
@@ -94,30 +93,6 @@ def _list(docker: DockerCli, report: Report) -> _Found | None:
     except DockerError as exc:
         report.note(f"{SKIPPED} ({exc})")
         return None
-
-
-def named_tags(settings: Settings, report: Report) -> set[str] | None:
-    """
-    Return the sandbox image tags of every project pin this cleanup keeps (those `report` has not removed).
-
-    None when a pin's sandboxes cannot be read, so no image is taken for an orphan.
-    """
-    tags: set[str] = {stock_tag()}  # fact's stock light image, any project's light workspace
-    root = settings.pinned_dir / PROJECTS_SUBDIR
-    removed = set(report.removed)
-    projects = sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
-    try:
-        for project in projects:
-            for pin in sorted(p for p in project.iterdir() if p.is_dir()):
-                if f"pinned/{PROJECTS_SUBDIR}/{project.name}/{pin.name}" in removed or pin.name.startswith("."):
-                    continue  # removed by this cleanup, a `.trash-` leftover or a clone in progress
-                sandboxes = pin / SANDBOXES_SUBDIR
-                folders = sorted(f for f in sandboxes.iterdir() if f.is_dir()) if sandboxes.is_dir() else []
-                tags |= {image_tag(project.name, folder.name, folder) for folder in folders}
-    except OSError as exc:
-        report.keep("sandbox images", f"a project pin's sandboxes cannot be read ({exc})")
-        return None
-    return tags
 
 
 def factory_shas(settings: Settings, report: Report, own: str) -> set[str]:
