@@ -15,6 +15,7 @@ from fact.api.projects import sync_projects
 from fact.api.routers import (
     admin_halt,
     ai_edit,
+    api_tokens,
     artifacts,
     auth,
     benchmarks,
@@ -192,6 +193,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         project_task_sync,
         project_tracker,
         pool_tokens,
+        api_tokens,
         pool_pauses,
         runner_heartbeat,
         runner_github,

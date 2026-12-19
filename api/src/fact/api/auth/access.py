@@ -57,6 +57,16 @@ NO_ROLES: Mapping[int, AccessRole] = MappingProxyType({})
 
 
 @dataclass(frozen=True)
+class TokenGrant:
+    """The API token a person's request came with (`fact.api.auth.api_tokens`): which one, and its rights."""
+
+    id: int
+    name: str
+    write: bool  # False: a Read token, refused on every method but GET and HEAD
+    admin: bool  # False: the person's admin rights are left out (`api_tokens.narrow`)
+
+
+@dataclass(frozen=True)
 class Viewer:
     """
     Who a request is, as access sees it: a person carries their `users` id, flag and roles, a runner its pools.
@@ -70,6 +80,7 @@ class Viewer:
     user_id: int | None = None  # a signed-in person's (`fact.core.access_models.User`)
     supabase_id: str | None = None  # their account's (`users.supabase_id`), which their `users` row must have
     cookie: bool = False  # a person by the session cookie, a session only while a `users` row has both ids
+    token: TokenGrant | None = None  # a person by an API token, whose rights narrow theirs
     factory_admin: bool = False  # a person's `users.factory_admin`
     roles: Mapping[int, AccessRole] = field(default=NO_ROLES, hash=False, compare=False)
     internal: frozenset[int] = field(default=frozenset(), hash=False, compare=False)

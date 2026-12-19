@@ -1,11 +1,15 @@
 """
-Read-only snapshot of a fact task or run from the running local factory, for diagnosis.
+Read-only snapshot of a fact project, task or run from the local or the hosted factory, for diagnosis.
 
 Usage: python -I diagnose.py <link | run id | task key | issue URL> [--api URL] [--data-dir DIR] [--tail N]
 
+A link to the hosted factory is read there with the API token in `FACT_API_TOKEN`; anything else is read from the local
+factory with its `local-token`. Each credential goes to its own factory and to no other host.
+
 Prints the task (state, hold, labels, open notifications), its runs, and for the run in question its status query,
 end, steps, every step that did not pass with its outputs and the tail of its log, and the warning and error lines
-the factory's logs hold for it. Only GETs the API and reads files: it never writes to the factory.
+the factory's logs hold for it. For a project link: the project, its problems, workflows, tasks and open notifications.
+The hosted factory's logs are not on this machine, so they are left out. Only GETs the API and reads files: it never writes to the factory.
 """
 
 from __future__ import annotations
@@ -23,6 +27,10 @@ from pathlib import Path
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 ISSUE_URL = re.compile(r"github\.com/([^/]+)/([^/]+)/(?:issues|pull)/(\d+)")
 UI_PATH = re.compile(r"/projects/([^/]+)/(runs|tasks)/([^/?#]+)")
+PROJECT_PATH = re.compile(r"^https?://[^/]+/projects/([^/?#]+)")
+LOCAL_API = "http://127.0.0.1:8000"
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+HOSTED_API = "https://app.sofact.dev"
 PASSING = {"passed", "skipped", None}
 
 
@@ -35,7 +43,8 @@ class Api:
         query = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
         request = urllib.request.Request(f"{self.base}{path}{'?' + query if query else ''}")  # noqa: S310
         if self.token:
-            request.add_header("Authorization", f"Bearer {self.token}")
+            # unredirected: a redirect to another host never carries the credential
+            request.add_unredirected_header("Authorization", f"Bearer {self.token}")
         try:
             with urllib.request.urlopen(request, timeout=20) as response:  # noqa: S310 - local API
                 return json.load(response)
@@ -43,13 +52,36 @@ class Api:
             return {"_error": error.code, "_body": error.read().decode(errors="replace")[:500]}
 
 
+def is_hosted(url: str) -> bool:
+    """Whether the URL is the hosted factory's own origin, over HTTPS."""
+    found, hosted = urllib.parse.urlsplit(url), urllib.parse.urlsplit(HOSTED_API)
+    return (found.scheme, found.netloc) == (hosted.scheme, hosted.netloc)
+
+
+def api_of(target: str) -> str:
+    """Return the API a target is read from: the hosted factory for its own links, else the local one."""
+    return HOSTED_API if is_hosted(target) else os.environ.get("FACT_API_URL", LOCAL_API)
+
+
+def credential(api: str, data_dir: Path) -> str | None:
+    """Return the API's own credential: the hosted factory's API token, the local factory's token, none for any other."""
+    if is_hosted(api):
+        return os.environ.get("FACT_API_TOKEN")
+    token_file = data_dir / "local-token"
+    if urllib.parse.urlsplit(api).hostname in LOCAL_HOSTS and token_file.exists():
+        return token_file.read_text().strip()
+    return None
+
+
 def parse_target(text: str) -> tuple[str | None, str, str]:
-    """Return (project, 'run' | 'task', id or key)."""
+    """Return (project, 'run' | 'task' | 'project', id, key or name)."""
     text = text.strip()
     if match := UI_PATH.search(text):
         return match[1], match[2][:-1], urllib.parse.unquote(match[3])
     if match := ISSUE_URL.search(text):
         return None, "task", f"gh:{match[1]}/{match[2]}#{match[3]}"
+    if match := PROJECT_PATH.match(text):
+        return match[1], "project", match[1]
     if RUN_ID.match(text):
         return None, "run", text
     return None, "task", text
@@ -82,11 +114,43 @@ def show_task(api: Api, project: str, key: str) -> None:
         dump(task)
 
 
-def show_notifications(api: Api, project: str, run_ids: set[str], key: str | None) -> None:
-    section("open notifications (task or its runs)")
+def show_project(api: Api, name: str) -> bool:
+    """Print what the project's pages show, and why they would be empty; False when the API refuses the project."""
+    base = f"/api/v1/projects/{name}"
+    section(f"project {name}")
+    project = api.get(base)
+    if not isinstance(project, dict) or "_error" in project:
+        dump(project)
+        return False
+    fields = ("status", "access", "visibility", "home_repo", "repositories", "paused", "held", "open_runs", "pool",
+              "settings_error", "config_pushes")  # fmt: skip
+    dump({k: project.get(k) for k in fields})
+    section("onboarding")
+    dump(api.get(f"{base}/onboarding"))
+    section("problems")
+    dump(api.get(f"{base}/problems"))
+    section("workflows")
+    found = api.get(f"{base}/workflows")
+    names = [w["name"] for w in found.get("workflows", [])] if isinstance(found, dict) else []
+    dump({"workflows": names, "error": found.get("error")} if names or "error" in found else found)
+    section("open tasks")
+    tasks = api.get(f"{base}/tasks", limit=200)
+    if isinstance(tasks, dict):
+        dump(tasks)
+    else:
+        for t in tasks or []:
+            print(f"- {t['key']} {t['state']} queue={t.get('queue')} hold={t.get('hold')} {t['title']}")
+        print(f"{len(tasks or [])} tasks")
+    show_notifications(api, name)
+    return True
+
+
+def show_notifications(api: Api, project: str, run_ids: set[str] | None = None, key: str | None = None) -> None:
+    """Print the project's open notifications: those of the task or its runs, all of them without `run_ids`."""
+    section("open notifications" if run_ids is None else "open notifications (task or its runs)")
     found = api.get(f"/api/v1/projects/{project}/notifications", resolved="false", limit=200)
     items = found.get("items", []) if isinstance(found, dict) else []
-    mine = [n for n in items if n.get("run_id") in run_ids or (key and n.get("task_key") == key)]
+    mine = [n for n in items if run_ids is None or n.get("run_id") in run_ids or (key and n.get("task_key") == key)]
     for n in mine:
         print(f"- [{n['severity']}] {n['notification_type']} {n['created_at']} run={n.get('run_id')}")
         print(f"  {n['title']}\n  {(n.get('body') or '').strip()[:600]}")
@@ -178,15 +242,21 @@ def show_log_lines(data_dir: Path, run_id: str, limit: int) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("target")
-    parser.add_argument("--api", default=os.environ.get("FACT_API_URL", "http://127.0.0.1:8000"))
+    parser.add_argument("--api", help="the API to read, instead of the one the link names")
     parser.add_argument("--data-dir", default=os.environ.get("FACT_DATA_DIR", str(Path.home() / ".fact")))
     parser.add_argument("--tail", type=int, default=60)
     args = parser.parse_args()
     data_dir = Path(args.data_dir).expanduser()
-    token_file = data_dir / "local-token"
-    api = Api(args.api, token_file.read_text().strip() if token_file.exists() else None)
+    base = args.api or api_of(args.target.strip())
+    token = credential(base, data_dir)
+    if token is None and is_hosted(base):
+        print(f"FACT_API_TOKEN is not set: create a Read token on {HOSTED_API}/account/api-tokens", file=sys.stderr)
+        return 2
+    api = Api(base, token)
 
     project, target, ident = parse_target(args.target)
+    if target == "project":
+        return 0 if show_project(api, ident) else 1
     run = show_run(api, ident, data_dir, args.tail) if target == "run" else None
     key = run["task_key"] if run else (ident if target == "task" else None)
     if not key:
@@ -201,7 +271,7 @@ def main() -> int:
         run = show_run(api, runs[0]["id"], data_dir, args.tail)
     if project:
         show_notifications(api, project, {r["id"] for r in runs}, key)
-    if run:
+    if run and not is_hosted(base):
         show_log_lines(data_dir, run["id"], 40)
     return 0
 

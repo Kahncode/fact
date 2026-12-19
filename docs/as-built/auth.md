@@ -16,7 +16,7 @@ A credential that is not valid is never taken as anonymous, except on a public r
 
 | Class | Accepts |
 | --- | --- |
-| `USER` | a person's session cookie, or the service |
+| `USER` | a person's session cookie or [API token](#api-tokens), or the service |
 | `RUNNER` | a pool token, a run token, a GitHub job's OIDC token, or the service |
 | `SERVICE` | the service |
 | `POOL` | a runner's pool token, a person, or the service: a pool's pause only |
@@ -28,7 +28,7 @@ Three routes are public: `GET /health`, `GET /api/v1/version` and `GET /api/v1/t
 
 The service credential is the factory itself: the control worker and the task sync. It also passes `user` and `runner` routes, because the factory's processes read the same runs and projects as the UI. This keeps one class per route without doubling routes.
 
-A person's session passes only `user` and `pool` routes. A write it authenticates must carry the API's own `Origin`, else 403.
+A person's session passes only `user` and `pool` routes. A write it authenticates must carry the API's own `Origin`, else 403. An API token is no cookie, so no `Origin` is asked of it.
 
 A `webhook` route takes no token or cookie. Its credential is `X-Hub-Signature-256`, the HMAC SHA-256 of the body with `github_webhook_secret`, checked only while `github_webhooks` is on; anything else is 401.
 
@@ -47,6 +47,7 @@ A policy (`api/src/fact/api/auth/policy.py`) is a dependency that carries its da
 | `home_admin()` | a person who is `admin` on the home repository on GitHub now |
 | `pool_writer()` | a runner of the path's pool, an admin of its project, or a factory admin |
 | `factory_admin()` | a factory admin or the service |
+| `account()` | a person's own session: their API tokens' routes; never an API token or the service |
 | `project(action, resolver)` | whoever may `read`, `write` or `admin` the project the resolver finds |
 
 A `user` route that names a project, run, task, gate, step or artifact declares `project(...)`: `read` or `admin` on a GET, `write` or `admin` otherwise.
@@ -139,6 +140,33 @@ A project of `_factory` is internal: hidden from all but factory admins, and nev
 
 A project gets its organization when it is registered, and each start gives one to any project without.
 
+## API tokens
+
+A person makes API tokens so a program calls the API as them ([access](../spec/access.md#api-tokens)). `fact.api.auth.api_tokens` holds them, in `api_tokens`.
+
+A token is `fact_api_` and 32 random bytes, URL-safe. It is shown once, in the answer that creates it, and only its SHA-256 is stored, with its person (`users.id`), its name, whether it may write, whether it carries Admin, when it was made, when it expires (30, 90 or 365 days later) and when it was last used. Revoking one sets `revoked_at`; the row stays.
+
+Sent as a Bearer token, it is a `user` credential, looked up by its hash. An unknown, revoked or expired one is 401. Each use moves `last_used_at`, at most every 30 seconds, as a pool token's does.
+
+The request is its person: `with_access` loads their factory admin flag and roles as for a cookie, on every call, so a role lost on GitHub is lost to the token at its next call. A token whose person's `users` row is gone is 401.
+
+Its rights are applied in two places, never per route:
+
+- the route guard (`guard.check`) refuses a Read token, with or without Admin, on any method but GET and HEAD (403);
+- without Admin, `api_tokens.narrow` drops the viewer's factory admin flag and the internal projects, and counts each `admin` role as `member`, before any policy reads it. `home_admin()` refuses such a token outright, so it registers no project.
+
+With Admin, the viewer is the person's own.
+
+No token makes a token: `account()` and the pool token creation (`project(admin, by_project(project), session)`) refuse any API token with 403. Why: a leaked token could otherwise outlive its own revocation.
+
+`/api/v1/account/api-tokens` lists the person's tokens not revoked, expired ones included and marked `expired`, never a token nor its hash. It also says whether Admin is offered (`admin_offered`): the person is a factory admin or `admin` on a project, so the UI never infers it. `POST` creates one (201) and answers 403 to Admin for anyone else; `DELETE .../{api_token_id}` revokes one of the person's own (204), 404 for another person's. The service has no person, so it has no tokens (403).
+
+A write made with a token records the token's id and name in its audit entry's `detail`, `api_token`, in `audit.record` itself. Creating and revoking a token are audited too (`api_token.create`, `api_token.revoke`).
+
+The request log masks every field named like `token`, the create answer's included. betterleaks' `fact-api-token` rule scrubs a token from what runs post.
+
+The page is `/account/api-tokens` in the UI, from the user menu's **API tokens**, shown to every signed-in person but not in the demo.
+
 ## The session cookie
 
 The UI's credential is the cookie `fact_session`: httpOnly, `SameSite=Strict`, `Secure` except on localhost, valid 30 days. It is sent by `fetch` and by `EventSource`, which cannot send a Bearer token.
@@ -188,7 +216,7 @@ The address is never logged: a failure logs the service and its status code only
 
 Why accounts and not a list of invitations in fact's database: the account already is the approval ([access](../spec/access.md#sign-in-is-github-by-invitation)).
 
-The email's layout (`fact.api.invitations.emails`) is tables and inline styles in system fonts, with a plain-text version; a `prefers-color-scheme` block gives the dark colours where a mail client honours it. Supabase's own *Invite user* and *Magic link* templates are the same layout, in `deploy/supabase/emails/`, written by `scripts/supabase_emails.py`; *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link, and *Magic link*, the factory admins' email sign-in, carries that link.
+The email's layout (`fact.api.invitations.emails`) is tables and inline styles in system fonts, with a plain-text version; a `prefers-color-scheme` block gives the dark colours where a mail client honours it. Supabase Auth's six sign-in emails are the same layout (`supabase_templates`), in `deploy/supabase/emails/` with their subjects in `subjects.json`, written by `scripts/supabase_emails.py`; every deploy's last step sets them on Supabase from the deployed commit through the Management API, sending only the fields that differ (`scripts/supabase_deploy.py`). *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link; *Magic link*, the factory admins' email sign-in, carries that link; the other four (*Confirm sign up*, *Reset password*, *Change email address*, *Reauthentication*), which fact never asks for, say nothing changed and link to the login page alone.
 
 ## Local sign-in
 
@@ -214,6 +242,8 @@ A runner never holds it ([runner credentials](runner-access.md)).
 
 Every `user` route that writes records who did it, in its own transaction: one `audit_log` row with the time, the person, the project, an action such as `run.stop`, the subject and details.
 
+A write made with an API token also names the token, by id and name, in `detail.api_token`.
+
 A factory admin acting on a project they have no role on is recorded with `via: factory_admin`. The service and runners record nothing.
 
 Any role row counts for `via`, a stale one included: `via` says how the person reached a project they are not listed on, and a stale row still lists it.
@@ -232,7 +262,9 @@ No route returns the log. Product analytics reads it, for who registered a proje
 
 `api/route-policies.json` is the committed list of every route's method, path, class and policy. `api/tests/test_auth.py` fails when the app differs, so a new route or a loosened policy is a reviewed diff.
 
-The route matrix (`api/tests/test_route_matrix.py`) sends every route as every caller about a public, a private and an internal project. It compares each answer with a table written by hand from the policies (`api/tests/route_matrix_oracle.py`), not derived from `can` or the snapshot: a table computed from the code under test would agree with its mistakes.
+The route matrix (`api/tests/test_route_matrix.py`) sends every route as every caller about a public, a private and an internal project. It compares each answer with a table written by hand from the policies (`api/tests/route_matrix_table.py`, its rules in `api/tests/route_matrix_oracle.py`), not derived from `can` or the snapshot: a table computed from the code under test would agree with its mistakes.
+
+Its callers include four API tokens: an admin's Read token with Admin, the same admin's Read and write token without Admin, and a factory admin's Read and write tokens with and without Admin.
 
 A route with no row fails, and so does a path parameter with no seeded value. The matrix tells a refusal from any other answer, not a handler's success from its error.
 

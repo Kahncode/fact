@@ -25,7 +25,8 @@ the pool with the fewest workspaces first, and frees it at teardown (`machine_sl
 newest generation's reads the usage endpoint) and, once a window reaches its reserve, pauses every pool it serves until
 the window's reset (`usage_watch.py`). With `--generation` it starts only once the generation's control worker is
 through its start, then records the home SHAs it loads. While
-its pool's runs are active it keeps Windows awake (`keep_awake.py`). Without Docker it stays up: it holds its `docker`
+its pool's runs are active it keeps Windows awake (`keep_awake.py`). It holds a pool while
+its project's workflows do not run here (`serving_holds.py`). Without Docker it stays up: it holds its `docker`
 pools (0 free slots, the reason in its heartbeat), sends one `machine` refusal for itself, runs `docker info` again
 each config round and, once it answers, resolves the refusal and loads the pool's projects (`docker_watch.py`). At its
 start it removes the session folders of chats whose run ended, and it stops its pools' shared light containers once
@@ -55,7 +56,7 @@ from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.factory_project import is_factory
 from fact.core.logging import configure_logging, get_logger
 from fact.core.refusals import RefusalClass
-from fact.core.runner_auth import NO_POOL, default_machine_id, runner_headers
+from fact.core.runner_auth import default_machine_id, runner_headers
 from fact.core.runner_home import HEARTBEATS_SUBDIR
 from fact.core.settings import Settings, get_settings
 from fact.worker.base_token import api_base_token
@@ -69,7 +70,7 @@ from fact.worker.generation import Served, make_current, serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.light_sessions import LightSessions, runner_clients
 from fact.worker.loader import ProjectWorkflows, factory_sha
-from fact.worker.namespaces import TemporalClients
+from fact.worker.namespaces import TemporalClients, in_namespaces
 from fact.worker.pool_switch import switch_pools
 from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task, version_ops
 from fact.worker.refusals import Who, notify_refused, resolve_refusals
@@ -77,8 +78,9 @@ from fact.worker.registry import ApiRegistry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_github import api_github
 from fact.worker.runner_config import Reissue, Wakes, checked_settings, keep_reading
-from fact.worker.runner_pools import RunnerPools, wanted
+from fact.worker.runner_pools import RunnerPools, pools_problem
 from fact.worker.runners import LocalRunner
+from fact.worker.serving_holds import ServingHolds, replaces_older
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fact.worker.usage_watch import UsageWatch, bills_api
 from fact.worker.version_workers import Machine, VersionWorkers
@@ -122,19 +124,6 @@ def runner_pools(
     )
     pools.start()
     return pools
-
-
-def pools_problem(settings: Settings, named: tuple[str, ...]) -> str:
-    """Why the runner cannot start ("" when it can): it serves no pool, or a pool without its token."""
-    entries = wanted(settings, named)
-    if not entries:
-        return NO_POOL
-    if missing := [key for key, entry in entries.items() if entry.pool_token() is None]:
-        return (
-            f"runner pools {', '.join(missing)} have no pool token: a runner has one for each pool it serves "
-            "(`--token`, or the variable its entry's `token_env` names)"
-        )
-    return ""
 
 
 async def wait_started(settings: Settings, generation: str) -> None:
@@ -226,6 +215,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
         pools = runner_pools(settings, clients, options, generation=generation, holds=holds)
         machine_ = Machine(machine_id, pools.slots, pools=pools.pools)
+        unserved = ServingHolds(pools.served, replaces=replaces_older(settings, generation))
         run_github = await api_github(http, settings.api_url, settings.github_api_url)  # None: the API has no App
         await start_runner_reports(settings, http, stack, run_github)  # fact's own bugs to the factory's Sentry
         local = LocalRunner(settings, github=run_github)
@@ -245,24 +235,23 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             machine_.id,
             machine_.slots,
             usage,
-            holds=ChainMap(holds, pools.switching),
+            holds=ChainMap(holds, pools.switching, unserved),
             pools=pools.pools,
             missing=machine_.missing_secrets,
             record=heartbeat_record(settings, generation),
         )
         machine_ = replace(machine_, on_usage=advertiser.after_step)
-        advertising = asyncio.get_running_loop().create_task(advertiser.run())
-        stack.push_async_callback(stop_task, advertising)
+        stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(advertiser.run()))
         # the chats' leftover folders swept, then the shared light containers stopped once idle (`light_sessions.py`)
-        light = asyncio.get_running_loop().create_task(LightSessions(settings, pools, runner_clients(pools)).run())
-        stack.push_async_callback(stop_task, light)
+        light = LightSessions(settings, pools, runner_clients(pools))
+        stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(light.run()))
         docker_watch = DockerWatch(http, settings.api_url, runner_who(machine_), pools.docker, holds, cwd=Path.cwd())
         await (
             docker_watch.check()
         )  # before loading: without Docker it holds and refuses once, and the rounds load later
         refs = await (registry := ApiRegistry(http, settings.api_url, runner=True)).projects()
         bases = Bases.of(settings, local.remote_url, api_base_token(http, settings.api_url))  # one per process
-        served = await serve(settings, local, generation, refs, bases=bases)
+        served = await in_namespaces(clients, await serve(settings, local, generation, refs, bases=bases))
         await _refuse_now(http, settings, served, runner_who(machine_))
         usage.newest = lambda: still_newest(settings, served)  # a draining generation never reads the endpoint
         control = await run_scoped(stack, settings, http, github=run_github is not None)
@@ -284,14 +273,14 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         )
         versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
         # it reads its pools again: one joined or left with no restart, advertised and loaded at once
-        wakes = Wakes(heartbeat=advertiser.woken, config=versions.woken)
-        reading = asyncio.get_running_loop().create_task(
-            keep_reading(pools, http, machine_.id, type(settings), reissue=reissue, wakes=wakes)
+        reading = keep_reading(
+            pools, http, machine_.id, type(settings), reissue=reissue, wakes=Wakes(advertiser.woken, versions.woken)
         )
-        stack.push_async_callback(stop_task, reading)
+        stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(reading))
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         projects = await _make_current(clients, served, http, settings, runner_who(machine_))
+        unserved.started(versions.workers.serves, advertiser.woken)
         _log_started(settings, generation, machine_, projects)
         watcher = asyncio.get_running_loop().create_task(versions.run(settings.worker.config_poll_seconds))
         stack.push_async_callback(stop_task, watcher)  # before the workers stop: no swap half done

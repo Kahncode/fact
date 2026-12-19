@@ -47,7 +47,9 @@ Each project has a Temporal namespace of its own, `fact-<project>`, on the facto
 
 The factory's own namespace keeps the factory project's runs, `fire_schedule` and the schedules. The run a schedule starts is in its project's namespace.
 
-A project's namespace is registered with the project, and removed when the project is deleted or abandoned, which is refused while a run is open. Activating a project and serving it register its namespace again, so an emptied Temporal gets them back.
+A project's namespace is registered with the project, and removed when the project is deleted or abandoned, which is refused while a run is open. Activating a project and giving its runner a Temporal token register its namespace again when it is missing, so an emptied Temporal gets them back.
+
+A project whose namespace is missing never stops its runner from serving the other projects.
 
 Every call on a run goes to its project's namespace, found from the run's project and stored nowhere.
 

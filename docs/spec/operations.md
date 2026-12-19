@@ -51,7 +51,7 @@ Three runs are not restarted:
 
 ### A recovery
 
-A recovery restores what was lost, brings the services up and waits for one task sync pass. Temporal may come back empty, with only its own namespace: the control worker registers each project's again.
+A recovery restores what was lost, brings the services up and waits for one task sync pass. Temporal may come back empty, with only its own namespace: the API registers each project's again when its runner next asks for a Temporal token.
 
 A drill is done with a person present, never by a run alone.
 

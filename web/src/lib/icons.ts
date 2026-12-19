@@ -59,6 +59,7 @@ import {
   Sun,
   Globe,
   Lock,
+  Key,
   KeyRound,
   UserCheck,
   OctagonAlert,
@@ -116,6 +117,7 @@ export const Icons = {
   shortcuts: Keyboard,
   signOut: LogOut,
   user: User, // a session without an account: local `fact dev`
+  apiTokens: Key, // a person's API tokens (`/account/api-tokens`), the user menu's API tokens
   admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin
   pools: Server, // runner pools: Admin's Pools
   dangerZone: OctagonAlert, // the factory's halt and Stop all: Admin's Danger zone

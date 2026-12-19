@@ -19,8 +19,9 @@ from fact.core.github import app as github_app
 from fact.core.settings import Settings
 from route_matrix import OWNED, app_routes, projects_of, request
 from route_matrix_client import Outcome, Who, send
-from route_matrix_oracle import TABLE, Rule
+from route_matrix_oracle import Rule
 from route_matrix_seed import HIDDEN, PROJECTS, PUBLIC, Seeded, UnreachableGitHub, fill, fixture_names, seeded_app
+from route_matrix_table import TABLE
 from sqlalchemy import select
 from sse_stream import open_stream
 

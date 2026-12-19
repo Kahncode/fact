@@ -5,7 +5,7 @@ Projects, repositories, runs, run outputs, steps and notifications; the audit lo
 the runs' scores in `fact.core.score_models`, the task mirror (tasks and task cursors, `fact.api.mirror`) in
 `fact.core.task_mirror_models`, the scheduler switch and the pool locks in `fact.core.scheduler_models`, the column
 types they share in `fact.core.model_columns`; the users and their project access are in `fact.core.access_models`,
-the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the
+the sign-in codes, pool tokens and API tokens in `fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the
 runners' heartbeats, the pools' pauses, the GitHub runners' dispatches and the run tokens in
 `fact.core.runner_models`, the factory versions the API ran in `fact.core.version_models`.
 
@@ -18,7 +18,7 @@ from typing import Any
 
 from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.audit_models import AuditEntry  # noqa: F401 (registers its table on Base.metadata)
-from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.auth_models import ApiToken, PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.benchmarks import BenchmarkTask  # noqa: F401 (registers the benchmark tables on Base.metadata)
 from fact.core.branch_check_models import BranchChecks  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.command_models import ReportedCommands  # noqa: F401 (registers its table on Base.metadata)

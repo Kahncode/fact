@@ -112,6 +112,138 @@
         "title": "AgentCommand",
         "type": "object"
       },
+      "ApiTokenCreate": {
+        "properties": {
+          "admin": {
+            "default": false,
+            "title": "Admin",
+            "type": "boolean"
+          },
+          "days": {
+            "default": 90,
+            "enum": [
+              30,
+              90,
+              365
+            ],
+            "title": "Days",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "write": {
+            "default": false,
+            "title": "Write",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ApiTokenCreate",
+        "type": "object"
+      },
+      "ApiTokenCreated": {
+        "description": "The new token's record, and the token itself: shown this once, never again.",
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/ApiTokenOut"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record",
+          "token"
+        ],
+        "title": "ApiTokenCreated",
+        "type": "object"
+      },
+      "ApiTokenOut": {
+        "properties": {
+          "admin": {
+            "title": "Admin",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "write": {
+            "title": "Write",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "write",
+          "admin",
+          "created_at",
+          "expires_at",
+          "expired",
+          "last_used_at"
+        ],
+        "title": "ApiTokenOut",
+        "type": "object"
+      },
+      "ApiTokensOut": {
+        "properties": {
+          "admin_offered": {
+            "title": "Admin Offered",
+            "type": "boolean"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/ApiTokenOut"
+            },
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tokens",
+          "admin_offered"
+        ],
+        "title": "ApiTokensOut",
+        "type": "object"
+      },
       "ArmRun": {
         "description": "One exposed, ended live run: its arm, where it was exposed, its task's sort and its measures and scores.",
         "properties": {
@@ -12553,6 +12685,30 @@
         "title": "WorkerProcessOut",
         "type": "object"
       },
+      "WorkflowBase": {
+        "description": "Where a workflow file of a project's base is, for a link to it.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "repo",
+          "ref"
+        ],
+        "title": "WorkflowBase",
+        "type": "object"
+      },
       "WorkflowInsights": {
         "description": "One workflow's numbers; with `version`, `headline`, `stages` and `manifest` count only that version's runs.",
         "properties": {
@@ -12662,6 +12818,16 @@
       },
       "WorkflowOut": {
         "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "change_sets": {
             "default": [],
             "items": {
@@ -12934,6 +13100,92 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/account/api-tokens": {
+      "get": {
+        "operationId": "list_api_tokens_api_v1_account_api_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiTokensOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Api Tokens"
+      },
+      "post": {
+        "operationId": "create_api_token_api_v1_account_api_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiTokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiTokenCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Api Token"
+      }
+    },
+    "/api/v1/account/api-tokens/{api_token_id}": {
+      "delete": {
+        "operationId": "revoke_api_token_api_v1_account_api_tokens__api_token_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "api_token_id",
+            "required": true,
+            "schema": {
+              "title": "Api Token Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Api Token"
+      }
+    },
     "/api/v1/admin/halt": {
       "delete": {
         "description": "Release the halt, then fill every pool; nothing when the factory is not halted.",

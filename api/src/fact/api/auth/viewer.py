@@ -4,6 +4,8 @@ Who a request is (`docs/spec/access.md`, Auth): its `Viewer`, from the credentia
 A person's viewer carries their factory admin flag and the roles that count now, read from the access table
 (`fact.api.auth.access.load_access`) once per request, so `can` and `listed` decide without another read.
 
+An API token is its person, read the same way, with only the rights it carries (`fact.api.auth.api_tokens`).
+
 The session cookie is a person only while a `users` row has both its ids, the `users` id and the account's
 (`users.supabase_id`); that same read decides it. A cookie without either, or whose row is gone or is now another
 account's, answers 401 like any credential that is not valid (the UI then opens `/login`), on every route but sign-out,
@@ -11,6 +13,7 @@ which clears it (`signed_in(stale=True)`), and the public ones, which read it as
 credentials (the Supabase JWT, the local one-time code) are people with no `users` row yet, never read here.
 """
 
+from fact.api.auth import api_tokens
 from fact.api.auth.access import ANONYMOUS, Principal, Viewer, load_access
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.guard import INVALID, identify, unauthorized
@@ -22,17 +25,19 @@ UNKNOWN_SESSION = "this session's account is not known here: sign in again"
 
 async def with_access(request: Request, viewer: Viewer, *, stale: bool = False) -> Viewer:
     """
-    Return a person by the session cookie with their factory admin flag and roles from the access table; anyone else as is.
+    Return a person, by the session cookie or an API token, with their factory admin flag and roles; anyone else as is.
+
+    The flag and roles come from the access table, narrowed to an API token's rights (`api_tokens.narrow`).
 
     401 when no `users` row has the cookie's ids; with `stale`, such a cookie passes as a person with no flag and no
     role instead (sign-out, which clears it).
     """
-    if viewer.principal is not Principal.USER or not viewer.cookie:
+    if viewer.principal is not Principal.USER or not (viewer.cookie or viewer.token is not None):
         return viewer
     async with request.app.state.sessions() as session:
         loaded = await load_access(session, viewer, request.app.state.settings.access.max_age)
     if loaded is not None:
-        return loaded
+        return api_tokens.narrow(loaded)
     if stale:
         return viewer
     raise unauthorized(UNKNOWN_SESSION)
@@ -48,6 +53,7 @@ def viewer_of(caller: Caller | None) -> Viewer:
         user_id=identity.user_id if identity is not None else None,
         supabase_id=identity.supabase_id if identity is not None else None,
         cookie=caller.cookie,
+        token=caller.api_token,
     )
 
 

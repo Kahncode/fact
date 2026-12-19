@@ -80,6 +80,9 @@ function ChangeSetFields({ step }: { step: ChangeSetSettings }) {
   );
 }
 
+/** The base's name when a project extends fact's own workflows (`extends: stock`). */
+const STOCK = "stock";
+
 function WorkflowCard({
   project,
   workflow,
@@ -93,8 +96,19 @@ function WorkflowCard({
         <Heading level="subsection">
           {workflow.name}{" "}
           <code className="text-sm font-normal text-muted-foreground">{workflow.path}</code>
+          {workflow.base && (
+            <span className="text-sm font-normal text-muted-foreground">
+              {" "}
+              from {workflow.base.name === STOCK ? "fact's stock workflows" : workflow.base.name}
+            </span>
+          )}
         </Heading>
-        <ViewOnGitHub project={project} path={workflow.path} lines={workflow.lines} />
+        <ViewOnGitHub
+          project={project}
+          path={workflow.path}
+          lines={workflow.lines}
+          base={workflow.base}
+        />
       </div>
       <StagesTable workflow={workflow} />
       {workflow.change_sets.map((step) => (
@@ -105,7 +119,7 @@ function WorkflowCard({
 }
 
 /**
- * Each workflow file's settings (`.fact/workflows/<name>.yaml`) and how its `ChangeSet` steps merge (from its code's
+ * Each workflow file's settings (`.fact/workflows/<name>.yaml`), those of the base the project extends included, and how its `ChangeSet` steps merge (from its code's
  * declarations), read-only; edits go through GitHub.
  */
 export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"] }) {

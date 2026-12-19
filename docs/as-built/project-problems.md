@@ -13,7 +13,7 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `config_refused` | a worker refused the project's `.fact/`, or the API cannot parse it | error, or warning while a previous version runs |
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
 | `no_runner` | no runner of its pool is connected; a `github` pool never has this | error |
-| `runner_problem` | a runner holds its slots, lacks a secret or refused the project; one per machine | error, or warning while another runner of the pool can work |
+| `runner_problem` | a runner holds its slots (Docker down, the project not running on it), lacks a secret or refused the project; one per machine | error, or warning while another runner of the pool can work |
 | `pool_reserve` | a runner paused the pool for its usage | warning |
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
 | `project_paused` | a person paused the project | info |

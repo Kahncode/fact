@@ -15,6 +15,7 @@ GITHUB = "ghp_" + _BODY[:36]
 ANTHROPIC = "sk-ant-" + "api03-" + (_BODY * 3)[:93] + "AA"
 POOL = "fact_pool_" + _MINTED
 RUN = "fact_run_" + _MINTED[::-1]
+API = "fact_api_" + _MINTED[1:] + "q"
 PEM = "\n".join(
     [
         "-----BEGIN " + "RSA PRIVATE KEY-----",
@@ -37,6 +38,7 @@ def test_known_tokens_are_scrubbed_and_shas_and_uuids_stay() -> None:
             "key:",
             PEM,
             f"commit {SHA} for run {UUID}",
+            f"api: {API}",
         ]
     )
     scrubbed = scrub(text, {})
@@ -49,9 +51,10 @@ def test_known_tokens_are_scrubbed_and_shas_and_uuids_stay() -> None:
             "key:",
             MARKER,
             f"commit {SHA} for run {UUID}",
+            f"api: {MARKER}",
         ]
     )
-    assert {f.line for f in scrubbed.findings} == {1, 2, 3, 4, 6}
+    assert {f.line for f in scrubbed.findings} == {1, 2, 3, 4, 6, 11}
 
 
 def test_a_token_in_an_encoded_fragment_scrubs_the_fragment() -> None:

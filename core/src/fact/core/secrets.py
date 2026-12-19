@@ -28,12 +28,14 @@ from typing import Any
 from urllib.parse import quote
 
 from fact.core import betterleaks
+from fact.core.payload_text import cut_text
 from fact.core.settings import get_settings
 
 MARKER = "[scrubbed]"
 MIN_SECRET_LENGTH = 8  # a shorter exact value is never used: it would mangle ordinary text
 CONFIG = Path(__file__).with_name("betterleaks.toml")
 SCAN_TIMEOUT_S = 120
+STDERR_MAX_BYTES = 2000  # of a failed scan's, its start kept: a crash names its cause first, then its stack
 _ENV_CONFIG = ("BETTERLEAKS_", "GITLEAKS_")  # a config named in the environment would replace ours
 
 type Held = Mapping[str, str]  # a held secret's name ("GitHub App key") to its value
@@ -219,7 +221,9 @@ def _run_betterleaks(data: bytes) -> list[dict[str, Any]]:
         msg = f"betterleaks could not scan: {exc}"
         raise SecretsError(msg) from exc
     if done.returncode != 0:
-        msg = f"betterleaks exited {done.returncode}: {done.stderr.decode(errors='replace')[-500:]}"
+        msg = (
+            f"betterleaks exited {done.returncode}: {cut_text(done.stderr.decode(errors='replace'), STDERR_MAX_BYTES)}"
+        )
         raise SecretsError(msg)
     try:
         report = json.loads(done.stdout or b"[]")

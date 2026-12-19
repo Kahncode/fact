@@ -18,16 +18,17 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 ### User menu
 
-`shell/user-menu`. An action [menu](components.md#menu): who is signed in; **Admin** (icon `admin`), in a group of its own, for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Sign out.
+`shell/user-menu`. An action [menu](components.md#menu): who is signed in; a group of one's own, not in the demo: **API tokens** (icon `apiTokens`) for every signed-in person, then **Admin** (icon `admin`) for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Sign out.
 
 ### Page banners
 
-`home/banners`, `shell/halt-banner`. A page-level banner is a `Callout` with `banner`: full width, no radius.
+`home/banners`, `shell/halt-banner`, `shell/new-version-banner`. A page-level banner is a `Callout` with `banner`: full width, no radius.
 
 | Banner | Tone | Action |
 | --- | --- | --- |
 | `ProblemBanner`: the project's most severe problem, a paused project included | By severity: error `error`, warning `attention`, info `neutral` | The problem's own (Fix with AI, Connect a runner, Open Runners, Resume), for an admin only |
 | `HaltBanner`: the factory is halted; who, since when, why | `error`, icon `held` | **Release** (secondary, small, `start`) for a factory admin, its reason form opening under it |
+| `NewVersionBanner`: "A new version of fact is available. Reload to use it.", once the API's commit differs from the first one the page load saw (built UI only) | `neutral` | **Reload** (secondary, small, icon `sync`), which reloads the page; never automatic |
 | Public view: "Public view, read only. Sign in to interact." | `neutral` | Sign in |
 | `DemoBanner`, replacing the public view's in the demo: "Demo: a static snapshot of fact building fact, edited to show every state. Read only." | `neutral` | A link to `sofact.dev`, no sign-in |
 | A signed-in viewer: "Read only. You can view this project. Your access comes from GitHub: write access to its repository lets you act here." | `neutral`, icon `user` | None |

@@ -14,11 +14,13 @@ The fonts are npm packages bundled into the build, so no request goes to a font 
 
 `fact dev` starts Vite's dev server on 5173, which proxies `/api` and `/auth` to the API. The proxy keeps the request's host, so the session cookie belongs to the UI's own origin.
 
-A pinned factory and the `api` image serve the built UI from `web/dist`, which is never committed. The API answers `index.html` for any path no route takes outside `/api`, so a reload or a shared link opens the app there. An unknown API path still answers 404 JSON.
+A pinned factory and the `api` image serve the built UI from `web/dist`, which is never committed. The API answers `index.html` for any path no route takes outside `/api`, so a reload or a shared link opens the app there. An unknown API path still answers 404 JSON. `index.html` is sent with `Cache-Control: no-cache`, both at `/` and as the fallback for a UI route, so a browser asks for it again on every load and a reload after a deploy gets the new bundles it names; the other files keep their headers.
 
 The UI speaks to the API only over HTTP.
 
 The bottom-right corner shows the fact version and commit the API runs, read every minute, since an API restart sends no change hint. The UI's own commit shows beside it only when it differs.
+
+Once that commit differs from the first one the page load saw, a banner under the header (`NewVersionBanner`, a neutral `Callout`) says a new version of fact is available, with a Reload button. It compares with the first commit seen, not the UI's own, which may never match the API's and would bring the banner back after every reload. It shows only in a built UI, since the dev server's API restarts on every new commit, and it never reloads by itself, which could lose a half-written message or form.
 
 ## Routes
 
@@ -26,7 +28,7 @@ Routes are declared in code, not generated from files, so a fresh clone type-che
 
 A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes a task key, `new` or `edit` (the project's AI edit): a key always holds a `:`, so neither is ever one.
 
-Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/github/installed` (no page: it redirects at once, see [web pages](web-pages.md)), `/admin/pools`, `/admin/invite`, `/admin/danger-zone`, `/login` and `/admin/login`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
+Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/github/installed` (no page: it redirects at once, see [web pages](web-pages.md)), `/account/api-tokens`, `/admin/pools`, `/admin/invite`, `/admin/danger-zone`, `/login` and `/admin/login`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 

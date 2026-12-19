@@ -81,13 +81,30 @@ fact sends its own invitations through Resend's API. Supabase's built-in email i
    | Sender address | Such as `no-reply@sofact.dev` |
    | Sender name | `fact` |
 
-5. In Supabase, **Authentication > Emails > Templates**, replace the HTML of **Invite user** with [`deploy/supabase/emails/invite-user.html`](../../deploy/supabase/emails/invite-user.html) and of **Magic Link** with [`magic-link.html`](../../deploy/supabase/emails/magic-link.html). Set their subjects to `You're invited to fact` and `Sign in to fact`.
+5. Give the deploy access to Supabase's sign-in emails ([Supabase's sign-in emails](#supabases-sign-in-emails)).
 
 The invitation's sender is `fact <no-reply@sofact.dev>` (`email.sender`, `FACT_EMAIL__SENDER` to change it), on the domain Resend verified.
 
-fact's invitation and the two templates share one layout (`fact.api.invitations.emails`); `uv run python scripts/supabase_emails.py` writes the templates from it, and a test fails when the committed ones differ. *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link: a person invited from the dashboard by mistake still lands on the GitHub sign-in. *Magic Link* is the factory admins' email sign-in, so its button carries Supabase's link. The **Site URL** is `https://app.sofact.dev` ([Sign-in](#sign-in-sign-ups-off)).
+fact's invitation and Supabase's sign-in emails share one layout (`fact.api.invitations.emails`). The **Site URL** is `https://app.sofact.dev` ([Sign-in](#sign-in-sign-ups-off)).
 
 Without the two keys, fact cannot invite: Admin lists no **Invite beta-tester**, `POST /api/v1/invitations` answers 503, and everything else works.
+
+### Supabase's sign-in emails
+
+Every deploy sets the subject and HTML of Supabase Auth's six sign-in emails (*Invite user*, *Magic link*, *Confirm sign up*, *Reset password*, *Change email address*, *Reauthentication*) through Supabase's Management API, as its last step ([Deploys](deploy-railway.md#deploys)). Never edit them in the dashboard: the next deploy puts the committed ones back.
+
+They are generated and committed in `deploy/supabase/emails/`: an HTML file each and `subjects.json`, which names each one's subject and file. After changing them in `fact.api.invitations.emails.supabase_templates`, run `uv run python scripts/supabase_emails.py`; a test fails when the committed ones differ. *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link: a person invited from the dashboard by mistake still lands on the GitHub sign-in. *Magic link* is the factory admins' email sign-in, so its button carries Supabase's link. The other four, which fact never asks for, say that fact has no password and nothing changed, and link to the login page alone.
+
+The deploy needs two values, in the GitHub environment of the deploy (`production`; **Settings > Environments > production**):
+
+| Name | Where | Value |
+| --- | --- | --- |
+| `SUPABASE_ACCESS_TOKEN` | **Environment secrets** | A Supabase access token, below |
+| `SUPABASE_PROJECT_REF` | **Environment variables** | The project's ref: the `<ref>` of `https://<ref>.supabase.co`, also in **Project Settings > General > Project ID** |
+
+To create the token, in Supabase, **Account > Access Tokens**, generate a scoped token: that project alone, with **Auth config** and **Project settings** read and write, and an expiry. Supabase offers nothing narrower: the token can change any sign-in setting, so it stays in that environment, which admits `main` only.
+
+The token expires. Before it does, or once a deploy fails with HTTP 401 or 403, generate a new one the same way, replace the `SUPABASE_ACCESS_TOKEN` secret, and run the failed job again: a deploy whose API already runs the commit still sets the emails ([Deploys](deploy-railway.md#deploys)). Then delete the old token.
 
 ## The GitHub App
 

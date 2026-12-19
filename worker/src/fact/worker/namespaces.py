@@ -6,22 +6,30 @@ factory's (`temporal.namespace`). A process connects once and takes a client of 
 connection (`TemporalClients.of`): the control worker's workflow and control workers of a project version, a runner's
 activity workers of it. A runner's JWT is set on the connection, so its refresh reaches every namespace's client.
 
-The control worker registers each project's namespace before it serves the project (`register_namespace`, as the API
-does at registration, idempotently), so a dev server and an emptied Temporal get them back; a runner cannot (its JWT
-is a `worker`'s) and never does.
+A process connected without a JWT registers a project's namespace before it serves the project (`register_namespace`, as
+the API does, idempotently), so a dev server and an emptied Temporal get them back. A runner with a JWT cannot (it is a
+`worker`'s): the API registers the namespaces that JWT names when it issues it (`fact.api.routers.temporal_tokens`), and
+the runner refuses a project whose namespace is missing anyway (`in_namespaces`).
 """
 
 import asyncio
+from dataclasses import replace
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.settings_sections import TemporalSettings
 from fact.core.temporal_namespaces import project_namespace
+from fact.worker.load_errors import LOAD, Refused
 from google.protobuf.duration_pb2 import Duration
 from temporalio.api.workflowservice.v1 import DescribeNamespaceRequest, RegisterNamespaceRequest
 from temporalio.client import Client
 from temporalio.service import RPCError, RPCStatusCode
+
+if TYPE_CHECKING:  # these two import this module
+    from fact.worker.generation import Served
+    from fact.worker.loader import ProjectWorkflows
 
 log = get_logger(__name__)
 
@@ -52,17 +60,23 @@ class TemporalClients:
         return self._clients[namespace]
 
 
+async def namespace_exists(client: Client) -> bool:
+    """Return whether the client's namespace exists; raises what else Temporal answers."""
+    try:
+        await client.workflow_service.describe_namespace(DescribeNamespaceRequest(namespace=client.namespace))
+    except RPCError as exc:
+        if exc.status != RPCStatusCode.NOT_FOUND:
+            raise
+        return False
+    return True
+
+
 async def register_namespace(clients: TemporalClients, temporal: TemporalSettings, project: str) -> bool:
     """Register `project`'s namespace unless it exists, with `temporal.retention_days`; True when this call made it."""
     if is_factory(project):  # the factory's namespace is the server's own
         return False
     client, namespace = clients.factory, project_namespace(temporal, project)
-    try:
-        await client.workflow_service.describe_namespace(DescribeNamespaceRequest(namespace=namespace))
-    except RPCError as exc:
-        if exc.status != RPCStatusCode.NOT_FOUND:
-            raise
-    else:
+    if await namespace_exists(clients.namespace(namespace)):
         return False
     retention = Duration()
     retention.FromTimedelta(timedelta(days=temporal.retention_days))
@@ -90,3 +104,23 @@ async def _usable(client: Client) -> None:
         else:
             return
     log.warning("temporal_namespace_not_usable_yet", namespace=client.namespace)
+
+
+async def in_namespaces(clients: TemporalClients, served: Served) -> Served:
+    """
+    Refuse each project whose Temporal namespace does not exist, so the process serves the others.
+
+    A runner's, which cannot register one (its JWT is a `worker`'s): the API does when it issues that JWT. The refusal
+    is a `machine` one, so the config rounds load the project again until its namespace is there.
+    """
+    found: list[ProjectWorkflows] = []
+    refused = list(served.refused)
+    for project in served.projects:
+        client = clients.of(project.project)
+        if await namespace_exists(client):
+            found.append(project)
+            continue
+        error = f"its Temporal namespace {client.namespace} does not exist"
+        log.error("project_namespace_missing", project=project.project, namespace=client.namespace)
+        refused.append(Refused(project.project, error, project.home_sha, cause=LOAD, pool=project.pool.name))
+    return replace(served, projects=found, refused=refused)

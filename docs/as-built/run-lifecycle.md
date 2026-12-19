@@ -116,7 +116,7 @@ Stop (`POST /api/v1/runs/{id}/stop`) cancels the Temporal workflow with the pers
 
 Handling it there keeps the cleanup in one place every project workflow inherits, so a project needs no stop handling of its own.
 
-1. No new step starts. `Run.raise_if_stopped` refuses one even when workflow code swallowed a canceled activity's error.
+1. No new step starts: `Run.raise_if_stopped` refuses one. An activity the stop interrupts raises `CancelledError` from `Run.activity`, not the `ActivityError` a best-effort step logs and goes on from: Temporal delivers a stop once, so a run that took it for a failed teardown would wait at its gate for good.
 2. A running agent or shell step is stopped at its next heartbeat. The workflow waits until the process has ended before it touches the workspace.
 3. The interrupted step checkpoints: its commits are pushed, and what it left uncommitted goes as one `wip:` commit ([pushes.md](pushes.md)).
 4. The handoff note is written, the workspace torn down, and the outcome recorded last.

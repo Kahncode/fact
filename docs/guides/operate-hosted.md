@@ -78,8 +78,8 @@ For a lost or corrupt `temporal-db`:
 
 1. Redeploy `temporal-db` empty. After a disk fault, you may restore its own backup instead when it is minutes old: it only spares the restart of the runs in flight.
 2. Redeploy `temporal`. It creates the schemas and registers the `default` namespace itself.
-3. Redeploy `control-worker`, which registers each project's namespace again before serving it.
-4. Leave the runners on: they register their versions again.
+3. Redeploy `control-worker`.
+4. Leave the runners on: the API registers each project's namespace again when its runner next asks for a Temporal JWT, within `temporal.jwt_lifetime` (10 minutes), and the runners register their versions again.
 5. Wait for one [task sync pass](#then-wait-one-task-sync-pass).
 
 ### Then wait one task sync pass

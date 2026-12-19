@@ -1,13 +1,13 @@
 ---
 name: fact-diagnose
-description: Diagnose a fact task or run from its link (UI run or task page, GitHub issue, run id): why it is held, blocked, stuck, failed or waiting on a notification.
+description: Diagnose a fact project, task or run from its link (UI project, run or task page, local or hosted, GitHub issue, run id): why it is empty, held, blocked, stuck, failed or waiting on a notification.
 scope: project
-argument-hint: "<run or task link>"
+argument-hint: "<project, run or task link>"
 ---
 
-# Diagnose a fact task or run
+# Diagnose a fact project, task or run
 
-The person pastes a link and wants a **diagnosis**: what state the task or run is in, why, and what unblocks it. Usually a notification brought them here, or a run sits in a state that looks wrong. Speed matters: get the snapshot, find the cause, say it.
+The person pastes a link and wants a **diagnosis**: what state the project, task or run is in, why, and what unblocks it. Usually a notification brought them here, or a run sits in a state that looks wrong. Speed matters: get the snapshot, find the cause, say it.
 
 This is **read-only** against the running factory (AGENTS.md, "Never touch the running factory"): GETs to its API, reads of its files, `temporal workflow describe/show`. Every action that changes something (Stop, approve a gate, release a hold, re-pin, restart) is the person's: recommend it, and do it only when they ask.
 
@@ -19,7 +19,9 @@ This is **read-only** against the running factory (AGENTS.md, "Never touch the r
    python -I .claude/skills/fact-diagnose/diagnose.py "<link>"
    ```
 
-   It takes a UI link (`/projects/<p>/runs/<id>`, `/projects/<p>/tasks/<key>`), a GitHub issue URL, a run id or a task key, and prints the run (status, `end`, `needs`, PRs), the live status query, the steps, each step that did not pass with its outputs and log tail, the task (state, labels, `hold`, `hold_detail`), its runs, its open notifications, and the run's warning and error lines from `<data_dir>/run/*.log`. Defaults: API `http://127.0.0.1:8000`, data dir `~/.fact` with its `local-token` (`--api`, `--data-dir`). A hosted link (not localhost) needs the hosted API and a credential the local token is not: ask the person.
+   It takes a UI link (`/projects/<p>/runs/<id>`, `/projects/<p>/tasks/<key>`, or any other page of a project), a GitHub issue URL, a run id or a task key, and prints the run (status, `end`, `needs`, PRs), the live status query, the steps, each step that did not pass with its outputs and log tail, the task (state, labels, `hold`, `hold_detail`), its runs, its open notifications, and the run's warning and error lines from `<data_dir>/run/*.log`. For a project link it prints the project, its onboarding, problems, workflows, tasks and open notifications instead. Defaults: API `http://127.0.0.1:8000`, data dir `~/.fact` with its `local-token` (`--api`, `--data-dir`).
+
+   A link to the hosted factory (`https://app.sofact.dev/...`) is read there, with the person's API token in `FACT_API_TOKEN`. An issue URL, a run id or a task key is read locally: add `--api https://app.sofact.dev` when its project is hosted. Without the token the script says so: ask the person to create a Read one on the hosted factory's API tokens page. The hosted factory's logs are not on this machine, so no log line is printed.
    Done when the snapshot printed, or you know why it could not (API down: say "`fact dev` is not running" and read the files alone).
 
 2. **Classify** the case with the table below, from the snapshot's fields. Done when one row fits, or none does and you have said which facts contradict each.

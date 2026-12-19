@@ -6,13 +6,14 @@ project; any other once. A few routes get the request their handler needs to rea
 request is `{}`, which a route that takes a body refuses (422) after auth let it through.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass
 
 from fastapi import FastAPI
 from route_matrix_client import Reply, Who, send
-from route_matrix_oracle import TABLE, ProjectCase, expect
+from route_matrix_oracle import ProjectCase, expect
 from route_matrix_seed import INTERNAL, PRIVATE, PUBLIC, Seeded, fill, fixture_names
+from route_matrix_table import TABLE
 
 CASE_OF = {PUBLIC: ProjectCase.PUBLIC, PRIVATE: ProjectCase.PRIVATE, INTERNAL: ProjectCase.INTERNAL}
 OWNED = {"project", "run_id", "step_id", "task_key", "gate_id", "artifact_key"}  # a project's own resources
@@ -99,15 +100,15 @@ async def request(  # noqa: PLR0913 - a request of the matrix
     return await send(seeded, who, method, url, body.replace("{project}", project).encode(), whole=whole)
 
 
-async def mismatches(seeded: Seeded, method: str, path: str) -> list[Cell]:
-    """Send `method path` as every principal about each project; return the cells that differ from the table."""
-    return [cell async for cell in _cells(seeded, method, path) if cell.expected != cell.got]
+async def mismatches(seeded: Seeded, method: str, path: str, callers: Iterable[Who] = Who) -> list[Cell]:
+    """Send `method path` as each of `callers` about each project; return the cells that differ from the table."""
+    return [cell async for cell in _cells(seeded, method, path, list(callers)) if cell.expected != cell.got]
 
 
-async def _cells(seeded: Seeded, method: str, path: str) -> AsyncIterator[Cell]:
+async def _cells(seeded: Seeded, method: str, path: str, callers: list[Who]) -> AsyncIterator[Cell]:
     rule = TABLE[method, path]
     for project in projects_of(method, path):
-        for who in Who:  # the refused ones first: an allowed write may change what the next one finds
+        for who in callers:  # the refused ones first: an allowed write may change what the next one finds
             reply = await request(seeded, who, method, path, project)
-            expected = expect(rule, who, CASE_OF[project])
+            expected = expect(rule, who, CASE_OF[project], method)
             yield Cell(method, path, project, who, expected, reply.outcome, reply.status)

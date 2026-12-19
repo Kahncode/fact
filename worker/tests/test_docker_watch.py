@@ -43,7 +43,7 @@ async def test_a_runner_without_docker_holds_refuses_once_and_resolves_once_dock
     docker, holds = Docker(), {}
     slots = Slots("docker", MachineSlots(2), tmp_path / "slots.json", on_hold=lambda: "docker" in holds)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        who = Who(RefusalWorker.RUNNER, "kryopc", "docker")
+        who = Who(RefusalWorker.RUNNER, "kryopc", ("docker",))
         watch = DockerWatch(http, "http://api.test", who, ["docker"], holds, cwd=tmp_path, check=docker)
         pools = {"docker": RunnerPool(pool="acme/docker")}  # how it runs pool `docker`
         advertiser = Advertiser(http, "http://api.test", "kryopc", {"docker": slots}, holds=holds, pools=pools)

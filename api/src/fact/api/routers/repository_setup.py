@@ -15,8 +15,9 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
-from fact.api.project_home import HomeError, project_settings, workflow_files
+from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import ref_of
+from fact.api.workflow_files import workflow_files
 from fact.api.workflow_steps import ChangeSetSettings, workflow_change_sets
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app

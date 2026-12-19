@@ -72,7 +72,11 @@ Each project's workers run in its own Temporal namespace, `fact-<project>`; `_fa
 
 A process connects to Temporal once and takes a client per namespace from that connection, so one refresh of its JWT reaches every namespace.
 
-The process serving a project registers its namespace, with the factory's retention, before it serves it. A runner connected with a JWT never does: the API registered the namespace with the project.
+A process connected without a JWT registers a project's namespace, with the factory's retention, before it serves it. A runner connected with a JWT cannot: the API registers the missing ones when it issues the JWT ([runner access](runner-access.md)).
+
+A runner that starts while a project's namespace is missing refuses that project, tries it again each config round, and serves the others.
+
+Each project's workers run in an asyncio task of their own (`version_stacks.py`), and the next config round starts again those that ended. Why: the SDK cancels the task that started a worker when the worker fails for good, which ended the whole runner, and every project on it, for one project's missing namespace. The factory project's workers stay in the process's own task, as a generation that cannot serve it must not start.
 
 With `temporal.jwt` on, a runner asks the API for its JWT and replaces it once two thirds of its life has passed. A failed refresh is tried again every 5 s. With `temporal.tls` it connects over TLS, trusting only `temporal.ca_cert` when set and checking against `temporal.server_name`.
 

@@ -13,7 +13,8 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
 - `GET /api/v1/pools/{project}` (an admin of the project; a factory admin for `_factory`): the same for the project's
   own pools.
 - `POST /api/v1/pools/{project}/{pool}/tokens`: create one (201) for a pool the project declares (the factory's pool:
-  `_factory`); the response is the only time the token is shown. A project's admin, a factory admin for the factory's.
+  `_factory`); the response is the only time the token is shown. A project's admin, a factory admin for the factory's,
+  by their own session: an API token never makes one.
 - `PATCH /api/v1/pools/{project}/{pool}/tokens/{id}`: rename it, which is its runner's name; the token keeps working.
 - `DELETE /api/v1/pools/{project}/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
 """
@@ -48,6 +49,7 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 ADMIN = project("admin", by_project())
+MAKES_TOKEN = project("admin", by_project(), session=True)  # an API token never makes a token
 TOKEN_NAME_MAX_CHARS = 200  # a runner's name, its token's
 
 
@@ -223,7 +225,7 @@ async def list_project_pools(project: str, request: Request, session: Session) -
     return await _listed(request, session, project)
 
 
-@router.post("/pools/{project}/{pool}/tokens", status_code=status.HTTP_201_CREATED, dependencies=[ADMIN])
+@router.post("/pools/{project}/{pool}/tokens", status_code=status.HTTP_201_CREATED, dependencies=[MAKES_TOKEN])
 async def create_pool_token(
     project: str, pool: str, body: PoolTokenCreate, request: Request, session: Session
 ) -> PoolTokenCreated:

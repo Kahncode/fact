@@ -3,7 +3,8 @@ The route matrix's world: three projects, and a value for every path parameter (
 
 A public, a private and an internal project, each with a run, a step, a task, a gate and an artifact (its step's log),
 and the people who call them (`PEOPLE`): one with no role, a `viewer`, a `member` and an `admin` of all three (a role
-on the internal project never counts) and a factory admin with no role, each with their session cookie.
+on the internal project never counts) and a factory admin with no role, each with their session cookie; the admin and
+the factory admin also have API tokens (`API_TOKENS`).
 
 Every hidden name holds `hush`, so a body that mentions one is easy to find (`test_route_leaks`). The internal project
 is public on paper: being the factory's own wins. Each declares pools `local` and `docker` in its `.fact/project.yaml`
@@ -21,7 +22,7 @@ from urllib.parse import quote
 
 from fact.api import organizations
 from fact.api.app import create_app
-from fact.api.auth import pool_tokens
+from fact.api.auth import api_tokens, pool_tokens
 from fact.api.auth.session import Identity
 from fact.core.access_models import ProjectAccess, User
 from fact.core.artifacts import step_key
@@ -53,6 +54,13 @@ PEOPLE: dict[str, tuple[str | None, bool]] = {
     "admin": ("admin", False),
     "factory_admin": (None, True),
 }
+# an API token's caller (`route_matrix_client.Who`) -> (its person of `PEOPLE`, Read and write, Admin)
+API_TOKENS: dict[str, tuple[str, bool, bool]] = {
+    "token_read": ("admin", False, True),
+    "token_member": ("admin", True, False),
+    "token_operator": ("factory_admin", True, False),
+    "token_factory_admin": ("factory_admin", True, True),
+}
 PROJECT_YAML = """name: {name}
 fact: ">=0.0.0"
 repositories:
@@ -81,6 +89,7 @@ class Seeded:
     shared: dict[str, str] = field(default_factory=dict)
     tokens: dict[str, str] = field(default_factory=dict)  # pool key -> a pool token of it
     cookies: dict[str, str] = field(default_factory=dict)  # a person's name (`PEOPLE`) -> their session cookie
+    api_tokens: dict[str, str] = field(default_factory=dict)  # an API token's caller (`API_TOKENS`) -> the token
 
     def value(self, fixture: str, project: str) -> str:
         if fixture in self.owned[project]:
@@ -249,11 +258,13 @@ async def _seed_shared(seeded: Seeded, now: datetime) -> None:
         "name": "log",
         "owner": "o",  # a repository's: `o/log`
         "experiment": "e",  # an experiment's name: a run's exposure to it
+        "api_token_id": "999999",  # no one's: revoking it is the handler's 404, and no token of the matrix goes
     }
 
 
 async def _seed_people(seeded: Seeded, now: datetime) -> None:
-    """Add each of `PEOPLE` with their role on every project, and keep their session cookie."""
+    """Add each of `PEOPLE` with their role on every project, and keep their session cookie and API tokens."""
+    users: dict[str, int] = {}
     async with seeded.app.state.sessions() as session, session.begin():
         project_ids = list(await session.scalars(select(Project.id).where(Project.name.in_(PROJECTS))))
         for name, (role, admin) in PEOPLE.items():
@@ -265,3 +276,7 @@ async def _seed_people(seeded: Seeded, now: datetime) -> None:
             seeded.cookies[name] = seeded.app.state.auth.sessions.issue(
                 Identity(user_id=user.id, supabase_id=user.supabase_id)
             )
+            users[name] = user.id
+        for who, (name, writes, admin) in API_TOKENS.items():
+            made = await api_tokens.create(session, users[name], who, write=writes, admin=admin, days=30, now=now)
+            seeded.api_tokens[who] = made.token

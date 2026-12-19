@@ -32,6 +32,16 @@ export function viewOnGitHubUrl(
   return `https://github.com/${project.home_repo}/blob/${homeBranch(project)}/${path}${anchor}`;
 }
 
+/** A file of the base a project extends, on GitHub at the ref the project takes it at, at `lines` when known. */
+export function baseFileUrl(
+  base: Schemas["WorkflowBase"],
+  path: string,
+  lines: { start: number; end: number } | null | undefined,
+) {
+  const anchor = lines ? `#L${String(lines.start)}-L${String(lines.end)}` : "";
+  return `https://github.com/${base.repo}/blob/${base.ref}/${path}${anchor}`;
+}
+
 /** The span covering every one of `lines` given; undefined when none is. */
 export function spanOf(lines: readonly ({ start: number; end: number } | undefined)[]) {
   const known = lines.filter((range) => range !== undefined);

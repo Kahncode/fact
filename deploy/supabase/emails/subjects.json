@@ -1,0 +1,26 @@
+{
+  "invite": {
+    "subject": "You're invited to fact",
+    "html": "invite.html"
+  },
+  "magic_link": {
+    "subject": "Sign in to fact",
+    "html": "magic-link.html"
+  },
+  "confirmation": {
+    "subject": "There is nothing to confirm",
+    "html": "confirmation.html"
+  },
+  "recovery": {
+    "subject": "fact has no password to reset",
+    "html": "recovery.html"
+  },
+  "email_change": {
+    "subject": "Your email address did not change",
+    "html": "email-change.html"
+  },
+  "reauthentication": {
+    "subject": "fact has no code to send",
+    "html": "reauthentication.html"
+  }
+}

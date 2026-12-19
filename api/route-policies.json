@@ -1,5 +1,23 @@
 [
   {
+    "method": "GET",
+    "path": "/api/v1/account/api-tokens",
+    "class": "user",
+    "policy": "account"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/account/api-tokens",
+    "class": "user",
+    "policy": "account"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/account/api-tokens/{api_token_id}",
+    "class": "user",
+    "policy": "account"
+  },
+  {
     "method": "DELETE",
     "path": "/api/v1/admin/halt",
     "class": "user",
@@ -171,7 +189,7 @@
     "method": "POST",
     "path": "/api/v1/pools/{project}/{pool}/tokens",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project), session)"
   },
   {
     "method": "DELETE",

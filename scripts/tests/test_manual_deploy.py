@@ -41,6 +41,7 @@ class Repository:
         self.jobs = GREEN
         self.deployed: str | None = self.new
         self.went_out: list[str] = []
+        self.emails: list[str] = []
 
     def git(self, *args: str) -> str:
         command = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args]
@@ -70,6 +71,7 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repository:
         return 0
 
     monkeypatch.setattr(manual_deploy.railway_deploy, "deploy", deploy)
+    monkeypatch.setattr(manual_deploy.supabase_deploy, "send_emails", lambda commit: found.emails.append(commit) or 0)
     return found
 
 
@@ -103,3 +105,10 @@ def test_deploys_while_the_api_is_down(repository: Repository) -> None:
     repository.deployed = None
     assert manual_deploy.main([repository.old]) == 0
     assert repository.went_out == [repository.old]
+
+
+def test_sets_the_emails_when_the_api_already_runs_the_commit(repository: Repository) -> None:
+    repository.deployed = repository.old  # a deploy whose emails failed, run again
+    assert manual_deploy.main([repository.old]) == 0
+    assert repository.went_out == []
+    assert repository.emails == [repository.old]

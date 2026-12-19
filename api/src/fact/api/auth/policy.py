@@ -9,12 +9,16 @@ notifications, Home's aggregates), `home_admin()` (registering a project: the ro
 the home repository with GitHub, a factory admin skips it), `factory_admin()` (the global operator routes),
 `pool_writer()` (a runner of the path's pool, `/pools/{project}/{pool}`, an admin of the pool's project, or a
 factory admin: a pool's pause), `github_job()` (a GitHub runners
-job's OIDC token alone: the exchange for its run's credentials) or `project(read|write|admin, resolver)`. Each is a `Policy` (policy type, action, resolver) a test reads from the
+job's OIDC token alone: the exchange for its run's credentials), `account()` (a person's own API tokens: their session
+alone) or `project(read|write|admin, resolver)`. Each is a `Policy` (policy type, action, resolver) a test reads from the
 route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
 credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`; a `write` on a factory run's subject
 asks `admin`, `fact.api.auth.resolvers`), answering 404
 when the viewer may not read it, as for a project that does not exist, and 403 when they read it but their role does not
 allow the action (a `viewer`'s write, a `member`'s admin action). Nothing here decides access to a project but `can`.
+
+A person by an API token passes as their narrowed viewer (`fact.api.auth.api_tokens`); a policy marked `session`
+(`account()`, making a pool token) refuses it with 403, and so does `home_admin()` without Admin.
 
 An anonymous visitor (no credential) passes only `project(read, resolver, anonymous=True)`, the reads a public
 project's pages make, and `stream()` for one public project's topic (`docs/spec/access.md`, Public projects); on every
@@ -31,13 +35,14 @@ from dataclasses import dataclass
 from enum import StrEnum
 from http import HTTPStatus
 
-from fact.api.auth.access import ANONYMOUS, Action, Principal, Viewer, can, is_factory_admin, is_public
+from fact.api.auth import api_tokens
+from fact.api.auth.access import ANONYMOUS, Action, Principal, Viewer, can, is_factory_admin
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.guard import INVALID, READ_METHODS, SIGNED_OUT, presigned_url, unauthorized
 from fact.api.auth.pool_writer import _pool_writer
-from fact.api.auth.resolvers import Resolver, find_project, not_found
+from fact.api.auth.public_reads import mark_no_store, stream_project
+from fact.api.auth.resolvers import Resolver, not_found
 from fact.api.auth.viewer import lenient_viewer, resolve_viewer, with_access
-from fact.core.models import Project
 from fastapi import Depends, HTTPException, Request
 from fastapi.params import Depends as DependsParam
 
@@ -55,6 +60,7 @@ class PolicyType(StrEnum):
     FACTORY_ADMIN = "factory_admin"
     POOL_WRITER = "pool_writer"
     GITHUB_JOB = "github_job"
+    ACCOUNT = "account"
     PROJECT = "project"
 
 
@@ -67,17 +73,9 @@ PASSES: dict[PolicyType, frozenset[Principal]] = {
     PolicyType.STREAM: frozenset({Principal.USER, Principal.SERVICE}),
     PolicyType.LISTED: frozenset({Principal.USER, Principal.SERVICE}),
     PolicyType.HOME_ADMIN: frozenset({Principal.USER, Principal.SERVICE}),
+    PolicyType.ACCOUNT: frozenset({Principal.USER}),
 }
 SERVES_NO_POOL = "the factory's own credential serves no pool: a runner presents the pool tokens of the pools it serves"
-NO_STORE = "no_store"  # `request.state` flag: the response is about a public project (`NoStoreMiddleware`)
-STREAM_TOPIC = "topic"  # the change stream's query parameter, `project:<name>` for an anonymous visitor
-PROJECT_TOPIC = "project:"
-
-
-def mark_no_store(request: Request, project: Project) -> None:
-    """Mark the response `Cache-Control: no-store` when it is about a public project."""
-    if is_public(project):
-        setattr(request.state, NO_STORE, True)
 
 
 @dataclass(frozen=True)
@@ -91,6 +89,7 @@ class Policy:
     run: bool = False  # a runner route that checks the run itself, so a run token passes it
     pool: bool = False  # a runner route only pool tokens pass: the factory's own credential serves no pool
     stale: bool = False  # a session cookie of an unknown account passes too, with no flag or role: sign-out clears it
+    session: bool = False  # a person's own session only: an API token never makes a token (403)
 
     def __str__(self) -> str:
         """Write the policy as the route snapshot does: `runner`, `project(read, by_run(run_id), anonymous)`."""
@@ -102,7 +101,7 @@ class Policy:
             return "signed_in(stale)"
         if self.policy_type is not PolicyType.PROJECT:
             return str(self.policy_type)
-        suffix = ", anonymous" if self.anonymous else ""
+        suffix = (", anonymous" if self.anonymous else "") + (", session" if self.session else "")
         return f"{self.policy_type}({self.action}, {self.resolver}{suffix})"
 
     @property
@@ -112,22 +111,18 @@ class Policy:
 
     async def __call__(self, request: Request) -> Viewer:
         self._limited(getattr(request.state, "caller", None))
-        if self.policy_type is PolicyType.PRESIGNED:  # the URL's signature is the credential: it names no one
-            if not presigned_url(request):
-                raise unauthorized(INVALID)
-            viewer = ANONYMOUS
-        elif self.policy_type is PolicyType.PUBLIC:
-            viewer = await lenient_viewer(request)
-        else:
-            viewer = await resolve_viewer(request, webhook=self.policy_type is PolicyType.WEBHOOK)
-            viewer = await with_access(request, viewer, stale=self.stale)
+        viewer = await self._viewer(request)
+        if refused := api_tokens.refusal(
+            viewer, session=self.session, registers=self.policy_type is PolicyType.HOME_ADMIN
+        ):
+            raise HTTPException(HTTPStatus.FORBIDDEN, refused)
         anonymous = viewer.principal is Principal.ANONYMOUS
         if anonymous and self.admits_anonymous and request.method not in READ_METHODS:
             raise unauthorized(SIGNED_OUT)  # `mount` refuses such a route; this keeps it so
         if self.policy_type is PolicyType.PROJECT:
             await self._project(request, viewer)
         elif self.policy_type is PolicyType.STREAM and anonymous:
-            await self._stream_project(request, viewer)
+            await stream_project(request, viewer)
         elif self.policy_type is PolicyType.POOL_WRITER:
             await _pool_writer(request, viewer)
         elif self.policy_type not in {PolicyType.PUBLIC, PolicyType.PRESIGNED, PolicyType.GITHUB_JOB}:
@@ -136,6 +131,16 @@ class Policy:
             raise HTTPException(HTTPStatus.FORBIDDEN, SERVES_NO_POOL)
         request.state.viewer = viewer
         return viewer
+
+    async def _viewer(self, request: Request) -> Viewer:
+        if self.policy_type is PolicyType.PRESIGNED:  # the URL's signature is the credential: it names no one
+            if not presigned_url(request):
+                raise unauthorized(INVALID)
+            return ANONYMOUS
+        if self.policy_type is PolicyType.PUBLIC:
+            return await lenient_viewer(request)
+        viewer = await resolve_viewer(request, webhook=self.policy_type is PolicyType.WEBHOOK)
+        return await with_access(request, viewer, stale=self.stale)
 
     def _limited(self, caller: Caller | None) -> None:
         """Refuse (403) a credential limited to one run, or a job's OIDC token, outside the routes it is for."""
@@ -172,22 +177,6 @@ class Policy:
             if action is not Action.READ and can(viewer, found, Action.READ):  # it sees the project already
                 raise HTTPException(HTTPStatus.FORBIDDEN, f"Your role on {found.name} does not allow this")
             raise not_found()  # never 403 to one who may not read it: that would tell a probe the project exists
-        request.state.project = found
-        mark_no_store(request, found)
-
-    async def _stream_project(self, request: Request, viewer: Viewer) -> None:
-        """
-        Let an anonymous visitor follow one public project: exactly one topic, `project:<name>`, of a project it reads.
-
-        Any other topic is 401 (not signed in); a private, internal or unknown project 404.
-        """
-        topics = request.query_params.getlist(STREAM_TOPIC)
-        if len(topics) != 1 or not topics[0].startswith(PROJECT_TOPIC) or not topics[0].removeprefix(PROJECT_TOPIC):
-            raise unauthorized(SIGNED_OUT)
-        async with request.app.state.sessions() as session:
-            found = await find_project(session, topics[0].removeprefix(PROJECT_TOPIC))
-        if found is None or not can(viewer, found, Action.READ):
-            raise not_found()
         request.state.project = found
         mark_no_store(request, found)
 
@@ -259,6 +248,11 @@ def home_admin() -> DependsParam:
     return Depends(Policy(PolicyType.HOME_ADMIN))
 
 
+def account() -> DependsParam:
+    """Declare a person's own account (their API tokens): their session alone, never an API token or the service."""
+    return Depends(Policy(PolicyType.ACCOUNT, session=True))
+
+
 def factory_admin() -> DependsParam:
     return Depends(Policy(PolicyType.FACTORY_ADMIN))
 
@@ -267,13 +261,17 @@ def pool_writer() -> DependsParam:
     return Depends(Policy(PolicyType.POOL_WRITER))
 
 
-def project(action: Action | str, resolver: Resolver, *, anonymous: bool = False) -> DependsParam:
+def project(
+    action: Action | str, resolver: Resolver, *, anonymous: bool = False, session: bool = False
+) -> DependsParam:
     """
     Declare a project policy; `anonymous=True` marks a read of a public project's pages, which anyone may make.
+
+    `session=True`: a person's own session only, an API token gets 403 (making a pool token).
 
     Only a `read` admits an anonymous visitor: every write and admin action is signed in.
     """
     if anonymous and Action(action) is not Action.READ:
         msg = "only a read admits an anonymous visitor"
         raise TypeError(msg)
-    return Depends(Policy(PolicyType.PROJECT, Action(action), resolver, anonymous=anonymous))
+    return Depends(Policy(PolicyType.PROJECT, Action(action), resolver, anonymous=anonymous, session=session))

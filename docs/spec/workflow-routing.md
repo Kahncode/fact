@@ -51,4 +51,6 @@ Routing fails when the hook raises, returns something that is not a workflow of 
 
 - **At a scheduled start**: no run is made. The task is held with `routing failed: <error>`, once per error message, and the scheduler takes its next candidate. A new config version made current releases these holds by itself.
 - **When a person starts the task**: the form shows the error, and nothing is held.
-- **With no runner connected**: it is never the project's error. A scheduled start is already held by the pool, and a person is told which pool has no runner.
+- **With nothing running the project**: it is never the project's error, so nothing is held for a person. Either no runner is connected, or one is and does not run the project yet. A scheduled start waits for a runner that does, and a person is told which runner is not ready and why.
+
+Why: a connected runner may still be loading the project, or have failed to. Blaming the hook then sends people to fix code that works.

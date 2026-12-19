@@ -142,10 +142,18 @@ async def test_without_the_keys_inviting_is_not_set_up(app: FastAPI, admin: Asyn
 
 
 def test_supabase_templates_are_committed_as_written_and_only_the_magic_link_signs_in() -> None:
-    """Pasted into Supabase's dashboard: an invitation opens the GitHub sign-in, an admin's magic link signs in."""
+    """Set on Supabase by every deploy: an invitation opens the GitHub sign-in, an admin's magic link signs in."""
     templates = supabase_templates()
-    assert {path.name: path.read_text(encoding="utf-8") for path in TEMPLATES.glob("*.html")} == templates, (
+    subjects = json.loads((TEMPLATES / "subjects.json").read_text(encoding="utf-8"))
+    committed = {
+        name: (email["subject"], (TEMPLATES / email["html"]).read_text(encoding="utf-8"))
+        for name, email in subjects.items()
+    }
+    assert committed == {name: (email.subject, email.html) for name, email in templates.items()}, (
         "run `uv run python scripts/supabase_emails.py`"
     )
-    assert _links(templates["invite-user.html"]) == {"{{ .SiteURL }}/login"}
-    assert _links(templates["magic-link.html"]) == {"{{ .ConfirmationURL }}"}
+    assert len(list(TEMPLATES.glob("*.html"))) == len(templates) == 6  # noqa: PLR2004 - Supabase's six, none stale
+    assert _links(templates.pop("magic_link").html) == {"{{ .ConfirmationURL }}"}
+    for email in templates.values():
+        assert _links(email.html) == {"{{ .SiteURL }}/login"}
+        assert not any(code in email.html for code in (".ConfirmationURL", ".Token", ".TokenHash"))

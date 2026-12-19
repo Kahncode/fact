@@ -6,9 +6,10 @@ system fonts, so no web font is needed. The `<style>` block only adds the dark c
 `prefers-color-scheme`; the others render the light ones, or invert them, and both read. Colours are the design
 tokens' brand colours (`web/design/tokens.json`), light and dark.
 
-Supabase's own *Invite user* and *Magic link* templates are this layout too (`supabase_templates`), written to
-`deploy/supabase/emails/` by `scripts/supabase_emails.py`. The first opens the GitHub sign-in, as fact's invitation
-does; the second signs a factory admin in by email.
+Supabase Auth's six sign-in emails are this layout too (`supabase_templates`), written to `deploy/supabase/emails/` by
+`scripts/supabase_emails.py` and set on Supabase by every deploy (`scripts/supabase_deploy.py`). *Invite user* opens the
+GitHub sign-in, as fact's invitation does; *Magic link* signs a factory admin in by email; the four others say that
+nothing changed (`docs/spec/hosting.md`, Supabase's emails).
 """
 
 from dataclasses import dataclass
@@ -128,12 +129,42 @@ def invitation(ui_url: str) -> Email:
     )
 
 
-def supabase_templates() -> dict[str, str]:
+@dataclass(frozen=True)
+class Template:
+    """One of Supabase's emails: its subject and its HTML, Go template syntax included (`{{ .SiteURL }}`)."""
+
+    subject: str
+    html: str
+
+
+def _template(content: Content) -> Template:
+    return Template(subject=content.subject, html=html(content))
+
+
+def _nothing_changed(subject: str) -> Template:
+    """Return an email fact never asks Supabase for: fact has no password, so nothing changed; a button to sign in."""
+    return _template(
+        Content(
+            subject=subject,
+            heading=subject,
+            paragraph=(
+                "fact signs you in with GitHub and keeps no password, so nothing about your account was changed. "
+                "If you did not ask for this, ignore this email."
+            ),
+            button="Sign in with GitHub",
+            url="{{ .SiteURL }}" + LOGIN_PATH,
+            note="Opens fact's sign-in page.",
+        )
+    )
+
+
+def supabase_templates() -> dict[str, Template]:
     """
-    Return the HTML of Supabase's *Invite user* and *Magic link* templates, by file name.
+    Return Supabase Auth's six sign-in emails, by Supabase's name for each (`mailer_subjects_<name>`).
 
     *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link, which would sign in without GitHub.
-    *Magic link* is the email sign-in of factory admins: its button is that link.
+    *Magic link* is the email sign-in of factory admins: its button is that link. The four others are sent only when
+    someone calls Supabase's public sign-in API: they carry no link or code of Supabase's.
     """
     invite = Content(
         subject="You're invited to fact",
@@ -154,4 +185,11 @@ def supabase_templates() -> dict[str, str]:
         url="{{ .ConfirmationURL }}",
         note="The link works once and expires soon. If you did not ask for it, ignore this email.",
     )
-    return {"invite-user.html": html(invite), "magic-link.html": html(magic_link)}
+    return {
+        "invite": _template(invite),
+        "magic_link": _template(magic_link),
+        "confirmation": _nothing_changed("There is nothing to confirm"),
+        "recovery": _nothing_changed("fact has no password to reset"),
+        "email_change": _nothing_changed("Your email address did not change"),
+        "reauthentication": _nothing_changed("fact has no code to send"),
+    }

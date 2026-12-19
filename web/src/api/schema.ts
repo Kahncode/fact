@@ -4,6 +4,41 @@
  */
 
 export interface paths {
+    "/api/v1/account/api-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Api Tokens */
+        get: operations["list_api_tokens_api_v1_account_api_tokens_get"];
+        put?: never;
+        /** Create Api Token */
+        post: operations["create_api_token_api_v1_account_api_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/api-tokens/{api_token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Api Token */
+        delete: operations["revoke_api_token_api_v1_account_api_tokens__api_token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/halt": {
         parameters: {
             query?: never;
@@ -3273,6 +3308,68 @@ export interface components {
              * @enum {string}
              */
             origin: "skill" | "session";
+        };
+        /** ApiTokenCreate */
+        ApiTokenCreate: {
+            /**
+             * Admin
+             * @default false
+             */
+            admin: boolean;
+            /**
+             * Days
+             * @default 90
+             * @enum {integer}
+             */
+            days: 30 | 90 | 365;
+            /** Name */
+            name: string;
+            /**
+             * Write
+             * @default false
+             */
+            write: boolean;
+        };
+        /**
+         * ApiTokenCreated
+         * @description The new token's record, and the token itself: shown this once, never again.
+         */
+        ApiTokenCreated: {
+            record: components["schemas"]["ApiTokenOut"];
+            /** Token */
+            token: string;
+        };
+        /** ApiTokenOut */
+        ApiTokenOut: {
+            /** Admin */
+            admin: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expired */
+            expired: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: number;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /** Write */
+            write: boolean;
+        };
+        /** ApiTokensOut */
+        ApiTokensOut: {
+            /** Admin Offered */
+            admin_offered: boolean;
+            /** Tokens */
+            tokens: components["schemas"]["ApiTokenOut"][];
         };
         /**
          * ArmRun
@@ -7860,6 +7957,18 @@ export interface components {
             running: boolean;
         };
         /**
+         * WorkflowBase
+         * @description Where a workflow file of a project's base is, for a link to it.
+         */
+        WorkflowBase: {
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+            /** Repo */
+            repo: string;
+        };
+        /**
          * WorkflowInsights
          * @description One workflow's numbers; with `version`, `headline`, `stages` and `manifest` count only that version's runs.
          */
@@ -7899,6 +8008,7 @@ export interface components {
         };
         /** WorkflowOut */
         WorkflowOut: {
+            base?: components["schemas"]["WorkflowBase"] | null;
             /**
              * Change Sets
              * @default []
@@ -7998,6 +8108,88 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_api_tokens_api_v1_account_api_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokensOut"];
+                };
+            };
+        };
+    };
+    create_api_token_api_v1_account_api_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTokenCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_api_token_api_v1_account_api_tokens__api_token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                api_token_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_halt_api_v1_admin_halt_get: {
         parameters: {
             query?: never;

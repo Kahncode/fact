@@ -22,6 +22,8 @@ Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves
 
 A runner whose Docker is down advertises no free slot on a `docker` pool, with the reason as its hold. A runner unseen for 2 minutes is gone, and one that says it stopped (`DELETE /runner/heartbeat`) at once.
 
+A runner also advertises no free slot on a pool while its project's workflows do not run on it: still loading at start, refused, or their workers ended (`worker/src/fact/worker/serving_holds.py`). The reason is its hold, so the scheduler waits and the project's banner says it. It heartbeats at once when its start is done. While it starts beside an older generation on an upgrade it holds nothing, since that one still runs the projects. A pool of the factory project is never held for this: its workflows are the control worker's.
+
 A machine's first heartbeat on a pool, or its first after being gone, tells the open pages through `/stream`, so they show the runner connect.
 
 Each start takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. Two starts in a row therefore never go past what a runner offered.

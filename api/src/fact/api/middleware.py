@@ -5,7 +5,7 @@ import re
 import time
 import uuid
 
-from fact.api.auth.policy import NO_STORE
+from fact.api.auth.public_reads import NO_STORE
 from fact.api.body_capture import BodyCapture, mask_headers, mask_query
 from fact.core.logging import get_logger
 from fact.core.request_ids import REQUEST_ID_HEADER, REQUEST_ID_KEY
@@ -166,7 +166,7 @@ class NoStoreMiddleware:
     """
     Pure ASGI middleware: `Cache-Control: no-store` on every response about a public project (`access.md`, Auth).
 
-    A project policy marks the request (`fact.api.auth.policy.NO_STORE` on its state) once it resolved a public
+    A project policy marks the request (`fact.api.auth.public_reads.NO_STORE` on its state) once it resolved a public
     project, so no browser or proxy keeps a copy that would outlive the project being made private again.
     """
 

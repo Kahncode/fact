@@ -1,10 +1,10 @@
 """
 A project's Temporal namespace (`fact.core.temporal_namespaces`): registered with its project, removed with it.
 
-Registering a project (`POST /api/v1/projects`) and activating it register its namespace with the retention of the
-factory's own (`temporal.retention_days`), idempotently: one that exists is left as it is. Both are best effort, since
-Temporal may be down while the API is not; the control worker registers the namespace of each project it serves too
-(`fact.worker.namespaces`), so a project never runs without one. Deleting a project (refused while a run of it is open)
+Registering a project (`POST /api/v1/projects`), activating it and issuing its runner a Temporal JWT
+(`fact.api.routers.temporal_tokens`) register its namespace with the retention of the factory's own
+(`temporal.retention_days`), idempotently: one that exists is left as it is. Each is best effort, since Temporal may be
+down while the API is not; a runner asks for a JWT at every start and refresh, so a project never stays without one. Deleting a project (refused while a run of it is open)
 removes its namespace with its schedules, after the response. The factory's own namespace is never touched here.
 """
 
@@ -50,10 +50,10 @@ async def register_namespace(connection: TemporalConnection, settings: Settings,
 
 
 async def ensure_namespace(connection: TemporalConnection, settings: Settings, project: str) -> None:
-    """Register `project`'s namespace, best effort: a failure is logged (the control worker registers it too)."""
+    """Register `project`'s namespace, best effort: a failure is logged (the next JWT issued tries again)."""
     try:
         await register_namespace(connection, settings, project)
-    except Exception as exc:  # noqa: BLE001 - best effort: the control worker registers it before serving the project
+    except Exception as exc:  # noqa: BLE001 - best effort: tried again at the next JWT
         log.warning("temporal_namespace_not_registered", project=project, error=str(exc) or type(exc).__name__)
 
 

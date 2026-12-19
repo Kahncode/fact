@@ -2,7 +2,9 @@
 The built UI (`web/dist`, which `fact use` builds in a pinned checkout), served for every path no route answers.
 
 A path the UI routes itself (`/runs/<id>`) gets `index.html`, so a reload or a shared link opens the app there; a path
-under `/api` never does, so an unknown API path still answers 404 JSON.
+under `/api` never does, so an unknown API path still answers 404 JSON. `index.html` is sent with `Cache-Control:
+no-cache`, so a reload after a deploy always asks for it again and gets the new bundles it names; the bundles keep
+their headers, as their names change with their content.
 """
 
 from http import HTTPStatus
@@ -11,7 +13,7 @@ from pathlib import Path
 from fact.core.settings import REPO_ROOT
 from fastapi import FastAPI
 from starlette.exceptions import HTTPException
-from starlette.responses import Response
+from starlette.responses import FileResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
@@ -24,6 +26,12 @@ class SinglePageApp(StaticFiles):
     """The files of the built UI, falling back to `index.html` for a path outside `/api` that names none."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await self._response(path, scope)
+        if isinstance(response, FileResponse) and Path(response.path).name == INDEX:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    async def _response(self, path: str, scope: Scope) -> Response:
         if Path(path).parts[:1] == (API_PREFIX,):
             raise HTTPException(HTTPStatus.NOT_FOUND)
         try:

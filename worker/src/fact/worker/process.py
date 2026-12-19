@@ -152,9 +152,10 @@ def _control_ops(workers: VersionWorkers) -> dict[str, Any]:
 
 
 def runner_who(machine: Machine | None) -> Who:
-    """Return the runner as a refusal names it: its machine id, and its pool when it serves one."""
-    pools = list(machine.slots) if machine is not None else []
-    return Who(RefusalWorker.RUNNER, machine.id if machine else None, pools[0] if len(pools) == 1 else None)
+    """Return the runner as a refusal names it: its machine id and the pools it serves, as they are then."""
+    if machine is None:
+        return Who(RefusalWorker.RUNNER)
+    return Who(RefusalWorker.RUNNER, machine.id, machine.slots)
 
 
 def _runner_pins(settings: Settings, served: Served) -> dict[str, Any]:
@@ -237,6 +238,8 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
     control = workers.machine is None
 
     async def ask(home: str) -> str:
+        # the first project this machine watches is asked before any load made the folder git runs in
+        settings.pinned_dir.mkdir(parents=True, exist_ok=True)
         return await default_branch_sha(local.remote_url(home), settings.pinned_dir)
 
     heads = ConfigHeads(ask, bases, settings.worker.config_fallback_seconds)
