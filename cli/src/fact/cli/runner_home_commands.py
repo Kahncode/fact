@@ -8,7 +8,7 @@ token and how the runner runs it, never a token), `.env` (the tokens, `FACT_POOL
 `leave` revokes the token (`DELETE /api/v1/runner/token`) and removes the pool: a runner running reads the home
 again within a second of a change (`fact.worker.runner_config.keep_reading`), so it needs no restart. `status` shows the service and reads the last heartbeat each runner process wrote
 (`<data_dir>/run/heartbeats/`, `fact.worker.capacity`). `start`, `stop` and `service install|uninstall` work the
-service, `stop` telling the factory too (`DELETE /api/v1/runner/heartbeat`); `uninstall` removes it, revokes every pool token of the home and deletes the home after asking. Each command
+service, `stop` ending its workers (`fact.cli.runner_stop`) and telling the factory (`DELETE /api/v1/runner/heartbeat`); `uninstall` removes it, revokes every pool token of the home and deletes the home after asking. Each command
 operates this machine alone (`docs/spec/ui.md`, The UI is the product). Never prints a token.
 """
 
@@ -25,6 +25,7 @@ from fact.cli.runner_home_status import pool_runs, runner_running, status_lines,
 from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError
 from fact.cli.runner_service_posix import LaunchAgent, SystemdService
 from fact.cli.runner_service_windows import ScheduledTask
+from fact.cli.runner_stop import end_orphaned_supervisor, stop_launcher, stop_workers
 from fact.cli.runner_version import api_url, outdated
 from fact.core.runner_home import runner_home
 
@@ -137,16 +138,24 @@ def stop() -> None:
     home = Home(runner_home())
     service = _installed_service()
     try:
-        service.stop()
+        stop_launcher(home.folder, service)
     except ServiceError as exc:
         raise _fail(exc) from None
     typer.echo("Stopped the runner's service.")
     if not wait_stopped(home.folder):
         typer.echo(f"A runner still runs on {home.folder}, started in a terminal: stop it there with Ctrl-C.")
-    elif tell_stopped(home):
+        return
+    _end_workers(home.folder)
+    if tell_stopped(home):
         typer.echo("The factory shows it disconnected.")
     else:
         typer.echo("The factory did not answer: it shows it disconnected within 2 minutes.")
+
+
+def _end_workers(folder: Path) -> None:
+    """End the workers the stopped service leaves running (`fact.cli.runner_stop`); their runs go on at the next start."""
+    if stopped := stop_workers(folder, lambda _line: None):
+        typer.echo(f"Stopped its {len(stopped)} worker(s); their runs go on once it starts again.")
 
 
 def service_install() -> None:
@@ -165,8 +174,14 @@ def service_uninstall() -> None:
     if not service.installed():
         typer.echo("The runner's user service is not installed.")
         return
+    folder = runner_home()
     service.uninstall()
+    end_orphaned_supervisor(folder)
     typer.echo("Removed the runner's user service.")
+    if wait_stopped(folder):
+        _end_workers(folder)
+    else:
+        typer.echo(f"A runner still runs on {folder}, started in a terminal: stop it there with Ctrl-C.")
 
 
 def uninstall(
@@ -195,6 +210,7 @@ def uninstall(
     service = SERVICE(home.folder)
     if service.installed():
         service.uninstall()
+        end_orphaned_supervisor(home.folder)
         typer.echo("Stopped and removed the runner's user service.")
     if not wait_stopped(home.folder):
         typer.echo(
@@ -203,6 +219,7 @@ def uninstall(
             err=True,
         )
         raise typer.Exit(1)
+    _end_workers(home.folder)
     problems = revoke_all(home)
     for problem in problems:
         typer.echo(f"warning: {problem}; remove that runner in its project's Settings, Runners.", err=True)

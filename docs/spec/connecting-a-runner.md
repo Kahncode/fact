@@ -77,7 +77,7 @@ These commands operate one machine. Everything else is the UI.
 | `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, and its missing secrets with the file to add them to |
 | `fact runner` | Runs the runner in the foreground. While one already runs on the home, it shows its status and how to stop it instead |
 | `fact runner start`, `stop`, `service install`, `service uninstall` | Operate the service |
-| `fact runner update` | Brings the installed `fact` to the factory's version, stopping the service meanwhile. From a checkout it refuses: git updates that one |
+| `fact runner update` | Brings the installed `fact` to the factory's version while runs go on: it replaces the launcher, never the workers. From a checkout it refuses: git updates that one |
 | `fact runner uninstall` | Stops and removes the service, revokes every pool token it holds, and deletes the runner home after asking |
 
 `join` takes `--type docker\|local`, `--slots`, `--env-file <path>` (copied to the pool's env file) and `--no-service` (runs in the foreground). It writes `type` only when the option is given.
@@ -86,7 +86,9 @@ These commands operate one machine. Everything else is the UI.
 
 `leave` and `uninstall` refuse while a pool has runs going, unless `--force`. Those runs reach the API with the pool's token, so revoking it fails them.
 
-`update` refuses while a pool has runs going, unless `--force`. No run is lost: the step each is at starts again.
+`update` never waits for runs. It installs the new version first, then stops only the launcher and the supervisor it runs, for the moment the installed `fact` is swapped. The workers running the runs come from their own versions and keep running; the service started again adopts them, so no step starts again. When the install or the swap fails, the service starts again with the same workers. Why not stop the whole service: on a busy machine there may never be a moment with no run, and the update changes nothing the workers run. A runner started in a terminal is the exception: `update` asks to stop it there first.
+
+`stop`, `service uninstall` and `uninstall` end the workers too.
 
 `uninstall` also refuses while a runner still runs on the home after the service stopped, such as one in the foreground. It names any token it could not revoke, for the project's Settings.
 

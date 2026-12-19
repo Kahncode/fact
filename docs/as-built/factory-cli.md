@@ -108,7 +108,7 @@ The installed `fact` is a thin launcher. It runs `fact runner --in-version` from
 
 Before any version is installed, the launcher supervises by itself. Every process it starts reads the launcher's settings (`FACT_CONFIG`).
 
-`fact runner update` (`runner_update.py`) replaces the launcher itself. It stops the service, installs the API's version as one of those venvs, and that version's `fact` runs `uv tool install` and starts the service again. Why from another venv: Windows locks a running program's files, so on Windows the command also exits first, and the rest goes on in the same window. It reads `fact.yaml` as plain YAML, since a file this older `fact` refuses is a reason to update.
+`fact runner update` (`runner_update.py`) replaces the launcher itself, while runs go on. It installs the API's version as one of those venvs first, then stops the service's launcher and supervisor alone (`runner_stop.py`), and that version's `fact` runs `uv tool install` and starts the service again, whose supervisor adopts the workers: no step starts again. When the swap fails, the service starts again all the same. Why from another venv: Windows locks a running program's files, so on Windows the command also exits first, and the rest goes on in the same window. It reads `fact.yaml` as plain YAML, since a file this older `fact` refuses is a reason to update.
 
 `join`, `configure` and `status` compare the commit uv recorded (`direct_url.json`) with the one `GET /api/v1/version` names, and say so when they differ (`runner_version.py`). An API that does not answer says nothing.
 
@@ -182,15 +182,17 @@ It removes the entry first, waits up to 150 s until no heartbeat lists the pool 
 
 `join` installs the runner as a service of the user, never of the system, because Docker Desktop and the Claude login are the user's. It starts at sign-in and again about 10 s after each exit.
 
-It runs `fact runner --service-home <home>` and writes to `<home>/run/runner-service.log`, kept as `.log.1` past 10 MB. `fact runner start` and `stop` work it; a stopped one starts again at the next sign-in. `stop` waits for the runner to end, then tells the API (`DELETE /runner/heartbeat`), which shows it disconnected at once.
+It runs `fact runner --service-home <home>` and writes to `<home>/run/runner-service.log`, kept as `.log.1` past 10 MB. `fact runner start` and `stop` work it; a stopped one starts again at the next sign-in. `stop` waits for the runner to end, ends its workers, then tells the API (`DELETE /runner/heartbeat`), which shows it disconnected at once.
 
-- **Linux**: the `systemd --user` unit `fact-runner.service`, with lingering enabled, best effort, so it also runs without a session. After a `su` or `sudo -u`, `fact` points `systemctl` at the user's own systemd, or fails naming the `loginctl enable-linger` command to run. A failed install leaves no unit behind. Starting the service also starts the user's systemd and enables the unit, so one that an interrupted install left recovers.
-- **macOS**: the LaunchAgent `dev.sofact.runner`.
+- **Linux**: the `systemd --user` unit `fact-runner.service`, with lingering enabled, best effort, so it also runs without a session. Its `KillMode=process` has a stop end the launcher alone; systemd's default would end every process of the unit, workers too. `update` and `stop` add it in place to a unit written without it, then `daemon-reload`, so the running service's next stop follows it. After a `su` or `sudo -u`, `fact` points `systemctl` at the user's own systemd, or fails naming the `loginctl enable-linger` command to run. A failed install leaves no unit behind. Starting the service also starts the user's systemd and enables the unit, so one that an interrupted install left recovers.
+- **macOS**: the LaunchAgent `dev.sofact.runner`. Stopping it ends the launcher and its process group, the supervisor; each worker has a session of its own.
 - **Windows**: the Scheduled Task `fact-runner`, at logon, with the user's own token and no time limit. Its XML is kept in `<home>/run/`.
 
 On Linux and macOS the service carries the `PATH` of the shell that installed it, so the runner finds `uv`, `git` and `docker`.
 
-On Windows the task's process keeps the runner itself, because Task Scheduler restarts a task that fails to launch, never one whose program exits. It runs under `pythonw.exe`, so no console opens, and starts the runner with a hidden console that its child programs share. A job object ends the runner with the task.
+On Windows the task's process keeps the runner itself, because Task Scheduler restarts a task that fails to launch, never one whose program exits. It runs under `pythonw.exe`, so no console opens, and starts the runner with a hidden console that its child programs share. A job object ends the launcher and supervisor with the task. It lets a process break away, as each worker asks to, so the workers outlive it.
+
+Stopping the service ends the launcher and its supervisor, never the workers, on every platform (`runner_stop.py`). The workers run detached and recorded in `<home>/run/`, so the next supervisor adopts them. That is what lets `update` swap the launcher under runs going on. `stop`, `service uninstall` and `uninstall` then end the workers themselves, by their stop files as `fact shutdown` does, once the supervisor is gone. A supervisor whose launcher is gone, but still busy (installing a version), is ended by the command rather than waited for; one whose launcher lives was started in a terminal and is left to it.
 
 `fact runner uninstall` refuses while a pool has runs going on, unless `--force`, and while a runner still runs on the home once the service is stopped. It removes the service, revokes every pool token in `.env`, and deletes the home after asking.
 

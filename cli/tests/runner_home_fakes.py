@@ -100,6 +100,10 @@ class FakeService:
 
     def stop(self) -> None:
         self.calls.append("stop")
+        self.is_running = False
+
+    def leave_workers_on_stop(self) -> None:
+        pass
 
     def state(self) -> ServiceState:
         if self.is_running:

@@ -21,6 +21,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from fact.cli.job_object import KillOnClose
 
 NAME = "fact-runner"  # the Scheduled Task's and the systemd unit's name
 LABEL = "dev.sofact.runner"  # the LaunchAgent's label
@@ -112,7 +116,10 @@ class Service(ABC):
 
     @abstractmethod
     def stop(self) -> None:
-        """Stop the service now; it starts again at the next sign-in."""
+        """Stop the launcher and the supervisor it runs now, never the workers; it starts again at the next sign-in."""
+
+    def leave_workers_on_stop(self) -> None:  # noqa: B027 - a no-op where the definition already does
+        """Make an installed definition written by an older `fact` stop the launcher alone (`fact.cli.runner_stop`)."""
 
     @abstractmethod
     def state(self) -> ServiceState:
@@ -180,54 +187,28 @@ def start_hidden(argv: Sequence[str]) -> int:
     except OSError as exc:
         _say(f"fact runner service: cannot start the runner: {exc}")
         return 127
-    _kill_with_this_process(proc)
-    return proc.wait()
+    job = _kill_with_this_process(proc)
+    try:
+        return proc.wait()
+    finally:
+        if job is not None:
+            job.close()
 
 
-def _kill_with_this_process(proc: subprocess.Popen[bytes]) -> None:
+def _kill_with_this_process(proc: subprocess.Popen[bytes]) -> KillOnClose | None:
     """
-    Put `proc` in a job object closed with this process, so `schtasks /End` stops the runner with it (best effort).
+    Put `proc` in a job object closed with this process, so `schtasks /End` stops the launcher and supervisor with it.
 
-    Windows only; elsewhere the service manager stops the whole service.
+    The job lets a process break away (`CREATE_BREAKAWAY_FROM_JOB`), as each worker does (`fact.cli.processes`): the
+    workers outlive the service, for the next supervisor to adopt (`fact.cli.runner_stop`). Windows only, best effort;
+    elsewhere the service manager stops the launcher.
     """
     if sys.platform != "win32":
-        return
-    import ctypes  # noqa: PLC0415 - Windows only
-    from ctypes import wintypes  # noqa: PLC0415
+        return None
+    from fact.cli.job_object import KillOnClose  # noqa: PLC0415 - Windows only
 
-    class Basic(ctypes.Structure):
-        _fields_ = [
-            ("PerProcessUserTimeLimit", ctypes.c_int64),
-            ("PerJobUserTimeLimit", ctypes.c_int64),
-            ("LimitFlags", wintypes.DWORD),
-            ("MinimumWorkingSetSize", ctypes.c_size_t),
-            ("MaximumWorkingSetSize", ctypes.c_size_t),
-            ("ActiveProcessLimit", wintypes.DWORD),
-            ("Affinity", ctypes.c_size_t),
-            ("PriorityClass", wintypes.DWORD),
-            ("SchedulingClass", wintypes.DWORD),
-        ]
-
-    class Extended(ctypes.Structure):
-        _fields_ = [
-            ("BasicLimitInformation", Basic),
-            ("IoInfo", ctypes.c_uint64 * 6),
-            ("ProcessMemoryLimit", ctypes.c_size_t),
-            ("JobMemoryLimit", ctypes.c_size_t),
-            ("PeakProcessMemoryUsed", ctypes.c_size_t),
-            ("PeakJobMemoryUsed", ctypes.c_size_t),
-        ]
-
-    kill_on_job_close, extended_limit_information = 0x2000, 9
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
-    job = kernel32.CreateJobObjectW(None, None)
-    if not job:
-        return
-    info = Extended()
-    info.BasicLimitInformation.LimitFlags = kill_on_job_close
-    kernel32.SetInformationJobObject(
-        wintypes.HANDLE(job), extended_limit_information, ctypes.byref(info), ctypes.sizeof(info)
-    )
-    # the job's handle stays open for this process's life: closed when it ends, it kills the runner's processes
-    kernel32.AssignProcessToJobObject(wintypes.HANDLE(job), wintypes.HANDLE(int(proc._handle)))  # noqa: SLF001
+    try:
+        return KillOnClose(proc.pid, breakaway=True)
+    except OSError as exc:
+        _say(f"fact runner service: the runner is not in a job object: {exc}")
+        return None
