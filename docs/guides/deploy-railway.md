@@ -73,7 +73,7 @@ Beside it, the environment `production` holds the secret `SUPABASE_ACCESS_TOKEN`
 
 Use it to go back to an older version, or to deploy a commit that kept the version. It works while the API is down.
 
-On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA. It deploys the services CI's deploy would and, once the API runs the commit, sets Supabase's sign-in emails to the commit's, as CI's deploy does; the control worker and the runners follow within a minute or so. When the API already runs the commit, it only sets the emails: run it again after that step failed.
+On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA, or no SHA for the newest green commit (below). It deploys the services CI's deploy would and, once the API runs the commit, sets Supabase's sign-in emails to the commit's, as CI's deploy does; the control worker and the runners follow within a minute or so. When the API already runs the commit, it only sets the emails: run it again after that step failed.
 
 It is a GitHub workflow and not a button in fact's admin page: a button would put a way to use the Railway token on the public API, and would be gone when the API is down, which is when it is needed.
 
@@ -88,6 +88,16 @@ When the API is down its version is unknown, so the last two are not checked. Th
 It never applies `.railway/`, so an old commit cannot revert the project's configuration.
 
 **Going back does not hold.** The next version bump of `main` deploys over it, and a `railway-apply` may deploy a newer bump whose deploy was canceled. Revert the bad change on `main` before the next bump.
+
+### With no commit named
+
+Leave the SHA empty to deploy the newest commit of `main` after the one the API runs whose CI on `main` is green, by the rule of CI's own deploy (`ci_green` in `scripts/railway_deploy.py`). Its `choose` job (`scripts/deploy_choice.py`) passes over a red commit, one whose CI still runs and a push of only docs, which has no CI run; a red `test-windows` alone does not make a commit red. It looks at the newest 100 commits of `main` at most. When the API cannot say what it runs, it chooses the newest green commit.
+
+It goes no further than a `.railway/` change that is not applied: a commit is passed over when the newest `.railway/` change at or before it has neither a successful `railway-apply` or `deploy` job in its CI run nor a later version bump whose `deploy` succeeded, which applied `.railway/` whole. The code may need that configuration. Every commit after it waits too, until a later change is applied.
+
+The run's summary says which commit was chosen, or why there is nothing to deploy. With nothing to deploy, the API running that commit or a later one included, the run ends green and its deploy job is skipped. The deploy job is named after its commit (`deploy <sha>`), so a later run can tell what was deployed and how it ended.
+
+The `choose` job runs outside the `railway-production` concurrency group and without the `production` environment: it reads only CI's runs and the API's public version, never a production secret. Once the deploy job holds the group, it checks again that the chosen commit is still ahead of the one the API runs, and does nothing when another deploy went as far or further meanwhile. It refuses what a commit named by hand is refused, and it never goes back.
 
 ### Adding an environment
 
