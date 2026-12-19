@@ -56,7 +56,7 @@ The two login pages have no frame around them. An onboarding project shows no ta
 
 The switcher keeps the tab you are on when you pick another project.
 
-While the kill switch holds, a banner tops every page for anyone signed in. A project's most severe problem tops each of its pages ([project problems](project-problems.md)).
+While the kill switch holds, a banner tops every page for anyone signed in. So does one while a breaking upgrade holds the factory (`UpgradeBanner`, read from the session's `upgrade`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing new starts, and work resumes by itself. A project's most severe problem tops each of its pages ([project problems](project-problems.md)).
 
 ## Command box
 
