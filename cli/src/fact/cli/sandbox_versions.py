@@ -9,8 +9,8 @@ what its remaining versions keep (`Kept`):
   checkout's own SHA);
 - a betterleaks volume (`fact-tools-betterleaks-<version>-<platform>`, `fact.worker.runners.sandbox_tools`) while its
   version is one a remaining version pins (`fact.core.betterleaks.VERSION`); when one cannot be read, every one stays;
-- a sandbox image while a remaining project version names its tag: a version names the tag of each folder under
-  `.fact/sandboxes/` of its pin (`pinned/projects/<project>/<sha>`). Images are listed before the pins are read, and a
+- a sandbox image while a remaining version names its tag (`fact.cli.sandbox_tags`): its stock image, and the tag of
+  each folder under `.fact/sandboxes/` of a remaining project pin (`pinned/projects/<project>/<sha>`) built on it. Images are listed before the pins are read, and a
   worker builds an image only once its pin exists, so an image built meanwhile is never taken for an orphan. An image
   a remaining container still uses is kept too.
 """
@@ -24,14 +24,10 @@ from fact.cli.removal import Report
 from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Volume
 from fact.core import betterleaks
 from fact.core.factory_sha import UNKNOWN
-from fact.core.pins import FACTORY_SUBDIR, PROJECTS_SUBDIR, on_disk
+from fact.core.pins import FACTORY_SUBDIR, on_disk
 from fact.core.sandboxes import (
     BETTERLEAKS_VOLUME_PREFIX,
     HARNESS_VOLUME_PREFIX,
-    SANDBOXES_SUBDIR,
-    STOCK_PROJECT,
-    image_tag,
-    stock_tag,
 )
 from fact.core.settings import Settings
 
@@ -59,39 +55,6 @@ class Kept:
     factory: set[str]  # factory SHAs: their harness volumes
     betterleaks: set[str] | None  # betterleaks versions: their volumes
     tags: set[str] | None  # sandbox image tags
-
-
-def named_tags(settings: Settings, report: Report) -> set[str] | None:
-    """
-    Return the sandbox image tags of every project pin this cleanup keeps (those `report` has not removed).
-
-    None when a pin's sandboxes cannot be read, so no image is taken for an orphan.
-    """
-    tags: set[str] = {stock_tag()}  # fact's stock light image, any project's light workspace
-    root = settings.pinned_dir / PROJECTS_SUBDIR
-    removed = set(report.removed)
-    projects = sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
-    try:
-        for project in projects:
-            for pin in sorted(p for p in project.iterdir() if p.is_dir()):
-                if f"pinned/{PROJECTS_SUBDIR}/{project.name}/{pin.name}" in removed or pin.name.startswith("."):
-                    continue  # removed by this cleanup, a `.trash-` leftover or a clone in progress
-                sandboxes = pin / SANDBOXES_SUBDIR
-                folders = sorted(f for f in sandboxes.iterdir() if f.is_dir()) if sandboxes.is_dir() else []
-                tags |= {image_tag(project.name, folder.name, folder) for folder in folders}
-    except OSError as exc:
-        report.keep("sandbox images", f"a project pin's sandboxes cannot be read ({exc})")
-        return None
-    return tags
-
-
-def stock_tags(folders: Iterable[Path]) -> set[str]:
-    """Return the tags of the stock sandboxes in each folder (a version's `fact/core/stock_sandboxes/`)."""
-    found: set[str] = set()
-    for root in folders:
-        if root.is_dir():
-            found |= {image_tag(STOCK_PROJECT, f.name, f) for f in sorted(root.iterdir()) if f.is_dir()}
-    return found
 
 
 def factory_shas(settings: Settings, report: Report, own: str) -> set[str]:

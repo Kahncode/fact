@@ -17,7 +17,7 @@ from fact.worker.runners.docker_cli import run_args
 
 SHA = "c" * 40
 VOLUME = f"fact-tools-harness-{SHA}"
-IMAGE = "fact-sandbox/fact-stock/light:abc"
+IMAGE = "fact-sandbox/fact-stock/stock:abc"
 
 
 class FakeDocker:

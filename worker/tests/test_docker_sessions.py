@@ -34,13 +34,13 @@ def clock() -> Clock:
 
 def _runner(settings: Settings, pool: str, clock: Clock) -> DockerRunner:
     entry = RunnerPool(pool=pool)
-    return DockerRunner(settings, {"light": "fact-sandbox/fact-stock/light:1"}, entry, harness_sha=UNKNOWN, clock=clock)
+    return DockerRunner(settings, {"stock": "fact-sandbox/fact-stock/stock:1"}, entry, harness_sha=UNKNOWN, clock=clock)
 
 
 def _spec(run_id: str, full_name: str = "acme/widget") -> WorkspaceSpec:
     repo = RepoCheckout(full_name=full_name, default_branch="main", branch=BRANCH)
     return WorkspaceSpec(
-        run_id=run_id, task_key="fact:acme/plan-1", repos=[repo], sandbox="light", light=True, chat=True, shallow=True
+        run_id=run_id, task_key="fact:acme/plan-1", repos=[repo], sandbox="stock", light=True, chat=True, shallow=True
     )
 
 

@@ -26,11 +26,11 @@ Its config version is the git tree hash of `factory/.fact`, so its build id is `
 
 The worker's config polling skips it: a new version comes only with a new worker generation ([workflow versions](workflow-versions.md)).
 
-Every runner serves it on every pool it serves, because AI edit, analyses and a gate's chat run on the pool of the project they work for. A runner builds fact's stock light image for it when a `docker` pool may run it. Without Docker the image is left out with a warning, and only an edit on that pool fails.
+Every runner serves it on every pool it serves, because AI edit, analyses and a gate's chat run on the pool of the project they work for. A runner builds fact's stock image for it when a `docker` pool may run it. Without Docker the image is left out with a warning, and only an edit on that pool fails.
 
 A factory run reads its prompts from the worker's own copy of `factory/.fact/prompts/`, never from the workspace.
 
-A prompt naming `$sdk_api` gets fact's SDK snapshot (`sdk/api-snapshot.json`): the public names and signatures of `fact.sdk`, the schema of `.fact/project.yaml` and the script step protocol.
+A prompt naming `$sdk_api` gets fact's SDK snapshot (`sdk/api-snapshot.json`): the public names and signatures of `fact.sdk`, the schemas of `.fact/project.yaml` and of a schedule file, the step and harness protocols, and the sandbox contract.
 
 ## Whose run it is
 

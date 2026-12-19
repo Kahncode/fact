@@ -39,6 +39,7 @@ from fact.cli.processes import RunDir
 from fact.cli.removal import Report, delete, is_trash, prune_worktrees, remove_checkout
 from fact.cli.sandbox_cleanup import find_sandboxes
 from fact.cli.sandbox_docker import DockerCli, DockerError
+from fact.cli.sandbox_tags import STOCK_IN_CHECKOUT, tags_on
 from fact.cli.sandbox_versions import (
     Kept,
     betterleaks_versions,
@@ -46,21 +47,18 @@ from fact.cli.sandbox_versions import (
     clean_harness,
     clean_images,
     factory_shas,
-    named_tags,
     pinned_betterleaks,
-    stock_tags,
 )
 from fact.cli.version_cache import bound_cache
 from fact.core import generations, process_records
 from fact.core.factory_sha import UNKNOWN
 from fact.core.generations import Generation
 from fact.core.pins import FACTORY_SUBDIR, SHA, current_sha
-from fact.core.sandboxes import IMAGE_PREFIX
+from fact.core.sandboxes import IMAGE_PREFIX, STOCK_FOLDER
 from fact.core.settings import Settings
 
-STOCK_SANDBOXES = Path("fact") / "core" / "stock_sandboxes"  # in a package: fact's stock sandboxes
+STOCK_IN_PACKAGE = Path("fact") / "core" / "stock_sandbox"  # in a package: fact's stock image's folder
 PACKAGED_BETTERLEAKS = Path("fact") / "core" / "betterleaks.py"  # in a package: its pinned `VERSION`
-SOURCE = Path("core") / "src"  # where `fact.core` is in a factory checkout
 _RECORD = re.compile(r"^\d+-(?:[0-9a-f]{12}|unknown)$")
 
 
@@ -159,18 +157,18 @@ def _clean_docker(  # noqa: PLR0913
 
 def _kept_by_versions(settings: Settings, machine: Machine, report: Report) -> Kept:
     """Return what the versions that stay use: an installed runner's venvs, or the factory pins and this checkout."""
-    tags = named_tags(settings, report)  # the project pins left, and this process's stock light image
     if machine.packaged:
         versions = _versions(settings)
         folders = [folder for v in versions for folder in version_venvs.site_packages(v)]
         factory = {v.name for v in versions} | ({machine.own} if machine.own else set())
         betterleaks = pinned_betterleaks((f / PACKAGED_BETTERLEAKS for f in folders), report)
-        stock = stock_tags(f / STOCK_SANDBOXES for f in folders)
+        stocks = [f / STOCK_IN_PACKAGE for f in folders]
     else:
         factory = factory_shas(settings, report, machine.own or UNKNOWN)
         betterleaks = betterleaks_versions(settings, report)
-        stock = stock_tags(settings.pinned_dir / FACTORY_SUBDIR / sha / SOURCE / STOCK_SANDBOXES for sha in factory)
-    return Kept(factory, betterleaks, None if tags is None else tags | stock)
+        stocks = [settings.pinned_dir / FACTORY_SUBDIR / sha / STOCK_IN_CHECKOUT for sha in factory]
+    # the project pins left, built on each remaining version's stock image, and this process's own
+    return Kept(factory, betterleaks, tags_on(settings, report, [STOCK_FOLDER, *stocks]))
 
 
 def _young_images(docker: DockerCli, report: Report, now: float) -> set[str] | None:

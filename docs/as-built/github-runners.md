@@ -48,7 +48,7 @@ The job runs the version's workspace activities with the `docker` runner, its ma
 
 It polls the run's queue alone: no pool queue, no slots, no heartbeat.
 
-It builds the run's sandbox images with GitHub's build cache, one scope per sandbox, as the machine starts with none.
+It builds the run's sandbox images with GitHub's build cache, one scope per sandbox, as the machine starts with none. An image built on the stock image is built with `docker buildx bake`, the stock image a target of the same file, and an image whose cached layers are a week old is built again without the cache ([sandboxes](sandboxes.md#images-built-on-it)).
 
 It asks the API for the run's status every 30 s, and exits 0 once the run is finished or its token is refused. Why the API: the job's Temporal JWT cannot describe a workflow.
 

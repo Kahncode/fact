@@ -54,11 +54,13 @@ class FactWorkflow:
     """Base class for project workflows: the Temporal handlers, the run's state, gates, and the `rework` hook."""
 
     stage_manifest: ClassVar[tuple[ManifestStage, ...]] = ()
-    sandbox: ClassVar[str | None] = None  # `.fact/sandboxes/<name>/` of the home repository; None: the pool's default
+    # `.fact/sandboxes/<name>/` of the home repository, or `stock`, fact's stock image; None: the project's
+    # `default_sandbox`, else the stock image
+    sandbox: ClassVar[str | None] = None
     sandbox_args: ClassVar[tuple[str, ...]] = ()  # extra `docker run` arguments, after the pool's `run_args`
     # a light workspace (planning, onboarding): the repositories checked out as worktrees of the runner's repository
     # cache, no `setup` run, nothing of them executed; a person waits on it, so it starts and resumes past the pool's
-    # cap; on a `docker` pool its sandbox is fact's stock light image unless `sandbox` names one
+    # cap; on a `docker` pool its sandbox is fact's stock image unless `sandbox` names one
     light_workspace: ClassVar[bool] = False
     # each repository cloned shallow and blobless (`--depth 1 --filter=blob:none`): onboarding reads only the tip
     shallow_clone: ClassVar[bool] = False

@@ -12,7 +12,8 @@ Anything else in Docker is never touched.
   that ended before `--older-than`'s cutoff); a run that is open, or that the database does not know, keeps its
   sandbox. Then the sandbox images, harness and betterleaks volumes no remaining version uses, by the rules
   `fact.cli.sandbox_versions` shares with a runner's own cleanup: the versions that stay are the kept factory pins
-  and this checkout, their project versions the kept project pins. Docker's build cache is not
+  and this checkout, their project versions the kept project pins. An image's tag covers the stock image of this
+  checkout or of a remaining factory pin it builds on (`sandbox_tags`). Docker's build cache is not
   pruned: its records carry no label, and `docker builder prune` would also remove the cache of builds that are not
   fact's. Then every repository cache volume no container mounts and no open run can use (`_clean_repos`); the next
   run fills a removed one again, so removing one costs that run time only.
@@ -26,6 +27,7 @@ from dataclasses import dataclass
 
 from fact.cli.removal import Report
 from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Volume
+from fact.cli.sandbox_tags import named_tags
 from fact.cli.sandbox_versions import (
     betterleaks_versions,
     clean_betterleaks,
@@ -33,7 +35,6 @@ from fact.cli.sandbox_versions import (
     clean_images,
     docker_action,
     factory_shas,
-    named_tags,
     remove_images,
 )
 from fact.core.factory_sha import factory_sha

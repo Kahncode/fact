@@ -14,7 +14,8 @@ start (`fact.core.runner_auth.factory_secrets_held`), and it refuses to start wi
 
 A runner serves one or more runner pools, each keyed `<project>/<pool>` with its own pool token:
 exactly those of `runner.pools` and `--pool`, each run as its entry says (`runner_pools.py`); with none it says so and
-exits. It builds each version's sandbox images (`docker`) and joins its build id: for each, every workspace activity on
+exits. It builds each version's sandbox images (`docker`), and again in the background once one is a week old
+(`sandbox_refresh.py`), and joins its build id: for each, every workspace activity on
 its machine's queue
 `runner-<project>.<pool>-<machine id>`, and `prepare_workspace` on the pool's `runner-<project>.<pool>`
 (`version_workers.py`). A run's later workspace activities name the machine's queue in their handle, so they stick to
@@ -80,6 +81,7 @@ from fact.worker.run_github import api_github
 from fact.worker.runner_config import Reissue, Wakes, checked_settings, keep_reading
 from fact.worker.runner_pools import RunnerPools, pools_problem
 from fact.worker.runners import LocalRunner
+from fact.worker.sandbox_refresh import refresh_served
 from fact.worker.serving_holds import ServingHolds, replaces_older
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fact.worker.usage_watch import UsageWatch, bills_api
@@ -208,8 +210,8 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         raise ValueError(problem)
     if generation is not None:
         await wait_started(settings, generation)
-    machine_id = options.machine_id or default_machine_id()
-    headers = runner_headers(settings, machine_id)  # each pool's token, never the factory's credential
+    # each pool's token, never the factory's credential
+    headers = runner_headers(settings, machine_id := options.machine_id or default_machine_id())
     async with api_http(settings, HTTP_TIMEOUT_S, headers) as http, AsyncExitStack() as stack:
         clients, reissue = await _connect(settings, http, stack)
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
@@ -272,6 +274,10 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             pushes=lambda: registry.pushes,
         )
         versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
+        # the weekly build of the images it serves, by the newest generation alone (`sandbox_refresh.py`)
+        stack.push_async_callback(
+            stop_task, asyncio.get_running_loop().create_task(refresh_served(settings, pools, served, versions))
+        )
         # it reads its pools again: one joined or left with no restart, advertised and loaded at once
         reading = keep_reading(
             pools, http, machine_.id, type(settings), reissue=reissue, wakes=Wakes(advertiser.woken, versions.woken)

@@ -10,7 +10,7 @@ from fact.cli import version_venvs
 from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Volume
 from fact.core import generations
 from fact.core.generations import Generation
-from fact.core.sandboxes import STOCK_PROJECT, image_tag
+from fact.core.sandboxes import image_tag, stock_tag
 from fact.core.settings import Settings
 
 LONG_AGO = 0.0  # an mtime: made long before the grace any recent pin or version is kept for
@@ -81,13 +81,13 @@ def record(settings: Settings, number: int, factory: str, projects: dict[str, st
 
 
 def version(settings: Settings, sha: str, *, betterleaks: str, light: str) -> str:
-    """Install a fake version: its venv's betterleaks `VERSION` and stock light sandbox; return that image's tag."""
+    """Install a fake version: its venv's betterleaks `VERSION` and stock image folder; return that image's tag."""
     core = version_venvs.version_dir(settings, sha) / ".venv" / "lib" / "python3.15" / "site-packages" / "fact" / "core"
-    stock = core / "stock_sandboxes" / "light"
+    stock = core / "stock_sandbox"
     stock.mkdir(parents=True)
     (stock / "Dockerfile").write_text(light, encoding="utf-8")
     (core / "betterleaks.py").write_text(f'VERSION = "{betterleaks}"\n', encoding="utf-8")
-    return image_tag(STOCK_PROJECT, "light", stock)
+    return stock_tag(stock)
 
 
 def project_pin(settings: Settings, project: str, sha: str, sandboxes: dict[str, str]) -> dict[str, str]:
