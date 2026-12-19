@@ -18,6 +18,9 @@ fails on a database newer than the code, and the version running stays.
 `--environment` names whose API is asked what it runs (`railway_config.VERSION_URLS`); `RAILWAY_TOKEN`, a project token
 of that same environment, is what decides where the commit goes.
 
+When the upgrade is breaking, the deploy goes inside one (`scripts/breaking_deploy.py`): every open run is stopped
+first, and the upgrade is withdrawn when the deploy fails.
+
 Nothing holds the commit there: the next version bump of `main` deploys over it. Needs `RAILWAY_TOKEN`, `SUPABASE_ACCESS_TOKEN`,
 `SUPABASE_PROJECT_REF`, `GITHUB_TOKEN` (`actions: read`) and `GITHUB_REPOSITORY`, in a clone with `main`'s history.
 """
@@ -30,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import breaking_deploy
 import railway_config
 import railway_deploy
 import supabase_deploy
@@ -112,7 +116,10 @@ def main(args: list[str]) -> int:
     elif reasons := refusals(commit, deployed, allow_api_compat_change=options.allow_api_compat_change):
         return refuse(reasons)
     print(f"manual_deploy: {options.environment} runs {deployed or 'an unknown commit'}; deploying {commit}")
-    return railway_deploy.deploy(commit, deployed, version_url)
+    # a breaking upgrade (a rollback past a migration's head included) stops every open run first
+    return breaking_deploy.held(
+        commit, deployed, version_url, lambda: railway_deploy.deploy(commit, deployed, version_url)
+    )
 
 
 if __name__ == "__main__":

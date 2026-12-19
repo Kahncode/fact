@@ -2,7 +2,7 @@
 The API calls an upgrade makes: the scheduler switch, the open runs, stop and start, and the cloud upgrade's records.
 
 `fact.cli.breaking` uses the first; `fact.cli.cloud_upgrade` also reads the runs on older versions and records what
-it did with each (`GET /upgrade/runs`).
+it did with each (`GET /upgrade/runs`), and says which version it serves (`POST /upgrade/breaking/served`).
 
 Each call is one attempt: the supervisor's loop must not wait on an API that restarts, so a failure raises
 `UpgradeApiError` and the upgrade tries again at its next check.
@@ -78,6 +78,7 @@ class CloudUpgradeApi(UpgradeApi, Protocol):
     def update_restart(
         self, run_id: str, *, forced: bool = False, done: bool = False, note: str | None = None
     ) -> None: ...
+    def served(self, factory_sha: str) -> None: ...
 
 
 class HttpUpgradeApi:
@@ -170,6 +171,10 @@ class HttpUpgradeApi:
     def update_restart(self, run_id: str, *, forced: bool = False, done: bool = False, note: str | None = None) -> None:
         body = {"forced": forced, "done": done, "note": note}
         self._json("PATCH", f"/upgrade/runs/{quote(run_id, safe='')}/restart", json=body)
+
+    def served(self, factory_sha: str) -> None:
+        """Say that this control worker serves `factory_sha`: a breaking upgrade to it is carried out."""
+        self._json("POST", "/upgrade/breaking/served", json={"factory_sha": factory_sha})
 
 
 def _time(value: str) -> datetime:

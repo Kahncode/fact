@@ -4,7 +4,9 @@ GitHub Actions OIDC tokens (`docs/spec/github-runners.md`, GitHub runners: Crede
 A GitHub runners job asks GitHub for an OIDC token with fact's audience and exchanges it at the API for its run's
 credentials. `GitHubOidcVerifier.verify` checks what GitHub vouches for: the signature against GitHub's JWKS
 (`https://token.actions.githubusercontent.com/.well-known/jwks`), the issuer, fact's audience and the expiry, and
-returns the claims the API then matches against the run (`repository`, `job_workflow_ref`, `run_id`). The key set is
+returns the claims the API then matches against the run (`repository`, `job_workflow_ref`, `run_id`), or, for fact's
+own deploy job, against the repository, ref and GitHub environment it is deployed from (`ref`, `environment`). The key
+set is
 kept in this process; a token signed with a key it does not hold fetches it again, at most once per
 `REFRESH_INTERVAL`. Never log a token.
 """
@@ -38,6 +40,8 @@ class GitHubJob:
     repository: str  # `owner/repo`
     job_workflow_ref: str  # `owner/repo/.github/workflows/<file>@refs/heads/<branch>`
     run_id: int  # the Actions workflow run
+    ref: str = ""  # the git ref the workflow run is for: `refs/heads/main`
+    environment: str = ""  # the job's GitHub environment, "" for a job that names none
 
 
 def is_github_oidc(token: str) -> bool:
@@ -98,6 +102,12 @@ class GitHubOidcVerifier:
                 leeway=LEEWAY,
                 options={"require": REQUIRED},
             )
-            return GitHubJob(str(claims["repository"]), str(claims["job_workflow_ref"]), int(claims["run_id"]))
+            return GitHubJob(
+                str(claims["repository"]),
+                str(claims["job_workflow_ref"]),
+                int(claims["run_id"]),
+                ref=str(claims.get("ref") or ""),
+                environment=str(claims.get("environment") or ""),
+            )
         except (jwt.PyJWTError, ValueError, TypeError) as exc:
             raise InvalidOidcTokenError from exc

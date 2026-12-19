@@ -41,6 +41,7 @@ A policy (`api/src/fact/api/auth/policy.py`) is a dependency that carries its da
 | `public()`, `webhook()`, `presigned()`, `service()` | as their class says; `presigned()` checks the signature again |
 | `runner()` | a runner or the service; `run=True` also a run token, the route checking the run; `pool=True` only pool tokens |
 | `github_job()` | a GitHub runners job's OIDC token alone |
+| `deploy_job()` | fact's own deploy job's OIDC token alone: from the repository the factory is deployed from, on `main`, in the deploy's GitHub environment |
 | `signed_in()` | a person or the service, for the session routes |
 | `stream()` | a person or the service, or an anonymous visitor of one public project |
 | `listed()` | a person or the service; the route narrows its list to the viewer's projects |
@@ -61,6 +62,10 @@ A `user` route that names a project, run, task, gate, step or artifact declares 
 `home_admin()` guards registering a project and the list of repositories to pick a home from. No role exists yet at that point, so GitHub is read at once with the person's login; no answer is a refusal. The list reads up to 8 repositories at a time on each request.
 
 A factory admin is never refused by the home check and sees every repository the App reaches.
+
+`deploy_job()` guards a breaking upgrade's routes, `/api/v1/upgrade/breaking` ([upgrades](upgrades.md#a-breaking-hosted-deploy)). The token is verified as a GitHub runners job's is (GitHub's JWKS, issuer, audience `github_runners.audience`, expiry), then its `repository`, `ref` and `environment` claims must be `upgrade.repository`'s `owner/repo`, `refs/heads/main` and `upgrade.deploy_environment` (`production`): any other token, and every other credential, the service's included, is 403 (`api/src/fact/api/auth/deploy_job.py`). A job's OIDC token passes no other policy than these two.
+
+Why the job's token: there is no secret to store, renew or leak, and GitHub vouches for which workflow run, ref and environment asked.
 
 `signed_in()` exists apart from `factory_admin()` because a person's own session is not an operator action: a person who is no factory admin must be able to sign in.
 

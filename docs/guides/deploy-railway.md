@@ -59,6 +59,16 @@ Deploys never overlap: `deploy`, `railway-apply` and the `Deploy` workflow share
 
 A commit older than the one the API runs is skipped, so pushes deploy in order.
 
+### A breaking deploy
+
+A deploy whose upgrade is breaking (`API_COMPAT` differs from the running commit's, or a migration between them says `breaking = True`) stops the factory's runs first, with nobody involved ([upgrades](../as-built/upgrades.md#a-breaking-hosted-deploy)). `scripts/breaking_deploy.py` asks the API to prepare it: nothing new starts, and every open run stops gracefully, or is terminated after `upgrade.stop_limit` (10 minutes). Once no run is open the deploy goes on, and once the control worker serves the new version, the runs' tasks start again. Every page shows that fact is upgrading meanwhile.
+
+A deploy that fails withdraws the upgrade, and the tasks start again on the version still running. One that died part way leaves an upgrade that withdraws itself within the hour. A `railway-apply` prepares the same way when the upgrade to the pushed commit is breaking, since Railway may deploy it, and withdraws it unless the API then runs that commit.
+
+The job proves who it is with its GitHub OIDC token (`id-token: write`), which the API accepts only from this repository, on `main`, in the GitHub environment `production` (`upgrade.deploy_environment`). There is no secret to set. When the API does not answer, nothing is prepared and the deploy goes on, since deploying is how the factory comes back.
+
+The wait for the runs takes up to 20 minutes before the deploy's own, so the deploy steps' time limit is 55 minutes.
+
 ### The Railway token
 
 CI holds `RAILWAY_TOKEN`, a Railway project token for `production`, as a secret of the GitHub environment `production`. That environment's deployment branch rule admits `main` only, so no PR's code runs with it.
@@ -81,7 +91,7 @@ It refuses:
 
 - a commit that is not on `main`, or whose CI on `main` was not green (a push of only docs has no CI run);
 - a commit missing a migration the running version has: there are no downgrades. Fix forward, or [restore the database](operate-hosted.md#restore-the-factory-database);
-- a commit with a lower `API_COMPAT`, unless you tick **Deploy even if API_COMPAT goes back**. The older API may refuse the workers still finishing runs on the newer version, so [stop the open runs](operate-hosted.md#stop-all-open-runs) first.
+- a commit with a lower `API_COMPAT`, unless you tick **Deploy even if API_COMPAT goes back**. The older API may refuse the workers still finishing runs on the newer version; ticked, the deploy is breaking and stops the open runs first, as [a breaking deploy](#a-breaking-deploy) does.
 
 When the API is down its version is unknown, so the last two are not checked. The migration before the deploy still fails on a database newer than the code.
 
@@ -96,6 +106,7 @@ It never applies `.railway/`, so an old commit cannot revert the project's confi
 1. Create a GitHub environment of its name, admitting `main` only, whose `RAILWAY_TOKEN` is a Railway project token of that environment, whose `SUPABASE_ACCESS_TOKEN` secret is a Supabase access token scoped to that environment's Supabase project, and whose `SUPABASE_PROJECT_REF` variable is that project's ref ([Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)).
 2. Add its API's version URL to `VERSION_URLS` in `scripts/railway_config.py`.
 3. Add its name to the `environment` options of `.github/workflows/deploy.yaml`.
+4. Set that environment's API variable `FACT_UPGRADE__DEPLOY_ENVIRONMENT` to its name, so its deploys can prepare a breaking upgrade.
 
 ## Changing the project
 

@@ -1,6 +1,6 @@
 # Upgrades
 
-How a new version of fact takes over while runs go on: worker generations, following a branch on your machine, following the API in the cloud, and the upgrades that stop runs. A change to a project's `.fact/` needs none of this ([workflow versions](workflow-versions.md)).
+How a new version of fact takes over while runs go on: worker generations, following a branch on your machine, following the API in the cloud, and the upgrades that stop runs, on your machine and on the hosted factory. A change to a project's `.fact/` needs none of this ([workflow versions](workflow-versions.md)).
 
 An upgrade never waits for runs to end: several go at once and some wait on people for days, so a moment with none active never comes. A run finishes on the version it started on, unless that version drains too long in the cloud or the upgrade is breaking.
 
@@ -121,6 +121,28 @@ Once the run shows `stopped`, its task starts again as a manual start, from the 
 Each run is recorded through the API before it is asked to stop (`upgrade_restarts`). A control worker restarted part way then finds it, terminates it on time and starts its task.
 
 Every time compared is the API's, so no clock skew between services matters. The scheduler is never touched, and an error on one run does not hold the others.
+
+### A breaking hosted deploy
+
+A hosted deploy puts the new API in place while the old workers still call it, so a breaking one stops every run first. `scripts/breaking_deploy.py` is the one step CI's `deploy` job (around its apply and its deploy, `railway_deploy.py`), the `Deploy` workflow (`manual_deploy.py`) and CI's `railway-apply` job (`prepare` before its apply, then `settle`, or `withdraw` when the apply failed) take:
+
+1. It reads both rules of [Breaking upgrades](#breaking-upgrades) from git, between the commit the API runs and the one deployed, with `fact.core.migration_rules.breaking_between` on the files it needs of each commit. A commit git cannot read counts as breaking. Any other deploy stops nothing.
+2. It asks the API to prepare the upgrade (`POST /api/v1/upgrade/breaking`, `fact.api.breaking_upgrade`). The API records it in `breaking_upgrades` and commits, and from then on `start_task` refuses every start the halt refuses, with a reason of its own, and `start_next` starts nothing, with the hold `upgrading` (`fact.api.upgrade_hold`). Then each open run is recorded in `upgrade_restarts` with the cause `breaking`, and only then is its workflow cancelled with the reason `breaking upgrade`, so the run stops gracefully on its own version.
+3. It waits up to 20 minutes, reading `GET /api/v1/upgrade/breaking` every 15 s, until no run is open. Each read moves the upgrade on: a run started meanwhile is recorded and stopped, and a run not stopped within `upgrade.stop_limit` is terminated in Temporal and recorded `stopped` by the API itself, as Terminate at once does, so no worker is needed. Runs still open after the wait withdraw the upgrade and fail the deploy.
+4. It deploys. When the apply or the deploy fails, it withdraws the upgrade (`DELETE`).
+5. The control worker's cloud upgrade says at each check which version it serves, once the API's version is current there (`POST /api/v1/upgrade/breaking/served`). An open upgrade to that version, the API's own, is then carried out.
+
+Once the upgrade has ended, the task of each recorded run that shows `stopped` starts again as a manual start with `override_deps`, with its handoff note unless the run was terminated; a run that ended another way is only recorded, with a note. The upgrade's end is committed before any of these starts, so its own hold never refuses them. The pools then fill as after a halt's release.
+
+The restarts run on the API's next call that moves the upgrade on: the deploy's withdraw, a read, or the control worker's next check.
+
+An upgrade neither carried out nor withdrawn an hour after it was prepared holds nothing more, whoever calls, and is recorded `expired` at the next call that moves it on. Its tasks then start again on the version still running.
+
+A person's halt is a row of its own, which the upgrade never reads to end nor writes: set before or during the upgrade, it stays, and the restarts wait for its release.
+
+While an upgrade is open, `GET /upgrade/runs` lists nothing to the cloud upgrade, and it never lists the breaking upgrade's rows, whose `PATCH` changes nothing: a task the cloud upgrade started again would be refused, and recorded as done. Preparing also takes over the cloud upgrade's runs not started again yet.
+
+When the API does not answer, or answers 404 from before these routes, nothing is prepared and the deploy goes on. The deploy proves who it is with its job's GitHub OIDC token ([auth](auth.md#policies)). The session (`GET /api/v1/auth/session`) carries the open upgrade, and every page shows a banner while it holds the factory.
 
 ## Reading the versions
 

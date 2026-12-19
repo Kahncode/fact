@@ -62,7 +62,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `access` | `ttl` 15 min and `max_age` 6 h of a stored project role ([auth](auth.md)). |
 | `factory` | `runner_pool`: which of `pools` the factory project runs on. |
 | `worker` | `keep_awake` true, `config_poll_seconds` 30, `config_fallback_seconds` 300. |
-| `upgrade` | `repository`, `poll_seconds` 60, `drain_limit` 2 h, `stop_limit` 10 min ([upgrades](upgrades.md)). |
+| `upgrade` | `repository`, `poll_seconds` 60, `drain_limit` 2 h, `stop_limit` 10 min, `deploy_environment` `production`, the GitHub environment whose deploy job may prepare a breaking upgrade ([upgrades](upgrades.md)). |
 | `artifact_store` | `s3` (`endpoint_url`, `region`, `bucket`, `access_key_id`, `secret_access_key`) and `presign_seconds` 900. Without `s3`, the local folder. |
 | `github_runners` | `audience` `fact`, what a job's OIDC token must carry. |
 | `supabase` | `url`, `audience`, `publishable_key` of the hosted sign-in, and `secret_key`, with which an invitation creates the account ([auth](auth.md#invitations)). |

@@ -35,6 +35,7 @@ jobs:
     permissions:
       contents: read
       actions: read  # the commit's CI run
+      id-token: write  # the OIDC token the API takes to prepare a breaking upgrade (scripts/breaking_deploy.py)
     steps:
       # `main`'s history: the commit must be in it
       - uses: actions/checkout@v4
@@ -51,7 +52,7 @@ jobs:
       - run: >-
           uv run --no-project python scripts/manual_deploy.py "$SHA" --environment "$ENVIRONMENT"
           ${{ inputs.allow_api_compat_change && '--allow-api-compat-change' || '' }}
-        timeout-minutes: 30
+        timeout-minutes: 55  # a breaking upgrade's wait for the open runs (20 min), then the deploy's (20 min)
         env:
           SHA: ${{ inputs.sha }}  # through the environment: never text of the command
           ENVIRONMENT: ${{ inputs.environment }}

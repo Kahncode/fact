@@ -205,6 +205,7 @@ async def test_the_sign_in_code_works_once_then_the_cookie_signs_in(
         "factory_admin": True,
         "can_invite": False,
         "halt": None,
+        "upgrade": None,
     }  # a local session has no account, and operates the factory
     read = (await anonymous.get("/api/v1/auth/session")).json()
     assert isinstance(read.pop("user_id"), int)  # the local sign-in's user row

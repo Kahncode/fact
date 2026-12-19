@@ -41,6 +41,8 @@ class FakeApi:
         self.started: list[str] = []
         self.no_handoff: list[str] = []  # the tasks started without a handoff note
         self.failing: dict[str, UpgradeApiError] = {}  # by task: the start raises it
+        self.served_shas: list[str] = []  # each version the control worker said it serves
+        self.served_error: UpgradeApiError | None = None  # saying it raises this
 
     def add(self, run_id: str, sha: str = OLD, **state: object) -> FakeRun:
         self.runs[run_id] = FakeRun(OpenRun(run_id, f"gh:o/acme#{run_id}", "acme"), sha, **state)  # type: ignore[arg-type]
@@ -75,6 +77,11 @@ class FakeApi:
             self.runs[run_id].status, self.runs[run_id].outcome = RunStatus.FINISHED, RunOutcome.STOPPED
         else:
             self.stopping.append(run_id)
+
+    def served(self, factory_sha: str) -> None:
+        if self.served_error is not None:
+            raise self.served_error
+        self.served_shas.append(factory_sha)
 
     def finish(self, run_id: str, outcome: str = RunOutcome.STOPPED) -> None:
         self.runs[run_id].status, self.runs[run_id].outcome = RunStatus.FINISHED, outcome
@@ -160,7 +167,7 @@ def test_nothing_is_stopped_before_the_new_version_is_served_here(
 
     factory.check()
 
-    assert api.stopping == []
+    assert (api.stopping, api.served_shas) == ([], [])  # a breaking upgrade to NEW is not carried out either
 
 
 def test_a_run_computing_or_waiting_for_ci_finishes_on_the_old_version(factory: Factory, api: FakeApi) -> None:
@@ -261,3 +268,14 @@ def test_an_api_that_cannot_be_reached_is_retried_at_the_next_check(factory: Fac
     factory.check()
 
     assert api.stopping == ["review"]
+
+
+def test_the_api_hears_its_version_is_served_and_a_refusal_holds_up_no_run(factory: Factory, api: FakeApi) -> None:
+    api.served_error = UpgradeApiError("POST /upgrade/breaking/served answered 404: Not Found")  # an older API
+    api.add("review", status=RunStatus.WAITING, long_wait=True)
+    factory.check()
+    assert api.stopping == ["review"]
+
+    api.served_error = None
+    factory.check()
+    assert api.served_shas == [NEW]  # a breaking upgrade to it is carried out, and its tasks start again

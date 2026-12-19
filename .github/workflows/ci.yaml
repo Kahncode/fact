@@ -541,6 +541,7 @@ jobs:
     permissions:
       contents: read
       actions: read  # CI's runs on `main`, for a canceled deploy
+      id-token: write  # the OIDC token the API takes to prepare a breaking upgrade (scripts/breaking_deploy.py)
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}  # a Railway project token for `production`
       # the deploy's last step sets Supabase's sign-in emails (scripts/supabase_deploy.py): a token scoped to that project
@@ -563,11 +564,12 @@ jobs:
         with:
           node-version: 24
       - run: npm install -g @railway/cli
-      # a `.railway/` change in the push was reviewed on its PR's plan; anything else destructive fails the deploy
+      # a `.railway/` change in the push was reviewed on its PR's plan; anything else destructive fails the deploy.
+      # A breaking upgrade first waits for every open run to stop (up to 20 min), then the deploy's own 20 min
       - run: >-
           uv run --group deploy python scripts/railway_deploy.py ${{ github.sha }}
           ${{ needs.changes.outputs.railway == 'true' && '--confirm-destructive' || '' }}
-        timeout-minutes: 30
+        timeout-minutes: 55
 
   railway-apply:
     # A `.railway/` change without a version bump: apply the plan pinned on its merged PR (.github/workflows/
@@ -583,6 +585,7 @@ jobs:
       contents: read
       actions: read  # the plan artifact, and CI's runs on `main` for a canceled deploy
       pull-requests: read  # the merged PR the pushed commit came from
+      id-token: write  # the OIDC token the API takes to prepare a breaking upgrade (scripts/breaking_deploy.py)
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
       # a canceled version bump it deploys ends by setting Supabase's sign-in emails, as the `deploy` job does
@@ -594,17 +597,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+          cache-suffix: deploy  # the deploy group's packages, apart from the tests'
+      # Railway may deploy `main`'s newest commit once its configuration changes: when that upgrade is breaking, every
+      # open run stops first (docs/spec/upgrades.md, On the hosted factory)
+      - run: uv run --no-project python scripts/breaking_deploy.py prepare ${{ github.sha }}
+        timeout-minutes: 25
       - uses: railwayapp/config@v1
         with:
           command: apply
           railway-token: ${{ secrets.RAILWAY_TOKEN }}
+      # the upgrade is withdrawn unless the API comes to run that commit, and at once when the apply failed
+      - if: success()
+        run: uv run --no-project python scripts/breaking_deploy.py settle ${{ github.sha }}
+        timeout-minutes: 25
+      - if: failure()
+        run: uv run --no-project python scripts/breaking_deploy.py withdraw
       # This job queuing cancels a version bump's pending deploy (the same group): deploy it now, even when the apply
       # failed, so it is never lost. Nothing to do when no deploy was canceled.
-      - uses: astral-sh/setup-uv@v6
-        if: ${{ !cancelled() }}
-        with:
-          python-version: "3.15"
-          cache-suffix: deploy  # the deploy group's packages, apart from the tests'
       - if: ${{ !cancelled() }}
         run: uv sync --locked --group deploy
       - if: ${{ !cancelled() }}
@@ -617,4 +629,4 @@ jobs:
         run: npm install -g @railway/cli
       - if: ${{ !cancelled() }}
         run: uv run --group deploy python scripts/railway_deploy.py
-        timeout-minutes: 30
+        timeout-minutes: 55

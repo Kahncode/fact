@@ -3154,6 +3154,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/upgrade/breaking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read
+         * @description Move the upgrade on (terminate the runs past the stop limit), then say how far it is.
+         */
+        get: operations["read_api_v1_upgrade_breaking_get"];
+        put?: never;
+        /**
+         * Prepare
+         * @description Hold the factory for a breaking upgrade to the commit, and stop every open run to start its task again.
+         */
+        post: operations["prepare_api_v1_upgrade_breaking_post"];
+        /**
+         * Withdraw
+         * @description Withdraw the open upgrade, the deploy having failed: its tasks start again on this version.
+         */
+        delete: operations["withdraw_api_v1_upgrade_breaking_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upgrade/breaking/served": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Served
+         * @description Carry out an open upgrade to the version the control worker serves, then move the upgrade on.
+         */
+        post: operations["served_api_v1_upgrade_breaking_served_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/upgrade/runs": {
         parameters: {
             query?: never;
@@ -4500,7 +4548,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted";
+        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted" | "upgrading";
         /**
          * HumanNeed
          * @description What a gate needs from a person: a blocked agent session's `action` or `instruction`, or fact's own `retry`.
@@ -5268,6 +5316,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PrepareIn */
+        PrepareIn: {
+            /** Factory Sha */
+            factory_sha: string;
+            /** Reasons */
+            reasons: string[];
+        };
         /**
          * ProblemCase
          * @description The cases of Project problems, in their order within a severity.
@@ -5899,7 +5954,7 @@ export interface components {
              * Cause
              * @enum {string}
              */
-            cause: "long_wait" | "drain_limit";
+            cause: "long_wait" | "drain_limit" | "breaking";
             /** Done At */
             done_at: string | null;
             /** Forced At */
@@ -6784,6 +6839,11 @@ export interface components {
             /** Run Id */
             run_id: string;
         };
+        /** ServedIn */
+        ServedIn: {
+            /** Factory Sha */
+            factory_sha: string;
+        };
         /** SessionIn */
         SessionIn: {
             /** Choice */
@@ -6813,6 +6873,7 @@ export interface components {
             name?: string | null;
             /** Provider */
             provider?: string | null;
+            upgrade?: components["schemas"]["UpgradeHoldOut"] | null;
             /** User Id */
             user_id?: number | null;
         };
@@ -7775,6 +7836,45 @@ export interface components {
             /** Variant */
             variant: string;
         };
+        /**
+         * UpgradeHoldOut
+         * @description An open breaking upgrade: the commit it puts in place, since when, and when it withdraws itself.
+         */
+        UpgradeHoldOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Factory Sha */
+            factory_sha: string;
+            /**
+             * Prepared At
+             * Format: date-time
+             */
+            prepared_at: string;
+        };
+        /**
+         * UpgradeOut
+         * @description A breaking upgrade: what it puts in place over what, why it is breaking, and how it ended.
+         */
+        UpgradeOut: {
+            /** Ended At */
+            ended_at: string | null;
+            /** Factory Sha */
+            factory_sha: string;
+            /** From Sha */
+            from_sha: string;
+            /** Outcome */
+            outcome: string | null;
+            /**
+             * Prepared At
+             * Format: date-time
+             */
+            prepared_at: string;
+            /** Reasons */
+            reasons: string[];
+        };
         /** UpgradeRunOut */
         UpgradeRunOut: {
             /** Factory Sha */
@@ -7806,6 +7906,24 @@ export interface components {
             now: string;
             /** Runs */
             runs: components["schemas"]["UpgradeRunOut"][];
+        };
+        /**
+         * UpgradeStateOut
+         * @description What the deploy waits on: the open upgrade, and the runs still open, of every version.
+         */
+        UpgradeStateOut: {
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            /** Open */
+            open: boolean;
+            /** Open Runs */
+            open_runs: number;
+            /** Pending Restarts */
+            pending_restarts: number;
+            upgrade: components["schemas"]["UpgradeOut"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -13507,6 +13625,112 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    read_api_v1_upgrade_breaking_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeStateOut"];
+                };
+            };
+        };
+    };
+    prepare_api_v1_upgrade_breaking_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_v1_upgrade_breaking_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeStateOut"];
+                };
+            };
+        };
+    };
+    served_api_v1_upgrade_breaking_served_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

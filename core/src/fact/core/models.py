@@ -52,7 +52,7 @@ from fact.core.scheduler_models import (  # noqa: F401 (registers their tables o
 from fact.core.score_models import RunScore  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.scorers import ScorerRow  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.task_mirror_models import MirroredTask, TaskCursor  # noqa: F401 (registers their tables on Base.metadata)
-from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.version_models import BreakingUpgrade, FactoryVersion  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
     JSON,

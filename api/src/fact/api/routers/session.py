@@ -8,7 +8,8 @@ The UI's session, hosted or local (`docs/spec/access.md`, Auth).
   no cookie
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
   carried in the cookie; all null for a local sign-in or a service token), and whether they are a factory admin (the
-  UI's Admin entry; the local sign-in is one) and may invite (`fact.api.routers.invitations`), and the factory's halt, which every page shows (`fact.api.factory_halt`);
+  UI's Admin entry; the local sign-in is one) and may invite (`fact.api.routers.invitations`), and the factory's halt and breaking upgrade, which every page shows (`fact.api.factory_halt`,
+  `fact.api.upgrade_hold`);
   the UI sends a 401 to its login page, which a cookie whose account no `users` row has gets too
   (`fact.api.auth.viewer`)
 - `POST /api/v1/auth/logout` (`user`, `signed_in(stale=True)`): clear the session cookie, one of an unknown account
@@ -24,7 +25,7 @@ from dataclasses import replace
 from http import HTTPStatus
 from typing import Annotated
 
-from fact.api import factory_halt
+from fact.api import factory_halt, upgrade_hold
 from fact.api.auth import USER, AuthClass, Requires
 from fact.api.auth.access import is_factory_admin
 from fact.api.auth.authenticator import BEARER, Caller
@@ -35,6 +36,7 @@ from fact.api.auth.supabase import InvalidJwtError
 from fact.api.deps import get_session
 from fact.api.factory_halt import HaltOut
 from fact.api.project_access.sign_in import admit, read_identity
+from fact.api.upgrade_hold import UpgradeHoldOut
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -53,6 +55,7 @@ class SessionOut(BaseModel):
     factory_admin: bool = False  # they operate the factory: the UI shows Admin (`/admin`)
     can_invite: bool = False  # a factory admin of a factory set up to invite: Admin lists Invite beta-tester
     halt: HaltOut | None = None  # the factory's halt (the kill switch): every page shows it in a banner
+    upgrade: UpgradeHoldOut | None = None  # a breaking upgrade holding the factory: every page shows it in a banner
     user_id: int | None = None  # fact's id of the person (`users.id`), the UI's analytics person; None for the service
 
 
@@ -106,6 +109,7 @@ async def read_session(request: Request, session: Annotated[AsyncSession, Depend
         factory_admin=admin,
         can_invite=admin and request.app.state.inviter is not None,
         halt=await factory_halt.read(session),
+        upgrade=await upgrade_hold.read(session),
         user_id=request.state.viewer.user_id,
     )
 
