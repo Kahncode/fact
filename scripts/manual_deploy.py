@@ -6,7 +6,8 @@ Deploy a commit of `main` a person names, an older one included: the `Deploy` wo
 
 CI's deploy (`scripts/railway_deploy.py`) only ever moves forward; this is the way back, and the way to deploy a commit
 that kept the version. It deploys the same services the same way (`api` and `sync`, the others when their image
-changed), and waits until the API runs the commit. It never applies `.railway/`: the configuration stays `main`'s.
+changed), waits until the API runs the commit, and sets Supabase's sign-in emails to the commit's, also when the API
+already runs it, so running a failed deploy again finishes it. It never applies `.railway/`: the configuration stays `main`'s.
 
 It refuses a commit that is not on `main`, one whose CI on `main` was not green (a push of only docs has none), one
 missing a migration the running version has (its code cannot read that database: there are no downgrades), and, without
@@ -17,8 +18,8 @@ fails on a database newer than the code, and the version running stays.
 `--environment` names whose API is asked what it runs (`railway_config.VERSION_URLS`); `RAILWAY_TOKEN`, a project token
 of that same environment, is what decides where the commit goes.
 
-Nothing holds the commit there: the next version bump of `main` deploys over it. Needs `RAILWAY_TOKEN`, `GITHUB_TOKEN`
-(`actions: read`) and `GITHUB_REPOSITORY`, in a clone with `main`'s history.
+Nothing holds the commit there: the next version bump of `main` deploys over it. Needs `RAILWAY_TOKEN`, `SUPABASE_ACCESS_TOKEN`,
+`SUPABASE_PROJECT_REF`, `GITHUB_TOKEN` (`actions: read`) and `GITHUB_REPOSITORY`, in a clone with `main`'s history.
 """
 
 import argparse
@@ -31,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import railway_config
 import railway_deploy
+import supabase_deploy
 from railway_deploy import git
 
 MIGRATIONS = "core/migrations/versions"
@@ -101,8 +103,8 @@ def main(args: list[str]) -> int:
     version_url = railway_config.VERSION_URLS[options.environment]
     deployed = railway_config.deployed_sha(version_url)
     if deployed == commit:
-        print(f"manual_deploy: the API already runs {commit}; nothing to deploy")
-        return 0
+        print(f"manual_deploy: the API already runs {commit}; setting its emails")
+        return supabase_deploy.send_emails(commit)
     if not passed_ci(commit):
         return refuse([f"CI on main was not green for {commit}, or never ran"])
     if deployed is None:

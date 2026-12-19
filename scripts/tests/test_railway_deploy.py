@@ -106,3 +106,52 @@ def test_deploys_every_image_when_the_api_cannot_say_what_it_runs() -> None:
         "temporal-ui",
         "cloudflared",
     ]
+
+
+@pytest.fixture
+def emails(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Return the commits whose Supabase emails were set; setting them exits 3, so a test sees its code come through."""
+    sent: list[str] = []
+
+    def send_emails(commit: str) -> int:
+        sent.append(commit)
+        return 3
+
+    monkeypatch.setattr(railway_deploy.supabase_deploy, "send_emails", send_emails)
+    return sent
+
+
+@pytest.mark.parametrize(
+    ("redeployed", "runs", "code", "sent"),
+    [
+        (0, True, 3, [COMMIT]),  # the last step, once the API runs the commit
+        (1, True, 1, []),  # a service's deploy failed
+        (0, False, 1, []),  # the API never ran the commit
+    ],
+)
+def test_sets_the_emails_only_once_the_api_runs_the_commit(  # noqa: PLR0913 - two fixtures and the case
+    monkeypatch: pytest.MonkeyPatch, emails: list[str], redeployed: int, *, runs: bool, code: int, sent: list[str]
+) -> None:
+    monkeypatch.setattr(railway_deploy, "git", lambda *_args: "")
+    monkeypatch.setattr(railway_deploy, "redeploy", lambda _services, _commit: redeployed)
+    monkeypatch.setattr(railway_deploy, "wait_for", lambda _commit, _deployed: runs)
+    assert railway_deploy.deploy(COMMIT, DEPLOYED) == code
+    assert emails == sent
+
+
+@pytest.mark.parametrize(
+    ("deployed", "status", "code", "sent"),
+    [
+        (COMMIT, "identical", 3, [COMMIT]),  # a job run again after its emails failed finishes it
+        ("n" * 40, "behind", 0, []),  # a later commit runs: its emails stay
+    ],
+)
+def test_sets_the_emails_of_the_commit_the_api_already_runs_never_over_a_later_one(  # noqa: PLR0913 - two fixtures and the case
+    monkeypatch: pytest.MonkeyPatch, emails: list[str], deployed: str, *, status: str, code: int, sent: list[str]
+) -> None:
+    monkeypatch.setattr(railway_deploy, "git", lambda *_args: f"{'n' * 40}\n{COMMIT}")
+    monkeypatch.setattr(railway_deploy, "recent_lost_deploys", list)
+    monkeypatch.setattr(railway_deploy.railway_config, "deployed_sha", lambda: deployed)
+    monkeypatch.setattr(railway_deploy, "compare", lambda _base, _head: status)
+    assert railway_deploy.main([COMMIT]) == code
+    assert emails == sent
