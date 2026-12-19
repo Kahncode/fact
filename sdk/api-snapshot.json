@@ -1315,6 +1315,20 @@
     ],
     "type": "object"
   },
+  "sandbox_contract": {
+    "build_args": [
+      "FACT_STOCK_IMAGE"
+    ],
+    "image_requires": [
+      "a /workspace the user fact can write",
+      "the claude CLI on PATH, when the claude-code harness runs in it",
+      "the codex CLI on PATH, when the codex harness runs in it",
+      "the pi CLI on PATH, when the pi harness runs in it",
+      "the program git",
+      "the program git-lfs",
+      "the user fact (uid 1000)"
+    ]
+  },
   "schedule_yaml": {
     "additionalProperties": false,
     "properties": {
@@ -2470,5 +2484,5 @@
       "passed": 0
     }
   },
-  "version": "0.27.0"
+  "version": "0.27.1"
 }
