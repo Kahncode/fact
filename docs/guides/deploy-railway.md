@@ -87,6 +87,8 @@ When the API is down its version is unknown, so the last two are not checked. Th
 
 It never applies `.railway/`, so an old commit cannot revert the project's configuration.
 
+**Going back does not hold.** The next version bump of `main` deploys over it, and a `railway-apply` may deploy a newer bump whose deploy was canceled. Revert the bad change on `main` before the next bump.
+
 ### With no commit named
 
 Leave the SHA empty to deploy the newest commit of `main` after the one the API runs whose CI on `main` is green, by the rule of CI's own deploy (`ci_green` in `scripts/railway_deploy.py`). Its `choose` job (`scripts/deploy_choice.py`) passes over a red commit, one whose CI still runs and a push of only docs, which has no CI run; a red `test-windows` alone does not make a commit red. It looks at the newest 100 commits of `main` at most. When the API cannot say what it runs, it chooses the newest green commit.
@@ -96,8 +98,6 @@ It goes no further than a `.railway/` change that is not applied: a commit is pa
 The run's summary says which commit was chosen, or why there is nothing to deploy. With nothing to deploy, the API running that commit or a later one included, the run ends green and its deploy job is skipped. The deploy job is named after its commit (`deploy <sha>`), so a later run can tell what was deployed and how it ended.
 
 The `choose` job runs outside the `railway-production` concurrency group and without the `production` environment: it reads only CI's runs and the API's public version, never a production secret. Once the deploy job holds the group, it checks again that the chosen commit is still ahead of the one the API runs, and does nothing when another deploy went as far or further meanwhile. It refuses what a commit named by hand is refused, and it never goes back.
-
-**Going back does not hold.** The next version bump of `main` deploys over it, and a `railway-apply` may deploy a newer bump whose deploy was canceled. Revert the bad change on `main` before the next bump.
 
 ### Adding an environment
 
