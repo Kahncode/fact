@@ -81,7 +81,7 @@ async def test_every_repository_gets_every_check_and_github_is_only_read(
         }
         assert all(c["status"] in {"passed", "advice", "unknown"} and c["link"] for c in setup["checks"])
     home = _checks(setups[0])
-    assert home["merge"]["status"] == "advice"  # `rebase` is off; auto-merge off too, but no workflow auto-merges
+    assert home["merge"]["status"] == "advice"  # `rebase` is off; GitHub's auto-merge off too, which fact never uses
     assert "Allow rebase merging" in home["merge"]["message"]
     assert "auto-merge" not in home["merge"]["message"]
     assert home["labels"]["status"] == "advice"  # none of fact's labels yet

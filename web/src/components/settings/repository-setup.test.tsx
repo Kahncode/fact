@@ -31,7 +31,7 @@ function setup(labels: Schemas["SetupCheck"]["status"]): Schemas["ProjectReposit
         home: true,
         task_repository: true,
         checks: [
-          check("merge", "Merge method and auto-merge", "advice", "Turn on Allow auto-merge"),
+          check("merge", "Merge method", "advice", "Turn on Allow squash merging"),
           check("labels", "fact's labels", labels, "Of fact's 18 labels, 18 missing"),
           check(
             "branch_rules",
@@ -80,9 +80,9 @@ test("each repository has its section, each check its status, message and link, 
   );
 
   const home = await screen.findByRole("region", { name: "Repository setup · acme/home" });
-  const merge = within(home).getByRole("listitem", { name: "Merge method and auto-merge" });
+  const merge = within(home).getByRole("listitem", { name: "Merge method" });
   expect(merge).toHaveTextContent("Advice");
-  expect(merge).toHaveTextContent("Turn on Allow auto-merge");
+  expect(merge).toHaveTextContent("Turn on Allow squash merging");
   expect(within(merge).getByRole("link", { name: /Open on GitHub/ })).toHaveAttribute(
     "href",
     "https://github.com/acme/home/settings#merge",

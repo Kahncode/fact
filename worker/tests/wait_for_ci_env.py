@@ -26,6 +26,7 @@ PULL = f"/repos/{REPO}/pulls/7"
 REPOSITORY = f"/repos/{REPO}"
 RULES = f"/repos/{REPO}/rules/branches/trunk"
 BRANCH = f"/repos/{REPO}/branches/trunk"
+WORKFLOWS = f"/repos/{REPO}/contents/.github/workflows"
 SONAR_APP = 57789
 JOB_LOGS = f"/repos/{REPO}/actions/jobs/{{}}/logs"
 BLOB = "https://blob.test/logs/{}"
@@ -65,6 +66,7 @@ class FakeGitHub:
     logs: dict[int, str] = field(default_factory=dict)  # job id -> log; a missing job answers 410 (expired)
     fail_with: int | None = None
     transient: int = 0  # first check-run polls that answer 502
+    workflows: list[str] = field(default_factory=lambda: ["ci.yaml"])  # the commit's workflow files; none: no CI
     mergeable_state: str = "clean"  # what the PR says once no check ran: `dirty` when it conflicts with its base
     pull_failures: int = 0  # first PR reads that answer 502
     rules_failures: int = 0  # first reads of the default branch's rules that answer 502
@@ -91,12 +93,8 @@ class FakeGitHub:
             return self._fixed(path)
         if path == f"/repos/{REPO}/commits/{FOREIGN}":
             return httpx.Response(200, json={"sha": FOREIGN, "author": {"login": "maintainer"}})
-        if path == REPOSITORY:
-            return httpx.Response(200, json={"full_name": REPO, "default_branch": "trunk"})
-        if path == RULES:
-            return self._rules()
-        if path == BRANCH:
-            return httpx.Response(200, json={"name": "trunk", "protection": self.protection})
+        if (repository := self._repository(path)) is not None:
+            return repository
         if (actions := self._actions(path)) is not None:
             return actions
         for job_id, text in self.logs.items():
@@ -118,6 +116,19 @@ class FakeGitHub:
         for run_id, items in self.approvals.items():
             if path == f"/repos/{REPO}/actions/runs/{run_id}/approvals":
                 return httpx.Response(200, json=items)
+        return None
+
+    def _repository(self, path: str) -> httpx.Response | None:
+        """Answer the repository, its default branch's rules and protection, or its workflows; None for another path."""
+        if path == REPOSITORY:
+            return httpx.Response(200, json={"full_name": REPO, "default_branch": "trunk"})
+        if path == RULES:
+            return self._rules()
+        if path == BRANCH:
+            return httpx.Response(200, json={"name": "trunk", "protection": self.protection})
+        if path == WORKFLOWS:
+            files = [{"type": "file", "name": name} for name in self.workflows]
+            return httpx.Response(200, json=files) if files else httpx.Response(404, json={"message": "Not Found"})
         return None
 
     def _rules(self) -> httpx.Response:

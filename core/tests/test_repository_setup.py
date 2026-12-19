@@ -73,22 +73,16 @@ def test_a_default_branch_without_a_ruleset_is_advised_the_recommended_one() -> 
     assert "admins exempt" in check.message
 
 
-@pytest.mark.parametrize(
-    ("policy", "repo", "named"),
-    [
-        (MergePolicy(merge_methods=["merge"], auto_merge=False), FULL_REPO, "Allow merge commits"),
-        (MergePolicy(), FULL_REPO | {"allow_auto_merge": False}, "Allow auto-merge"),
-    ],
-)
-def test_a_merge_setting_github_refuses_is_advice_naming_it(policy: MergePolicy, repo: dict, named: str) -> None:
-    check = merge(_reads(repo=Read(value=repo)), policy)
+def test_a_merge_method_github_refuses_is_advice_naming_it() -> None:
+    check = merge(_reads(repo=Read(value=FULL_REPO)), MergePolicy(merge_methods=["merge"]))
     assert check.status is SetupStatus.ADVICE
-    assert named in check.message
+    assert "Allow merge commits" in check.message
 
 
-def test_auto_merge_off_on_github_is_fine_when_no_workflow_auto_merges() -> None:
-    check = merge(_reads(repo=Read(value=FULL_REPO | {"allow_auto_merge": False})), MergePolicy(auto_merge=False))
-    assert check.status is SetupStatus.PASSED
+def test_githubs_auto_merge_switch_does_not_matter() -> None:
+    check = merge(_reads(repo=Read(value=FULL_REPO | {"allow_auto_merge": False})), MergePolicy())
+    assert check.status is SetupStatus.PASSED  # fact merges through the API, never with GitHub's auto-merge
+    assert "auto-merge" not in check.message
 
 
 def test_a_required_approval_is_advice_only_with_auto_merge_on() -> None:

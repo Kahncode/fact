@@ -118,7 +118,7 @@ A PR with more files than GitHub lists (3,000) is an error, since a check must n
 
 ## Merge
 
-`merge_change_set` merges a PR only at the commit CI passed on. It checks again that the PR's head is still that commit and that every check there is complete and passing. The merge call names the commit too, so GitHub refuses a push in between. This closes the window between the wait for CI and the merge.
+`merge_change_set` merges a PR only at the commit CI passed on. It checks again that the PR's head is still that commit and that every check the default branch's rules count there is complete and passing: the required ones, else GitHub Actions' ([Which checks count](ci-and-review.md#which-checks-count)). A check they do not count never stops the merge. The merge call names the commit too, so GitHub refuses a push in between. This closes the window between the wait for CI and the merge.
 
 | Result | When | What follows |
 | --- | --- | --- |

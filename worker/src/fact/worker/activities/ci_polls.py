@@ -1,15 +1,17 @@
 """
 The reads of one poll of the wait for CI (`fact.worker.activities.ci`): the PR's head, its checks, and the PR itself.
 
-A poll keeps only the checks fact trusts (GitHub Actions' and those the default branch's rules require,
-`fact.worker.ci_checks`; rules the App may not read leave Actions alone). A required check that has not reported on the
-commit yet is a pending one (`ci_checks.missing`), as GitHub blocks the merge on it: the wait goes on until it reports or
-`timeout_s`, which names it among the pending checks. While no check has appeared, it also reads
-the PR: one that conflicts with its base ends the wait at once, and no check at all after `no_checks_grace_s` passes.
+A poll reads the default branch's rules on every poll and keeps only the checks they count
+(`fact.worker.merge_rules`): the required ones where checks are required, a required check not reported on the commit
+yet being a pending one (GitHub blocks the merge on it), else GitHub Actions'. Rules the App may not read leave Actions
+alone, and the log says so. While no counted check has reported, it also reads the PR: one that conflicts with its base
+ends the wait at once. Where checks are required the wait then goes on for them; where none is, a commit without a
+workflow file passes at once, and one with workflows passes once no check came within `no_checks_grace_s`.
 A transient GitHub error only skips a poll; a permanent one (`PERMANENT_STATUSES`) is raised.
 """
 
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 
 import httpx
 from fact.core.change_set_inputs import WaitForCIInput
@@ -17,39 +19,39 @@ from fact.core.enums import StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.github.checks import CICheck, list_checks
 from fact.core.types import BranchHead, PRRef
-from fact.worker.ci_checks import ApprovalWait, approval_waits, missing, required_checks, trusted
+from fact.worker.ci_checks import ApprovalWait, approval_waits
+from fact.worker.merge_rules import EXPECTED, MergeRules, has_workflows, read_rules
 from fact.worker.pr_heads import pr_head
 from fact.worker.pull_requests import merge_state
 from fact.worker.reporting import StepContext
 
 PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, commit or App not found, bad request
-UNREADABLE_RULES = frozenset({403, 404})  # the App may not read the rules or protection: GitHub Actions alone decides
 Ending = Callable[[StepContext], Awaitable[None]]
 
 
-async def _trusted(client: httpx.AsyncClient, repo: str, checks: list[CICheck], notes: list[str]) -> list[CICheck]:
-    """
-    Keep the checks fact trusts: GitHub Actions' and those the default branch's rules require (`ci_checks.trusted`).
+@dataclass(frozen=True)
+class Polled:
+    """What one poll read: the counted checks (a pending one per required check not reported), and the rules."""
 
-    A required check missing from the commit is added as pending (`ci_checks.missing`): another App may not have posted
-    it yet, and GitHub blocks the merge until it does.
+    checks: list[CICheck]
+    waits: list[ApprovalWait]  # among `checks`, those waiting for a person to approve a deployment
+    rules: MergeRules
 
-    Rules the App may not read (403, 404) leave GitHub Actions alone to decide, saying so in the step's log. Any other
-    error is raised to `_poll`, so a transient one skips the poll instead of counting only Actions for it.
-    """
-    try:
-        required = await required_checks(client, repo)
-    except GitHubError as exc:
-        if exc.status_code not in UNREADABLE_RULES:
-            raise
-        notes.append(f"reading the default branch's rules failed, counting only GitHub Actions: {exc}")
-        required = []
-    kept = [c for c in checks if trusted(c, required)]
-    if ignored := sorted({c.name for c in checks} - {c.name for c in kept}):
-        notes.append(f"ignored, neither from GitHub Actions nor required by the rules: {', '.join(ignored)}")
-    if expected := missing(checks, required):
-        notes.append(f"required, not reported on the commit yet: {', '.join(c.name for c in expected)}")
-    return [*kept, *expected]
+    @property
+    def reported(self) -> bool:
+        """Whether any counted check has appeared on the commit; a required one not reported yet has not."""
+        return any(c.status != EXPECTED for c in self.checks)
+
+
+def _note(rules: MergeRules, checks: list[CICheck], counted: list[CICheck], notes: list[str]) -> None:
+    """Say in the step's log what the rules made of the commit's checks."""
+    if not rules.readable:
+        notes.append("the App may not read the default branch's rules: counting only GitHub Actions")
+    if ignored := rules.ignored(checks):
+        why = "not required by the default branch's rules" if rules.requires_checks else "not from GitHub Actions"
+        notes.append(f"ignored, {why}: {', '.join(ignored)}")
+    if expected := [c.name for c in counted if c.status == EXPECTED]:
+        notes.append(f"required, not reported on the commit yet: {', '.join(expected)}")
 
 
 class CIPolls:
@@ -77,21 +79,26 @@ class CIPolls:
         return None
 
     @staticmethod
-    async def _no_checks(github: GitHubAccess, spec: WaitForCIInput, notes: list[str]) -> Ending | None:
+    async def _no_checks(
+        github: GitHubAccess, spec: WaitForCIInput, notes: list[str], rules: MergeRules
+    ) -> Ending | None:
         """
-        No check yet: end the wait if the PR conflicts with its base, or if no CI came within the grace; else None.
+        No counted check yet: end the wait if the PR conflicts with its base, or if no CI is coming; else None.
 
         GitHub starts no `pull_request` workflow on a PR that conflicts with its base (`mergeable_state` `dirty`), so it
         is read on every poll without checks: a conflict ends `failed_checks` with `outputs.conflict` at once, and the
-        workflow merges the base instead of waiting for a CI that never comes. Past `no_checks_grace_s` without a conflict
-        (any other state, or none known for this head yet), the repository has no CI: `passed`. A transient error
-        reading the PR only skips the poll.
+        workflow merges the base instead of waiting for a CI that never comes. Where the rules require checks, the wait
+        goes on for them. Where they require none, a commit without a workflow file has no CI and passes at once; one
+        with workflows passes past `no_checks_grace_s` (none of them runs for this change). Rules the App could not
+        read keep the grace, as they may require a check another App posts. A transient error only skips the poll.
         """
         pr = spec.pr
         try:
             token = await github.installation_token(pr.repo)
             async with github.api_client(token.token) as client:
                 state = await merge_state(client, pr.repo, pr.number, pr.head_sha, tries=1)  # the poll retries
+                waits_anyway = state == "dirty" or rules.requires_checks or not rules.readable
+                workflows = waits_anyway or await has_workflows(client, pr.repo, pr.head_sha)
         except GitHubError as exc:
             if exc.status_code in PERMANENT_STATUSES:
                 raise
@@ -108,21 +115,20 @@ class CIPolls:
                 step.finish(StepOutcome.FAILED_CHECKS, summary, {"checks": 0, "conflict": True})
 
             return conflict
-        if spec.waited_s < spec.no_checks_grace_s:
+        if rules.requires_checks or (workflows and spec.waited_s < spec.no_checks_grace_s):
             return None
+        why = "it has workflows, but none ran" if workflows else "the commit has no workflow and the rules require none"
 
         async def no_ci(step: StepContext) -> None:
-            step.log(f"no CI check or status on the commit (mergeable_state {state}): nothing to wait for")
+            step.log(f"no CI check on the commit (mergeable_state {state}), {why}: nothing to wait for")
             step.finish(StepOutcome.PASSED, f"no CI checks on {pr.head_sha[:12]}", {"checks": 0})
 
         return no_ci
 
     @staticmethod
-    async def _poll(
-        github: GitHubAccess, pr: PRRef, notes: list[str], etags: ETagCache
-    ) -> tuple[list[CICheck], list[ApprovalWait]] | None:
+    async def _poll(github: GitHubAccess, pr: PRRef, notes: list[str], etags: ETagCache) -> Polled | None:
         """
-        List the checks and those waiting for a deployment approval; None after a transient error.
+        List the checks the rules count and those waiting for a deployment approval; None after a transient error.
 
         One bad poll in an hour's wait does not end it.
         """
@@ -130,8 +136,10 @@ class CIPolls:
             token = await github.installation_token(pr.repo)  # cached until near expiry
             async with github.api_client(token.token, etags) as client:
                 checks = await list_checks(client, pr.repo, pr.head_sha)
-                kept = await _trusted(client, pr.repo, checks, notes) if checks else checks
-                return kept, await approval_waits(client, pr.repo, kept)
+                rules = await read_rules(client, pr.repo)
+                counted = rules.counted(checks)
+                _note(rules, checks, counted, notes)
+                return Polled(counted, await approval_waits(client, pr.repo, counted), rules)
         except GitHubError as exc:
             if exc.status_code in PERMANENT_STATUSES:
                 raise
