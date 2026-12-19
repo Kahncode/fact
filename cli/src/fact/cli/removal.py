@@ -1,13 +1,16 @@
 """
-Removing factory data on disk for `fact cleanup` and `fact reset`, and saying what was removed, what was kept and why.
+Removing factory data on disk, and saying what was removed, what was kept and why.
+
+Shared by `fact cleanup`, `fact reset` and the cleanup a runner and the control worker run (`fact.cli.leftovers`).
 
 A pinned checkout is renamed `.trash-<name>` before it is deleted, so a folder deleted half way is never taken for a
 pin (pins are found by SHA); a `.trash-` folder that cannot be deleted yet (a file still held on Windows) stays for
-the next `fact cleanup`.
+the next cleanup. A removed factory pin is a worktree of a repository, which `git worktree prune` then forgets.
 """
 
 import shutil
 import stat
+import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -92,3 +95,28 @@ def remove_checkout(report: Report, path: Path, label: str, why: str) -> None:
         return None
 
     report.remove(label, why, action)
+
+
+def prune_worktrees(repo: Path, report: Report) -> None:
+    """Run `git worktree prune` in the source tree; a failure is printed, not fatal."""
+    if report.dry_run:
+        report.note(f"would run `git worktree prune` in {repo}")
+        return
+    try:
+        result = subprocess.run(
+            ["git", "worktree", "prune"],  # noqa: S607
+            cwd=repo,
+            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        report.failures += 1
+        report.note(f"could not run `git worktree prune` in {repo}: {exc}")
+        return
+    if result.returncode != 0:
+        report.failures += 1
+        report.note(f"`git worktree prune` failed in {repo}: {(result.stderr or result.stdout).strip()}")
+        return
+    report.note(f"ran `git worktree prune` in {repo}")

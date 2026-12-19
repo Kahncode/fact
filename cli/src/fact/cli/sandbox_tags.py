@@ -7,6 +7,7 @@ when it builds on the stock image (`ARG FACT_STOCK_IMAGE`), the stock image's fo
 each tag is computed with each of their stock folders, and each of their stock images is kept too.
 """
 
+from collections.abc import Iterable
 from pathlib import Path
 
 from fact.cli.removal import Report
@@ -52,6 +53,21 @@ def named_tags(settings: Settings, report: Report) -> set[str] | None:
     """
     try:
         stocks = stock_folders(settings, report)
+    except OSError as exc:
+        report.keep("sandbox images", f"a factory pin's stock image cannot be read ({exc})")
+        return None
+    return tags_on(settings, report, stocks)
+
+
+def tags_on(settings: Settings, report: Report, stocks: Iterable[Path]) -> set[str] | None:
+    """
+    Return the tags of the stock images built from `stocks` and of every kept project pin's image built on each.
+
+    Shared with a runner's own cleanup (`fact.cli.leftovers`), whose remaining versions name their stock folders.
+    None when a pin's sandboxes cannot be read, so no image is taken for an orphan.
+    """
+    stocks = [stock for stock in stocks if stock.is_dir()]
+    try:
         tags = {stock_tag(stock) for stock in stocks}  # any project's light workspace, and what projects build on
         for project, folder in _project_folders(settings, report):
             tags |= {image_tag(project, folder.name, folder, stock) for stock in stocks}

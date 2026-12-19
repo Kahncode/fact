@@ -87,7 +87,7 @@ Images are built when a runner loads a version, from that version's own checkout
 
 Only runners build images. The control worker has no Docker and only checks that the folders exist. A version can thus be made current on one runner while its image does not build on another; that runner notifies it.
 
-An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` shares.
+An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` and a runner's own cleanup share: an image no remaining project version names goes once its version drained ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
 The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log. `fact.sdk.check` reports a sandbox a workflow or `default_sandbox` names that has no `Dockerfile`, so a setup or an AI edit fails before its PR.
 

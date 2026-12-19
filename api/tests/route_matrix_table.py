@@ -96,6 +96,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/runner/github-job/credentials"): Rule.GITHUB_JOB,
     ("GET", "/api/v1/runner/github-identity"): Rule.RUNNER,
     ("PUT", "/api/v1/runner/heartbeat"): Rule.POOL_TOKEN,
+    ("POST", "/api/v1/runner/ended-runs"): Rule.POOL_TOKEN,
     ("POST", "/api/v1/runner/notifications"): Rule.POOL_TOKEN,
     ("POST", "/api/v1/runner/notifications/resolve"): Rule.POOL_TOKEN,
     ("DELETE", "/api/v1/runner/token"): Rule.POOL_TOKEN,

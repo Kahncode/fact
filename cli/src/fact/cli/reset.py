@@ -16,10 +16,9 @@ from typing import Annotated
 
 import typer
 from fact.cli import light_cleanup, sandbox_cleanup, sandbox_docker, temporal_admin
-from fact.cli.cleanup import prune_worktrees
 from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, PIN_NAME, AlreadyRunningError, DevLock
-from fact.cli.removal import Report, delete
+from fact.cli.removal import Report, delete, prune_worktrees
 from fact.core.artifacts import STEP_LOGS
 from fact.core.process_records import live_records
 from fact.core.settings import REPO_ROOT, Settings, get_settings
