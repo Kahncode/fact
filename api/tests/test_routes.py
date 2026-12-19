@@ -196,6 +196,18 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_temporal_tokens.test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies",
         "test_temporal_tokens.test_without_a_key_no_jwt_is_issued",
     ],
+    ("/api/v1/account/api-tokens", "GET"): [
+        "test_api_tokens.test_a_token_is_shown_once_acts_as_its_person_and_is_refused_once_revoked",
+        "test_api_tokens.test_admin_is_offered_and_made_only_for_a_person_with_an_admin_right",
+    ],
+    ("/api/v1/account/api-tokens", "POST"): [
+        "test_api_tokens.test_a_token_is_shown_once_acts_as_its_person_and_is_refused_once_revoked",
+        "test_api_tokens.test_admin_is_offered_and_made_only_for_a_person_with_an_admin_right",
+    ],
+    ("/api/v1/account/api-tokens/{api_token_id}", "DELETE"): [
+        "test_api_tokens.test_a_token_is_shown_once_acts_as_its_person_and_is_refused_once_revoked",
+        "test_api_tokens.test_a_person_revokes_only_their_own_tokens",
+    ],
     ("/api/v1/pools", "GET"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
         "test_pool_pauses.test_a_pause_of_another_pool_of_the_project_leaves_the_pool_available",

@@ -2,6 +2,7 @@
 // The longest text each request body's field takes (its `maxLength`): longer is refused with a 422.
 
 export const LIMITS = {
+  ApiTokenCreate: { name: 200 },
   BaseTokenIn: { repository: 200 },
   BenchmarkAdd: { body: 65536, task_key: 300, title: 300 },
   BenchmarkCompareAsk: { experiment: 100, task_key: 300 },

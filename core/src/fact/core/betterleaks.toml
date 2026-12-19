@@ -13,6 +13,12 @@ regex = '''\b(fact_pool_[A-Za-z0-9_-]{43})(?:[^A-Za-z0-9_-]|$)'''
 keywords = ["fact_pool_"]
 
 [[rules]]
+id = "fact-api-token"
+description = "A fact API token (fact.api.auth.api_tokens): a person's credential, for their programs."
+regex = '''\b(fact_api_[A-Za-z0-9_-]{43})(?:[^A-Za-z0-9_-]|$)'''
+keywords = ["fact_api_"]
+
+[[rules]]
 id = "fact-run-token"
 description = "A fact run token (fact.api.auth.run_tokens): a GitHub runners job's credential for its run."
 regex = '''\b(fact_run_[A-Za-z0-9_-]{43})(?:[^A-Za-z0-9_-]|$)'''

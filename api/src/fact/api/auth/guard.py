@@ -6,6 +6,7 @@ Deny by default: every route declares exactly one class, as a dependency.
 A route declares its class with `dependencies=[USER]` (or `RUNNER`, `SERVICE`, `WEBHOOK`, `PUBLIC`, `POOL`), on the route or
 on its whole router. No credential, or one that is not valid (a revoked pool token), answers 401; a valid one of a class the route does not
 accept (`ACCEPTS`) answers 403, and so does a write the session cookie authenticates without the API's own `Origin`.
+A Read API token (`fact.api.auth.api_tokens`) is refused (403) on every method but GET and HEAD, whatever the route.
 A `webhook` route's credential is the delivery's HMAC signature (`fact.api.auth.webhook`): without a valid one, 401.
 A `presigned` route's is the URL's own signature (`fact.core.presign`), which the local artifact store issued for that
 method and key: without a valid, unexpired one, 401.
@@ -31,6 +32,7 @@ from fastapi.routing import APIRoute
 INVALID = "invalid credentials"
 READ_METHODS = frozenset({"GET", "HEAD"})  # the only methods an anonymous visitor ever passes
 SIGNED_OUT = "not signed in"
+READ_TOKEN = "a Read API token only reads"  # noqa: S105 - a message, no secret
 
 
 def unauthorized(detail: str) -> HTTPException:
@@ -104,6 +106,8 @@ def check(auth_class: AuthClass, caller: Caller, request: Request) -> None:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"a {caller.auth_class} credential cannot call a {auth_class} route")
     if caller.cookie and request.method not in SAFE_METHODS and not same_origin(request):
         raise HTTPException(HTTPStatus.FORBIDDEN, "a write from another origin")
+    if caller.api_token is not None and not caller.api_token.write and request.method not in READ_METHODS:
+        raise HTTPException(HTTPStatus.FORBIDDEN, READ_TOKEN)
 
 
 USER = Depends(Requires(AuthClass.USER))

@@ -1,9 +1,9 @@
-"""ORM models of auth (`fact.api.auth`): the local sign-in codes and the pool tokens, apart from `fact.core.models`."""
+"""ORM models of auth (`fact.api.auth`): the local sign-in codes, the pool tokens and the API tokens, apart from `fact.core.models`."""
 
 from datetime import datetime
 
 from fact.core.db import Base
-from sqlalchemy import DateTime, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -36,3 +36,25 @@ class PoolToken(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     machine_id: Mapped[str | None] = mapped_column(String(200), nullable=True)  # None: never heartbeat yet
+
+
+class ApiToken(Base):
+    """
+    A person's API token (`fact.api.auth.api_tokens`): a program calls the API as them with it, stored hashed.
+
+    `write` lets it do more than read, `admin` carries its person's admin rights (`docs/spec/access.md`, API tokens).
+    It ends at `expires_at`; a revoked one stays, refused, and is listed no more.
+    """
+
+    __tablename__ = "api_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)  # SHA-256 hex of the token
+    write: Mapped[bool] = mapped_column(Boolean)
+    admin: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

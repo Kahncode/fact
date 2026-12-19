@@ -39,10 +39,16 @@ class Who(StrEnum):
     MEMBER = "member"
     ADMIN = "admin"
     FACTORY_ADMIN = "factory_admin"  # the factory admin flag, no role
+    # people's API tokens (`route_matrix_seed.API_TOKENS`), sent as Bearer tokens, without an `Origin`
+    TOKEN_READ = "token_read"  # noqa: S105 - the admin's Read token, with Admin
+    TOKEN_MEMBER = "token_member"  # noqa: S105 - the admin's Read and write token, without Admin
+    TOKEN_OPERATOR = "token_operator"  # noqa: S105 - the factory admin's Read and write token, without Admin
+    TOKEN_FACTORY_ADMIN = "token_factory_admin"  # noqa: S105 - the factory admin's Read and write token, with Admin
     SERVICE = "service"  # the factory itself
 
 
 PEOPLE = frozenset({Who.USER, Who.VIEWER, Who.MEMBER, Who.ADMIN, Who.FACTORY_ADMIN})
+TOKENS = frozenset({Who.TOKEN_READ, Who.TOKEN_MEMBER, Who.TOKEN_OPERATOR, Who.TOKEN_FACTORY_ADMIN})
 
 
 class Outcome(StrEnum):
@@ -85,6 +91,8 @@ def headers_of(seeded: Seeded, who: Who, body: bytes) -> dict[str, str]:
         return {**headers, POOL_TOKENS_HEADER: ",".join(more)}
     if who in PEOPLE:
         return {"Cookie": f"{COOKIE}={seeded.cookies[who]}", "Origin": f"http://{HOST}"}
+    if who in TOKENS:
+        return {"Authorization": f"Bearer {seeded.api_tokens[who]}"}
     if who is Who.SERVICE:
         return auth_headers(seeded.app.state.settings)
     return {}

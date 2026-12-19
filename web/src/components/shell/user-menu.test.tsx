@@ -1,4 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
 
 import { UserMenu } from "@/components/shell/user-menu";
@@ -64,10 +65,7 @@ test("the theme choice sets the page's theme at once, is Light until then, and i
   expect(document.documentElement).toHaveAttribute("data-theme", "light");
 });
 
-test.each([
-  ["a factory admin sees Admin, which opens /admin/pools", true],
-  ["anyone else sees no Admin", false],
-])("%s", async (_, factoryAdmin) => {
+function signedIn(factoryAdmin: boolean) {
   server.use(
     http.get("/api/v1/auth/session", ({ response }) =>
       response(200).json({
@@ -78,17 +76,44 @@ test.each([
       }),
     ),
   );
+}
+
+test.each([
+  ["a factory admin sees API tokens, then Admin, which opens /admin/pools", true],
+  ["anyone else sees API tokens and no Admin", false],
+])("%s", async (_, factoryAdmin) => {
+  signedIn(factoryAdmin);
   const { router } = renderWithRouter(<UserMenu />);
   fireEvent.click(await screen.findByRole("button", { name: "Account menu, Ada" }));
   const admin = screen.queryByRole("menuitem", { name: "Admin" });
+  // in their own group, right under who is signed in
+  expect(screen.getAllByRole("menuitem")[0]).toHaveAccessibleName("API tokens");
   if (!factoryAdmin) {
     expect(admin).toBeNull();
     return;
   }
-  // in its own group, right under who is signed in
-  expect(screen.getAllByRole("menuitem")[0]).toBe(admin);
+  expect(screen.getAllByRole("menuitem")[1]).toBe(admin);
   fireEvent.click(screen.getByRole("menuitem", { name: "Admin" }));
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe("/admin/pools");
   });
+});
+
+test("API tokens opens the person's own tokens page", async () => {
+  signedIn(false);
+  const { router } = renderWithRouter(<UserMenu />);
+  fireEvent.click(await screen.findByRole("button", { name: "Account menu, Ada" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "API tokens" }));
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe("/account/api-tokens");
+  });
+});
+
+test("a visitor not signed in sees no API tokens", async () => {
+  server.use(
+    http.untyped.get("/api/v1/auth/session", () => new HttpResponse(null, { status: 401 })),
+  );
+  renderWithRouter(<UserMenu />);
+  fireEvent.click(await screen.findByRole("button", { name: "Account menu, Not signed in" }));
+  expect(screen.queryByRole("menuitem", { name: "API tokens" })).toBeNull();
 });

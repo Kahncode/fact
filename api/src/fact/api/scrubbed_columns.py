@@ -65,6 +65,8 @@ EXEMPT: dict[str, str] = {
     "pool_pauses.pool": _NAME,
     "pool_pauses.set_by": _LOGIN,
     "pool_requests.pool": _NAME,
+    "api_tokens.name": _NAME,
+    "api_tokens.token_hash": _HASH,
     "pool_tokens.pool": _NAME,
     "pool_tokens.name": _NAME,
     "pool_tokens.token_hash": _HASH,

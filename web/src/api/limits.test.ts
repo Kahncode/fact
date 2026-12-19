@@ -8,6 +8,7 @@ import { LIMITS } from "@/api/limits";
 
 /** The source files whose field uses `LIMITS.<schema>.<field>`. */
 const TYPED: Record<string, string[]> = {
+  "ApiTokenCreate.name": ["/src/components/account/create-api-token.tsx"],
   "BenchmarkAdd.body": ["/src/components/improve/add-benchmark.tsx"],
   "BenchmarkAdd.task_key": ["/src/components/improve/add-benchmark.tsx"],
   "BenchmarkAdd.title": ["/src/components/improve/add-benchmark.tsx"],

@@ -38,7 +38,7 @@ Tests read a stream event by event with `tests/sse_stream.py`, since httpx's ASG
 
 `route-policies.json` lists each route's method, path, class and policy. `tests/test_auth.py` fails when the app differs from it, so a loosened policy is a reviewed diff.
 
-The route matrix has a table of its own, `tests/route_matrix_oracle.py`. Write a route's row from its policy, never from the snapshot.
+The route matrix has a table of its own, `tests/route_matrix_table.py`, its rules in `tests/route_matrix_oracle.py`. Write a route's row from its policy, never from the snapshot.
 
 ### Auth
 
@@ -48,6 +48,7 @@ The route matrix has a table of its own, `tests/route_matrix_oracle.py`. Write a
 - `access.can` alone decides access. Access checks read rows, never GitHub.
 - Every `user` route that writes calls `audit.record` in its own body, or is in `UNRECORDED` (`tests/test_audit.py`) with why not.
 - A route that takes a run token or a pool token checks the run or the pool itself (`fact.api.auth.scope`).
+- An API token's rights are applied centrally (`guard.check`, `api_tokens.narrow`), never in a route. A route that makes a token declares `session` (`account()`, `project(..., session=True)`), which refuses every API token.
 
 ### Public projects
 

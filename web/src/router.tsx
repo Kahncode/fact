@@ -20,6 +20,7 @@ import { IMPROVE_ROUTES } from "@/improve-routes";
 import { rootRoute } from "@/root-route";
 import { inboxSearch } from "@/route-search";
 import { AdminPage } from "@/routes/admin";
+import { ApiTokensPage } from "@/routes/api-tokens";
 import { GitHubInstalledPage } from "@/routes/github-installed";
 import { homeChatsSearch } from "@/lib/chats-search";
 import { HomeChatsPage } from "@/routes/chats";
@@ -31,7 +32,7 @@ import { LOGIN_PATH } from "@/lib/session";
 
 // Pages and URLs (docs/spec/ui.md): `/` (your inbox across projects), `/chats` (every project's
 // chats), `/projects`,
-// `/new/project`, `/github/installed` (where GitHub returns after the App's install), `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
+// `/new/project`, `/github/installed` (where GitHub returns after the App's install), `/account/api-tokens` (a person's API tokens), `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
 // A signed-out browser sees `/login` and `/admin/login` (outside the app shell) and the pages of a public project, read
 // only (Public view); a page under `/admin` goes to `/admin/login`, any other to `/login`, and back to the page it asked
@@ -132,6 +133,18 @@ const adminDangerZoneRoute = createRoute({
   component: () => <AdminPage page="danger-zone" />,
 });
 
+// A person's own pages: each a fixed word under `/account`.
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/account",
+});
+
+const accountApiTokensRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: "api-tokens",
+  component: ApiTokensPage,
+});
+
 const homeChatsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chats",
@@ -153,6 +166,7 @@ export const routeTree = rootRoute.addChildren([
   projectsRoute,
   newProjectRoute,
   githubRoute.addChildren([githubInstalledRoute]),
+  accountRoute.addChildren([accountApiTokensRoute]),
   adminRoute.addChildren([
     adminIndexRoute,
     adminLoginRoute,

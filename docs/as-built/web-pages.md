@@ -194,6 +194,10 @@ An onboarding project opens on its setup (`routes/onboarding.tsx`) until it is l
 
 While the run goes it can be stopped. Once it ended, Restart runs the same task again, picking up what is on GitHub, and Abandon deletes the project and can close its PR.
 
+## API tokens
+
+`/account/api-tokens` (`routes/api-tokens.tsx`) is a person's own [API tokens](auth.md#api-tokens): a `DataTable` of name, access (Read, or Read and write, with an Admin tag), expiry and last use, or an `Empty` before the first. Revoke asks to confirm (`ConfirmDialog`); an expired token shows Expired and Remove, which revokes it without asking. Create token (`components/account/create-api-token.tsx`) asks a name, Read or Read and write, Admin only when the API offers it (`admin_offered`), and 30 days, 90 days or 1 year; the same dialog then shows the token once, in a `CopyBox`.
+
 ## Admin
 
 Admin is for factory admins: Pools, the factory project's own runner pools, and the Danger zone, framed as a project's: a row halts or releases the factory, another stops all open runs. Halting and releasing each ask for a reason, as does stopping all open runs. Nothing there is deleted, so nothing asks for a confirmation.
