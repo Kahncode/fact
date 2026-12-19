@@ -204,11 +204,11 @@ In fact's own repository a run checks with the workspace's SDK, so the SDK and i
 
 ## SDK snapshot
 
-`sdk/api-snapshot.json` holds what fact promises to projects at its version: the public `fact.sdk` names and signatures, the schemas of `project.yaml` and of a schedule file, the step protocol and the harness protocol.
+`sdk/api-snapshot.json` holds what fact promises to projects at its version: the public `fact.sdk` names and signatures, the schemas of `project.yaml` and of a schedule file, the step protocol, the harness protocol, and the sandbox contract (`fact.core.sandbox_contract`: the build arguments a project's Dockerfile gets and each requirement of its image).
 
 A change that does not move fact's version fails the tests, and so does a breaking change that moves only the patch. Before 1.0 a breaking change needs the minor.
 
-Signatures are compared as text, so any change to one is breaking, which errs toward the larger bump. Adding keyword-only parameters with defaults is the exception: every existing call still works.
+Signatures are compared as text, so any change to one is breaking, which errs toward the larger bump. Adding keyword-only parameters with defaults is the exception: every existing call still works. The image's requirements are compared the other way round: one added is breaking, since every image lacking it is refused, and one dropped is compatible.
 
 fact has one version, in the root `pyproject.toml`, which every package takes. The API checks a project's range itself, from the `project.yaml` it already reads, so refusing an incompatible project needs no state from the worker.
 
