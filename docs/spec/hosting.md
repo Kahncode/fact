@@ -75,6 +75,24 @@ Factory secrets (the App key, the database URLs, the signing keys, Temporal's ce
 
 A project is registered in one factory at a time until factories can share one, below.
 
+### Supabase's emails
+
+A deploy sets the subject and HTML of Supabase Auth's six sign-in emails, through Supabase's Management API: *Invite user*, *Magic link*, *Confirm sign up*, *Reset password*, *Change email address* and *Reauthentication*. Nobody pastes a template into the dashboard.
+
+Why: a template pasted by hand is forgotten when the layout changes, and nothing shows that it is old.
+
+They are generated from the layout of fact's own emails and committed, so a PR shows each change and a deploy of an older commit sends that commit's.
+
+Only *Magic link* signs anyone in. *Invite user* opens the login page. The other four are emails fact never asks for, but Supabase's public sign-in API may send: they share one message, that fact signs in with GitHub and has no password, so nothing changed and the email can be ignored. Their button opens the login page, and they carry no link or code of Supabase's.
+
+It is the last step of every deploy, the one by hand included, once the API runs the commit. It reads what Supabase has and sends only what differs, so an edit of these six on the dashboard lasts until the next deploy.
+
+When Supabase refuses, the deploy fails with the new version live, and running it again finishes it, even though the API already runs that commit.
+
+The deploy sets nothing else there. SMTP, the Site URL, sign-ups off and the security notices' switches are set once, by a person: they rarely change, and SMTP would put Resend's password in GitHub too.
+
+The access token is a secret of the environment's GitHub environment, scoped to that one Supabase project and to the two permissions the call needs. It belongs to a person and expires, so someone renews it. It can change any sign-in setting, sign-ups included, as Supabase offers nothing narrower; only `main` can use it.
+
 ## Temporal on Railway
 
 Temporal's database is operational state, not the record. It holds every open workflow: histories, timers, signals and gates. A closed workflow is kept 14 days, then deleted.
