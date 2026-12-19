@@ -10,7 +10,7 @@ on:
         description: "Where to deploy"
         required: true
         type: choice
-        # each a GitHub environment holding its own RAILWAY_TOKEN, and a key of `VERSION_URLS` (scripts/railway_config.py)
+        # each a GitHub environment holding its own RAILWAY_TOKEN and Supabase values, and a key of `VERSION_URLS` (scripts/railway_config.py)
         options: [production]
         default: production
       sha:
@@ -27,7 +27,7 @@ run-name: Deploy ${{ inputs.sha }} to ${{ inputs.environment }}
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}  # holds the RAILWAY_TOKEN secret; only `main` may use it
+    environment: ${{ inputs.environment }}  # holds its secrets and SUPABASE_PROJECT_REF; only `main` may use it
     # CI's deploys (.github/workflows/ci.yaml): one at a time, whoever starts it
     concurrency:
       group: railway-${{ inputs.environment }}
@@ -56,4 +56,6 @@ jobs:
           SHA: ${{ inputs.sha }}  # through the environment: never text of the command
           ENVIRONMENT: ${{ inputs.environment }}
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}  # a Railway project token for that environment alone
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}  # scoped to that environment's Supabase project
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           GITHUB_TOKEN: ${{ github.token }}

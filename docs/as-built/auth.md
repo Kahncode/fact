@@ -216,7 +216,7 @@ The address is never logged: a failure logs the service and its status code only
 
 Why accounts and not a list of invitations in fact's database: the account already is the approval ([access](../spec/access.md#sign-in-is-github-by-invitation)).
 
-The email's layout (`fact.api.invitations.emails`) is tables and inline styles in system fonts, with a plain-text version; a `prefers-color-scheme` block gives the dark colours where a mail client honours it. Supabase's own *Invite user* and *Magic link* templates are the same layout, in `deploy/supabase/emails/`, written by `scripts/supabase_emails.py`; *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link, and *Magic link*, the factory admins' email sign-in, carries that link.
+The email's layout (`fact.api.invitations.emails`) is tables and inline styles in system fonts, with a plain-text version; a `prefers-color-scheme` block gives the dark colours where a mail client honours it. Supabase Auth's six sign-in emails are the same layout (`supabase_templates`), in `deploy/supabase/emails/` with their subjects in `subjects.json`, written by `scripts/supabase_emails.py`; every deploy's last step sets them on Supabase from the deployed commit through the Management API, sending only the fields that differ (`scripts/supabase_deploy.py`). *Invite user* opens `{{ .SiteURL }}/login`, never Supabase's confirmation link; *Magic link*, the factory admins' email sign-in, carries that link; the other four (*Confirm sign up*, *Reset password*, *Change email address*, *Reauthentication*), which fact never asks for, say nothing changed and link to the login page alone.
 
 ## Local sign-in
 

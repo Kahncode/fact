@@ -45,7 +45,9 @@ Never create a service from Railway's Temporal or Postgres template. They add va
 
 Until 1.0, a version bump is a deploy. CI's `deploy` job runs on a push to `main` that moves the version in the root `pyproject.toml`, a patch included, once every CI job but the Windows tests is green.
 
-The job applies `.railway/railway.py`, then deploys the pushed commit with `railway redeploy --commit`: to `api` and `sync` always, and to the other services only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES` in `scripts/railway_deploy.py`). It ends once the API runs the commit.
+The job applies `.railway/railway.py`, then deploys the pushed commit with `railway redeploy --commit`: to `api` and `sync` always, and to the other services only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES` in `scripts/railway_deploy.py`). Once the API runs the commit, its last step sets Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`, [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)): it sends only what differs from what Supabase has, and checks it holds.
+
+When that step fails, the new version is live and the job is red, with the HTTP status and what to do: on 401 or 403, [replace the token](#the-supabase-token). Then use **Re-run failed jobs**: a job whose API already runs its commit sets the emails and nothing else. A job never sets them when the API runs a later commit, whose emails they would undo, nor when a service's deploy failed or the API never ran the commit.
 
 The commit is deployed explicitly because an apply never moves one: Railway's Infrastructure as Code holds configuration only. An apply also keeps a key the file no longer names, a branch trigger included. Railway's own deploys on a push were rejected, as they would neither wait for CI nor keep pushes in order.
 
@@ -63,11 +65,15 @@ CI holds `RAILWAY_TOKEN`, a Railway project token for `production`, as a secret 
 
 The `Railway plan` workflow runs a PR's own `.railway/railway.py`, so it has its own environment, `railway-plan`, with its own copy of the secret and the owner as required reviewer.
 
+### The Supabase token
+
+Beside it, the environment `production` holds the secret `SUPABASE_ACCESS_TOKEN`, a Supabase access token scoped to that project's Auth configuration, and the variable `SUPABASE_PROJECT_REF`, for the deploy's last step. `deploy`, `railway-apply` and the `Deploy` workflow read them; `railway-plan`, which runs a PR's code, never does. The token expires: [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails) says how to create and renew it.
+
 ## Deploying by hand
 
 Use it to go back to an older version, or to deploy a commit that kept the version. It works while the API is down.
 
-On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA. It deploys the services CI's deploy would, and ends once the API runs the commit; the control worker and the runners follow within a minute or so.
+On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA. It deploys the services CI's deploy would and, once the API runs the commit, sets Supabase's sign-in emails to the commit's, as CI's deploy does; the control worker and the runners follow within a minute or so. When the API already runs the commit, it only sets the emails: run it again after that step failed.
 
 It is a GitHub workflow and not a button in fact's admin page: a button would put a way to use the Railway token on the public API, and would be gone when the API is down, which is when it is needed.
 
@@ -87,7 +93,7 @@ It never applies `.railway/`, so an old commit cannot revert the project's confi
 
 `production` is the only environment. To add one:
 
-1. Create a GitHub environment of its name, admitting `main` only, whose `RAILWAY_TOKEN` is a Railway project token of that environment.
+1. Create a GitHub environment of its name, admitting `main` only, whose `RAILWAY_TOKEN` is a Railway project token of that environment, whose `SUPABASE_ACCESS_TOKEN` secret is a Supabase access token scoped to that environment's Supabase project, and whose `SUPABASE_PROJECT_REF` variable is that project's ref ([Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)).
 2. Add its API's version URL to `VERSION_URLS` in `scripts/railway_config.py`.
 3. Add its name to the `environment` options of `.github/workflows/deploy.yaml`.
 

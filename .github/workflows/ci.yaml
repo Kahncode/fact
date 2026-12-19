@@ -530,7 +530,7 @@ jobs:
     needs: [changes, lint, test, postgres, web, images, temporal-image]
     if: needs.changes.outputs.version == 'true'
     runs-on: ubuntu-latest
-    environment: production  # holds the RAILWAY_TOKEN secret
+    environment: production  # holds the RAILWAY_TOKEN and SUPABASE_ACCESS_TOKEN secrets, the SUPABASE_PROJECT_REF variable
     # One job of the group at a time. GitHub keeps one pending and cancels it when another queues (a newer push's, or
     # a `railway-apply`), so scripts/railway_deploy.py also deploys the newest bump whose deploy was canceled: a
     # canceled deploy is picked up by the next job of the group. It skips a commit older than the one the API runs,
@@ -543,6 +543,9 @@ jobs:
       actions: read  # CI's runs on `main`, for a canceled deploy
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}  # a Railway project token for `production`
+      # the deploy's last step sets Supabase's sign-in emails (scripts/supabase_deploy.py): a token scoped to that project
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       # `main`'s history, to order the pushes
@@ -582,6 +585,9 @@ jobs:
       pull-requests: read  # the merged PR the pushed commit came from
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      # a canceled version bump it deploys ends by setting Supabase's sign-in emails, as the `deploy` job does
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       # `main`'s history, to order the pushes

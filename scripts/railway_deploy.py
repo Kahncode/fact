@@ -12,10 +12,13 @@ than the one the API runs is not deployed: two pushes whose CI ended out of orde
 It applies `.railway/railway.py` (`scripts/railway_config.py`), from the newer checkout of the job's own and that
 commit, then deploys that commit (`railway redeploy --commit`) to `api` and `sync`, and to `control-worker`,
 `temporal`, `temporal-ui` and `cloudflared` when what their image is built from changed since the commit the API runs (or the API cannot say), and
-waits until the API runs it (`GET /api/v1/version`), so the next job in the group starts from it. The apply alone
+waits until the API runs it (`GET /api/v1/version`), so the next job in the group starts from it. Last, it sets
+Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`), also when the API already runs that very
+commit, so running a job again finishes it; never over a later commit, whose emails they would undo. The apply alone
 deploys nothing: `.railway/railway.py` names no commit. `--confirm-destructive` is passed when the push
 changed `.railway/`, a change its PR's plan showed, and holds too when the deployed commit's `.railway/` differs from
-the job's; otherwise a destructive plan fails the deploy. Needs `RAILWAY_TOKEN`, and `GITHUB_TOKEN` (`actions: read`)
+the job's; otherwise a destructive plan fails the deploy. Needs `RAILWAY_TOKEN`, `SUPABASE_ACCESS_TOKEN` and
+`SUPABASE_PROJECT_REF`, and `GITHUB_TOKEN` (`actions: read`)
 and `GITHUB_REPOSITORY` to compare commits and read CI's runs, in a clone with `main`'s history.
 """
 
@@ -32,6 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import railway_config
+import supabase_deploy
 
 WAIT_SECONDS = 20 * 60
 POLL_SECONDS = 15
@@ -166,7 +170,9 @@ def wait_for(commit: str, deployed: Callable[[], str | None], clock: Callable[[]
 
 def deploy(commit: str, deployed: str | None, version_url: str = railway_config.VERSION_URL) -> int:
     """
-    Deploy `commit` over `deployed` to the services it changes, and wait until the API runs it; an exit code.
+    Deploy `commit` over `deployed`, wait until the API runs it, then set its Supabase emails; an exit code.
+
+    It deploys the services the commit changes; the emails are `supabase_deploy`'s, and a failed step sends none.
 
     `RAILWAY_TOKEN` decides the environment (a project token is of one); `version_url` is that environment's API.
     """
@@ -176,7 +182,7 @@ def deploy(commit: str, deployed: str | None, version_url: str = railway_config.
         print(f"railway_deploy: the API does not run {commit} after {WAIT_SECONDS // 60} min", file=sys.stderr)
         return 1
     print(f"railway_deploy: the API runs {commit}")
-    return 0
+    return supabase_deploy.send_emails(commit)
 
 
 def main(args: list[str]) -> int:
@@ -193,8 +199,12 @@ def main(args: list[str]) -> int:
     if commit != options.commit:
         print(f"railway_deploy: deploying {commit}, a version bump whose deploy was canceled")
     deployed = railway_config.deployed_sha()
+    if deployed == commit:
+        # a job run again after its emails failed: finish it
+        print(f"railway_deploy: the API already runs {commit}; setting its emails")
+        return supabase_deploy.send_emails(commit)
     if not should_deploy(commit, deployed, compare):
-        print(f"railway_deploy: the API already runs {commit} or a later commit; nothing to deploy")
+        print(f"railway_deploy: the API runs a commit after {commit}; nothing to deploy")
         return 0
     confirm = options.confirm_destructive
     head = git("rev-parse", "HEAD")
