@@ -11,6 +11,7 @@ import {
   StageNodeView,
   type StageNode,
 } from "@/components/run/graph-parts";
+import { Empty } from "@/components/states";
 import { layoutGraph, type Placed, type Size } from "@/lib/graph-layout";
 import { useElementWidth } from "@/lib/use-element-width";
 import { buildGraph, type Graph } from "@/lib/run-graph";
@@ -230,7 +231,7 @@ export function RunGraph({
     now,
   );
   if (graph.nodes.length === 0) {
-    return <p className="text-sm text-muted-foreground">No stages recorded.</p>;
+    return <Empty title="No stages recorded" sketch="boat" size="small" />;
   }
   const size = annotations ? ANNOTATED_SIZE : SIZE;
   return (

@@ -37,14 +37,25 @@ One pattern shows a read in flight (`Loading`, `web/src/components/states.tsx`):
 
 ### Empty
 
-An empty state (`Empty`) always has three parts: its sketch (one per [meaning](pencil-images.md#sketches)), its title (what is empty, in the heading font), and one short line under it.
+An empty state (`Empty`) has three parts: its sketch (one per [meaning](pencil-images.md#sketches)), its title (what is empty, in the heading font), and one short line under it. Only the `small` size may leave the line out.
 
 The line is a few words in the [voice](../brand/voice.md), never an explanation: "You're free!", "What's next?".
 
 | Size | When | Look |
 | --- | --- | --- |
 | `page` | It is the whole content of a page or tab: the list it would hold is all there is | Centred in at least half the viewport, title `text-2xl`. |
-| `section` (default) | A panel, or a section within a page | Title `text-lg`. |
+| `section` | A panel, or a main section within a page that shows something else | At least 256 px high, title `text-lg`. |
+| `small` | A list or table among several on a page: a run's steps, Home's Recently finished | At least 128 px high, as a loading section, title `text-base`. |
+
+`size` is required, so each use chooses one.
+
+Before you add or change an empty state, check each of these:
+
+- **Size.** If nothing else is left on the page but its title, its actions and its sidebar, pass `size="page"`. A tab's view beside a `SideNav` (Improve's lists) is a page, not a section.
+- **Component.** Use `Empty`, never a centred block, a sketch placed by hand or a grey line of text in place of a list or table. A plain line stays only where there is no list to fill a section: a missing value ("No description."), a menu or popover, a chart's tooltip, a log, or one part of a card (Home's Queue).
+- **Title.** The title of an empty list is plural, without a full stop: "No runs yet", "No experiments yet".
+- **Sketch.** Reuse the one whose [meaning](pencil-images.md#sketches) fits, and add the new use to that table.
+- **Neighbours.** Open the same state on another list page (Runs, Tasks) and compare: they must look alike.
 
 A list a filter emptied gets one quiet line with Clear filters (`NoMatch`), never a sketch, so a miss never reads as a real empty state. Chats' Your turn leaves Clear filters out, because All is in the switch right above it.
 

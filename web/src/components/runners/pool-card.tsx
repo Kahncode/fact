@@ -210,7 +210,7 @@ export function PoolCard({ project, pool }: { project: string; pool: Pool }) {
         />
       )}
       {empty && !open && (
-        <Empty title="No runner yet" sketch="factory">
+        <Empty title="No runner yet" sketch="factory" size="section">
           <div className="flex flex-col items-center gap-3">
             <span>Nothing runs until a machine joins.</span>
             <ConnectButton onClick={connect} />

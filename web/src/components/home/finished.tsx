@@ -3,7 +3,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { latestFinishedQuery } from "@/api/finished-queries";
 import { projectsQuery } from "@/api/queries";
 import { HOME_SHOWN, HomeSection } from "@/components/home/section";
-import { ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading } from "@/components/states";
 import { FinishedTable, type Finished } from "@/components/tasks/finished-tasks";
 import { apiDate } from "@/lib/format";
 
@@ -55,7 +55,7 @@ export function HomeFinished({ project }: { project?: string | undefined }) {
         <ErrorState message="Could not load the finished tasks." onRetry={latest.refetch} />
       )}
       {!latest.pending && !latest.error && latest.rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">No task has finished yet.</p>
+        <Empty title="No finished tasks yet" sketch="seedling" size="small" />
       )}
       {latest.rows.length > 0 && <FinishedTable rows={latest.rows} across={!project} />}
     </HomeSection>

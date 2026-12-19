@@ -166,7 +166,7 @@ function NextUp({
           joined={joined}
         />
       ) : (
-        <p className="text-sm text-muted-foreground">No task is ready.</p>
+        <Empty title="No tasks ready" sketch="ticked" size="small" />
       )}
     </Group>
   );

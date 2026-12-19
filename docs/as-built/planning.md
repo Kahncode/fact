@@ -147,7 +147,7 @@ A dry run files nothing.
 
 ### Human actions
 
-The same sessions may answer `human_actions`, each a title and a body and nothing else: a step only a person can take for the task's result to work. The four prompts place `.fact/prompts/shared/human_actions.md`, which tells it apart from `blocked`. An answer with a status, labels or an unknown field is refused and listed on the step (`rejected_actions`), as a follow-up is. The run keeps those of every passed session, one per title, on its `follow_up_steps` component (`fact.sdk.follow_ups`).
+The same sessions may answer `human_actions`, each a title and a body and nothing else: a step only a person can take for the task's result to work. The four prompts place `.fact/prompts/shared/human_actions.md`, which tells it apart from `blocked`, and `human_task_body.md` beside it, which says how to write the body and which the planner's prompt places too. An answer with a status, labels or an unknown field is refused and listed on the step (`rejected_actions`), as a follow-up is. The run keeps those of every passed session, one per title, on its `follow_up_steps` component (`fact.sdk.follow_ups`).
 
 The dedupe session gets them after the follow-ups, in the same numbering, and answers `new` or `covered` for each. An `adds_to` on one is refused and the action filed as new, with the warning. When the session's answer cannot be used, each is filed as new.
 

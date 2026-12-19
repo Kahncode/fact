@@ -56,7 +56,7 @@ export function ExperimentReport({ project, experiment }: { project: string; exp
           )}
         </div>
       ) : (
-        <Empty title="Not analysed yet" sketch="coffee">
+        <Empty title="Not analysed yet" sketch="coffee" size="section">
           The jury is still out.
         </Empty>
       )}

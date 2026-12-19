@@ -44,6 +44,10 @@ CI's `web` job runs all of these but the screenshots, plus `pnpm gen:api:check`,
 - Every call to action has its icon, one per meaning (`src/lib/icons.ts`).
 - A shortcut is declared with `useShortcuts` (`src/lib/shortcuts.ts`), never with a listener of its own, so the `?` sheet lists it.
 
+### Empty states
+
+- An empty state is `Empty` (`src/components/states.tsx`), and its `size` is required: `page` whenever it is all its page or tab shows, `section` for a panel or a main section, `small` for a list among several. Never a grey line of text in place of a list. A list its filters emptied is `NoMatch`. Go through the checks in [patterns](../docs/design/patterns.md#empty) each time you add or change one.
+
 ### Addresses
 
 - A path level holds fixed words or one parameter, never both. `src/router.test.ts` checks it.

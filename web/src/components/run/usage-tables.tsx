@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { CompactNumber } from "@/components/compact-number";
 import { DataTable } from "@/components/data-table";
+import { Empty } from "@/components/states";
 import { Section } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
 import { formatDuration, formatUsd } from "@/lib/format";
@@ -235,7 +236,7 @@ export function UsageSection({
       }
     >
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No step has reported usage yet.</p>
+        <Empty title="No usage yet" sketch="clock" size="small" />
       ) : shown === "step" ? (
         <DataTable
           label="Usage per step"

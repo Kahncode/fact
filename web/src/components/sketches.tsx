@@ -12,13 +12,17 @@ export type { SketchName };
 // with no square around it in both themes. A list a filter emptied gets none (`NoMatch` in `states.tsx`), so a miss
 // never reads as a real empty state.
 
-/** How big a sketch is: `page` when the empty state is a page's or tab's whole content, `section` within a page. */
-export type SketchSize = "page" | "section";
+/**
+ * How big a sketch is: `page` when the empty state is a page's or tab's whole content, `section` for a panel or a main
+ * section within a page, `small` for a list among several on a page that shows other things.
+ */
+export type SketchSize = "page" | "section" | "small";
 
 // The side of the square each sketch's area equals; its box takes the sketch's own aspect, so the drawing fills it.
 const SIDE: Record<SketchSize, string> = {
   page: "[--sketch-side:11rem] sm:[--sketch-side:16rem]",
   section: "[--sketch-side:8rem]",
+  small: "[--sketch-side:4rem]",
 };
 
 /** An empty state's pencil drawing, every sketch the same area at a size, in a box of its own aspect. */

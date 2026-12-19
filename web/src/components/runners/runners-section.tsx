@@ -24,7 +24,7 @@ function NoPools({ project }: { project: string }) {
   const problems = useQuery(projectProblemsQuery(project)).data;
   const refused = problems?.find((problem) => problem.case === "config_refused");
   return (
-    <Empty title="No runner pool yet" sketch="factory">
+    <Empty title="No runner pool yet" sketch="factory" size="section">
       <div className="flex flex-col items-center gap-3">
         <span>
           fact cannot read <code>{PROJECT_FILE}</code>, which declares the pools. Once it is fixed,

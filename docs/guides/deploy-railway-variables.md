@@ -58,9 +58,9 @@ Optional:
 | `FACT_GITHUB_RUNNERS__AUDIENCE` | The audience a GitHub runners job's OIDC token must carry; default `fact` |
 | `FACT_LOG_LEVEL` | Default `INFO` |
 | `FACT_SENTRY__DSN` | The Sentry project's DSN. Without it nothing is sent to Sentry |
-| `SENTRY_AUTH_TOKEN` | A secret and a build argument: the UI's build uploads its source maps with it. Declare it in `API_SECRETS` |
+| `SENTRY_AUTH_TOKEN` | A secret and a build argument: the UI's build uploads its source maps with it |
 | `FACT_POSTHOG__API_KEY` | The PostHog project's key. Without it nothing is sent to PostHog |
-| `FACT_POSTHOG__HOST` | `https://eu.i.posthog.com` |
+| `FACT_POSTHOG__HOST` | `https://eu.i.posthog.com`, written in the file |
 
 The DSN and the PostHog key are public by design: `GET /api/v1/version` answers them, which configures the UI and the runners.
 
@@ -80,7 +80,7 @@ Railway's checkout leaves out git LFS files, so the `api` image's `lfs` stage fe
 
 ### `control-worker`
 
-All are in the file, as references to `api`'s: `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_ID` and `FACT_GITHUB_APP_PRIVATE_KEY`. Optional: `FACT_SENTRY__DSN` as `${{api.FACT_SENTRY__DSN}}`.
+All are in the file, as references to `api`'s: `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_ID`, `FACT_GITHUB_APP_PRIVATE_KEY` and `FACT_SENTRY__DSN`.
 
 It reaches Temporal and the API on the private network and never the database.
 
@@ -88,7 +88,7 @@ It moves older versions' runs on ([Upgrades](../as-built/upgrades.md)): a run in
 
 ### `sync`
 
-All are in the file, as references to `api`'s: `FACT_DATABASE_URL`, `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_ID` and `FACT_GITHUB_APP_PRIVATE_KEY`. Optional, as references too: `FACT_SENTRY__DSN`, `FACT_POSTHOG__API_KEY` and `FACT_POSTHOG__HOST`.
+All are in the file, as references to `api`'s: `FACT_DATABASE_URL`, `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_ID`, `FACT_GITHUB_APP_PRIVATE_KEY`, `FACT_SENTRY__DSN`, `FACT_POSTHOG__API_KEY` and `FACT_POSTHOG__HOST`.
 
 A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly passes never overlap.
 
@@ -116,9 +116,9 @@ fact's own bugs go to Sentry and product analytics to PostHog, both in the EU an
 3. **Cron monitors.** Nothing to create: each check-in declares its own, so `sync` and `control-worker` appear in **Crons** after the first deploy with the DSN.
 4. **Uptime monitor.** In **Alerts > Uptime Monitors > Add**: URL `https://api.sofact.dev/health`, method `GET`, interval 1 minute, environment `production`. Sentry retries a failure before it calls the API down.
 5. **Alerts.** Monitors are the only thing that alerts. In **Alerts > Create Alert**, for the uptime monitor and each cron monitor, notify the factory's admins by email when it goes down and when it recovers. Remove the issue alert rule Sentry creates with a new project, so a new error emails no one.
-6. **PostHog project.** Create one in the EU cloud. Its project API key is `FACT_POSTHOG__API_KEY` and `https://eu.i.posthog.com` is `FACT_POSTHOG__HOST`, both on `api` and referenced by `sync`.
+6. **PostHog project.** Create one in the EU cloud. Its project API key is `FACT_POSTHOG__API_KEY` on `api`, referenced by `sync`.
 7. **PostHog settings.** Turn on **Cookieless server hash mode**: a signed-out viewer of a public project is counted without cookies, and PostHog drops such events otherwise. Add the group type `project` (**Group analytics**). Leave autocapture, heatmaps, session replay and surveys off.
-8. **Apply.** Add the variables to `.railway/railway.py`, [apply](deploy-railway.md#changing-the-project) and set their values in Railway.
+8. **Set the values** of `FACT_SENTRY__DSN`, `SENTRY_AUTH_TOKEN` and `FACT_POSTHOG__API_KEY` on `api` in Railway, then deploy the change. `.railway/railway.py` already declares them.
 
 The `sync` monitor expects a pass every hour: late after 10 minutes, at most 60 minutes a pass. The `control-worker` monitor expects a check-in every 5 minutes and counts it missed after 15.
 

@@ -58,6 +58,8 @@ No one is there to talk to during this session, so decide and go on: when the ta
 
 $shared_human_actions
 
+$shared_human_task_body
+
 $shared_testing
 
 ## Final answer

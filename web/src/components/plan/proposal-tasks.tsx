@@ -67,7 +67,7 @@ export function ProposalTasks({
   if (!proposal || proposal.create.length + proposal.edit.length === 0) {
     if (written) return <CommittedTasks project={project} written={written} />;
     return (
-      <Empty title="No proposal yet" sketch="seedling">
+      <Empty title="No proposal yet" sketch="seedling" size="section">
         Questions first.
       </Empty>
     );

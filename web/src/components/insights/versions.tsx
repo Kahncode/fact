@@ -2,6 +2,7 @@ import type { KeyboardEvent } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
+import { Empty } from "@/components/states";
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatDuration, formatExact } from "@/lib/format";
 import { formatDecimal, formatShare } from "@/lib/insights";
@@ -142,7 +143,7 @@ export function VersionsTable({
   onPick: (version: number) => void;
 }) {
   if (versions.length === 0) {
-    return <p className="text-sm text-muted-foreground">No version ran it in this range.</p>;
+    return <Empty title="No versions in this range" sketch="boat" size="small" />;
   }
   return (
     <DataTable

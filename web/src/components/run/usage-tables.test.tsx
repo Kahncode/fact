@@ -62,7 +62,7 @@ test("with one harness and model there is no per-model view", () => {
 
 test("a run with no usage yet says so", () => {
   render(<UsageSection run={{ steps: [step({})], manifest: null }} onSelect={() => undefined} />);
-  expect(screen.getByText("No step has reported usage yet.")).toBeInTheDocument();
+  expect(screen.getByText("No usage yet")).toBeInTheDocument();
 });
 
 test("a harness and model's row names what ran under it where that differs from what was asked", () => {

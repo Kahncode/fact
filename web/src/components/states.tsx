@@ -45,34 +45,33 @@ export function Loading({
   );
 }
 
+const EMPTY_SIZES: Record<SketchSize, { box: string; title: string }> = {
+  page: { box: "min-h-[50vh] gap-3 py-12", title: "mt-2 text-2xl" },
+  section: { box: "min-h-64 gap-2 py-10", title: "mt-1 text-lg" },
+  small: { box: "min-h-32 gap-1 py-4", title: "text-base" },
+};
+
 /**
  * Nothing there yet: its sketch (one per meaning, `sketches.tsx`), what is empty (the title, a line in the heading
- * font, not a heading in the outline) and, always, a line under it saying what fills it or what to do. `page` when it
- * is the whole content of a page or tab (the list it would hold is all there is): centred in the space the content
- * would take; `section` (default) for a panel or a section within a page.
+ * font, not a heading in the outline) and a line of a few words under it, never an explanation; only `small` may leave
+ * that line out. `size` has no default, so each use chooses: `page` when it is the whole content of a page or tab,
+ * beside its title and sidebar (the list it would hold is all there is); `section` for a panel or a main section of a
+ * page; `small` for a list among several. Each keeps a least height. The rules are in docs/design/patterns.md, Empty.
  */
 export function Empty({
   title,
   sketch,
-  size = "section",
+  size,
   children,
-}: {
-  title: string;
-  sketch: SketchName;
-  size?: SketchSize;
-  children: ReactNode;
-}) {
-  const page = size === "page";
+}: { title: string; sketch: SketchName } & (
+  { size: "page" | "section"; children: ReactNode } | { size: "small"; children?: ReactNode }
+)) {
+  const { box, title: titleClass } = EMPTY_SIZES[size];
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center text-center",
-        page ? "min-h-[50vh] gap-3 py-12" : "gap-2 py-10",
-      )}
-    >
+    <div className={cn("flex flex-col items-center justify-center text-center", box)}>
       <Sketch name={sketch} size={size} />
-      <p className={cn("font-heading", page ? "mt-2 text-2xl" : "mt-1 text-lg")}>{title}</p>
-      <div className="max-w-prose text-muted-foreground">{children}</div>
+      <p className={cn("font-heading", titleClass)}>{title}</p>
+      {children && <div className="max-w-prose text-muted-foreground">{children}</div>}
     </div>
   );
 }
