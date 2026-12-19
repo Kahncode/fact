@@ -12,7 +12,7 @@ from follow_fakes import NEW, OLD
 
 def test_the_api_client_reads_the_runs_and_records_each_restart(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[str, str, bytes]] = []
-    restart = {"cause": "long_wait", "stop_at": "2026-12-01T12:00:00Z", "forced_at": None, "done_at": None}
+    restart = {"cause": "drain_limit", "stop_at": "2026-12-01T12:00:00Z", "forced_at": None, "done_at": None}
     row = {
         "run_id": "r1",
         "project": "acme",
@@ -21,7 +21,6 @@ def test_the_api_client_reads_the_runs_and_records_each_restart(monkeypatch: pyt
         "outcome": None,
         "factory_sha": OLD[:12],
         "superseded_at": "2026-12-01T11:00:00Z",
-        "long_wait": True,
         "restart": restart | {"note": None},
     }
 
@@ -38,7 +37,7 @@ def test_the_api_client_reads_the_runs_and_records_each_restart(monkeypatch: pyt
     api = HttpUpgradeApi()
 
     found = api.upgrade_runs()
-    api.record_restart("r1", "long_wait")
+    api.record_restart("r1", "drain_limit")
     api.update_restart("r1", forced=True)
     api.stop("r1", REASON, force=True)
 
@@ -50,8 +49,7 @@ def test_the_api_client_reads_the_runs_and_records_each_restart(monkeypatch: pyt
             None,
             OLD[:12],
             datetime(2026, 12, 1, 11, tzinfo=UTC),
-            long_wait=True,
-            restart=Restart("long_wait", datetime(2026, 12, 1, 12, tzinfo=UTC), None),
+            restart=Restart("drain_limit", datetime(2026, 12, 1, 12, tzinfo=UTC), None),
         )
     ]
     assert [(m, p) for m, p, _ in calls[1:]] == [

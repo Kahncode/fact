@@ -6009,17 +6009,14 @@ export interface components {
         RestartIn: {
             /**
              * Cause
-             * @enum {string}
+             * @constant
              */
-            cause: "long_wait" | "drain_limit";
+            cause: "drain_limit";
         };
         /** RestartOut */
         RestartOut: {
-            /**
-             * Cause
-             * @enum {string}
-             */
-            cause: "long_wait" | "drain_limit" | "breaking";
+            /** Cause */
+            cause: string;
             /** Done At */
             done_at: string | null;
             /** Forced At */
@@ -7944,8 +7941,6 @@ export interface components {
         UpgradeRunOut: {
             /** Factory Sha */
             factory_sha: string;
-            /** Long Wait */
-            long_wait: boolean;
             /** Outcome */
             outcome: string | null;
             /** Project */

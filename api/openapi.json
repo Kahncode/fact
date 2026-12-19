@@ -6598,10 +6598,7 @@
       "RestartIn": {
         "properties": {
           "cause": {
-            "enum": [
-              "long_wait",
-              "drain_limit"
-            ],
+            "const": "drain_limit",
             "title": "Cause",
             "type": "string"
           }
@@ -6615,11 +6612,6 @@
       "RestartOut": {
         "properties": {
           "cause": {
-            "enum": [
-              "long_wait",
-              "drain_limit",
-              "breaking"
-            ],
             "title": "Cause",
             "type": "string"
           },
@@ -12244,10 +12236,6 @@
             "title": "Factory Sha",
             "type": "string"
           },
-          "long_wait": {
-            "title": "Long Wait",
-            "type": "boolean"
-          },
           "outcome": {
             "anyOf": [
               {
@@ -12306,7 +12294,6 @@
           "outcome",
           "factory_sha",
           "superseded_at",
-          "long_wait",
           "restart"
         ],
         "title": "UpgradeRunOut",

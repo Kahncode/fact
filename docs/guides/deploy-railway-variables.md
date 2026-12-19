@@ -84,7 +84,7 @@ All are in the file, as references to `api`'s: `FACT_SERVICE_TOKEN`, `FACT_GITHU
 
 It reaches Temporal and the API on the private network and never the database.
 
-It moves older versions' runs on ([Upgrades](../as-built/upgrades.md)): a run in a long wait is stopped and its task starts again on the current version, and so is a run still open 2 h (`upgrade.drain_limit`) after its version stopped being current. One not stopped within 10 minutes (`upgrade.stop_limit`) is terminated first.
+It moves older versions' runs on ([Upgrades](../as-built/upgrades.md)): a run still open 24 h (`upgrade.drain_limit`) after its version stopped being current, computing or waiting on a person, is stopped and its task starts again on the current version. One not stopped within 10 minutes (`upgrade.stop_limit`) is terminated first.
 
 ### `sync`
 
