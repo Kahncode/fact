@@ -19,7 +19,7 @@ from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.git_inputs import CheckpointResult
 from fact.core.review_inputs import ReviewEvent, WaitForReviewInput
 from fact.core.step_inputs import AgentStepInput
-from fact.core.types import RunResult, StepResult
+from fact.core.types import RunResult, StepResult, WorkspaceHandle
 from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.loader import sandbox_runner
 from gate_harness import POLL_S, WAIT_S, open_gate, until_status
@@ -63,6 +63,22 @@ class AgentWorks(FakeActivities):
                 await asyncio.sleep(POLL_S)
         finally:
             self.calls.append(("session_stopped", spec.stage_id))
+
+
+@dataclass
+class SlowTeardown(FakeActivities):
+    """The first teardown, a long wait's, runs until it is canceled."""
+
+    tearing_down: asyncio.Event = field(default_factory=asyncio.Event)
+
+    @activity.defn(name=TEARDOWN_WORKSPACE)
+    async def teardown_workspace(self, handle: WorkspaceHandle) -> None:
+        self._call(TEARDOWN_WORKSPACE, handle)
+        first = not self.tearing_down.is_set()
+        self.tearing_down.set()
+        while first:
+            activity.heartbeat()
+            await asyncio.sleep(POLL_S)
 
 
 async def _at_stage(handle: WorkflowHandle, stage: str) -> None:
@@ -109,6 +125,18 @@ async def test_stop_at_a_gate_leaves_a_handoff_naming_the_commits_pushed_before_
     reports = [(r.event, r.detail) for r in fakes.of(REPORT_STATUS)]
     assert reports[-1] == ("stopped", "restart on the new prompts")  # the task is held, said why
     assert [e for e, _ in reports].count("gate_opened") == 1  # the gate was never answered
+
+
+async def test_a_stop_that_interrupts_a_best_effort_activity_before_a_wait_is_not_lost() -> None:
+    fakes = SlowTeardown(implement_script=[blocked("v1 or v2?")], gate_decisions=None)
+    async with started_standard(fakes, "run-stop-entering-wait") as (_, handle):
+        async with asyncio.timeout(WAIT_S):
+            await fakes.tearing_down.wait()
+        await handle.cancel(reason="restart")
+        result: RunResult = await handle.result()  # taken for a failed teardown, the run would wait at its gate
+
+    assert result.outcome == RunOutcome.STOPPED
+    assert finished(fakes) == RunOutcome.STOPPED
 
 
 async def test_stop_in_review_keeps_the_pr_for_the_next_run() -> None:

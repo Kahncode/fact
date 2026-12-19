@@ -221,6 +221,8 @@ class Run(RunWorkspace):
         Run activity `name` as its spec says (`fact.sdk.activities`), unless the run was stopped; compute needs a slot.
 
         On a `github` pool, a workspace activity is bound by the job's time limit (`GitHubRunnerSteps.within_limit`).
+        An activity a stop interrupts raises `CancelledError`, never the `ActivityError` a best-effort caller logs:
+        Temporal delivers the stop once, so a caller going on would lose it and wait for good.
         """
         self.raise_if_stopped()
         self.github_runner.refuse_past_limit(name)
@@ -240,6 +242,9 @@ class Run(RunWorkspace):
         started = workflow.now()
         try:
             return await self.github_runner.within_limit(name, call)
+        except ActivityError:
+            self.raise_if_stopped()
+            raise
         finally:
             self.interactive.note_ran(name, started)  # a running turn's timings
 

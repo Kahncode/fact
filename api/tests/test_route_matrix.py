@@ -4,9 +4,9 @@ The route matrix: every route allows exactly what its policy says to every calle
 Each route of `route_matrix_table.TABLE` is sent by every principal (people of each role and a factory admin
 among them) about a public, a private and an internal
 project and must answer what the table says; a route with no row, or a row with no route, fails, and so does a route
-made looser than its row (a policy changed in place, `can` letting anyone in). One seeded API serves each half of it:
-an allowed write is sent `{}` and refused (422) when it takes a body, and none that passes removes what a later
-request is decided on (a project, a run, a pool token in use).
+made looser than its row (a policy changed in place, `can` letting anyone in). One seeded API serves each method's
+routes to each half of the callers: an allowed write is sent `{}` and refused (422) when it takes a body, and none
+that passes removes what a later request is decided on (a project, a run, a pool token in use).
 """
 
 from collections.abc import AsyncIterator
@@ -49,19 +49,13 @@ CALLERS = {
 
 
 @pytest.mark.parametrize("callers", CALLERS.values(), ids=CALLERS.keys())
-async def test_every_route_answers_each_caller_as_its_table_row_says(seeded: Seeded, callers: list[Who]) -> None:
-    found = [
-        cell
-        for method, path in sorted(TABLE, key=_reads_first)
-        for cell in await mismatches(seeded, method, path, callers)
-    ]
+@pytest.mark.parametrize("method", sorted({method for method, _ in TABLE}))
+async def test_every_route_answers_each_caller_as_its_table_row_says(
+    seeded: Seeded, method: str, callers: list[Who]
+) -> None:
+    paths = sorted(path for of, path in TABLE if of == method)
+    found = [cell for path in paths for cell in await mismatches(seeded, method, path, callers)]
     assert found == []
-
-
-def _reads_first(route: tuple[str, str]) -> tuple[bool, str, str]:
-    """Order the reads first and the deletes last, so a read finds the seeded world as it was."""
-    method, path = route
-    return method != "GET", method == "DELETE", path
 
 
 def _policy(seeded: Seeded, method: str, path: str) -> Policy:
