@@ -12,7 +12,8 @@ the commit; `withdraw` when it failed). It decides whether the upgrade from the 
 breaking, with `fact.core.migration_rules.breaking_between`'s two rules (`API_COMPAT`, the migrations) read from git
 (`breaking_reasons`); a commit git cannot read counts as breaking. When it is, it asks the API to prepare the upgrade
 (every open run stops, nothing new starts), waits until no run is open, deploys, and withdraws the upgrade when the
-deploy fails, so the tasks start again on the version still running; the control worker carries it out once it
+deploy fails before the API runs the commit, so the tasks start again on the version still running (a step failing
+after it, such as the Supabase emails, leaves the upgrade to the new version); the control worker carries it out once it
 serves the new version. Any other deploy stops nothing. When the API does not answer, or predates the routes (404),
 nothing can be prepared and the deploy goes on: it is how the factory comes back.
 
@@ -199,7 +200,10 @@ def held(commit: str, deployed: str | None, version_url: str, step: Callable[[],
         return 1
     code = step()
     if code and url is not None:
-        withdraw(url)
+        if railway_config.deployed_sha(version_url) == commit:  # it failed after the commit was in place (emails)
+            print(f"breaking_deploy: the API runs {commit[:12]}: the control worker carries the upgrade out")
+        else:
+            withdraw(url)
     return code
 
 

@@ -100,6 +100,7 @@ class FakeApi:
         self.open_runs, self.open = open_runs, False
         self.down: str | None = None  # `unreachable` or `refused`: every call fails so
         self.stuck = False  # the runs never end
+        self.serving = OLD  # the commit the API runs once the deploy step returns
 
     def __call__(self, method: str, url: str, body: dict | None = None) -> dict:
         assert url == ROUTE
@@ -123,6 +124,7 @@ class FakeApi:
 def api(monkeypatch: pytest.MonkeyPatch) -> FakeApi:
     fake = FakeApi()
     monkeypatch.setattr(breaking_deploy, "call", fake)
+    monkeypatch.setattr(breaking_deploy.railway_config, "deployed_sha", lambda _url: fake.serving)
     monkeypatch.setattr(
         breaking_deploy, "breaking_reasons", lambda _old, new: ["API_COMPAT 2 -> 3"] if new == NEW else []
     )
@@ -162,11 +164,21 @@ def test_any_other_deploy_stops_none(api: FakeApi) -> None:
     assert (seen, api.calls) == ([[], []], [])
 
 
-def test_a_failed_deploy_withdraws_the_upgrade(api: FakeApi) -> None:
+@pytest.mark.parametrize(
+    ("serving", "withdrawn"),
+    [
+        (OLD, True),  # the deploy failed: the tasks start again on the version still running
+        (NEW, False),  # a step after it failed (the emails): the new version carries the upgrade out
+    ],
+)
+def test_a_failed_deploy_withdraws_the_upgrade_unless_the_commit_is_in_place(
+    api: FakeApi, serving: str, *, withdrawn: bool
+) -> None:
+    api.serving = serving
     _, step = _deploy(api, code=FAILED)
 
     assert breaking_deploy.held(NEW, OLD, VERSION_URL, step) == FAILED
-    assert (api.calls[-1], api.open) == ("DELETE", False)
+    assert ("DELETE" in api.calls, api.open) == (withdrawn, not withdrawn)
 
 
 def test_with_the_api_down_the_deploy_goes_on_without_preparing(api: FakeApi) -> None:
