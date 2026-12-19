@@ -137,7 +137,7 @@ The delivery's id is committed first, then the answer is sent and the delivery h
 
 | Event | Effect |
 | --- | --- |
-| An issue, its sub-issues or its dependencies | the issues named are hydrated and their pools filled |
+| An issue, its sub-issues or its dependencies | the issues named are hydrated, one delivery at a time, and their pools filled |
 | A label renamed or deleted | the mirrored issues carrying it are hydrated |
 | A review, a comment, a completed check suite, a PR pushed to or closed | `github_event` is signaled to each open run of that PR or issue |
 | A PR closed (merged or not) | the open change sets of finished runs holding it are read and their end recorded, as the pull requests phase does (`fact.api.webhooks.change_set_ends`) |
@@ -146,6 +146,8 @@ The delivery's id is committed first, then the answer is sent and the delivery h
 | Members and teams | roles are read again ([auth](auth.md)) |
 
 Nothing acts on a payload: it only says what to read again from GitHub. A lost delivery therefore only delays work.
+
+Issue deliveries take turns (`fact.api.webhooks.issues`), and one waiting holds no database connection. A bulk edit sends a hundred at once; handled together, each held a connection while it read GitHub and they deadlocked on the same rows, which left none for the UI's requests.
 
 In the workflow, the signal raises a counter for that PR or issue, and a wait compares it with the value at its own start. A counter needs no reset, and an old event never wakes a later wait.
 
