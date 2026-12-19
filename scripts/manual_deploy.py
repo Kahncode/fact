@@ -2,7 +2,7 @@
 Deploy a commit of `main` a person names, an older one included: the `Deploy` workflow (`.github/workflows/deploy.yaml`).
 
     uv run --no-project python scripts/manual_deploy.py <sha> [--environment production]
-        [--allow-api-compat-change]
+        [--allow-api-compat-change] [--chosen]
 
 CI's deploy (`scripts/railway_deploy.py`) only ever moves forward; this is the way back, and the way to deploy a commit
 that kept the version. It deploys the same services the same way (`api` and `sync`, the others when their image
@@ -14,6 +14,10 @@ missing a migration the running version has (its code cannot read that database:
 `--allow-api-compat-change`, one with a lower `API_COMPAT` (it refuses the calls of the workers still finishing runs on
 the newer version). When the API cannot say what it runs, the last two are not checked: the pre-deploy migration still
 fails on a database newer than the code, and the version running stays.
+
+`--chosen` says the commit was not named by a person but chosen by `scripts/deploy_choice.py` before this job held the
+deploys' concurrency group: once it holds it, a commit the API runs, or one before the commit it runs, is not deployed,
+as another deploy went further meanwhile, and nothing is done (its emails were that deploy's).
 
 `--environment` names whose API is asked what it runs (`railway_config.VERSION_URLS`); `RAILWAY_TOKEN`, a project token
 of that same environment, is what decides where the commit goes.
@@ -100,12 +104,18 @@ def main(args: list[str]) -> int:
     parser.add_argument("sha", help="a commit of `main`, at least 7 characters")
     parser.add_argument("--environment", choices=railway_config.VERSION_URLS, default="production")
     parser.add_argument("--allow-api-compat-change", action="store_true")
+    parser.add_argument("--chosen", action="store_true", help="chosen by deploy_choice.py: never go back")
     options = parser.parse_args(args)
     commit = on_main(options.sha.strip().lower(), git("rev-list", "--first-parent", "origin/main").split())
     if commit is None:
         return refuse([f"{options.sha!r} names no single commit of main"])
     version_url = railway_config.VERSION_URLS[options.environment]
     deployed = railway_config.deployed_sha(version_url)
+    if options.chosen and not railway_deploy.should_deploy(commit, deployed, railway_deploy.compare):
+        print(
+            f"manual_deploy: the API runs {deployed}, not before {commit}: another deploy went further; nothing to do"
+        )
+        return 0
     if deployed == commit:
         print(f"manual_deploy: the API already runs {commit}; setting its emails")
         return supabase_deploy.send_emails(commit)

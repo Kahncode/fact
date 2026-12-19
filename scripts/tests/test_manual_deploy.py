@@ -47,6 +47,13 @@ class Repository:
         command = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args]
         return subprocess.run(command, cwd=self.path, capture_output=True, text=True, check=True).stdout.strip()  # noqa: S603
 
+    def compare(self, base: str, head: str) -> str:
+        """GitHub's comparison of `head` against `base`, from this repository's history."""
+        if base == head:
+            return "identical"
+        ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", base, head], cwd=self.path, check=False)  # noqa: S603, S607
+        return "ahead" if ancestor.returncode == 0 else "behind"
+
     def commit(self, migrations: dict[str, str], compat: int) -> str:
         files = {f"{manual_deploy.MIGRATIONS}/{name}": text for name, text in migrations.items()}
         files[manual_deploy.API_COMPAT_FILE] = f"API_COMPAT = {compat}\n"
@@ -65,6 +72,7 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repository:
     monkeypatch.setattr(manual_deploy.railway_deploy, "github", lambda _path: {"workflow_runs": [{"id": 1}]})
     monkeypatch.setattr(manual_deploy.railway_deploy, "run_jobs", lambda _run_id: found.jobs)
     monkeypatch.setattr(manual_deploy.railway_config, "deployed_sha", lambda _url: found.deployed)
+    monkeypatch.setattr(manual_deploy.railway_deploy, "compare", found.compare)
 
     def deploy(commit: str, _deployed: str | None, _version_url: str) -> int:
         found.went_out.append(commit)
@@ -114,3 +122,13 @@ def test_sets_the_emails_when_the_api_already_runs_the_commit(repository: Reposi
     assert manual_deploy.main([repository.old]) == 0
     assert repository.went_out == []
     assert repository.emails == [repository.old]
+
+
+@pytest.mark.parametrize(("deployed", "went_out"), [("old", ["new"]), ("new", []), ("off_main", [])])
+def test_deploys_a_chosen_commit_only_while_it_is_ahead_of_what_runs(
+    repository: Repository, deployed: str, went_out: list[str]
+) -> None:
+    repository.deployed = getattr(repository, deployed)  # another deploy may have gone further meanwhile
+    assert manual_deploy.main([repository.new, "--chosen"]) == 0
+    assert repository.went_out == [getattr(repository, name) for name in went_out]
+    assert repository.emails == []
