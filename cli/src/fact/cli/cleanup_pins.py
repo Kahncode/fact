@@ -82,7 +82,9 @@ def drop_versions(decision: Decision, delete_versions: DeleteVersions, report: R
         failed = [f"{d}@{b}: {errors[(d, b)]}" for d, b in generation.versions() if (d, b) in errors]
         if failed:
             report.failures += 1
-            decision.keep.append((generation, f"Temporal refused to delete {'; '.join(failed)}; retried next time"))
+            refused = f"Temporal refused to delete {'; '.join(failed)}; retried next time"
+            decision.keep.append((generation, refused))
+            report.keep(f"generation {generation.id}", refused)
             continue
         for deployment, build_id in (v for v in generation.versions() if v not in kept):
             report.remove(f"Temporal version {deployment}@{build_id}", f"generation {generation.id} is {why}", _none)
