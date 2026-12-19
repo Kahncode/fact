@@ -171,6 +171,7 @@ async def test_builds_each_sandbox_once(
 
 
 @needs_docker
+@pytest.mark.usefixtures("unchecked")
 async def test_a_failed_build_refuses_the_version_only(settings: Settings, tmp_path: Path, project: str) -> None:
     broken, fine = Home(tmp_path / "broken"), Home(tmp_path / "fine")
     broken.push(_sandbox_files(dockerfile="FROM scratch\nRUN false\n"))
