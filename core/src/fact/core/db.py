@@ -94,10 +94,17 @@ def ensure_db_dir(url: URL | str) -> None:
         Path(database).parent.mkdir(parents=True, exist_ok=True)
 
 
+# The pooler gives the factory 15 connections in all (`docs/as-built/database.md`, Engine): the API's engine stays at 10,
+# which leaves some for the task sync and a migration.
+POSTGRES_POOL_SIZE, POSTGRES_MAX_OVERFLOW = 5, 5
+
+
 def create_engine(url: URL | str) -> AsyncEngine:
     if is_postgres(url):
         # the pooler closes idle connections: check one before use rather than fail the request it serves
-        return create_async_engine(url, pool_pre_ping=True)
+        return create_async_engine(
+            url, pool_pre_ping=True, pool_size=POSTGRES_POOL_SIZE, max_overflow=POSTGRES_MAX_OVERFLOW
+        )
     ensure_db_dir(url)
     engine = create_async_engine(url)
     event.listen(engine.sync_engine, "connect", _set_sqlite_pragmas)

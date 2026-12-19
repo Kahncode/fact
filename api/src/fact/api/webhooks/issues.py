@@ -7,6 +7,11 @@ repository changes every mirrored issue there carrying it. Only issues the mirro
 repository, or already mirrored (an issue a task references). A transferred issue leaves the mirror under its old key
 and is read under its new one; a deleted one is gone from GitHub, so hydrating it removes it. GitHub stays the state:
 nothing is taken from the payload but which issues to read.
+
+Deliveries refresh the mirror one at a time in this process (`state.issue_deliveries`): a refresh holds a database
+connection while it reads GitHub and writes rows its neighbours write too, so a burst handled at once (a bulk edit sends
+a hundred) takes every connection the API has and deadlocks. One waiting its turn holds no connection. Only load depends
+on the lock: a writer elsewhere (the sync, a hydrate) is met as a write conflict (`fact.api.mirror.conflicts`).
 """
 
 import httpx
@@ -46,7 +51,7 @@ async def refresh_issues(state: State, event: str, payload: Payload) -> set[str]
     """Refresh the mirror for an issue event; return the projects whose pools `start_next` should fill."""
     settings, projects = state.settings, set[str]()
     app = github_app.shared_app(settings)
-    async with state.sessions() as session:
+    async with state.issue_deliveries, state.sessions() as session:
         synced = await synced_repos(session, settings, await registered(session), app)
         if (old := transferred_away(event, payload)) is not None and (project := await forget(session, old)):
             projects.add(project)
