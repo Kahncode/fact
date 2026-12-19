@@ -148,7 +148,7 @@ Each rule fires on the change of state, not on a state recorded again, and stamp
 
 Reading resolves the types that only inform (`INFORMATIONAL_NOTIFICATION_TYPES`). A failed run is one of them because it asks for nothing: the scheduler retries it, and the run that reaches the failure cap or needs a person also sends a `task_held`, whose card holds the actions.
 
-A run that ended with its change set open records nothing more. The task sync reads its PRs and records the end, which resolves its `prs_ready` ([Change sets](change-sets.md)).
+A run that ended with its change set open records nothing more. A `pull_request` `closed` webhook for one of its PRs records the end at once, and the task sync's pass is the backstop; both read its PRs through the same code and record the end once none is open, which resolves its `prs_ready` ([Change sets](change-sets.md)).
 
 Each task sync pass also sweeps from state alone, for what an event missed: held tasks released, failures of closed tasks, answered or ended reviews, and triaged tasks. It never touches a `gate_waiting`.
 
