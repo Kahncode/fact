@@ -18,7 +18,7 @@ from pathlib import Path
 from fact.core.factory_project import FACTORY_DIR, FACTORY_PROJECT, factory_home, factory_root
 from fact.core.logging import get_logger
 from fact.core.project_config import FACT_DIR
-from fact.core.sandboxes import LIGHT_SANDBOX
+from fact.core.sandboxes import STOCK_SANDBOX
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 from fact.worker.base_store import BASES_SUBDIR, extracted, factory_repo, git, has_commit
 from fact.worker.host_git import run_git
@@ -80,23 +80,23 @@ async def load_factory_project(
         exc.home_sha = factory if _SHA.match(factory) else None
         raise
     if build_sandboxes and loaded.workflows:
-        return await _light_image(loaded)
+        return await _stock_image(loaded)
     return loaded
 
 
-async def _light_image(loaded: ProjectWorkflows) -> ProjectWorkflows:
+async def _stock_image(loaded: ProjectWorkflows) -> ProjectWorkflows:
     """
-    Add fact's stock light image to a runner's factory version when a `docker` pool may run it (AI edit's subjects).
+    Add fact's stock image to a runner's factory version when a `docker` pool may run it (AI edit's subjects).
 
     The factory serves every pool (`version_workers.py`), and its workflows' light workspaces take the stock image, so
     a runner builds it even when the factory's own pool is not `docker`. Without Docker it is left out, logged: an
     edit on that runner's `docker` pool then fails at its workspace, and nothing else does.
     """
-    if LIGHT_SANDBOX in loaded.sandbox_images:
+    if STOCK_SANDBOX in loaded.sandbox_images:
         return loaded
     try:
-        images = await sandbox_images(FACTORY_PROJECT, loaded.checkout, {LIGHT_SANDBOX})
+        images = await sandbox_images(FACTORY_PROJECT, loaded.checkout, {STOCK_SANDBOX: frozenset()})
     except WorkflowLoadError as exc:
-        log.warning("factory_light_image_missing", error=str(exc))
+        log.warning("factory_stock_image_missing", error=str(exc))
         return loaded
     return replace(loaded, sandbox_images={**loaded.sandbox_images, **images})

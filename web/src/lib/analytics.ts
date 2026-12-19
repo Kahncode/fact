@@ -1,6 +1,7 @@
 import posthog, { type CaptureResult, type Properties } from "posthog-js";
 
 import type { components } from "@/api/schema";
+import { mayReport } from "@/lib/telemetry";
 
 // Product analytics in the UI (docs/spec/telemetry.md, Product analytics): pageviews alone, to PostHog, by route
 // template (`/projects/:project/runs/:run`), so no project, task or run name leaves the browser. Nothing is sent and
@@ -50,7 +51,7 @@ export function scrubbed(result: CaptureResult | null): CaptureResult | null {
  */
 export function startAnalytics(telemetry: Telemetry, userId: number | null): void {
   const key = telemetry.posthog_api_key;
-  if (!key) return;
+  if (!key || !mayReport()) return;
   if (!started) {
     posthog.init(key, {
       api_host: telemetry.posthog_host ?? POSTHOG_EU_HOST,

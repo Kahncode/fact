@@ -23,6 +23,16 @@ In `web/`:
 
 CI's `web` job runs all of these but the screenshots, plus `pnpm gen:api:check`, the file length check and `scripts/design_system.py --check`.
 
+### On the hosted factory's data
+
+`pnpm dev:hosted`, or **web UI (app.sofact.dev)** in VS Code's launch list, serves this checkout's UI at `http://127.0.0.1:5176` on the data of `app.sofact.dev`, hot reload included. It runs beside `fact dev`.
+
+It needs an API token of yours ([the API tokens page](https://app.sofact.dev/account/api-tokens)) as `FACT_API_TOKEN`, in the checkout's `.env` or the environment. The dev server sends it, so there is no sign-in and the browser never sees it.
+
+- With a **Read** token every action is refused, though its button shows enabled. With **Read and write**, an action acts on the real factory.
+- The API is the deployed one: a UI that needs an API change runs against a local API.
+- Nothing is reported to Sentry or PostHog.
+
 ## Rules
 
 ### The API

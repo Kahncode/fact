@@ -25,7 +25,7 @@ A runner loads the projects of its pools (`worker/src/fact/worker/loader.py`). A
 3. **Range.** `.fact/project.yaml` is read, and a `fact` range that excludes this fact version refuses the project before anything is imported.
 4. **Base.** A home that extends a base is laid over it (Extending a base, below).
 5. **Check and import.** The rules of `fact.sdk.check` run before and after the workflow files are imported; then the hooks and the scorers are imported and checked.
-6. **Sandboxes.** On a pool this runner runs `docker`, a workflow's `sandbox_args` that weaken the isolation refuse the version unless the pool's entry allows them, then the images the workflows name are built ([sandboxes](sandboxes.md)).
+6. **Sandboxes.** On a pool this runner runs `docker`, a workflow's `sandbox_args` that weaken the isolation refuse the version unless the pool's entry allows them, then the images the workflows name, else the stock image, are built and checked for what fact needs ([sandboxes](sandboxes.md#images)).
 7. **Secrets.** A version whose harnesses reference a secret this runner does not have is refused.
 
 Each process clones into a folder of its own (`.<sha>.<pid>.clone`) and renames it into place, so a clone cut short is never taken for a checkout. A process that finds the checkout already in place uses that one.
@@ -62,7 +62,7 @@ The factory project `_factory` is loaded from `factory/.fact/` at the factory SH
 
 Its config version is the tree hash of `factory/.fact`, so its build id is the same wherever it is served. Its new version comes only with a new worker generation, and no config round watches it. A factory that does not know its SHA refuses it.
 
-A runner also builds fact's stock light image for it, as its edits may run on any of the runner's `docker` pools. Without Docker the image is left out, with a log line.
+A runner also builds fact's stock image for it, as its edits may run on any of the runner's `docker` pools. Without Docker the image is left out, with a log line.
 
 ## Extending a base
 
@@ -142,7 +142,7 @@ Each refusal is classed where it is raised, by where its fix is made (`core/src/
 
 | Class | Examples | Tried again |
 | --- | --- | --- |
-| `project` | The check fails, `project.yaml` is invalid, a workflow's refused `sandbox_args`, no `.fact/`, a sandbox not named or without its folder, a failed build, a `fact` range below this version | At the next commit or restart |
+| `project` | The check fails, `project.yaml` is invalid, a workflow's refused `sandbox_args`, no `.fact/`, a named sandbox without its folder, a failed build, an image lacking what fact needs in a sandbox, a `fact` range below this version | At the next commit or restart |
 | `access` | GitHub refuses the home or its base | Every round |
 | `factory` | A `fact` range above this version, two projects sharing a home | At the next commit or restart |
 | `machine` | Docker down, a git, network or file failure, a missing secret | Every round |

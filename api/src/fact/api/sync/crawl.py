@@ -88,9 +88,10 @@ async def crawl_repo(ctx: SyncContext, repo: str, project: str, interval: timede
             found.pages += 1
             lacking = await _lacking(session, items, repo)
             read = await read_batch(client, [Wanted(i.key, i.node_id) for i in lacking]) if lacking else {}
-            now = datetime.now(UTC)
-            for issue in filter(None, read.values()):
-                await upsert(session, await judge(client, ctx.app, issue), project, now)
+            judged = [await judge(client, ctx.app, issue) for issue in filter(None, read.values())]
+            now = datetime.now(UTC)  # every GitHub read of the page is done: no lock is held while one waits
+            for issue in judged:
+                await upsert(session, issue, project, now)
                 found.added += 1
             if len(items) < PER_PAGE or "next" not in response.links:
                 cursor.crawl_page, cursor.crawl_done_at, found.finished = None, now, True

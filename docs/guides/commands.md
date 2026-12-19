@@ -69,6 +69,7 @@ Playwright needs its browser once: `pnpm exec playwright install --only-shell ch
 | Do | Command |
 | --- | --- |
 | Dev server | `pnpm dev` |
+| The web UI's dev server on `app.sofact.dev`'s data, at `http://127.0.0.1:5176` | `pnpm dev:hosted` in `web/` ([how](../../web/README.md#on-the-hosted-factorys-data)) |
 | Lint (ESLint and Prettier) | `pnpm lint` (`pnpm format` fixes the formatting) |
 | Type-check | `pnpm typecheck` |
 | Build | `pnpm build` (`SITE_ENV=production` for the site's live build) |

@@ -37,7 +37,7 @@ A task's effective priority is the highest of its own and that of every ready ta
 
 Hydrating is also what the [webhook](#github-webhooks), the scheduler's re-read of a candidate and a person's actions on a task do. When it changes what the scheduler reads (project, state, labels, `waiting_on`, effective priority, trust), it fills the project's pool: a merged run frees its dependents at once.
 
-A hydrate that meets the sync inserting the same new row reads again once.
+A hydrate that meets another writer of the same rows reads the issue again and writes it over theirs, at most 3 times in all, then fails. That writer is the sync inserting the same new row (an `IntegrityError`) or, on Postgres, writing the same rows in another order (a deadlock, SQLSTATE `40P01`, which Postgres ends one of the two transactions on). Both are *write conflicts* (`fact.api.mirror.conflicts`); any other database error, a lost connection included, is raised at once.
 
 The worker never touches the database. It calls this route after its write-backs.
 
@@ -47,7 +47,9 @@ The worker never touches the database. It calls this route after its write-backs
 
 The time box is checked between pages and batches, so a pass may overrun it by one request. What it did not reach, the next pass reads first. A failing step is logged and the pass goes on.
 
-The pass commits before it waits on GitHub and after each action, so it never holds SQLite's write lock over a network call.
+The pass commits before it waits on GitHub and after each action, so it never holds SQLite's write lock, or Postgres's row locks, over a network call.
+
+A write conflict with the webhook or a hydrate never ends the pass. A changes or crawl page, or the sweep, that meets one is rolled back and left for the next pass; each recompute of the mirror is tried 3 times, then left too, and the actions after it act on nothing that pass. Any other database error ends the pass.
 
 A repository whose last seen rate budget is under `task_sync.rate_floor` (500) is skipped until that budget resets. Budgets are kept on the cursor, so the next pass knows them.
 
@@ -89,6 +91,8 @@ A lap after the first that had to add a row logs `task_sync_crawl_drift` at erro
 Rows not read within 10 minutes (`task_sync.hydrate_max_age_seconds`) are read again, the oldest first, in GraphQL batches of 100. This phase exists because GitHub does not change an issue's `updated_at` when a sub-issue or a blocked-by link is added.
 
 A row a batch did not return is read again alone, and leaves the mirror only when GitHub confirms it is gone or moved to another key. Every ready issue whose trust is undecided is read each pass, whatever its age.
+
+A batch is read whole from GitHub first (the batch, the single reads, the trust lookups), with no transaction open, and each issue is then written and committed on its own. A batch of 100 written in one transaction, with GitHub called between its rows, held their locks long enough to deadlock with a webhook writing the same rows in another order, which ended the pass. An issue whose write meets a conflict is written again, 3 times in all; after that it is logged as `task_sync_hydrate_conflict`, left for the next pass and not taken again this pass, so the phase cannot spin on it.
 
 ### Actions
 

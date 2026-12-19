@@ -8,6 +8,8 @@ The tracker owns tasks, so fact shows a short list with filters and sends people
 
 The list reads the [task mirror](task-mirror.md), never the tracker live.
 
+Until a new project's [first sync](task-mirror.md#the-first-sync) is done, every view says "Reading tasks from GitHub…": in place of the empty state, or above the tasks already read. A project with fact's own tasks never says it, as it has no first sync. Why: an empty list would read as "you have no tasks".
+
 ### Views
 
 The tab's sidebar has four views, each with its count where it has one:

@@ -9,6 +9,8 @@ import react from "@vitejs/plugin-react";
 import type { ProxyOptions } from "vite";
 import { defineConfig } from "vitest/config";
 
+import { HOSTED_MODE, hostedProxy, sameOriginOnly } from "./vite.hosted.ts";
+
 // The dev and preview servers forward API calls, and the local sign-in link (`/auth/local`), to the factory API
 // (`FACT_API_URL`, the local API by default). They keep the request's host, so the session cookie the sign-in sets is
 // the UI's own, sent with every call and stream, and a write's `Origin` is the host the API sees.
@@ -88,19 +90,19 @@ function sentrySourceMaps() {
   });
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), sentrySourceMaps()],
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), sentrySourceMaps(), mode === HOSTED_MODE && sameOriginOnly()],
   define: { __FACT_UI_SHA__: JSON.stringify(uiSha()) },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
-  server: { proxy },
+  server: { proxy: mode === HOSTED_MODE ? hostedProxy() : proxy },
   preview: { proxy },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["./src/test/setup.ts"],
   },
-});
+}));

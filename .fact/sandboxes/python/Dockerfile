@@ -1,34 +1,18 @@
-# fact's sandbox: one container per run of fact's own tasks (docs/spec/sandboxes.md, `docker` pool).
-# git and git-lfs for the clone, Python 3.15 and uv for `.fact/repo.yaml`'s setup, lint and test commands, pnpm
-# (corepack) for the UI's packages in that setup, Node and the Claude Code CLI for agent sessions, Chromium's headless
-# shell and its libraries for the UI's Playwright scenarios. The worker runs
-# everything as `fact` (uid 1000) in /workspace, a Docker volume.
+# fact's sandbox: one container per run of fact's own tasks (docs/spec/sandboxes.md, `docker` pool), built on fact's
+# stock image (core/src/fact/core/stock_sandbox/: git, git-lfs, build-essential, Python 3.15, uv, Node, the harnesses'
+# CLIs, the user `fact` and /workspace), which the runner passes as FACT_STOCK_IMAGE. This adds only what fact's
+# repository needs besides: pnpm (corepack) for the UI's packages in `.fact/repo.yaml`'s setup, Chromium's headless
+# shell and its libraries for the UI's Playwright scenarios, the Temporal servers and betterleaks its tests run.
 # The root filesystem stays writable, but the user is not root: an agent installs tools into its home (uv, npm), not
 # with apt.
-ARG UV_VERSION=0.13.9
-FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+ARG FACT_STOCK_IMAGE
+FROM ${FACT_STOCK_IMAGE}
 
-FROM ubuntu:24.04
-
-ARG NODE_MAJOR=22
-ARG PYTHON_VERSION=3.15
-
-ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update \
-    && apt-get install --yes --no-install-recommends ca-certificates curl git git-lfs gnupg \
-    && curl --fail --silent --show-error --location --retry 5 --retry-connrefused "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash - \
-    && apt-get install --yes --no-install-recommends nodejs \
-    && rm -rf /var/lib/apt/lists/*
-
-# Claude Code and Pi from npm, global; Claude Code's auto-updater is off (below), as `fact` cannot write there: a new
-# CLI comes with a rebuilt image
-RUN npm install --global @anthropic-ai/claude-code @earendil-works/pi-coding-agent && npm cache clean --force
+USER root
 
 # pnpm through corepack, which fetches the version web/package.json pins on first use, without asking
 RUN corepack enable
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-
-COPY --from=uv /uv /uvx /usr/local/bin/
 
 # Chromium's headless shell for the UI's Playwright scenarios (`pnpm e2e` in web/, headless): its system libraries need
 # root and apt, so they come with the image, as `playwright install --with-deps chromium` does in CI. The browser goes
@@ -82,16 +66,7 @@ RUN case "$(dpkg --print-architecture)" in \
     && rm /tmp/betterleaks.tar.gz \
     && "${target}/betterleaks" version
 
-# the base image's own `ubuntu` user holds uid 1000
-RUN userdel --remove ubuntu \
-    && useradd --create-home --uid 1000 --shell /bin/bash fact \
-    && mkdir /workspace \
-    && chown fact:fact /workspace \
-    && chown -R fact:fact "${PLAYWRIGHT_BROWSERS_PATH}" /opt/temporal
+RUN chown -R fact:fact "${PLAYWRIGHT_BROWSERS_PATH}" /opt/temporal
 
 USER fact
-ENV PATH=/home/fact/.local/bin:$PATH \
-    UV_PYTHON_PREFERENCE=only-managed \
-    DISABLE_AUTOUPDATER=1
-RUN uv python install "${PYTHON_VERSION}"
 WORKDIR /workspace

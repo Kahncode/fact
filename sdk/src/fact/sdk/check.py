@@ -13,6 +13,8 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - the step declarations are valid (each harness a `Harness`, one declaring `resume` wherever a step resumes its
   session: an `Interactive` step, an `Agent` that asks), and `workflows.plan`, when set, in `.fact/project.yaml` names a
   workflow that exists;
+- each sandbox a workflow (`sandbox`) or `.fact/project.yaml` (`default_sandbox`) names has its folder with a
+  `Dockerfile`, `.fact/sandboxes/<name>/Dockerfile`, but `stock`, fact's stock image;
 - no workflow's `sandbox_args` weakens the sandbox's isolation (`fact.core.sandbox_args`), as a runner refuses unless
   its owner allows it;
 - the folder holds at least one workflow file, except the factory project's (`factory/.fact/`), which may hold none;
@@ -55,6 +57,7 @@ from fact.core.project_config import (
     load_repo_config,
 )
 from fact.core.sandbox_args import refused_sandbox_args
+from fact.core.sandboxes import SANDBOXES_SUBDIR, STOCK_SANDBOX
 from fact.core.settings import REPO_ROOT
 from fact.core.version import VERSION
 from fact.sdk.base import FactWorkflow
@@ -100,6 +103,7 @@ __all__ = [
 ]
 
 
+SANDBOXES = SANDBOXES_SUBDIR.name  # `.fact/sandboxes/`, in the checked folder
 CHECK_PACKAGE = "fact_check_project"  # the package the check imports a `.fact/`'s hooks under (`check_hooks`)
 
 
@@ -151,6 +155,20 @@ def sandbox_args_problems(workflows: Sequence[type[FactWorkflow]]) -> list[Probl
     ]
 
 
+def sandbox_problems(
+    fact_dir: Path, config: ProjectConfig | None, workflows: Sequence[type[FactWorkflow]]
+) -> list[Problem]:
+    """Report each sandbox a workflow or `default_sandbox` names that has no `.fact/sandboxes/<name>/Dockerfile`."""
+    named = [(f"workflow {cls.__name__}", cls.sandbox) for cls in workflows if cls.sandbox]
+    if config is not None and config.default_sandbox:
+        named.append((f"{FACT_DIR}/{PROJECT_FILE}", config.default_sandbox))
+    return [
+        Problem(where, f"sandbox {name!r} has no {FACT_DIR}/{SANDBOXES}/{name}/Dockerfile")
+        for where, name in named
+        if name != STOCK_SANDBOX and not (fact_dir / SANDBOXES / name / "Dockerfile").is_file()
+    ]
+
+
 def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     """Check the project's `.fact/` folder against fact `version`; every problem found, none when it passes."""
     config, problems = config_problems(fact_dir, version)
@@ -164,6 +182,7 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     modules, failed = import_workflow_modules(fact_dir)
     workflows = [cls for module in modules.values() for cls in workflow_classes(module)]
     problems += failed + workflow_problems(workflows, fact_dir) + sandbox_args_problems(workflows)
+    problems += sandbox_problems(fact_dir, config, workflows)
     if config is not None and not failed:
         problems += config_names_problems(config, workflows)
     if not failed:

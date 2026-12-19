@@ -42,11 +42,15 @@ A task GitHub confirms deleted leaves the mirror, unless a run references it: th
 
 ### The sync job
 
-The sync job is a time-boxed process that exits on its own, so two never overlap. It is part of the API package, not of the CLI: the `fact` command is for a development machine and never runs in the cloud.
+The sync job is a service that is always on. It runs the full pass on its interval, and the [first sync](#the-first-sync) of a project when one is asked for. It is part of the API package, not of the CLI: the `fact` command is for a development machine and never runs in the cloud.
 
-Hosted, a cron starts it every hour and it stops after 55 minutes. Locally, `fact dev` starts the same module every 2 minutes with a short time box.
+Hosted, a full pass starts every hour and stops after 55 minutes. Locally, `fact dev` runs the same service with a pass every 2 minutes and a short time box.
 
-Each pass:
+Two full passes never overlap, not even while a deploy replaces the service: a pass holds a lease in the database. When the last pass started, and whether it ended, are kept there too. After a restart, the next pass is still due an hour after the last one started, and one that was cut starts again at once. Why: the factory deploys every hour, so a pass cut each time would never reach its last phases.
+
+Why always on and not a cron: nothing can ask anything of a cron between two passes, so a new project waited up to an hour for its tasks. An idle service costs a few dollars a month.
+
+Each full pass:
 
 1. **Changes.** For each task repository, it lists the issues changed since the repository's cursor, upserts those with a `fact:*` label and the rows they reference, deletes the rows whose label went, then moves the cursor.
 2. **Crawl.** Every 24 hours (`task_sync.crawl_interval_seconds`) it starts a lap that lists each task repository whole, over as many passes as it takes, and reads each labeled issue that has no full row.
@@ -67,9 +71,31 @@ The hydrate phase never discovers or demotes a row. It also frees the slots held
 
 A project whose config could not be read keeps the task repositories it last synced, so a failed read is not taken for a repository nobody syncs.
 
+### The first sync
+
+A project going live whose tasks are in an external tracker is synced at once, alone, without waiting for the next pass: its issues and their relations, then `start_next` for its pool. It is the same however the project went live: created on a home already set up, a push, or a sync pass.
+
+A project with fact's own tasks has no first sync. Why: those tasks live in the factory database, so there is nothing to read from anywhere.
+
+A project's [schedule files](scheduled-tasks.md#the-mirror-row) are not part of it, whatever its tracker: going live reads them itself, as a push does.
+
+Its ready tasks may start as soon as they are read, when a runner is connected. Why: `fact:ready` is already the approval, and a person who has just added a project expects to see it work, not an empty page for up to an hour.
+
+It never runs in the API. Why: a large repository takes long to read, and long work in the API's event loop starves its requests.
+
+Going live records on such a project, in the same transaction, that its sync is requested. The sync job looks for requests every few seconds.
+
+The request is cleared only once the project was read whole, by its first sync or by a full pass. A restart, a failure or a low rate budget leaves it, and the sync job goes on from the repository's cursor, waiting longer after each failure.
+
+Why the database and not a call to the sync job: a call fails while the service restarts, which every deploy makes it do, and would need the request saved anyway to survive. It would save only the few seconds. It does not go through Temporal either, since the sync job is what repairs the factory after Temporal is lost.
+
+First syncs run beside a full pass, one project at a time. A full pass skips a project whose first sync is running, so the two never read one repository together. Why: behind a full pass, a new project could wait 55 minutes.
+
+Until the request is cleared, the project's [Tasks tab](ui-tasks.md#tasks) says that its tasks are being read.
+
 ### Resync
 
-A resync resets one repository's cursor and clears when its relations were last read. It is an admin action. Registering a repository starts it with no cursor, so its first pass reads it whole.
+A resync resets one repository's cursor and clears when its relations were last read. It is an admin action. Registering a repository starts it with no cursor, so its first sync reads it whole.
 
 There is no scheduled full reconcile.
 

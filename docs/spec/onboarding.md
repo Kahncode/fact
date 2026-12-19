@@ -31,6 +31,8 @@ While onboarding, a project is a name and a home. Nothing of its config is loade
 
 fact asks at each push to the home's default branch, so the page moves on at once, and at each sync pass.
 
+Going live reads the project's schedule files. When its tasks are GitHub issues, it also asks for its [first sync](task-mirror.md#the-first-sync), which starts reading them within seconds and not at the next pass.
+
 ## New project
 
 New project asks for:
