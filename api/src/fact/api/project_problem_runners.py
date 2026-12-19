@@ -27,7 +27,7 @@ def runner_problems(state: ProblemState) -> list[ProjectProblem]:
     working = [r for r in state.runners if r.machine_id not in held and r.machine_id not in refused]
     severity = NotificationSeverity.WARNING if working else NotificationSeverity.ERROR
     after = (
-        " Other runners of the pool carry on." if working else " Nothing in this project runs on it until it is fixed."
+        " Other runners of the pool carry on." if working else " Nothing in this project runs on it in the meantime."
     )
     found = []
     for machine in sorted(set(refused) | set(held)):

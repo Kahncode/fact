@@ -49,6 +49,19 @@ def wanted(settings: Settings, named: tuple[str, ...]) -> dict[str, RunnerPool]:
     return found
 
 
+def pools_problem(settings: Settings, named: tuple[str, ...]) -> str:
+    """Why the runner cannot start ("" when it can): it serves no pool, or a pool without its token."""
+    entries = wanted(settings, named)
+    if not entries:
+        return NO_POOL
+    if missing := [key for key, entry in entries.items() if entry.pool_token() is None]:
+        return (
+            f"runner pools {', '.join(missing)} have no pool token: a runner has one for each pool it serves "
+            "(`--token`, or the variable its entry's `token_env` names)"
+        )
+    return ""
+
+
 def _set(keys: list[str], key: str, *, present: bool) -> None:
     """Put `key` in `keys` or take it out, in place: others read the same list."""
     if present and key not in keys:

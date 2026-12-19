@@ -77,8 +77,10 @@ Routing fails when the hook raises, answers something that is not a workflow of 
 | --- | --- |
 | Scheduled | no run is made, the task is [held](task-holds.md#routing-holds) with the error, 409 |
 | A person's | nothing is held; 409 with the error, 502 for a timeout |
-| Either, on a timeout while no runner of the pool is connected | nothing is held; 409 naming the pool, since it is no error of the project's |
+| Either, on a timeout when no worker took the call | nothing is held; 409 saying that no runner is connected, or which connected ones do not run the project and their hold |
 | Either, when Temporal refuses the call | nothing is held; 502 |
+
+After a timeout, `route` reads the call's own history in Temporal: with no workflow task ever started, no worker took it. Why not the heartbeats: a runner can be connected and not run the project. A history that cannot be read counts as a hook too slow.
 
 ## The run row
 

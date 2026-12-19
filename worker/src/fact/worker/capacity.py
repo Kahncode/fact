@@ -6,7 +6,8 @@ changed its pools, slots, a pool's type or limits, `runner_config.read_again`): 
 pauses the pools it serves once its Claude account reaches its reserve), then the heartbeat (`PUT /runner/heartbeat`):
 its machine id, and for each pool it serves how it runs it (`type`), the machine's slots and the free ones (those no
 workspace holds, of any pool), whether other pools share them (`shared`: never which), none free while the pool is held
-(Docker unavailable on a `docker` pool, `docker_watch.py`; changing its type, `pool_switch.py`), with the reason as its `hold`, the ids of the runs holding its slots (`Slots.held`), its fact version and the names of the secrets the pool's
+(Docker unavailable on a `docker` pool, `docker_watch.py`; changing its type, `pool_switch.py`; its project's
+workflows not running here, `serving_holds.py`), with the reason as its `hold`, the ids of the runs holding its slots (`Slots.held`), its fact version and the names of the secrets the pool's
 project's harnesses reference that it lacks (`missing`, never a value). No usage: usage never stops a runner's slots,
 it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.

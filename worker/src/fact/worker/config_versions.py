@@ -55,7 +55,7 @@ class ConfigVersions:
         self.current: dict[str, ProjectWorkflows] = {}  # project name to its current version
         self.draining: dict[str, ProjectWorkflows] = {}  # build id to a version runs are still pinned to
         self._homes: dict[str, str] = {}  # project name to its home, for every project watched
-        self._workers = WorkerStacks(ops.start)  # (project, build id) to its running workers
+        self.workers = WorkerStacks(ops.start)  # (project, build id) to its running workers
         self._seen: dict[str, str] = {}  # project name to the last home SHA settled (loaded, or failing its check)
         self._refusals = RefusalBook(ops.refused, ops.key, ops.resolve, ops.sweep)
         self.dropping: set[str] = set()  # deleted projects whose removal is not done yet
@@ -93,7 +93,7 @@ class ConfigVersions:
         for version in draining:
             self.draining[version.version] = version
         for version in [*current, *draining]:
-            await self._workers.start(version)
+            await self.workers.start(version)
 
     def _served(self, but: str) -> list[ProjectWorkflows]:
         """Every version served (current or draining) of another project than `but`."""
@@ -101,7 +101,7 @@ class ConfigVersions:
 
     async def aclose(self) -> None:
         """Stop every version's workers (gracefully, as at shutdown)."""
-        await self._workers.aclose()
+        await self.workers.aclose()
 
     async def run(self, interval_s: float) -> None:
         """Watch and drain every `interval_s`, or once woken, until canceled; a failed round is logged, the next runs."""
@@ -133,7 +133,7 @@ class ConfigVersions:
                     await self._refusals.transient(refused_of(project, failure))
             await self._refusals.round_done()
         await self._drain()
-        await self._workers.reconcile([*self.current.values(), *self.draining.values()])
+        await self.workers.reconcile([*self.current.values(), *self.draining.values()])
 
     def _still_watching(self) -> bool:
         watching = self._watch()
@@ -172,7 +172,7 @@ class ConfigVersions:
         for version in versions:
             self.draining.pop(version.version, None)
             try:
-                await self._workers.stop(version)
+                await self.workers.stop(version)
             except Exception:
                 log.exception("dropped_workers_not_stopped", project=project, version=version.version)
         if self._ops.drop is not None:
@@ -264,7 +264,7 @@ class ConfigVersions:
         started = False
         try:
             if again is None:
-                await self._workers.start(new)
+                await self.workers.start(new)
                 started = True
             await self._ops.make_current(new)
         except Exception as exc:
@@ -272,7 +272,7 @@ class ConfigVersions:
             if again is not None:
                 self.draining[new.version] = again
             elif started:
-                await self._workers.stop(new)  # this project's stack only: never another's sharing its build id
+                await self.workers.stop(new)  # this project's stack only: never another's sharing its build id
             self._seen.pop(new.project, None)  # tried again next round
             await self._refusals.transient(Refused(new.project, f"cannot make it current: {exc}", new.home_sha))
             return
@@ -292,7 +292,7 @@ class ConfigVersions:
                 log.warning("drainage_unknown", project=version.project, version=version.version)
                 continue
             if drained and self.draining.pop(version.version, None) is not None:
-                await self._workers.stop(version)
+                await self.workers.stop(version)
                 try:
                     self._ops.forgot(version)
                 except Exception:  # its record stays: a restart loads it, finds it drained and stops it again
