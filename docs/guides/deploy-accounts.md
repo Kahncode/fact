@@ -2,6 +2,14 @@
 
 How to set up what the hosted factory needs outside Railway: Supabase, Resend, the GitHub App and Cloudflare. The order of the whole deploy is in [Deploy fact](deploy.md#the-order).
 
+## The hosted factory's dashboards
+
+The addresses a person's task links to. Their ids are not secrets: each page asks for a sign-in. Add a service's address here once the person gives it.
+
+| Service | Address | Pages under it |
+| --- | --- | --- |
+| Supabase | `https://supabase.com/dashboard/project/juugrbhsylzxssvmfrbs` | `/settings/general`, `/settings/api-keys`, `/auth/smtp`, `/auth/templates` |
+
 ## The Supabase project
 
 1. Create a project on the Pro plan, in the region nearest Railway's, with a strong database password. Note its reference `<ref>`: the project's URL is `https://<ref>.supabase.co`.
