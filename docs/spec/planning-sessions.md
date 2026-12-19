@@ -14,7 +14,15 @@ The person talks to the planner in the web UI, never through a comment on the is
 
 ### Starting
 
-**New task** opens an empty planning page. Nothing exists until the person's first message, so leaving the page before it leaves nothing behind.
+**New task** opens an empty planning page. No task or run exists until the person's first message, so leaving the page before it leaves nothing in the history.
+
+**The workspace is prepared while the person types.** The first keystroke in a new chat, or in a draft's, asks the project's runner to prepare the session: the shared container, the folder with its clone, and the agent process. The first message then takes the prepared session.
+
+- It is best effort. With no free runner, or on a pool that cannot prepare ahead (`github`), the first message prepares the session itself.
+- It takes no slot and no model call, and records nothing.
+- One not taken within 5 minutes is removed. A person has one at a time per project.
+
+Why: preparing took 14 s and starting the agent 8 s more in the first hosted sessions, all of it after Send, when the person is watching.
 
 The first message creates the session's internal task, `fact:<project>/plan-<n>`, never in the tracker and with the message as its body, and starts its planning run.
 
@@ -30,13 +38,15 @@ A person is never left wondering whether the session heard them.
 
 Their message shows in the conversation the moment they send it, pending until the session takes it. A refused one is removed and its reason shown.
 
-A running turn says where it is until the planner's first words: waiting for a slot, preparing the workspace, restoring the session, starting the planner, waiting for its first words, writing. After the reply it says it is saving the changes.
+A running turn shows at once and counts its seconds. It names only a real wait: for a slot, for the workspace, for a draft being restored ([Chats](ui-chats.md#what-a-person-always-knows)).
+
+The reply ends the turn. The checkpoint after it runs in the background: the person reads, types and sends meanwhile. It sends only what the turn changed, and a turn that changed nothing saves and checks nothing. Any check it runs uses the fact version installed on the runner, never one downloaded for the turn.
 
 A message sent while a turn or its checkpoint runs is queued, not refused. It is shown as queued with Cancel, and sent as the next turn as soon as the checkpoint ends.
 
 At most one message is queued: a second replaces it, and the person is told. It is held as workflow state, so it survives a worker restart.
 
-Commit plan and Pause are refused while a turn runs. Interrupting a running turn is not offered.
+Commit plan and Pause are refused while a turn or its checkpoint runs. Interrupting a running turn is not offered.
 
 ### Skills
 
@@ -52,10 +62,11 @@ Why: Commit plan is the only way anything lands, and the agent holds no token to
 
 A person waits on every turn, and planning only reads the code, so resuming must cost seconds.
 
-Two targets, measured as acceptance criteria:
+Three targets, measured as acceptance criteria:
 
-- a warm turn adds about 2 s to the model's time;
-- a cold resume reaches its first token within 10 s.
+- the person's message and the live turn show within 100 ms of Send, whatever the runner does;
+- a warm turn adds about 2 s to the model's time, before and after it together;
+- a cold start or resume reaches its first token within 10 s, and within 5 s on a prepared session.
 
 **The workspace is light.** Every repository of the project is checked out from the runner's repository cache: a fetch and a local clone sharing its objects, never a fresh clone from GitHub. No setup command runs and nothing of the repositories is executed.
 
@@ -106,7 +117,10 @@ Every reply may carry the current *proposal*, which with the spec changes in the
 - the edits to existing tasks;
 - each task's mark, planned or ready, by how complete its plan is;
 - what becomes of the session's own task when it is a tracker task: *edited* into its plan and marked planned or ready, or *superseded*, closed as not planned with a comment linking the tasks created;
-- the subject of the commit that lands the spec: one line, a conventional commit subject saying what was decided, never only a task key.
+- the subject of the commit that lands the spec: one line, a conventional commit subject saying what was decided, never only a task key;
+- the commit's body: the decisions, one line each.
+
+A proposal with spec changes and no subject is not complete: the planner is asked for it by itself, and Commit plan stays off until it is there. There is no default subject. Why: the default named only the session's key, which told a reader of the history nothing.
 
 The planner follows the [sizing rules](planning.md#breaking-work-down); nothing else about the shape of a breakdown is enforced.
 
@@ -147,8 +161,10 @@ The spec lands through a PR like any change:
 1. fact fetches, merges the default branch into the work branch and pushes it.
 2. It opens a PR from the work branch.
 3. It checks the files the PR changes against the project's planning paths, `planning.direct_paths`. It reads them from GitHub's list of the PR's files, never from the workspace.
-4. It waits for the required checks. A change of docs alone runs none.
-5. It squash-merges the PR as one commit, under the proposal's commit subject, and deletes the work branch.
+4. It waits until GitHub says the PR can be merged under the repository's own rules: required checks, reviews, an up-to-date branch. GitHub's webhook wakes it, with polling as the fallback. A repository that requires nothing waits for nothing.
+5. It squash-merges the PR as one commit, under the proposal's commit subject and body, followed by the PR's link and the tasks it creates, and deletes the work branch.
+
+Why GitHub's rule and not one of fact's: the repository already says what a merge needs, and GitHub counts a required check that has not started as missing, so there is nothing to guess. [A change set's CI](change-sets.md#ci) waits for every check, since it is code and many repositories require none; here the files are already known to be planning files alone, and every push was scanned for secrets.
 
 A change outside the planning paths fails the commit, names the files and merges nothing.
 
@@ -195,7 +211,7 @@ Discard is offered only while the task's last run is an uncommitted planning run
 
 ### After a commit
 
-**Continue** on a committed session starts a new session with the old conversation and the keys it created as context. It may propose edits to those of the tasks that have not [started](#commit-plan), and never reopens the old session. **New task** beside it opens an empty planning page.
+A message sent on a committed session starts a new session with the old conversation and the keys it created as context. It may propose edits to those of the tasks that have not [started](#commit-plan), and never reopens the old session. **New chat** beside the composer opens an empty one.
 
 A task's page links the session that planned it.
 

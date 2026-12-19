@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chats: planner and AI edit</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,400..700&family=JetBrains+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+/* Tokens and component rules copied from web/design/index.html */
+[data-theme="light"] {
+  color-scheme: light;
+  --paper: #f0ece1;
+  --paper-raised: #f8f6ef;
+  --paper-sunken: #e6e1d3;
+  --sage: #5a7560;
+  --sage-ink: #4f6553;
+  --sage-soft: #dfe7dc;
+  --ink: #2f2e2b;
+  --ink-muted: #66625b;
+  --line: #d5cebf;
+  --status-queued: oklch(0.8 0.02 85);
+  --status-waiting: oklch(0.72 0.14 70);
+  --status-running: oklch(0.6 0.09 235);
+  --status-passed: oklch(0.5 0.08 150);
+  --status-failed: oklch(0.42 0.14 28);
+  --pr-open: oklch(0.52 0.12 150);
+  --pr-merged: oklch(0.5 0.15 300);
+  --pr-closed: oklch(0.5 0.16 28);
+  --mark-claude: #d97757;
+  --chart-auto-merged: oklch(0.56 0.12 150);
+  --chart-human-review: oklch(0.74 0.13 120);
+  --chart-other: oklch(0.65 0.11 240);
+  --chart-failed: oklch(0.46 0.16 28);
+  --chart-opened: oklch(0.647 0.119 57);
+  --chart-resolved: oklch(0.528 0.104 251);
+  --graph-dot: #c8bea9;
+  --graph-taken: var(--sage-ink);
+  --graph-untaken: #a49d8e;
+  --ansi-0: #2f2e2b;
+  --ansi-1: #a33a2a;
+  --ansi-2: #4f7a4f;
+  --ansi-3: #8a6a12;
+  --ansi-4: #33609a;
+  --ansi-5: #7f4a8a;
+  --ansi-6: #2b7a7a;
+  --ansi-7: #6b6760;
+  --ansi-8: #57544e;
+  --ansi-9: #c0503d;
+  --ansi-10: #5f9460;
+  --ansi-11: #a8832a;
+  --ansi-12: #4a7cc0;
+  --ansi-13: #9a62a6;
+  --ansi-14: #3a9494;
+  --ansi-15: #8c877d;
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper-raised);
+  --card-foreground: var(--ink);
+  --popover: var(--paper-raised);
+  --popover-foreground: var(--ink);
+  --primary: var(--sage);
+  --primary-foreground: var(--paper-raised);
+  --secondary: var(--paper-sunken);
+  --secondary-foreground: var(--ink);
+  --muted: var(--paper-sunken);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--paper-sunken);
+  --accent-foreground: var(--ink);
+  --destructive: var(--status-failed);
+  --destructive-foreground: #ffffff;
+  --border: var(--line);
+  --input: var(--line);
+  --field: var(--paper-sunken);
+  --ring: var(--sage);
+  --badge-fill: var(--status-waiting);
+  --shadow-sm: 0 1px 2px rgb(47 46 43 / 0.08);
+  --shadow-popover: 0 8px 24px rgb(47 46 43 / 0.12);
+  --shadow-modal: 0 16px 48px rgb(47 46 43 / 0.2);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #1d1c19;
+  --paper-raised: #272622;
+  --paper-sunken: #161512;
+  --sage: #86a28b;
+  --sage-ink: #a9c5ae;
+  --sage-soft: #2b372e;
+  --ink: #ece7da;
+  --ink-muted: #a49e91;
+  --line: #3c3a34;
+  --status-queued: oklch(0.5 0.02 85);
+  --status-waiting: oklch(0.86 0.14 80);
+  --status-running: oklch(0.78 0.09 235);
+  --status-passed: oklch(0.72 0.11 150);
+  --status-failed: oklch(0.68 0.15 28);
+  --pr-open: oklch(0.72 0.12 150);
+  --pr-merged: oklch(0.74 0.13 300);
+  --pr-closed: oklch(0.68 0.15 28);
+  --mark-claude: #d97757;
+  --chart-auto-merged: oklch(0.68 0.12 150);
+  --chart-human-review: oklch(0.82 0.13 120);
+  --chart-other: oklch(0.72 0.1 240);
+  --chart-failed: oklch(0.64 0.16 28);
+  --chart-opened: oklch(0.76 0.12 57);
+  --chart-resolved: oklch(0.72 0.1 251);
+  --graph-dot: #3a382f;
+  --graph-taken: var(--sage-ink);
+  --graph-untaken: #6e695d;
+  --ansi-0: #7a7467;
+  --ansi-1: #e36558;
+  --ansi-2: #69b27a;
+  --ansi-3: #e0b255;
+  --ansi-4: #6ea4e4;
+  --ansi-5: #c08ccb;
+  --ansi-6: #5fc0c0;
+  --ansi-7: #ece7da;
+  --ansi-8: #a49e91;
+  --ansi-9: #f0877b;
+  --ansi-10: #8ccb9a;
+  --ansi-11: #f2c97a;
+  --ansi-12: #8fbcf0;
+  --ansi-13: #d7a9e0;
+  --ansi-14: #85d6d6;
+  --ansi-15: #fffaf0;
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper-raised);
+  --card-foreground: var(--ink);
+  --popover: var(--paper-raised);
+  --popover-foreground: var(--ink);
+  --primary: var(--sage);
+  --primary-foreground: var(--paper);
+  --secondary: var(--paper-sunken);
+  --secondary-foreground: var(--ink);
+  --muted: var(--paper-sunken);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--paper-sunken);
+  --accent-foreground: var(--ink);
+  --destructive: var(--status-failed);
+  --destructive-foreground: var(--paper);
+  --border: var(--line);
+  --input: var(--line);
+  --field: var(--paper-sunken);
+  --ring: var(--sage);
+  --badge-fill: color-mix(in oklab, var(--status-waiting) 38%, var(--paper));
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.5);
+  --shadow-modal: 0 16px 48px rgb(0 0 0 / 0.6);
+}
+:root {
+  --font-heading: "Fraunces Variable", Georgia, serif;
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --radius: 6px;
+  --radius-mark: 4px;
+}
+:root {
+  --font-heading: "Fraunces", "Fraunces Variable", Georgia, serif;
+  --font-sans: "DM Sans", "DM Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Variable", ui-monospace, monospace;
+}
+.fx-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fx-icon.lg { width: 20px; height: 20px; }
+.fx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--radius); background: none; color: inherit; font: 500 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s; }
+.fx-btn:focus-visible, .fx-btn.is-focus { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.fx-btn:disabled { opacity: .5; pointer-events: none; }
+.fx-btn.default { background: var(--primary); color: var(--primary-foreground); }
+.fx-btn.default:hover { background: color-mix(in oklab, var(--primary) 90%, transparent); }
+.fx-btn.destructive { background: var(--destructive); color: var(--destructive-foreground); }
+.fx-btn.destructive:hover { background: color-mix(in oklab, var(--destructive) 90%, transparent); }
+.fx-btn.secondary { border-color: var(--border); background: var(--card); }
+.fx-btn.secondary:hover, .fx-btn.ghost:hover { background: var(--accent); color: var(--accent-foreground); }
+.fx-btn.tertiary { border-color: var(--border); background: var(--secondary); color: var(--secondary-foreground); }
+.fx-btn.tertiary:hover { background: color-mix(in oklab, var(--secondary) 70%, var(--border)); }
+.fx-btn.tertiary:disabled { border-color: transparent; }
+.fx-btn.link { color: var(--sage-ink); padding: 0 4px; } .fx-btn.link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.fx-btn.sm { height: 32px; padding: 0 12px; } .fx-btn.lg { height: 40px; padding: 0 24px; }
+.fx-btn.icon { width: 36px; padding: 0; } .fx-btn.icon-sm { width: 32px; height: 32px; padding: 0; } .fx-btn.icon-xs { width: 28px; height: 28px; padding: 0; }
+.fx-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-weight: 500; white-space: nowrap; }
+.fx-chip.sm { gap: 6px; padding: 2px 8px; font-size: 12px; line-height: 16px; }
+.fx-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--status-queued); }
+.fx-tag { display: inline-block; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font: 12px/20px var(--font-mono); }
+.fx-tag.muted { background: none; color: var(--muted-foreground); }
+.fx-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--paper-sunken); }
+.fx-seg button { display: inline-flex; gap: 6px; align-items: center; padding: 4px 12px; border: 0; border-radius: 5px; background: none; color: var(--ink-muted); font: inherit; cursor: pointer; transition: color .15s; }
+.fx-seg button:hover { color: var(--ink); }
+.fx-seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 500; box-shadow: var(--shadow-sm); }
+.fx-seg b { font: 700 12px/16px var(--font-mono); }
+.fx-chats { display: flex; flex-direction: column; gap: 2px; width: 300px; margin: 0; padding: 0; list-style: none; }
+.fx-chats li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: var(--radius); }
+.fx-chats li:hover { background: color-mix(in srgb, var(--paper-sunken) 60%, transparent); }
+.fx-chats li[aria-current] { background: var(--sage-soft); }
+.fx-chats .fx-dot { width: 8px; height: 8px; margin-top: 6px; }
+.fx-chats .body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; font-size: 14px; }
+.fx-chats .body .state { font-size: 12px; font-weight: 500; }
+.fx-chats .body .last { color: var(--ink-muted); font-size: 12px; }
+.fx-chats .side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
+.fx-field { height: 36px; min-width: 0; padding: 0 12px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--field); color: var(--foreground); font: 14px/20px var(--font-sans); transition: border-color .15s; }
+.fx-field.sm { height: 32px; padding: 0 10px; } .fx-field.mono { font-family: var(--font-mono); }
+.fx-field::placeholder { color: var(--ink-muted); }
+.fx-field:hover { border-color: color-mix(in oklab, var(--ink-muted) 50%, transparent); }
+.fx-field:focus, .fx-field.is-focus { outline: none; background: var(--card); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); border-color: var(--ring); }
+.fx-field.error { border-color: color-mix(in oklab, var(--status-failed) 60%, transparent); }
+.fx-field:disabled { opacity: .6; }
+.fx-mark { width: 16px; height: 16px; flex: none; fill: currentColor; } .fx-mark.claude { fill: var(--mark-claude); }
+.fx-diffcard { padding: 0; overflow: hidden; } .fx-diffcard .fh { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--paper-sunken); font: 12px/16px var(--font-mono); }
+.fx-diff { padding: 8px 0; font: 12px/18px var(--font-mono); } .fx-diff div { padding: 0 12px; white-space: pre-wrap; }
+.fx-diff .hunk { color: var(--muted-foreground); } .fx-diff .add { background: color-mix(in oklab, var(--status-passed) 14%, transparent); }
+.fx-diff .del { background: color-mix(in oklab, var(--status-failed) 12%, transparent); color: var(--muted-foreground); text-decoration: line-through; }
+.fx-pcard { display: flex; flex-direction: column; gap: 8px; padding: 12px; } .fx-pcard .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .fx-pcard .top .t { flex: 1; font-weight: 500; min-width: 0; }
+.fx-pcard .meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .fx-pcard s { color: var(--muted-foreground); }
+.fx-msg-user { align-self: flex-end; max-width: 72ch; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--sage-soft); }
+/* This mockup's own layout */
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); background: var(--paper); font: 14px/20px var(--font-sans); }
+h1, h2 { margin: 0; font-family: var(--font-heading); font-weight: 600; } h2 { font-size: 18px; line-height: 28px; }
+a { color: var(--sage-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } code { font-family: var(--font-mono); }
+p { margin: 0; } .end { margin-left: auto; } .grow { flex: 1; min-width: 0; } .mut, .facts { color: var(--ink-muted); } .facts { font-size: 12px; line-height: 16px; }
+.mockbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.mockbar .lab { font-size: 12px; font-weight: 500; color: var(--ink-muted); } .mockbar #theme { margin-left: auto; }
+.stage { display: flex; flex-direction: column; height: 820px; background: var(--paper); }
+.top { padding: 8px 16px 0; border-bottom: 1px solid var(--line); background: var(--card); }
+.toprow { display: flex; gap: 12px; align-items: baseline; } .word, .proj { font-family: var(--font-heading); font-size: 18px; } .word { color: var(--sage-ink); } .proj { font-size: 16px; }
+.tabs { display: flex; gap: 4px; padding: 4px 0 8px; margin-left: -8px; }
+.tabs a { display: flex; align-items: center; gap: 6px; padding: 4px 8px; color: var(--ink-muted); text-decoration: none; } .tabs a[aria-current] { color: var(--ink); font-weight: 500; } .tabs .apart { margin-left: auto; }
+.cols { display: flex; flex: 1; min-height: 0; }
+.list { width: 300px; flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px 12px; border-right: 1px solid var(--line); }
+.list .row { display: flex; align-items: center; width: 100%; } .list .fx-chats { width: 100%; } .list b { font-weight: 600; }
+.state.run { color: var(--status-running); } .state.ok { color: var(--status-passed); } .state.mut { color: var(--ink-muted); }
+.chat { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 16px 24px; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 12px; } .head h1 { font-size: 24px; line-height: 32px; }
+.conv { flex: 1; min-height: 0; overflow: auto; padding: 8px 0 16px; } .talk { display: flex; flex-direction: column; gap: 16px; }
+.turn { display: flex; flex-direction: column; gap: 4px; max-width: 72ch; }
+.fold, .calls { font: 12px/18px var(--font-mono); color: var(--ink-muted); } .calls { padding-left: 16px; } .calls .now { color: var(--ink); }
+.live { display: flex; align-items: center; gap: 8px; font-weight: 500; } .live span, .act .t { font: 12px/18px var(--font-mono); color: var(--ink-muted); } .live .fx-dot { width: 8px; height: 8px; }
+.fx-dot.running { background: var(--status-running); } .fx-dot.waiting { background: var(--status-waiting); } .fx-dot.passed { background: var(--status-passed); } .fx-dot.failed { background: var(--status-failed); } .fx-chip .fx-dot { width: 8px; height: 8px; }
+.act, .pr { max-width: 72ch; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.acth { display: flex; align-items: center; gap: 8px; min-height: 24px; } .act b, .pr b { font-weight: 600; }
+.act ol { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; } .act li { display: flex; align-items: flex-start; gap: 8px; }
+.act li .fx-icon { width: 14px; height: 14px; margin: 3px 1px; } .act li.ok .fx-icon, .okc { color: var(--status-passed); } .act li.now { font-weight: 500; }
+.act li.next { color: var(--ink-muted); } .act li.next i { width: 8px; height: 8px; margin: 6px 4px; border: 1px solid var(--ink-muted); border-radius: 50%; }
+.act.failed .acth > .fx-icon, .act li.bad .fx-icon { color: var(--status-failed); }
+.made { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; } .made a { color: var(--ink); text-decoration: none; } .made a:hover { text-decoration: underline; } .made code { margin-right: 4px; font-size: 12px; color: var(--sage-ink); }
+.pr { display: flex; align-items: center; gap: 12px; } .pr .grow { display: flex; flex-direction: column; gap: 2px; } .open { color: var(--pr-open); } .merged { color: var(--pr-merged); } .facts .open, .facts .merged { font-weight: 500; }
+.composer { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); } .composer textarea { width: 100%; height: auto; min-height: 60px; padding: 8px 12px; resize: none; }
+.bar, .grp { display: flex; align-items: center; gap: 8px; } .fx-mark { width: 14px; height: 14px; fill: var(--mark-claude); }
+.panel { width: 380px; flex: none; overflow: auto; padding: 16px; border-left: 1px solid var(--line); background: var(--card); } .pin { display: flex; flex-direction: column; align-items: stretch; gap: 12px; } .pin > .fx-seg { align-self: flex-start; } .subject { font-size: 16px; line-height: 24px; }
+.fx-diffcard, .fx-pcard { border: 1px solid var(--line); border-radius: var(--radius); } .fx-pcard b { font-weight: 500; }
+.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+.pulse { animation: pulse 1.6s ease-in-out infinite; } @keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .spin, .pulse { animation: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 6V2H8"/><path d="m8 18-4 4V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2Z"/><path d="M2 12h2M9 11v2M15 11v2M20 12h2"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16M7 16v-3M12 16V8M17 16v-5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-claude" viewBox="0 0 256 257"><path d="m50.228 170.321 50.357-28.257.843-2.463-.843-1.361h-2.462l-8.426-.518-28.775-.778-24.952-1.037-24.175-1.296-6.092-1.297L0 125.796l.583-3.759 5.12-3.434 7.324.648 16.202 1.101 24.304 1.685 17.629 1.037 26.118 2.722h4.148l.583-1.685-1.426-1.037-1.101-1.037-25.147-17.045-27.22-18.017-14.258-10.37-7.713-5.25-3.888-4.925-1.685-10.758 7-7.713 9.397.649 2.398.648 9.527 7.323 20.35 15.75L94.817 91.9l3.889 3.24 1.555-1.102.195-.777-1.75-2.917-14.453-26.118-15.425-26.572-6.87-11.018-1.814-6.61c-.648-2.723-1.102-4.991-1.102-7.778l7.972-10.823L71.42 0 82.05 1.426l4.472 3.888 6.61 15.101 10.694 23.786 16.591 32.34 4.861 9.592 2.592 8.879.973 2.722h1.685v-1.556l1.36-18.211 2.528-22.36 2.463-28.776.843-8.1 4.018-9.722 7.971-5.25 6.222 2.981 5.12 7.324-.713 4.73-3.046 19.768-5.962 30.98-3.889 20.739h2.268l2.593-2.593 10.499-13.934 17.628-22.036 7.778-8.749 9.073-9.657 5.833-4.601h11.018l8.1 12.055-3.628 12.443-11.342 14.388-9.398 12.184-13.48 18.147-8.426 14.518.778 1.166 2.01-.194 30.46-6.481 16.462-2.982 19.637-3.37 8.88 4.148.971 4.213-3.5 8.62-20.998 5.184-24.628 4.926-36.682 8.685-.454.324.519.648 16.526 1.555 7.065.389h17.304l32.21 2.398 8.426 5.574 5.055 6.805-.843 5.184-12.962 6.611-17.498-4.148-40.83-9.721-14-3.5h-1.944v1.167l11.666 11.406 21.387 19.314 26.767 24.887 1.36 6.157-3.434 4.86-3.63-.518-23.526-17.693-9.073-7.972-20.545-17.304h-1.36v1.814l4.73 6.935 25.017 37.59 1.296 11.536-1.814 3.76-6.481 2.268-7.13-1.297-14.647-20.544-15.1-23.138-12.185-20.739-1.49.843-7.194 77.448-3.37 3.953-7.778 2.981-6.48-4.925-3.436-7.972 3.435-15.749 4.148-20.544 3.37-16.333 3.046-20.285 1.815-6.74-.13-.454-1.49.194-15.295 20.999-23.267 31.433-18.406 19.702-4.407 1.75-7.648-3.954.713-7.064 4.277-6.286 25.47-32.405 15.36-20.092 9.917-11.6-.065-1.686h-.583L44.07 198.125l-12.055 1.555-5.185-4.86.648-7.972 2.463-2.593 20.35-13.999-.064.065Z"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+<symbol id="i-pr" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></symbol>
+<symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5"/></symbol>
+<symbol id="i-runs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+<symbol id="i-spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+<symbol id="i-tasks" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></symbol>
+<symbol id="i-tick" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol></svg>
+<div class="mockbar">
+  <span class="lab">Planner</span>
+  <span class="fx-seg" data-states><button data-s="p-think">Thinking</button><button data-s="p-ready">Plan complete</button><button data-s="p-commit">Committing</button><button data-s="p-failed">Commit failed</button><button data-s="p-done">Committed</button></span>
+  <span class="lab">AI edit</span>
+  <span class="fx-seg" data-states><button data-s="e-think">Thinking</button><button data-s="e-ready">Changes ready</button><button data-s="e-open">Opening PR</button><button data-s="e-pr">PR open</button><button data-s="e-merged">Merged</button></span>
+  <button class="fx-btn secondary sm" id="theme">Dark</button>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <div class="toprow"><b class="word">fact</b><b class="proj">widgets</b></div>
+    <nav class="tabs"><a><svg class="fx-icon"><use href="#i-home"/></svg>Home</a><a><svg class="fx-icon"><use href="#i-inbox"/></svg>Inbox</a><a aria-current="page"><svg class="fx-icon"><use href="#i-ai"/></svg>Chats</a><a><svg class="fx-icon"><use href="#i-tasks"/></svg>Tasks</a><a><svg class="fx-icon"><use href="#i-runs"/></svg>Runs</a><a><svg class="fx-icon"><use href="#i-chart"/></svg>Insights</a><a class="apart"><svg class="fx-icon"><use href="#i-settings"/></svg>Settings</a></nav>
+  </header>
+
+  <div class="cols">
+    <!-- The list: an edit with its PR open stays, as In review. A settled chat leaves it. -->
+    <aside class="list" data-approved="layout">
+      <div class="row"><h2>Chats</h2><button class="fx-btn secondary sm end"><svg class="fx-icon"><use href="#i-ai"/></svg>New chat</button></div>
+      <div class="fx-seg"><button aria-pressed="true">All</button><button aria-pressed="false">Your turn <b data-show="p-think p-ready p-commit p-done e">1</b><b data-show="p-failed">2</b></button></div>
+      <ul class="fx-chats">
+        <li aria-current="true" data-show="p-think p-ready p-commit p-failed"><i class="fx-dot running pulse" data-show="p-think"></i><i class="fx-dot passed" data-show="p-ready p-commit"></i><i class="fx-dot waiting" data-show="p-failed"></i><span class="body"><span>Retry failed deliveries</span><span class="state run" data-show="p-think">Answering…</span><span class="state ok" data-show="p-ready p-commit">Ready to commit</span><span class="state" data-show="p-failed">Your turn</span><span class="last" data-show="p-think">Park it for a person after 5 tries.</span><span class="last" data-show="p-ready p-commit p-failed">A failed delivery now retries 5 times, then waits for a person.</span></span><span class="side">now<span class="fx-tag muted">plan</span></span></li>
+        <li data-cur="e" data-show="e-think e-ready e-open e-pr p-think p-ready p-commit p-failed p-done"><i class="fx-dot running pulse" data-show="e-think"></i><i class="fx-dot passed" data-show="e-ready e-open"></i><i class="fx-dot waiting" data-show="e-pr p-think p-ready p-commit p-failed p-done"></i><span class="body"><span>Deploy after each merge</span><span class="state run" data-show="e-think">Answering…</span><span class="state ok" data-show="e-ready e-open" data-approved="copy">Ready for PR</span><span class="state" data-show="e-pr p-think p-ready p-commit p-failed p-done" data-approved="copy">In review</span><span class="last">Each merge to main now deploys to staging.</span></span><span class="side">2 min ago<span class="fx-tag muted">AI edit</span></span></li>
+        <li><i class="fx-dot waiting"></i><span class="body"><b>Rename the queue states</b><span class="state">Your turn</span><span class="last">Should Blocked become Waiting?</span></span><span class="side">2 h ago<span class="fx-tag muted">plan</span></span></li>
+        <li><i class="fx-dot queued"></i><span class="body"><span>Group runs by workflow</span><span class="state mut">Draft</span><span class="last">Which view should open first?</span></span><span class="side">1 d ago<span class="fx-tag muted">plan</span></span></li>
+      </ul>
+    </aside>
+
+    <main class="chat">
+      <!-- Header: the title, the state and the cost. No action. -->
+      <div class="head" data-approved="layout">
+        <div><h1 data-show="p">Retry failed deliveries</h1><h1 data-show="e">Deploy after each merge</h1><span class="facts" data-show="p">2 turns · $0.42</span><span class="facts" data-show="e">2 turns · $0.31</span></div>
+        <span class="fx-chip sm" data-show="p-think e-think"><i class="fx-dot running pulse"></i>Thinking</span>
+        <span class="fx-chip sm" data-show="p-ready p-failed e-ready"><i class="fx-dot waiting"></i>Waiting for you</span>
+        <span class="fx-chip sm" data-show="p-commit"><i class="fx-dot running pulse"></i>Committing</span>
+        <span class="fx-chip sm" data-show="e-open"><i class="fx-dot running pulse"></i>Opening the PR</span>
+        <span class="fx-chip sm" data-show="p-done"><i class="fx-dot passed"></i>Committed</span>
+        <span class="fx-chip sm" data-show="e-pr"><i class="fx-dot waiting"></i>In review</span>
+        <span class="fx-chip sm" data-show="e-merged"><i class="fx-dot passed"></i>Merged</span>
+      </div>
+
+      <!-- Conversation: everything that happens, the person's actions included. -->
+      <div class="conv" data-approved="layout">
+        <div class="talk" data-show="p">
+          <div class="fx-msg-user">When a webhook delivery fails we drop it. I want it retried.</div>
+          <div class="turn"><b>Planner</b><div class="fold">▸ Worked 41s · read 6 files</div><p>I'd retry with a growing delay. One thing to settle: what happens when every try failed?</p></div>
+          <div class="fx-msg-user">Park it for a person after 5 tries.</div>
+          <!-- The live turn shows at once on Send, with its seconds and its calls. -->
+          <div class="turn" data-show="p-think" data-approved="layout copy"><b>Planner</b><div class="live"><i class="fx-dot running pulse"></i>Thinking… <span data-count="12">12s</span></div><div class="calls"><div>Read docs/spec/webhooks.md</div><div>Edited docs/spec/webhooks.md <span class="mut">+3 −1</span></div><div class="now">Searching for “max_tries”</div></div></div>
+          <div class="turn" data-show="p-ready p-commit p-failed p-done"><b>Planner</b><div class="fold">▸ Worked 1m 08s · edited 1 file · proposed 3 tasks</div><p>A failed delivery now retries 5 times, then waits for a person in the Inbox. I split the work in three tasks; the retries come first.</p></div>
+
+          <!-- Commit plan is a row of the conversation, with its steps. -->
+          <div class="act" data-show="p-commit" data-approved="layout copy"><div class="acth"><svg class="fx-icon spin"><use href="#i-spin"/></svg><b>Committing the plan</b></div>
+            <ol><li class="ok"><svg class="fx-icon"><use href="#i-tick"/></svg>Saved 1 spec file</li><li class="ok"><svg class="fx-icon"><use href="#i-tick"/></svg>Opened <a>PR #12</a></li><li class="now"><svg class="fx-icon spin"><use href="#i-spin"/></svg>Waiting for checks <span class="t" data-count="18">18s</span></li><li class="next"><i></i>Merge</li><li class="next"><i></i>Create 3 tasks</li></ol></div>
+          <div class="act failed" data-show="p-failed" data-approved="layout copy"><div class="acth"><svg class="fx-icon"><use href="#i-x"/></svg><b>The plan was not committed</b><button class="fx-btn secondary sm end" data-go="p-commit" data-then="p-done"><svg class="fx-icon"><use href="#i-retry"/></svg>Try again</button></div>
+            <ol><li class="ok"><svg class="fx-icon"><use href="#i-tick"/></svg>Saved 1 spec file</li><li class="ok"><svg class="fx-icon"><use href="#i-tick"/></svg>Opened <a>PR #12</a></li><li class="bad"><svg class="fx-icon"><use href="#i-close"/></svg><span>The check <a>docs</a> failed on PR #12, so GitHub does not let it merge.</span></li></ol></div>
+          <div class="act" data-show="p-done" data-approved="layout copy"><div class="acth"><svg class="fx-icon okc"><use href="#i-check"/></svg><b>Plan committed</b></div>
+            <ol><li class="ok"><svg class="fx-icon"><use href="#i-tick"/></svg>Saved 1 spec file</li><li class="ok"><svg class="fx-icon"><use href="#i-tick"/></svg>Merged <a>PR #12</a></li><li class="ok"><svg class="fx-icon"><use href="#i-tick"/></svg><span>Created 3 tasks<span class="made"><a><code>#41</code> Retry a failed delivery with a growing delay</a><a><code>#42</code> Park a delivery after its last try</a><a><code>#43</code> Show parked deliveries in the Inbox</a></span></span></li></ol></div>
+        </div>
+
+        <div class="talk" data-show="e">
+          <div class="fx-msg-user">Deploy to staging after each merge to main.</div>
+          <div class="turn"><b>Agent</b><div class="fold">▸ Worked 35s · read 4 files</div><p>I can add a deploy step at the end of your implement workflow. Should a failed deploy stop the task, or only notify you?</p></div>
+          <div class="fx-msg-user">Only notify me.</div>
+          <div class="turn" data-show="e-think" data-approved="layout copy"><b>Agent</b><div class="live"><i class="fx-dot running pulse"></i>Thinking… <span data-count="9">9s</span></div><div class="calls"><div>Read .fact/workflows/implement.py</div><div class="now">Editing .fact/workflows/implement.py</div></div></div>
+          <div class="turn" data-show="e-ready e-open e-pr e-merged"><b>Agent</b><div class="fold">▸ Worked 52s · edited 2 files</div><p>Each merge to main now deploys to staging. If the deploy fails, you get a notification and the task still completes.</p></div>
+          <div class="act" data-show="e-open" data-approved="layout copy"><div class="acth"><svg class="fx-icon spin"><use href="#i-spin"/></svg><b>Opening the PR</b></div><ol><li class="ok"><svg class="fx-icon"><use href="#i-tick"/></svg>Saved the changes</li><li class="now"><svg class="fx-icon spin"><use href="#i-spin"/></svg>Opening the PR <span class="t" data-count="3">3s</span></li></ol></div>
+          <!-- Open PR ends as the PR's card. -->
+          <div class="pr" data-show="e-pr e-merged" data-approved="layout copy"><svg class="fx-icon lg open" data-show="e-pr"><use href="#i-pr"/></svg><svg class="fx-icon lg merged" data-show="e-merged"><use href="#i-pr"/></svg><div class="grow"><b>Deploy to staging after each merge</b><span class="facts">widgets #11 · <span class="open" data-show="e-pr">Open</span><span class="merged" data-show="e-merged">Merged</span></span></div><button class="fx-btn default" data-show="e-pr" data-go="e-merged">Review PR <svg class="fx-icon"><use href="#i-ext"/></svg></button><button class="fx-btn secondary" data-show="e-merged">View PR <svg class="fx-icon"><use href="#i-ext"/></svg></button></div>
+        </div>
+      </div>
+
+      <!-- Composer: what the person can do now. Nothing sits above it. -->
+      <div class="composer" data-approved="layout copy">
+        <textarea class="fx-field" rows="2" data-show="p-think p-ready p-failed p-done e-think e-ready e-pr" aria-label="Message"></textarea>
+        <textarea class="fx-field" rows="2" data-show="p-commit e-open" disabled aria-label="Message"></textarea>
+        <div class="bar">
+          <span class="grp" data-show="p-think p-ready p-failed e-think e-ready"><button class="fx-btn secondary">Discard</button><button class="fx-btn secondary">Pause</button></span>
+          <button class="fx-btn secondary" data-show="p-think p-ready p-failed p-done e-think e-ready e-pr"><svg class="fx-mark"><use href="#i-claude"/></svg>Opus <svg class="fx-icon"><use href="#i-chev"/></svg></button>
+          <span class="grp end">
+            <button class="fx-btn secondary" data-show="p-done">New chat</button>
+            <button class="fx-btn default" data-show="p-think p-done p-failed e-think" data-send>Send</button>
+            <button class="fx-btn secondary" data-show="p-ready e-ready e-pr" data-send>Send</button>
+            <button class="fx-btn secondary" data-show="p-think p-failed" disabled>Commit plan</button>
+            <button class="fx-btn default" data-show="p-ready" data-go="p-commit" data-then="p-done">Commit plan</button>
+            <button class="fx-btn default" data-show="p-commit" disabled>Commit plan</button>
+            <button class="fx-btn secondary" data-show="e-think" disabled>Open PR</button>
+            <button class="fx-btn default" data-show="e-ready" data-go="e-open" data-then="e-pr">Open PR</button>
+            <button class="fx-btn default" data-show="e-open" disabled>Open PR</button>
+            <button class="fx-btn default" data-show="e-merged" data-go="e-think">New AI edit</button>
+          </span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Panel: what the session changed or proposes. -->
+    <aside class="panel" data-approved="layout">
+      <div data-show="p" class="pin">
+        <div class="fx-seg" data-tabs><button aria-pressed="true" data-tab="spec">Spec <b>1</b></button><button aria-pressed="false" data-tab="tasks">Tasks <b>3</b></button></div>
+        <div class="pin" data-pane="spec">
+          <h2 class="subject" data-approved="layout">Retry failed webhook deliveries, then park them</h2>
+          <div class="fx-diffcard"><div class="fh"><span>docs/spec/webhooks.md</span><span class="fx-tag muted end">+3 −1</span></div><div class="fx-diff"><div class="hunk">Deliveries</div><div class="del">A failed delivery is recorded and dropped.</div><div class="add">A failed delivery is tried 5 times, each after a longer delay.</div><div class="add">After the last try it is parked: an Inbox item asks a person.</div><div class="add">The limit is the setting webhooks.max_tries.</div></div></div>
+        </div>
+        <div class="pin" data-pane="tasks" hidden>
+          <div class="fx-pcard"><b>Retry a failed delivery with a growing delay</b><span class="meta"><span class="fx-tag muted">feature</span><span class="fx-tag muted">high</span></span></div>
+          <div class="fx-pcard"><b>Park a delivery after its last try</b><span class="meta"><span class="fx-tag muted">feature</span><span class="facts">after the first</span></span></div>
+          <div class="fx-pcard"><b>Show parked deliveries in the Inbox</b><span class="meta"><span class="fx-tag muted">feature</span><span class="facts">after the second</span></span></div>
+        </div>
+      </div>
+      <div data-show="e" class="pin">
+        <h2 class="subject">Changes in <code>.fact/</code></h2>
+        <div class="fx-diffcard"><div class="fh"><span>.fact/workflows/implement.py</span><span class="fx-tag muted end">+4 −0</span></div><div class="fx-diff"><div class="hunk">implement</div><div>    await merge(pr)</div><div class="add">    deployed = await deploy("staging")</div><div class="add">    if not deployed.ok:</div><div class="add">        await notify("Staging deploy failed",</div><div class="add">                     deployed.log)</div></div></div>
+        <div class="fx-diffcard"><div class="fh"><span>.fact/project.yaml</span><span class="fx-tag muted end">+2 −0</span></div><div class="fx-diff"><div class="add">environments:</div><div class="add">  staging: deploy-staging.yaml</div></div></div>
+      </div>
+    </aside>
+  </div>
+</div>
+<script>
+(function () {
+  var root = document.documentElement, $ = function (q) { return [].slice.call(document.querySelectorAll(q)); }, timer;
+  var hint = { "p-think": "Message the planner…", "p-ready": "Ask for a change to the plan…", "p-failed": "Ask for a change to the plan…", "p-commit": "Ask for a follow-up…", "p-done": "Ask for a follow-up…", "e-think": "Message the agent…", "e-ready": "Ask for another change…", "e-open": "Ask for a change to this PR…", "e-pr": "Ask for a change to this PR…" };
+  function show(s) {
+    clearTimeout(timer);
+    $("[data-show]").forEach(function (el) { el.toggleAttribute("hidden", !el.dataset.show.split(" ").some(function (x) { return x === s || x === s[0]; })); });
+    $("[data-s]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.s === s); });
+    $("[data-cur]").forEach(function (li) { s[0] === "e" ? li.setAttribute("aria-current", "true") : li.removeAttribute("aria-current"); });
+    $(".composer textarea").forEach(function (t) { t.placeholder = hint[s] || ""; t.value = ""; });
+    $("[data-count]").forEach(function (c) { c.n = +c.dataset.count; c.textContent = c.n + "s"; });
+    var c = document.querySelector(".conv"); c.scrollTop = c.scrollHeight;
+    root.dataset.state = s;
+  }
+  function go(b) { show(b.dataset.go); if (b.dataset.then) timer = setTimeout(function () { show(b.dataset.then); }, 5000); }
+  setInterval(function () { $("[data-count]").forEach(function (c) { c.n += 1; c.textContent = c.n + "s"; }); }, 1000);
+  $("[data-s]").forEach(function (b) { b.onclick = function () { show(b.dataset.s); }; });
+  $("[data-go]").forEach(function (b) { b.onclick = function () { go(b); }; });
+  $("[data-send]").forEach(function (b) { b.onclick = function () { show(root.dataset.state[0] + "-think"); }; });
+  $("[data-tab]").forEach(function (b) { b.onclick = function () { $("[data-tab]").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); $("[data-pane]").forEach(function (p) { p.hidden = p.dataset.pane !== b.dataset.tab; }); }; });
+  var theme = document.getElementById("theme");
+  theme.onclick = function () { var d = root.dataset.theme !== "dark"; root.dataset.theme = d ? "dark" : "light"; theme.textContent = d ? "Light" : "Dark"; };
+  function fit() { var w = root.clientWidth, st = document.querySelector(".stage"); st.style.zoom = w < 1280 ? w / 1280 : 1; }
+  addEventListener("resize", fit); fit();
+  show(location.hash.slice(1) || "p-commit");
+})();
+</script>
+</body>
+</html>

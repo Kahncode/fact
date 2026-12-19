@@ -77,6 +77,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `runner_heartbeats` | What each runner last advertised, per pool and machine. |
 | `factory_versions` | The versions the API ran, and when each stopped being current. |
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |
+| `breaking_upgrades` | The breaking upgrades hosted deploys prepared: while one is open, for an hour at most, nothing new starts ([upgrades](upgrades.md#a-breaking-hosted-deploy)). |
 | `branch_checks` | Each repository's default branch head and whether its checks failed. |
 | `reported_commands` | The commands (skills, `/compact`) each repository's sessions last reported, per harness: a chat's command menu. |
 | `webhook_deliveries` | The ids of the webhook deliveries received. |

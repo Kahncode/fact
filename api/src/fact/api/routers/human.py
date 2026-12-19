@@ -187,7 +187,7 @@ async def stop(run_id: str, body: StopIn, request: Request, session: Session, ba
         raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} already ended {run.outcome}")
     await audit.record(session, request, "run.stop", run.id, detail={"reason": body.reason, "force": body.force})
     if body.force:
-        stopped = await _force_stop(request.app.state.settings, session, run, handle, body.reason)
+        stopped = await force_stop(request.app.state.settings, session, run, handle, body.reason)
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
         if project is not None:  # the run ended here: its pool's next task starts after the response
             background.add_task(run_ended, request.app.state, project, run.task_key)
@@ -200,9 +200,7 @@ async def stop(run_id: str, body: StopIn, request: Request, session: Session, ba
     return Stopped(**(await touch(session, run)).model_dump())
 
 
-async def _force_stop(
-    settings: Settings, session: AsyncSession, run: Run, handle: WorkflowHandle, note: str
-) -> Stopped:
+async def force_stop(settings: Settings, session: AsyncSession, run: Run, handle: WorkflowHandle, note: str) -> Stopped:
     """Terminate the workflow, record the run `stopped` (reason `forced`), then hold its task as a stopped run does."""
     try:
         await handle.terminate(reason=note or FORCED)

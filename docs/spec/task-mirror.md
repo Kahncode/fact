@@ -28,6 +28,8 @@ Issue events hydrate the issues they name, then call `start_next`: `issues` (inc
 
 `sub_issues` and `issue_dependencies` name both issues, and both are read. A transferred issue leaves the mirror under its old key and is read under its new one. A label deleted or renamed re-reads the mirrored issues that carried it.
 
+`pull_request` `closed` records at once how the PR of a finished run ended (merged, or closed unmerged), with what follows from it: its task closes, its notifications resolve, its AI edit's chat is settled. No workflow is left to hear it, and the sync pass, which does the same, can be an hour away.
+
 How a delivery is verified is in [GitHub](github.md#webhooks).
 
 ### Write-through

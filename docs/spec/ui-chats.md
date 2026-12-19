@@ -4,7 +4,7 @@ Where a person talks with an agent: the list of chats, the planning view, and AI
 
 ## Chats
 
-A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed, its AI edit's PR is opened, its gate is answered, or it is discarded. A settled chat leaves the list and stays reachable from its task's page and its runs.
+A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed, its AI edit's PR is merged or closed, its gate is answered, or it is discarded. A settled chat leaves the list and stays reachable from its task's page and its runs.
 
 A project's **Chats** tab lists that project's chats. Home's **Chats** tab lists those of every project the person can read, each with its project as a tag.
 
@@ -18,7 +18,9 @@ Rows are ordered by their latest message, newest first, so a chat moves up whene
 | --- | --- |
 | **Answering** | A turn is running |
 | **Your turn** | The agent replied; the title is bold while the person has not opened the chat since |
-| **Ready to commit** | The plan is complete, or the AI edit's check passed |
+| **Ready to commit** | The plan is complete |
+| **Ready for PR** | The AI edit may open its PR |
+| **In review** | The AI edit's PR is open on GitHub |
 | **Draft** | Its run ended; a message resumes it |
 
 - The filters are **All** and **Your turn**, with their counts. The tab shows the Your turn count.
@@ -35,7 +37,39 @@ On a window under 1024 px the list sits above the chat, and the tab opens on the
 
 ### New chat
 
-**New chat** opens an empty chat in the project. Nothing exists before its first message. On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
+**New chat**, a secondary button so that the open chat keeps the page's one main action, opens an empty chat in the project, at once and ready to type in. No task or run exists before its first message; the first keystroke only [prepares a workspace](planning-sessions.md#starting). On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
+
+## What goes where
+
+Every chat (planning, AI edit, a project's setup, a gate's chat) has four parts, and each thing shows in one of them only.
+
+| Part | Shows |
+| --- | --- |
+| **Header** | The title, the session's state and its cost |
+| **Conversation** | Everything that happens: messages, the agent's turns, and the actions a person asked for, with their progress, result and error |
+| **Panel** | What the session changed or proposes |
+| **Composer** | What the person can do now: the message field and the actions |
+
+Nothing sits between the conversation and the composer: no banner, no callout, no hint on how fact works. An error that stops a message from being sent shows on the composer itself.
+
+Why: the same status used to show in the header, in a banner and in the conversation, and nobody could tell which part said what.
+
+**Copy is lean.** A line that explains how fact works, says what a button already says, or says that all is well is left out. What stays: errors, conflicts, why a button is off (its tooltip), and what Discard deletes. A line is added back only once someone missed it.
+
+### Actions in the conversation
+
+Commit plan, Open PR and a gate's Send answer show as a row of the conversation the moment they are clicked. The row lists their steps as they happen, each with its result and a link where there is one. A step still running counts its seconds, and the steps to come show in grey.
+
+While an action runs, the composer stays in place with its field and buttons off. They come back when it ends or fails.
+
+| Action | Its steps |
+| --- | --- |
+| **Commit plan** | Saved 4 spec files · Opened PR #12 · Waiting for checks · Merged · Created 3 tasks, each linked |
+| **Open PR** | Saved the changes · Opened the PR, which becomes the [PR's card](#once-the-pr-is-open) |
+
+A step that fails says why in the row, in plain words, with **Try again**. After a failed commit the chat is Your turn again, and Commit plan stays off until the planner says the plan is complete once more: Try again is the one way to commit the same plan. A conflict with the default branch says that the agent resolves it on its next turn.
+
+Why steps: one line saying "Committing" for a minute looks like nothing is happening.
 
 ## Planning view
 
@@ -43,20 +77,20 @@ A chat's page is `/projects/<project>/chats/<key>`: a full-page conversation wit
 
 Plan on a task's page opens the same page.
 
-**The header** holds the title and key, the session's state (thinking, waiting for you, conflict with the default branch, draft saved, discarded), its cost and its turns. It has no action.
+**The header** holds the title and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
 
 **The conversation** shows the planner's questions with one-click choices, a note of what it edited, and the person's messages.
 
 **The panel** has two tabs:
 
-- **Spec**: the files the session changed against the default branch, each with its diff, and a line saying nothing is pushed until the commit.
+- **Spec**: the commit's subject, then the files the session changed against the default branch, each with its diff.
 - **Tasks**: the proposed tasks as cards, with their dependencies, labels and priority. Each is marked new or edited (its old title struck through) and has a planned or ready toggle. A card opens to its body and acceptance criteria, with Edit, Ask the planner about this and Remove.
 
 The person's edits to a proposed task are stored in the proposal and reach the agent on its next turn.
 
 ### The composer
 
-The composer is docked at the bottom of the conversation, with every action in it. Enter sends, and Shift+Enter starts a new line. Its message field is resized from its top edge.
+The composer is docked at the bottom of the conversation, with every action in it. Enter sends, and Shift+Enter starts a new line; no hint on the page says so. Its message field is resized from its top edge.
 
 | Action | Does |
 | --- | --- |
@@ -65,9 +99,9 @@ The composer is docked at the bottom of the conversation, with every action in i
 | **Send** | Sends the message |
 | **Commit plan** | Writes the plan, once the planner says it is complete |
 
-Commit plan is disabled, with a tooltip, until the planner says the plan is complete, and any new message disables it again.
+Commit plan is disabled, with a tooltip, until the planner says the plan is complete, and any new message disables it again. Once it is on, it is the main action instead of Send.
 
-**Commit plan** commits on one click, with no dialog. Once the plan is complete, the callout above the composer lists what it will write: the commit's subject, the spec files, the tasks to create or edit, and the session's tracker task when the plan closes it. A commit that fails says why in the same place.
+**Commit plan** commits on one click, with no dialog. What it will write is in the panel: the commit's subject and the spec files on Spec, the tasks to create or edit on Tasks, with the session's tracker task when the plan closes it.
 
 Why no dialog: it covered the plan being committed and repeated what the page already shows, and the button is off until the planner says the plan is complete.
 
@@ -90,7 +124,7 @@ A command that the agent runs by itself shows as a notice and never as a failed 
 **Once the run ended**, what shows depends on how:
 
 - A draft keeps the composer. Send resumes it, with **Discard draft** beside it.
-- After a commit, **Continue** and **New task**.
+- After a commit, the composer stays, its field saying "Ask for a follow-up…", with **New chat** beside it. Send starts [a new session from this one](planning-sessions.md#after-a-commit).
 - After a discard, only **Plan**.
 
 ### What a person always knows
@@ -99,7 +133,8 @@ A person is never left wondering whether the session heard them.
 
 - A sent message shows at once, marked Sending, until the session takes it. A refused one goes back into the composer with the reason.
 - While a turn runs, Send stays on. The message is queued, marked Queued with **Cancel**, and runs as the next turn. A second one replaces it, which the composer says.
-- Until the planner writes, the turn says its phase: Waiting for a free runner slot, Preparing the workspace, Restoring the planner's session, Starting the planner, Waiting for the first words, Writing, Saving the changes.
+- The turn shows at once, as "Thinking…" with the seconds counting, and its calls as they happen. Only a real wait is named instead: Waiting for a free runner slot, Preparing the workspace, Restoring the draft. How the agent is started is never said.
+- The turn is the person's again as soon as the reply ends. Saving the changes goes on in the background and shows nowhere unless it fails; only Commit plan and Open PR wait for it, their tooltip saying so.
 - A turn that ended without a reply is a red row saying how, with **Open the step**.
 
 **What the planner did** is one folded line above each reply: "Worked 41s · ran 3 commands · ● 1 failed". It opens to the calls, with the step transcript's own rows, its words between them and the session's routine notices.
@@ -127,10 +162,28 @@ It runs on the project's runner pool. While `.fact/project.yaml` does not parse 
 It opens in Chats, beside the list, at `chats/edit`. It is the same page as planning, a variant of it and never a copy, with these differences:
 
 - Its panel shows the `.fact/` diff of the session's work branch and has no Tasks tab.
-- Its main action is **Open PR** instead of Commit plan, disabled with its reason until the last turn's `fact-check` passed at the factory's version.
-- Open PR pushes, opens the PR with the agent's title and summary, and ends the run `succeeded`. The page then shows the PR's link. No `prs_ready` is sent.
+- Its main action is **Open PR** instead of Commit plan, disabled with its reason until `.fact/` changed and is valid.
+- Open PR pushes, opens the PR with the agent's title and summary, and ends the run `succeeded`. It holds no task and sends no notification: the chat itself waits for the person, In review.
 
 Discard, Pause, the idle stop and resuming a draft work as planning's, and a draft waits in Chats.
+
+**Checking `.fact/` is the agent's work, not the person's.** After a turn that changed `.fact/`, `fact-check` runs at the factory's version, in the background with the turn's other saving, and joins the turn's folded calls. A failure starts the agent on a fix by itself, shown as a turn like any other, twice at most. If it still fails, the agent's last reply says in plain words what is wrong and what it needs from the person. No text names `fact-check` outside the folded calls.
+
+Why: a person can do nothing with the result of a check, and a new one does not know what it checks.
+
+### Once the PR is open
+
+The conversation ends with the PR's card: its title, its number and repository, its state (open, merged, closed), and **Review PR**, which opens it on GitHub in a new tab and is the page's main action. Once it is merged or closed the button is **View PR**, secondary.
+
+The composer stays, its field saying "Ask for a change to this PR…". Send starts a new session on the PR's branch. The agent reads the PR's review comments whatever the message says.
+
+Why no button to address the review: it would do what Send does.
+
+Once the PR is merged or closed, the composer gives way to **New AI edit**.
+
+fact opens no tab by itself. Why: opening the PR takes several seconds after the click, and browsers block a tab opened that late.
+
+There is no Continue button. Why: it looked like the next step, when the next step is to merge the PR, and it did not say what it did.
 
 **Where it starts.** Settings' header has **AI edit**, for the project's admins. A member sees it disabled, with a tooltip. The factory project has none, as its settings are read-only.
 

@@ -62,7 +62,7 @@ A project whose config cannot be read keeps the task repositories its rows show.
 3. **Crawl**: a slow listing of the whole repository.
 4. **Hydrate**: rows not read for a while, and undecided trust.
 5. **Actions**: finished parents closed; tasks held.
-6. **Pull requests**: the change sets finished runs left open.
+6. **Pull requests**: the change sets finished runs left open, the backstop of the `pull_request` `closed` webhook.
 7. **Access**: people's roles older than their limit ([auth](auth.md)).
 8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold, old webhook deliveries.
 9. **Runs**: the database and Temporal brought in step, both ways.
@@ -140,6 +140,7 @@ The delivery's id is committed first, then the answer is sent and the delivery h
 | An issue, its sub-issues or its dependencies | the issues named are hydrated and their pools filled |
 | A label renamed or deleted | the mirrored issues carrying it are hydrated |
 | A review, a comment, a completed check suite, a PR pushed to or closed | `github_event` is signaled to each open run of that PR or issue |
+| A PR closed (merged or not) | the open change sets of finished runs holding it are read and their end recorded, as the pull requests phase does (`fact.api.webhooks.change_set_ends`) |
 | A push to a home's default branch or a base's ref | its head is recorded for the worker ([workflow versions](workflow-versions.md)) |
 | Checks, statuses and pushes on a default branch | its checks are read again |
 | Members and teams | roles are read again ([auth](auth.md)) |

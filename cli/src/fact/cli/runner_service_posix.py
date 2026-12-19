@@ -12,6 +12,7 @@ from fact.cli.runner_service import LABEL, NAME, RUN, Service, ServiceError, Ser
 RUNTIME_DIR_VAR = "XDG_RUNTIME_DIR"
 MANAGER_WAIT_S = 10.0  # how long `install` waits for the user's systemd once lingering is on
 MANAGER_POLL_S = 0.2
+KILL_MODE = "KillMode=process"  # stopping the unit ends the launcher alone, never the workers (`fact.cli.runner_stop`)
 
 
 def _uid() -> int:
@@ -59,6 +60,7 @@ class SystemdService(Service):
             "[Service]\n"
             f"ExecStart={command}\n"
             f"Environment={_systemd_quote('PATH=' + _path_env())}\n"
+            f"{KILL_MODE}\n"
             "Restart=always\n"
             "RestartSec=10\n"
             "TimeoutStopSec=120\n\n"
@@ -131,6 +133,21 @@ class SystemdService(Service):
 
     def stop(self) -> None:
         _check(self._systemctl("stop", f"{NAME}.service"))
+
+    def leave_workers_on_stop(self) -> None:
+        """
+        Add `KillMode=process` to a unit written without it, which stops every process of the service, workers too.
+
+        In place, the rest of the unit kept; `daemon-reload` makes the running service's next stop follow it.
+        """
+        try:
+            text = self.definition.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return
+        if KILL_MODE in text.splitlines() or "[Service]\n" not in text:
+            return
+        self.definition.write_text(text.replace("[Service]\n", f"[Service]\n{KILL_MODE}\n", 1), encoding="utf-8")
+        _check(self._systemctl("daemon-reload"))
 
     def state(self) -> ServiceState:
         if not self.definition.is_file():

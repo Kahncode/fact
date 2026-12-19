@@ -1,10 +1,13 @@
 """
 `fact runner update`: install the factory's version of the `fact` command on this machine (`connecting-a-runner.md`).
 
-The runner follows the API's version by itself (`fact.cli.version_venvs`); the `fact` a person types is the one
-`uv tool install` put there, and changes only here. No command can replace itself on Windows, where a running program's
-files are locked, so `update` stops the service, installs the factory's version beside the runner's others, and has that
-version's own `fact` do the rest (`--finish`): wait for this command to end, run `uv tool install`, start the service.
+The runner follows the API's version by itself (`fact.cli.version_venvs`); the `fact` a person types, and the thin
+launcher the service runs, are the one `uv tool install` put there, and change only here. No command can replace itself
+on Windows, where a running program's files are locked, so `update` installs the factory's version beside the runner's
+others, stops the service's launcher and supervisor, never its workers (`fact.cli.runner_stop`), and has that version's
+own `fact` do the rest (`--finish`): wait for this command to end, run `uv tool install`, start the service, whose
+supervisor adopts the workers. Runs going on are not interrupted, so it never waits for them; when the swap fails, the
+service starts again all the same.
 
 It reads `fact.yaml` as plain YAML, never through `Settings`: a file this older `fact` cannot read is a reason to update.
 """
@@ -22,8 +25,9 @@ import typer
 from fact.cli import runner_home_commands, version_venvs
 from fact.cli.dev_commands import plain_env
 from fact.cli.runner_home import Home, HomeError
-from fact.cli.runner_home_status import pool_runs, wait_stopped
-from fact.cli.runner_service import ServiceError, ServiceState
+from fact.cli.runner_home_status import wait_stopped
+from fact.cli.runner_service import ServiceError
+from fact.cli.runner_stop import stop_launcher
 from fact.cli.runner_version import api_url, factory_version, own_commit
 from fact.cli.use import PinError, venv_python
 from fact.core.process_records import process_alive
@@ -67,9 +71,6 @@ def _uv() -> str:
 
 def update(
     *,
-    force: Annotated[
-        bool, typer.Option("--force", help="Update even while runs are going on: their current step starts again.")
-    ] = False,
     finish: Annotated[str | None, typer.Option("--finish", hidden=True)] = None,
     start: Annotated[bool, typer.Option("--start", hidden=True)] = False,
 ) -> None:
@@ -79,14 +80,14 @@ def update(
         if finish is not None:
             _finish(home, [int(pid) for pid in finish.split(",") if pid], start=start)
         else:
-            _begin(home, force=force)
+            _begin(home)
     except (HomeError, PinError, ServiceError) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(1) from None
 
 
-def _begin(home: Home, *, force: bool) -> None:
-    """Stop the service, install the factory's version, then hand over to its `fact`."""
+def _begin(home: Home) -> None:
+    """Install the factory's version, stop the service's launcher, then hand over to that version's `fact`."""
     own = own_commit()
     if own is None:
         raise HomeError(FROM_CHECKOUT)
@@ -99,38 +100,26 @@ def _begin(home: Home, *, force: bool) -> None:
         typer.echo(f"Up to date: {version}, {sha[:12]}.")
         return
     uv = _uv()
-    _refuse_runs(home, force=force)
+    typer.echo(f"Installing fact {version} ({sha[:12]})...")
+    folder = version_venvs.install(_settings(home), sha, uv)  # before stopping anything: the swap alone is left
+    if not any((site / MARKER).is_file() for site in version_venvs.site_packages(folder)):
+        msg = f"fact {version} cannot finish the update itself. Run: {_by_hand(_repository(home), sha)}"
+        raise HomeError(msg)
     was_running = _stop(home)
     try:
-        typer.echo(f"Installing fact {version} ({sha[:12]})...")
-        folder = version_venvs.install(_settings(home), sha, uv)
-        if not any((site / MARKER).is_file() for site in version_venvs.site_packages(folder)):
-            msg = f"fact {version} cannot finish the update itself. Run: {_by_hand(_repository(home), sha)}"
-            raise HomeError(msg)  # noqa: TRY301 - the service starts again, as for every other problem
         _hand_over(folder, start=was_running)
-    except HomeError, PinError, OSError:
+    except HomeError, OSError:
         if was_running:
             runner_home_commands.SERVICE(home.folder).start()
         raise
 
 
-def _refuse_runs(home: Home, *, force: bool) -> None:
-    runs = sorted({r for e in home.entries(home.read()) for r in pool_runs(home.folder, e.get("pool", ""))})
-    if runs and not force:
-        msg = (
-            f"{len(runs)} run(s) going on ({', '.join(runs)}): updating stops the runner a moment, and the step each is "
-            "at starts again. Wait for them to end (`fact runner status`), or pass --force."
-        )
-        raise HomeError(msg)
-
-
 def _stop(home: Home) -> bool:
-    """Stop the service; return whether it ran. `HomeError` while a runner still runs, started in a terminal."""
+    """Stop the service's launcher, its workers left running; return whether it ran. `HomeError` while a runner runs in a terminal."""
     service = runner_home_commands.SERVICE(home.folder)
-    was_running = service.state() is ServiceState.RUNNING
+    was_running = stop_launcher(home.folder, service)
     if was_running:
-        service.stop()
-        typer.echo("Stopped the runner's service.")
+        typer.echo("Stopped the runner's service a moment; its workers and their runs go on.")
     if not wait_stopped(home.folder):
         if was_running:
             service.start()

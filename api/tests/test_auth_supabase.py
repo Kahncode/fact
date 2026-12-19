@@ -64,6 +64,7 @@ async def test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in_as_
         "factory_admin": True,
         "can_invite": False,
         "halt": None,
+        "upgrade": None,
     }  # who signed in, carried in the signed cookie
     await client.post("/api/v1/auth/session", headers={"Authorization": f"Bearer {token()}"})
     assert len(fetched) == 1  # the key set is kept

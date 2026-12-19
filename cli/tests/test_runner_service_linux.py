@@ -53,6 +53,7 @@ def test_linux_writes_a_user_unit_restarting_the_runner_enables_it_with_lingerin
     text = unit.read_text(encoding="utf-8")
     assert systemd_argv(text) == service_argv(folder)
     assert "Restart=always" in text
+    assert "KillMode=process" in text.splitlines()  # a stop ends the launcher, never the workers
     assert "WantedBy=default.target" in text
     assert os_commands.commands == [
         ["systemctl", "--user", "daemon-reload"],
@@ -123,3 +124,21 @@ def test_linux_an_install_that_fails_leaves_nothing_installed(
         service.install()
 
     assert service.state() == ServiceState.NOT_INSTALLED
+
+
+def test_linux_a_unit_written_before_kill_mode_gets_it_in_place_once(
+    folder: Path, tmp_path: Path, os_commands: FakeOs, runtime_root: Path
+) -> None:
+    _start_manager(runtime_root)
+    service = SystemdService(folder, user_home=tmp_path / "user", python=PYTHON, uid=UID, runtime_root=runtime_root)
+    old = service.unit().replace("KillMode=process\n", "").replace("Restart=always", "Restart=always\n# mine")
+    service.definition.parent.mkdir(parents=True)
+    service.definition.write_text(old, encoding="utf-8")
+
+    service.leave_workers_on_stop()
+    service.leave_workers_on_stop()
+
+    text = service.definition.read_text(encoding="utf-8")
+    assert text.replace("KillMode=process\n", "", 1) == old  # the rest of the unit kept
+    assert "KillMode=process" in text.splitlines()
+    assert os_commands.commands == [["systemctl", "--user", "daemon-reload"]]  # once, so the running service follows

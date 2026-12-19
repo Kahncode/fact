@@ -88,7 +88,7 @@ Every run writes a handoff note at its end, however it ends, for the task's next
 
 ## When a run goes wrong
 
-1. Stop it on its page, or stop the factory. `/fact-diagnose <link>` finds out why a task or a run is stuck.
+1. Stop it on its page, or stop the factory. `/kahnclaude:fact-diagnose <link>` finds out why a task or a run is stuck.
 2. If it does not stop, use **Terminate at once**. It ends the run without a handoff note and keeps the workspace: delete `<data_dir>/workspaces/<run id>` by hand.
 3. Fix or finish the task by hand with Claude Code in this source tree.
 4. Once the fix is merged, pin it with `uv run fact use main`.

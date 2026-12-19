@@ -151,7 +151,7 @@ It sends a warning, so a person who disagrees reopens the issue. The issue is st
 
 ### Ends that hold the task
 
-`stopped`, `needs_human`, and `succeeded` with a change set still open or closed unmerged hold the task until a person acts. A `failed` run is tried again, up to a cap ([scheduling](scheduling.md)).
+`stopped`, `needs_human`, and `succeeded` with a change set still open or closed unmerged hold the task until a person acts. An AI edit or a project's setup that opened its PR is the exception: it holds nothing, as its [chat](ui-chats.md#once-the-pr-is-open) waits for the person. A `failed` run is tried again, up to a cap ([scheduling](scheduling.md)).
 
 The run records which stage ended it and how, so the held task's card can say so.
 

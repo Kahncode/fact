@@ -23,6 +23,7 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | A project is resumed | its pool |
 | A person clears a pool's pause | that pool |
 | A factory admin releases the halt | every pool |
+| A breaking upgrade's tasks started again | every pool |
 | A task sync pass ends | every pool |
 | `fact scheduler on` (dev) | every pool |
 | `fact scheduler run-next` | one call for each pool |
@@ -35,7 +36,7 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 
 `start_next` grants or starts at most one thing and says what it did (`NextStart`: started, granted, skipped with reasons, or why nothing). One start a call lets `run-next` start exactly one task for each pool.
 
-1. The factory is halted: nothing starts and no slot is granted.
+1. The factory is halted (hold `halted`), or a breaking upgrade holds it (hold `upgrading`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing starts and no slot is granted.
 2. Take the pool's lease. If another call holds it, ask the holder to run again and return.
 3. The pool is at its cap: nothing.
 4. Grant a slot to the oldest run asking for one that no hold holds: the pool's pause, or its project's [daily budget](runner-pools.md#daily-budget). One that cannot be signaled is skipped for the next.

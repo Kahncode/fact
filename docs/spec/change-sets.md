@@ -39,11 +39,25 @@ The project's own `classify:` paths in `project.yaml` are added to the step's: b
 
 The run waits for CI on the PR's head commit, without holding an activity. Without webhooks it polls every 30 s.
 
-- CI has settled when every check is complete on two polls in a row, or 60 minutes have passed.
+**The repository's own rules say what a merge needs.**
+
+| The default branch's rules | When CI is green |
+| --- | --- |
+| Require checks | Every required check passed on the head. GitHub decides the merge |
+| Require no check | Every check that runs passed |
+
+- Where checks are required, a required check not reported yet is pending, and any other check is ignored: it holds nothing and starts no fix.
+- Where none is required, checks can still appear late, after others finish, and nothing names them ahead. So CI has settled when every check is complete on two polls in a row.
+- A repository with no CI waits for nothing: it requires no check and has no workflow GitHub would run.
+- A wait ends after 60 minutes.
+- Rules that only ask for a PR or a review require no check, so every check that runs counts.
+
+Why: the repository's owner already said which checks matter, and GitHub enforces it. fact guesses only where nobody said. A [plan](planning-sessions.md#landing-the-spec) never guesses: it merges as soon as GitHub allows it.
+
 - A check with a conclusion is complete whatever its `status` says, since GitHub can leave a finished one `in_progress`.
 - Only the checks fact trusts decide ([security](security.md)).
 - GitHub runs no CI on a PR that conflicts with its base. While no check has appeared, the run reads the PR's mergeability, and a conflict ends the wait at once.
-- A PR that does not conflict and has no check at all after 5 minutes passes: its repository has no CI.
+- A PR whose repository has workflows, but on which no check has appeared after 5 minutes, passes: none of them runs for this change.
 
 ### Fixing CI
 

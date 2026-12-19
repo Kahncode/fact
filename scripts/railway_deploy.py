@@ -9,6 +9,9 @@ when another queues: a version bump's deploy can be canceled before it starts. S
 CI green (`lost_deploys`), and a canceled deploy is never lost: the next job in the group picks it up. A commit older
 than the one the API runs is not deployed: two pushes whose CI ended out of order never deploy the older one last.
 
+When the upgrade from the commit the API runs is breaking, the apply and the deploy go inside one
+(`scripts/breaking_deploy.py`): every open run is stopped first, and the upgrade is withdrawn when either fails.
+
 It applies `.railway/railway.py` (`scripts/railway_config.py`), from the newer checkout of the job's own and that
 commit, then deploys that commit (`railway redeploy --commit`) to `api` and `sync`, and to `control-worker`,
 `temporal`, `temporal-ui` and `cloudflared` when what their image is built from changed since the commit the API runs (or the API cannot say), and
@@ -34,6 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import breaking_deploy
 import railway_config
 import supabase_deploy
 
@@ -213,9 +217,14 @@ def main(args: list[str]) -> int:
         confirm = confirm or bool(git("diff", "--name-only", head, commit, "--", ".railway"))
         git("checkout", "--detach", commit)
     apply = ["apply", "--yes", *(["--confirm-destructive"] if confirm else [])]
-    if code := railway_config.main(apply):
-        return code
-    return deploy(commit, deployed)
+
+    def apply_and_deploy() -> int:
+        if code := railway_config.main(apply):
+            return code
+        return deploy(commit, deployed)
+
+    # a breaking upgrade stops every open run first, and is withdrawn when the apply or the deploy fails
+    return breaking_deploy.held(commit, deployed, railway_config.VERSION_URL, apply_and_deploy)
 
 
 if __name__ == "__main__":

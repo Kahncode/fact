@@ -146,7 +146,7 @@ A merged change set that records nothing counts as `human_review`: only what fac
 
 ### After the run has ended
 
-A run that ends with its change set open, however it ended, leaves nothing to follow its PRs. The task sync reads them on GitHub and records `merged` or `closed` once none is open ([Task mirror](task-mirror.md)).
+A run that ends with its change set open, however it ended, leaves nothing to follow its PRs. The API reads them on GitHub and records `merged` or `closed` once none is open: at once when the `pull_request` `closed` webhook of one of them arrives, and in the task sync's pass, the backstop ([Task mirror](task-mirror.md)). Both go through `fact.api.sync.pull_requests.record_if_ended`, and a change set recorded ended is not read again, so the second changes nothing.
 
 It copies the `merge_review` of another run of the task that merged the same PR, and leaves a PR the App merged for that run to record. Any other merge was a person's.
 

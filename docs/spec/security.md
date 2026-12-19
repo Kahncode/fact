@@ -72,7 +72,7 @@ The layers keep secrets from reaching an agent. What one prints anyway is scrubb
 | Gate notes, instructions, planning messages | Members, through the UI | Trusted |
 | fact's hidden markers (`<!-- fact:... -->`), which keep a retried post from posting twice | Anyone can type one | Counted only in what fact's own bot wrote |
 | CI logs and check output given to fixes | The PR's own workflows, which the agent can edit | Wrapped in the prompt as untrusted data, not instructions |
-| Check results that decide "CI is green" | Any GitHub App or status | Only GitHub Actions and the checks the repository requires count |
+| Check results that decide "CI is green" | Any GitHub App or status | Only the checks the repository requires count, or GitHub Actions alone where it requires none |
 | Repository and dependency files, tool output, web pages | Anyone upstream | Read by the agent itself, so fact cannot wrap them: layer 4, and on the factory's pools the inference proxy's allowlist |
 
 ### A trusted issue

@@ -1,7 +1,8 @@
 """Small workflows on `Workflow`, to test the lifecycle the framework runs around `steps()`."""
 
-from fact.core.enums import RunOutcome
-from fact.core.types import RunResult
+from fact.core.enums import ChangeSetState, RunOutcome
+from fact.core.run_output_keys import change_set_output
+from fact.core.types import PRRef, RunResult
 from fact.sdk import Agent, ChangeSet, Workflow, workflow
 
 
@@ -85,3 +86,12 @@ class ChatFails(Workflow):
 
     async def steps(self) -> None:
         await self.write("context")
+
+
+@workflow("leaves_pr_open")
+class LeavesPrOpen(Workflow):
+    """Records its change set open and ends: the PR waits for a person."""
+
+    async def steps(self) -> None:
+        pr = PRRef(repo="acme/widget", number=7, url="https://github.test/acme/widget/pull/7", head_sha="abc")
+        await self.fact_run.lifecycle.record_output(change_set_output([pr], ChangeSetState.OPEN))

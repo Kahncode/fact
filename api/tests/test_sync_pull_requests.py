@@ -1,29 +1,46 @@
-"""The task sync's pull requests phase: a finished run's open change set is read again, so its end is recorded."""
+"""
+A finished run's open change set is read again, so its end is recorded, by webhook or by the task sync.
 
+At once on a `pull_request` `closed` webhook (`fact.api.webhooks.change_set_ends`), and by the task sync's pull requests
+phase, the backstop.
+"""
+
+import json
 from collections.abc import Iterator
 from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+from fact.api.auth.webhook import signature
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.store import find
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.github import app as github_app
 from fact.core.models import Notification
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from issues_env import BOT, write_issues_config
-from mirror_github import FakeApp, MirrorGitHub
+from mirror_github import REPO, FakeApp, MirrorGitHub
 from sqlalchemy import update
 
 RUN = {"workflow_id": "wf-1", "project": "issues", "task_key": "gh:acme/app#1", "workflow_type": "standard"}
+SECRET = "webhook-secret-for-tests"  # noqa: S105
 
 
 @pytest.fixture
-def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+def github() -> MirrorGitHub:
+    return MirrorGitHub(pulls={5: "open", 6: "open"})
+
+
+@pytest.fixture
+def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitHub) -> Iterator[Settings]:
     monkeypatch.setenv(CONFIG_VAR, str(write_issues_config(tmp_path)))
+    monkeypatch.setenv("FACT_GITHUB_WEBHOOKS", "true")
+    monkeypatch.setenv("FACT_GITHUB_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: FakeApp(github))
     reset_settings()
     yield Settings()
     reset_settings()
@@ -52,6 +69,21 @@ async def _sync(app: FastAPI, github: MirrorGitHub) -> None:
     await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
 
 
+async def _closed_webhook(app: FastAPI, number: int) -> None:
+    """Deliver GitHub's `pull_request` `closed` for PR `number`, as GitHub signs it."""
+    payload = {"action": "closed", "repository": {"full_name": REPO}, "pull_request": {"number": number}}
+    body = json.dumps(payload).encode()
+    headers = {
+        "X-GitHub-Event": "pull_request",
+        "X-GitHub-Delivery": f"d-{number}",
+        "X-Hub-Signature-256": signature(SECRET, body),
+        "Content-Type": "application/json",
+    }
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as github_client:
+        response = await github_client.post("/api/v1/github/webhook", content=body, headers=headers)
+    assert response.status_code == HTTPStatus.ACCEPTED, response.text
+
+
 async def _state(client: AsyncClient, run_id: str) -> tuple[str, int]:
     """Return the change set's state and how many of the run's notifications are left in the inbox."""
     outputs = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()
@@ -59,18 +91,19 @@ async def _state(client: AsyncClient, run_id: str) -> tuple[str, int]:
     return outputs[0]["state"], len([n for n in items if n["run_id"] == run_id])
 
 
-@pytest.mark.parametrize(("second", "ended"), [("merged", "merged"), ("closed", "closed")])
+@pytest.mark.parametrize("via", ["sync", "webhook"])
+@pytest.mark.parametrize("ended", ["merged", "closed"])
 async def test_prs_ready_resolves_once_every_pr_ended_on_github(
-    app: FastAPI, client: AsyncClient, *, second: str, ended: str
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, *, ended: str, via: str
 ) -> None:
-    github = MirrorGitHub(pulls={5: "merged", 6: "open"})
+    github.pulls[5] = "merged"
     run_id = await _ended_with_prs_open(client, 5, 6)
 
-    await _sync(app, github)
+    await (_closed_webhook(app, 5) if via == "webhook" else _sync(app, github))
     assert await _state(client, run_id) == ("open", 1)  # one PR still open
 
-    github.pulls[6] = second
-    await _sync(app, github)
+    github.pulls[6] = ended
+    await (_closed_webhook(app, 6) if via == "webhook" else _sync(app, github))
     assert await _state(client, run_id) == (ended, 0)
     merge_review = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()[0]["data"].get("merge_review")
     assert merge_review == ("human_review" if ended == "merged" else None)  # a person merged it, outside the run
@@ -158,23 +191,27 @@ async def test_a_run_that_ended_before_asking_for_review_has_its_change_set_end_
 
 
 @pytest.mark.parametrize(("ended", "reason"), [("merged", "completed"), ("closed", "dropped")])
-async def test_an_ai_edits_session_task_closes_once_its_pr_merged_or_closed(
-    app: FastAPI, client: AsyncClient, *, ended: str, reason: str
+async def test_an_ai_edits_session_task_closes_once_its_pr_merged_or_closed_without_a_sync_pass(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, *, ended: str, reason: str
 ) -> None:
     key = f"fact:{FACTORY_PROJECT}/edit-1"
     async with app.state.sessions() as session:
         await create_internal_task(
             session, FACTORY_PROJECT, "edit-1", title="Edit", body="", work_type="chore", subject="issues"
         )
-    github = MirrorGitHub(pulls={5: "open"})
     edit = {"workflow_id": "wf-edit", "project": FACTORY_PROJECT, "task_key": key, "workflow_type": "edit"}
-    await _ended_with_prs_open(client, 5, run=edit)
+    run_id = await _ended_with_prs_open(client, 5, run=edit)
     await _sync(app, github)  # its PR open: the task stays open
 
     github.pulls[5] = ended
-    await _sync(app, github)
+    await _closed_webhook(app, 5)
 
     async with app.state.sessions() as session:
         row = await find(session, key)
         assert row is not None
         assert (row.state, row.close_reason) == ("closed", reason)
+    assert await _state(client, run_id) == (ended, 0)
+    github.requests.clear()
+    await _sync(app, github)  # the backstop: recorded already, nothing to read or change
+    assert not github.paths("GET", "/repos/acme/app/pulls/5")
+    assert await _state(client, run_id) == (ended, 0)

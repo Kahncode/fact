@@ -2861,7 +2861,8 @@
           "pool_paused",
           "incompatible",
           "factory",
-          "halted"
+          "halted",
+          "upgrading"
         ],
         "title": "Hold",
         "type": "string"
@@ -4993,6 +4994,29 @@
         "title": "PoolTokenRename",
         "type": "object"
       },
+      "PrepareIn": {
+        "properties": {
+          "factory_sha": {
+            "pattern": "^[0-9a-f]{40}$",
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "factory_sha",
+          "reasons"
+        ],
+        "title": "PrepareIn",
+        "type": "object"
+      },
       "ProblemCase": {
         "description": "The cases of Project problems, in their order within a severity.",
         "enum": [
@@ -6593,7 +6617,8 @@
           "cause": {
             "enum": [
               "long_wait",
-              "drain_limit"
+              "drain_limit",
+              "breaking"
             ],
             "title": "Cause",
             "type": "string"
@@ -9152,6 +9177,20 @@
         "title": "Sent",
         "type": "object"
       },
+      "ServedIn": {
+        "properties": {
+          "factory_sha": {
+            "pattern": "^[0-9a-f]{40}$",
+            "title": "Factory Sha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factory_sha"
+        ],
+        "title": "ServedIn",
+        "type": "object"
+      },
       "SessionIn": {
         "properties": {
           "choice": {
@@ -9247,6 +9286,16 @@
               }
             ],
             "title": "Provider"
+          },
+          "upgrade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpgradeHoldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "user_id": {
             "anyOf": [
@@ -12105,6 +12154,90 @@
         "title": "TranscriptSample",
         "type": "object"
       },
+      "UpgradeHoldOut": {
+        "description": "An open breaking upgrade: the commit it puts in place, since when, and when it withdraws itself.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "factory_sha": {
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "prepared_at": {
+            "format": "date-time",
+            "title": "Prepared At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factory_sha",
+          "prepared_at",
+          "expires_at"
+        ],
+        "title": "UpgradeHoldOut",
+        "type": "object"
+      },
+      "UpgradeOut": {
+        "description": "A breaking upgrade: what it puts in place over what, why it is breaking, and how it ended.",
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "factory_sha": {
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "from_sha": {
+            "title": "From Sha",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "prepared_at": {
+            "format": "date-time",
+            "title": "Prepared At",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "factory_sha",
+          "from_sha",
+          "reasons",
+          "prepared_at",
+          "ended_at",
+          "outcome"
+        ],
+        "title": "UpgradeOut",
+        "type": "object"
+      },
       "UpgradeRunOut": {
         "properties": {
           "factory_sha": {
@@ -12204,6 +12337,47 @@
           "runs"
         ],
         "title": "UpgradeRunsOut",
+        "type": "object"
+      },
+      "UpgradeStateOut": {
+        "description": "What the deploy waits on: the open upgrade, and the runs still open, of every version.",
+        "properties": {
+          "now": {
+            "format": "date-time",
+            "title": "Now",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "open_runs": {
+            "title": "Open Runs",
+            "type": "integer"
+          },
+          "pending_restarts": {
+            "title": "Pending Restarts",
+            "type": "integer"
+          },
+          "upgrade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpgradeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "now",
+          "upgrade",
+          "open",
+          "open_runs",
+          "pending_restarts"
+        ],
+        "title": "UpgradeStateOut",
         "type": "object"
       },
       "ValidationError": {
@@ -21925,6 +22099,118 @@
           }
         },
         "summary": "Temporal Jwks"
+      }
+    },
+    "/api/v1/upgrade/breaking": {
+      "delete": {
+        "description": "Withdraw the open upgrade, the deploy having failed: its tasks start again on this version.",
+        "operationId": "withdraw_api_v1_upgrade_breaking_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Withdraw"
+      },
+      "get": {
+        "description": "Move the upgrade on (terminate the runs past the stop limit), then say how far it is.",
+        "operationId": "read_api_v1_upgrade_breaking_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read"
+      },
+      "post": {
+        "description": "Hold the factory for a breaking upgrade to the commit, and stop every open run to start its task again.",
+        "operationId": "prepare_api_v1_upgrade_breaking_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare"
+      }
+    },
+    "/api/v1/upgrade/breaking/served": {
+      "post": {
+        "description": "Carry out an open upgrade to the version the control worker serves, then move the upgrade on.",
+        "operationId": "served_api_v1_upgrade_breaking_served_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Served"
       }
     },
     "/api/v1/upgrade/runs": {

@@ -9,7 +9,8 @@ notifications, Home's aggregates), `home_admin()` (registering a project: the ro
 the home repository with GitHub, a factory admin skips it), `factory_admin()` (the global operator routes),
 `pool_writer()` (a runner of the path's pool, `/pools/{project}/{pool}`, an admin of the pool's project, or a
 factory admin: a pool's pause), `github_job()` (a GitHub runners
-job's OIDC token alone: the exchange for its run's credentials), `account()` (a person's own API tokens: their session
+job's OIDC token alone: the exchange for its run's credentials), `deploy_job()` (fact's own deploy job's OIDC token
+alone, `fact.api.auth.deploy_job`: a breaking upgrade), `account()` (a person's own API tokens: their session
 alone) or `project(read|write|admin, resolver)`. Each is a `Policy` (policy type, action, resolver) a test reads from the
 route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
 credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`; a `write` on a factory run's subject
@@ -26,7 +27,7 @@ other route it is 401. Every response about a public project is marked `no_store
 `fact.api.middleware.NoStoreMiddleware` turns into `Cache-Control: no-store`, so making it private takes effect at once.
 
 A credential limited to one run (a run token, `Caller.run_id`: a GitHub runners job's, or a project run's control
-activities') passes only `runner(run=True)`, the routes that check the run themselves (`fact.api.auth.scope`); a job's OIDC token passes only `github_job()`; both get 403 elsewhere.
+activities') passes only `runner(run=True)`, the routes that check the run themselves (`fact.api.auth.scope`); a job's OIDC token passes only `github_job()` and `deploy_job()`; both get 403 elsewhere.
 `runner(pool=True)` is a route only a runner calls about the pools it serves (its projects, heartbeat, notifications,
 Temporal JWT, its own token): only pool tokens pass it, the factory's own credential gets 403.
 """
@@ -38,6 +39,7 @@ from http import HTTPStatus
 from fact.api.auth import api_tokens
 from fact.api.auth.access import ANONYMOUS, Action, Principal, Viewer, can, is_factory_admin
 from fact.api.auth.authenticator import Caller
+from fact.api.auth.deploy_job import refuse_unless_deploy
 from fact.api.auth.guard import INVALID, READ_METHODS, SIGNED_OUT, presigned_url, unauthorized
 from fact.api.auth.pool_writer import _pool_writer
 from fact.api.auth.public_reads import mark_no_store, stream_project
@@ -60,6 +62,7 @@ class PolicyType(StrEnum):
     FACTORY_ADMIN = "factory_admin"
     POOL_WRITER = "pool_writer"
     GITHUB_JOB = "github_job"
+    DEPLOY_JOB = "deploy_job"
     ACCOUNT = "account"
     PROJECT = "project"
 
@@ -75,6 +78,7 @@ PASSES: dict[PolicyType, frozenset[Principal]] = {
     PolicyType.HOME_ADMIN: frozenset({Principal.USER, Principal.SERVICE}),
     PolicyType.ACCOUNT: frozenset({Principal.USER}),
 }
+JOBS = frozenset({PolicyType.GITHUB_JOB, PolicyType.DEPLOY_JOB})  # the policies a GitHub job's OIDC token passes
 SERVES_NO_POOL = "the factory's own credential serves no pool: a runner presents the pool tokens of the pools it serves"
 
 
@@ -110,7 +114,10 @@ class Policy:
         return self.policy_type is PolicyType.STREAM or (self.policy_type is PolicyType.PROJECT and self.anonymous)
 
     async def __call__(self, request: Request) -> Viewer:
-        self._limited(getattr(request.state, "caller", None))
+        caller: Caller | None = getattr(request.state, "caller", None)
+        self._limited(caller)
+        if self.policy_type is PolicyType.DEPLOY_JOB:
+            refuse_unless_deploy(request.app.state.settings, None if caller is None else caller.github_job)
         viewer = await self._viewer(request)
         if refused := api_tokens.refusal(
             viewer, session=self.session, registers=self.policy_type is PolicyType.HOME_ADMIN
@@ -125,7 +132,7 @@ class Policy:
             await stream_project(request, viewer)
         elif self.policy_type is PolicyType.POOL_WRITER:
             await _pool_writer(request, viewer)
-        elif self.policy_type not in {PolicyType.PUBLIC, PolicyType.PRESIGNED, PolicyType.GITHUB_JOB}:
+        elif self.policy_type not in {PolicyType.PUBLIC, PolicyType.PRESIGNED, *JOBS}:
             _require(self.policy_type, viewer)
         if self.pool and viewer.pools is None:
             raise HTTPException(HTTPStatus.FORBIDDEN, SERVES_NO_POOL)
@@ -149,7 +156,7 @@ class Policy:
             raise HTTPException(
                 HTTPStatus.FORBIDDEN, "only a GitHub runners job's OIDC token exchanges for credentials"
             )
-        if job and self.policy_type is not PolicyType.GITHUB_JOB:
+        if job and self.policy_type not in JOBS:
             raise HTTPException(HTTPStatus.FORBIDDEN, "a GitHub OIDC token only exchanges for its run's credentials")
         if (
             caller is not None
@@ -217,6 +224,11 @@ def runner(*, run: bool = False, pool: bool = False) -> DependsParam:
 def github_job() -> DependsParam:
     """Declare the exchange of a GitHub runners job's OIDC token for its run's credentials: that token alone."""
     return Depends(Policy(PolicyType.GITHUB_JOB))
+
+
+def deploy_job() -> DependsParam:
+    """Declare a breaking upgrade's: fact's own deploy job's OIDC token alone (`fact.api.auth.deploy_job`)."""
+    return Depends(Policy(PolicyType.DEPLOY_JOB))
 
 
 def service() -> DependsParam:

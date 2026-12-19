@@ -88,7 +88,7 @@ No check is `failed` and none blocks a run. A run that cannot go on because of a
 The checks:
 
 - The App reaches the repository with the permissions fact needs. Actions read-only is `advice`, since fact then cannot re-run a job that failed outside the change.
-- The project's merge method is allowed on the repository, and auto-merge is allowed when a workflow's change set merges by itself.
+- The project's merge method is allowed on the repository. GitHub's own "Allow auto-merge" does not matter: fact merges through the API and never uses it.
 - Head branches are deleted on merge.
 - fact's labels exist on the task repository. This is the one fix fact makes itself, since the App already writes issues: **Sync labels** is an action on the check's row.
 - CI on the home repository runs fact's `.fact/` check, read from the workflow files.

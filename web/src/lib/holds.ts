@@ -16,6 +16,7 @@ export const HOLD_LABELS: Record<Schemas["Hold"], string> = {
   incompatible: "Incompatible fact version",
   factory: "Held by a factory problem",
   halted: "Factory halted",
+  upgrading: "Factory upgrading",
 };
 
 /** The order the Tasks page lists held tasks' groups in: what a person can release first. */
@@ -31,6 +32,7 @@ export const HOLD_ORDER: readonly Schemas["Hold"][] = [
   "cap",
   "incompatible",
   "factory",
+  "upgrading",
   "halted",
 ];
 
