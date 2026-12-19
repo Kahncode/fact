@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
 import { versionQuery } from "@/api/queries";
+import { mayReport } from "@/lib/telemetry";
 
 // The UI's bugs go to Sentry (`docs/spec/telemetry.md`, Errors, monitors and alerts): uncaught errors and
 // unhandled rejections (the SDK's defaults), and API calls that failed with a 5xx or a network error. A 4xx is a refusal
@@ -35,6 +36,7 @@ export function releaseOf({ fact_version, factory_sha }: Schemas["VersionOut"]):
  */
 export async function startErrorReports(queryClient: QueryClient): Promise<boolean> {
   if (Sentry.getClient()) return true;
+  if (!mayReport()) return false;
   let version: Schemas["VersionOut"];
   try {
     version = await queryClient.query(versionQuery);

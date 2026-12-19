@@ -92,6 +92,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
 
@@ -158,6 +159,19 @@ test("without the factory's PostHog key nothing starts and nothing is sent", asy
 
   await waitFor(() => {
     expect(startAnalytics).toHaveBeenCalledWith(NO_TELEMETRY, 42);
+  });
+  expect(posthog.init).not.toHaveBeenCalled();
+  expect(posthog.capture).not.toHaveBeenCalled();
+});
+
+test("on the hosted factory's data the dev server sends nothing, with production's key", async () => {
+  vi.stubEnv("MODE", "hosted");
+  serve(KEY, 42);
+
+  renderAt(PAGE);
+
+  await waitFor(() => {
+    expect(startAnalytics).toHaveBeenCalledWith(KEY, 42);
   });
   expect(posthog.init).not.toHaveBeenCalled();
   expect(posthog.capture).not.toHaveBeenCalled();

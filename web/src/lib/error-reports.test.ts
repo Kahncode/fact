@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/react";
 import { QueryClient } from "@tanstack/react-query";
 import { http as raw, HttpResponse } from "msw";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { api } from "@/api/client";
 import { startErrorReports } from "@/lib/error-reports";
@@ -10,6 +10,7 @@ import { http, server } from "@/test/server";
 
 // Each test starts with Sentry unset: whatever a test started is closed and dropped after it.
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await Sentry.close();
   Sentry.getCurrentScope().setClient(undefined);
 });
@@ -31,6 +32,13 @@ function serveVersion(sentry_dsn: string | null) {
 
 test("without a DSN Sentry is not started", async () => {
   serveVersion(null);
+  expect(await startErrorReports(new QueryClient())).toBe(false);
+  expect(Sentry.getClient()).toBeUndefined();
+});
+
+test("on the hosted factory's data the dev server reports nothing", async () => {
+  vi.stubEnv("MODE", "hosted");
+  serveVersion(DSN);
   expect(await startErrorReports(new QueryClient())).toBe(false);
   expect(Sentry.getClient()).toBeUndefined();
 });
