@@ -41,7 +41,7 @@ The second command serves `http://localhost:8000/health`, and the UI at `/`.
 ### Known limits
 
 - **A sandbox image that does not build is not caught before its version is current.** Each runner builds its own images, so a version can become current although its Dockerfile fails on another runner of the project. That runner sends an `error` notification, and the version's runs there wait for a fixed version. Build `.fact/sandboxes/` in the project's CI before merging.
-- **A runner cannot ask Temporal whether a run has closed.** fact's authorizer refuses that call through the public frontend, and reading a version's drainage in the factory's namespace too. The runner serves runs, logs those refusals, and keeps a slot it cannot check.
+- **A runner cannot ask Temporal whether a run has closed.** fact's authorizer refuses that call through the public frontend. The runner serves runs, logs those refusals, and keeps a slot it cannot check. Which of its versions still need a worker it asks the API, which asks Temporal for it ([Upgrades](../as-built/upgrades.md), When a generation stops).
 
 ## Before you start
 
