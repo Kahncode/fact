@@ -29,7 +29,7 @@ Of an interactive step with choices only the default's secrets are required. The
 
 `fact.core.secrets` finds secrets in a text and replaces each with `[scrubbed]`. A finding names the line and the rule or the held secret, never the value. It has two layers.
 
-**betterleaks** finds what looks like a secret. fact runs the pinned binary once per call with its own configuration: the default rules plus fact's pool tokens, run tokens and Claude Code's OAuth tokens.
+**betterleaks** finds what looks like a secret. fact runs the pinned binary once per call with its own configuration: the default rules plus fact's pool tokens, API tokens, run tokens and Claude Code's OAuth tokens.
 
 A repository cannot change that scan: its configuration, ignore file and allow comments are not read, configuration variables in the environment are dropped, and the working directory is an empty folder. Findings are never checked with a vendor.
 

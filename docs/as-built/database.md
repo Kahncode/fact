@@ -39,6 +39,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `project_access` | A person's role on a project, read from GitHub. Every access check reads this row, never GitHub. |
 | `audit_log` | One row per action a person took, never updated. The service and runners record none. |
 | `sign_in_codes`, `pool_tokens`, `run_tokens` | Credentials, stored only as hashes ([runner credentials](runner-access.md)). |
+| `api_tokens` | A person's API tokens, stored only as hashes; a revoked one is kept ([API tokens](auth.md#api-tokens)). |
 
 ### Runs
 
