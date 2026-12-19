@@ -49,7 +49,7 @@ The LFS objects upload first, then `git push --no-verify` runs. LFS objects uplo
 
 fact uploads only the LFS objects the pushed commits add, those of earlier unpushed commits included: the push's range (the same as the secret check's) is read with git alone (`fact.worker.git_lfs`: `rev-list --objects` for blobs under 1024 bytes, then `cat-file --batch-check` and `cat-file --batch`), and every blob that is an LFS pointer names one object. They go to `git lfs push --object-id <url> <oid>...`, at most 100 per command, which skips any the remote already has. A push whose commits add no LFS object runs no git-lfs at all.
 
-`git lfs push <url> <branch>` did this before, and it was slow. Given a URL rather than a remote's name, git-lfs cannot tell what the remote has, so on every push it went through every LFS object of the branch's history. fact names the URL for safety (see above), so it reads the range itself.
+Why not `git lfs push <url> <branch>`: given a URL rather than a remote's name, git-lfs cannot tell what the remote has, so on every push it goes through every LFS object of the branch's history. fact names the URL for safety (see above), so it reads the range itself.
 
 The upload is skipped where git-lfs is not installed: nothing was cleaned into LFS there.
 

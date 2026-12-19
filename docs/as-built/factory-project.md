@@ -71,7 +71,7 @@ The sandbox runs `fact-scaffold` and `fact-check` of the worker's own fact versi
 
 Nothing is fetched during a turn, and the check reports the worker's version, the one `$sdk_api` names. When the runner has no copy, the step fails at once and names how to install it.
 
-Before, the commands came from fact's `main` through `uvx`. Every turn then fetched `main` and the first one built it, which cost 7 to 20 s, and the check ran against `main` rather than the factory's version.
+Why not `uvx` from fact's `main`: every turn would fetch `main` and the first would build it, measured at 7 to 20 s a turn, and the check would run against `main` rather than the factory's version.
 
 ## AI edit
 
