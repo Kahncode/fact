@@ -64,8 +64,7 @@ export function Empty({
   size,
   children,
 }: { title: string; sketch: SketchName } & (
-  | { size: "page" | "section"; children: ReactNode }
-  | { size: "small"; children?: ReactNode }
+  { size: "page" | "section"; children: ReactNode } | { size: "small"; children?: ReactNode }
 )) {
   const { box, title: titleClass } = EMPTY_SIZES[size];
   return (
