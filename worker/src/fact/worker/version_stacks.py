@@ -4,11 +4,18 @@ The Temporal workers of each version a process serves: one stack per (project, b
 Two projects can share a build id (the same factory SHA and `.fact/` tree, a home registered twice): keyed by build id
 alone, stopping one's workers would stop the other's, and its runs would wait forever with no poller. `reconcile`
 starts again the workers of a version served without any (`config_versions.py` calls it each round).
+
+A fatal worker error (Temporal refusing its namespace) cancels the task that entered the worker, so each project's
+workers are entered in a task of their own (`_OwnTask`): one project's error ends its workers alone, never the process
+and the other projects it serves. The factory project's stay in the process's own task: a worker generation that cannot
+serve it must not start.
 """
 
+import asyncio
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack
 
+from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.worker.loader import ProjectWorkflows
 
@@ -19,19 +26,67 @@ def stack_key(version: ProjectWorkflows) -> tuple[str, str]:
     return version.project, version.version
 
 
+class _OwnTask:
+    """A version's workers, entered and exited in one task of their own: what a fatal error of theirs cancels."""
+
+    def __init__(self, workers: AbstractAsyncContextManager[object], version: ProjectWorkflows) -> None:
+        self._workers, self._version = workers, version
+        self._ready, self._stop = asyncio.Event(), asyncio.Event()
+        self._task = asyncio.create_task(self._run())
+
+    async def _run(self) -> None:
+        async with self._workers:
+            self._ready.set()
+            await self._stop.wait()
+
+    def running(self) -> bool:
+        return not self._task.done()
+
+    async def started(self) -> None:
+        """Return once the workers are entered; raise what kept them from it."""
+        ready = asyncio.create_task(self._ready.wait())
+        try:
+            await asyncio.wait({self._task, ready}, return_when=asyncio.FIRST_COMPLETED)
+        except asyncio.CancelledError:
+            self._task.cancel()
+            await asyncio.wait({self._task})
+            raise
+        finally:
+            ready.cancel()
+        if not self._ready.is_set():
+            await self._task
+        self._task.add_done_callback(self._ended)
+
+    def _ended(self, task: asyncio.Task[None]) -> None:
+        if not task.cancelled() and (exc := task.exception()) is not None:
+            project, version = stack_key(self._version)
+            log.error("version_workers_failed", project=project, version=version, error=str(exc))
+
+    async def aclose(self) -> None:
+        """Stop the workers gracefully; an error they ended with is logged, never raised to who stops them."""
+        self._stop.set()
+        await asyncio.wait({self._task})
+
+
 class WorkerStacks:
     """The running workers of each version, keyed by (project, build id)."""
 
     def __init__(self, start: Callable[[ProjectWorkflows], AbstractAsyncContextManager[object]]) -> None:
         self._start = start
-        self._stacks: dict[tuple[str, str], AsyncExitStack] = {}
+        self._stacks: dict[tuple[str, str], AsyncExitStack | _OwnTask] = {}
 
     def running(self, version: ProjectWorkflows) -> bool:
-        """Return whether this project's version has its workers."""
-        return stack_key(version) in self._stacks
+        """Return whether this project's version has its workers: started, and not ended by a fatal error since."""
+        stack = self._stacks.get(stack_key(version))
+        return stack.running() if isinstance(stack, _OwnTask) else stack is not None
 
     async def start(self, version: ProjectWorkflows) -> None:
         """Start the version's workers; nothing is kept (all closed again) if they fail to start."""
+        if not is_factory(version.project):
+            own = _OwnTask(self._start(version), version)
+            await own.started()
+            self._stacks[stack_key(version)] = own
+            return
         async with AsyncExitStack() as stack:
             await stack.enter_async_context(self._start(version))
             self._stacks[stack_key(version)] = stack.pop_all()

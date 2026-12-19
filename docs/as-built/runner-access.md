@@ -117,7 +117,7 @@ Each project's runs live in a Temporal namespace of their own, `fact-<project>`.
 
 A run's namespace is not stored: it follows from the run's project.
 
-The API registers the namespace with the project, and again at its activation. A process that serves the project registers it too when its access allows it ([workers](workers.md#connection-and-namespaces)).
+The API registers the namespace with the project, again at its activation, and whenever it issues a JWT to a runner of the project's pools. A process that serves the project without a JWT registers it too ([workers](workers.md#connection-and-namespaces)).
 
 Registering is idempotent and uses the factory namespace's retention, so an emptied Temporal gets its namespaces back. The API's is best effort, since Temporal may be down while the API is up.
 
