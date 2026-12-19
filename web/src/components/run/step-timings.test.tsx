@@ -35,8 +35,8 @@ test("shows how the turn started and each phase that applied, in the order the t
     "Agent start: 0.4s",
     "Request to first token: 1.3s",
     "Model: 4.0s",
-    "Checkpoint: 0.8s",
     "Total: 6.9s",
+    "Checkpoint: 0.8s",
   ]);
 });
 

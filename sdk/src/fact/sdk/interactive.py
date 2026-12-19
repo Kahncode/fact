@@ -35,10 +35,13 @@ into the work branch sends the agent a turn to resolve it. Such a step takes nei
   not write, `ApplyResult.dropped_labels`) joins the conversation, and the agent hears of it with the next message.
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
 
-One action at a time: while a turn (its checkpoint included: the reply is recorded first, then the turn's
-checkpoint pushes, and the state stays `thinking` until it is done), an Apply or a commit runs, the update is refused,
+One action at a time (`fact.sdk.interactive_actions`): while a turn, an Apply or a commit runs, the update is refused,
 but a message: one sent while a turn runs is held (`SessionStatus.queued`, one at most: another replaces it, and the
-update's `SessionAck` says so) and is the next turn's as soon as the turn's checkpoint ends; Cancel drops it. A running
+update's `SessionAck` says so) and is the next turn's; Cancel drops it. The turn ends with its reply: its checkpoint
+and check run in the background (`fact.sdk.interactive_saves`), the session `waiting` with `saving` on its status. A
+message sent then is recorded at once and its turn starts once they ended; Commit, Pause, Apply and Finish are
+refused until then. A check that failed starts the agent's own turn on it, twice at most per message of the person
+(a message sent first goes first, the failure with it), and no message of fact's says it. A running
 turn says where it is (`SessionStatus.phase`: the slot, the workspace, the restored session, the agent starting, the
 checkpoint, set here through `Run.activity`; the agent step's heartbeat says when it requests and answers). A turn that
 fails is said in the conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and workspace during a
@@ -63,30 +66,23 @@ notice, leaving the output and `plan_complete` as they were (`fact.sdk.interacti
 
 from pydantic import BaseModel
 from temporalio import workflow
-from temporalio.exceptions import ActivityError, ApplicationError
+from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.conversation import AuthorType
-    from fact.core.gates import (
-        QueuedMessage,
-        SessionAck,
-        SessionAction,
-        SessionActionType,
-        SessionState,
-        SessionStatus,
-    )
+    from fact.core.gates import SessionAction, SessionActionType, SessionPhase, SessionState, SessionStatus
     from fact.core.harness_spec import INSTRUCTIONS
     from fact.sdk import interactive_turns as turns
+    from fact.sdk.interactive_actions import InteractiveActionSteps
     from fact.sdk.interactive_choices import opening_choice
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_prompts import opening_prompt, turn_message
-    from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
-    from fact.sdk.interactive_turn_steps import InteractiveTurnSteps
+    from fact.sdk.interactive_session import Apply, Commit, Interactive, Session
     from fact.sdk.planning import CommitError
     from fact.sdk.turn_clock import TurnClock
 
 
-class InteractiveSteps(InteractiveTurnSteps):
+class InteractiveSteps(InteractiveActionSteps):
     async def converse[O: BaseModel](
         self, step: Interactive[O], context: str, apply: Apply[O] | None, commit: Commit[O] | None = None
     ) -> O | None:
@@ -104,6 +100,9 @@ class InteractiveSteps(InteractiveTurnSteps):
             await self._turn(session, context, opening)
             while True:
                 action = await self._next(session)
+                if action is None:  # the check failed after the agent's turn: it fixes it by itself
+                    await self._fix(session)
+                    continue
                 session.commit_error = None
                 if action.action == SessionActionType.FINISH:
                     return session.output  # type: ignore[return-value] - always validated as `step.output`
@@ -120,17 +119,33 @@ class InteractiveSteps(InteractiveTurnSteps):
                 if action.action == SessionActionType.PAUSE:
                     await self._pause(session)
                     continue
-                session.state = SessionState.THINKING  # before recording it: no second action meanwhile
-                # a new message: the agent says again whether the plan is complete (a command turn puts it back)
-                session.complete_before, session.plan_complete = session.plan_complete, False
-                session.choice = action.choice or session.choice  # its pick runs from its own turn on
-                clock = TurnClock(workflow.now())  # the turn is timed from here (`fact.sdk.turn_clock`)
-                await self._message(session, AuthorType.PERSON, action.author or "person", action.text)
-                prompt, rules = turn_message(session.notes, action.text, session.instructions)
-                await self._turn(session, prompt, clock, rules)
+                await self._send(session, action)
         finally:
+            await self._drain()  # a stop during the last turn's save: its push ends first
             self._session = None
             self._clock = None
+
+    async def _send(self, session: Session, action: SessionAction) -> None:
+        """
+        Run the person's message as the next turn, once the last turn's save ended: what it found goes before it.
+
+        The message is recorded at once, while the save ends and the turn starts: the person sees it sent, and the
+        turn does not wait for the record.
+        """
+        session.state = SessionState.THINKING  # before recording it: no second action meanwhile
+        session.phase = SessionPhase.CHECKPOINTING if session.saving else SessionPhase.STARTING_AGENT
+        # a new message: the agent says again whether the plan is complete (a command turn puts it back)
+        session.complete_before, session.plan_complete = session.plan_complete, False
+        session.choice = action.choice or session.choice  # its pick runs from its own turn on
+        clock = TurnClock(workflow.now())  # the turn is timed from here (`fact.sdk.turn_clock`)
+        recorded = self._record_soon(session, AuthorType.PERSON, action.author or "person", action.text)
+        try:
+            await self._settle(clock)
+            session.fixes, session.fix_due = 0, False  # a failed check goes with the message: its fixes start over
+            prompt, rules = turn_message(session.notes, action.text, session.instructions)
+            await self._turn(session, prompt, clock, rules)
+        finally:
+            await recorded
 
     async def _opening(self, session: Session, context: str) -> str:
         """
@@ -182,60 +197,27 @@ class InteractiveSteps(InteractiveTurnSteps):
         if self.run.slots.holding:
             await self.run.long_waits.enter(session.step.id, session.session_id)
 
-    def validate(self, action: SessionAction) -> None:
-        """Refuse an action the step cannot take now (the `send_message` validator)."""
-        if (problem := self._refusal(action)) is not None:
-            raise ValueError(problem)
-
-    def act(self, action: SessionAction) -> SessionAck:
+    async def _next(self, session: Session) -> SessionAction | None:
         """
-        Take a validated action; one that another got ahead of is refused.
+        Return the person's next action, or None for the agent's own fix of a failed check (`Session.fix_due`).
 
-        A message while a turn runs (or right after another message, before its turn starts) is held as the next
-        turn's (`Session.queued`), replacing one held already; Cancel drops it. Workflow state: a worker that restarts
-        replays the update, so the message is still held.
+        The message queued during the last turn comes at once. Otherwise the session waits for the person while the
+        last turn's save ends: an action sent meanwhile comes at once (a message's turn waits for the save), and a
+        fix starts once it ended, unless the person wrote first.
         """
-        if (problem := self._refusal(action)) is not None:
-            raise ApplicationError(problem)
-        session = self._session
-        if session is None:  # refused by `_refusal`
-            return SessionAck()
-        if action.action == SessionActionType.CANCEL:
-            session.queued = None
-            return SessionAck()
-        if action.action == SessionActionType.SEND and self._busy(session):
-            replaced = session.queued is not None
-            session.queued = QueuedMessage(
-                text=action.text, author=action.author, at=workflow.now(), choice=action.choice
-            )
-            return SessionAck(queued=True, replaced=replaced)
-        self._actions.append(action)
-        return SessionAck()
-
-    def _busy(self, session: Session) -> bool:
-        """Say whether a turn runs or a message waits to start the next one: a message now is queued behind it."""
-        pending = bool(self._actions) and self._actions[0].action == SessionActionType.SEND
-        return session.state == SessionState.THINKING or pending
-
-    def _refusal(self, action: SessionAction) -> str | None:
-        session = self._session
-        if session is None:
-            return "no interactive step is waiting for you"
-        queues = action.action == SessionActionType.CANCEL or (
-            action.action == SessionActionType.SEND and self._busy(session)
-        )
-        if self._actions and not queues:
-            return "wait for the last action to finish"
-        return action_refusal(session, action, self.run.input)
-
-    async def _next(self, session: Session) -> SessionAction:
-        """Return the person's next action: the message queued during the last turn at once, else the next one sent."""
         queued, session.queued = session.queued, None
         if queued is not None:
             return SessionAction(
                 action=SessionActionType.SEND, text=queued.text, author=queued.author, choice=queued.choice
             )
         session.state = SessionState.WAITING
+        if (saving := self._saving) is not None:
+            await workflow.wait_condition(lambda: bool(self._actions) or saving.done())
+            if self._actions:
+                return self._actions.pop(0)
+            await self._settle()
+        if session.fix_due:
+            return None
         await self._wait(session)
         return self._actions.pop(0)
 

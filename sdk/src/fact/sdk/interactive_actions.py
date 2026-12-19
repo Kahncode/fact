@@ -1,0 +1,66 @@
+"""
+The person's actions on an `Interactive` step (the `send_message` update): which it takes now, and how.
+
+One action at a time. While a turn runs (or a message waits to start the next one), a message is held as the next
+turn's (`Session.queued`, one at most: another replaces it, and `SessionAck` says so) and Cancel drops it; everything
+else is refused (`fact.sdk.interactive_session.action_refusal`). While only the last turn's save runs, the session
+waits for the person: a message is taken as sent, and its turn starts once the save ended (`fact.sdk.interactive`).
+"""
+
+from temporalio import workflow
+from temporalio.exceptions import ApplicationError
+
+with workflow.unsafe.imports_passed_through():
+    from fact.core.gates import QueuedMessage, SessionAck, SessionAction, SessionActionType, SessionState
+    from fact.sdk.interactive_session import Session, action_refusal
+    from fact.sdk.interactive_turn_steps import InteractiveTurnSteps
+
+
+class InteractiveActionSteps(InteractiveTurnSteps):
+    """The `send_message` update's validator and handler, on the interactive step the run is in."""
+
+    def validate(self, action: SessionAction) -> None:
+        """Refuse an action the step cannot take now (the `send_message` validator)."""
+        if (problem := self._refusal(action)) is not None:
+            raise ValueError(problem)
+
+    def act(self, action: SessionAction) -> SessionAck:
+        """
+        Take a validated action; one that another got ahead of is refused.
+
+        A message while a turn runs (or right after another message, before its turn starts) is held as the next
+        turn's (`Session.queued`), replacing one held already; Cancel drops it. Workflow state: a worker that restarts
+        replays the update, so the message is still held.
+        """
+        if (problem := self._refusal(action)) is not None:
+            raise ApplicationError(problem)
+        session = self._session
+        if session is None:  # refused by `_refusal`
+            return SessionAck()
+        if action.action == SessionActionType.CANCEL:
+            session.queued = None
+            return SessionAck()
+        if action.action == SessionActionType.SEND and self._busy(session):
+            replaced = session.queued is not None
+            session.queued = QueuedMessage(
+                text=action.text, author=action.author, at=workflow.now(), choice=action.choice
+            )
+            return SessionAck(queued=True, replaced=replaced)
+        self._actions.append(action)
+        return SessionAck()
+
+    def _busy(self, session: Session) -> bool:
+        """Say whether a turn runs or a message waits to start the next one: a message now is queued behind it."""
+        pending = bool(self._actions) and self._actions[0].action == SessionActionType.SEND
+        return session.state == SessionState.THINKING or pending
+
+    def _refusal(self, action: SessionAction) -> str | None:
+        session = self._session
+        if session is None:
+            return "no interactive step is waiting for you"
+        queues = action.action == SessionActionType.CANCEL or (
+            action.action == SessionActionType.SEND and self._busy(session)
+        )
+        if self._actions and not queues:
+            return "wait for the last action to finish"
+        return action_refusal(session, action, self.run.input)

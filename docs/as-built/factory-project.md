@@ -60,7 +60,7 @@ An empty home first gets a commit with a README (`seed_home`), so the PR has a b
 
 The scaffolded `project.yaml` names the home as its one repository, its GitHub issues as the tasks or none, one pool `default` with 2 concurrent runs, the stock planner, the default planning paths and an empty `classify:`. It leaves out how a runner runs the pool, which each runner decides.
 
-`talk` is the interactive step, on the prompt `onboard`. The agent speaks first: it fills in both files from the CI workflows, then the manifests, then the README, and shows the commands with where each came from. After each turn `check` runs `fact-check .fact` in the sandbox, since this `.fact/` is not trusted yet, and the agent fixes what it names on its next turn.
+`talk` is the interactive step, on the prompt `onboard`. The agent speaks first: it fills in both files from the CI workflows, then the manifests, then the README, and shows the commands with where each came from. After each turn `check` runs `fact-check .fact` in the sandbox, since this `.fact/` is not trusted yet, in the background after the reply, and a failure starts the agent's own fix, as AI edit's does (below).
 
 **Open PR** opens the PR and ends the run `succeeded`, as AI edit's does. A message after that starts a new session on the same branch, which skips the starter.
 
@@ -89,7 +89,9 @@ A project on a `github` pool has no AI edit (409), and neither has the factory p
 
 A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
 
-After each turn `fact-check .fact` runs in the sandbox, and the session's status says whether it passed. **Open PR** is refused (409) until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
+After each turn `fact-check .fact` runs in the sandbox, after the turn's checkpoint, both in the background once the reply is in ([Interactive sessions](interactive-sessions.md#the-save-after-a-turn)), and the session's status says whether it passed. **Open PR** is refused (409) while they run, saying so, and until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
+
+A failed check is the agent's to fix, never the person's: its output goes to the agent alone, as data (`untrusted_block`), and starts the agent's own turn on it, with no message of the person and no `fact` message in the conversation. It does so twice at most per message of the person; the second asks the agent's reply to say in plain words what is wrong and what it needs, since it is the last before the session waits for the person. A message the person sent before such a fix started goes first, the failure with it, and their fixes start over. The prompts (`factory/.fact/prompts/edit.md`, `onboard.md`) tell the agent so.
 
 fact never merges that PR and sends no `prs_ready` for it: the person who asked for the edit reviews it. The run's end holds nothing either: no `fact:needs-human`, no `task_held` (`LifecycleSteps._end_event` reports no event for a `planning` workflow's open change set). A setup's PR is the same.
 

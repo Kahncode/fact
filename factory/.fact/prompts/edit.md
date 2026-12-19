@@ -19,7 +19,7 @@ A message may start with one of the repository's skills (`/<name>` and its argum
 
 ## The check after each turn
 
-After each of your turns fact runs `fact-check .fact` (`python -m fact.sdk.check`, fact's SDK at the factory's version) on the work branch, and **Open PR** stays off until the last one passed. When it fails, fact sends you its output with the person's next message: fix what it names first, then what they ask. It stops at some problems before it reaches others, so read the whole `.fact/` again for what it will name next. It never builds a sandbox image (there is no Docker in your workspace): the next load on a runner does.
+After each of your turns fact runs `fact-check .fact` (`python -m fact.sdk.check`, fact's SDK at the factory's version) on the work branch, and **Open PR** stays off until the last one passed. Fixing it is your work, not the person's, who never reads the check: when it fails, fact sends you its output at once, in a turn of your own (twice at most before the person writes again), or with the person's message when they wrote first. Fix what it names first, then what they ask, and say in your reply, in plain words and without naming the check's command, what was wrong and what you changed. It stops at some problems before it reaches others, so read the whole `.fact/` again for what it will name next. It never builds a sandbox image (there is no Docker in your workspace): the next load on a runner does.
 
 ## What to change, and how
 

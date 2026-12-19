@@ -25,7 +25,7 @@ Everything a person does goes through one update, `send_message`, with the actio
 | `finish` | yes | no | ends the step |
 | `commit` | no | yes | lands and writes the plan, then ends the step |
 
-One action runs at a time. While a turn, its checkpoint, an apply or a commit runs, every action is refused with the reason, except two: a message during a turn, which is queued, and Cancel, which drops the queued one.
+One action runs at a time. While a turn, an apply or a commit runs, every action is refused with the reason, except two: a message during a turn, which is queued, and Cancel, which drops the queued one. While only the last turn's save runs (below), the session waits for the person: a message and an edit are taken, and Commit, Pause, Apply and Finish are refused, saying they wait for the save.
 
 ### A turn
 
@@ -41,7 +41,7 @@ The reply is a field of the answer, and not the text the agent writes before it,
 
 An answer without a `reply` falls back to the agent's final text, then to its `question`, then to a fixed note that there was none. A blocked answer is shown as a reply and opens no gate: the person is already there.
 
-The reply is recorded before the checkpoint, so the person reads it without waiting for git. The state stays `thinking` until the checkpoint ends, so nothing runs against an unpushed branch. A failed or stopped turn checkpoints too.
+The reply ends the turn: the state is `waiting` as soon as it is recorded, and the turn's checkpoint and check run after it, in the background (below). A failed turn saves so too; a stopped one checkpoints at once, before the stop goes on.
 
 A turn that fails is said in the conversation and the step waits again. A `writes=False` step checkpoints nothing.
 
@@ -51,17 +51,30 @@ An edit lives in workflow state as the current output, so what a person edited i
 
 `Interactive(paths=[globs])` limits what each turn may change, as `Agent(paths=...)` does ([Pushes](pushes.md)). A turn that changed another path is undone and pushes nothing, and the person and the agent are told.
 
-`check=`, a declared `Script`, runs after each turn. A commit is then refused until the last check passed, which replaces the agent's word that its work is complete. `commit_label` names the commit to the person.
+`check=`, a declared `Script`, runs after each turn's checkpoint. A commit is then refused until the last check passed, which replaces the agent's word that its work is complete. `commit_label` names the commit to the person.
+
+A check that failed is the agent's to fix. Its output goes into the agent's notes, wrapped by `untrusted_block` as data, and no `fact` message says it. The session then starts the agent's own turn on it (`fix_message`), without a message of the person: twice at most per message of theirs (`FIXES`, `Session.fixes`). The second asks the reply to say in plain words what is wrong and what the agent needs, since the session waits for the person after it. A message of the person's sent before the fix started goes first, the failure with it, and its fixes start over. Such a turn shows as any other: the agent's reply alone.
+
+### The save after a turn
+
+The save is the turn's checkpoint, then what it found (paths outside the limit, a merge conflict), then the check, then the turn's timings, in a task of the workflow (`fact.sdk.interactive_saves`) started once the reply is in. The session's status says `saving` meanwhile, its state `waiting`, and `can_commit` is off.
+
+- A message sent then is taken at once and recorded, so the page shows it sent. Its turn starts once the save ended, with what the save found before it. A second message is queued behind it, as during a turn.
+- A stop waits for the save before the handoff and the teardown (`_drain`): the push is shielded from the stop, as every checkpoint's, and the check does not start. The idle stop and Pause come only after it.
+- A worker restart replays the task from the run's history: its activities are there, so it goes on where it was.
+- A failure it raises, such as a foreign push that ends the run, reaches the step the moment it ends, whatever the session waits on.
+
+Why a task of the workflow and not a child workflow or a second step: it shares the run's checkpoints component, its path limit and the session's notes, and Temporal already keeps a workflow's tasks durable.
 
 ### A queued message
 
-A message sent while a turn runs, or right after another before its turn starts, is held and becomes the next turn's as soon as the checkpoint and the check end. At most one is held: a second replaces it, and the answer says `queued` and `replaced`. Cancel drops it.
+A message sent while a turn runs, or right after another before its turn starts, is held and becomes the next turn's as soon as the turn's save ended. At most one is held: a second replaces it, and the answer says `queued` and `replaced`. Cancel drops it.
 
 It lives in workflow state: the update is in the history, so a restarted worker still holds it. It joins the conversation only when its turn takes it, so a cancelled or replaced one leaves no trace there.
 
 ### Phases
 
-A running turn says where it is, in the session's `phase`: `waiting_for_slot`, `preparing_workspace`, `restoring_session`, `starting_agent`, `requesting`, `answering`, `checkpointing`.
+A running turn says where it is, in the session's `phase`: `waiting_for_slot`, `preparing_workspace`, `restoring_session`, `starting_agent`, `requesting`, `answering`, and `checkpointing` for a message waiting on the last turn's save.
 
 The workflow sets the phases it runs itself. It cannot see `requesting` and `answering`, which happen inside the agent step, so they travel in that activity's heartbeat, sent at once on a change, and the API reads them from the run's pending activity. A signal from the activity would need a Temporal client inside it.
 
@@ -123,15 +136,19 @@ The harness reports the commands a message can start with (`commands` event). Th
 
 Under `/api/v1/runs/{id}`: `POST session/messages` (with the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
 
-`GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, queued message, last reply and output, whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
+`GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, whether the last turn's save still runs (`saving`), queued message, last reply and output, whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
 
 ## Turn timings
 
 Each turn that answers a message records how long its phases took, in milliseconds, on its agent step (`outputs.timings`), and logs one `interactive_turn_timing` event.
 
 - `start_type`: `warm` when the session's live process took the turn, `cold_resume` when a session was resumed in a new process, `cold_start` for a new session. Every later turn of a harness that keeps no live process is a `cold_resume`.
-- From the workflow: `slot_wait_ms`, `workspace_ms`, `container_start_ms`, `restore_ms`, `checkpoint_ms` (with the check) and `total_ms`.
-- From the agent step: `agent_start_ms` up to the request reaching the model, `first_token_ms` from there, and `model_ms`, as the harness reports it.
+- From the workflow: `save_wait_ms` (the message waiting for the last turn's save), `slot_wait_ms`, `workspace_ms`, `container_start_ms`, `restore_ms`, `turn_start_ms` (from there to the agent step's call: the message's record started, a path limit's heads read), `reply_ms` (from the agent step's end to the reply recorded), `total_ms` (from the message to the reply recorded, when the person has the turn back) and `checkpoint_ms` (the save after it, with the check).
+- From the agent step: `step_start_ms` (its wait for a worker, from Temporal's times), `agent_start_ms` up to the request reaching the model, made of `inputs_ms` (the prompt rendered), `files_ms` (the step's inputs recorded, the request's files written and the harness command resolved, side by side) and `command_ms` (the command started, up to the request); `first_token_ms` from there, `model_ms`, as the harness reports it, and `finish_ms` (from the command's end to the step's: its transcripts stored, its outcome recorded).
+
+fact's own part of a warm turn is everything but `first_token_ms` and `model_ms` up to the reply: before the model, `turn_start_ms`, `step_start_ms` and `agent_start_ms`; after it, `finish_ms` and `reply_ms`. The target is about 2 s for both together ([Interactive sessions resume fast](../spec/planning-sessions.md#interactive-sessions-resume-fast)).
+
+What fact does before a warm turn's model, in order: the person's message's record starts, without the turn waiting for it; a path limit's heads are read (`branch_heads`, AI edit and setup); the agent step is scheduled and picked up; it creates its step row, downloads a handoff note when the run has one, and renders the prompt, its template, shared texts and answer schema read side by side; then it records its inputs (`prompt.md` and the step row), writes the request's files and resolves the harness command side by side; then it starts `fact-harness`, which hands the message to the live process. After the model: the step reads the result, stores both transcripts, records its outcome, and the workflow records the reply.
 
 A phase that did not apply is left out. `container_start_ms` exists only for a new container.
 

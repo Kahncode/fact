@@ -100,7 +100,8 @@ async def test_a_new_sessions_first_turn_is_a_cold_start_and_the_next_one_warm()
     assert first.restore_ms is None  # no session to restore
     assert second.start_type == TurnStart.WARM
     phases = second.model_dump(exclude_none=True)
-    assert set(phases) == {"start_type", *AGENT, "checkpoint_ms", "total_ms"}  # nothing waited on before the agent
+    # nothing waited on before the agent; the checkpoint after the reply, which ends the total
+    assert set(phases) == {"start_type", *AGENT, "turn_start_ms", "reply_ms", "total_ms", "checkpoint_ms"}
     assert {k: phases[k] for k in AGENT} == AGENT
     assert turns.specs[0].message_at is not None  # the opening turn is timed from the run's start
 

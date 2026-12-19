@@ -45,6 +45,7 @@ const READY: Schemas["SessionStatus"] = {
   can_apply: false,
   plan_complete: false,
   can_commit: true,
+  saving: false,
   check_passed: true,
 };
 

@@ -77,11 +77,16 @@ class Prompts:
         """
         try:
             schema_path = schema_file(spec.prompt_name)  # a resumed session still owes the original answer
-            schema = merge_schema(await self._read_prompt(spec, schema_path), schema_path)
+            if spec.instructions_context is not None:  # both read side by side: a person may wait on the turn
+                schema_text, (instructions, values) = await asyncio.gather(
+                    self._read_prompt(spec, schema_path), self._first(spec, spec.instructions_context, handoff)
+                )
+            else:
+                schema_text = await self._read_prompt(spec, schema_path)
+            schema = merge_schema(schema_text, schema_path)
             if spec.output_schema is not None:
                 schema = extend_schema(schema, spec.output_schema, f"the {spec.stage_id} step's output schema")
             if spec.instructions_context is not None:
-                instructions, values = await self._first(spec, spec.instructions_context, handoff)
                 resumed = spec.resume_session_id and not spec.message  # woken by fact: why, in the resume prompt
                 prompt = render_resume(spec.context) if resumed else spec.context
                 return Rendered(prompt, schema, {**values, "message": spec.context}, instructions)
@@ -116,9 +121,10 @@ class Prompts:
 
     async def _shared(self, spec: AgentStepInput, template: str) -> dict[str, str]:
         """Read the shared text of each `$shared_<name>` the prompt names, from where the prompt itself is read."""
+        names = list(shared_placeholders(template))
+        read = await asyncio.gather(*(self._read_prompt(spec, shared_path(name)) for name in names))  # side by side
         texts: dict[str, str] = {}
-        for name in shared_placeholders(template):
-            text = await self._read_prompt(spec, shared_path(name))
+        for name, text in zip(names, read, strict=True):
             if text is None:
                 raise missing_shared(name, self._where(spec))
             texts[name] = text.strip()
