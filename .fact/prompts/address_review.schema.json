@@ -43,7 +43,7 @@
           },
           "body": {
             "type": "string",
-            "description": "Markdown for a person who did not follow the run: the exact page, setting or command, what to set, and how to check it worked. Never a secret's value."
+            "description": "Markdown for a person who did not follow the run: numbered steps, each with a link to the exact page and every value to enter written out, then how to check it worked. Never a secret's value."
           }
         },
         "required": [

@@ -84,7 +84,7 @@ An issue waiting on an answer from the person stays `fact:planned`, with a comme
 
 - **Look for them in every breakdown**: for each task, ask what a person must do before it can be done, and what a person must do after it merged for it to work. List them with the tasks the person confirms.
 - **Labels**: `type:human` and `fact:needs-human`, optionally a `priority:*`. Never `fact:ready`, a work type or a `complexity:*`: with `fact:ready`, releasing the hold would start an agent on it. Status Todo.
-- **Body**: `## Goal` (what it unlocks, and what fails without it), `## Do` (numbered steps with the exact page, setting, value or command) and `## Acceptance criteria` (how the person checks it worked). Write it for someone who did not follow the session. Never write a secret's value.
+- **Body**: `## Goal`, `## Do` and `## Acceptance criteria`. Read [how to write it](../../.fact/prompts/shared/human_task_body.md) first, every time: each step links the exact page to open and writes out every value to enter, so the person never has to search. Look the links and values up now, in the repository and the service's documentation. Never write a secret's value.
 - **Links**: it blocks a task that cannot be done without it. A step that only makes sense after a merge is blocked by the task that merges.
 - **Do it instead** when the session can: a setting the person agrees you change now with `gh` is not filed.
 

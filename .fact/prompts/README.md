@@ -40,7 +40,8 @@ fact puts the text there whole, as written; a `$` in it stays. It is read where 
 
 - `shared/testing.md`, in `implement`, `fix_checks`, `fix_ci`, `review` and `address_review`: how to write and review tests. A repository's own rules add to it.
 - `shared/docs.md`, in `learn` and `plan`: where each fact goes, and how docs are written.
-- `shared/human_actions.md`, in `implement`, `fix_checks`, `fix_ci` and `address_review`: what a human action is, how it differs from `blocked`, and what its body gives.
+- `shared/human_actions.md`, in `implement`, `fix_checks`, `fix_ci` and `address_review`: what a human action is, and how it differs from `blocked`.
+- `shared/human_task_body.md`, in the same four and `plan`: how to write a human task's body, with its links and values. People's own sessions read it too ([Writing issues](../../docs/guides/issues.md#work-only-a-person-can-do)).
 
 `testing.md` and `docs.md` are copies of the `kahnclaude` plugin's rules, which people's own sessions follow: change both together. The plugin is not installed in the sandbox, because every project's runs would then depend on Claude Code and on a repository outside the pinned fact version.
 

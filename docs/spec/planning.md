@@ -102,7 +102,7 @@ The planner files one for each such step the plan needs. It never leaves the ste
 
 It carries `type:human` and `fact:needs-human`, and no `fact:ready`, work type or `complexity:*`. fact never runs it and it can never be marked ready. The label `type:human` is what lets **Done** close it: on any other held task, Done only releases the hold, and the scheduler would then start an agent on work the person just did.
 
-Its body says what to do, where, and how to check it worked, for a person who did not follow the session.
+Its body says what to do, where, and how to check it worked, for a person who did not follow the session. Each step links the exact page to open and writes out every value to enter. Why: a person's time is the scarcest thing in the factory, and an agent can look up a page or a name once for them.
 
 Dependencies say when the step is due:
 
