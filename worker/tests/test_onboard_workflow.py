@@ -6,9 +6,11 @@ import sys
 from fact.core.activity_contract import (
     AGENT_STEP,
     CHECKPOINT,
+    NOTIFY,
     OPEN_CHANGE_SET,
     RECORD_MESSAGE,
     RECORD_OUTPUT,
+    REPORT_STATUS,
     SCRIPT_STEP,
     SEED_HOME,
 )
@@ -125,6 +127,8 @@ async def test_a_setup_shows_the_config_takes_changes_then_opens_the_pr_and_ends
     assert fakes.of(OPEN_CHANGE_SET)[0].title == PR_TEXT["title"]
     change_set = [o.output for o in fakes.of(RECORD_OUTPUT) if o.output.key == CHANGE_SET_KEY]
     assert change_set[-1].state == ChangeSetState.OPEN
+    assert {report.event for report in fakes.of(REPORT_STATUS)} == {"run_started"}  # nothing holds its task
+    assert not fakes.of(NOTIFY)
 
 
 async def test_a_message_on_the_open_pr_continues_on_its_branch_without_starting_over() -> None:

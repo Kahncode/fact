@@ -91,9 +91,9 @@ A turn may change only `.fact/**`. One that changed another path is restored to 
 
 After each turn `fact-check .fact` runs in the sandbox, and the session's status says whether it passed. **Open PR** is refused (409) until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
 
-fact never merges that PR and sends no `prs_ready` for it: the person who asked for the edit reviews it.
+fact never merges that PR and sends no `prs_ready` for it: the person who asked for the edit reviews it. The run's end holds nothing either: no `fact:needs-human`, no `task_held` (`LifecycleSteps._end_event` reports no event for a `planning` workflow's open change set). A setup's PR is the same.
 
-The task stays open after that run. The task sync closes it `completed` once the PR merged, or `dropped` once it was closed unmerged. Discarding the draft also drops it.
+The task stays open after that run. It closes `completed` once the PR merged, or `dropped` once it was closed unmerged: at once on GitHub's `pull_request` `closed` webhook, else at the task sync's next pass (`fact.api.sync.pull_requests.record_if_ended`, which both call). Discarding the draft also drops it.
 
 ## Analysis
 

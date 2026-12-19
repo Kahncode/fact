@@ -39,7 +39,7 @@ Adding the hold never removes `fact:ready`. `fact.core.tasks.events.hold` adds t
 - An open gate, until it is answered.
 - A person, or a planning session, that puts the label on.
 
-A run that ends `nothing_to_do`, or whose work was the tasks it filed, holds nothing: it [closes its task](task-sources.md#what-a-run-reports). The warning it leaves lets a person who disagrees reopen the issue. A planning run's stop holds nothing either.
+A run that ends `nothing_to_do`, or whose work was the tasks it filed, holds nothing: it [closes its task](task-sources.md#what-a-run-reports). The warning it leaves lets a person who disagrees reopen the issue. A planning run's stop holds nothing either, and neither does an editing session (AI edit, a setup) that ends `succeeded` with its PR open: the person who asked for the PR reviews it already, and its merge or close closes the task ([Factory project](factory-project.md)). The sweep adds no `task_held` for it, since the task carries no label.
 
 ### One notification per hold
 

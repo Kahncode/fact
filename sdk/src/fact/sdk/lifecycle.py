@@ -17,7 +17,8 @@ run, whatever happened:
 
 Every end writes the run's handoff note first (`StopSteps.write_note`, best effort: a note that fails to write never
 changes the end), so a run shown finished already has it and the task's next run gets it in its sessions' task block; then it records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
-state, one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`, and `nothing_to_do`
+state (but an editing session's open PR, AI edit's or a setup's, which its person reviews already: it reports
+nothing, and its merge or close is recorded by the API, `fact.api.webhooks.change_set_ends`, and the task sync, `fact.api.sync.pull_requests`), one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`, and `nothing_to_do`
 closes it too, with the run's reason), sends the run-end notification
 (`notify_run_end`: a scheduler run that ended well sends none), except a planning run's `stopped`, which reports and
 sends nothing (idle, paused or discarded, the session keeps or loses its draft: not a failure, not a hold), tears the workspace down when the run succeeded and
@@ -275,7 +276,9 @@ class LifecycleSteps(Component):
         if result.outcome != RunOutcome.SUCCEEDED:
             return END_EVENTS.get(result.outcome)
         if (state := self.change_set_state()) is not None:
-            return CHANGE_SET_EVENTS.get(state)
+            # an editing session's open PR (AI edit, setup): its person reviews it already, nothing holds the task
+            reviewed = state == ChangeSetState.OPEN and type(self.run.workflow).planning
+            return None if reviewed else CHANGE_SET_EVENTS.get(state)
         # only the tasks it filed (a design's follow-ups): its work is done, so the task closes; a planning run's task
         # is the one it plans, and stays open
         if TASKS_KEY in self.run.outputs and not type(self.run.workflow).planning:

@@ -11,6 +11,7 @@ from fact.core.activity_contract import (
     OPEN_CHANGE_SET,
     RECORD_MESSAGE,
     RECORD_OUTPUT,
+    REPORT_STATUS,
     SCRIPT_STEP,
 )
 from fact.core.conversation import AuthorType, RecordMessageInput
@@ -122,7 +123,8 @@ async def test_an_edit_limits_turns_to_fact_refuses_open_pr_until_the_check_pass
     assert fakes.of(OPEN_CHANGE_SET)[0].title == PR_TEXT["title"]
     change_set = [o.output for o in fakes.of(RECORD_OUTPUT) if o.output.key == CHANGE_SET_KEY]
     assert change_set[-1].state == ChangeSetState.OPEN
-    assert not [n for n in fakes.of(NOTIFY) if n.notification_type == "prs_ready"]
+    assert not fakes.of(NOTIFY)  # no `prs_ready`, no `task_held`: its person reviews the PR already
+    assert {report.event for report in fakes.of(REPORT_STATUS)} == {"run_started"}  # nothing holds its task
 
 
 async def test_an_edit_continuing_its_open_pr_opens_on_the_apis_continuation() -> None:

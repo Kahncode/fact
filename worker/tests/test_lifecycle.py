@@ -13,7 +13,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, StartedBy
 from fact.core.types import RunInput, RunResult
-from lifecycle_workflows import ChatFails, Idle, OpensThenFails, TwoGates
+from lifecycle_workflows import ChatFails, Idle, LeavesPrOpen, OpensThenFails, TwoGates
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import finished, workers
@@ -78,6 +78,17 @@ async def test_a_run_that_produced_nothing_ends_nothing_to_do_with_a_warning() -
     ended = fakes.of(NOTIFY)[-1]  # even for a scheduler run
     assert (ended.notification_type, ended.severity) == (NotificationType.RUN_FINISHED, NotificationSeverity.WARNING)
     assert NotificationType.TASK_HELD not in [n.notification_type for n in fakes.of(NOTIFY)]  # it closes, holds nothing
+
+
+async def test_a_run_that_ends_with_its_pr_open_holds_its_task() -> None:
+    """An editing session's open PR holds nothing (`test_edit_workflow`, `test_onboard_workflow`); any other does."""
+    fakes = FakeActivities()
+
+    result = await _run(fakes, LeavesPrOpen, "run-leaves-pr-open")
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "pr_opened"]
+    assert [n.notification_type for n in fakes.of(NOTIFY)] == [NotificationType.TASK_HELD, NotificationType.PRS_READY]
 
 
 async def test_two_gates_at_the_same_stage_get_their_own_ids() -> None:

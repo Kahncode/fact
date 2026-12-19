@@ -1,19 +1,22 @@
 """
 The pull requests phase: the change sets a finished run left open, read again so their end is recorded.
 
-Once a run's workflow has closed, no workflow records its change set again, and the API gets no PR webhook for it:
-a run that ends `succeeded` with its change set open sends `prs_ready` and stops, and one that ends `failed`,
-`needs_human` or `stopped` with a PR open leaves it for a person to merge or close by hand. So each pass reads,
-through `GET /repos/{repo}/pulls/{number}`, the PRs of every finished run whose change set is still `open`, whatever
-the run's outcome. Once they all merged or closed, it records the change set's end (`merged`, else `closed`) as the
-workflow would have, with how it merged (the output's `MERGE_REVIEW_FIELD`): a PR another run of the task holds in a
-change set recorded `merged` (a later run that reused and merged it) merged as that run recorded; one the App's bot user
-merged that no run recorded yet is left for a later pass, the run that merged it records it once its step returns; any
-other was merged by a person after its run ended, a human review (`MergeReview.HUMAN_REVIEW`). Recording the end resolves the run's `prs_ready` if it sent one
-(`fact.api.notification_resolve.output_recorded`), and closes an AI edit's session task, `completed` once its PR merged
-and `dropped` once it was closed unmerged (`fact.api.planning_sessions.edit_change_set_ended`). A change set recorded
-ended is not read again, so an Undo stays. A
-repository under the rate floor, or a PR the token cannot read, is left for a later pass.
+Once a run's workflow has closed, no workflow records its change set again: a run that ends `succeeded` with its change
+set open sends `prs_ready` and stops (an editing session's, AI edit's or a setup's, sends nothing), and one that ends
+`failed`, `needs_human` or `stopped` with a PR open leaves it for a person to merge or close by hand. Two paths record
+its end, through the same code (`record_if_ended`): the API's `pull_request` `closed` webhook, at once, for the change
+sets holding that PR (`fact.api.webhooks.change_set_ends`), and each pass here, the backstop, which reads the PRs of
+every finished run whose change set is still `open`, whatever the run's outcome. Both read each PR through
+`GET /repos/{repo}/pulls/{number}`. Once they all merged or closed, the change set's end is recorded (`merged`, else
+`closed`) as the workflow would have, with how it merged (the output's `MERGE_REVIEW_FIELD`): a PR another run of the
+task holds in a change set recorded `merged` (a later run that reused and merged it) merged as that run recorded; one
+the App's bot user merged that no run recorded yet is left for a later pass, the run that merged it records it once its
+step returns; any other was merged by a person after its run ended, a human review (`MergeReview.HUMAN_REVIEW`).
+Recording the end resolves the run's `prs_ready` if it sent one (`fact.api.notification_resolve.output_recorded`), and
+closes an AI edit's session task, `completed` once its PR merged and `dropped` once it was closed unmerged
+(`fact.api.planning_sessions.edit_change_set_ended`). A change set recorded ended is not read again, so an Undo stays,
+and the second path to see a PR changes nothing. A repository under the rate floor, or a PR the token cannot read, is
+left for a later pass.
 """
 
 from dataclasses import dataclass, field
@@ -23,17 +26,19 @@ import httpx
 from fact.api import analytics_runs
 from fact.api.notification_resolve import output_recorded
 from fact.api.planning_sessions import edit_change_set_ended
-from fact.api.sync.budget import SyncContext
+from fact.api.sync.budget import Budgets, SyncContext
 from fact.api.sync.github import repo_client
 from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunStatus
 from fact.core.github import GitHubError
+from fact.core.github.app import GitHubApp
 from fact.core.github.app_models import split_full_name
 from fact.core.github.authorship import by_app
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Run, RunOutputRow
 from fact.core.run_output_keys import CHANGE_SET_KEY, MERGE_REVIEW_FIELD
-from sqlalchemy import select
+from sqlalchemy import Select, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
 
@@ -45,8 +50,18 @@ class PullRequests:
     finished: bool = True  # False: the time box cut it
 
 
-async def _open_change_sets(ctx: SyncContext) -> list[RunOutputRow]:
-    query = (
+@dataclass(frozen=True)
+class PrReads:
+    """What reading a change set's PRs works with: the session it records in, the App, the rate budgets."""
+
+    session: AsyncSession
+    app: GitHubApp
+    budgets: Budgets
+
+
+def finished_open_change_sets() -> Select[tuple[RunOutputRow]]:
+    """Select the open change sets of finished runs, the longest unread first."""
+    return (
         select(RunOutputRow)
         .join(Run, Run.id == RunOutputRow.run_id)
         .where(
@@ -57,7 +72,6 @@ async def _open_change_sets(ctx: SyncContext) -> list[RunOutputRow]:
         )
         .order_by(RunOutputRow.updated_at)  # the longest unread first, should a time box cut the phase
     )
-    return list((await ctx.session.scalars(query)).all())
 
 
 @dataclass(frozen=True)
@@ -66,7 +80,7 @@ class _Ended:
     merge_review: MergeReview | None = None  # how it merged; None unless merged
 
 
-async def _read_pr(ctx: SyncContext, repo: str, number: int) -> dict[str, Any] | None:
+async def _read_pr(ctx: PrReads, repo: str, number: int) -> dict[str, Any] | None:
     """Return the PR as `GET /repos/{repo}/pulls/{number}` returns it; None when it cannot be read now."""
     if ctx.budgets.low(repo, "core"):
         return None
@@ -81,7 +95,7 @@ def _pr_state(pr: dict[str, Any]) -> str:
     return ChangeSetState.CLOSED if pr.get("state") == "closed" else ChangeSetState.OPEN
 
 
-async def _recorded_merged(ctx: SyncContext, row: RunOutputRow) -> dict[tuple[str, int], MergeReview]:
+async def _recorded_merged(ctx: PrReads, row: RunOutputRow) -> dict[tuple[str, int], MergeReview]:
     """Return how each PR another run of the same task recorded merged merged, by (repo, number)."""
     task_key = select(Run.task_key).where(Run.id == row.run_id).scalar_subquery()
     query = (
@@ -103,7 +117,7 @@ async def _recorded_merged(ctx: SyncContext, row: RunOutputRow) -> dict[tuple[st
     return found
 
 
-async def _merge_review(ctx: SyncContext, row: RunOutputRow, prs: list[dict[str, Any]]) -> MergeReview | None:
+async def _merge_review(ctx: PrReads, row: RunOutputRow, prs: list[dict[str, Any]]) -> MergeReview | None:
     """
     Return how the change set whose PRs (`prs`, as GitHub returns them) all merged merged; None to leave it for later.
 
@@ -125,7 +139,7 @@ async def _merge_review(ctx: SyncContext, row: RunOutputRow, prs: list[dict[str,
     return MergeReview.HUMAN_REVIEW if MergeReview.HUMAN_REVIEW in reviews else MergeReview.AUTO_MERGED
 
 
-async def _ended(ctx: SyncContext, row: RunOutputRow) -> _Ended | None:
+async def _ended(ctx: PrReads, row: RunOutputRow) -> _Ended | None:
     """Return the change set's end once every PR merged or closed; None while one is open, unread or to read again."""
     prs = []
     for ref in row.data.get("prs", []):
@@ -141,28 +155,41 @@ async def _ended(ctx: SyncContext, row: RunOutputRow) -> _Ended | None:
     return None if review is None else _Ended(ChangeSetState.MERGED, review)
 
 
+async def record_if_ended(ctx: PrReads, row: RunOutputRow) -> bool:
+    """
+    Record the end of an open change set whose PRs all merged or closed; return whether it did. The caller commits.
+
+    A change set recorded ended already (`row.state` no longer `open`) is left as it is. Raises the GitHub errors.
+    """
+    if row.state != ChangeSetState.OPEN:
+        return False
+    ended = await _ended(ctx, row)
+    if ended is None:
+        return False
+    state, was = ended.state, row.state
+    row.state, row.updated_at = state, utcnow()
+    if ended.merge_review is not None:
+        row.data = {**row.data, MERGE_REVIEW_FIELD: ended.merge_review.value}
+    await output_recorded(ctx.session, row.run_id, row.output_type, state)
+    await analytics_runs.change_set_merged(ctx.session, row, was)
+    await edit_change_set_ended(ctx.session, row.run_id, state)
+    return True
+
+
 async def read_pull_requests(ctx: SyncContext) -> PullRequests:
     """Record the end of each open change set of a finished run whose PRs all merged or closed, committing each."""
-    found = PullRequests()
-    for row in await _open_change_sets(ctx):
+    found, reads = PullRequests(), PrReads(ctx.session, ctx.app, ctx.budgets)
+    for row in (await ctx.session.scalars(finished_open_change_sets())).all():
         if ctx.deadline.passed():
             found.finished = False
             break
         try:
-            ended = await _ended(ctx, row)
+            ended = await record_if_ended(reads, row)
         except (GitHubError, httpx.HTTPError) as exc:
             log.warning("task_sync_pull_requests_failed", run_id=row.run_id, error=str(exc))
             continue
         found.read += 1
-        if ended is None:
-            continue
-        state, was = ended.state, row.state
-        row.state, row.updated_at = state, utcnow()
-        if ended.merge_review is not None:
-            row.data = {**row.data, MERGE_REVIEW_FIELD: ended.merge_review.value}
-        await output_recorded(ctx.session, row.run_id, row.output_type, state)
-        await analytics_runs.change_set_merged(ctx.session, row, was)
-        await edit_change_set_ended(ctx.session, row.run_id, state)
-        await ctx.session.commit()
-        found.ended.append(row.run_id)
+        if ended:
+            await ctx.session.commit()
+            found.ended.append(row.run_id)
     return found
