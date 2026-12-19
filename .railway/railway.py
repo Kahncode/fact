@@ -34,7 +34,8 @@ TEMPORAL_PUBLIC = True
 # The port `temporal-ui` serves on, which the Tunnel's public hostname names (`http://temporal-ui.railway.internal:8080`)
 TEMPORAL_UI_PORT = 8080
 
-# The secrets set on `api` and nowhere else: the other services reference them (`api.env.<NAME>`)
+# The secrets, and the keys of fact's own accounts, set on `api` and nowhere else: the other services reference them
+# (`api.env.<NAME>`). Sentry and PostHog stay off while theirs have no value
 API_SECRETS = (
     "FACT_DATABASE_URL",
     "FACT_SUPABASE__URL",
@@ -52,6 +53,9 @@ API_SECRETS = (
     "FACT_ARTIFACT_STORE__S3__BUCKET",
     "FACT_ARTIFACT_STORE__S3__ACCESS_KEY_ID",
     "FACT_ARTIFACT_STORE__S3__SECRET_ACCESS_KEY",
+    "FACT_SENTRY__DSN",
+    "SENTRY_AUTH_TOKEN",  # a build argument too: the UI's build uploads its source maps with it
+    "FACT_POSTHOG__API_KEY",
 )
 
 # The UI's build arguments (`docker/api.Dockerfile`): Vite exposes only `VITE_` variables, so they reference the API's
@@ -109,6 +113,7 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
             # The healthcheck's port: Railway picks one itself unless it is set, and the API binds 8000
             "PORT": "8000",
             **{name: preserve() for name in API_SECRETS},
+            "FACT_POSTHOG__HOST": "https://eu.i.posthog.com",
             **UI_BUILD,
         },
     )
@@ -119,7 +124,13 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         start="fact control",
         deploy={"restartPolicyType": "ALWAYS"},
         env={
-            name: api.env[name] for name in ("FACT_SERVICE_TOKEN", "FACT_GITHUB_APP_ID", "FACT_GITHUB_APP_PRIVATE_KEY")
+            name: api.env[name]
+            for name in (
+                "FACT_SERVICE_TOKEN",
+                "FACT_GITHUB_APP_ID",
+                "FACT_GITHUB_APP_PRIVATE_KEY",
+                "FACT_SENTRY__DSN",
+            )
         },
     )
 
@@ -131,7 +142,15 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         deploy={"cronSchedule": "0 * * * *", "restartPolicyType": "NEVER"},
         env={
             name: api.env[name]
-            for name in ("FACT_DATABASE_URL", "FACT_SERVICE_TOKEN", "FACT_GITHUB_APP_ID", "FACT_GITHUB_APP_PRIVATE_KEY")
+            for name in (
+                "FACT_DATABASE_URL",
+                "FACT_SERVICE_TOKEN",
+                "FACT_GITHUB_APP_ID",
+                "FACT_GITHUB_APP_PRIVATE_KEY",
+                "FACT_SENTRY__DSN",
+                "FACT_POSTHOG__API_KEY",
+                "FACT_POSTHOG__HOST",
+            )
         },
     )
 

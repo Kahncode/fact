@@ -11,6 +11,7 @@ The addresses a person's task links to. Their ids are not secrets: each page ask
 | Supabase | `https://supabase.com/dashboard/project/juugrbhsylzxssvmfrbs` | `/settings/general`, `/settings/api-keys`, `/auth/smtp`, `/auth/templates` |
 | Railway, the project | `https://railway.com/project/4be40f54-a951-4add-963a-33af0675afd1?environmentId=493aaff1-d374-4b4a-b1f6-74a240513296` | |
 | Railway, a service | `https://railway.com/project/4be40f54-a951-4add-963a-33af0675afd1/service/<service id>?environmentId=493aaff1-d374-4b4a-b1f6-74a240513296` (its deployments) | `/variables`, `/settings`, before the `?` |
+| Cloudflare, the `sofact.dev` zone | `https://dash.cloudflare.com/43ca24a78c1a6e1033f9022acf87efb9/sofact.dev` | `/dns/records` |
 
 Railway's service ids, in `production`:
 
