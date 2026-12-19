@@ -9,6 +9,20 @@ The addresses a person's task links to. Their ids are not secrets: each page ask
 | Service | Address | Pages under it |
 | --- | --- | --- |
 | Supabase | `https://supabase.com/dashboard/project/juugrbhsylzxssvmfrbs` | `/settings/general`, `/settings/api-keys`, `/auth/smtp`, `/auth/templates` |
+| Railway, the project | `https://railway.com/project/4be40f54-a951-4add-963a-33af0675afd1?environmentId=493aaff1-d374-4b4a-b1f6-74a240513296` | |
+| Railway, a service | `https://railway.com/project/4be40f54-a951-4add-963a-33af0675afd1/service/<service id>?environmentId=493aaff1-d374-4b4a-b1f6-74a240513296` (its deployments) | `/variables`, `/settings`, before the `?` |
+
+Railway's service ids, in `production`:
+
+| Service | Id |
+| --- | --- |
+| `api` | `02b68c69-7b36-48d5-8a0c-e8c221588b0f` |
+| `control-worker` | `44e696fc-3d63-42bc-92db-506d2c891bb7` |
+| `sync` | `3d5ac6fa-fc09-4c1f-9909-f8124bf8b36a` |
+| `temporal` | `bf9b0aef-bb44-49a8-acec-c6a3e6947d42` |
+| `temporal-db` | `c6f953c4-52d1-412e-83ef-f5a12cee79e2` |
+| `temporal-ui` | `6bb8ce07-cd21-4d95-b074-76472c81d850` |
+| `cloudflared` | `12bee4f7-aedc-4ddb-9b57-2b181125d58e` |
 
 ## The Supabase project
 

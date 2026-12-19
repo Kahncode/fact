@@ -16,7 +16,7 @@ A person opens a human task cold, often weeks later, knowing nothing of this ses
 A step that is easy to follow:
 
 ```markdown
-2. Open [Resend: API keys](https://resend.com/api-keys) (**API Keys** in the sidebar) and press **Create API Key**. Name it `fact-api`, with the permission **Sending access**. Copy the key, which shows only once, and paste it as `FACT_EMAIL__RESEND_API_KEY` on the `api` service in [Railway](https://railway.com/dashboard) (the project, **api**, **Variables**).
+2. Open [Resend: API keys](https://resend.com/api-keys) (**API Keys** in the sidebar) and press **Create API Key**. Name it `fact-api`, with the permission **Sending access**. Copy the key, which shows only once, and paste it as `FACT_EMAIL__RESEND_API_KEY` in [Railway: the variables of api](https://railway.com/project/<project id>/service/<service id>/variables) (the project, **api**, **Variables**).
 ```
 
 Before you answer, read it as that person: every "open", "go to" and "set" has its link and its value.
