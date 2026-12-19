@@ -94,9 +94,9 @@ def pin_ready(checkout: Path) -> bool:
 
 
 def generations(settings: Settings, log: Callable[[str], None], tokens: DevPoolTokens | None = None) -> Generations:
-    def in_use(versions: list[drainage.Version]) -> set[drainage.Version] | None:
+    def in_use(versions: list[drainage.Version]) -> drainage.InUseAnswer:
         if versions and not port_open(*temporal_endpoint(settings)):
-            return None  # Temporal is not up yet: ask at the next check
+            return drainage.CannotTell("Temporal is not up yet")  # ask at the next check
         return drainage.versions_in_use(settings, versions)
 
     return Generations(

@@ -14,10 +14,11 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import timedelta
 
-from fact.cli.drainage import TIMEOUT_S, Version, asked, in_namespace
+from fact.cli.drainage import in_namespace
 from fact.cli.supervisor import Changes, port_open
 from fact.core.schedule_config import TEMPORAL_SCHEDULE_PREFIX
 from fact.core.settings import Settings
+from fact.core.version_drainage import TIMEOUT_S, Version, asked
 from google.protobuf.duration_pb2 import Duration
 from temporalio.api.deployment.v1 import WorkerDeploymentVersion
 from temporalio.api.namespace.v1 import NamespaceConfig

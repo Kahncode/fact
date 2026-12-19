@@ -1,106 +1,42 @@
 """
-Ask Temporal which worker deployment versions still need a worker.
+Which worker deployment versions still need a worker, by the rules of `fact.core.version_drainage`.
 
-A version needs one while it is current or ramping (new runs go to it), while its drainage status is `DRAINING`
-(runs are still pinned to it), or while a workflow pinned to it is open: the status is refreshed every few minutes, and
-a server that just started may not know the version yet. Any other has nothing left to serve. A server that just
-started, or one under load, answers some calls with a passing error (`TRANSIENT`) while its system workflows catch up:
-the call is tried again until the check's time is up, so such an error never stands for "Temporal cannot tell". Each version
-is asked in its project's namespace (`fact.core.temporal_namespaces`), its deployment named `wf-<project>`. Temporal is
-reached as the workers reach it: over TLS and with a Temporal JWT when the settings say so (a runner outside the cloud),
-the JWT asked of the API for each check.
+`fact dev` and `fact control` ask Temporal themselves, as the workers reach it (over TLS when the settings say so). A
+runner whose Temporal connection uses a JWT (`temporal.jwt`, a runner outside the cloud) asks the API instead
+(`POST /api/v1/runner/versions-in-use`, `fact.api.routers.runner_versions`), with its credential: its JWT may not
+describe the factory's versions nor count workflows, and reaches no namespace of a project it no longer serves. The
+API answers for the projects of its pools and the factory project; a version of any other is not needed (this runner
+can no longer serve it). It asks in batches of `BATCH`, each given the time the API takes over it.
+
+When the question cannot be answered (Temporal or the API down, a refusal, a version past its time), the answer is
+`CannotTell`, with why: the supervisor then starts and stops no older generation.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 from fact.core.settings import Settings
 from fact.core.settings_sections import TemporalSettings
 from fact.core.temporal_namespaces import deployment_namespace
-from temporalio.api.deployment.v1 import WorkerDeploymentVersion
-from temporalio.api.enums.v1 import VersionDrainageStatus, WorkerDeploymentVersionStatus
-from temporalio.api.workflowservice.v1 import (
-    DescribeNamespaceRequest,
-    DescribeWorkerDeploymentVersionRequest,
-    DescribeWorkerDeploymentVersionResponse,
-)
+from fact.core.version_drainage import CANNOT_TELL, TIMEOUT_S, Version, answer_time_s, versions_needing_worker
 from temporalio.client import Client
-from temporalio.service import RPCError, RPCStatusCode, TLSConfig
+from temporalio.service import TLSConfig
 
-TIMEOUT_S = 10.0  # the whole check
-RETRY_S = 0.5  # between two tries of a call Temporal answered with a passing error
-# what a server that just started, or one under load, answers while its system workflows catch up: worth asking again
-TRANSIENT = frozenset(
-    {
-        RPCStatusCode.UNAVAILABLE,
-        RPCStatusCode.RESOURCE_EXHAUSTED,
-        RPCStatusCode.DEADLINE_EXCEEDED,
-        RPCStatusCode.ABORTED,
-    }
-)
-JWT_PATH = "/api/v1/runner/temporal-token"
-Version = tuple[str, str]  # (deployment name, build id)
-SERVING = (
-    WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT,
-    WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING,
-)
+VERSIONS_PATH = "/api/v1/runner/versions-in-use"
+BATCH = 32  # the route's `MAX_VERSIONS`
 
 
-async def asked[T](call: Callable[[], Awaitable[T]]) -> T:
-    """
-    Make the call, again after `RETRY_S` while Temporal answers with a passing error or the call's own time is up.
+@dataclass(frozen=True)
+class CannotTell:
+    """The question could not be answered: no older generation is started or stopped."""
 
-    The caller's `asyncio.timeout` around it ends the tries.
-    """
-    while True:
-        try:
-            return await call()
-        except RPCError as exc:
-            if exc.status not in TRANSIENT:
-                raise
-        except TimeoutError:  # the call's own: the caller's arrives here as a cancellation
-            pass
-        await asyncio.sleep(RETRY_S)
+    reason: str
 
 
-def needs_worker(response: DescribeWorkerDeploymentVersionResponse) -> bool:
-    info = response.worker_deployment_version_info
-    if info.status in SERVING:
-        return True
-    return info.drainage_info.status == VersionDrainageStatus.VERSION_DRAINAGE_STATUS_DRAINING
-
-
-async def _needs_worker(client: Client, version: Version) -> bool:
-    deployment, build_id = version
-    request = DescribeWorkerDeploymentVersionRequest(
-        namespace=client.namespace,
-        deployment_version=WorkerDeploymentVersion(deployment_name=deployment, build_id=build_id),
-    )
-    try:
-        response = await asked(lambda: client.workflow_service.describe_worker_deployment_version(request))
-    except RPCError as exc:
-        if exc.status != RPCStatusCode.NOT_FOUND:
-            raise
-    else:
-        if needs_worker(response):
-            return True
-    return await _has_open_workflows(client, version)
-
-
-async def _has_open_workflows(client: Client, version: Version) -> bool:
-    try:
-        await asked(
-            lambda: client.workflow_service.describe_namespace(DescribeNamespaceRequest(namespace=client.namespace))
-        )
-    except RPCError as exc:
-        if exc.status == RPCStatusCode.NOT_FOUND:  # its project was never served, or was deleted
-            return False
-        raise
-    deployment, build_id = version
-    query = f'ExecutionStatus="Running" AND TemporalWorkerDeploymentVersion="{deployment}:{build_id}"'
-    return (await asked(lambda: client.count_workflows(query))).count > 0
+InUseAnswer = set[Version] | CannotTell
 
 
 def in_namespace(base: Client, settings: Settings, version: Version) -> Client:
@@ -117,36 +53,51 @@ def _tls(temporal: TemporalSettings) -> TLSConfig | bool:
     return TLSConfig(server_root_ca_cert=ca, domain=temporal.server_name)
 
 
-async def _jwt(settings: Settings, headers: Mapping[str, str]) -> str:
-    async with httpx.AsyncClient(base_url=settings.api_url, headers=dict(headers), timeout=TIMEOUT_S) as http:
-        response = await http.post(JWT_PATH)
-        response.raise_for_status()
-        return response.json()["token"]
-
-
-async def _in_use(settings: Settings, versions: Sequence[Version], headers: Mapping[str, str]) -> set[Version]:
+async def _in_use(settings: Settings, versions: Sequence[Version]) -> set[Version]:
     temporal = settings.temporal
-    jwt = await _jwt(settings, headers) if temporal.jwt else None
-    base = await Client.connect(temporal.address, namespace=temporal.namespace, tls=_tls(temporal), api_key=jwt)
-    return {v for v in versions if await _needs_worker(in_namespace(base, settings, v), v)}
+    async with asyncio.timeout(TIMEOUT_S):
+        base = await Client.connect(temporal.address, namespace=temporal.namespace, tls=_tls(temporal))
+
+    async def client_of(version: Version) -> Client:
+        return in_namespace(base, settings, version)
+
+    return await versions_needing_worker(client_of, versions)
+
+
+def _asked_api(settings: Settings, versions: Sequence[Version], headers: Mapping[str, str]) -> set[Version]:
+    """Ask the API, in batches, which of the versions need a worker."""
+    found: set[Version] = set()
+    timeout = answer_time_s(BATCH) + TIMEOUT_S  # the API's answer over a whole batch, and the way to it
+    with httpx.Client(base_url=settings.api_url, headers=dict(headers), timeout=timeout) as http:
+        for start in range(0, len(versions), BATCH):
+            batch = [{"deployment": d, "build_id": b} for d, b in versions[start : start + BATCH]]
+            response = http.post(VERSIONS_PATH, json={"versions": batch})
+            response.raise_for_status()
+            found |= {(v["deployment"], v["build_id"]) for v in response.json()["in_use"]}
+    return found
+
+
+def _why(exc: BaseException) -> str:
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"the API answered {exc.response.status_code}: {exc.response.text}"
+    return f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
 
 
 def versions_in_use(
     settings: Settings, versions: Sequence[Version], *, headers: Mapping[str, str] | None = None
-) -> set[Version] | None:
+) -> InUseAnswer:
     """
-    Return the versions that need a worker, or None when Temporal cannot tell (down, or an error).
+    Return the versions that need a worker, or `CannotTell` with why.
 
-    `headers`: the runner's credential (`fact.core.runner_auth.runner_headers`), which its Temporal JWT is asked with.
+    `headers`: the runner's credential (`fact.core.runner_auth.runner_headers`), which the API is asked with when the
+    settings reach Temporal with a JWT.
     """
     if not versions:
         return set()
-
-    async def check() -> set[Version]:
-        async with asyncio.timeout(TIMEOUT_S):
-            return await _in_use(settings, versions, headers or {})
-
     try:
-        return asyncio.run(check())
-    except RPCError, RuntimeError, OSError, TimeoutError, httpx.HTTPError:
-        return None
+        if settings.temporal.jwt:
+            return _asked_api(settings, list(versions), headers or {})
+        return asyncio.run(_in_use(settings, versions))
+    except (*CANNOT_TELL, httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        source = "the API" if settings.temporal.jwt else "Temporal"
+        return CannotTell(f"cannot ask {source}: {_why(exc)}")

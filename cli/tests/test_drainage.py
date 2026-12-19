@@ -1,13 +1,12 @@
 """
-Which worker deployment versions still need a worker, as Temporal reports them.
+Which worker deployment versions still need a worker, as Temporal reports them, or the API to a runner with a JWT.
 
 Needs the `temporal` CLI (dev server): the time-skipping test server has no Worker Deployment Versioning.
 """
 
+import json
+from collections.abc import Callable
 from contextlib import AsyncExitStack
-from pathlib import Path
-from types import SimpleNamespace
-from typing import Any
 
 import httpx
 import pytest
@@ -16,9 +15,7 @@ from fact.cli import drainage
 from fact.core.activity_contract import workflow_queue
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
-from temporalio.api.enums.v1 import WorkerDeploymentVersionStatus
 from temporalio.client import Client
-from temporalio.service import RPCError, RPCStatusCode
 from versioned_workflow import FAST_DRAINAGE, make_current, pinned, until, worker
 
 
@@ -37,91 +34,60 @@ async def test_an_old_version_needs_a_worker_until_its_last_run_ends() -> None:
         await stack.enter_async_context(worker(env.client, queue, "new"))
         await make_current(env.client, queue, "new")
 
-        assert await drainage._in_use(settings, [old, new, (queue, "never")], {}) == {old, new}  # noqa: SLF001
+        assert await drainage._in_use(settings, [old, new, (queue, "never")]) == {old, new}  # noqa: SLF001
 
         await handle.signal("finish")
         await handle.result()
 
         async def drained() -> bool:
-            return await drainage._in_use(settings, [old, new], {}) == {new}  # noqa: SLF001
+            return await drainage._in_use(settings, [old, new]) == {new}  # noqa: SLF001
 
         await until(drained)
 
 
 def test_temporal_down_is_unknown_not_drained() -> None:
-    assert drainage.versions_in_use(Settings(temporal={"address": "localhost:1"}), [("wf-x", "b")]) is None
+    answer = drainage.versions_in_use(Settings(temporal={"address": "localhost:1"}), [("wf-x", "b")])
+
+    assert isinstance(answer, drainage.CannotTell)
 
 
-def test_a_runner_outside_the_cloud_asks_over_tls_with_a_jwt_of_its_credential(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ca = tmp_path / "ca.pem"
-    ca.write_text("the CA", encoding="utf-8")
-    temporal = {
-        "address": "temporal.example:40123",
-        "tls": True,
-        "jwt": True,
-        "ca_cert": ca,
-        "server_name": "t.example",
-    }
+def _api(monkeypatch: pytest.MonkeyPatch, answer: Callable[[httpx.Request], httpx.Response]) -> list[httpx.Request]:
+    """Answer the runner's calls to the API with `answer`; return the requests it made."""
     asked: list[httpx.Request] = []
-    connected: dict[str, Any] = {}
 
-    def issue(request: httpx.Request) -> httpx.Response:
+    def handle(request: httpx.Request) -> httpx.Response:
         asked.append(request)
-        return httpx.Response(200, json={"token": "a-jwt"})
+        return answer(request)
 
-    async def connect(address: str, **options: object) -> Client:
-        connected.update(options, address=address)
-        raise RuntimeError  # far enough: no such server
-
-    client = httpx.AsyncClient
-    monkeypatch.setattr(drainage.httpx, "AsyncClient", lambda **kw: client(**kw, transport=httpx.MockTransport(issue)))
-    monkeypatch.setattr(drainage.Client, "connect", connect)
-
-    drainage.versions_in_use(Settings(temporal=temporal), [("wf-x", "b")], headers={"Authorization": "Bearer mine"})
-
-    assert [(r.url.path, r.headers["Authorization"]) for r in asked] == [
-        ("/api/v1/runner/temporal-token", "Bearer mine")
-    ]
-    assert (connected["address"], connected["api_key"]) == ("temporal.example:40123", "a-jwt")
-    assert (connected["tls"].server_root_ca_cert, connected["tls"].domain) == (b"the CA", "t.example")
+    client = httpx.Client
+    monkeypatch.setattr(drainage.httpx, "Client", lambda **kw: client(**kw, transport=httpx.MockTransport(handle)))
+    return asked
 
 
-FAILURES = 2  # the passing errors before Temporal answers
+async def _no_temporal(*_args: object, **_options: object) -> Client:
+    msg = "a runner with a JWT never asks Temporal"
+    raise AssertionError(msg)
 
 
-class _Busy:
-    """A Temporal that just started: each call fails with `status` the first `times` times, then answers."""
+def test_a_runner_with_a_jwt_asks_the_api_in_batches_with_its_credential(monkeypatch: pytest.MonkeyPatch) -> None:
+    versions = [("wf-fact", f"b{i}") for i in range(drainage.BATCH + 1)]
+    needed = {versions[0], versions[-1]}
 
-    def __init__(self, status: RPCStatusCode, times: int) -> None:
-        self.status, self.times, self.calls = status, times, 0
-        self.namespace = "fact-x"
-        self.workflow_service = self
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked = json.loads(request.content)["versions"]
+        return httpx.Response(200, json={"in_use": [v for v in asked if (v["deployment"], v["build_id"]) in needed]})
 
-    async def describe_worker_deployment_version(self, _request: object) -> object:
-        self.calls += 1
-        if self.calls <= self.times:
-            msg = "the deployment workflow is closing"
-            raise RPCError(msg, self.status, b"")
-        info = SimpleNamespace(status=WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT)
-        return SimpleNamespace(worker_deployment_version_info=info)
+    requests = _api(monkeypatch, answer)
+    monkeypatch.setattr(drainage.Client, "connect", _no_temporal)
+    settings = Settings(temporal={"jwt": True, "tls": True})
 
-
-@pytest.mark.parametrize("status", sorted(drainage.TRANSIENT))
-async def test_a_passing_error_is_asked_again_rather_than_taken_for_cannot_tell(
-    status: RPCStatusCode, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(drainage, "RETRY_S", 0)
-    busy = _Busy(status, times=FAILURES)
-
-    assert await drainage._needs_worker(busy, ("wf-x", "b"))  # type: ignore[arg-type]  # noqa: SLF001
-    assert busy.calls == FAILURES + 1
+    assert drainage.versions_in_use(settings, versions, headers={"Authorization": "Bearer mine"}) == needed
+    assert [(r.url.path, r.headers["Authorization"]) for r in requests] == [(drainage.VERSIONS_PATH, "Bearer mine")] * 2
 
 
-async def test_any_other_error_is_not_asked_again() -> None:
-    busy = _Busy(RPCStatusCode.PERMISSION_DENIED, times=1)
+def test_the_api_not_answering_is_cannot_tell(monkeypatch: pytest.MonkeyPatch) -> None:
+    _api(monkeypatch, lambda _r: httpx.Response(503, json={"detail": "cannot ask Temporal"}))
 
-    with pytest.raises(RPCError):
-        await drainage._needs_worker(busy, ("wf-x", "b"))  # type: ignore[arg-type]  # noqa: SLF001
-    assert busy.calls == 1
+    answer = drainage.versions_in_use(Settings(temporal={"jwt": True}), [("wf-fact", "b")])
+
+    assert isinstance(answer, drainage.CannotTell)
