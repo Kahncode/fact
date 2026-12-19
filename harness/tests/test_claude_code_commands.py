@@ -35,6 +35,7 @@ class Turn:
         monkeypatch.setenv("FAKE_STREAM", str(FIXTURES / "claude_stream_ok.jsonl"))
         monkeypatch.setenv("FAKE_RECORD", str(self.record))
         monkeypatch.setenv("FAKE_INITIALIZE", str(FIXTURES / "claude_initialize.jsonl"))
+        monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)  # no session store: a resume finds its session
         self.monkeypatch = monkeypatch
 
     async def __call__(self, prompt: str, resume: str | None = None) -> HarnessResult:
