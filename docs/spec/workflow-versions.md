@@ -10,9 +10,9 @@ Three things carry a version:
 - **A project's config version** is the git tree hash of its `.fact/` (its base's included): workflows, prompts and config, nothing else. A commit outside `.fact/` keeps it.
 - **A run's version** is `<fact version>+<config version>`, and the run also records the home commit it loaded from. Benchmarks compare versions by it.
 
-A change that affects projects moves fact's version: the public `fact.sdk` API, the step protocol, the schema of `.fact/project.yaml`, prompt variables. A committed snapshot of them makes a forgotten bump fail a test.
+A change that affects projects moves fact's version: the public `fact.sdk` API, the step protocol, the schema of `.fact/project.yaml`, the sandbox contract (the build arguments fact gives a project's Dockerfile and what it requires of its image), prompt variables. A committed snapshot of them makes a forgotten bump fail a test.
 
-A project declares the range it works with in `.fact/project.yaml` (`fact: "~0.1"`). Before 1.0 that range and the check below are the only compatibility machinery: nothing is kept for old versions, and there are no git tags.
+A project declares the range it works with in `.fact/project.yaml` (`fact: "~0.1"`). A `.fact/` change that needs something new in fact raises that range to the version that brought it, so an older fact refuses the config instead of failing on it. Before 1.0 that range and the check below are the only compatibility machinery: nothing is kept for old versions, and there are no git tags.
 
 ## How pinning is built
 
@@ -75,6 +75,7 @@ The committed surfaces:
 
 - the public names of `fact.sdk`;
 - the step protocol and the harness protocol;
+- the sandbox contract: the build arguments fact passes a project's Dockerfile, and what a project's image must have;
 - the `.fact/` files: `project.yaml`, `schedules/*.yaml`, `workflows/<name>.yaml`, `repo.yaml`;
 - prompt variables, the shared answer's schema, and the variables of `templates/pr_body.md`;
 - the API routes another machine calls on another version: those for runners and pools, the public ones, and a GitHub job's exchange of its token.

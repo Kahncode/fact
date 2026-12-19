@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from fact.core.sandboxes import STOCK_ARG
+from fact.core.sandbox_contract import STOCK_ARG
 from fact.worker.sandboxes import SandboxBuild, run_build
 
 STOCK_CONTEXT = "fact-stock"  # the named context, and the value of `FACT_STOCK_IMAGE`, the project image starts from

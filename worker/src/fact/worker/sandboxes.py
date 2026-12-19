@@ -19,12 +19,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fact.core.logging import get_logger
+from fact.core.sandbox_contract import STOCK_ARG
 from fact.core.sandboxes import (
     LABEL_NAME,
     LABEL_PROJECT,
     LABEL_SANDBOX,
     SANDBOXES_SUBDIR,
-    STOCK_ARG,
     STOCK_FOLDER,
     STOCK_PROJECT,
     STOCK_SANDBOX,
