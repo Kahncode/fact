@@ -18,7 +18,8 @@ Rows are ordered by their latest message, newest first, so a chat moves up whene
 | --- | --- |
 | **Answering** | A turn is running |
 | **Your turn** | The agent replied; the title is bold while the person has not opened the chat since |
-| **Ready to commit** | The plan is complete, or the AI edit may open its PR |
+| **Ready to commit** | The plan is complete |
+| **Ready for PR** | The AI edit may open its PR |
 | **In review** | The AI edit's PR is open on GitHub |
 | **Draft** | Its run ended; a message resumes it |
 
@@ -36,7 +37,7 @@ On a window under 1024 px the list sits above the chat, and the tab opens on the
 
 ### New chat
 
-**New chat** opens an empty chat in the project, at once and ready to type in. No task or run exists before its first message; the first keystroke only [prepares a workspace](planning-sessions.md#starting). On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
+**New chat**, a secondary button so that the open chat keeps the page's one main action, opens an empty chat in the project, at once and ready to type in. No task or run exists before its first message; the first keystroke only [prepares a workspace](planning-sessions.md#starting). On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
 
 ## What goes where
 
@@ -57,14 +58,16 @@ Why: the same status used to show in the header, in a banner and in the conversa
 
 ### Actions in the conversation
 
-Commit plan, Open PR and a gate's Send answer show as a row of the conversation the moment they are clicked. The row lists their steps as they happen, each with its result and a link where there is one. A step still running counts its seconds.
+Commit plan, Open PR and a gate's Send answer show as a row of the conversation the moment they are clicked. The row lists their steps as they happen, each with its result and a link where there is one. A step still running counts its seconds, and the steps to come show in grey.
+
+While an action runs, the composer stays in place with its field and buttons off. They come back when it ends or fails.
 
 | Action | Its steps |
 | --- | --- |
 | **Commit plan** | Saved 4 spec files · Opened PR #12 · Waiting for checks · Merged · Created 3 tasks, each linked |
 | **Open PR** | Saved the changes · Opened the PR, which becomes the [PR's card](#once-the-pr-is-open) |
 
-A step that fails says why in the row, in plain words, with **Try again**. A conflict with the default branch says that the agent resolves it on its next turn.
+A step that fails says why in the row, in plain words, with **Try again**. After a failed commit the chat is Your turn again, and Commit plan stays off until the planner says the plan is complete once more: Try again is the one way to commit the same plan. A conflict with the default branch says that the agent resolves it on its next turn.
 
 Why steps: one line saying "Committing" for a minute looks like nothing is happening.
 
@@ -87,7 +90,7 @@ The person's edits to a proposed task are stored in the proposal and reach the a
 
 ### The composer
 
-The composer is docked at the bottom of the conversation, with every action in it. Enter sends, and Shift+Enter starts a new line. Its message field is resized from its top edge.
+The composer is docked at the bottom of the conversation, with every action in it. Enter sends, and Shift+Enter starts a new line; no hint on the page says so. Its message field is resized from its top edge.
 
 | Action | Does |
 | --- | --- |
@@ -172,7 +175,9 @@ Why: a person can do nothing with the result of a check, and a new one does not 
 
 The conversation ends with the PR's card: its title, its number and repository, its state (open, merged, closed), and **Review PR**, which opens it on GitHub in a new tab and is the page's main action. Once it is merged or closed the button is **View PR**, secondary.
 
-The composer stays, its field saying "Ask for a change to this PR…". Send starts a new session on the PR's branch. **Address review comments**, secondary, starts one without a message; it shows only while the PR has review comments the agent has not answered.
+The composer stays, its field saying "Ask for a change to this PR…". Send starts a new session on the PR's branch. The agent reads the PR's review comments whatever the message says.
+
+Why no button to address the review: it would do what Send does.
 
 Once the PR is merged or closed, the composer gives way to **New AI edit**.
 
