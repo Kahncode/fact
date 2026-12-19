@@ -10,8 +10,9 @@ from datetime import timedelta
 
 import pytest
 import temporal_server
-from fact.cli import drainage, temporal_admin
+from fact.cli import temporal_admin
 from fact.cli.dev_commands import temporal_endpoint
+from fact.core import version_drainage
 from fact.core.activity_contract import workflow_queue
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
@@ -79,7 +80,7 @@ class _SilentOnce:
 
 async def test_a_delete_temporal_never_answers_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(temporal_admin, "DELETE_TRY_S", 0.01)
-    monkeypatch.setattr(drainage, "RETRY_S", 0)
+    monkeypatch.setattr(version_drainage, "RETRY_S", 0)
     silent = _SilentOnce()
 
     async with asyncio.timeout(10):

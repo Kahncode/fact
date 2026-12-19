@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from fact.cli.dev_lock import running_pin
-from fact.cli.drainage import Version
+from fact.cli.drainage import CannotTell, InUseAnswer, Version
 from fact.cli.processes import SOURCE_BUILD, RunDir
 from fact.cli.removal import Report, delete, is_trash, remove_checkout
 from fact.core import generations, process_records
@@ -30,7 +30,7 @@ from fact.core.settings import Settings
 ORPHAN_GRACE_S = 3600.0  # a pin no generation names yet may be one `fact use` or a starting worker is building
 ORPHAN = "no generation uses it"
 
-InUse = Callable[[Sequence[Version]], set[Version] | None]
+InUse = Callable[[Sequence[Version]], InUseAnswer]
 DeleteVersions = Callable[[Sequence[Version]], dict[Version, str]]
 
 
@@ -41,7 +41,7 @@ class State:
     generations: list[Generation]
     current: str | None
     live: dict[str, ProcessRecord]
-    in_use: set[Version] | None  # None: Temporal cannot be asked
+    in_use: InUseAnswer
     newest_started: bool = True  # the newest generation's worker got through its start
 
 
@@ -61,8 +61,8 @@ def decide(state: State) -> Decision:
     for generation in older:
         if any(name in state.live for name in worker_names(generation)):
             decision.keep.append((generation, "its worker is running"))
-        elif state.in_use is None:
-            decision.keep.append((generation, "Temporal cannot be reached to tell whether runs are pinned to it"))
+        elif isinstance(state.in_use, CannotTell):
+            decision.keep.append((generation, f"whether runs are pinned to it cannot be told ({state.in_use.reason})"))
         elif state.newest_started and newest.supersedes(generation):
             decision.remove.append((generation, "superseded: the current generation has all its versions"))
         elif any(v in state.in_use for v in generation.versions()):

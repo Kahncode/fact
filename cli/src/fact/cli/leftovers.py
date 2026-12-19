@@ -34,6 +34,7 @@ from fact.cli import sandbox_docker, version_venvs
 from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.cleanup_logs import clean_logs
 from fact.cli.cleanup_pins import ORPHAN_GRACE_S, Decision, State, recent, sweep_pins
+from fact.cli.drainage import CannotTell
 from fact.cli.ended_workspaces import AskEnded, asker, clean_ended_workspaces
 from fact.cli.processes import RunDir
 from fact.cli.removal import Report, delete, is_trash, prune_worktrees, remove_checkout
@@ -103,7 +104,12 @@ def sweep(  # noqa: PLR0913
     if machine.packaged:
         _clean_venvs(settings, {g.factory for g in remaining} | set(own), report, now)
     live = process_records.live_records(run_dir.path)
-    state = State(remaining, current_sha(settings.pinned_dir), live, in_use=None)
+    state = State(
+        remaining,
+        current_sha(settings.pinned_dir),
+        live,
+        in_use=CannotTell("not asked: the sweep keeps every recorded generation"),
+    )
     sweep_pins(settings, state, Decision(keep=[(g, "kept") for g in remaining]), report, now, also=own)
     if machine.repo is not None and any(r.startswith(f"pinned/{FACTORY_SUBDIR}/") for r in report.removed):
         prune_worktrees(machine.repo, report)

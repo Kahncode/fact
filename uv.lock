@@ -574,6 +574,11 @@ dependencies = [
     { name = "structlog" },
 ]
 
+[package.optional-dependencies]
+temporal = [
+    { name = "temporalio" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "aiosqlite", specifier = ">=0.22.1" },
@@ -589,7 +594,9 @@ requires-dist = [
     { name = "sentry-sdk", specifier = ">=3.0.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.10" },
     { name = "structlog", specifier = ">=26.1.0" },
+    { name = "temporalio", marker = "extra == 'temporal'", specifier = ">=1.38.0" },
 ]
+provides-extras = ["temporal"]
 
 [[package]]
 name = "fact-harness"

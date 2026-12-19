@@ -2205,6 +2205,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/versions-in-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Versions In Use
+         * @description Name those of the given versions of the caller's projects that need a worker; 503 while Temporal cannot tell.
+         */
+        post: operations["versions_in_use_api_v1_runner_versions_in_use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -8070,6 +8090,16 @@ export interface components {
          * @enum {string}
          */
         VersionState: "current" | "ramping" | "draining" | "drained" | "inactive" | "not_found";
+        /** VersionsInUseIn */
+        VersionsInUseIn: {
+            /** Versions */
+            versions: components["schemas"]["WorkerVersion"][];
+        };
+        /** VersionsInUseOut */
+        VersionsInUseOut: {
+            /** In Use */
+            in_use: components["schemas"]["WorkerVersion"][];
+        };
         /** VersionsOut */
         VersionsOut: {
             /** Current Pin */
@@ -8118,6 +8148,13 @@ export interface components {
             role: string;
             /** Running */
             running: boolean;
+        };
+        /** WorkerVersion */
+        WorkerVersion: {
+            /** Build Id */
+            build_id: string;
+            /** Deployment */
+            deployment: string;
         };
         /**
          * WorkflowBase
@@ -12115,6 +12152,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    versions_in_use_api_v1_runner_versions_in_use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionsInUseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionsInUseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

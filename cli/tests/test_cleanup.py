@@ -8,7 +8,7 @@ import pytest
 from fact.cli import removal
 from fact.cli.cleanup import run_cleanup
 from fact.cli.dev_lock import LOCK_NAME, DevLock, record_pin
-from fact.cli.drainage import Version
+from fact.cli.drainage import CannotTell, InUseAnswer, Version
 from fact.cli.removal import Report
 from fact.core import generations
 from fact.core.generations import Generation
@@ -30,8 +30,8 @@ class Temporal:
         self.refuse: set[Version] = set()
         self.deleted: list[Version] = []
 
-    def check(self, versions: Sequence[Version]) -> set[Version] | None:
-        return None if self.in_use is None else self.in_use & set(versions)
+    def check(self, versions: Sequence[Version]) -> InUseAnswer:
+        return CannotTell("down") if self.in_use is None else self.in_use & set(versions)
 
     def delete(self, versions: Sequence[Version]) -> dict[Version, str]:
         self.deleted += [v for v in versions if v not in self.refuse]

@@ -30,7 +30,11 @@ A newest generation whose worker exits before that has failed to start. It is de
 
 ### When a generation stops
 
-The newest generation always runs. An older one runs while Temporal reports one of its versions current, ramping or draining, its replaced config versions included. `fact dev` asks every 15 s.
+The newest generation always runs. An older one runs while one of its versions, its replaced config versions included, is current, ramping or draining in Temporal, or has an open workflow of any sort pinned to it (a run, a chat, a hook). Every supervisor asks every 15 s, by the rules of `fact.core.version_drainage`. Each version is asked within its own 10 s, eight at a time, so many generations make the check longer, never "cannot tell".
+
+`fact dev` and `fact control` ask Temporal themselves. A runner whose Temporal connection uses a JWT (`temporal.jwt`) asks the API, `POST /api/v1/runner/versions-in-use` ([Runner credentials](runner-access.md), What a pool token reaches), which asks Temporal for it. A version of a project its pools no longer serve, or of a deleted one, is never named, so it keeps no generation: the runner can no longer serve it.
+
+Why the API asks: a runner's JWT may not describe the factory project's versions, which every generation records, nor count workflows, and it reaches no namespace of a project the runner no longer serves. Its rights stay as they are, and one refusal no longer keeps every generation running.
 
 Once all its versions are drained, its workers are stopped gracefully. Temporal checks drainage every few minutes, so this comes a few minutes after the last run ends.
 
@@ -40,7 +44,7 @@ Why: the newest's workers poll the same versions, so the older one's would never
 
 Under `fact runner` and `fact control`, the supervisor then deletes the drained generation's record once its workers have exited, and removes what only it used: its venv or factory pin, its project checkouts, its logs, its sandbox images and tools volumes, and what uv's cache holds for its commit. Under `fact dev`, `fact cleanup` does that ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
-While Temporal does not answer, no older generation is started or stopped. After a shutdown or a reboot, every generation that still has runs starts again.
+While the question cannot be answered (Temporal or, for a runner, the API down or refusing), no older generation is started or stopped. The supervisor logs why once, again only when the reason changes, and once it is answered again. After a shutdown or a reboot, every generation that still has runs starts again.
 
 ### A run no worker serves
 

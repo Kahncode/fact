@@ -12761,6 +12761,39 @@
         "title": "VersionState",
         "type": "string"
       },
+      "VersionsInUseIn": {
+        "properties": {
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/WorkerVersion"
+            },
+            "maxItems": 32,
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions"
+        ],
+        "title": "VersionsInUseIn",
+        "type": "object"
+      },
+      "VersionsInUseOut": {
+        "properties": {
+          "in_use": {
+            "items": {
+              "$ref": "#/components/schemas/WorkerVersion"
+            },
+            "title": "In Use",
+            "type": "array"
+          }
+        },
+        "required": [
+          "in_use"
+        ],
+        "title": "VersionsInUseOut",
+        "type": "object"
+      },
       "VersionsOut": {
         "properties": {
           "current_pin": {
@@ -12917,6 +12950,28 @@
           "pid"
         ],
         "title": "WorkerProcessOut",
+        "type": "object"
+      },
+      "WorkerVersion": {
+        "properties": {
+          "build_id": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Build Id",
+            "type": "string"
+          },
+          "deployment": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Deployment",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deployment",
+          "build_id"
+        ],
+        "title": "WorkerVersion",
         "type": "object"
       },
       "WorkflowBase": {
@@ -19359,6 +19414,45 @@
           }
         },
         "summary": "Revoke Own Token"
+      }
+    },
+    "/api/v1/runner/versions-in-use": {
+      "post": {
+        "description": "Name those of the given versions of the caller's projects that need a worker; 503 while Temporal cannot tell.",
+        "operationId": "versions_in_use_api_v1_runner_versions_in_use_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionsInUseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionsInUseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Versions In Use"
       }
     },
     "/api/v1/runs": {

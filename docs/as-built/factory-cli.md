@@ -206,7 +206,7 @@ A token it cannot revoke is named, to remove in its project's Settings. It print
 
 ### Old versions
 
-It keeps the newest generation, each older one with a live worker or with a version Temporal reports current, ramping or draining, and every older one while Temporal cannot be asked. A call Temporal answers with a passing error (unavailable, resource exhausted, deadline exceeded, aborted), as a server that just started does while its system workflows catch up, is asked again within the check's 10 seconds, so it never stands for "cannot be asked" (`fact.cli.drainage`).
+It keeps the newest generation, each older one with a live worker or with a version Temporal reports current, ramping or draining, and every older one while Temporal cannot be asked. A call Temporal answers with a passing error (unavailable, resource exhausted, deadline exceeded, aborted), as a server that just started does while its system workflows catch up, is asked again within that version's own 10 seconds, so it never stands for "cannot be asked" (`fact.core.version_drainage`).
 
 For the others it deletes the Temporal versions, then the generation record, then each pin that no kept generation, `pinned/current` or live process names. A pin is renamed `.trash-<sha>` before it is deleted.
 

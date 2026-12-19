@@ -17,14 +17,16 @@ still needs a worker for (`fact.cli.drainage`: current, ramping or `DRAINING`). 
   versions are all the newest's once that one started (a home commit outside `.fact/` keeps the build ids): the
   newest's worker polls the same build ids.
 
-While Temporal cannot be asked, no older generation is started or stopped.
+While the question cannot be answered (`fact.cli.drainage.CannotTell`: Temporal or, for a runner, the API down or
+refusing), no older generation is started or stopped. Its reason is logged once, then again only when it changes, and
+once the question is answered again.
 """
 
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from fact.cli.drainage import Version
+from fact.cli.drainage import CannotTell, InUseAnswer, Version
 from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.supervisor import Changes
 from fact.cli.use import PinError, current_pin, factory_checkout
@@ -38,7 +40,7 @@ CHECK_INTERVAL_S = 15.0
 # (its pin's checkout, generation) to its workers' commands: the control worker, then the runner
 WorkerSpec = Callable[[Path, Generation], list[ChildSpec]]
 ApiSpec = Callable[[Path], ChildSpec]  # a pin's checkout to the API's command
-InUse = Callable[[Sequence[Version]], set[Version] | None]
+InUse = Callable[[Sequence[Version]], InUseAnswer]
 
 
 class Generations:
@@ -68,6 +70,7 @@ class Generations:
         self._next = 0.0
         self._missing: set[str] = set()  # pins already reported missing
         self._api_build: str | None = None  # the pin the API runs from
+        self._cannot_tell: str | None = None  # why the last drainage check could not be answered, as logged
 
     def newest(self, checkout: Path) -> Generation:
         """Return the newest generation, first recording one for `checkout` when the newest is of another pin."""
@@ -187,7 +190,7 @@ class Generations:
         found = generations.all_generations(self.directory)
         older = found[:-1]
         versions = [v for g in older for v in g.versions()]
-        in_use = self._in_use(versions)
+        in_use = self._known(self._in_use(versions))
         if in_use is None:
             return []
         stop: list[str] = []
@@ -212,3 +215,15 @@ class Generations:
                 self.running.discard(generation.id)
         self.drained = drained
         return stop
+
+    def _known(self, answer: InUseAnswer) -> set[Version] | None:
+        """Return the versions in use, None when the check was not answered: why is logged once, until it changes."""
+        if isinstance(answer, CannotTell):
+            if answer.reason != self._cannot_tell:
+                self._log(f"older generations are neither started nor stopped: {answer.reason}")
+                self._cannot_tell = answer.reason
+            return None
+        if self._cannot_tell is not None:
+            self._log("which older versions need a worker can be told again")
+            self._cannot_tell = None
+        return answer

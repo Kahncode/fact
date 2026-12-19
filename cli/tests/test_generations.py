@@ -4,7 +4,7 @@ from pathlib import Path
 
 import psutil
 import pytest
-from fact.cli.drainage import Version
+from fact.cli.drainage import CannotTell, InUseAnswer, Version
 from fact.cli.generations import CHECK_INTERVAL_S, Generations
 from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.supervisor import Changes
@@ -33,8 +33,8 @@ class Temporal:
     def __init__(self) -> None:
         self.in_use: set[Version] | None = set()
 
-    def __call__(self, versions: list[Version]) -> set[Version] | None:
-        return None if self.in_use is None else self.in_use & set(versions)
+    def __call__(self, versions: list[Version]) -> InUseAnswer:
+        return CannotTell("down") if self.in_use is None else self.in_use & set(versions)
 
 
 def _pin(settings: Settings, sha: str) -> Path:
