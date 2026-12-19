@@ -64,7 +64,14 @@ The scaffolded `project.yaml` names the home as its one repository, its GitHub i
 
 **Open PR** opens the PR and ends the run `succeeded`, as AI edit's does. A message after that starts a new session on the same branch, which skips the starter.
 
-The sandbox runs `fact-scaffold` and `fact-check` from fact's `main`, through `uvx`.
+The sandbox runs `fact-scaffold` and `fact-check` of the worker's own fact version, which the runner installed ahead. Their `Script` steps name the command alone (`run=["fact-check", ".fact"]`). The `script_step` activity resolves a command of `fact.core.fact_check.FACT_TOOLS` to the copy the runner installed (`fact.worker.fact_tools`, `Runner.fact_tool`):
+
+- A `docker` runner keeps it beside `fact-harness` in the read-only harness volume of the factory SHA (`fact.worker.runners.sandbox_harness`), which installs `fact-sdk` there too.
+- A `local` runner takes it from the worker's own environment: the runner's version venv, or a checkout's.
+
+Nothing is fetched during a turn, and the check reports the worker's version, the one `$sdk_api` names. When the runner has no copy, the step fails at once and names how to install it.
+
+Before, the commands came from fact's `main` through `uvx`. Every turn then fetched `main` and the first one built it, which cost 7 to 20 s, and the check ran against `main` rather than the factory's version.
 
 ## AI edit
 
@@ -89,7 +96,7 @@ A project on a `github` pool has no AI edit (409), and neither has the factory p
 
 A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
 
-After each turn `fact-check .fact` runs in the sandbox, and the session's status says whether it passed. **Open PR** is refused (409) until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
+After each turn that changed a file, `fact-check .fact` runs in the sandbox, and the session's status says whether it passed. A turn that changed nothing keeps the last result ([Interactive sessions](interactive-sessions.md)). **Open PR** is refused (409) until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
 
 fact never merges that PR and sends no `prs_ready` for it: the person who asked for the edit reviews it. The run's end holds nothing either: no `fact:needs-human`, no `task_held` (`LifecycleSteps._end_event` reports no event for a `planning` workflow's open change set). A setup's PR is the same.
 

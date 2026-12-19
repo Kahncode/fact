@@ -13,6 +13,7 @@ from git_push_env import (
     TOKEN,
     RecordingRunner,
     _clone,
+    _commit_lfs,
     _has_lfs,
     remote,  # noqa: F401 - fixture
     runner,  # noqa: F401 - fixture
@@ -24,6 +25,8 @@ async def test_the_token_is_only_in_the_push_commands_env(
     runner: RecordingRunner, worktree: Path, remote: Path
 ) -> None:
     lines: list[str] = []
+    if _has_lfs():
+        _commit_lfs(worktree, "model.bin", b"\x00weights\x01" * 64)
 
     await push_branch(
         _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=TOKEN, log=lines.append

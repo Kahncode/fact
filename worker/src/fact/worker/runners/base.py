@@ -149,4 +149,13 @@ class Runner(Protocol):
         """
         ...
 
+    async def fact_tool(self, handle: WorkspaceHandle, sha: str, name: str) -> str | None:
+        """
+        Return the path of fact's SDK command `name` (`fact-check`) at factory SHA `sha` for the workspace, or None.
+
+        Installed ahead, never fetched (`fact.worker.fact_tools`): a `docker` runner's harness volume, a `local`
+        runner's own environment. None when it is not there.
+        """
+        ...
+
     def capabilities(self) -> RunnerCapabilities: ...

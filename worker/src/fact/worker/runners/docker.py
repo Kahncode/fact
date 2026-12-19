@@ -222,6 +222,13 @@ class DockerRunner(DockerClones, DockerSessions):
             return None
         return str(sandbox_harness.EXECUTABLE)
 
+    async def fact_tool(self, handle: WorkspaceHandle, sha: str, name: str) -> str | None:
+        """Return fact's SDK command `name` of factory SHA `sha`, beside the mounted harness; None when none is."""
+        container, _ = self._target(handle)
+        if not await sandbox_harness.mounted(container, sha):
+            return None
+        return str(sandbox_harness.BIN / name)
+
     def exec(  # noqa: PLR0913 - options are keyword-only
         self,
         handle: WorkspaceHandle,

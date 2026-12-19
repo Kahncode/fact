@@ -108,6 +108,8 @@ class CheckpointSteps(PathLimitSteps):
         super().__init__(run)
         # full name -> the last pushed commit, when it is a failed step's uncommitted work (for the handoff note)
         self.wip: dict[str, str] = {}
+        # each clone's head once the last planning checkpoint ended (full name -> SHA); empty when not read
+        self.heads_after: dict[str, str] = {}
 
     async def heads(self) -> dict[str, str]:
         """Return each clone's head now (full name -> SHA): a writing step's start, for its end checkpoint's changes."""
@@ -173,6 +175,7 @@ class CheckpointSteps(PathLimitSteps):
         self.refused = self.conflict = self.problem = None
         self.changes = None
         self.committed = ()
+        self.heads_after = {}
         if self.run.handle is None or not self.run.checked_out:
             self.dirty = []
             return True
@@ -267,6 +270,7 @@ class CheckpointSteps(PathLimitSteps):
         self.changes = result.changes
         self.committed = tuple(result.committed)
         self.problem = result.warning or result.refused or result.conflict
+        self.heads_after = dict(result.heads)
         if spec.before_wait and result.outside:  # undone, the rest pushed: nothing to refuse
             workflow.logger.warning(
                 "run %s: undone before the wait, outside its paths: %s", spec.run_id, result.outside

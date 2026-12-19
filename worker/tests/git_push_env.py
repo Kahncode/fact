@@ -1,5 +1,6 @@
 """The `push_branch` tests' world: a recording `LocalRunner`, a clone on a branch and its local bare remote."""
 
+import hashlib
 import shutil
 import subprocess
 from collections.abc import AsyncIterator, Mapping, Sequence
@@ -24,6 +25,22 @@ def _git(*args: str, cwd: Path) -> str:
 
 def _has_lfs() -> bool:
     return shutil.which("git-lfs") is not None
+
+
+def _commit_lfs(worktree: Path, name: str, content: bytes) -> str:
+    """Commit `name` as an LFS object (`*.bin` tracked); return its oid."""
+    _git("lfs", "install", "--local", cwd=worktree)  # also installs git-lfs's own pre-push hook, which must not run
+    _git("lfs", "track", "*.bin", cwd=worktree)
+    (worktree / name).write_bytes(content)
+    _git("add", ".gitattributes", name, cwd=worktree)
+    _git("commit", "-m", f"add {name}", cwd=worktree)
+    return hashlib.sha256(content).hexdigest()
+
+
+def _lfs_pushes(runner: RecordingRunner) -> list[list[str]]:
+    """Return the object ids of each `git lfs push` the runner ran."""
+    start = len(runner.fact_git.argv([]))
+    return [argv[start + 4 :] for argv, _ in runner.calls if argv[start : start + 2] == ["lfs", "push"]]
 
 
 class RecordingRunner(LocalRunner):
