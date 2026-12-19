@@ -8,6 +8,7 @@ import { Analytics } from "@/components/shell/analytics";
 import { HaltBanner } from "@/components/shell/halt-banner";
 import { Header } from "@/components/shell/header";
 import { HomeTabs } from "@/components/shell/home-tabs";
+import { NewVersionBanner } from "@/components/shell/new-version-banner";
 import { ProjectTabs } from "@/components/shell/project-tabs";
 import { Shortcuts } from "@/components/shell/shortcuts-help";
 import { VersionLine } from "@/components/shell/version-line";
@@ -18,7 +19,7 @@ import { ADMIN_LOGIN_PATH, LOGIN_PATH } from "@/lib/session";
 
 /**
  * The frame every page sits in: the header (the logomark beside its two rows, the second a project's tabs or Home's), then the
- * page, under the banner of a halted factory (every page) and of a paused project. Live updates, desktop notifications and the shortcuts that work on every
+ * page, under the banner of a new version deployed and of a halted factory (every page), and of a paused project. Live updates, desktop notifications and the shortcuts that work on every
  * page are wired once; the stream follows the page's topics. The login page has no frame: signed out, there is nothing
  * to show around it. What the viewer may do to the open project is decided here, once, for every component under it
  * (`@/lib/access`): what the viewer's role, or a public view, does not allow is absent or disabled.
@@ -73,6 +74,7 @@ function SignedInShell() {
             {!project && HOME_TABS.has(pathname) && <HomeTabs />}
           </div>
         </header>
+        <NewVersionBanner />
         {signedIn && <HaltBanner />}
         <Outlet />
         <Shortcuts project={project} open={help} onOpenChange={setHelp} />

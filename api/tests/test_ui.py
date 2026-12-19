@@ -32,17 +32,20 @@ async def built(settings: Settings, tmp_path: Path) -> AsyncIterator[AsyncClient
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/runs/run-1", "/projects/fact/tasks", "/projects/fact/tasks/gh%3AKahncode%2Ffact%23994"]
+    "path",
+    ["/", "/index.html", "/runs/run-1", "/projects/fact/tasks", "/projects/fact/tasks/gh%3AKahncode%2Ffact%23994"],
 )
 async def test_ui_paths_get_index_html(built: AsyncClient, path: str) -> None:
     response = await built.get(path)
     assert response.status_code == HTTPStatus.OK
     assert response.text == INDEX
+    assert response.headers["cache-control"] == "no-cache"
 
 
 async def test_built_files_are_served(built: AsyncClient) -> None:
     response = await built.get("/assets/app.js")
     assert response.text == "console.log(1)"
+    assert "cache-control" not in response.headers
 
 
 async def test_the_api_is_unaffected(built: AsyncClient) -> None:
