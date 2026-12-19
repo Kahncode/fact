@@ -3,7 +3,9 @@ The audit log (`docs/spec/access.md`, Factory admins reach everything, listed no
 
 `record` appends one `audit_log` row for an action a person takes, in the caller's transaction (the caller commits):
 `actor` is their `users` id, and `via` is `factory_admin` when they are a factory admin with no role on the project
-acted on. Only a person is an actor: for the service or a runner (`Viewer.user_id` None) it records nothing.
+acted on. A write made with an API token records the token's id and name in `detail` (`api_token`), so a program's
+action is told from the person's own. Only a person is an actor: for the service or a runner (`Viewer.user_id` None)
+it records nothing.
 
 Every `user`-class route that writes calls it, unless `api/tests/test_audit.py`'s allowlist says why not, so a new
 write route is a reviewed diff.
@@ -12,7 +14,7 @@ write route is a reviewed diff.
 from dataclasses import dataclass
 from typing import Any
 
-from fact.api.auth.access import Viewer
+from fact.api.auth.access import TokenGrant, Viewer
 from fact.core.access_models import ProjectAccess, User
 from fact.core.audit_models import AuditEntry
 from fact.core.enums import AuditVia
@@ -28,6 +30,7 @@ class Actor:
 
     user_id: int
     via: AuditVia | None = None
+    token: TokenGrant | None = None  # the API token they acted with, None for their own session
 
 
 async def actor_of(session: AsyncSession, viewer: Viewer, project: Project | None) -> Actor | None:
@@ -41,11 +44,11 @@ async def actor_of(session: AsyncSession, viewer: Viewer, project: Project | Non
         return None
     admin = await session.scalar(select(User.factory_admin).where(User.id == viewer.user_id))
     if not admin or project is None:
-        return Actor(viewer.user_id)
+        return Actor(viewer.user_id, token=viewer.token)
     role = await session.scalar(
         select(ProjectAccess.id).where(ProjectAccess.user_id == viewer.user_id, ProjectAccess.project_id == project.id)
     )
-    return Actor(viewer.user_id, None if role is not None else AuditVia.FACTORY_ADMIN)
+    return Actor(viewer.user_id, None if role is not None else AuditVia.FACTORY_ADMIN, viewer.token)
 
 
 async def record(  # noqa: PLR0913 - the row's fields
@@ -69,6 +72,8 @@ async def record(  # noqa: PLR0913 - the row's fields
     actor = await actor_of(session, who, project) if isinstance(who, Viewer) else who
     if actor is None:
         return
+    if actor.token is not None:  # a program's action, told apart from the person's own
+        detail = {**(detail or {}), "api_token": {"id": actor.token.id, "name": actor.token.name}}
     session.add(
         AuditEntry(
             actor=actor.user_id,

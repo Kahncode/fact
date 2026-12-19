@@ -1,7 +1,7 @@
 """
 The route matrix: every route allows exactly what its policy says to every caller (`docs/spec/access.md`, Auth).
 
-Each route of `route_matrix_oracle.TABLE` is sent by every principal (people of each role and a factory admin
+Each route of `route_matrix_table.TABLE` is sent by every principal (people of each role and a factory admin
 among them) about a public, a private and an internal
 project and must answer what the table says; a route with no row, or a row with no route, fails, and so does a route
 made looser than its row (a policy changed in place, `can` letting anyone in). One seeded API serves the whole matrix:
@@ -21,8 +21,8 @@ from fact.core.github import app as github_app
 from fact.core.settings import Settings
 from route_matrix import app_routes, mismatches
 from route_matrix_client import Outcome, Who
-from route_matrix_oracle import TABLE
 from route_matrix_seed import INTERNAL, PRIVATE, PUBLIC, Seeded, UnreachableGitHub, seeded_app
+from route_matrix_table import TABLE
 
 ANYONE = [Who.ANONYMOUS, Who.WEBHOOK]  # no credential: a delivery's signature is none outside its route
 
@@ -36,8 +36,8 @@ async def seeded(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 def test_every_route_has_a_row_and_every_row_a_route(settings: Settings) -> None:
     served = set(app_routes(create_app(settings)))
-    assert sorted(served - TABLE.keys()) == [], "a route with no row in route_matrix_oracle.TABLE"
-    assert sorted(TABLE.keys() - served) == [], "a row of route_matrix_oracle.TABLE with no route"
+    assert sorted(served - TABLE.keys()) == [], "a route with no row in route_matrix_table.TABLE"
+    assert sorted(TABLE.keys() - served) == [], "a row of route_matrix_table.TABLE with no route"
 
 
 async def test_every_route_answers_each_caller_as_its_table_row_says(seeded: Seeded) -> None:
@@ -78,6 +78,7 @@ async def test_a_read_marked_anonymous_against_its_row_fails_the_matrix(seeded: 
 async def test_access_letting_anyone_in_fails_the_matrix(seeded: Seeded, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(policy_module, "can", lambda *_args: True)
     loose = await mismatches(seeded, "GET", "/api/v1/runs/{run_id}")
-    hidden = {(who, name) for who in [*ANYONE, Who.USER] for name in [PRIVATE, INTERNAL]}
-    no_role_counts = {(who, INTERNAL) for who in [Who.VIEWER, Who.MEMBER, Who.ADMIN]}
+    hidden = {(who, name) for who in [*ANYONE, Who.USER, Who.TOKEN_OPERATOR] for name in [PRIVATE, INTERNAL]}
+    roled = [Who.VIEWER, Who.MEMBER, Who.ADMIN, Who.TOKEN_READ, Who.TOKEN_MEMBER]
+    no_role_counts = {(who, INTERNAL) for who in roled}
     assert {(cell.who, cell.project) for cell in loose} == hidden | no_role_counts

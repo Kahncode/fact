@@ -9,14 +9,16 @@ pools of all of them, and any one not valid refuses the request; one bound to an
 its first heartbeat) refuses it with 403 (`OtherMachineError`). A GitHub runners job's OIDC token
 (`fact.core.github.oidc`, verified against GitHub's JWKS with fact's audience) is a `runner` credential that only the
 exchange route takes (`Caller.github_job`), and the run token it gets there one limited to its run (`Caller.run_id`,
-`run_tokens`). A Supabase Auth JWT is no credential here: `POST /api/v1/auth/session` verifies it once (`supabase`) and sets the session cookie, which is.
+`run_tokens`). A person's API token (`api_tokens`, stored hashed) is a `user` credential: that person, with the
+token's rights (`Caller.api_token`); it is no cookie, so no `Origin` is asked. A Supabase Auth JWT is no credential here: `POST /api/v1/auth/session` verifies it once (`supabase`) and sets the session cookie, which is.
 """
 
 import hmac
 import secrets
 from dataclasses import dataclass, field
 
-from fact.api.auth import pool_tokens, run_tokens
+from fact.api.auth import api_tokens, pool_tokens, run_tokens
+from fact.api.auth.access import TokenGrant
 from fact.api.auth.classes import AuthClass
 from fact.api.auth.session import COOKIE, Identity, SessionSigner
 from fact.api.auth.supabase import SupabaseVerifier, supabase_verifier
@@ -47,6 +49,7 @@ class Caller:
     identity: Identity | None = None  # who signed in, with the session cookie (all None for a local sign-in)
     run_id: str | None = None  # a run token's run: the only run it reaches, on `runner(run=True)` routes only
     github_job: GitHubJob | None = None  # a GitHub runners job's verified OIDC token: the exchange route only
+    api_token: TokenGrant | None = None  # a person's API token: who it is in `identity`, its rights here
 
 
 class BadCredentialError(Exception):
@@ -81,6 +84,8 @@ class Authenticator:
             if run_id is None:
                 raise BadCredentialError
             return Caller(AuthClass.RUNNER, run_id=run_id)
+        if token.startswith(api_tokens.PREFIX) and self.pool_sessions is not None:
+            return await self._api_token(token)
         if self.github_oidc is not None and is_github_oidc(token):
             try:
                 return Caller(AuthClass.RUNNER, github_job=await self.github_oidc.verify(token))
@@ -94,6 +99,15 @@ class Authenticator:
         used = await self._used([token, *_more_tokens(request)], machine_id)
         pools = frozenset(u.pool for u in used)
         return Caller(AuthClass.RUNNER, pools=pools, machine_id=machine_id, token_ids=tuple(u.id for u in used))
+
+    async def _api_token(self, token: str) -> Caller:
+        """Return the person of a valid API token, with its rights; `BadCredentialError` for one not valid."""
+        assert self.pool_sessions is not None  # noqa: S101 - checked by the caller
+        used = await api_tokens.use(self.pool_sessions, token)
+        if used is None:
+            raise BadCredentialError
+        identity = Identity(user_id=used.user_id, supabase_id=used.supabase_id)
+        return Caller(AuthClass.USER, identity=identity, api_token=used.grant)
 
     async def _used(self, tokens: list[str], machine_id: str) -> list[pool_tokens.Used]:
         """

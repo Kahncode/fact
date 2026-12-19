@@ -11,8 +11,9 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI
 from route_matrix_client import Reply, Who, send
-from route_matrix_oracle import TABLE, ProjectCase, expect
+from route_matrix_oracle import ProjectCase, expect
 from route_matrix_seed import INTERNAL, PRIVATE, PUBLIC, Seeded, fill, fixture_names
+from route_matrix_table import TABLE
 
 CASE_OF = {PUBLIC: ProjectCase.PUBLIC, PRIVATE: ProjectCase.PRIVATE, INTERNAL: ProjectCase.INTERNAL}
 OWNED = {"project", "run_id", "step_id", "task_key", "gate_id", "artifact_key"}  # a project's own resources
@@ -109,5 +110,5 @@ async def _cells(seeded: Seeded, method: str, path: str) -> AsyncIterator[Cell]:
     for project in projects_of(method, path):
         for who in Who:  # the refused ones first: an allowed write may change what the next one finds
             reply = await request(seeded, who, method, path, project)
-            expected = expect(rule, who, CASE_OF[project])
+            expected = expect(rule, who, CASE_OF[project], method)
             yield Cell(method, path, project, who, expected, reply.outcome, reply.status)

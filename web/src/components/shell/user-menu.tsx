@@ -14,7 +14,8 @@ import { openShortcutsHelp } from "@/lib/shortcuts";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-// The header's user menu: the avatar at the top right opens who is signed in, Admin (a factory admin's only, the local
+// The header's user menu: the avatar at the top right opens who is signed in, API tokens (every signed-in person's,
+// not the demo's: `/account/api-tokens`), Admin (a factory admin's only, the local
 // `fact dev` session's too: `SessionOut.factory_admin`; inviting a beta-tester is one of its pages), the theme (Light, Dark or System), the keyboard shortcuts
 // and Sign out.
 // Its entries are lists, so one more (a user's own settings, say) is one more line.
@@ -168,6 +169,14 @@ export function UserMenu() {
     icon: "admin",
     onSelect: () => void navigate({ to: "/admin/pools" }),
   };
+  const apiTokens: MenuEntry = {
+    label: "API tokens",
+    icon: "apiTokens",
+    onSelect: () => void navigate({ to: "/account/api-tokens" }),
+  };
+  // a signed-in person's own: API tokens for everyone, then Admin for a factory admin; none in the demo
+  const own =
+    signedOut || currentDemo() ? [] : [apiTokens, ...(session?.factory_admin ? [admin] : [])];
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open) menu.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
@@ -206,7 +215,7 @@ export function UserMenu() {
               <div className="truncate text-xs text-ink-muted">{who.detail}</div>
             </div>
           </div>
-          {session?.factory_admin && !signedOut && <EntryGroup entries={[admin]} onClose={close} />}
+          {session && own.length > 0 && <EntryGroup entries={own} onClose={close} />}
           <MenuSeparator />
           <ThemeChoices />
           {groups(signedOut).map((group) => (
