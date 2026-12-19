@@ -61,7 +61,7 @@ A merge is read as its combined diff, so only a line new to every parent counts,
 
 A push refused for a held secret ends the run `needs_human`.
 
-On `docker`, the betterleaks binary is the pinned Linux one, in a Docker volume mounted read-only in each run's container. A volume and not a bind mount, because a container gets no host path and the daemon may be remote; read-only, so the agent cannot replace it. The volume is filled once per version and platform. `fact cleanup` removes those of versions no factory pin uses any more, and `fact reset` removes them all. On `local` it is the host's pinned binary.
+On `docker`, the betterleaks binary is the pinned Linux one, in a Docker volume mounted read-only in each run's container. A volume and not a bind mount, because a container gets no host path and the daemon may be remote; read-only, so the agent cannot replace it. The volume is filled once per version and platform. `fact cleanup`, and a runner by itself, remove those of versions no remaining version pins (on an installed runner, the versions still installed), and `fact reset` removes them all ([the factory CLI](factory-cli.md), What a runner removes by itself). On `local` it is the host's pinned binary.
 
 What fact counts as a secret is in [Secrets](secrets.md).
 
