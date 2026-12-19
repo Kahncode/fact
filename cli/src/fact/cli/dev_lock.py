@@ -35,7 +35,7 @@ class AlreadyRunningError(RuntimeError):
         super().__init__(msg)
 
 
-def _try_lock(fh: IO[bytes]) -> bool:
+def try_lock(fh: IO[bytes]) -> bool:
     try:
         if sys.platform == "win32":
             import msvcrt  # noqa: PLC0415
@@ -61,7 +61,7 @@ class DevLock:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.touch(exist_ok=True)
         fh = self.path.open("r+b")
-        if not _try_lock(fh):
+        if not try_lock(fh):
             fh.close()
             raise AlreadyRunningError(self.path, *self._held_by())
         fh.seek(0)
@@ -77,7 +77,7 @@ class DevLock:
         except FileNotFoundError:
             return False
         with fh:
-            return not _try_lock(fh)  # closing the file releases a lock taken here
+            return not try_lock(fh)  # closing the file releases a lock taken here
 
     def _held_by(self) -> tuple[str, str]:
         """Return the holder's pid and what it is, "" for what the file does not say."""

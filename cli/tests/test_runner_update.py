@@ -1,9 +1,8 @@
-"""`fact runner update`: the installed `fact` brought to the factory's version, the service stopped meanwhile."""
+"""`fact runner update`: the installed `fact` brought to the factory's version, the launcher alone stopped meanwhile."""
 
 # ruff: noqa: F811 - the tests take the fixtures imported from runner_home_fakes by name
 
 import json
-from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -58,26 +57,30 @@ def _ran(monkeypatch: pytest.MonkeyPatch, code: int = 0) -> list[list[str]]:
     return ran
 
 
-def _installs(monkeypatch: pytest.MonkeyPatch, version: Path) -> None:
-    """Have the factory's version installed in `version`, a fact that can finish the update."""
+def _installs(monkeypatch: pytest.MonkeyPatch, version: Path, service: FakeService) -> None:
+    """Have the factory's version installed in `version`, a fact that can finish the update, among `service.calls`."""
     marker = version / ".venv" / "Lib" / "site-packages" / runner_update.MARKER
     marker.parent.mkdir(parents=True)
     marker.touch()
-    install: Callable[..., Path] = lambda *_args: version  # noqa: E731
+
+    def install(*_args: object) -> Path:
+        service.calls.append("version installed")
+        return version
+
     monkeypatch.setattr(runner_update.version_venvs, "install", install)
 
 
-def test_update_stops_the_service_and_hands_over_to_the_factorys_version(
+def test_update_installs_first_then_stops_the_launcher_and_hands_over_to_the_factorys_version(
     service: FakeService, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     version = tmp_path / "version"
-    _installs(monkeypatch, version)
+    _installs(monkeypatch, version, service)
     ran = _ran(monkeypatch)
 
     result = CliRunner().invoke(app, ["runner", "update"])
 
     assert result.exit_code == 0, result.output
-    assert service.calls == ["stop"]
+    assert service.calls == ["version installed", "stop"]  # the supervisor is away for the swap alone
     ((python, *args),) = ran
     assert Path(python).is_relative_to(version)  # never this fact's own files, which are being replaced
     assert args[:5] == ["-m", "fact.cli.main", "runner", "update", "--finish"]
@@ -97,17 +100,21 @@ def test_a_version_that_does_not_install_leaves_the_service_running(
 
     assert result.exit_code == 1
     assert "uv pip install failed" in result.output
-    assert service.calls == ["stop", "start"]
+    assert service.calls == []  # nothing was stopped
 
 
-def test_update_refuses_while_runs_are_going_on(service: FakeService, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(runner_update, "pool_runs", lambda _folder, _pool: ["run-1"])
+def test_a_swap_that_fails_starts_the_service_again(
+    service: FakeService, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner_update.sys, "platform", "linux")  # the swap waited for, as on Linux and macOS
+    _installs(monkeypatch, tmp_path / "version", service)
+    _ran(monkeypatch, code=1)
 
     result = CliRunner().invoke(app, ["runner", "update"])
 
     assert result.exit_code == 1
-    assert "run-1" in result.output
-    assert service.calls == []
+    assert "did not finish" in result.output
+    assert service.calls == ["version installed", "stop", "start"]
 
 
 @pytest.mark.parametrize(("code", "said"), [(0, "Updated"), (2, "is not updated")])

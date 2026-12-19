@@ -137,7 +137,7 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | See the service and each pool | `fact runner status` |
 | Start or stop the service | `fact runner start`, `fact runner stop` |
 | Install or remove the service | `fact runner service install`, `fact runner service uninstall` |
-| Update the installed `fact` command to the factory's version | `fact runner update` (`--force`) |
+| Update the installed `fact` command to the factory's version, runs going on | `fact runner update` |
 | Remove the runner, its tokens and its home | `fact runner uninstall` (`--yes`, `--force`) |
 | Run a runner in the foreground | `uv run fact runner` (`--pool` and `--token` in pairs, `--api`, `--slots`, `--machine-id`, `--no-follow`) |
 | Run the hosted control worker's supervisor | `uv run fact control` |

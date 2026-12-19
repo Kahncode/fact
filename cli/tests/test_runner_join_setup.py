@@ -250,6 +250,7 @@ def test_configure_without_a_terminal_names_what_it_needs() -> None:
 def test_stop_tells_the_factory_for_every_pool(home: Path, api: StandInApi, service: FakeService) -> None:  # noqa: ARG001
     _run(*JOIN)
     _join("--pool", "beta/box", "--token", "tok-beta")
+    service.is_running = True
     assert "shows it disconnected" in _run("runner", "stop")
     assert service.calls[-1] == "stop"
     assert api.stopped == ["tok-acme", "tok-beta"]

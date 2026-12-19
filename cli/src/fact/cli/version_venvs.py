@@ -7,7 +7,10 @@ repository (`upgrade.repository`) at that version's SHA, as `<pkg> @ git+<reposi
 `<data_dir>/versions/<sha>/.venv`; no clone, no `uv sync` of the workspace, no `fact-api`, UI or LFS files. The folder
 is named by the whole SHA uv installed (read from the packages' `direct_url.json`), so a version the API knows by its
 build id's 12 characters is found again under it. It is installed into a `.installing-<sha>` folder first and renamed
-once complete, so a half-installed venv is never taken for a version. `<data_dir>/versions/current` names the version
+once complete, so a half-installed venv is never taken for a version. One install runs at a time on a machine, under
+the OS file lock `versions/.install.lock`: the supervisor installs the API's versions while `fact runner update`
+installs the factory's, often the same commit, and neither may delete the other's staging folder as one a stopped
+runner left. `<data_dir>/versions/current` names the version
 the runner follows now: the installed `fact` is a thin launcher that runs `fact runner` from that venv
 (`fact.cli.relaunch`), so the runner never waits
 for it to be upgraded (`fact runner update`, `fact.cli.runner_update`, does that for the commands a person types).
@@ -18,12 +21,16 @@ which removes a drained version's venv once its workers have exited). A venv of 
 fetches `factory/.fact` at the version's SHA (`fact.worker.factory_loader`).
 """
 
+import contextlib
 import json
 import os
 import re
 import sys
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
+from fact.cli.dev_lock import try_lock
 from fact.cli.removal import delete
 from fact.cli.use import PinError, _run, venv_python
 from fact.cli.version_cache import CACHE_SUBDIR
@@ -37,6 +44,9 @@ PACKAGES = {"fact-cli": "cli", "fact-worker": "worker", "fact-sdk": "sdk", "fact
 DIST = "fact_cli"  # the distribution whose `direct_url.json` says which commit was installed
 MARKER = Path("fact") / "cli" / "version_venvs.py"  # a version whose CLI holds this module runs `--in-version`
 INSTALL_TIMEOUT_S = 900.0
+LOCK_NAME = ".install.lock"
+LOCK_WAIT_S = 2 * INSTALL_TIMEOUT_S + 60.0  # another install's `uv venv` and `uv pip install`, at their longest
+LOCK_POLL_S = 0.5
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _PREFIX = re.compile(r"^[0-9a-f]{7,40}$")
 
@@ -108,17 +118,37 @@ def find(settings: Settings, sha: str) -> Path | None:
     return next((p for p in sorted(root.iterdir()) if _SHA.match(p.name) and p.name.startswith(sha) and ready(p)), None)
 
 
-def install(settings: Settings, sha: str, uv: str) -> Path:
+@contextlib.contextmanager
+def _install_lock(root: Path, wait_s: float) -> Iterator[None]:
+    """Hold `versions/.install.lock`, waiting up to `wait_s` for another install; the OS releases it if this dies."""
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / LOCK_NAME
+    path.touch(exist_ok=True)
+    with path.open("r+b") as fh:  # closing the file releases the lock
+        deadline = time.monotonic() + wait_s
+        while not try_lock(fh):
+            if time.monotonic() >= deadline:
+                msg = f"another install of a fact version still holds {path}"
+                raise PinError(msg)
+            time.sleep(LOCK_POLL_S)
+        yield
+
+
+def install(settings: Settings, sha: str, uv: str, *, wait_s: float = LOCK_WAIT_S) -> Path:
     """Install version `sha` (whole, or the 12 characters of a build id) unless it is already; return its folder."""
     if not _PREFIX.match(sha):
         msg = f"invalid factory SHA {sha!r}"
         raise PinError(msg)
+    with _install_lock(versions_dir(settings), wait_s):  # an install going on finishes first, then is found
+        return _install(settings, sha, uv)
+
+
+def _install(settings: Settings, sha: str, uv: str) -> Path:
     if (found := find(settings, sha)) is not None:
         return in_use(found)  # installed before: a restart, a version the API lists twice, or a rollback
     root = versions_dir(settings)
-    root.mkdir(parents=True, exist_ok=True)
     staging = root / f"{STAGING_PREFIX}{sha}"
-    if (error := delete(staging)) is not None:  # a half install a stopped runner left
+    if (error := delete(staging)) is not None:  # a half install a stopped runner left: none runs, the lock is ours
         msg = f"cannot remove {staging}: {error}"
         raise PinError(msg)
     _run(venv_argv(uv, staging / ".venv"), root)
