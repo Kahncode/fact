@@ -168,11 +168,16 @@ async def test_a_deadlock_in_another_phase_does_not_end_the_pass(
 
 
 async def _until_waiting(other: AsyncSession, pid: int) -> None:
-    """Return once backend `pid` waits on a lock; Postgres signals nothing, so this asks it."""
+    """Return once backend `pid` waits on a lock; Postgres signals nothing, so this asks it, under its own timeout."""
     blocked = text("SELECT cardinality(pg_blocking_pids(:pid))")
     async with asyncio.timeout(5):
         while not await other.scalar(blocked, {"pid": pid}):  # noqa: ASYNC110 - the server's state, not an event
             await asyncio.sleep(0.01)
+
+
+async def _deadlock_timeout(session: AsyncSession, value: str) -> None:
+    """Set when this transaction's wait for a lock runs Postgres's deadlock check (once, that long after it began)."""
+    await session.execute(text(f"SET LOCAL deadlock_timeout = '{value}'"))
 
 
 def _touch(n: int) -> Any:  # noqa: ANN401
@@ -192,19 +197,27 @@ async def test_on_postgres_a_deadlock_with_a_writer_in_the_opposite_order_is_wri
     before = await _read_at(app)
 
     async def opposite_order(session: AsyncSession, call: int) -> None:
-        """Hold #1 for the sync and #2 for the webhook, then have each want the other's: Postgres ends the sync's."""
+        """
+        Hold #1 for the sync and #2 for the webhook, then have each want the other's: Postgres ends the sync's.
+
+        The outcome is forced, not raced for: Postgres checks a waiter for a deadlock once, `deadlock_timeout` after
+        its wait began. The webhook waits first and checks only after a minute, so the sync, which waits once the
+        webhook does and checks at once, is the one that finds the cycle and is cancelled.
+        """
         if call > 1:
             return
         async with app.state.sessions() as webhook:
+            await _deadlock_timeout(webhook, "1min")
             await webhook.execute(_touch(2))
-            pid = await session.scalar(text("SELECT pg_backend_pid()"))
-            sync_waits = asyncio.ensure_future(session.execute(_touch(2)))
-            await _until_waiting(webhook, pid)  # the sync waits first: Postgres ends its transaction
+            pid = await webhook.scalar(text("SELECT pg_backend_pid()"))
             webhook_waits = asyncio.ensure_future(webhook.execute(_touch(1)))
-            failed = (await asyncio.gather(sync_waits, return_exceptions=True))[0]
+            await _until_waiting(session, pid)
+            await _deadlock_timeout(session, "10ms")
+            failed = (await asyncio.gather(session.execute(_touch(2)), return_exceptions=True))[0]
             assert isinstance(failed, OperationalError)
             await session.rollback()  # the webhook gets #1 and commits
-            await webhook_waits
+            async with asyncio.timeout(5):
+                await webhook_waits
             await webhook.commit()
         raise failed
 
