@@ -6,6 +6,8 @@ process: through `Runner.exec`, so on `docker` in the run's container. Its input
 (`fact.core.step_protocol.RunContext`: the run, stage, attempt, project and task) in `FACT_CONTEXT`, its result goes
 to `FACT_RESULT` and its events to `FACT_EVENTS` (`fact.worker.step_protocol`); stdout and stderr are the step's
 log. The exit code is the outcome: `0` passed, `2` `needs_human`, anything else (or a timeout) `failed_error`.
+A command naming one of fact's SDK commands alone (`fact-check`) runs the copy the runner installed ahead for the
+worker's fact version (`fact.worker.fact_tools`); without one the step fails `failed_error`, saying how to install it.
 
 The result comes back as JSON data in `outputs["result"]`: the workflow validates it against the step's output model
 (`fact.sdk.script`), which only it knows, and records `failed_error` on the step (`record_step_outcome`, by the
@@ -23,6 +25,7 @@ from fact.core.payload_text import limit_text
 from fact.core.step_inputs import ScriptStepInput
 from fact.core.step_protocol import NEEDS_HUMAN_EXIT, RESULT_ENV, run_context
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult
+from fact.worker.fact_tools import FactToolMissingError, resolve
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.step_inputs import record_script
@@ -78,9 +81,16 @@ class ScriptActivities:
         except RunnerError as exc:
             raise ApplicationError(str(exc)) from exc  # the runner's trouble: retried
         await record_script(step, spec)  # the step's Inputs
-        step.log(f"$ {' '.join(spec.argv)}")
+        try:
+            argv = await resolve(self._runner, spec.handle, spec.argv)
+        except FactToolMissingError as exc:
+            step.log(str(exc))
+            step.finish(StepOutcome.FAILED_ERROR, limit_text(str(exc), SUMMARY_MAX_BYTES), {"exit_code": NOT_STARTED})
+            return
+        step.log(f"$ {' '.join(argv)}")
         tail: deque[str] = deque(maxlen=TAIL_LINES)
-        code, timed_out = await self._exec(spec, cwd or folder, protocol_env(self._runner, folder), step, tail)
+        env = protocol_env(self._runner, folder)
+        code, timed_out = await self._exec(spec, argv, cwd or folder, env, step=step, tail=tail)
         events = await self._events(spec, folder, step)
         outputs = {
             "exit_code": code,
@@ -125,12 +135,19 @@ class ScriptActivities:
             raise ApplicationError(msg, non_retryable=True)
         return path
 
-    async def _exec(
-        self, spec: ScriptStepInput, cwd: str, env: dict[str, str], step: StepContext, tail: deque[str]
+    async def _exec(  # noqa: PLR0913 - the command and where its output goes
+        self,
+        spec: ScriptStepInput,
+        argv: list[str],
+        cwd: str,
+        env: dict[str, str],
+        *,
+        step: StepContext,
+        tail: deque[str],
     ) -> tuple[int, bool]:
         code, timed_out = -1, False
         try:
-            stream = self._runner.exec(spec.handle, spec.argv, cwd=cwd, env=env, timeout=spec.timeout_s)
+            stream = self._runner.exec(spec.handle, argv, cwd=cwd, env=env, timeout=spec.timeout_s)
             async for item in stream:
                 if isinstance(item, ExecLine):
                     step.log(item.text)

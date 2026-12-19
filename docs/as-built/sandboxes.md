@@ -71,11 +71,13 @@ The check before a push runs the pinned Linux betterleaks from `fact-tools-bette
 
 `fact-harness` at the factory SHA is installed in `fact-tools-harness-<sha>`, at `/opt/fact-runner/harness`, with the Python it runs on. It starts in any glibc image, without the network and without the image's own Python.
 
+`fact-sdk` at the same SHA is installed beside it, with `fact-check` and `fact-scaffold`, for the factory's AI edit and setup sessions ([Factory project](factory-project.md)). The fill checks both start, so a volume holding only the harness is filled again.
+
 Why: containers are made fresh, so `uvx` would resolve and build `fact-harness` from git before each run's first turn. Measured: 7.4 s cold with `uvx`, 0.2 s from the volume. The fill takes about 12 s, once per runner and SHA.
 
 Why not a shared uv cache: `uvx` writes to its cache, so it could not be mounted read-only.
 
-A fill that fails (no network, a SHA not pushed, an image without uv) is logged, and the container is made without the volume: the agent step then falls back to `uvx`. The failure is remembered until the worker restarts, so later prepares do not wait for the same fill, which may take up to 15 minutes.
+A fill that fails (no network, a SHA not pushed, an image without uv) is logged, and the container is made without the volume: the agent step then falls back to `uvx`, and a `Script` naming `fact-check` fails, saying so. The failure is remembered until the worker restarts, so later prepares do not wait for the same fill, which may take up to 15 minutes.
 
 fact's own repository runs the harness of its clone, whatever is mounted ([harnesses](harnesses.md)).
 

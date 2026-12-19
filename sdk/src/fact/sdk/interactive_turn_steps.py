@@ -1,6 +1,10 @@
 """
 An `Interactive` step's turns (`fact.sdk.interactive`): run one, take its reply and output, checkpoint, check.
 
+The check (`Interactive(check=...)`) runs after a turn unless the turn changed nothing: a step limited to paths whose
+planning checkpoint left every clone at its head of the turn's start (`CheckpointResult.heads`), nothing uncommitted,
+keeps the last check's result, and Open PR stays as it was. The first turn's check always runs.
+
 `InteractiveSteps` builds on `InteractiveTurnSteps`: the person's actions there, each turn and what it says here. Every
 message is recorded through `record_message`, best effort.
 """
@@ -120,11 +124,13 @@ class InteractiveTurnSteps(Component):
         turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=message_at)
         outside: dict[str, list[str]] = {}
         limited = False
+        since: dict[str, str] = {}  # each clone's head at the turn's start, with a paths limit
         result: StepResult | None = None
         try:
             if step.paths:
                 await run.checkpoints.limit_to(step.paths)
                 limited = True
+                since = dict(run.checkpoints.limit.since) if run.checkpoints.limit is not None else {}
             try:
                 result = await run.agents.turn(
                     step.id, prompt, message, session.session_id, turn, harness=session.harness, instructions=rules
@@ -151,11 +157,20 @@ class InteractiveTurnSteps(Component):
             await self._outside(session, outside)
         if step.writes:
             await self._checkpoint_problem(session)
-        if step.check is not None:
-            await self._check(session)
+        if step.check is not None and not (session.check_passed is not None and self._unchanged(step.writes, since)):
+            await self._check(session)  # a turn that changed nothing keeps the last result
         if clock is not None and (step.writes or step.check is not None):  # a read-only turn has no checkpoint
             clock.checkpointed(checkpoint_at)
         return result
+
+    def _unchanged(self, writes: bool, since: dict[str, str]) -> bool:  # noqa: FBT001 - the step's `writes`
+        """
+        Whether the turn's checkpoint left every clone at its head of the turn's start, with nothing uncommitted.
+
+        Read only with a paths limit (`since`, AI edit's `.fact/**`) on a writing step; otherwise it may have changed.
+        """
+        checkpoints = self.run.checkpoints
+        return bool(writes and since) and checkpoints.heads_after == since and checkpoints.dirty == []
 
     async def _record_timings(self, clock: TurnClock, result: StepResult) -> None:
         """Record the turn's timings on its agent step (`outputs.timings`), with the agent step's own part."""
