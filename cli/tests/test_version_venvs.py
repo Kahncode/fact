@@ -14,6 +14,7 @@ import pytest
 from fact.cli import drained_cleanup, relaunch, runner, runner_credential, runner_follow, version_venvs
 from fact.cli import generations as cli_generations
 from fact.cli.api_follow import ApiFollower
+from fact.cli.dev_lock import try_lock
 from fact.cli.processes import ChildSpec
 from fact.cli.supervisor import Changes, Restarter
 from fact.cli.use import PinError
@@ -87,6 +88,21 @@ def test_a_version_uv_cannot_install_leaves_nothing_taken_for_it(settings: Setti
     assert version_venvs.find(settings, "c" * 40) is None
     assert version_venvs.versions_dir(settings).joinpath(f"{version_venvs.STAGING_PREFIX}{'c' * 40}").exists()
     assert len(uv_calls(uv)) == 2  # noqa: PLR2004 - the venv, then the failed install
+
+
+def test_an_install_going_on_elsewhere_keeps_its_staging_folder(settings: Settings, uv: Path) -> None:
+    root = version_venvs.versions_dir(settings)
+    staging = root / f"{version_venvs.STAGING_PREFIX}{OLD}"
+    (staging / ".venv").mkdir(parents=True)  # the supervisor's install of the same commit, half done
+    lock = root / version_venvs.LOCK_NAME
+    lock.touch()
+    with lock.open("r+b") as held:
+        assert try_lock(held)
+        with pytest.raises(PinError):
+            version_venvs.install(settings, OLD, "uv", wait_s=0)
+
+    assert (staging / ".venv").is_dir()
+    assert not uv.exists()  # no uv run: nothing replaced under the other install
 
 
 class Api:

@@ -114,7 +114,7 @@ Before any version is installed, the launcher supervises by itself. Every proces
 
 `fact --help` hides every command but `runner` where fact is installed without a checkout (`main.py`). Hidden commands still run, as the control worker's image needs `fact control`.
 
-A version is installed in `.installing-<sha>` and renamed once complete, so a half install is never taken for a version. The folder carries the whole SHA uv installed, so a version named by a build id's 12 characters is found again.
+A version is installed in `.installing-<sha>` and renamed once complete, so a half install is never taken for a version. One install runs at a time, under the file lock `versions/.install.lock`: `fact runner update` installs the factory's version while the service's supervisor may be installing the same one, and a second install would delete the first's `.installing-<sha>` as one a stopped runner left. The folder carries the whole SHA uv installed, so a version named by a build id's 12 characters is found again.
 
 uv installs each version with a cache of fact's own, `<data_dir>/versions/.uv-cache` (`version_cache.py`), never the user's. Why: installing from git leaves a checkout, built wheels and the wheels unpacked from them (`archive-v*`, linked from the built ones) of each commit in uv's cache, which uv removes only with the whole cache.
 
