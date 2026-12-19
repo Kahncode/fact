@@ -122,6 +122,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runner/token", "DELETE"): [
         "test_pool_tokens.test_a_runner_revokes_the_token_it_calls_with_and_nothing_else",
     ],
+    ("/api/v1/runner/ended-runs", "POST"): [
+        "test_runner_ended_runs.test_a_runner_learns_of_its_own_pools_ended_runs_only",
+    ],
     ("/api/v1/runner/heartbeat", "PUT"): [
         "test_pool_tokens.test_a_tokens_first_heartbeat_binds_it_to_its_machine_and_another_machine_is_refused",
         "test_pool_tokens.test_the_pools_read_shows_each_runner_from_its_heartbeat_and_a_token_never_used_as_waiting",
