@@ -116,7 +116,7 @@ Before any version is installed, the launcher supervises by itself. Every proces
 
 A version is installed in `.installing-<sha>` and renamed once complete, so a half install is never taken for a version. The folder carries the whole SHA uv installed, so a version named by a build id's 12 characters is found again.
 
-uv installs each version with a cache of fact's own, `<data_dir>/versions/.uv-cache` (`version_cache.py`), never the user's. Why: installing from git leaves a checkout and built wheels of each commit in uv's cache, which uv removes only with the whole cache.
+uv installs each version with a cache of fact's own, `<data_dir>/versions/.uv-cache` (`version_cache.py`), never the user's. Why: installing from git leaves a checkout, built wheels and the wheels unpacked from them (`archive-v*`, linked from the built ones) of each commit in uv's cache, which uv removes only with the whole cache.
 
 A drained version goes once its workers have exited, with everything only it used ([What a runner removes by itself](#what-a-runner-removes-by-itself)).
 
@@ -131,7 +131,7 @@ Once a generation is drained and none of its workers is alive, the supervisor de
 - the version's code: an installed runner's venv (`versions/<sha>`), or the factory pin of a checkout or the control worker, followed by `git worktree prune`;
 - its project versions' checkouts (`pinned/projects/<project>/<sha>`);
 - its workers' logs;
-- in uv's cache, the checkout and wheels of each commit no installed version, and no install under way, is;
+- in uv's cache, the checkout, built wheels and unpacked wheels of each commit no installed version, and no install under way, is;
 - on a runner, the harness and betterleaks volumes and the sandbox images no remaining version uses. An installed runner has no factory pins: what keeps those volumes is the versions installed, their SHAs and the betterleaks version each pins.
 
 What stays is what the remaining records name, the current version (`versions/current`, `pinned/current`: a checkout `fact use` made current is never removed), the version the supervisor runs from and the builds of live processes. An image or volume a drained version shares with a remaining one stays. Every rule is `fact cleanup`'s, shared with it (`cleanup_pins.py`, `cleanup_logs.py`, `sandbox_versions.py`).

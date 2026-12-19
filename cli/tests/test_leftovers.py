@@ -17,6 +17,7 @@ from fact.core.settings import Settings
 from leftovers_fakes import (
     NOW,
     FakeDocker,
+    built_wheel,
     cache_entry,
     image,
     old,
@@ -72,7 +73,8 @@ def test_an_installed_runner_keeps_only_what_its_current_and_draining_versions_u
     entries = {
         sha: cache_entry(settings, f"git-v2/checkouts/9e99/{sha[:7]}") for sha in (OLD, MID, NEW)
     }  # uv's checkout of each commit
-    built = cache_entry(settings, f"sdists-v11/git/5ae0/{OLD[:16]}")
+    built, unpacked = built_wheel(settings, f"sdists-v11/git/5ae0/{OLD[:16]}", "aB3xYz")
+    _, unpacked_mid = built_wheel(settings, f"sdists-v11/git/5ae0/{MID[:16]}", "Qr7tUv")
     staging = version_venvs.versions_dir(settings) / f"{version_venvs.STAGING_PREFIX}{'5' * 12}"
     staging.mkdir()
     installing = cache_entry(settings, "git-v2/checkouts/9e99/5555555")  # an install under way
@@ -96,7 +98,8 @@ def test_an_installed_runner_keeps_only_what_its_current_and_draining_versions_u
     assert [p.exists() for p in logs] == [False, True]
     assert not entries[OLD].exists()
     assert not built.exists()
-    assert all(p.exists() for p in (entries[MID], entries[NEW], installing, pypi))
+    assert not unpacked.exists()  # the wheel unpacked from the drained commit's build: nothing else links to it
+    assert all(p.exists() for p in (entries[MID], entries[NEW], unpacked_mid, installing, pypi))
     assert docker.refs == refs - {lights[OLD], tags[P_OLD]["solo"]}  # `box` stays: the draining version names it
     assert docker.volume_names == {
         *(v.name for v in _harness(MID, NEW, BUSY)),

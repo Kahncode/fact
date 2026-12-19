@@ -114,6 +114,21 @@ def cache_entry(settings: Settings, relative: str) -> Path:
     return path
 
 
+def built_wheel(settings: Settings, relative: str, archive_id: str) -> tuple[Path, Path]:
+    """Make uv's built wheel of a commit (`sdists-v*/git/...`), linked to its unpacked wheel in `archive-v0`."""
+    built = cache_entry(settings, relative)
+    unpacked = cache_entry(settings, f"archive-v0/{archive_id}")
+    (unpacked / "tinypkg").mkdir()
+    link = built / "tinypkg-0.1-py3-none-any"
+    if os.name == "nt":  # uv links with a junction there: no privilege needed, unlike a symlink
+        import _winapi  # noqa: PLC0415
+
+        _winapi.CreateJunction(str(unpacked), str(link))
+    else:
+        link.symlink_to(Path("../../../../archive-v0") / archive_id, target_is_directory=True)
+    return built, unpacked
+
+
 def ended_api(answers: dict[str, str], asked: list[list[str]]) -> object:
     """Return an httpx handler answering `POST /runner/ended-runs` with `answers` (run id to its end, ISO), now `NOW`."""
     import httpx  # noqa: PLC0415
