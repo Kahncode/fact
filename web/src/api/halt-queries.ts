@@ -29,6 +29,21 @@ export const sessionHaltQuery = queryOptions({
   retry: false,
 });
 
+/**
+ * A breaking upgrade holding the factory, as the session carries it (docs/spec/upgrades.md, On the hosted factory):
+ * every page's banner, read again each minute so it goes once the upgrade ends; null while none holds it.
+ */
+export const sessionUpgradeQuery = queryOptions({
+  queryKey: ["session", "upgrade"],
+  queryFn: async () => {
+    const { data, error, response } = await api.GET("/api/v1/auth/session");
+    if (!response.ok || !data) throw refusal(error, response);
+    return data.upgrade ?? null;
+  },
+  refetchInterval: 60_000,
+  retry: false,
+});
+
 /** The halt's readers and the runs it may have changed. */
 function useRefetchHalt() {
   const client = useQueryClient();

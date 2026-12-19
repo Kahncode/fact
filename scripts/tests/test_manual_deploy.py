@@ -79,6 +79,8 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repository:
         return 0
 
     monkeypatch.setattr(manual_deploy.railway_deploy, "deploy", deploy)
+    # whether the deploy is breaking is `test_breaking_deploy`'s: here it never is
+    monkeypatch.setattr(manual_deploy.breaking_deploy, "breaking_reasons", lambda _deployed, _commit: [])
     monkeypatch.setattr(manual_deploy.supabase_deploy, "send_emails", lambda commit: found.emails.append(commit) or 0)
     return found
 

@@ -53,6 +53,8 @@ class Hold(StrEnum):
     # satisfies): no change in the project fixes it, whoever runs the factory does (its card is on Home)
     FACTORY = "factory"
     HALTED = "halted"  # a factory admin halted the factory (`fact.api.factory_halt`): nothing new starts until released
+    # a hosted deploy prepared a breaking upgrade (`fact.api.upgrade_hold`): nothing new starts until it ends
+    UPGRADING = "upgrading"
 
 
 class _Model(BaseModel):

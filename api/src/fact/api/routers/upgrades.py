@@ -3,7 +3,7 @@
 
 `GET /upgrade/runs` lists the runs on older versions and those it has not restarted yet; `POST .../restart` records
 that it asks a run to stop (once: a repeat returns the first record), `PATCH .../restart` that it terminated the run
-or started its task again.
+or started its task again. A breaking upgrade's row (`fact.api.breaking_upgrade`) is its own: neither call changes it.
 """
 
 from typing import Annotated
@@ -11,7 +11,15 @@ from typing import Annotated
 from fact.api.auth import SERVICE
 from fact.api.auth.policy import service
 from fact.api.deps import get_session
-from fact.api.upgrade_restarts import RestartIn, RestartOut, RestartUpdate, UpgradeRunsOut, restart_out, upgrade_runs
+from fact.api.upgrade_restarts import (
+    BREAKING,
+    RestartIn,
+    RestartOut,
+    RestartUpdate,
+    UpgradeRunsOut,
+    restart_out,
+    upgrade_runs,
+)
 from fact.core.model_columns import utcnow
 from fact.core.models import Run
 from fact.core.version_models import UpgradeRestart
@@ -55,6 +63,8 @@ async def update_restart(run_id: str, body: RestartUpdate, session: Session) -> 
     found = await session.get(UpgradeRestart, run_id)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No upgrade restart for run: {run_id}")
+    if found.cause == BREAKING:  # the breaking upgrade terminates it and starts its task again itself
+        return restart_out(found)
     now = utcnow()
     if body.forced and found.forced_at is None:
         found.forced_at = now

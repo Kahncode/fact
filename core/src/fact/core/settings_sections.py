@@ -139,6 +139,9 @@ class UpgradeSettings(_Section):
     drain_limit: timedelta = Field(default=timedelta(hours=2), gt=timedelta(0))
     # a run asked to stop by the upgrade and not `stopped` this long after is terminated, and its task started again
     stop_limit: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
+    # the GitHub environment of the deploy jobs of `repository`'s `main`: only their OIDC token prepares, reads and
+    # withdraws a breaking upgrade (`fact.api.breaking_upgrade`, `docs/spec/access.md`)
+    deploy_environment: str = "production"
 
 
 class GitHubRunnersSettings(_Section):

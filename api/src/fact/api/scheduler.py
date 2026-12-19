@@ -8,7 +8,7 @@ on every machine of the pool. `start_next`:
 1. takes the pool's database lease (`fact.api.pool_lock`: a lease row on SQLite, an advisory lock on Postgres); a call
    that finds it held returns at once and the holder runs once more for it; the holder renews the lease before each
    re-read and start;
-2. grants nothing while the factory is halted (`fact.api.factory_halt`, hold `halted`) or the pool is at its cap (the
+2. grants nothing while the factory is halted or upgrading (`fact.api.upgrade_hold`) or the pool is at its cap (the
    runs holding a slot, `fact.api.slots`); else grants a slot (the `slot_granted` signal) to the pool's oldest run
    asking for one no hold holds (its pause, its project's budget: `fact.api.run_holds`), as runs already going go
    before new work, even while the scheduler is off: once a hold ends, the runs it held go first;
@@ -41,7 +41,7 @@ connected runners; it never calls GitHub.
 from datetime import UTC, datetime
 
 import httpx
-from fact.api import capacity, factory_halt, run_holds
+from fact.api import capacity, run_holds, upgrade_hold
 from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, ready_tasks, still_ready
 from fact.api.failure_cap import hold_failure_capped
@@ -112,9 +112,9 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     """Start the next ready task of the pool (by key), if its cap, its runners' free slots and a re-read allow one."""
     async with state.sessions() as session:
         defined = find_pool(await all_pools(state.settings, session), pool)
-        halted = await factory_halt.read(session)
-    if halted is not None:  # the kill switch: no task starts and no slot is granted
-        return NextStart(pool=pool, reason=halted.detail(), hold=Hold.HALTED)
+        held = await upgrade_hold.factory_hold(session)
+    if held is not None:  # the kill switch or a breaking upgrade: no task starts and no slot is granted
+        return NextStart(pool=pool, reason=held[1], hold=held[0])
     if defined is None:
         return NextStart(pool=pool, reason=f"no runner pool {pool}: neither the factory nor its project declares it")
     lease = pool_lease(state.sessions, pool)

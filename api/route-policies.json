@@ -1038,6 +1038,30 @@
     "policy": "public"
   },
   {
+    "method": "DELETE",
+    "path": "/api/v1/upgrade/breaking",
+    "class": "runner",
+    "policy": "deploy_job"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/upgrade/breaking",
+    "class": "runner",
+    "policy": "deploy_job"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/upgrade/breaking",
+    "class": "runner",
+    "policy": "deploy_job"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/upgrade/breaking/served",
+    "class": "service",
+    "policy": "service"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/upgrade/runs",
     "class": "service",

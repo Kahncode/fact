@@ -24,6 +24,8 @@ from route_matrix_client import TOKENS, Outcome, Who
 from route_matrix_seed import INTERNAL, PRIVATE, PUBLIC, Seeded, UnreachableGitHub, seeded_app
 from route_matrix_table import TABLE
 
+# a route that revokes its caller's own pool token goes after every other of its method, which a runner still calls
+REVOKES = {("DELETE", "/api/v1/runner/token")}
 ANYONE = [Who.ANONYMOUS, Who.WEBHOOK]  # no credential: a delivery's signature is none outside its route
 
 
@@ -53,7 +55,7 @@ CALLERS = {
 async def test_every_route_answers_each_caller_as_its_table_row_says(
     seeded: Seeded, method: str, callers: list[Who]
 ) -> None:
-    paths = sorted(path for of, path in TABLE if of == method)
+    paths = sorted((path for of, path in TABLE if of == method), key=lambda path: ((method, path) in REVOKES, path))
     found = [cell for path in paths for cell in await mismatches(seeded, method, path, callers)]
     assert found == []
 

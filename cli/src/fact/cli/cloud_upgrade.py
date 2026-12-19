@@ -17,6 +17,10 @@ this).
 - a run not `stopped` `upgrade.stop_limit` (10 min) after it was asked is terminated (`force`): the API records it
   `stopped`, and its task starts again from its pushed branch and PR, with no handoff note.
 
+Once the API's version is current here, each check also tells the API so (`POST /upgrade/breaking/served`): a breaking
+upgrade a hosted deploy prepared to that version is then carried out and its tasks start again, and one withdrawn or
+expired has its tasks started again on it (`fact.api.breaking_upgrade`). That call failing holds up nothing else.
+
 Each run asked to stop is recorded through the API first (`upgrade_restarts`), with the time it was asked, so a control
 worker restarted part way (its disk empty) asks it again, terminates it on time and starts its task. Every time
 compared is the API's. The scheduler is never touched. An API that cannot be reached is retried at the next check; a
@@ -74,6 +78,10 @@ class CloudUpgrade:
         found = self._api.upgrade_runs()
         if not self._current(found.factory_sha):
             return  # the runs start again on the current version: once it is served here
+        try:
+            self._api.served(found.factory_sha)
+        except UpgradeApiError as exc:  # the breaking upgrade's end only: the runs below go on
+            self._log(f"breaking upgrade: {exc}; retrying at the next check")
         for run in found.runs:
             try:
                 self._handle(run, found.now)

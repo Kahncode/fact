@@ -41,6 +41,7 @@ class Rule(StrEnum):
     SERVICE = "service"  # the factory only
     RUN = "run"  # the factory, or a run token of a run of the project (none here): never a pool token
     GITHUB_JOB = "github_job"  # a GitHub runners job's OIDC token only: none sent, a credential of any other refused
+    DEPLOY_JOB = "deploy_job"  # fact's deploy job's OIDC token only: none sent, a credential of any other refused
     SIGNED_IN = "signed_in"  # a person or the factory: their own session
     LISTED = "listed"  # a person or the factory: a list the route narrows to the caller's own projects
     LISTED_WRITE = "listed_write"  # as LISTED, but a write to what it lists: a viewer of the item's project gets 403
@@ -70,6 +71,7 @@ _FIXED: dict[Rule, dict[Who, Outcome]] = {
     Rule.SERVICE: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},
     Rule.RUN: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},
     Rule.GITHUB_JOB: dict.fromkeys(Who, FORBIDDEN),
+    Rule.DEPLOY_JOB: dict.fromkeys(Who, FORBIDDEN),
     Rule.SIGNED_IN: _SIGNED_IN,
     Rule.LISTED: _SIGNED_IN,
     Rule.LISTED_WRITE: {**_SIGNED_IN, Who.VIEWER: FORBIDDEN},  # the item is the public project's

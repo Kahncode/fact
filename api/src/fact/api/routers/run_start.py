@@ -32,7 +32,6 @@ from fact.api.authors import author_of
 from fact.api.chat_choices import start_pick
 from fact.api.deps import get_session
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input, forcing
-from fact.api.factory_halt import refuse_if_halted
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
 from fact.api.route_start import route_start
@@ -49,6 +48,7 @@ from fact.api.run_start_checks import _release, _works_for_pool, scheduler_refus
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.temporal import connect_temporal
+from fact.api.upgrade_hold import refuse_if_held
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
 from fact.core.conversation import RunInstruction
@@ -193,7 +193,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
-    await refuse_if_halted(session)  # the kill switch: nothing starts, a person's start included
+    await refuse_if_held(session)  # the kill switch or a breaking upgrade: nothing starts, a person's start included
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
     if benchmark is not None:
         found = forcing(found, benchmark)

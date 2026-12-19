@@ -6,11 +6,15 @@ current (the drain limit counts from it) and whether it is in a long wait (it ho
 a question, a review wait, `fact.sdk.slots`), and every run the upgrade stopped whose task has not
 started again yet. The upgrade's progress is a row per run it stopped (`UpgradeRestart`), so a control worker
 restarted part way finds it here. Every time is the API's (`now` with them), so the worker compares no clock of its own.
+
+A breaking upgrade's runs (cause `breaking`, `fact.api.breaking_upgrade`) are its own and never listed here, and while
+one holds the factory nothing is: a task the cloud upgrade started again would be refused.
 """
 
 from datetime import UTC, datetime
 from typing import Literal
 
+from fact.api.upgrade_hold import open_upgrade
 from fact.core.enums import RunStatus
 from fact.core.generations import SHORT_SHA
 from fact.core.model_columns import utcnow
@@ -21,11 +25,13 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
-Cause = Literal["long_wait", "drain_limit"]
+BREAKING = "breaking"  # the cause of a breaking upgrade's rows (`fact.api.breaking_upgrade.CAUSE`)
+Cause = Literal["long_wait", "drain_limit"]  # the cloud upgrade's
+RecordedCause = Literal["long_wait", "drain_limit", "breaking"]  # with a breaking upgrade's
 
 
 class RestartOut(BaseModel):
-    cause: Cause
+    cause: RecordedCause
     stop_at: datetime  # when the upgrade asked the run to stop: the stop limit counts from it
     forced_at: datetime | None  # when it was terminated, past the stop limit
     done_at: datetime | None  # when its task started again (or would not)
@@ -67,7 +73,7 @@ def _aware(value: datetime | None) -> datetime | None:
 
 def restart_out(row: UpgradeRestart) -> RestartOut:
     return RestartOut(
-        cause=row.cause,  # type: ignore[arg-type] - written from `Cause` only
+        cause=row.cause,  # type: ignore[arg-type] - written from `RecordedCause` only
         stop_at=_aware(row.stop_at) or utcnow(),
         forced_at=_aware(row.forced_at),
         done_at=_aware(row.done_at),
@@ -88,6 +94,8 @@ async def _superseded(session: AsyncSession, current: str) -> dict[str, datetime
 async def upgrade_runs(session: AsyncSession, factory_sha: str) -> UpgradeRunsOut:
     """Return the open runs on other versions than `factory_sha`, and the runs the upgrade has not restarted yet."""
     current = factory_sha[:SHORT_SHA]
+    if await open_upgrade(session) is not None:
+        return UpgradeRunsOut(now=utcnow(), factory_sha=factory_sha, runs=[])
     rows = (
         await session.execute(
             select(Run, Project.name, UpgradeRestart)
@@ -97,7 +105,8 @@ async def upgrade_runs(session: AsyncSession, factory_sha: str) -> UpgradeRunsOu
                 or_(
                     Run.status.in_(OPEN) & Run.worker_version.is_not(None),
                     UpgradeRestart.run_id.is_not(None) & UpgradeRestart.done_at.is_(None),
-                )
+                ),
+                or_(UpgradeRestart.run_id.is_(None), UpgradeRestart.cause != BREAKING),
             )
             .order_by(Run.created_at, Run.id)
         )
