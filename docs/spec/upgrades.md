@@ -10,15 +10,13 @@ Every process can be thrown away at any time. What a run needs lives in Temporal
 
 The hosted factory upgrades itself, with nobody at a runner's machine, and never stops all execution. A local factory follows its own rules, below.
 
-1. **A version bump deploys.** CI is the only deploy trigger: Railway's own auto-deploy is off on every service.
+1. **What is green deploys within the hour.** Every hour the newest commit of `main` whose CI is green is deployed, unless production already runs it or a later one. A version bump deploys as soon as its CI is green, a patch included, without waiting for the hour. How a deploy is chosen and ordered: [Deploys](#deploys), below.
 
-   A push to `main` that changes the version in the root `pyproject.toml`, a patch included, deploys once CI is green. A commit that keeps the version deploys nothing, so planning's pushes to the spec deploy nothing. A red CI deploys nothing.
-
-   CI deploys the API and the task sync, which runs the migrations first. `control-worker` and `temporal` deploy only when their image changed.
+   A deploy updates the API and the task sync, migrations first. `control-worker` and `temporal` deploy only when their image changed.
 
    A `.fact/` change needs no deploy: it is a config version.
 
-   From 1.0 a version bump deploys to staging, and production deploys only a release a person cuts: [hosting](hosting.md).
+   From 1.0 these deploys go to staging, and production deploys only a release a person cuts: [hosting](hosting.md).
 
 2. **Workers follow the API.** The control worker and every runner read the API's version every minute. When it moves, each starts the new version next to the one it runs, so no worker runs ahead of the database. A runner's machine only has to be on.
 
@@ -26,25 +24,17 @@ The hosted factory upgrades itself, with nobody at a runner's machine, and never
 
    The old version lives on only in the control worker, for the factory's own workflows, and on the runners, for their projects'.
 
-4. **Active runs finish on their version; waiting runs restart.** A run is pinned to the version that started it and never moves to another. Why: [Runs never move to another version](../adr/2026-11-29-runs-never-move-to-another-version.md).
+4. **Runs finish on their version.** A run is pinned to the version that started it and never moves to another. Computing, waiting for CI or waiting on a person, it goes on there as if nothing had been deployed. Why: [A version drains for a day](../adr/2026-12-19-a-version-drains-for-a-day.md).
 
-   A run that holds a slot, computing or waiting for CI, finishes on the old version.
+5. **An old version goes once drained, within a day.** When its last open run ends, its workers stop and [everything it left is removed](#what-a-drained-version-leaves).
 
-   A run waiting on a person is stopped at once, reason `upgrade`, with its handoff note, keeping its branch and PR. Its task starts again on the new version as a manual start, which asks for the review again or asks its question again if it needs to.
+   `upgrade.drain_limit` (24 hours) counts from when the version stopped being current, for every run alike. A run still open on it then is stopped gracefully, reason `upgrade`, with its handoff note, keeping its branch and PR. Its task starts again on the current version as a manual start, which asks for the review or its question again if it needs to.
 
-   Every version bump does this, a patch included. Restarting a waiting run costs little, since it holds no workspace.
+   `upgrade.stop_limit` (10 minutes) bounds that stop. A run that has not shown `stopped` by then is terminated. Its task starts again from its pushed branch and PR with no handoff note, since every step that writes has already pushed its commits.
 
-5. **An old version goes once drained, within a limit.** When its last active run ends, its workers stop and it is deleted.
+   Draining is bounded by time, not by a number of versions. However many versions land meanwhile, each open run keeps its full drain limit. A cap on the number would stop runs whenever versions land quickly. It is revisited at 1.0, when a cap of two versions may fit the cloud.
 
-   `upgrade.drain_limit` (2 hours) counts from when the version stopped being current. A run still open on it then is stopped gracefully with its handoff note, and its task starts again on the current version.
-
-   `upgrade.stop_limit` (10 minutes) bounds that stop. A run that has not shown `stopped` by then is terminated. Its task starts again from its pushed branch and PR with no handoff note, since every step that writes has already pushed its commits. A workspace it left is removed by the cleanup.
-
-   Draining is bounded by time, not by a number of versions. However many versions land meanwhile, each active run keeps its full drain limit. A cap on the number would stop active runs whenever versions land quickly.
-
-   No age limit keeps waiting runs on old versions, which would pile versions up. Both choices are revisited at 1.0, when a cap of two versions may fit the cloud.
-
-6. **The control worker is not redeployed on a version bump.** Its image is a supervisor that follows the API like a runner.
+6. **A deploy does not redeploy the control worker.** Its image is a supervisor that follows the API like a runner.
 
    After a crash, or a redeploy of its own image, its disk is empty. It fetches and serves the current version and every older one that still has open runs, which then drain as in 4 and 5. Their drain limit still counts from when each stopped being current, which is recorded with the version and not in the process.
 
@@ -52,7 +42,32 @@ The hosted factory upgrades itself, with nobody at a runner's machine, and never
 
    The control worker's versions hold only the factory project's runs. A project's runs are on its runners' versions, which do the same at their start.
 
-7. **A breaking upgrade stops and restarts every open run**, below, automatically in the cloud too. From 1.0 migrations expand, then contract, and nothing stops every run.
+7. **A breaking upgrade stops and restarts every open run**, with nobody involved: [on the hosted factory](#on-the-hosted-factory), below. From 1.0 migrations expand, then contract, and nothing stops every run.
+
+### Deploys
+
+A person deploys by hand with the same workflow the hour uses. It takes a commit, and with none it deploys what the hour would.
+
+- Only a commit whose CI ran on `main` and is green is deployed. A push of only docs has no CI, so it deploys nothing.
+- A deploy with no commit named never goes back: it does nothing when production runs that commit or a later one.
+- It goes no further than a `.railway/` change that is not applied yet, since the code may need the configuration.
+- One deploy runs at a time, whoever started it. When another is running or waiting, the hour's does nothing and the next hour looks again.
+- The hour never tries again a commit whose deploy failed. A newer commit, or a person, does. Otherwise a commit that cannot start would disturb the factory every hour.
+
+Why every hour and not every merge: merges come in bursts, and each version costs every runner an install and a worker to keep while it drains.
+
+Railway deploys nothing by itself on a push. Applying a `.railway/` change may make it redeploy the services concerned at `main`'s newest commit, which is accepted.
+
+### What a drained version leaves
+
+With a version an hour, what each leaves would fill a disk within days. So a runner and the control worker clean up after themselves, with nobody at the machine and no access to the factory's database:
+
+- **A drained version** takes with it what only it used: its installed packages, its project versions' checkouts, its sandbox images, its tools volumes, its workers' logs, and what the package installer kept for that commit.
+- **An ended run** whose workspace was kept for inspection, as it failed or needs a person, loses it after 7 days: folder, container and volume.
+
+What a current or draining version, or an open run, uses is never removed, nor anything in Docker that is not fact's. A removal that fails is logged and tried again. It never holds a run or an upgrade.
+
+Disk use therefore depends on the versions still draining, at most a day's, and not on how many were ever deployed.
 
 ## Upgrading while it runs
 
@@ -142,6 +157,27 @@ No person is involved.
 2. Each open run is stopped gracefully on its own generation. It writes its handoff note and keeps its branch and PR.
 3. The upgrade runs as usual, with its migrations, and the old generations stop.
 4. Each recorded task starts again as a manual start, which releases the hold the stop added, and resumes from its branch with the handoff note. The scheduler turns back on if it was on.
+
+### On the hosted factory
+
+The deploy prepares a breaking upgrade before the new version is in place, since the old workers can no longer call the new API.
+
+1. The deploy finds that the upgrade is breaking, by the two rules above, comparing the commit production runs with the one it deploys. It asks the API to prepare.
+2. The API records the upgrade and nothing new starts, as under a [halt](operations.md#halt). Every open run is recorded, then stopped gracefully on its own version. One not stopped within `upgrade.stop_limit` is terminated, also when the control worker does not answer.
+3. Once no run is open, the deploy goes on.
+4. Once the control worker serves the new version, each recorded task starts again, as after the drain limit, and new work starts again.
+
+**A deploy that fails gives the factory back.** It withdraws the upgrade, and the recorded tasks start again on the version still running. An upgrade neither carried out nor withdrawn within an hour withdraws itself, so a deploy that died never leaves the factory held.
+
+A person's halt is separate and stays: an upgrade never releases it.
+
+While an upgrade holds the factory, every page says that fact is upgrading and that work resumes by itself.
+
+When the API is down, nothing can be prepared and the deploy goes on: it is how the factory comes back.
+
+Applying a `.railway/` change prepares the same way when the upgrade to `main`'s newest commit is breaking, as Railway may then deploy it.
+
+The deploy proves who it is with the token GitHub gives its job, accepted only for fact's own repository, `main` and the deploy environment: [access](access.md). Why: there is no secret to store, renew or leak.
 
 ## fact builds itself on production
 

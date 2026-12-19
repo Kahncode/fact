@@ -101,6 +101,8 @@ In the UI they are on Admin's **Danger zone** page.
 
 The hosted factory keeps everything forever: rows, logs, transcripts and artifacts ([observability](observability.md)).
 
+Runners and the control worker remove by themselves what drained versions and ended runs leave on their machine: [upgrades](upgrades.md#what-a-drained-version-leaves).
+
 A local factory is cleaned by a command, `fact cleanup`, safe to run at any time:
 
 - It works whether or not the factory runs.

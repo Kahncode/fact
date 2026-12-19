@@ -109,7 +109,7 @@ A run held by its pool's pause or its project's budget waits the same way ([runn
 
 What the run waits on decides, and no setting does. Waiting for CI is not a long wait: it takes minutes, and a red CI needs the workspace at once.
 
-It stays one run and one Temporal workflow, which costs nothing while it waits. Only an upgrade of the hosted factory ends it early, and starts its task again ([upgrades](upgrades.md)).
+It stays one run and one Temporal workflow, which costs nothing while it waits. Only the hosted factory ends it early, when its version stopped being current a day ago or an upgrade is breaking, and starts its task again ([upgrades](upgrades.md)).
 
 An agent should rarely ask while it implements: a question there is a critical exit.
 

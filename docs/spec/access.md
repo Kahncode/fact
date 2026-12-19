@@ -20,6 +20,8 @@ Each route declares exactly one class:
 
 A GitHub runners job has no pool token. It exchanges its OIDC token for credentials limited to the one run it was dispatched for: [GitHub runners](github-runners.md).
 
+fact's own deploy job presents its OIDC token too, for one thing: to prepare, follow and withdraw a [breaking upgrade](upgrades.md#on-the-hosted-factory). It is accepted only from the repository the factory is deployed from, on `main`, in the deploy's GitHub environment.
+
 Pool, service and API tokens are random, stored hashed, scoped and revocable.
 
 A project's admin makes and revokes its pools' tokens, a factory admin the factory's pools'. A runner revokes its own.

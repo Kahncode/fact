@@ -149,7 +149,7 @@ Development is `fact dev` on a developer's machine, from source, with its own da
 
 Staging and production are Railway environments, each with its own Supabase project, Temporal and GitHub App.
 
-Every version bump on `main` deploys to staging.
+Every green build of `main` deploys to staging within the hour: [upgrades](upgrades.md#deploys).
 
 Staging runs a canary project end to end: a small repository of its own, with a scheduled task and a ready issue. It also takes the fact tasks routed to it.
 

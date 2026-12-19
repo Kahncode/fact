@@ -16,14 +16,14 @@ A project declares the range it works with in `.fact/project.yaml` (`fact: "~0.1
 
 ## How pinning is built
 
-A run finishes on the version it started on. Why: [Runs never move to another version](../adr/2026-11-29-runs-never-move-to-another-version.md) and [Pinned runs with Worker Deployment Versioning](../adr/2026-11-25-pinned-runs-worker-versioning.md).
+A run finishes on the version it started on. Why: [A version drains for a day](../adr/2026-12-19-a-version-drains-for-a-day.md) and [Pinned runs with Worker Deployment Versioning](../adr/2026-11-25-pinned-runs-worker-versioning.md).
 
 - A run's activities run on workers of the same fact build as its workflow.
 - Versions run side by side. An older one keeps its workers until its last run has ended, within the limits the hosted factory sets ([upgrades](upgrades.md)), and the UI lists versions with their run counts.
 - A new config version loads in the running worker, beside the old one, and new runs go to it. A new fact version needs a new worker generation ([upgrades](upgrades.md)).
 - To move a run to newer code, a person stops it and starts its task again: the new run resumes from its branches, PRs and handoff note ([runs](runs.md)).
 
-A gate can stay open for weeks. Its only cost is that its run's version keeps its workers meanwhile. So the hosted factory, when it upgrades, stops its waiting runs and starts their tasks again on the new version.
+A gate can stay open for weeks. Its only cost is that its run's version keeps its workers meanwhile. So the hosted factory keeps an old version a day at most, then stops the runs still on it and starts their tasks again on the current one.
 
 ## Noticing a config change
 

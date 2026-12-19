@@ -1,3 +1,7 @@
+---
+status: superseded by 2026-12-19-a-version-drains-for-a-day.md
+---
+
 # Runs never move to another version
 
 A hosted upgrade must never stop all work, and it must happen with nobody at the runner's machine. Workers start the new version beside the old. Runs that are computing finish on the old one within a time limit; runs waiting on a person are stopped with their handoff note, and their tasks start again on the new version.
