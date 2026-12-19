@@ -109,7 +109,7 @@ Once a project image is built, one throwaway container of it, as uid 1000 with n
 
 Every hour the newest generation's runner looks at each image its versions use (`sandbox_refresh.py`). One Docker says was created a week ago or more (`.Created`) is built again under the same tag without Docker's cache, in the background, the stock image first and every image built on it right after a new stock image. Runs keep starting on the current image until the tag moves; a run keeps the image it started with, and the chats' shared container takes the new one when it is next created.
 
-A build that fails leaves the current image in use, is logged and notifies nobody. When it failed is a file in `<data_dir>/run/sandbox-builds/failed/`, so the image is tried again a day later, a restart of the runner included. The image a build replaced is named in `replaced/` there and removed, never by force, once no container uses it. The weekly build runs no requirements check: its Dockerfile passed it already.
+A build that fails leaves the current image in use, is logged and notifies nobody. When it failed is a file in `<data_dir>/run/sandbox-builds/failed/`, so the image is tried again a day later, a restart of the runner included, even when what made it due was a new stock image and neither image is a week old by then. The image a build replaced is named in `replaced/` there and removed, never by force, once no container uses it. The weekly build runs no requirements check: its Dockerfile passed it already.
 
 In a GitHub runners job every image comes from GitHub's cache. One whose layers are a week old is built again at once without the cache, which writes fresh layers there.
 

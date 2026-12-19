@@ -8,8 +8,9 @@ image first and every image built on it after it whenever it was built again. It
 starting on the current image until the tag moves, and a run keeps the image it started with.
 
 A build that fails leaves the current image in use. It is logged and notifies nobody, since nothing waits on it, and
-the image is not tried again before `RETRY_AFTER`: when it failed is a file in `<data_dir>/run/sandbox-builds/failed/`,
-so a restart of the runner waits too. The image a build replaced is named by a file in `replaced/` there, and removed
+the image is tried again once `RETRY_AFTER` has passed, and not before: when it failed is a file in
+`<data_dir>/run/sandbox-builds/failed/`, so a restart of the runner waits too, and an image whose build after a new
+stock image failed is still built the next day, though neither image is a week old by then. The image a build replaced is named by a file in `replaced/` there, and removed
 (never by force) once no container uses it, tried again each check. An image's age is always Docker's, never the
 process's memory: a restart only checks again.
 """
@@ -115,8 +116,8 @@ class SandboxRefresh:
         if created is None:  # gone: the next load of its version builds it
             return False
         failed = self._failed_at(build.tag)
-        if failed is not None and self._now() - failed < RETRY_AFTER:
-            return False
+        if failed is not None:  # its build is still owed, whatever made it due (a new stock image too)
+            return self._now() - failed >= RETRY_AFTER
         return self._now() - created >= MAX_AGE or (stock_built and build.stock is not None)
 
     async def _build(self, build: SandboxBuild) -> bool:

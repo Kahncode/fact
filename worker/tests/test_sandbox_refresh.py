@@ -90,6 +90,21 @@ async def test_a_failed_build_keeps_the_image_and_is_tried_again_a_day_later_aft
     assert images.built == ["plain"]
 
 
+async def test_an_image_whose_build_on_a_new_stock_image_failed_is_tried_again_a_day_later(tmp_path: Path) -> None:
+    clock = Clock()
+    images = FakeImages(
+        clock, {STOCK.tag: timedelta(days=8), ON_STOCK.tag: timedelta(days=2), PLAIN.tag: timedelta(days=2)}
+    )
+    images.failing.add(ON_STOCK.tag)
+
+    await _refresh(tmp_path, images, clock).check()
+    images.failing.clear()
+    clock.now = NOW + timedelta(days=1)  # the stock image is a day old, `box` three days: neither is a week old
+    await _refresh(tmp_path, images, clock).check()
+
+    assert images.built == [STOCK_SANDBOX, "box"]
+
+
 async def test_a_replaced_image_is_removed_once_no_container_uses_it(tmp_path: Path) -> None:
     clock = Clock()
     images = FakeImages(
