@@ -206,7 +206,7 @@ It then removes what is left of those runs' workspaces and sandboxes: their fold
 
 ### Docker
 
-It removes each sandbox image that no kept project pin names and no container uses, and the harness and betterleaks volumes of versions that no kept factory pin nor this checkout uses. When one pin's betterleaks version cannot be read, every betterleaks volume is kept. With Docker not running, this part is skipped and said so.
+It removes each sandbox image that no kept project pin names and no container uses (a project image's tag computed with the stock image of this checkout and of each kept factory pin, each of those stock images kept, [sandboxes](sandboxes.md#images-built-on-it)), and the harness and betterleaks volumes of versions that no kept factory pin nor this checkout uses. When one pin's betterleaks version cannot be read, every betterleaks volume is kept. With Docker not running, this part is skipped and said so.
 
 An image is fact's only with both its label and a `fact-sandbox/` name. Why both: the label follows the image under any other name and into every image built from it.
 
