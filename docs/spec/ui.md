@@ -49,7 +49,8 @@ At the root there are only fixed words:
 
 | Path | Page |
 | --- | --- |
-| `/` | Home's Overview: your inbox across projects; `?item=<id>` opens an item |
+| `/` | Home's Overview: what needs you first, then your projects |
+| `/inbox` | Home's Inbox: every project's inbox; `?item=<id>` opens an item |
 | `/chats` | Home's Chats: every project's chats |
 | `/projects` | Every project |
 | `/new/project` | New project; `/new/<resource>` for what is created later, such as an organization |
@@ -58,8 +59,6 @@ At the root there are only fixed words:
 | `/login` | Sign in |
 | `/api`, `/auth`, `/health` | The API's own |
 | `/orgs/<org>`, `/settings` | Kept for organizations and a user's own settings |
-
-There is no `/inbox`: the inbox across projects is Home.
 
 A project is `/projects/<project>`, whose default page is its Home. Under it:
 
@@ -82,9 +81,11 @@ Runs are read per project; no page lists runs across projects. Home is what span
 
 Navigation is GitHub-like: a project is the first level, as a repository is on GitHub, and most things live under it. Settings layer the same way: organization, project, then user.
 
-A project's tabs are Home, Inbox, Chats, Tasks, Runs, Insights and Improve, with Settings a little apart. Home has two tabs: Overview and Chats.
+A project's tabs are Home, Inbox, Chats, Tasks, Runs, Insights and Improve, with Settings a little apart. Home has three tabs: Overview, Inbox and Chats.
 
-The header is as tall on every page, its tab row empty where there is no project, so the page below never moves. It holds, in order: the logo, the project switcher, the search box, the inbox icon with its count, and the avatar.
+On a window from 1024 px, the header is as tall on every page, its tab row empty where there is no project, so the page below never moves. It holds, in order: the logo, the project switcher, the search box, the inbox icon with its count, and the avatar.
+
+**The inbox icon** opens Home's Inbox (`/inbox`) from every page, as its count is of every project. A project's own inbox is its Inbox tab.
 
 **The project switcher** names where you are: Home on `/`, else the project with how many of its tasks need you.
 
@@ -92,7 +93,9 @@ The header is as tall on every page, its tab row empty where there is no project
 - Picking a project keeps the tab you are on.
 - Its foot has All projects (`/projects`). New project is on that page, not in the switcher.
 
-**The avatar** is the GitHub picture, else initials, or a generic icon in a local `fact dev` session. It opens the user menu: who is signed in and how; **API tokens** ([settings](ui-settings.md#api-tokens)); **Admin**, in a group of its own, for factory admins and a local `fact dev`; the theme; Keyboard shortcuts; and, apart, Sign out. A user's own settings join it later.
+On a narrow window the tabs are in a bottom bar ([patterns](../design/patterns.md#the-narrow-layout)).
+
+**The avatar** is the GitHub picture, else initials, or a generic icon in a local `fact dev` session. It opens the user menu: who is signed in and how; **API tokens** ([settings](ui-settings.md#api-tokens)); **Admin**, in a group of its own, for factory admins and a local `fact dev`; the theme; **Notify this device** ([notifications](notifications.md#channels)); Keyboard shortcuts; and, apart, Sign out. A user's own settings join it later.
 
 **The theme** is Light, Dark or System, kept in the browser. Light is the default whatever the system's setting. Every page works in both themes.
 
@@ -100,7 +103,7 @@ The header is as tall on every page, its tab row empty where there is no project
 
 A tab with several views picks one in its left sidebar, each view with a URL. This holds for Insights, Inbox, Tasks, Improve and Admin. A segmented control only switches something inside one view, such as a table's split or a chart's range.
 
-The sidebar holds navigation only and does not collapse. Home's inbox keeps its controls above its list. How the sidebar behaves on narrow screens is still to be designed.
+The sidebar holds navigation only and, from 1024 px, does not collapse. Below that the narrow layout applies ([patterns](../design/patterns.md#the-narrow-layout)).
 
 ## Keyboard and search
 

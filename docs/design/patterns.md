@@ -82,9 +82,31 @@ Within that, width goes to panes side by side, each about a readable page wide, 
 
 Tables fill their column, so the tables of one page line up. The graph and charts take the width they need. A page with little to show stays narrow and centred. How panes move on a smaller window is in [Layout](foundations.md#layout).
 
-### Desktop first, usable on a phone
+### Desktop first, good on a phone
 
-The desktop is the control plane. On a phone, everything that answers or unblocks works (Inbox, gate actions, the run header, stop, add instruction), and so do the basic controls. The graph, timeline, transcripts and Insights may scroll sideways.
+The desktop is the control plane, and a phone is where a person follows and unblocks the factory during the day. So two levels of care:
+
+- **Daily pages** are designed for a phone as much as for a desktop: Home, Inbox, Chats, Tasks, a task, Runs, a run, Projects.
+- **Insights, Improve, Settings and Admin** get the same header, navigation and view picker, and nothing more. A chart or a table there may scroll inside its own box.
+
+No page ever scrolls sideways as a whole.
+
+### The narrow layout
+
+Below 1024 px (`lg`) every page takes one narrow layout, phone and small tablet alike. Why one: the sidebars already have no room there, and a second layout would be built and checked twice.
+
+Why a bottom bar and not a menu behind an icon: going between Inbox, Chats and Tasks is most of what a person does on a phone, so each is one tap, under the thumb.
+
+- **One pane at a time.** A list and its detail never share the screen: the detail opens in the list's place, full screen, with Back to the list as it was. Nothing opens by itself.
+- **A table is a list.** Each row becomes an item: its title, then one muted line with its status, key and figures (a task's priority and runs, a run's time and cost). What the line leaves out, such as a task's type, stays in the filters and on its page. The whole item is the link. A page with more than two filters puts them behind one **Filters** button that says how many are on.
+- **The header is one row**, about 56 px: the logo, which opens Home, then the project switcher with the page's name under it, the search icon and the avatar. The bar stays on a detail page, and is hidden in an open chat and an open step. On a detail page, Back takes the logo's place and the name is the list it goes back to.
+- **A bottom bar holds the tabs**: in a project Home, Inbox, Chats, Tasks and **More**, which opens Runs, Insights, Improve and Settings; on Home its three tabs. Inbox and Chats keep their counts.
+- **What is yours is behind the avatar**, never in More: the notifications switch, API tokens, Admin, the theme, Sign out and fact's version.
+- **A menu is a bottom sheet.** The project switcher, More, the avatar's menu, a page's filters and an action's form open from the bottom edge.
+- **A tab's left sidebar is one button** under the page's title, with the current view and its count (`Queue ▾`). It opens the sidebar's content in a sheet, the Inbox's sort and Resolved switch included.
+- **Actions sit under the title**: the main one, then `⋯` with the others, the destructive one last and apart.
+- **A long page folds**: what a person reads less often is a closed card with its name and its one number (a run's Usage, Previous runs and Details).
+- **No keyboard hints**, and nothing fixed over the content.
 
 ### Tracker-agnostic
 

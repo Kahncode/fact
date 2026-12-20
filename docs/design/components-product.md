@@ -10,7 +10,7 @@ Every action named here is a `Button` with its icon and, when it changes the pro
 
 `shell/project-tabs`, `hand-drawn`. The active tab is circled by hand, the one place the pencil touches navigation, and its icon is `sage-ink`. Settings sits apart, on the right.
 
-The Chats tab, after Inbox, carries the `ai` icon, as does Chats in Home's own two tabs (Overview, Chats). The Your turn count sits beside its label: a small square `sage-soft` mark, mono bold 12 px in `sage-ink`.
+The Chats tab, after Inbox, carries the `ai` icon, as does Chats in Home's own three tabs (Overview, Inbox, Chats). The Your turn count is a [CountBadge](components.md#countbadge) beside its label, as on every tab that counts what waits on the person. Why one badge: both numbers say how many things wait on you, and two styles read as two meanings.
 
 Home has no tabs before there is a project of your own.
 

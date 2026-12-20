@@ -117,7 +117,7 @@ Docker missing or stopped, no network to GitHub, a disk or file-system error, or
 
 ## Factory problems
 
-A `factory` refusal, and a `machine` refusal from the control worker or a runner of the factory's own pools, belong to the factory and not to a project. They show only on Home's inbox, under **Factory**.
+A `factory` refusal, and a `machine` refusal from the control worker or a runner of the factory's own pools, belong to the factory and not to a project. They show only in Home's Inbox, under **Factory**.
 
 - The title names the machine or setting, never a project: "Runner `kryopc` (pool `docker`): Docker is not available". The control worker is `control`, never its host name, which changes with each deploy.
 - The card says that no change in a project fixes it, names who does (whoever runs the factory; its organization's admins once there are organizations), gives the fix on that machine or setting ("start Docker Desktop on `kryopc`"), and has **Open Pools**.

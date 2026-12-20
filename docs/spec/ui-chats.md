@@ -29,11 +29,19 @@ Rows are ordered by their latest message, newest first, so a chat moves up whene
 
 ### The page
 
-The page takes the whole window. The list is its left sidebar, and the open chat takes the rest, with its plan at the right edge. Both side panels are resized by hand and remembered. Below 1280 px the plan sits under the conversation.
+The page takes the whole window. The list is its left sidebar, and the open chat takes the rest, with its plan at the right edge. Both side panels are resized by hand and remembered. From 1024 to 1280 px the plan sits under the conversation.
 
 The tab opens on a chat by itself: the last one opened there while it is still listed (remembered in the browser, per project and for Home), else the newest that is Your turn, else the newest. With no chat to open, an empty state invites to start one.
 
-On a window under 1024 px the list sits above the chat, and the tab opens on the list.
+### On a narrow window
+
+Below 1024 px the tab opens on the list, which takes the whole page. A chat opens in its place, with Back to the list.
+
+- The open chat fills the window: its conversation scrolls and the composer stays at the bottom.
+- The bottom bar is hidden, so the composer has the bottom edge to itself. Back shows it again.
+- A **Chat | Plan** switch at the top shows the conversation or the panel, never one under the other. Plan carries the count of what it holds. In an AI edit it reads **Chat | Changes**.
+
+Why: stacked, the conversation starts a screen down and the plan is below all of it, so the two things a person goes between are the furthest apart.
 
 ### New chat
 

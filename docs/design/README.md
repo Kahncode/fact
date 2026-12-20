@@ -54,5 +54,5 @@ A new component or variant goes into `web/design/index.html` and into these page
 1. **Paper, sage, ink.** One warm neutral family and one accent. Colour carries meaning (status, PR state, chart series) and nothing else. Never a Tailwind palette colour (`bg-red-500`) or a raw hex in a component.
 2. **Calm, hand-made, crisp data.** A coffee shop, not a tech app. The pencil touches only the active tab's loop, the inbox badge's blob, heading underlines and the empty states' sketches. Never data, tables, charts or the workflow graph.
 3. **One component per meaning.** A heading, a field, a banner, a status dot is the same component on every page. If you need a variant, add it to the component and to `index.html`; never write a one-off recipe in a page.
-4. **Desktop first, phone usable.** Designed for a 16:9 desktop window with pages 1280 px wide. What answers or unblocks (inbox, gates, run header, stop, instruction) works on a phone.
+4. **Desktop first, good on a phone.** Designed for a 16:9 desktop window with pages 1280 px wide. The daily pages are designed for a phone too: [the narrow layout](patterns.md#the-narrow-layout).
 5. **Dark is the same room with the lights down.** Same hues, lightness inverted, never pure black, never a different personality.

@@ -4,9 +4,9 @@ The Inbox lists every unresolved notification, and the Needs you card is where a
 
 ## Inbox
 
-The Inbox is one view filtered by scope: a project's Inbox tab, and Home's inbox across projects ([ui-home.md](ui-home.md)), later an organization's. It keeps what blocks runs; drafts of chats wait in [Chats](ui-chats.md).
+The Inbox is one view filtered by scope: a project's Inbox tab, and Home's Inbox across projects ([ui-home.md](ui-home.md#homes-inbox)), later an organization's. It keeps what blocks runs; drafts of chats wait in [Chats](ui-chats.md).
 
-It is a quiet list beside a framed pane, side by side at every width.
+It is a quiet list beside a framed pane, side by side from 1024 px.
 
 ### The list
 
@@ -15,7 +15,7 @@ There is one list of everything unresolved, one row per task. A row shows:
 - its icon on a tinted square: what the item needs from a person, else its notification type's icon;
 - the task's title, over the need's or notification type's name and what it asks, muted;
 - its priority and its age;
-- in Home's inbox, its project.
+- in Home's Inbox, its project.
 
 What waits on a person shows one of two needs:
 
@@ -37,7 +37,7 @@ Filters, each with its count:
 
 The list is sorted by priority or by newest. The **Resolved** switch adds the resolved items, dimmed, below the open ones.
 
-A project's Inbox tab puts the filters, the sort and the switch in its left sidebar, under Show, Sort by and Include. Home's inbox keeps them above the list, until a place for that sidebar is designed there.
+The filters, the sort and the switch are in the left sidebar, under Show, Sort by and Include, in a project's Inbox and in Home's.
 
 ### The pane
 
@@ -51,6 +51,16 @@ The pane shows only what the list shows:
 - `?item=<id>` opens an item the list does not hold only while the item is unresolved.
 - Answering an item opens the next one, or the one before when it was the last.
 - An informational item, which resolves as it is opened, stays in the pane until another is opened, so it can be read.
+
+### On a narrow window
+
+Below 1024 px the list takes the whole width and an item opens in its place, full screen, with Back to the list where it was.
+
+- Nothing opens by itself: the page opens on the list, and an item its filter no longer holds leads back to it.
+- Answering an item opens the next one, as on a wide window, so several are cleared in a row. After the last one the list shows.
+- The links under the title are the same as on a wide window, small and on one line that wraps: the task's key, the run and where it stands, each PR with its state's colour. They are never rows with a heading of their own.
+
+Why: beside a pane on a phone, a title is cut to its first letters, and the item is too narrow to read.
 
 ### Filed ideas
 

@@ -66,11 +66,38 @@ A failed run asks nothing of a person, since the scheduler retries it. The run t
 
 ### Who receives them
 
-A notification belongs to a project and everyone on it sees it, or to the factory, when nothing in a project fixes it. A factory's one shows in Home's inbox only.
+A notification belongs to a project and everyone on it sees it, or to the factory, when nothing in a project fixes it. A factory's one shows in Home's Inbox only.
 
 ### Channels
 
 - The Inbox holds every notification, read and unread.
-- A desktop notification fires for each one created while the app is open. The browser asks for permission once, at the first click or key press.
+- **The device** shows a system notification, on a computer and on a phone alike, whether fact is open or not. What it says and when is [below](#on-a-device).
 - Slack and Discord come later.
 - Rules on what is sent, reminders and quiet hours are in the [backlog](backlog.md).
+
+### On a device
+
+One rule holds on every device, computer or phone: a device is notified only of what waits on the person.
+
+- **In**: a gate, PRs to review, a held task or a due human task, a problem that stops a project, an `error` a person must fix, and a chat whose turn it is for the person who wrote in it.
+- **Out**: an idea, a finished run, a failed run the scheduler retries, and whatever else only informs. They wait in the Inbox.
+
+Why one rule: a setting per device or per notification type is a thing to keep in mind, and what differs between devices is never understood when it surprises.
+
+**Notify this device**, in the user menu, turns it on for that browser, all or nothing. It is off until the person turns it on, and the browser's permission is asked then. On an iPhone, which allows it only for an app on the Home Screen, the switch first says how to add fact there.
+
+**They never pile up.** However many things wait, the device holds one notification: "fact: 3 need you", with what they are under it. With one thing waiting it says which.
+
+- What arrives next updates that notification in place, and what is dealt with elsewhere lowers its number. It goes once nothing waits.
+- The browser replaces a notification of the same tag. On an iPhone this is [reported not to work](https://bugs.webkit.org/show_bug.cgi?id=258922), so there they may pile up; fact does nothing special about it yet.
+
+**When it is sent:**
+
+- A chat's reply at once, unless that chat is in view on one of the person's devices. Why: a person goes back and forth with an agent, and a minute's wait each time is felt.
+- Anything else after one minute, and not while the person is using fact on any device. Why: what arrives together makes one notification, and the phone stays quiet while its owner works at a desk.
+
+**Opening it** goes to the item or the chat when one thing waits, else to [Home's Overview](ui-home.md#the-user-home), which lists all of it.
+
+The key pair that signs what is sent to a browser is derived from the API's session secret. Why: a secret of its own would be one more to create and set, and losing this one costs only that each device subscribes again at its next visit.
+
+fact can be installed as an app (its icon, its own window) from the browser on every device. It is the same web app and does not work offline, as a factory's state from an hour ago misleads.
