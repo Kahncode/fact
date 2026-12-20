@@ -18,7 +18,7 @@ Never deploy without the owner's explicit yes.
 
 The demo (`demo.sofact.dev`) is one service in a Railway environment of its own, deployed by hand: [Deploy the demo](deploy-demo.md).
 
-`.railway/railway.py` declares every service: its build, commands, healthcheck, cron, volume, domain, private host, TCP proxy and variables. Only secret values live in Railway.
+`.railway/railway.py` declares every service: its build, commands, healthcheck, restart policy, volume, domain, private host, TCP proxy and variables. Only secret values live in Railway.
 
 `temporal-ui` and `cloudflared` have no Railway domain and no TCP proxy. Railway's edge routes by Host and SNI, so a request sent straight to a Railway domain would reach Temporal's UI around Cloudflare Access, and that UI can terminate or reset runs. The Tunnel is the only way in.
 
@@ -47,7 +47,7 @@ The second command serves `http://localhost:8000/health`, and the UI at `/`.
 
 Accounts:
 
-- Railway, on a plan with cron jobs, volumes and TCP proxies;
+- Railway, on a plan with volumes and TCP proxies;
 - Supabase Pro, for backups and the session pooler;
 - Resend;
 - Cloudflare, with the `sofact.dev` zone;
