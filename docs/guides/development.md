@@ -68,6 +68,8 @@ fact has one semver version, in the root `pyproject.toml`. Every workspace packa
 
 Before 1.0 a breaking change moves the minor and a compatible one moves the patch.
 
+The version does not decide what is deployed: every hour the newest green commit of `main` reaches production, and a version bump does as soon as its CI is green ([Deploys](deploy-railway.md#deploys)). Never bump it to get a commit out sooner: run `Deploy` by hand.
+
 Move the version with any change that affects projects. `sdk/api-snapshot.json` holds the public `fact.sdk` names and signatures and the JSON schemas of `.fact/project.yaml` and `.fact/schedules/<name>.yaml`, the step and harness protocols, and the sandbox contract (`fact.core.sandbox_contract`: the build arguments a project's Dockerfile gets, such as `FACT_STOCK_IMAGE`, and each requirement of a project's image). `sdk/tests/test_api_snapshot.py` fails when it changes and the version does not.
 
 A removed, changed or newly required name is breaking, and the test fails when only the patch moved. A keyword-only parameter with a default added to a function or class member is compatible. The image's requirements go the other way: one added is breaking, one dropped compatible; a build argument added is compatible, one removed or renamed breaking.
@@ -103,7 +105,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `deploy/temporal/` | The `temporal` image's config, entrypoint and server with fact's authorizer |
 | `deploy/supabase/emails/` | Supabase Auth's six sign-in emails, in the layout of fact's emails, with their subjects in `subjects.json`: every deploy sets them on Supabase (`scripts/supabase_deploy.py`) |
 | `.railway/railway.py` | The hosted factory as Infrastructure as Code |
-| `.github/workflows/` | CI (which deploys version bumps), the `Deploy` and `Railway plan` workflows, and the daily tare dashboard |
+| `.github/workflows/` | CI (which deploys version bumps), the `Deploy` workflow (every hour the newest green commit of `main`, or a commit by hand), the `Railway plan` workflow, and the daily tare dashboard |
 | `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
 | `factory/.fact/` | The factory project's (`_factory`) config and workflows, loaded from the factory's pin |
 | `docs/` | The docs, indexed in [`docs/README.md`](../README.md) |
