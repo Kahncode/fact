@@ -12,6 +12,7 @@ fact is a software factory: a service that turns tracker issues into reviewed Gi
 - People review in GitHub PRs. The UI follows progress, sends a person to the PR, and says when something needs them.
 - A planning loop turns ideas into specs and tracker tasks.
 - Tasks come from a tracker through a modular task source: GitHub Issues first, Linear next.
+- It scales: many projects, each with thousands of tasks and runs, cost the factory about what one does per unit of work ([Scale](#scale)).
 
 fact emulates a large team of developers and works with the tools and practices such a team uses (branch protection, review, GitHub's merge queue). It never replaces them with its own.
 
@@ -44,6 +45,19 @@ The same parts run hosted ([hosting](hosting.md)) or on one machine for developi
 Temporal is the engine because durable state, retries, timeouts and waits on a person come built in. Why: [Temporal as the engine](../adr/2026-11-24-temporal-as-the-engine.md).
 
 Picking up work is not a Temporal workflow, and nothing ticks: the API starts the next task when an event makes it possible ([scheduling](scheduling.md)).
+
+## Scale
+
+fact is built for many projects with thousands of tasks, runs and steps each, and for a history that only grows ([work that was done is kept](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md)). What it costs to run is a product property, like correctness: the database's rows read and bytes sent, storage reads and writes, log volume, API calls to GitHub and the providers, and connections.
+
+- A request, an event (a webhook, a heartbeat, a run ending) or a pass of a loop reads what its answer needs, never a whole table. Its cost follows the size of its answer and stays flat as history grows.
+- SQL selects, orders and limits; Python decides the rules over the rows it was given. A rule that needs more rows than a page reads either works on a stored value kept current when its inputs change, or reads a bounded page and accepts a less than perfect answer.
+- A list a person sees is paged, and anything shown live is refreshed by hints and narrow reads, never by re-reading everything.
+- Lists read for a decision select the columns it needs: a task's body, a transcript or a log is read only where it is shown or used.
+- Polling is a last resort, as slow as it can be, and each poll is a narrow read.
+- Something the factory repeats per event is counted: a change that multiplies reads, writes, log lines or storage calls per event is a regression, even when every answer stays right.
+
+Why: the hosted factory runs on plans with quotas (database egress, log ingest, storage). The scheduler once read the whole task mirror and every run on each pick and each Tasks page view; with one project and a few hundred tasks it went over the database's egress quota. Fixing such a design late costs more than building it to scale.
 
 ## Names
 

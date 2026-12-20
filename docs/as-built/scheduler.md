@@ -65,6 +65,12 @@ On Postgres it is a transaction-level advisory lock keyed by the pool, held by o
 
 A pool's candidates are the first 10 tasks of its project that nothing holds, read from the mirror alone (`api/src/fact/api/candidates.py`).
 
+The mirror is read narrowly (`api/src/fact/api/mirror/reads.py`). `start_next` reads its project's candidates a page of 20 at a time, in start order, with a `LIMIT` (`candidate_rows`). SQL leaves out what holds a task by itself: not ready, not trusted, `fact:needs-human`, a dependency not done, a run in progress. The rest is decided in Python on the page: an internal task's own rules, an ancestor not ready (its ancestors are read a generation at a time), the failure cap (the runs of the page's tasks alone). It stops once it has 10, or after 10 pages: a project whose first 200 such rows are all held that way offers nothing this time and logs `candidates_scan_capped`. The scheduler need not be perfect, but a pass must cost the same however many tasks are ready. A project its pause, budget or `fact` range holds is not read at all.
+
+The preview and the Tasks page still read every ready task of their projects (`ready_rows`), with their ancestors and runs; the Tasks page reads only the project's rows in the states it lists, with the rows they reference.
+
+Why: reading every row of the mirror and every run, on each `start_next`, each preview and each Tasks page view, grew with every closed task of every project. On the hosted factory it was most of the database's egress.
+
 A task is offered when it is ready and has no run in progress. Ready means one of these:
 
 - an open `fact:ready` issue, not an idea, whose text is [trusted](task-holds.md#only-trusted-text-runs);
@@ -76,6 +82,8 @@ A ready parent without a work type is not offered; the task sync closes it.
 ### Order
 
 Tasks are ordered by effective priority, then by issue number, then by id. Internal tasks come after every issue of the same priority.
+
+In SQL the issue number is the key's length, then its text (`start_order_sql`): the same order within a repository. Across a project's repositories the pages are close to start order, and the candidates read are put in start order again.
 
 ### Reading again before a start
 
