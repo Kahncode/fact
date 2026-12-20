@@ -20,7 +20,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import Harness
     from fact.core.types import RunInput
     from fact.sdk.interactive_choices import checked_choices, pick_refusal
-    from fact.sdk.interactive_turns import commit_refusal, edit_refusal
+    from fact.sdk.interactive_turns import commit_refusal, edit_refusal, missing_commit_title
     from fact.sdk.script import Script
     from fact.sdk.steps import Step
 
@@ -122,6 +122,16 @@ class Session:
     # a planning session's work branch changes files against the default branch, as its last checkpoint read: its
     # proposal then needs a commit subject (`fact.sdk.interactive_turns.missing_commit_title`)
     spec_changed: bool = False
+    title_asked: bool = False  # the planner was asked for its commit subject since the person's last message
+    saving: bool = False  # the last turn's checkpoint and check run, in the background (`fact.sdk.interactive_saves`)
+    fixes: int = 0  # the agent's own turns on a failed check since the person's last message
+    fix_due: bool = False  # the last check failed and the agent fixes it next, unless the person writes first
+
+    @property
+    def title_due(self) -> bool:
+        """Whether the planner is asked for its commit subject next, without the person (once per message)."""
+        missing = missing_commit_title(self.output, spec_changed=self.spec_changed)
+        return self.plan_complete and not self.title_asked and missing
 
     @property
     def harness(self) -> Harness | None:
@@ -150,13 +160,14 @@ class Session:
             can_apply=self.apply is not None and self.output is not None,
             applied=self.applied,
             plan_complete=self.plan_complete,
-            can_commit=self.commit is not None and self.refusal(task_key) is None,
+            can_commit=self.commit is not None and not self.saving and self.refusal(task_key) is None,
             commit_error=self.commit_error,
             check_passed=self.check_passed,
             check_summary=self.check_summary,
             phase=self.phase if self.state == SessionState.THINKING else None,
             queued=self.queued,
             choice=self.choice,
+            saving=self.saving,
         )
 
 
@@ -164,7 +175,8 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
     """
     Say why the step cannot take `action` now; None when it can. `run`: the run's input (its task, a commit's subject).
 
-    A message while a turn runs is taken (queued, `Session.queued`); Cancel only while one is queued. A message's pick
+    A message while a turn runs is taken (queued, `Session.queued`); Cancel only while one is queued. While the last
+    turn's save runs, a message and an edit are taken, Commit, Pause, Apply and Finish refused. A message's pick
     (`SessionAction.choice`) is checked against the chat's current choice (`fact.sdk.interactive_choices`).
     """
     if action.action == SessionActionType.SEND and not action.text.strip():
@@ -181,8 +193,21 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
     return _waiting_refusal(session, action, run.task.key)
 
 
+# what waits for the last turn's save (`fact.sdk.interactive_saves`): a message, an edit and Cancel do not
+_AFTER_SAVE = {SessionActionType.COMMIT, SessionActionType.PAUSE, SessionActionType.APPLY, SessionActionType.FINISH}
+
+
+def _saving_refusal(session: Session, action: SessionActionType) -> str:
+    """Say that `action` waits for the last turn's checkpoint (and check) to end."""
+    what = session.step.commit_label if action == SessionActionType.COMMIT else str(action).capitalize()
+    checked = " and checked" if session.step.check is not None else ""
+    return f"the last turn's changes are being saved{checked}: {what} waits until then"
+
+
 def _waiting_refusal(session: Session, action: SessionAction, task_key: str) -> str | None:  # noqa: PLR0911
     """Say why the step, waiting for the person, cannot take `action`; None when it can."""
+    if session.saving and action.action in _AFTER_SAVE:
+        return _saving_refusal(session, action.action)
     match action.action:
         case SessionActionType.EDIT:
             return edit_refusal(session.step.output, session.step.id, action.output)

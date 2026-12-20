@@ -21,7 +21,7 @@ import { Empty, ErrorState, Loading } from "@/components/states";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges, type FileChange } from "@/lib/plan-changes";
 import { asApplied, asProposal, type Proposal } from "@/lib/proposal";
-import { commitRows, outputData } from "@/lib/session-outputs";
+import { SAVING, commitRows, outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
@@ -124,7 +124,9 @@ function Planning({ project, task }: { project: string; task: Task }) {
         ? "The planner is working: wait for its answer"
         : ready
           ? undefined
-          : NOT_COMPLETE;
+          : live.saving
+            ? SAVING
+            : NOT_COMPLETE;
   return (
     <SessionView
       project={project}

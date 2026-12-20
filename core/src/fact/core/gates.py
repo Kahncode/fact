@@ -144,7 +144,7 @@ class SessionState(StrEnum):
     THINKING = "thinking"  # a turn runs
     APPLYING = "applying"  # the apply callable runs
     COMMITTING = "committing"  # the commit runs: the spec lands, then the tasks are written
-    WAITING = "waiting"  # waiting for you
+    WAITING = "waiting"  # waiting for you (the last turn's checkpoint and check may still run: `SessionStatus.saving`)
     STOPPING = "stopping"  # a planning run ends (idle or paused): it saves its draft first
 
 
@@ -157,7 +157,8 @@ class SessionPhase(StrEnum):
     STARTING_AGENT = "starting_agent"  # the agent step started: its harness starts
     REQUESTING = "requesting"  # the request went to the model, no token yet (the agent step's heartbeat says)
     ANSWERING = "answering"  # the model's tokens arrive (the agent step's heartbeat says), or the reply is recorded
-    CHECKPOINTING = "checkpointing"  # the reply is recorded: the turn's checkpoint (and its check) runs
+    # a message waits for the last turn's checkpoint (and its check), which run in the background once its reply is in
+    CHECKPOINTING = "checkpointing"
 
 
 # the agent step's heartbeat details: (progress, session id, phase); the phase is `starting_agent`, `requesting` or
@@ -217,6 +218,9 @@ class SessionStatus(_Model):
     choice: str | None = None  # the step's choice the chat runs on (`Interactive(choices=...)`); None: it offers none
     # the running action's steps (Commit plan, Open PR), or the last one's until the next starts (`fact.core.action_steps`)
     action: ActionProgress | None = None
+    # the last turn's checkpoint and check run in the background after its reply: a message is taken, and goes once
+    # they ended; Commit (Open PR), Pause, Apply and Finish wait for them
+    saving: bool = False
 
 
 class WorkflowStatus(_Model):

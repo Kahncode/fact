@@ -174,9 +174,7 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_artifacts.test_appended_chunks_make_the_uploaded_file",
         "test_artifacts.test_append_past_the_end_is_refused",
     ],
-    ("/api/v1/upgrade/runs", "GET"): [
-        "test_upgrade_runs.test_lists_the_open_runs_on_older_versions_and_which_wait_long"
-    ],
+    ("/api/v1/upgrade/runs", "GET"): ["test_upgrade_runs.test_lists_the_open_runs_on_older_versions"],
     ("/api/v1/upgrade/runs/{run_id}/restart", "POST"): [
         "test_upgrade_runs.test_a_recorded_restart_is_listed_until_its_task_started_again"
     ],

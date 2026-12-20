@@ -37,7 +37,7 @@ class UpgradeRestart(Base):
     __tablename__ = "upgrade_restarts"
 
     run_id: Mapped[str] = mapped_column(String(32), ForeignKey("runs.id"), primary_key=True)
-    # `long_wait` or `drain_limit` (the cloud upgrade's), `breaking` (a breaking upgrade's): why it was stopped
+    # `drain_limit` (the cloud upgrade's), `breaking` (a breaking upgrade's): why it was stopped
     cause: Mapped[str] = mapped_column(String(20))
     stop_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it was asked to stop
     forced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # terminated then

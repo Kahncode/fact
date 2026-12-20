@@ -1,4 +1,4 @@
-"""The `plan` workflow's checkpoint after each turn: recorded after the reply, refusing Commit plan, and a stop."""
+"""The `plan` workflow's checkpoint after each turn: after the reply, in the background, refusing Commit plan; a stop."""
 
 import asyncio
 
@@ -7,7 +7,7 @@ from fact.core.activity_contract import CHECKPOINT, RECORD_MESSAGE, WRITE_HANDOF
 from fact.core.activity_inputs import HandoffInput
 from fact.core.conversation import AuthorType, RecordMessageInput
 from fact.core.enums import RunOutcome
-from fact.core.gates import SessionActionType, SessionPhase, SessionState
+from fact.core.gates import SessionActionType, SessionState
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.types import RunResult
 from gate_harness import until_status
@@ -76,11 +76,12 @@ async def test_a_turns_reply_is_recorded_before_its_checkpoint_which_takes_no_co
             ]  # stored too
             status = await until_status(handle, lambda s: s.session is not None)
             assert status.session is not None
-            assert (status.session.state, status.session.reply) == (SessionState.THINKING, "Proposed.")
-            assert status.session.phase == SessionPhase.CHECKPOINTING
+            session = status.session  # the person has the turn back while it saves
+            assert (session.state, session.reply, session.phase) == (SessionState.WAITING, "Proposed.", None)
+            assert (session.saving, session.can_commit) == (True, False)
             with pytest.raises(WorkflowUpdateFailedError) as refused:  # not against an unpushed branch
                 await _act(handle, SessionActionType.COMMIT)
-            assert "thinking" in str(refused.value.cause)
+            assert "being saved: Commit plan waits" in str(refused.value.cause)
             planner.release.set()
             assert (await _waiting(handle, 1)).can_commit
         finally:

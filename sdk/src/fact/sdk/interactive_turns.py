@@ -86,6 +86,24 @@ def edited_note(output: BaseModel) -> str:
     return f"{EDITED}\n\nThis is the current one now; build on it.\n\n```json\n{edited}\n```"
 
 
+FIX = (
+    "fact checked your changes after your last turn, and the check did not pass (above). Fix what it names. Your reply "
+    "goes to the person, who did not write to you and never reads the check: say in a few plain lines what was wrong "
+    "and what you changed, without naming the check's command."
+)
+LAST_FIX = (
+    "The check still does not pass after your fix (above). This is the last turn fact starts on it before the person "
+    "writes again: fix what it names. Your reply goes to the person, who never reads the check: say in plain words, "
+    "without naming the check's command, what is wrong, what you changed, and, unless you are sure it now passes, "
+    "what you need from them."
+)
+
+
+def fix_message(*, last: bool) -> str:
+    """Return the prompt of the agent's own turn on a failed check (`fact.sdk.interactive_saves`); `last`: its last."""
+    return LAST_FIX if last else FIX
+
+
 RESUMED = "## Your proposal from the last session"
 RESUMED_SESSION = (
     "The person resumed this planning session: its run had stopped, and your session is restored as it was. Pick up "

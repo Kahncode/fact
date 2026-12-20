@@ -138,6 +138,16 @@ test("Commit plan stays off, saying why, until the planner says its plan is comp
   expect(screen.getByText(/still asking questions/)).toBeInTheDocument();
 });
 
+test("Commit plan waits, saying so, while the last turn's changes are saved after its reply", async () => {
+  serve({ ...COMPLETE, can_commit: false, saving: true });
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  const commit = await screen.findByRole("button", { name: /Commit plan/ });
+  expect(commit).toBeDisabled();
+  expect(await tooltipOf(commit)).toMatch(/^Saving the last turn's changes/);
+  expect(screen.getByRole("textbox")).toBeEnabled(); // the person has the turn back meanwhile
+});
+
 test("a complete plan lists what the commit writes, and Commit plan commits at once", async () => {
   const { calls } = serve(COMPLETE);
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);

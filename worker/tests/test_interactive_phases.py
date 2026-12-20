@@ -2,7 +2,8 @@
 An interactive turn's phase, as `GET /runs/{id}/session` reads it: the workflow's, then the agent step's heartbeat.
 
 A cold turn (after the idle window released the slot and workspace) goes through every phase: the slot, the fresh
-workspace, the restored session, the agent starting, requesting and answering, then the checkpoint.
+workspace, the restored session, the agent starting, requesting and answering; the checkpoint runs once the turn
+waits for the person again.
 """
 
 import asyncio
@@ -10,7 +11,7 @@ from datetime import timedelta
 
 from fact.api.session_phase import with_agent_phase
 from fact.core.activity_contract import CHECKPOINT, PREPARE_WORKSPACE, RESTORE_SESSION, TEARDOWN_WORKSPACE
-from fact.core.gates import SLOT_GRANTED, SessionActionType, SessionPhase, SessionStatus
+from fact.core.gates import SLOT_GRANTED, SessionActionType, SessionPhase, SessionState, SessionStatus
 from fact.core.types import RunResult
 from gate_harness import until_status
 from interactive_env import _waiting
@@ -71,8 +72,10 @@ async def test_a_cold_turn_says_each_phase_from_the_slot_to_the_answer() -> None
             await asyncio.wait_for(turns.answering.wait(), timeout=10)
             await _phase(handle, SessionPhase.ANSWERING)
             turns.release.set()
-            await held(checkpoint)
-            await _phase(handle, SessionPhase.CHECKPOINTING)
+            await held(checkpoint)  # the reply ended the turn: its checkpoint runs while the person has it back
+            saving = await until_status(handle, lambda s: s.session is not None and s.session.saving)
+            assert saving.session is not None
+            assert (saving.session.state, saving.session.phase) == (SessionState.WAITING, None)
             checkpoint.release.set()
             answered = await _waiting(handle, 2)
             await act(handle, SessionActionType.FINISH)

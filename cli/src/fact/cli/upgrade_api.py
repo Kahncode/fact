@@ -38,7 +38,7 @@ class OpenRun:
 class Restart:
     """The cloud upgrade's record of a run it asked to stop."""
 
-    cause: str  # `long_wait` or `drain_limit`
+    cause: str  # `drain_limit`
     stop_at: datetime  # the API's time: the stop limit counts from it
     forced_at: datetime | None
 
@@ -52,7 +52,6 @@ class UpgradeRun:
     outcome: str | None
     factory_sha: str  # the 12 characters of its build id
     superseded_at: datetime | None  # when its version stopped being current
-    long_wait: bool  # waiting on a person: it holds no slot and asks for none
     restart: Restart | None
 
 
@@ -189,7 +188,6 @@ def _upgrade_run(row: dict[str, Any]) -> UpgradeRun:
         outcome=row["outcome"],
         factory_sha=row["factory_sha"],
         superseded_at=None if row["superseded_at"] is None else _time(row["superseded_at"]),
-        long_wait=bool(row["long_wait"]),
         restart=(
             None
             if restart is None
