@@ -64,7 +64,14 @@ The scaffolded `project.yaml` names the home as its one repository, its GitHub i
 
 **Open PR** opens the PR and ends the run `succeeded`, as AI edit's does. A message after that starts a new session on the same branch, which skips the starter.
 
-The sandbox runs `fact-scaffold` and `fact-check` from fact's `main`, through `uvx`.
+The sandbox runs `fact-scaffold` and `fact-check` of the worker's own fact version, which the runner installed ahead. Their `Script` steps name the command alone (`run=["fact-check", ".fact"]`). The `script_step` activity resolves a command of `fact.core.fact_check.FACT_TOOLS` to the copy the runner installed (`fact.worker.fact_tools`, `Runner.fact_tool`):
+
+- A `docker` runner keeps it beside `fact-harness` in the read-only harness volume of the factory SHA (`fact.worker.runners.sandbox_harness`), which installs `fact-sdk` there too.
+- A `local` runner takes it from the worker's own environment: the runner's version venv, or a checkout's.
+
+Nothing is fetched during a turn, and the check reports the worker's version, the one `$sdk_api` names. When the runner has no copy, the step fails at once and names how to install it.
+
+Why not `uvx` from fact's `main`: every turn would fetch `main` and the first would build it, measured at 7 to 20 s a turn, and the check would run against `main` rather than the factory's version.
 
 ## AI edit
 
@@ -89,7 +96,7 @@ A project on a `github` pool has no AI edit (409), and neither has the factory p
 
 A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
 
-After each turn `fact-check .fact` runs in the sandbox, after the turn's checkpoint, both in the background once the reply is in ([Interactive sessions](interactive-sessions.md#the-save-after-a-turn)), and the session's status says whether it passed. **Open PR** is refused (409) while they run, saying so, and until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
+After each turn that changed a file, `fact-check .fact` runs in the sandbox, after the turn's checkpoint, both in the background once the reply is in ([Interactive sessions](interactive-sessions.md#the-save-after-a-turn)), and the session's status says whether it passed. A turn that changed nothing keeps the last result. **Open PR** is refused (409) while they run, saying so, and until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
 
 A failed check is the agent's to fix, never the person's: its output goes to the agent alone, as data (`untrusted_block`), and starts the agent's own turn on it, with no message of the person and no `fact` message in the conversation. It does so twice at most per message of the person; the second asks the agent's reply to say in plain words what is wrong and what it needs, since it is the last before the session waits for the person. A message the person sent before such a fix started goes first, the failure with it, and their fixes start over. The prompts (`factory/.fact/prompts/edit.md`, `onboard.md`) tell the agent so.
 

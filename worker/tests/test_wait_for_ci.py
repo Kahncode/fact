@@ -33,7 +33,8 @@ async def test_pending_then_success(reporter: StepReporter, client: httpx.AsyncC
         [_run("lint", "completed", "success"), _run("test", "completed", "skipped", job_id=2)],
     ]
     statuses = [{"context": "ci/other", "state": "success", "target_url": "https://ci.test/1"}]
-    fake = FakeGitHub(polls=list(polls), statuses=statuses)
+    rules = [{"type": "pull_request", "parameters": {"required_approving_review_count": 1}}]  # requires no check
+    fake = FakeGitHub(polls=list(polls), statuses=statuses, rules=rules)
     result = await _wait(_activities(fake, reporter), run_id)
 
     assert result.outcome == StepOutcome.PASSED
@@ -51,7 +52,7 @@ async def test_failure_downloads_the_job_log(reporter: StepReporter, client: htt
         _run("sonar", "completed", "action_required", job_id=5, app="sonarcloud", app_id=SONAR_APP),
     ]
     statuses = [{"context": "ci/deploy", "state": "error", "description": "deploy broke", "target_url": None}]
-    required = [{"context": "sonar", "integration_id": SONAR_APP}]
+    required = [{"context": "test (windows)"}, {"context": "sonar", "integration_id": SONAR_APP}]
     rules = [{"type": "required_status_checks", "parameters": {"required_status_checks": required}}]
     protection = {"enabled": True, "required_status_checks": {"checks": [{"context": "ci/deploy", "app_id": None}]}}
     fake = FakeGitHub(polls=[runs], statuses=statuses, rules=rules, protection=protection, logs={42: log})
@@ -71,9 +72,24 @@ async def test_failure_downloads_the_job_log(reporter: StepReporter, client: htt
     assert (deploy["name"], deploy["conclusion"], deploy["log_excerpt"]) == ("ci/deploy", "error", "deploy broke")
 
 
-async def test_a_required_status_from_another_app_counts(reporter: StepReporter, run_id: str) -> None:
+async def test_required_checks_alone_decide(reporter: StepReporter, run_id: str) -> None:
     runs = [
         _run("test", "completed", "success"),
+        _run("lint", "in_progress", job_id=3),  # an Actions job the rules do not require: holds nothing
+        _run("docs", "completed", "failure", job_id=4),  # nor starts a fix
+        _run("lint-bot", "completed", "failure", job_id=2, app="lint-bot", app_id=99),
+    ]
+    rules = [{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "test"}]}}]
+    fake = FakeGitHub(polls=[runs], rules=rules)
+    result = await _wait(_activities(fake, reporter), run_id)
+
+    assert result.outcome == StepOutcome.PASSED
+    assert fake.seen.count(f"gh.test{CHECK_RUNS}") == 1  # the first poll where every required check passed
+
+
+async def test_a_required_status_from_another_app_counts(reporter: StepReporter, run_id: str) -> None:
+    runs = [
+        _run("test", "completed", "failure"),  # not required: not red
         _run("lint-bot", "completed", "failure", job_id=2, app="lint-bot", app_id=99),  # not required: not red
     ]
     statuses = [
@@ -88,7 +104,7 @@ async def test_a_required_status_from_another_app_counts(reporter: StepReporter,
     result = await _wait(_activities(fake, reporter), run_id)
 
     assert result.outcome == StepOutcome.FAILED_CHECKS
-    assert result.outputs["checks"] == 2  # noqa: PLR2004 - Actions' test and the required status
+    assert result.outputs["checks"] == 1  # the required status alone
     assert [f["name"] for f in result.outputs["failures"]] == ["ci/deploy"]
 
 
@@ -102,7 +118,7 @@ async def test_a_transient_error_reading_the_rules_only_skips_a_poll(reporter: S
 
     assert result.outcome == StepOutcome.FAILED_CHECKS  # not green from Actions alone while the rules were unreadable
     assert [f["name"] for f in result.outputs["failures"]] == ["ci/deploy"]
-    assert fake.seen.count(f"gh.test{CHECK_RUNS}") == TRANSIENT + 2  # the skipped polls, then complete twice
+    assert fake.seen.count(f"gh.test{CHECK_RUNS}") == TRANSIENT + 1  # the skipped polls, then the required check
 
 
 async def test_rules_the_app_may_not_read_leave_github_actions_to_decide(reporter: StepReporter, run_id: str) -> None:
@@ -115,7 +131,7 @@ async def test_rules_the_app_may_not_read_leave_github_actions_to_decide(reporte
 
 async def test_another_apps_passing_check_does_not_make_ci_green(reporter: StepReporter, run_id: str) -> None:
     runs = [
-        _run("test", "completed", "failure", job_id=3),
+        _run("test", "completed", "success", job_id=3),
         _run("lint-bot", "completed", "success", job_id=2, app="lint-bot", app_id=99),
     ]
     # a rule naming the check but requiring it from another App does not trust this one
@@ -124,8 +140,7 @@ async def test_another_apps_passing_check_does_not_make_ci_green(reporter: StepR
     result = await _wait(_activities(fake, reporter), run_id, timeout_s=0)
 
     assert result.outcome == StepOutcome.FAILED_CHECKS
-    assert result.outputs["pending"] == ["lint-bot"]  # the required one, from App 7, has not reported
-    assert [f["name"] for f in result.outputs["failures"]] == ["test"]
+    assert result.outputs == {"timed_out": True, "pending": ["lint-bot"]}  # the required one, from App 7, never came
 
 
 async def test_a_required_check_not_reported_yet_is_waited_for(reporter: StepReporter, run_id: str) -> None:
@@ -139,10 +154,13 @@ async def test_a_required_check_not_reported_yet_is_waited_for(reporter: StepRep
     assert [f["name"] for f in result.outputs["failures"]] == ["sonar"]
 
 
-async def test_a_required_check_that_never_reports_times_out(reporter: StepReporter, run_id: str) -> None:
+@pytest.mark.parametrize("runs", [[_run("test", "completed", "success")], []], ids=["other checks", "no check"])
+async def test_a_required_check_that_never_reports_times_out(
+    reporter: StepReporter, run_id: str, runs: list[dict]
+) -> None:
     protection = {"enabled": True, "required_status_checks": {"contexts": ["ci/deploy"]}}
-    fake = FakeGitHub(polls=[[_run("test", "completed", "success")]], protection=protection)
-    result = await _wait(_activities(fake, reporter), run_id, timeout_s=60)
+    fake = FakeGitHub(polls=[runs], protection=protection, workflows=[])
+    result = await _wait(_activities(fake, reporter), run_id, timeout_s=60, no_checks_grace_s=0)
 
     assert result.outcome == StepOutcome.FAILED_CHECKS
     assert result.outputs == {"timed_out": True, "pending": ["ci/deploy"]}
@@ -186,12 +204,16 @@ async def test_a_concluded_check_github_left_in_progress_is_done(
     assert "timed_out" not in result.outputs
 
 
-async def test_no_checks_at_all_pass_after_the_grace(reporter: StepReporter, run_id: str) -> None:
-    fake = FakeGitHub(polls=[[]])
-    result = await _wait(_activities(fake, reporter), run_id, no_checks_grace_s=0)
+@pytest.mark.parametrize(("workflows", "polls"), [(["ci.yml"], 3), ([], 1)], ids=["workflows", "no workflow"])
+async def test_no_checks_at_all_pass_after_the_grace_or_at_once_without_workflows(
+    reporter: StepReporter, run_id: str, workflows: list[str], polls: int
+) -> None:
+    fake = FakeGitHub(polls=[[]], workflows=workflows)
+    result = await _wait(_activities(fake, reporter), run_id, no_checks_grace_s=60)
 
     assert result.outcome == StepOutcome.PASSED
     assert result.outputs == {"checks": 0}
+    assert fake.seen.count(f"gh.test{CHECK_RUNS}") == polls  # a commit without workflows has no CI coming
     assert f"gh.test{PULL}" in fake.seen  # it made sure the PR does not conflict
 
 

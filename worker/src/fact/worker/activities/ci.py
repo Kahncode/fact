@@ -3,18 +3,20 @@
 
 The workflow polls every `CI_POLL` (30 s) until a poll ends the wait, passing each poll the wait's start, how long it
 has waited and whether every check was complete at the previous poll; no activity is held for the wait. A poll reads the
-commit's check runs and commit statuses, keeps only those fact trusts (GitHub Actions' and those the default branch's
-rules require, `fact.worker.ci_checks`; rules the App may not read leave Actions alone), counts a required check not
-reported on the commit yet as pending, and ends the wait once all are complete on two polls in a row, or once
-`timeout_s` passed; a transient GitHub error only skips a poll. The first poll shows the wait as a running `github`
+commit's check runs and commit statuses and keeps only those the default branch's rules count
+(`fact.worker.merge_rules`). Where the rules require checks, only those count, a required check not reported yet is
+pending, and the wait ends at the first poll where all are complete. Where they require none, GitHub Actions' checks
+count, and the wait ends once all are complete on two polls in a row. Either way it ends once `timeout_s` passed; a
+transient GitHub error only skips a poll. The first poll shows the wait as a running `github`
 step; the poll that ends it reports the step, from the wait's start. On a timeout, checks that already failed are
 reported as failures, else the step says `timed_out`. A failed GitHub Actions job's log goes to the artifact store; an
 excerpt of it that shows where it failed (`fact.worker.ci_excerpt`, at most `EXCERPT_BYTES`) goes in the step's
 `outputs["failures"]` (and as much as fits in its summary), for the fix session, which also gets the whole log in its
 workspace (`fact.worker.activities.ci_logs`).
-While no check has appeared, each poll also reads the PR: one that conflicts with its base (`mergeable_state` `dirty`)
-gets no `pull_request` workflow from GitHub, so the step fails at once with `outputs.conflict`; no check at all after
-`no_checks_grace_s` on a PR that does not conflict passes. Every poll first reads the PR's head: one outside the run's
+While no counted check has appeared, each poll also reads the PR: one that conflicts with its base (`mergeable_state`
+`dirty`) gets no `pull_request` workflow from GitHub, so the step fails at once with `outputs.conflict`. Where no check is
+required, a PR that does not conflict passes at once when its commit has no workflow file, else once no check came
+within `no_checks_grace_s` (`fact.worker.activities.ci_polls`). Every poll first reads the PR's head: one outside the run's
 own commits (`own_heads`, `fact.worker.pr_heads`) ends the wait `needs_human` at once, CI green or red, and the poll
 returns that head, for the workflow to end the run (`fact.sdk.heads`). Unchanged checks are read with their ETag across polls
 (`fact.worker.poll_cache`).
@@ -116,16 +118,19 @@ class CIActivities(CIPolls):
         if head is not None and foreign(head, spec.own_heads):
             return (await self._end(spec, notes, _taken_over(head))).model_copy(update={"head": head})
         polled = await self._poll(github, pr, notes, etags)
-        checks, waits = polled if polled is not None else (None, [])
+        checks, waits = (polled.checks, polled.waits) if polled is not None else (None, [])
         if checks is not None and spec.rerun_jobs:
             checks = _awaiting_rerun(checks, set(spec.rerun_jobs))
         done = spec.done_before
-        if checks is not None:
+        if polled is not None and checks is not None:
             awaiting = {w.check for w in waits}  # waiting for a person's approval, not for CI
             done = bool(checks) and all(c.done for c in checks if c.name not in awaiting)
-            if done and spec.done_before:  # twice in a row: suites that start late (`needs:`, other workflows) had time
+            # the required checks are named, so the first poll they all completed decides; with none required, twice
+            # in a row: suites that start late (`needs:`, other workflows) had time
+            if done and (spec.done_before or polled.rules.requires_checks):
                 return await self._end(spec, notes, lambda step: self._finish(github, spec, step, checks, waits))
-            if not checks and (ending := await self._no_checks(github, spec, notes)) is not None:
+            ending = None if polled.reported else await self._no_checks(github, spec, notes, polled.rules)
+            if ending is not None:
                 return await self._end(spec, notes, ending)
         if spec.waited_s >= spec.timeout_s:
             return await self._end(

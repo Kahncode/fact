@@ -9,6 +9,8 @@ work branch (`fact/<safe key>`, the run's task branch) as `PushActivities.checkp
 rejection is a foreign head, as for any task branch), and records on its step what the work branch changes against the
 default branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A
 clone with the merge of a commit stopped on a conflict pushes nothing (`conflict`, until the agent commits the merge).
+It returns each clone's head once done (`heads`), with which the session tells a turn that changed nothing. Its log
+gives the time of each part: the commit, the token, the secret check, LFS, the push and reading the changes.
 
 `land_plan`, the first part of a planning session's commit, is in `fact.worker.activities.land_plan`.
 
@@ -23,6 +25,7 @@ GitHub does not confirm is a warning on the step (`outputs.warning`), never a fa
 it expires.
 """
 
+import time
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 
@@ -40,14 +43,14 @@ from fact.worker.activities.push_common import (
     revoke_push_token,
     secret_refused,
 )
-from fact.worker.git_push import PushError, PushRejectedError, PushSecretError, push_branch
+from fact.worker.git_push import PushError, PushRejectedError, PushSecretError, push_branch, took
 from fact.worker.path_limit import refuse_outside
 from fact.worker.plan_changes import work_changes
 from fact.worker.plan_land import commit_pending, stopped_merge
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import Runner
-from fact.worker.workspace_git import WorkspaceGit
+from fact.worker.workspace_git import WorkspaceGit, branch_heads
 from temporalio import activity
 
 CHECKPOINT_STAGE = "checkpoint"
@@ -98,7 +101,8 @@ class PlanPushActivities(LandPlanActivities):
             and not pending
             and not any(retry or (b.head not in pushed and not b.on_default and b.head != b.remote) for b in branches)
         ):
-            return CheckpointResult(dirty=[repo.full_name for repo in spec.repos if await self._dirty(spec, repo)])
+            dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
+            return CheckpointResult(dirty=dirty, heads={b.repo.full_name: b.head for b in branches})
         inputs = {"mode": "planning"}
         async with self._reporter.step(
             spec.run_id, CHECKPOINT_STAGE, StepExecutor.SHELL, spec.attempt, inputs=inputs
@@ -113,7 +117,7 @@ class PlanPushActivities(LandPlanActivities):
                 step.finish(StepOutcome.FAILED_ERROR, warning, outputs={"warning": warning})
                 result = CheckpointResult(recorded=True, warning=warning)
         dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
-        return result.model_copy(update={"dirty": dirty})
+        return result.model_copy(update={"dirty": dirty, "heads": await branch_heads(self._runner, spec.handle)})
 
     async def _push_work(
         self, spec: CheckpointInput, clones: list[Clone], stopped: dict[str, list[str]], step: StepContext
@@ -139,7 +143,9 @@ class PlanPushActivities(LandPlanActivities):
         known = set(spec.pushed_heads)
         held = self._run_held(spec.run_id)
         for clone in clones:
-            await commit_pending(clone.git, step.log)
+            started = time.monotonic()
+            if await commit_pending(clone.git, step.log):
+                step.log(f"committed in {took(started)}")
             branch = await self._branch(spec, clone.repo)
             if branch is None:
                 continue
@@ -163,7 +169,9 @@ class PlanPushActivities(LandPlanActivities):
                     return CheckpointResult(pushed=pushed, recorded=True, foreign=foreign)
                 except PushSecretError as exc:
                     return secret_refused(branch.repo.full_name, exc, pushed, step)
+            started = time.monotonic()
             changes += await work_changes(clone.git, clone.repo.full_name, clone.repo.default_branch)
+            step.log(f"read the work branch's changes in {took(started)}")
         heads = ", ".join(f"{name} at {sha[:12]}" for name, sha in pushed.items())
         outputs: dict[str, object] = {"pushed": pushed, "changes": changes}
         if stopped:
@@ -212,8 +220,12 @@ class PlanPushActivities(LandPlanActivities):
         if self._github is None:
             yield None
             return
+        started = time.monotonic()
         token = await self._github.token(run_id, full_names, "write")
+        step.log(f"got the push's token in {took(started)}")
         try:
             yield token
         finally:
+            started = time.monotonic()
             await revoke_push_token(self._github, token, step)
+            step.log(f"revoked the push's token in {took(started)}")

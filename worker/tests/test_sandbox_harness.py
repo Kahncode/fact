@@ -1,5 +1,5 @@
 """
-`fact-harness` on a `docker` runner: installed once per factory SHA in a volume, mounted read-only, started offline.
+`fact-harness` and `fact-check` on a `docker` runner: installed once per factory SHA in a volume, read-only, offline.
 
 Docker is faked at `docker_cli.docker`: the fake fills a volume when `uv tool install` runs in it, and the harness
 starts from a volume only once that happened.
@@ -72,9 +72,10 @@ async def test_the_first_run_installs_the_harness_and_the_next_one_starts_it_off
     settings: Settings, docker: FakeDocker
 ) -> None:
     assert await sandbox_harness.ensure_volume(settings, IMAGE, SHA) == VOLUME
-    (install,) = docker.installs()
-    assert f"fact-harness @ git+https://github.com/Kahncode/fact@{SHA}#subdirectory=harness" in install
-    assert f"UV_PYTHON_INSTALL_DIR={sandbox_harness.HARNESS}/python" in install  # its Python is in the volume too
+    harness, sdk = docker.installs()  # fact-check and fact-scaffold beside the harness, at the same SHA
+    assert f"fact-harness @ git+https://github.com/Kahncode/fact@{SHA}#subdirectory=harness" in harness
+    assert f"fact-sdk @ git+https://github.com/Kahncode/fact@{SHA}#subdirectory=sdk" in sdk
+    assert f"UV_PYTHON_INSTALL_DIR={sandbox_harness.HARNESS}/python" in harness  # its Python is in the volume too
     docker.calls.clear()
 
     assert await sandbox_harness.ensure_volume(settings, IMAGE, SHA) == VOLUME  # the next run, same factory SHA
@@ -82,7 +83,7 @@ async def test_the_first_run_installs_the_harness_and_the_next_one_starts_it_off
     (check,) = docker.calls  # nothing installed: one start of the volume's harness, with no network
     assert check[check.index("--network") + 1] == "none"
     assert f"type=volume,source={VOLUME},target={sandbox_harness.HARNESS},readonly" in check
-    assert check[check.index("--entrypoint") + 1] == "/opt/fact-runner/harness/bin/fact-harness"
+    assert check[-2:] == ["/opt/fact-runner/harness/bin/fact-harness", "/opt/fact-runner/harness/bin/fact-check"]
 
 
 async def test_a_fill_that_fails_mounts_no_harness_and_is_not_tried_again(

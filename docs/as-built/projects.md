@@ -104,7 +104,7 @@ The App access check links to the App's install page (`fact.core.github.app_mode
 
 A default branch with classic branch protection is `unknown`, not advice: reading its required reviews needs the `Administration` permission, which fact never asks for. Rulesets are readable.
 
-What the workflows need of the merge settings comes from their `ChangeSet` steps, and from the step's defaults (squash, auto-merge on) when they cannot be read. A value set by code is left out.
+The merge check asks only that the workflows' merge methods are allowed: fact merges through the API and never uses GitHub's "Allow auto-merge". What the workflows need of the merge settings comes from their `ChangeSet` steps, and from the step's defaults (squash, auto-merge on) when they cannot be read. A value set by code is left out.
 
 ## Deleting a project
 

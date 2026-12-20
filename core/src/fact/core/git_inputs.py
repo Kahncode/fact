@@ -141,6 +141,9 @@ class CheckpointResult(_Input):
 
     With `CheckpointInput.changes`: `changes` sums what the step's commits changed and names their artifact; None when
     they changed no file (no artifact is written) or git could not say.
+
+    A planning checkpoint only: `heads` is each clone's head once it ended (full name -> SHA), which an `Interactive`
+    step compares with its turn's start to skip its check after a turn that changed nothing; empty when not read.
     """
 
     pushed: dict[str, str] = Field(default_factory=dict)
@@ -155,6 +158,7 @@ class CheckpointResult(_Input):
     wip: dict[str, str] = Field(default_factory=dict)
     committed: list[str] = Field(default_factory=list)
     changes: StepChanges | None = None
+    heads: dict[str, str] = Field(default_factory=dict)
 
 
 class WorkspaceChangedInput(_Input):

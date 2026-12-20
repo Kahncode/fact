@@ -16,6 +16,11 @@ from temporalio.testing import ActivityEnvironment
 REPO = "acme/widget"
 TOKEN = "ghs_merge_secret_42"  # noqa: S105 - fake
 OK = 200
+ACTIONS = {"slug": "github-actions", "id": 15368}
+
+
+def _check(name: str, status: str = "completed", conclusion: str | None = "success") -> dict:
+    return {"name": name, "status": status, "conclusion": conclusion, "app": ACTIONS}
 
 
 def _pr(number: int) -> PRRef:
@@ -34,12 +39,25 @@ class FakeGitHub:
     state_reads: int = 0  # reads of a refused PR's `mergeable_state`
     stale_reads: int = 0  # first reads after a refusal that still describe the previous head
     heads: dict[int, str] = field(default_factory=dict)  # a PR's head on GitHub, when not the one CI passed on
-    check_runs: list[dict] = field(
-        default_factory=lambda: [{"name": "ci", "status": "completed", "conclusion": "success"}]
-    )
+    check_runs: list[dict] = field(default_factory=lambda: [_check("ci")])
+    required: list[str] = field(default_factory=list)  # the checks the default branch's ruleset requires
+
+    def _rules(self, path: str) -> httpx.Response | None:
+        """Answer the repository and its default branch's rules; None for another path."""
+        if path == f"/repos/{REPO}":
+            return httpx.Response(200, json={"default_branch": "main"})
+        if path == f"/repos/{REPO}/rules/branches/main":
+            checks = [{"context": name} for name in self.required]
+            rule = {"type": "required_status_checks", "parameters": {"required_status_checks": checks}}
+            return httpx.Response(200, json=[rule] if checks else [])
+        if path == f"/repos/{REPO}/branches/main":
+            return httpx.Response(200, json={"name": "main", "protected": False})
+        return None
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
+        if (rules := self._rules(path)) is not None:
+            return rules
         if path.endswith("/check-runs"):
             return httpx.Response(200, json={"total_count": len(self.check_runs), "check_runs": self.check_runs})
         if path.endswith("/status"):
@@ -147,13 +165,20 @@ async def test_a_head_that_moved_after_ci_is_not_merged() -> None:
 
 
 @pytest.mark.parametrize(
-    "check",
+    ("checks", "required"),
     [
-        {"name": "ci", "status": "completed", "conclusion": "failure"},
-        {"name": "ci", "status": "in_progress", "conclusion": None},
+        ([_check("ci", conclusion="failure")], []),
+        ([_check("ci", "in_progress", None)], []),
+        ([_check("docs")], ["ci"]),  # a required check not reported yet
     ],
 )
-async def test_a_head_whose_ci_is_not_green_is_not_merged(check: dict) -> None:
-    fake = FakeGitHub(check_runs=[check])
+async def test_a_head_whose_ci_is_not_green_is_not_merged(checks: list[dict], required: list[str]) -> None:
+    fake = FakeGitHub(check_runs=checks, required=required)
     assert await _merge(fake, [_pr(7)]) == "refused"
     assert fake.merges == []
+
+
+async def test_a_check_the_rules_do_not_require_does_not_stop_the_merge() -> None:
+    checks = [_check("ci"), _check("docs", conclusion="failure"), _check("lint", "in_progress", None)]
+    fake = FakeGitHub(check_runs=checks, required=["ci"])
+    assert await _merge(fake, [_pr(7)]) == "merged"

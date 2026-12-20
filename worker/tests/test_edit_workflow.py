@@ -125,7 +125,7 @@ async def test_an_edit_limits_turns_to_fact_fixes_a_failed_check_by_itself_then_
     assert not any("did not pass" in m or "fact-check" in m for m in said)  # the check, to the agent alone
     turn_checkpoints = fakes.of(CHECKPOINT)[:2]
     assert all(c.planning and c.allowed_paths == [".fact/**"] for c in turn_checkpoints)
-    assert [s.argv[-2:] for s in session.scripts] == [["fact-check", ".fact"]] * 2
+    assert [s.argv for s in session.scripts] == [["fact-check", ".fact"]] * 2  # the worker's own: no uvx
     assert result.outcome == RunOutcome.SUCCEEDED
     assert fakes.of(OPEN_CHANGE_SET)[0].title == PR_TEXT["title"]
     change_set = [o.output for o in fakes.of(RECORD_OUTPUT) if o.output.key == CHANGE_SET_KEY]
@@ -199,3 +199,24 @@ async def test_an_edit_continuing_its_open_pr_opens_on_the_apis_continuation() -
     (opening,) = session.turns
     assert "Keep the old stage name" in (opening.instructions_context or "")
     assert "speak first" not in (opening.instructions_context or "")
+
+
+async def test_a_turn_that_changed_nothing_runs_no_check_and_keeps_open_pr_as_it_was() -> None:
+    session, fakes = Session([StepOutcome.PASSED]), FakeActivities()
+    # the second turn's checkpoint leaves the clone at its head of the turn's start (`branch_heads`), nothing dirty
+    fakes.checkpoints = [CheckpointResult(heads={REPO: "moved"}), CheckpointResult(heads={REPO: "start"})]
+    env = await time_skipping_env()
+    real = [session.agent_step, session.script_step, session.record_message]
+    async with workers(env.client, fakes, Edit, real=real):
+        handle = await env.client.start_workflow(
+            Edit.run, _input(), id="run-edit-unchanged", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            opened = await _waiting(handle, 1)
+            await _act(handle, SessionActionType.SEND, "What does the range allow?")
+            answered = await _waiting(handle, 2)
+        finally:
+            await terminate_if_running(handle)
+
+    assert len(session.scripts) == 1  # the opening turn's check alone
+    assert (opened.check_passed, answered.check_passed, answered.can_commit) == (True, True, True)

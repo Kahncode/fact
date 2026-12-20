@@ -23,21 +23,25 @@ Each poll first reads the PR's head. A commit the run does not own ends the run 
 
 ### Which checks count
 
-Only checks fact trusts decide: GitHub Actions' check runs, and the checks and statuses the default branch's rulesets and classic protection require. A rule that names an App matches only that App's check run. A commit status carries no App, so it matches only a rule that names none.
+The default branch's rulesets and classic protection say which checks count (`worker/src/fact/worker/merge_rules.py`), read on every poll:
 
-Any GitHub App can post a check on a commit, so any other check is ignored, neither green nor red, and named in the step's log.
+- **Rules that require checks:** those alone count. A rule that names an App matches only that App's check run. A commit status carries no App, so it matches only a rule that names none. A required check that has not reported yet is pending, since GitHub blocks the merge until it does, also when no check at all has appeared.
+- **Rules that require none**, including rules that only ask for a PR or a review: GitHub Actions' check runs count.
+
+Any GitHub App can post a check on a commit, so a check that does not count is ignored: it holds nothing, starts no fix, does not stop the merge, and is named in the step's log.
 
 Rules the App may not read (403, 404) leave GitHub Actions alone to decide, and the log says so. Any other error reading them skips the poll.
 
-A required check that has not reported yet is pending, since GitHub blocks the merge until it does.
+The merge reads the same rules before it merges (`not_green`, in `worker/src/fact/worker/activities/merge.py`), and so does a planning session's commit (`merge_plan_pr`): a check that does not count never stops either.
 
 `success`, `neutral` and `skipped` pass; any other conclusion fails. Only the latest run of each check counts, and at most 1,000 check runs of a commit are read.
 
 ### When the wait ends
 
-- **Every check complete on two polls in a row.** Suites that start late (`needs:`, other workflows) appear after the first ones finish, so one complete poll could pass a commit whose CI has not ended.
-- **A conflict with the base**, read while no check has appeared: it fails at once with `outputs.conflict`. GitHub starts no `pull_request` workflow on a conflicting PR, so its missing checks must not pass as a repository without CI.
-- **No check at all after 5 minutes**, without a conflict: it passes, as a repository without CI. A commit whose only checks are ignored is one too. Required checks are read only once some check has appeared, so a commit with none passes here even where a rule requires one, and GitHub then refuses the merge.
+- **Where checks are required, at the first poll where every required check is complete.** They are named, so nothing can start late unseen.
+- **Where none is, every check complete on two polls in a row.** Suites that start late (`needs:`, other workflows) appear after the first ones finish, so one complete poll could pass a commit whose CI has not ended.
+- **A conflict with the base**, read while no counted check has appeared: it fails at once with `outputs.conflict`. GitHub starts no `pull_request` workflow on a conflicting PR, so its missing checks must not pass as a repository without CI.
+- **No CI coming**, without a conflict, where the rules require no check: a commit without a workflow file in `.github/workflows` passes at once. One with workflows passes after 5 minutes without a check: none of them runs for this change. A commit whose only checks are ignored is one too. Rules the App could not read keep the 5 minutes even without workflows, since they may require another App's check.
 - **60 minutes**: failures already known are reported as failures; with none, or when the last poll could not read CI, `outputs.timed_out`.
 
 A job that waits for a deployment approval is neither pending nor failed and never counts toward the 60 minutes ([Change sets](change-sets.md)).

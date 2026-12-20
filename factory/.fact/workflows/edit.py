@@ -11,9 +11,9 @@ One `Interactive` step on the factory's prompt `edit`, given fact's SDK API snap
 rules, in a light workspace: the subject's home alone, checked out on the session's work branch, nothing of it run.
 It is a planning session (`planning`): each turn checkpoints to the work branch, and an idle stop or Pause keeps the
 draft (Resume, Discard), as planning's. Its turns may change only `.fact/**` (`paths`): a turn that changed another path
-is restored to where it started and pushes nothing. After each turn `check` runs `fact-check .fact` in the sandbox,
-with fact's SDK from `main` (the factory's version until 1.0, as onboarding's check), and the session's status says
-whether it passed. **Open PR** (`commit_pr`, the session's commit) is refused until the last check passed; it pushes
+is restored to where it started and pushes nothing. After each turn that changed a file `check` runs `fact-check .fact`
+in the sandbox, the worker's own fact version installed on the runner ahead (`fact.worker.fact_tools`: nothing fetched
+during a turn), and the session's status says whether it passed; a turn that changed nothing keeps the last result. **Open PR** (`commit_pr`, the session's commit) is refused until the last check passed; it pushes
 the work branch, opens the PR on the home with the agent's title and summary (the step's output) and ends the run
 `succeeded` with its change set `open`. fact never merges it and checks nothing on GitHub: the person reviews it.
 A new session on an edit whose PR is open opens on the API's continuation (`RunInput.opening_context`: the conversation,
@@ -31,8 +31,6 @@ from fact.sdk import (
     workflow,
 )
 
-FACT_SDK = "fact-sdk @ git+https://github.com/Kahncode/fact@main#subdirectory=sdk"
-UVX = ["uvx", "--python", "3.15", "--from", FACT_SDK]
 FACT_PATHS = (".fact/**",)  # the only paths a turn may change
 # Read, search and edit files, and run git: no general shell, so nothing of the repository runs (Claude Code's names)
 AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
@@ -53,7 +51,7 @@ class Edit(Workflow):
     planning = True  # checkpoints push the session's work branch; Open PR opens it as a PR, never merged by fact
     harness = claude_code(model="opus", tools=AGENT_TOOLS)
 
-    check = Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False)
+    check = Script("Check .fact/", run=["fact-check", ".fact"], writes=False)
     edit = Interactive(
         "Edit .fact/", prompt="edit", output=PRDescription, paths=FACT_PATHS, check=check, commit_label="Open PR"
     )

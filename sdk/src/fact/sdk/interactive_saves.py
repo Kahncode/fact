@@ -16,6 +16,10 @@ A check that failed is the agent's to fix, never the person's (`docs/spec/ui-cha
 the agent's notes, marked as data, and no message of fact's says it; the session starts the agent's own turn on it
 (`fix_due`), twice at most per message of the person (`FIXES`). A message of the person's sent before that turn
 started goes first, the failure with it.
+
+The check runs after a turn unless the turn changed nothing: a step limited to paths whose planning checkpoint left
+every clone at its head of the turn's start (`CheckpointResult.heads`), nothing uncommitted, keeps the last check's
+result, and Open PR stays as it was. The first turn's check always runs.
 """
 
 import asyncio
@@ -62,12 +66,15 @@ class InteractiveSaveSteps(InteractiveRecords):
         step = session.step
         try:
             checkpoint_at = workflow.now()
+            limit = self.run.checkpoints.limit
+            since = dict(limit.since) if limited and limit is not None else {}  # each clone's head at the turn's start
             outside = await self._checkpoint(session, limited=limited)
             if outside:
                 await self._outside(session, outside)
             if step.writes:
                 await self._checkpoint_problem(session)
-            if step.check is not None:
+            unchanged = session.check_passed is not None and self._unchanged(step.writes, since)
+            if step.check is not None and not unchanged:  # a turn that changed nothing keeps the last result
                 await self._check(session)
             if clock is not None and (step.writes or step.check is not None):  # a read-only turn has no checkpoint
                 clock.checkpointed(checkpoint_at)
@@ -85,6 +92,15 @@ class InteractiveSaveSteps(InteractiveRecords):
         finally:
             outside = checkpoints.unlimit() if limited else {}
         return outside
+
+    def _unchanged(self, writes: bool, since: dict[str, str]) -> bool:  # noqa: FBT001 - the step's `writes`
+        """
+        Whether the turn's checkpoint left every clone at its head of the turn's start, with nothing uncommitted.
+
+        Read only with a paths limit (`since`, AI edit's `.fact/**`) on a writing step; otherwise it may have changed.
+        """
+        checkpoints = self.run.checkpoints
+        return bool(writes and since) and checkpoints.heads_after == since and checkpoints.dirty == []
 
     async def _settle(self, clock: TurnClock | None = None) -> None:
         """

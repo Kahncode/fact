@@ -2,7 +2,9 @@
 `merge_change_set`: merge a run's PRs through the GitHub App, each only at the head commit CI passed on.
 
 Before merging a PR it checks that the PR's head is still the commit the run pushed and CI passed on, and that every
-check run and commit status there is complete and passing; if not, it merges nothing more and says `refused`. The merge
+check the default branch's rules count there (`fact.worker.merge_rules`: the required ones, else GitHub Actions') is
+complete and passing; if not, it merges nothing more and says `refused`. A check the rules do not count does not stop
+it. The merge
 itself names that commit too (`sha`), so a push in between is refused by GitHub.
 
 PRs are merged in order, skipping any already merged (a retried attempt, or an earlier round after the base moved on);
@@ -22,6 +24,7 @@ from fact.core.github import GitHubAccess, GitHubError
 from fact.core.github.checks import list_checks
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
+from fact.worker.merge_rules import read_rules
 from fact.worker.pull_requests import OUT_OF_DATE_STATES, merge_state
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -34,12 +37,17 @@ BASE_MODIFIED = "base branch was modified"  # GitHub's refusal when the base mov
 
 
 async def not_green(client: httpx.AsyncClient, pr: PRRef, current: dict[str, Any]) -> str | None:
-    """Why the PR must not merge at `pr.head_sha`: its head moved on since CI, or CI there is not all green; else None."""
+    """
+    Why the PR must not merge at `pr.head_sha`: its head moved on since CI, or a check the rules count is not green.
+
+    None when it may merge. The plan's commit (`fact.worker.activities.plan_pr`) asks it too.
+    """
     head = (current.get("head") or {}).get("sha")
     if head != pr.head_sha:
         return f"head is {head}, not the commit CI passed on"
     checks = await list_checks(client, pr.repo, pr.head_sha)
-    if bad := [c.name for c in checks if not c.done or c.failed]:
+    rules = await read_rules(client, pr.repo)
+    if bad := rules.blocking(checks):
         return "CI not green: " + ", ".join(bad)
     return None
 
