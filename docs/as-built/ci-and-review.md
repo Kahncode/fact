@@ -32,7 +32,7 @@ Any GitHub App can post a check on a commit, so a check that does not count is i
 
 Rules the App may not read (403, 404) leave GitHub Actions alone to decide, and the log says so. Any other error reading them skips the poll.
 
-The merge reads the same rules before it merges (`not_green`, in `worker/src/fact/worker/activities/merge.py`), and so does a planning session's commit (`merge_plan_pr`): a check that does not count never stops either.
+The merge reads the same rules before it merges (`not_green`, in `worker/src/fact/worker/activities/merge.py`): a check that does not count never stops it. A planning session's commit (`merge_plan_pr`) waits instead for GitHub's `mergeable_state`, and reads these rules only to name the required checks it waits on or that failed ([Planning](planning.md#when-it-merges)).
 
 `success`, `neutral` and `skipped` pass; any other conclusion fails. Only the latest run of each check counts, and at most 1,000 check runs of a commit are read.
 
