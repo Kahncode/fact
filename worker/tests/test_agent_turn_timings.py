@@ -22,6 +22,8 @@ async def test_a_warm_turn_returns_its_timings_for_the_workflow_and_records_none
     assert timings.start_type == TurnStart.WARM
     assert timings.model_ms == 4200  # noqa: PLR2004
     assert timings.agent_start_ms is not None
+    # fact's own part, apart from the model's: the prompt, the inputs and files, the command, and the step's finish
+    assert None not in (timings.inputs_ms, timings.files_ms, timings.command_ms, timings.finish_ms)
     assert TIMINGS_KEY not in (await env.step())["outputs"]  # the workflow records them, completed, once it ended
 
 

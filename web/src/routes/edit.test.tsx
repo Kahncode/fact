@@ -43,6 +43,7 @@ const WAITING: Schemas["SessionStatus"] = {
   can_apply: false,
   plan_complete: false,
   can_commit: false,
+  saving: false,
   output: { title: "chore: raise the fact range", summary: "To 0.5." },
 };
 const PR = { repo: "acme/home", number: 7, url: "https://github.com/acme/home/pull/7" };

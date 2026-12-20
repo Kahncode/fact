@@ -15,16 +15,25 @@ const STARTS: Record<string, string> = {
 };
 
 // each phase in the order a turn runs them, by its field
+// (the total ends at the reply; the checkpoint runs after it, in the background)
 const PHASES: [field: string, term: string][] = [
+  ["save_wait_ms", "Last turn's save"],
   ["slot_wait_ms", "Slot wait"],
   ["workspace_ms", "Workspace"],
   ["container_start_ms", "Container start"],
   ["restore_ms", "Session restore"],
+  ["turn_start_ms", "Turn start"],
+  ["step_start_ms", "Step start"],
   ["agent_start_ms", "Agent start"],
+  ["inputs_ms", "Inputs"],
+  ["files_ms", "Request files"],
+  ["command_ms", "Command start"],
   ["first_token_ms", "Request to first token"],
   ["model_ms", "Model"],
-  ["checkpoint_ms", "Checkpoint"],
+  ["finish_ms", "Step finish"],
+  ["reply_ms", "Reply recorded"],
   ["total_ms", "Total"],
+  ["checkpoint_ms", "Checkpoint"],
 ];
 
 /** A duration in milliseconds: tenths of a second under a minute, else as other durations are shown. */

@@ -38,7 +38,7 @@ from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.secrets import MissingSecretError, fill, missing_problem, runner_secrets
 from fact.worker.step_inputs import record_agent
-from fact.worker.turn_timing import TurnTiming
+from fact.worker.turn_timing import step_timing
 from fact.worker.usage_watch import OnUsage, Refusal
 from fact.worker.workspace_git import branch_heads, moved_warning
 from temporalio import activity
@@ -108,7 +108,7 @@ class AgentActivities:
             model=spec.harness.model,
             name=spec.prompt_name,
         )
-        progress = Progress(spec.stage_id, TurnTiming(spec.message_at))
+        progress = Progress(spec.stage_id, step_timing(spec.message_at))
         progress.report()
         try:
             async with reporter as step:
@@ -129,7 +129,8 @@ class AgentActivities:
             raise RuntimeError(msg)
         outputs = step.result.outputs if step.step_id is None else {**step.result.outputs, "step_id": step.step_id}
         if progress.timings is not None:  # an interactive turn's: the workflow completes and records them
-            outputs = {**outputs, TIMINGS_KEY: progress.timings.model_dump(mode="json", exclude_none=True)}
+            timings = progress.timing.finished(progress.timings)  # the step ended now, its outcome recorded
+            outputs = {**outputs, TIMINGS_KEY: timings.model_dump(mode="json", exclude_none=True)}
         return step.result.model_copy(update={"session_id": progress.session_id, "outputs": outputs})
 
     async def _fact_harness(self, spec: AgentStepInput) -> list[str]:
@@ -160,10 +161,17 @@ class AgentActivities:
         executable = await self._runner.fact_harness(spec.handle, sha)  # installed ahead (`docker`), else uvx
         return harness_command(name, executable=executable, ref=sha) + command[2:]
 
-    async def _start(self, spec: AgentStepInput, step: StepContext) -> tuple[HarnessRequest, str]:
-        """Render the prompt, record the step's inputs and write the request; return it and the attempt's folder."""
+    async def _start(
+        self, spec: AgentStepInput, step: StepContext, progress: Progress
+    ) -> tuple[HarnessRequest, str, list[str]]:
+        """
+        Render the prompt; return the request, the attempt's folder and the harness command.
+
+        Then the step's inputs are recorded, the request written and the command resolved side by side: a person may
+        wait on the turn. The first failure of the three is the step's, as it would be alone.
+        """
         prompt, schema, values, instructions = await self._prompts.prompt(spec, await self._prompts.handoff(spec, step))
-        await record_agent(step, spec, values, prompt, instructions)  # the step's Inputs
+        progress.timing.mark_rendered()
         isolation = "none" if self._runner.capabilities().isolation == "none" else "container"
         request = HarnessRequest(
             prompt=prompt,
@@ -181,10 +189,20 @@ class AgentActivities:
         )
         folder = harness_files.attempt_folder(self._runner, spec.handle, spec.stage_id, spec.attempt)
         try:
+            async with asyncio.TaskGroup() as group:
+                group.create_task(record_agent(step, spec, values, prompt, instructions))  # the step's Inputs
+                group.create_task(self._prepare(spec, folder, request))
+                command = group.create_task(self._command(spec))
+        except ExceptionGroup as failed:
+            raise failed.exceptions[0] from None
+        progress.timing.mark_written()
+        return request, folder, command.result()
+
+    async def _prepare(self, spec: AgentStepInput, folder: str, request: HarnessRequest) -> None:
+        try:
             await harness_files.prepare(self._runner, spec.handle, folder, request.model_dump_json())
         except RunnerError as exc:
             raise ApplicationError(str(exc)) from exc  # the runner's trouble: retried
-        return request, folder
 
     async def _run(self, spec: AgentStepInput, step: StepContext, progress: Progress) -> None:
         try:
@@ -197,8 +215,7 @@ class AgentActivities:
             step.finish(StepOutcome.FAILED_ERROR, summary, {SESSION_END_OUTPUT: "credential_error"})
             return
         step.held = held
-        request, folder = await self._start(spec, step)
-        argv = await self._command(spec)
+        request, folder, argv = await self._start(spec, step, progress)
         env = harness_env | harness_files.protocol_env(self._runner, folder)
         if spec.steering:  # a person's instructions, appended by `deliver_steering` while it runs
             env[STEERING_ENV] = harness_files.steering_path(self._runner, spec.handle, spec.stage_id, spec.attempt)
@@ -215,7 +232,9 @@ class AgentActivities:
         interval = self._follow_interval or (INTERACTIVE_FOLLOW_INTERVAL_S if interactive else FOLLOW_INTERVAL_S)
         run = HarnessRun(self._runner, spec.handle, folder, step, progress, interval, push=interactive)
         try:
+            progress.timing.mark_command()
             code = await run.run(argv, env)
+            progress.timing.mark_ended()
             result = await harness_files.read_result(self._runner, spec.handle, folder)
             step.reported_usage = progress.reported_usage() if isinstance(result, str) else result.usage
         except OSError as exc:  # the command does not exist or cannot start: the step failed

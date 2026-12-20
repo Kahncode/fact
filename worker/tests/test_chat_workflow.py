@@ -54,7 +54,9 @@ def _input() -> RunInput:
 async def _waiting(handle: WorkflowHandle, turns: int) -> dict:
     def ready(status: object) -> bool:
         session = getattr(status, "session", None)
-        return session is not None and session.state == SessionState.WAITING and session.turns == turns
+        if session is None or session.saving:  # the last turn's checkpoint and check still run
+            return False
+        return session.state == SessionState.WAITING and session.turns == turns
 
     status = await until_status(handle, ready, idle=True, timer=True)
     assert status.session is not None

@@ -6995,6 +6995,11 @@ export interface components {
              * @default
              */
             reply: string;
+            /**
+             * Saving
+             * @default false
+             */
+            saving: boolean;
             /** Session Id */
             session_id?: string | null;
             /** Stage Id */

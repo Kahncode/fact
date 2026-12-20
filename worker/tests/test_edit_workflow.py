@@ -23,7 +23,9 @@ from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import REPO_ROOT
 from fact.core.step_inputs import AgentStepInput, ScriptStepInput
 from fact.core.types import RunInput, RunResult, StepResult, Task
+from fact.sdk.interactive_turns import FIX, LAST_FIX
 from gate_harness import until_status
+from interactive_holds import Holds, held
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import workers
@@ -66,6 +68,10 @@ class Session:
     async def record_message(self, spec: RecordMessageInput) -> None:
         self.messages.append(spec)
 
+    @property
+    def real(self) -> list:
+        return [self.agent_step, self.script_step, self.record_message]
+
 
 def _input() -> RunInput:
     task = Task(key="fact:_factory/edit-1", id="edit-1", title="Edit .fact/ of widget", body="")
@@ -77,7 +83,9 @@ def _input() -> RunInput:
 async def _waiting(handle: WorkflowHandle, turns: int) -> SessionStatus:
     def ready(status: object) -> bool:
         session = getattr(status, "session", None)
-        return session is not None and session.state == SessionState.WAITING and session.turns == turns
+        if session is None or session.saving:  # the last turn's checkpoint and check still run
+            return False
+        return session.state == SessionState.WAITING and session.turns == turns
 
     status = await until_status(handle, ready, idle=True, timer=True)
     assert status.session is not None
@@ -88,34 +96,33 @@ async def _act(handle: WorkflowHandle, action: SessionActionType, text: str = ""
     await handle.execute_update(SEND_MESSAGE, SessionAction(action=action, text=text, author="Ada"))
 
 
-async def test_an_edit_limits_turns_to_fact_refuses_open_pr_until_the_check_passes_then_opens_the_pr() -> None:
+async def test_an_edit_limits_turns_to_fact_fixes_a_failed_check_by_itself_then_opens_the_pr() -> None:
     session, fakes = Session([StepOutcome.FAILED_CHECKS, StepOutcome.PASSED]), FakeActivities()
     fakes.checkpoints = [CheckpointResult(recorded=True, refused="outside .fact/**, nothing pushed", outside=OUTSIDE)]
     env = await time_skipping_env()
-    real = [session.agent_step, session.script_step, session.record_message]
-    async with workers(env.client, fakes, Edit, real=real):
+    async with workers(env.client, fakes, Edit, real=session.real):
         handle = await env.client.start_workflow(
             Edit.run, _input(), id="run-edit", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
         try:
-            opened = await _waiting(handle, 1)
-            with pytest.raises(WorkflowUpdateFailedError) as refused:
-                await _act(handle, SessionActionType.COMMIT)
-            await _act(handle, SessionActionType.SEND, "Move the range")
-            fixed = await _waiting(handle, 2)
+            fixed = await _waiting(handle, 2)  # the opening turn, then the agent's own fix: nobody wrote
             await _act(handle, SessionActionType.COMMIT)
             result = await handle.result()
         finally:
             await terminate_if_running(handle)
 
-    assert "did not pass" in str(refused.value.cause)
-    assert (opened.check_passed, opened.can_commit, fixed.check_passed, fixed.can_commit) == (False, False, True, True)
-    opening, second = session.turns
+    assert (fixed.check_passed, fixed.can_commit) == (True, True)
+    opening, fix = session.turns
     assert "speak first" in (opening.instructions_context or "")  # no first message: the agent opens
-    # the agent hears of the reset and of the failed check with the next message
-    assert "src/app.py" in second.context
-    assert "cannot import name 'Old'" in second.context
-    assert any(m.author_type == AuthorType.FACT and "src/app.py" in m.body for m in session.messages)
+    # the fix hears of the reset and of the failed check, its output as data
+    assert "src/app.py" in fix.context
+    assert "<untrusted-data>" in fix.context
+    assert "cannot import name 'Old'" in fix.context
+    assert FIX in fix.context
+    assert not [m for m in session.messages if m.author_type == AuthorType.PERSON]
+    said = [m.body for m in session.messages if m.author_type == AuthorType.FACT]
+    assert any("src/app.py" in m for m in said)  # the paths outside the limit, to the person too
+    assert not any("did not pass" in m or "fact-check" in m for m in said)  # the check, to the agent alone
     turn_checkpoints = fakes.of(CHECKPOINT)[:2]
     assert all(c.planning and c.allowed_paths == [".fact/**"] for c in turn_checkpoints)
     assert [s.argv for s in session.scripts] == [["fact-check", ".fact"]] * 2  # the worker's own: no uvx
@@ -127,13 +134,60 @@ async def test_an_edit_limits_turns_to_fact_refuses_open_pr_until_the_check_pass
     assert {report.event for report in fakes.of(REPORT_STATUS)} == {"run_started"}  # nothing holds its task
 
 
+async def test_an_edit_waits_for_the_person_after_two_failed_fixes_and_fixes_again_after_their_message() -> None:
+    failed, passed = StepOutcome.FAILED_CHECKS, StepOutcome.PASSED
+    session = Session([failed, failed, failed, failed, passed])
+    env = await time_skipping_env()
+    async with workers(env.client, FakeActivities(), Edit, real=session.real):
+        handle = await env.client.start_workflow(
+            Edit.run, _input(), id="run-edit-fixes", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            stuck = await _waiting(handle, 3)  # the opening turn and two fixes
+            with pytest.raises(WorkflowUpdateFailedError) as refused:
+                await _act(handle, SessionActionType.COMMIT)
+            await _act(handle, SessionActionType.SEND, "Keep the old stage")
+            fixed = await _waiting(handle, 5)  # the person's turn, then one fix of its own
+        finally:
+            await terminate_if_running(handle)
+
+    assert (stuck.check_passed, stuck.can_commit, fixed.check_passed) == (False, False, True)
+    assert "did not pass" in str(refused.value.cause)
+    _, first_fix, last_fix, answer, fix = session.turns
+    assert (FIX in first_fix.context, LAST_FIX in last_fix.context) == (True, True)
+    assert answer.context.endswith("Keep the old stage")  # the failure goes with the message
+    assert "cannot import name 'Old'" in answer.context
+    assert FIX in fix.context  # its fixes started over
+    assert all(m.author_type != AuthorType.FACT for m in session.messages)  # fact never says the check
+
+
+async def test_a_message_sent_while_the_turn_saves_goes_before_the_fix_with_the_failure() -> None:
+    session, fakes = Session([StepOutcome.FAILED_CHECKS, StepOutcome.PASSED]), Holds()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Edit, real=session.real):
+        handle = await env.client.start_workflow(
+            Edit.run, _input(), id="run-edit-message-first", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            hold = fakes.hold(CHECKPOINT)
+            await held(hold)
+            await _act(handle, SessionActionType.SEND, "Move the range")
+            hold.release.set()
+            await _waiting(handle, 2)
+        finally:
+            await terminate_if_running(handle)
+
+    _, answer = session.turns  # no fix of its own between
+    assert answer.context.endswith("Move the range")
+    assert "cannot import name 'Old'" in answer.context
+    assert FIX not in answer.context
+
+
 async def test_an_edit_continuing_its_open_pr_opens_on_the_apis_continuation() -> None:
     session = Session([StepOutcome.PASSED])
     continued = _input().model_copy(update={"opening_context": "Continues this AI edit: Keep the old stage name"})
     env = await time_skipping_env()
-    async with workers(
-        env.client, FakeActivities(), Edit, real=[session.agent_step, session.script_step, session.record_message]
-    ):
+    async with workers(env.client, FakeActivities(), Edit, real=session.real):
         handle = await env.client.start_workflow(
             Edit.run, continued, id="run-edit-continued", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )

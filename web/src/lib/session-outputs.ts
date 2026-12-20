@@ -59,11 +59,15 @@ function taskWords(proposal: Proposal | undefined): string {
   );
 }
 
+/** Why Commit plan and Open PR are off while the last turn's changes are saved, in the background. */
+export const SAVING = "Saving the last turn's changes: this waits until they are saved";
+
 /** Why Open PR is off, or undefined when the session may open its PR. */
 export function openPrWhy(live: Session | undefined, stale: boolean): string | undefined {
   if (!live) return "The agent has not started yet";
   if (live.state === "committing") return "The PR is being opened";
   if (live.state !== "waiting" || stale) return "The agent is working: wait for its answer";
+  if (live.saving) return SAVING;
   if (live.check_passed == null)
     return `${CHECK} has not run yet: it runs after the agent's next turn`;
   if (!live.check_passed) return `The last ${CHECK} did not pass`;

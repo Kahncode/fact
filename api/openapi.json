@@ -9454,6 +9454,11 @@
             "title": "Reply",
             "type": "string"
           },
+          "saving": {
+            "default": false,
+            "title": "Saving",
+            "type": "boolean"
+          },
           "session_id": {
             "anyOf": [
               {
