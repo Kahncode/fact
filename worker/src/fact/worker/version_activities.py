@@ -42,6 +42,7 @@ from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.onboarding import OnboardingActivities
 from fact.worker.activities.plan_pr import PlanPRActivities
+from fact.worker.activities.prepared import PreparedActivities
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.result import ResultActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
@@ -152,11 +153,12 @@ def _control_activities(c: _Control) -> list[Activity]:
 def _workspace_activities(
     runner: Runner, reporter: StepReporter, default_sandbox: str | None, slots: Slots | None, extra: dict
 ) -> list[Activity]:
-    """Return every workspace activity of a version (`extra`: `on_usage`, `secrets`, the push's GitHub and held)."""
+    """Return every workspace activity of a version (`extra`: `on_usage`, `secrets`, the push's GitHub and held, settings)."""
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
     agent = AgentActivities(reporter, runner, extra["on_usage"], secrets=extra["secrets"], base_root=extra["base_root"])
     sessions, shell = SessionActivities(runner, reporter), ShellActivities(runner, reporter)
     steering = SteeringActivities(runner)
+    prepared = PreparedActivities(runner, extra["settings"], agent, extra["secrets"], default_sandbox)
     push = PushActivities(runner, extra["run_github"], reporter, held=extra["held"])  # no push may carry them
     return [
         workspace.prepare_workspace,
@@ -176,6 +178,9 @@ def _workspace_activities(
         steering.steering_delivered,
         sessions.save_session,
         sessions.restore_session,
+        prepared.prepare_chat,
+        prepared.prepare_agent,
+        prepared.discard_prepared,
         DescribeActivities(runner, extra["base_root"]).describe_change_set,
         CILogActivities(runner, reporter).write_ci_logs,
         ResultActivities(runner, reporter, extra["held"]).store_result,  # no stored commit may carry them
@@ -225,6 +230,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     reporter = reporter_on(http)
     default_sandbox = project.default_sandbox if project else None
     extra = {"on_usage": on_usage, "secrets": secrets, "run_github": run_github, "held": runner_held}
+    extra["settings"] = settings
     # a version extending a base: a prompt or template its home's clone lacks comes from the combined `.fact/`; the
     # factory project's: its runs' prompts come from the folder it was loaded from
     own_folder = project is not None and (project.base is not None or is_factory(project.project))

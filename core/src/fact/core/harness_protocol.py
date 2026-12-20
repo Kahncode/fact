@@ -87,6 +87,10 @@ class HarnessRequest(_Model):
     `instructions` (an interactive turn, on a harness declaring `instructions`) are the rules the agent works by: the
     harness puts them in its agent's system prompt on every turn, and `prompt` is then the person's message exactly as
     they wrote it, so a message starting with `/<name>` runs that command. None: the prompt holds everything.
+
+    `prepare` (a chat prepared ahead of its first message, on a harness declaring `prepare`, with `keep_alive_s`) asks
+    the harness to start the session's live agent and leave it waiting, its prompt unused and no model called: the
+    first turn of the same launch takes it (`fact.core.prepared_sessions`). It resumes `resume_session_id` when set.
     """
 
     prompt: str
@@ -101,6 +105,7 @@ class HarnessRequest(_Model):
     keep_alive_s: float | None = Field(default=None, gt=0)
     working_directory: str | None = None  # relative to the workspace root; None: the root
     instructions: str | None = None
+    prepare: bool = False
 
 
 class _Event(_Model):
@@ -261,6 +266,8 @@ class HarnessResult(_Model):
     # a live session's turn (`keep_alive_s`): True when its running process took it, False when one started for it;
     # None for a harness that keeps none
     live_reused: bool | None = None
+    # and True when that process was started ahead of the session's first turn, by a prepared session
+    live_prepared: bool | None = None
     detail: str = ""
     usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)
     # what ran behind the request's harness and model, as the agent CLI reported them; None when it reported nothing

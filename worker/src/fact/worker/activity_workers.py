@@ -19,7 +19,7 @@ enforce; how many workspaces one runner holds, its slots. Each run's workspace s
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE
+from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_CHAT, PREPARE_WORKSPACE
 from fact.core.activity_specs import Zone, spec_for
 from fact.worker.deployments import deployment_config
 from fact.worker.error_reports import ErrorReportInterceptor
@@ -76,7 +76,8 @@ def activity_workers(  # noqa: PLR0913 - the queues are keyword-only
     `control`: the control activities on the control queue (the control worker's). `workspace_queue`: every workspace
     activity on the runner machine's queue; `pool_queue`: `prepare_workspace` alone on its pool's queue, polled only
     while `slots` has one free (the runner's); `past_cap_queue`: `prepare_workspace` alone again, on the pool's
-    past-cap queue, polled whatever the slots (a light workspace a person waits on).
+    past-cap queue, polled whatever the slots (a light workspace a person waits on), with `prepare_chat` (a chat's
+    session prepared while the person types, `fact.core.prepared_sessions`).
     """
     zones = by_zone(activities)
     common: dict[str, Any] = {
@@ -99,6 +100,7 @@ def activity_workers(  # noqa: PLR0913 - the queues are keyword-only
     if pool_queue is not None and prepare:
         tuner = {} if slots is None else {"tuner": pool_tuner(slots)}
         workers.append(Worker(client, activities=prepare, task_queue=pool_queue, **common, **tuner))
-    if past_cap_queue is not None and prepare:
-        workers.append(Worker(client, activities=prepare, task_queue=past_cap_queue, **common))
+    chat = [fn for fn in zones["workspace"] if activity_name(fn) == PREPARE_CHAT]  # a chat prepared ahead: no slot
+    if past_cap_queue is not None and prepare + chat:
+        workers.append(Worker(client, activities=prepare + chat, task_queue=past_cap_queue, **common))
     return workers

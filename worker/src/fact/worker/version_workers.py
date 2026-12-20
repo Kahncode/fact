@@ -4,7 +4,8 @@ The Temporal workers of one project version in this process, by its role, all of
 The control worker (`VersionWorkers.machine` None) serves the factory project alone (`_factory`): its version's
 workflow worker and its control activities, with the GitHub App and the process's own credential; it refuses any
 other project's version, which runs on that project's runners (`docs/spec/project-isolation.md`, Project isolation).
-Each version's workflow worker also serves its `fact.hook` workflow (`hook_workflow.py`). A
+Each version's workflow worker also serves its `fact.hook` workflow (`hook_workflow.py`) and its `fact.prepare_session`
+workflow (`prepare_workflow.py`). A
 runner (`Machine`: its id, and its slots and entry per pool it serves, by key `<project>/<pool>`) runs, for each
 project version of its pools but the factory's, the version's workflow worker on `wf-<project>` and its control
 activities on the `control` queue of the project's namespace, on the credentials of the run each acts for (`control`,
@@ -41,6 +42,7 @@ from fact.worker.hook_workflow import hook_workflow
 from fact.worker.loader import ProjectWorkflows, sandbox_runner
 from fact.worker.namespaces import TemporalClients, register_namespace
 from fact.worker.pool_switch import PoolRunner
+from fact.worker.prepare_workflow import prepare_workflow
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
 from fact.worker.secrets import runner_secrets
@@ -52,13 +54,14 @@ from temporalio.worker import Worker
 
 
 def workflow_worker(client: Client, project: ProjectWorkflows) -> Worker:
-    """Return the version's workflow worker: its workflows and its `fact.hook` workflow (`hook_workflow.py`)."""
+    """Return the version's workflow worker: its workflows, its `fact.hook` and `fact.prepare_session` workflows."""
     names = [workflow_name(cls) for cls in project.workflows]
     hooks = hook_workflow(project.project, project.version, project.hooks, names)
+    chats = prepare_workflow(project.project, project.version, {workflow_name(c): c for c in project.workflows})
     return Worker(
         client,
         task_queue=project.task_queue,
-        workflows=[*project.workflows, hooks],
+        workflows=[*project.workflows, hooks, chats],
         workflow_runner=sandbox_runner(),
         deployment_config=deployment_config(project),
     )

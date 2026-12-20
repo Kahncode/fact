@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { runChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
 import { usePlanTask } from "@/api/planning-queries";
+import { usePrepareOnType } from "@/api/prepare-queries";
 import { LIMITS } from "@/api/limits";
 import { Icon } from "@/components/icons";
 import { Composer } from "@/components/plan/composer";
@@ -132,13 +133,14 @@ function DraftComposer({ project, task, run }: { project: string; task: Task; ru
   const [composing, setComposing] = useState("");
   const choices = useQuery(runChoicesQuery(run.id)); // the draft's pick: it resumes on it
   const [picked, setPicked] = useState<string>();
+  const type = usePrepareOnType(project, { chat: "plan", taskKey: task.key }, setComposing);
   return (
     <Composer
       project={project}
       guide={<Callout>{endedWords(task, run, undefined)}</Callout>}
       value={composing}
       max={LIMITS.PlanIn.message}
-      onChange={setComposing}
+      onChange={type}
       onSend={(text) => {
         plan.mutate(
           { key: task.key, message: text, choice: picked },

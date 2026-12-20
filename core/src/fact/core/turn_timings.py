@@ -24,6 +24,7 @@ class TurnStart(StrEnum):
     WARM = "warm"  # the session's live process was reused
     COLD_START = "cold_start"  # a new session
     COLD_RESUME = "cold_resume"  # a session resumed in a new process: a resumed draft, a restarted live process
+    PREPARED = "prepared"  # the first turn took the process a prepared session started (`fact.core.prepared_sessions`)
 
 
 class TurnTimings(BaseModel):

@@ -6,6 +6,9 @@ fact.harness.claude_code.live_launch serve`, detached by a `launch` step so the 
 reach it). It holds `claude -p --input-format stream-json --replay-user-messages ...` and listens for one turn at a
 time: a connection sends a JSON line (`token`, `uuid`, `message`, `keep_alive_s`), gets a `hello` line (`api_ms`, the
 running `duration_api_ms` before the turn), then every line `claude` writes, as it writes it, until it disconnects.
+The first turn also gives `initialize` (Claude Code's own control request: the instructions as `appendSystemPrompt`,
+the answer schema as `jsonSchema`) and `setup`, their hash, which the relay sends `claude` before the message and
+then names in its records: so a `claude` can start before anyone knows its instructions (a prepared session).
 Control lines carry the key `fact_live`; no stream-json line has it. The relay ends `claude` and itself after
 `keep_alive_s` without a turn, when its record file is removed, when a client leaves before its turn's `result` (a
 canceled turn: at once, its own process group killed, `claude` and its tools with it), on a `stop` line (`token`,
@@ -77,6 +80,7 @@ class Relay:
         self.sessions: set[str] = set()
         self.deadline = time.monotonic() + self.keep_alive_s
         self.stderr_tail = ""
+        self.setup: str | None = None  # what the first turn initialized `claude` with, hashed
         self.exited: bytes | None = None  # `claude` exited: the line that says so, for the turn
         self.stopping = asyncio.Event()
 
@@ -88,6 +92,7 @@ class Relay:
             fingerprint=self.fingerprint,
             started_at=self.started_at,
             session_id=session_id,
+            setup=self.setup,
         )
 
     async def run(self) -> None:
@@ -245,6 +250,9 @@ class Relay:
             await writer.drain()
             if self.exited is not None or stdin is None:
                 return
+            if isinstance(initialize := request.get("initialize"), dict) and self.setup is None:
+                stdin.write(_initialize_line(initialize))
+                self._set_up(str(request.get("setup") or ""))
             stdin.write(str(request.get("message")).encode("utf-8") + b"\n")
             await stdin.drain()
             while await reader.read(1 << 16):  # the client sends nothing more: it leaves once it has its result
@@ -257,6 +265,21 @@ class Relay:
             self.deadline = time.monotonic() + self.keep_alive_s
             if not self.turn_done:  # canceled mid-turn: never answer it to a later turn, which resumes instead
                 self._end_now()
+
+    def _set_up(self, setup: str) -> None:
+        """Name the setup `claude` was given in every record of this relay."""
+        self.setup = setup
+        write_record(relay_record(self.root, self.pid), self.record())
+        for sid in self.sessions:
+            write_record(session_record(self.root, sid), self.record(sid))
+
+
+def _initialize_line(fields: dict[str, Any]) -> bytes:
+    """Claude Code's `initialize` control request, with the turn's instructions and answer schema."""
+    request = {"subtype": "initialize", **fields}
+    return (
+        json.dumps({"type": "control_request", "request_id": "fact-initialize", "request": request}) + "\n"
+    ).encode()
 
 
 def _ready(fields: dict[str, Any]) -> None:

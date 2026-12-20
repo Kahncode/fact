@@ -144,7 +144,7 @@ Under `/api/v1/runs/{id}`: `POST session/messages` (with the pick, `choice`), `s
 
 Each turn that answers a message records how long its phases took, in milliseconds, on its agent step (`outputs.timings`), and logs one `interactive_turn_timing` event.
 
-- `start_type`: `warm` when the session's live process took the turn, `cold_resume` when a session was resumed in a new process, `cold_start` for a new session. Every later turn of a harness that keeps no live process is a `cold_resume`.
+- `start_type`: `prepared` when the turn took a [prepared session](#prepared-sessions)'s process, `warm` when the session's live process took the turn, `cold_resume` when a session was resumed in a new process, `cold_start` for a new session. Every later turn of a harness that keeps no live process is a `cold_resume`.
 - From the workflow: `save_wait_ms` (the message waiting for the last turn's save), `slot_wait_ms`, `workspace_ms`, `container_start_ms`, `restore_ms`, `turn_start_ms` (from there to the agent step's call: the message's record started, a path limit's heads read), `reply_ms` (from the agent step's end to the reply recorded), `total_ms` (from the message to the reply recorded, when the person has the turn back) and `checkpoint_ms` (the save after it, with the check).
 - From the agent step: `step_start_ms` (its wait for a worker, from Temporal's times), `agent_start_ms` up to the request reaching the model, made of `inputs_ms` (the prompt rendered), `files_ms` (the step's inputs recorded, the request's files written and the harness command resolved, side by side) and `command_ms` (the command started, up to the request); `first_token_ms` from there, `model_ms`, as the harness reports it, and `finish_ms` (from the command's end to the step's: its transcripts stored, its outcome recorded).
 
@@ -159,6 +159,23 @@ Only the workflow sees the whole turn, and only the activity sees the harness's 
 The opening turn is timed from the run's start, so it counts the workspace's preparation and a resumed draft's restore.
 
 A turn's agent step reads the harness's events every 100 ms and pushes them to the API at once. It also logs how long the first text took to get there.
+
+## Prepared sessions
+
+A chat's first turn would wait for its workspace, its container and its agent's start. So the composer's first keystroke in a new chat, a draft's chat or a draft AI edit asks the API to prepare them: `POST /projects/{project}/chat/prepare` (`write`, `task_key` for a draft) or `POST /projects/{project}/edit/prepare` (`admin`). The page asks once and shows nothing of the answer (`web/src/api/prepare-queries.ts`).
+
+The API (`api/src/fact/api/prepared_sessions.py`) creates no task and no run. It reserves a run id, records it in `prepared_sessions` (one row per person and project) and starts the framework workflow `fact.prepare_session` on the project's workflow queue, as for a hook. Asking again within 5 minutes keeps the row and its session. It prepares nothing, and says so, when the project's pool is `github`, paused or full, when the chat has nothing to start (a new AI edit), or when the workflow cannot start; the first message then prepares its own, as before.
+
+`fact.prepare_session` (`worker/src/fact/worker/prepare_workflow.py`), served by each version's workflow worker, runs on the pool's runners with no slot and no step. It prepares only a planning chat in a light workspace whose folder goes in the pool's shared sandbox: an AI edit of another project's config, which gets a sandbox of its own on the factory's pool, is not prepared and starts as before.
+
+1. `prepare_chat` prepares the workspace of the reserved run: the shared container and the run's folder, with its clones. A new chat's repositories are on the placeholder branch `fact-prepared`; a draft's on its work branch.
+2. For a draft, `restore_session` puts its saved agent session back.
+3. `prepare_agent` runs `fact-harness` with `prepare`, which starts the agent's live process ([Harnesses](harnesses.md#a-prepared-process)). A harness without the `prepare` capability skips it.
+4. After 6 minutes (the 5 minutes a session waits, and a margin), `discard_prepared` removes the folder and its processes, unless a slot of that machine holds the run: the first message took it.
+
+The first message takes the row (`prepared_sessions.take`), when it is the same person's, in the same project and chat, under 5 minutes old, and its run starts with the reserved id. Its `prepare_workspace` finds the folder ready, as a retry would, and renames `fact-prepared` to the task's branch (`adopt` in `worker/src/fact/worker/activities/prepared.py`); its first turn takes the prepared agent. A preparation that failed or was not finished changes nothing: the run prepares what is missing.
+
+Nothing of it lives only in memory. A runner's start removes every chat folder no slot holds, a prepared one included. Until it is taken, the reserved run id may read the project's repositories with a GitHub read token (`runner_github`), so the clone works.
 
 ## Chats
 

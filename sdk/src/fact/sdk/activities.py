@@ -20,7 +20,13 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE, past_cap_queue, runner_queue
+    from fact.core.activity_contract import (
+        CONTROL_QUEUE,
+        PREPARE_CHAT,
+        PREPARE_WORKSPACE,
+        past_cap_queue,
+        runner_queue,
+    )
     from fact.core.activity_specs import HEARTBEAT_TIMEOUT, ActivitySpec, Cancellation, Retry, spec_for
     from fact.core.types import WorkspaceHandle, WorkspaceSpec
 
@@ -78,10 +84,13 @@ def task_queue(  # noqa: PLR0913 - the queues are keyword-only
 
     Without a handle, `prepare_workspace` goes to `pool`'s queue: the runner that takes it returns its machine's. A
     light workspace (`past_cap`) goes to the pool's past-cap queue, which runners poll without a free slot. A run with
-    its own runner (`run_queue`: a `github` pool's job) prepares on that runner's queue, light or not.
+    its own runner (`run_queue`: a `github` pool's job) prepares on that runner's queue, light or not. `prepare_chat`,
+    a chat's session prepared before its run, takes no slot: the pool's past-cap queue too.
     """
     if spec.zone == "control":
         return CONTROL_QUEUE
+    if handle is None and name == PREPARE_CHAT and pool is not None:
+        return past_cap_queue(pool)
     if handle is None and name == PREPARE_WORKSPACE and run_queue is not None:
         return run_queue
     if handle is None and name == PREPARE_WORKSPACE and pool is not None:

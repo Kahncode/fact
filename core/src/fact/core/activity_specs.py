@@ -22,6 +22,7 @@ from fact.core.activity_contract import (
     COLLECT_COMMENTS,
     DELIVER_STEERING,
     DESCRIBE_CHANGE_SET,
+    DISCARD_PREPARED,
     DISPATCH_GITHUB_RUNNER,
     FACT_DIR_CHANGED,
     FILE_FOLLOW_UPS,
@@ -35,6 +36,8 @@ from fact.core.activity_contract import (
     OPEN_PLAN_PR,
     POST_COMMENT,
     POST_REPLIES,
+    PREPARE_AGENT,
+    PREPARE_CHAT,
     PREPARE_WORKSPACE,
     PUSH_BRANCH,
     READ_EXPERIMENT,
@@ -135,6 +138,10 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # stale attempt must stop before its retry, which returns its workspace
     PREPARE_WORKSPACE: ActivitySpec("workspace", CONTROL_DURATION, cancellation="wait"),
     TEARDOWN_WORKSPACE: ActivitySpec("workspace", CONTROL_DURATION),
+    # a prepared chat's (`fact.core.prepared_sessions`): one attempt each, as a person types; a failure prepares less
+    PREPARE_CHAT: ActivitySpec("workspace", timedelta(minutes=5), NO_RETRY, "wait"),
+    PREPARE_AGENT: ActivitySpec("workspace", timedelta(minutes=2), NO_RETRY, "wait"),
+    DISCARD_PREPARED: ActivitySpec("workspace", CONTROL_DURATION),
     SAVE_SESSION: ActivitySpec("workspace", CONTROL_DURATION),  # one file through the runner, then an upload
     RESTORE_SESSION: ActivitySpec("workspace", CONTROL_DURATION),
     # a stop tears the workspace down only once the session, the check or git has stopped in it

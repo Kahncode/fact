@@ -6,6 +6,7 @@ import { newChatChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
 import { useCommitPlan, useNewTask } from "@/api/planning-queries";
+import { usePrepareOnType } from "@/api/prepare-queries";
 import { useTask } from "@/api/task-queries";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import { PlanPanel, PlanTabs, type PlanTab } from "@/components/plan/plan-panel";
@@ -203,6 +204,7 @@ export function NewPlanningChat({ project }: { project: string }) {
   const [tab, setTab] = useState<PlanTab>("tasks");
   const choices = useQuery(newChatChoicesQuery(project));
   const [picked, setPicked] = useState<string>(); // a new chat starts on the default, never the last pick
+  const type = usePrepareOnType(project, { chat: "plan" }, setComposing);
   return (
     <SessionVariantContext value="planning">
       <FirstMessage
@@ -212,7 +214,7 @@ export function NewPlanningChat({ project }: { project: string }) {
         crumbs={<TaskCrumbs project={project} taskKey={undefined} />}
         value={composing}
         max={LIMITS.SessionIn.message}
-        onChange={setComposing}
+        onChange={type}
         onSend={(text) => {
           create.mutate(
             { message: text, choice: picked },

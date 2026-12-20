@@ -172,6 +172,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     scores_runs: list[str] | None = None,
     benchmark: BenchmarkStart | None = None,
     choice: str | None = None,
+    run_id: str | None = None,
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -189,7 +190,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     releases no hold and gets no handoff note; `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
-    gets the variant its point forces.
+    gets the variant its point forces. `run_id`: the id of the session prepared while its person typed, which the run
+    takes (`fact.api.prepared_sessions`).
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
@@ -222,7 +224,9 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             dry=dry,
             scores=scores_runs,
             benchmark=benchmark,
+            run_id=run_id,
         )
+        run_id = None  # a start Temporal refuses takes the next id
         given = [] if benchmark else await run_instructions.pending(session, run.project_id, run.task_key)
         wants_handoff = body.handoff and not found.scheduled and dry is None  # each scheduled or dry run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
