@@ -1,7 +1,7 @@
 """
 One sync pass: the schedules, the changes, crawl and hydrate phases, the actions, the pull requests.
 
-Each project's `.fact/schedules/` is read whole (`fact.api.sync.schedules`), and Temporal's
+Each active project's `.fact/schedules/` is read whole (`fact.api.sync.schedules`), and Temporal's
 Schedules are brought in step with the rows it leaves (`fact.api.schedule_firing`), given a Temporal connection.
 
 The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`). The access
