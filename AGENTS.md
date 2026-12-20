@@ -50,9 +50,9 @@ Read this file whole: the rules first, then the everyday commands, then where to
 
 #### 1. Ask before deploying
 
-- Never auto-deploy, even if the fix seems simple.
-- Wait for explicit confirmation ("yes, deploy this").
-- **Never bump the version to make a deploy happen, and never offer to.** A bump of the root `pyproject.toml` on `main` deploys to production, so it is made only when the change itself calls for a new version. To get a commit that kept the version into production, tell the person to run the `Deploy` workflow themselves: GitHub Actions, **Deploy**, **Run workflow**, with the commit's full SHA, its CI on `main` green (`docs/guides/deploy-railway.md`, Deploying by hand). Never run it for them.
+- A merge to `main` reaches production within the hour once its CI is green: the `Deploy` workflow deploys the newest green commit of `main` every hour by itself, and a version bump deploys as soon as its CI is green (`docs/guides/deploy-railway.md`, Deploys).
+- Never start a deploy yourself, even if the fix seems simple; wait for explicit confirmation ("yes, deploy this").
+- **Never bump the version to make a deploy happen, and never offer to.** A bump of the root `pyproject.toml` on `main` deploys to production at once, so it is made only when the change itself calls for a new version. To get a commit into production before the hour, tell the person to run the `Deploy` workflow themselves: GitHub Actions, **Deploy**, **Run workflow**, with the commit's full SHA, its CI on `main` green (`docs/guides/deploy-railway.md`, Deploying by hand). Never run it for them.
 - **A change to what projects can rely on moves fact's version, in the same PR**: the `fact.sdk` API, the schemas of `.fact/` files, the step and harness protocols, the sandbox contract (the build arguments a project's Dockerfile gets and what its image must have, `fact.core.sandbox_contract`), also when no test asks for it (a behaviour changed behind the same signature). Before 1.0 a breaking change moves the minor, any other the patch (`docs/guides/development.md`, Versions). This is the change calling for a new version, not a bump to cause a deploy. A `.fact/` change that needs something new in fact (an SDK name, a build argument) raises the `fact` range in `.fact/project.yaml` to that version in the same PR (`~0.27.1`), so an older fact refuses it instead of failing on it.
 
 #### 2. Quality gates

@@ -4,8 +4,8 @@ Deploy a commit of `main` a person names, an older one included: the `Deploy` wo
     uv run --no-project python scripts/manual_deploy.py <sha> [--environment production]
         [--allow-api-compat-change] [--chosen]
 
-CI's deploy (`scripts/railway_deploy.py`) only ever moves forward; this is the way back, and the way to deploy a commit
-that kept the version. It deploys the same services the same way (`api` and `sync`, the others when their image
+CI's deploy (`scripts/railway_deploy.py`) only ever moves forward; this is the way back, the way to deploy a commit
+that kept the version, and the hourly deploy's (`--chosen`). It deploys the same services the same way (`api` and `sync`, the others when their image
 changed), waits until the API runs the commit, and sets Supabase's sign-in emails to the commit's, also when the API
 already runs it, so running a failed deploy again finishes it. It never applies `.railway/`: the configuration stays `main`'s.
 
@@ -25,7 +25,7 @@ of that same environment, is what decides where the commit goes.
 When the upgrade is breaking, the deploy goes inside one (`scripts/breaking_deploy.py`): every open run is stopped
 first, and the upgrade is withdrawn when the deploy fails.
 
-Nothing holds the commit there: the next version bump of `main` deploys over it. Needs `RAILWAY_TOKEN`, `SUPABASE_ACCESS_TOKEN`,
+Nothing holds the commit there: the next hourly deploy or version bump of `main` deploys over it. Needs `RAILWAY_TOKEN`, `SUPABASE_ACCESS_TOKEN`,
 `SUPABASE_PROJECT_REF`, `GITHUB_TOKEN` (`actions: read`) and `GITHUB_REPOSITORY`, in a clone with `main`'s history.
 """
 

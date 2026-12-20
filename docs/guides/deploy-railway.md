@@ -43,7 +43,7 @@ Never create a service from Railway's Temporal or Postgres template. They add va
 
 ## Deploys
 
-Until 1.0, a version bump is a deploy. CI's `deploy` job runs on a push to `main` that moves the version in the root `pyproject.toml`, a patch included, once every CI job but the Windows tests is green.
+A commit of `main` reaches production within the hour once its CI is green: every hour, at minute 23, the `Deploy` workflow deploys the newest green commit of `main` by itself ([The hourly deploy](#the-hourly-deploy)). A version bump goes sooner, as soon as its CI is green: CI's `deploy` job runs on a push to `main` that moves the version in the root `pyproject.toml`, a patch included, once every CI job but the Windows tests is green. To get a commit out before the hour, run `Deploy` by hand ([Deploying by hand](#deploying-by-hand)).
 
 The job applies `.railway/railway.py`, then deploys the pushed commit with `railway redeploy --commit`: to `api` and `sync` always, and to the other services only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES` in `scripts/railway_deploy.py`). Once the API runs the commit, its last step sets Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`, [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)): it sends only what differs from what Supabase has, and checks it holds.
 
@@ -53,11 +53,22 @@ The commit is deployed explicitly because an apply never moves one: Railway's In
 
 `control-worker` is redeployed only when its supervisor changed, since it follows the API's version by itself. `temporal` is redeployed only when its image changed, since its restart drops every worker's connection.
 
-A push that keeps the version deploys nothing, and neither does a red CI. After a version bump whose CI was red, fix the job and use **Re-run failed jobs** on the bump's CI run: the fix that follows keeps the version, so it deploys nothing.
+A push that keeps the version deploys nothing until the hour, and a red CI deploys nothing at all. After a version bump whose CI was red, fix the job and use **Re-run failed jobs** on the bump's CI run, or let the hour deploy the green fix that follows.
 
 Deploys never overlap: `deploy`, `railway-apply` and the `Deploy` workflow share the concurrency group `railway-production`. GitHub cancels a pending job of the group when another queues, so each CI job of the group also deploys the newest version bump whose deploy was canceled with the rest of its CI green.
 
 A commit older than the one the API runs is skipped, so pushes deploy in order.
+
+### The hourly deploy
+
+`Deploy` runs on a `schedule` at minute 23 of every hour, away from minute 0, when GitHub delays scheduled jobs most and the task sync runs. It deploys to `production` what a run by hand with no commit named would ([With no commit named](#with-no-commit-named)): the newest green commit of `main` after the one the API runs, never an older one. With nothing new, the run ends green and its deploy job is skipped.
+
+Two rules hold for the hour alone (`scripts/deploy_schedule.py`, `deploy_choice.py --scheduled`):
+
+- **It never queues behind another deploy.** While a job of the `railway-production` group runs or waits (CI's `deploy` or `railway-apply`, another `Deploy`'s `deploy <sha>`), it chooses nothing and the next hour looks again. GitHub keeps one waiting job per group and cancels the one before when another queues, so queueing could cancel a `.railway/` apply.
+- **It never tries again a commit whose last deploy failed**, by CI's `deploy` job of its push or a `Deploy` job named after it, whichever ended last: a commit that cannot start would disturb the factory every hour. It deploys the newest green commit before it instead, when one is after the deployed commit, and a newer green commit once one is pushed. A person may run `Deploy` with that commit by hand; once that deploy succeeds, it counts as the commit's last.
+
+There is no setting for the hour and no switch to pause it; to keep a commit out, revert it on `main`.
 
 ### A breaking deploy
 
@@ -81,7 +92,7 @@ Beside it, the environment `production` holds the secret `SUPABASE_ACCESS_TOKEN`
 
 ## Deploying by hand
 
-Use it to go back to an older version, or to deploy a commit that kept the version. It works while the API is down.
+Use it to go back to an older version, or to deploy a commit before the hour does. It works while the API is down.
 
 On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA, or no SHA for the newest green commit (below). It deploys the services CI's deploy would and, once the API runs the commit, sets Supabase's sign-in emails to the commit's, as CI's deploy does; the control worker and the runners follow within a minute or so. When the API already runs the commit, it only sets the emails: run it again after that step failed.
 
@@ -97,11 +108,11 @@ When the API is down its version is unknown, so the last two are not checked. Th
 
 It never applies `.railway/`, so an old commit cannot revert the project's configuration.
 
-**Going back does not hold.** The next version bump of `main` deploys over it, and a `railway-apply` may deploy a newer bump whose deploy was canceled. Revert the bad change on `main` before the next bump.
+**Going back does not hold.** Within the hour, the hourly deploy deploys the newest green commit of `main` over it, as does the next version bump, and a `railway-apply` may deploy a newer bump whose deploy was canceled. Revert the bad change on `main` first.
 
 ### With no commit named
 
-Leave the SHA empty to deploy the newest commit of `main` after the one the API runs whose CI on `main` is green, by the rule of CI's own deploy (`ci_green` in `scripts/railway_deploy.py`). Its `choose` job (`scripts/deploy_choice.py`) passes over a red commit, one whose CI still runs and a push of only docs, which has no CI run; a red `test-windows` alone does not make a commit red. It looks at the newest 100 commits of `main` at most. When the API cannot say what it runs, it chooses the newest green commit.
+Leave the SHA empty to deploy what the hour would, without its two rules of its own: the newest commit of `main` after the one the API runs whose CI on `main` is green, by the rule of CI's own deploy (`ci_green` in `scripts/railway_deploy.py`). Its `choose` job (`scripts/deploy_choice.py`) passes over a red commit, one whose CI still runs and a push of only docs, which has no CI run; a red `test-windows` alone does not make a commit red. It looks at the newest 100 commits of `main` at most. When the API cannot say what it runs, it chooses the newest green commit.
 
 It goes no further than a `.railway/` change that is not applied: a commit is passed over when the newest `.railway/` change at or before it has neither a successful `railway-apply` or `deploy` job in its CI run nor a later version bump whose `deploy` succeeded, which applied `.railway/` whole. The code may need that configuration. Every commit after it waits too, until a later change is applied.
 
