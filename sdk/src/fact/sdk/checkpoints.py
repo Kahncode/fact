@@ -103,6 +103,7 @@ class CheckpointSteps(PathLimitSteps):
     changes: StepChanges | None = None  # what the last checkpoint's step changed (`StepChangesInput`); None: nothing
     committed: tuple[str, ...] = ()  # the repositories where the last checkpoint committed its step's uncommitted work
     problem: str | None = None  # why the last checkpoint did not push every commit, when it says
+    work_files: int | None = None  # the files the work branches change, as a planning checkpoint last read them
 
     def __init__(self, run: Run) -> None:
         super().__init__(run)
@@ -271,6 +272,7 @@ class CheckpointSteps(PathLimitSteps):
         self.committed = tuple(result.committed)
         self.problem = result.warning or result.refused or result.conflict
         self.heads_after = dict(result.heads)
+        self.work_files = result.work_files if result.work_files is not None else self.work_files
         if spec.before_wait and result.outside:  # undone, the rest pushed: nothing to refuse
             workflow.logger.warning(
                 "run %s: undone before the wait, outside its paths: %s", spec.run_id, result.outside

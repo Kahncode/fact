@@ -1,7 +1,8 @@
 """
 A review, comment or check suite event: signal `github_event` to each open run waiting on that PR or issue.
 
-The runs are found in the database: those whose change set holds the PR (`run_outputs`), and those whose task is the
+The runs are found in the database: those whose change set holds the PR (`run_outputs`), those whose session action
+opened it (a planning commit waiting for its PR to merge, the `action` output's `prs`), and those whose task is the
 issue (a question waits for an answer on it); an issue comment on a PR may be either. The signal carries only which PR
 or issue it is about; the run's wait reads GitHub at once (`fact.sdk.wakes`). A run that is not waiting ignores it, and
 one Temporal no longer has is only logged: the run's own polls are the fallback.
@@ -10,6 +11,7 @@ one Temporal no longer has is only logged: the run's own polls are the fallback.
 from fact.api.run_counts import ACTIVE
 from fact.api.temporal import connect_temporal, workflow_namespaces
 from fact.api.webhooks.payloads import Payload, repository, wake_targets
+from fact.core.action_steps import ACTION_KEY
 from fact.core.gates import GITHUB_EVENT, GitHubEvent, wake_target
 from fact.core.logging import get_logger
 from fact.core.models import Run, RunOutputRow
@@ -37,7 +39,7 @@ async def waiting_runs(session: AsyncSession, repo: str, numbers: list[int]) -> 
     by_pr = await session.execute(
         select(Run.workflow_id, RunOutputRow.data)
         .join(RunOutputRow, RunOutputRow.run_id == Run.id)
-        .where(Run.status.in_(ACTIVE), RunOutputRow.key == CHANGE_SET_KEY)
+        .where(Run.status.in_(ACTIVE), RunOutputRow.key.in_([CHANGE_SET_KEY, ACTION_KEY]))
     )
     for workflow_id, data in by_pr:
         for pr in (data or {}).get("prs", []):
