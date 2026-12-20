@@ -57,7 +57,7 @@ A project whose config cannot be read keeps the task repositories its rows show.
 
 ### Phases
 
-1. **Schedules**: each project's `.fact/schedules/`, then Temporal's Schedules ([internal tasks](internal-tasks.md)).
+1. **Schedules**: each active project's `.fact/schedules/`, then Temporal's Schedules ([internal tasks](internal-tasks.md)).
 2. **Changes**: the issues updated since the cursor.
 3. **Crawl**: a slow listing of the whole repository.
 4. **Hydrate**: rows not read for a while, and undecided trust.
@@ -141,7 +141,7 @@ The delivery's id is committed first, then the answer is sent and the delivery h
 | A label renamed or deleted | the mirrored issues carrying it are hydrated |
 | A review, a comment, a completed check suite, a PR pushed to or closed | `github_event` is signaled to each open run of that PR or issue |
 | A PR closed (merged or not) | the open change sets of finished runs holding it are read and their end recorded, as the pull requests phase does (`fact.api.webhooks.change_set_ends`) |
-| A push to a home's default branch or a base's ref | its head is recorded for the worker ([workflow versions](workflow-versions.md)) |
+| A push to a home's default branch or a base's ref | its head is recorded for the worker ([workflow versions](workflow-versions.md)); an onboarding project it moved goes live if its `.fact/` is valid now ([onboarding](onboarding.md)), and an active one whose home's `.fact/` it may have changed reads its schedule files again ([internal tasks](internal-tasks.md#reading-the-files)) |
 | Checks, statuses and pushes on a default branch | its checks are read again |
 | Members and teams | roles are read again ([auth](auth.md)) |
 

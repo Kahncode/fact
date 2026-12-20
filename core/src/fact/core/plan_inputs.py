@@ -1,10 +1,13 @@
 """
 The inputs and results of a planning session's commit: its work branches pushed, then each one's PR merged.
 
-The branches are pushed by `land_plan`; each PR is opened and checked by `open_plan_pr`, squash-merged by `merge_plan_pr`.
+The branches are pushed by `land_plan`; each PR is opened and checked by `open_plan_pr`, squash-merged by
+`merge_plan_pr` as soon as GitHub's rules allow it.
 
 Small, frozen and JSON-serializable; the activities are named in `fact.core.activity_contract`.
 """
+
+from datetime import datetime
 
 from fact.core.types import PRRef, RepoCheckout, WorkspaceHandle
 from pydantic import BaseModel, ConfigDict, Field
@@ -75,20 +78,36 @@ class OpenPlanPRResult(_Input):
 
 class MergePlanPRInput(_Input):
     """
-    Squash-merge a planning PR as one commit `title`, only at `pr.head_sha`, then delete its branch (`merge_plan_pr`).
+    One poll of a planning PR's merge (`merge_plan_pr`): squash-merge it as soon as GitHub's rules allow it.
 
-    `attempt` is the attempt of stage `merge_plan` it records.
+    It merges as one commit `title`, with `message` as its body, only at `pr.head_sha`, then deletes its branch. While
+    GitHub's rules hold it (required checks, reviews), the poll says what it waits on and the workflow polls again,
+    `poll` counting from 1 since `started_at`, `waited_s` into the wait: past `timeout_s` it gives up. `attempt` is the
+    attempt of stage `merge_plan` it records, the same for every poll of one wait.
     """
 
     run_id: str
     pr: PRRef
     branch: str
     title: str
+    message: str = ""
     attempt: int = 1
+    poll: int = 1
+    started_at: datetime | None = None
+    waited_s: float = 0.0
+    timeout_s: float = 3600.0
 
 
 class MergePlanPRResult(_Input):
-    """The commit the default branch got (`merged`), or why GitHub refused the merge (`problem`)."""
+    """
+    What a poll of the merge found: it merged, failed, waits, or the PR is behind its base.
+
+    `merged`: the commit the default branch got. `problem`: why the merge failed. `waiting`: what GitHub's rules still
+    wait for, so the workflow polls again. `behind`: the PR is behind its base or conflicts with it, so the default
+    branch is merged into the work branch again before it can merge.
+    """
 
     merged: str | None = None
     problem: str | None = None
+    waiting: str | None = None
+    behind: bool = False

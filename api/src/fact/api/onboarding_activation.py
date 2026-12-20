@@ -11,6 +11,9 @@ it, the setup's PR merged and a file pushed by hand all make the project `active
 Valid means that the API reads and parses it and its `fact` range includes this version. A workflow of it that does not
 load is a refused version, as for any active project.
 
+Once live, its `.fact/schedules/` is read at once, whatever its task tracker (`fact.api.schedule_reads`); a failure
+there leaves it live, for the next sync pass to read.
+
 `activate` records the repositories the file names, the home confirmed and each other one waiting for an admin of it to
 confirm it, and creates fact's labels on the task repository when the tasks are GitHub issues (`create_labels`).
 """
@@ -20,6 +23,7 @@ from fact.api import analytics_tasks
 from fact.api.onboarding import setup_choices
 from fact.api.project_home import HomeConfigError, HomeError, HomeNoConfigError, project_settings
 from fact.api.projects import is_onboarding, ref_of, set_repositories
+from fact.api.schedule_reads import read_now
 from fact.api.temporal_namespaces import ensure_namespace
 from fact.core.enums import ProjectStatus
 from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, sync_labels
@@ -81,6 +85,7 @@ async def activate_if_ready(state: State, session: AsyncSession, project: Projec
         log.debug("project_not_ready", project=project.name, reason=str(exc))
         return False
     await ensure_namespace(state.temporal, state.settings, project.name)  # its first runs'
+    await read_now(state, ref_of(project))  # its scheduled tasks, without waiting for the next sync pass
     return True
 
 

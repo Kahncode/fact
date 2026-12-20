@@ -76,6 +76,21 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
             clock.replied()
         return result
 
+    async def _own_turn(self, session: Session) -> None:
+        """
+        Start the agent's own turn: the fix of a failed check first, else the commit subject its plan lacks.
+
+        A planning turn that called its plan complete with spec changes and no commit subject is followed by one that
+        asks the planner for it, without the person, once per message (`interactive_turns.missing_commit_title`).
+        """
+        if session.fix_due:
+            await self._fix(session)
+            return
+        session.title_asked = True
+        session.state = SessionState.THINKING
+        prompt, rules = turn_message(session.notes, turns.ASK_COMMIT_TITLE, session.instructions)
+        await self._turn(session, prompt, None, rules)
+
     async def _fix(self, session: Session) -> None:
         """Start the agent's own turn on the check that failed after its last one (its output in the notes)."""
         session.fixes += 1

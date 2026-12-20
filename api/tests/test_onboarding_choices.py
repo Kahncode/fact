@@ -24,7 +24,7 @@ from fact.core.models import Project
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from onboarding_env import HOME, KEY, NAME, FakeHome
+from onboarding_env import HOME, KEY, NAME, FakeHome, FakeSchedules
 from people import cookie_headers, person
 from routing_env import FakeRoute
 from run_start_env import Connection, finish
@@ -59,7 +59,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> LabelledHome:
     return fake
 
 
-class FakeTemporal(FakeRoute):
+class FakeTemporal(FakeSchedules, FakeRoute):
     """Start workflows, take messages and cancels, recording each."""
 
     def __init__(self) -> None:

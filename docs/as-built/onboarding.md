@@ -35,6 +35,8 @@ Three callers ask:
 | The webhook dispatch | A `push` to the home's default branch, once its head is recorded |
 | `sync_and_start` | Each pass, for every onboarding project, so a lost delivery is recovered |
 
+Once live, its `.fact/schedules/` is read at once, whatever its task tracker, so its scheduled tasks do not wait for a sync pass ([internal tasks](internal-tasks.md#reading-the-files)). A failure there only logs: the project stays live.
+
 There is no route to activate a project, and no run takes part in it.
 
 `GET /api/v1/projects/{project}/onboarding` returns the status and `config_problem`, why the `.fact/` the home has does not make it live. It reads GitHub, and the page asks it every 10 seconds while onboarding.

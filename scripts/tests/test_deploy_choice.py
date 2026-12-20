@@ -62,9 +62,9 @@ class Main:
         self.git("commit", "-q", "-m", "c")
         return self.git("rev-parse", "HEAD")
 
-    def choose(self, deployed: str | None) -> str | None:
+    def choose(self, deployed: str | None, failed: tuple[str, ...] = ()) -> str | None:
         return deploy_choice.choose(
-            self.history, deployed, lambda commit: self.runs.get(commit, []), lambda _line: None
+            self.history, deployed, lambda commit: self.runs.get(commit, []), lambda _line: None, failed.__contains__
         )
 
 
@@ -103,3 +103,11 @@ def test_goes_no_further_than_a_railway_change_that_is_not_applied(main: Main) -
     assert main.choose(main.base) == main.a
     main.runs[main.c] = [jobs(deploy="success")]  # the next version bump's deploy applied `.railway/` whole
     assert main.choose(main.base) == main.c
+
+
+def test_the_hour_passes_over_a_commit_whose_last_deploy_failed(main: Main) -> None:
+    main.runs = {commit: [jobs()] for commit in main.history}
+    main.runs[main.r] = [jobs(railway_apply="success")]
+    assert main.choose(main.base, failed=(main.c,)) == main.b  # an older green commit after the deployed one
+    assert main.choose(main.base, failed=(main.c, main.b, main.r, main.a)) is None
+    assert main.choose(main.base) == main.c  # by hand

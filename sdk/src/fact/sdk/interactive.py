@@ -73,12 +73,12 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.gates import SessionAction, SessionActionType, SessionPhase, SessionState, SessionStatus
     from fact.core.harness_spec import INSTRUCTIONS
     from fact.sdk import interactive_turns as turns
+    from fact.sdk.commit_error import CommitError
     from fact.sdk.interactive_actions import InteractiveActionSteps
     from fact.sdk.interactive_choices import opening_choice
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_prompts import opening_prompt, turn_message
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session
-    from fact.sdk.planning import CommitError
     from fact.sdk.turn_clock import TurnClock
 
 
@@ -100,8 +100,8 @@ class InteractiveSteps(InteractiveActionSteps):
             await self._turn(session, context, opening)
             while True:
                 action = await self._next(session)
-                if action is None:  # the check failed after the agent's turn: it fixes it by itself
-                    await self._fix(session)
+                if action is None:  # the check failed, or the commit subject is missing: the agent goes on by itself
+                    await self._own_turn(session)
                     continue
                 session.commit_error = None
                 if action.action == SessionActionType.FINISH:
@@ -142,6 +142,7 @@ class InteractiveSteps(InteractiveActionSteps):
         try:
             await self._settle(clock)
             session.fixes, session.fix_due = 0, False  # a failed check goes with the message: its fixes start over
+            session.title_asked = False
             prompt, rules = turn_message(session.notes, action.text, session.instructions)
             await self._turn(session, prompt, clock, rules)
         finally:
@@ -168,7 +169,7 @@ class InteractiveSteps(InteractiveActionSteps):
         if self._session is None:
             return None
         status = self._session.status(self.run.input.task.key)
-        return status.model_copy(update={"conflict": self.run.checkpoints.conflict})
+        return status.model_copy(update={"conflict": self.run.checkpoints.conflict, "action": self.run.actions.current})
 
     async def _wait(self, session: Session) -> None:
         """
@@ -199,7 +200,7 @@ class InteractiveSteps(InteractiveActionSteps):
 
     async def _next(self, session: Session) -> SessionAction | None:
         """
-        Return the person's next action, or None for the agent's own fix of a failed check (`Session.fix_due`).
+        Return the person's next action, or None for the agent's own turn (`fix_due`, `title_due` of `Session`).
 
         The message queued during the last turn comes at once. Otherwise the session waits for the person while the
         last turn's save ends: an action sent meanwhile comes at once (a message's turn waits for the save), and a
@@ -216,7 +217,7 @@ class InteractiveSteps(InteractiveActionSteps):
             if self._actions:
                 return self._actions.pop(0)
             await self._settle()
-        if session.fix_due:
+        if session.fix_due or session.title_due:
             return None
         await self._wait(session)
         return self._actions.pop(0)

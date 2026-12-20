@@ -89,6 +89,7 @@ class InteractiveSaveSteps(InteractiveRecords):
         try:
             if session.step.writes:
                 await checkpoints.checkpoint()
+                session.spec_changed = bool(checkpoints.work_files)
         finally:
             outside = checkpoints.unlimit() if limited else {}
         return outside

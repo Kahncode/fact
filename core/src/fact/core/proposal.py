@@ -19,10 +19,11 @@ on an internal task (a session task) needs neither.
 import graphlib
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 
 from fact.core.tasks.base import is_internal, parse_key
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, HUMAN_TYPE, WORK_TYPES, Priority
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 
@@ -123,9 +124,23 @@ class Proposal(BaseModel):
         max_length=256,
         description=(
             "A planning session only: the subject of the commit that lands the spec, and its PR's title. One line, a "
-            "conventional commit subject saying what was decided: `docs(spec): a daily budget holds its project`."
+            "conventional commit subject saying what was decided: `docs(spec): a daily budget holds its project`. "
+            "Required once the session changed the spec."
         ),
     )
+    decisions: list[Annotated[str, Field(pattern=r"^\S[^\r\n]*$", max_length=500)]] = Field(
+        default_factory=list,
+        description=(
+            "A planning session only: what was decided, one line each, the body of the commit that lands the spec and "
+            "of its PR: `A daily budget is per project, not per pool`."
+        ),
+    )
+
+    @field_validator("decisions", mode="before")
+    @classmethod
+    def _no_decisions(cls, value: object) -> object:
+        # an agent's answer that leaves `decisions` out reads as null (`Agent.parse`), as a report's always does
+        return [] if value is None else value
 
     @model_validator(mode="after")
     def _references(self) -> Proposal:

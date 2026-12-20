@@ -24,7 +24,7 @@ from temporal_env import terminate_if_running, time_skipping_env
 from temporalio.client import WorkflowUpdateFailedError
 from temporalio.exceptions import ApplicationError
 
-EDITED = {"create": [{"ref": "api", "title": "feat(api): the widget route, edited", "ready": True}]}
+EDITED = {**PROPOSAL, "create": [{"ref": "api", "title": "feat(api): the widget route, edited", "ready": True}]}
 OUTSIDE = "the plan changes files outside the planning paths (docs/**), nothing was merged: acme/widget: core/app.py"
 
 
@@ -92,7 +92,7 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
     tasks = [o.data for o in result.outputs if o.output_type == OutputType.TASKS]
     assert tasks == [{"created": {"api": "gh:acme/widget#9"}, "edited": []}]
     # outside the paths: nothing merged; then merged, the tracker fails; retried: nothing to land, writes the tasks
-    assert planner.order == ["land", "open_pr", "land", "open_pr", "plan_ci", "merge", "apply", "land", "apply"]
+    assert planner.order == ["land", "open_pr", "land", "open_pr", "merge", "apply", "land", "apply"]
     assert [spec.attempt for spec in planner.landed] == [1, 2, 3]
     assert planner.applied[-1].proposal.create[0].title == EDITED["create"][0]["title"]  # the edit is what commits
     assert planner.applied[-1].task_key == run_input().task.key
@@ -124,7 +124,7 @@ async def test_commit_plan_merges_a_pr_from_the_work_branch_and_never_pushes_the
 
     assert result.outcome == RunOutcome.SUCCEEDED
     _assert_replies_are_the_answers(planner, turns)  # committed: plan_complete and output came from the answer
-    assert planner.order == ["land", "open_pr", "plan_ci", "merge", "apply"]  # checked and merged before the tasks
+    assert planner.order == ["land", "open_pr", "merge", "apply"]  # checked and merged before the tasks
     (opened,) = planner.opened
     assert (opened.repo, opened.branch, opened.head_sha) == (REPO, BRANCH, "work1")  # the work branch fact pushed
     assert opened.title == title
@@ -156,7 +156,7 @@ async def test_a_commit_conflict_sends_the_agent_a_turn_to_resolve_it() -> None:
 
     assert result.outcome == RunOutcome.SUCCEEDED
     assert "docs/spec.md" in planner.turns[1].context
-    assert planner.order == ["land", "land", "open_pr", "plan_ci", "merge", "apply"]
+    assert planner.order == ["land", "land", "open_pr", "merge", "apply"]
 
 
 async def test_a_commit_that_would_leave_its_tracker_task_an_idea_is_refused() -> None:
@@ -216,7 +216,7 @@ async def test_a_commit_editing_a_started_task_lands_nothing_and_one_started_mea
             await terminate_if_running(handle)
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    assert planner.order == ["land", "open_pr", "plan_ci", "merge", "apply", "land", "apply"]
+    assert planner.order == ["land", "open_pr", "merge", "apply", "land", "apply"]
     assert [spec.keys for spec in planner.read_started] == [[SUBJECT, STARTED], [SUBJECT, STARTED], [SUBJECT]]
     assert [edit.key for edit in planner.applied[-1].proposal.edit] == [SUBJECT]
 

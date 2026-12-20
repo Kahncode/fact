@@ -7,12 +7,13 @@ the work reaches the default branch, only through a PR, whatever the workspace's
 - `open_plan_pr` (stage `plan_pr`) opens the work branch's PR, or reuses the session's open one, waits until GitHub shows
   it at the head `land_plan` pushed, and checks GitHub's list of its files (a rename as its two paths) against the
   planning paths: a path outside them refuses it (`outside`, said in `problem`), and nothing is merged.
-- `merge_plan_pr` (stage `merge_plan`) squash-merges it as one commit (the proposal's title) at the head its files
-  were checked at (`sha`, so a push in between is refused by GitHub) once every check there passed, then deletes the
-  work branch. A merge GitHub refuses (a ruleset, a required check, a conflict) is `problem`, saying why. An already
-  merged PR counts as merged, so committing again after a later failure is safe.
-
-The wait for the required checks in between is the run's `wait_for_ci` (`fact.sdk.planning`).
+- `merge_plan_pr` (stage `merge_plan`) is polled by the workflow, a webhook about the PR cutting its timer short:
+  it squash-merges the PR as one commit (the proposal's subject and body) as soon as GitHub's own rules allow it
+  (`fact.worker.plan_merge`), at the head its files were checked at (`sha`, so a push in between is refused by GitHub),
+  then deletes the work branch. Where nothing is required it merges at once, whatever check still runs. A PR behind
+  its base says so (`behind`), and the workflow merges the default branch in again; a required check that failed, a
+  merge GitHub refuses or a wait past its time is `problem`, saying why. An already merged PR counts as merged, so
+  committing again after a later failure is safe.
 """
 
 import asyncio
@@ -25,14 +26,8 @@ from fact.core.github import GitHubAccess, GitHubError, GitHubNotFoundError
 from fact.core.plan_inputs import MergePlanPRInput, MergePlanPRResult, OpenPlanPRInput, OpenPlanPRResult
 from fact.core.project_config import planning_path_allowed
 from fact.core.types import PRRef
-from fact.worker.activities.merge import REFUSED_STATUSES, not_green
-from fact.worker.pull_requests import (
-    PRFilesError,
-    merge_state,
-    open_or_update_pr,
-    pr_files,
-    repo_info,
-)
+from fact.worker.plan_merge import merge_verdict
+from fact.worker.pull_requests import PRFilesError, open_or_update_pr, pr_files, repo_info
 from fact.worker.reporting import StepContext, StepReporter
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -130,52 +125,66 @@ class PlanPRActivities:
 
     @activity.defn(name=MERGE_PLAN_PR)
     async def merge_plan_pr(self, spec: MergePlanPRInput) -> MergePlanPRResult:
-        """Squash-merge the planning PR at its checked head as one commit, then delete its branch."""
+        """
+        One poll of the plan's merge: squash-merge it once GitHub's rules allow it, then delete its branch.
+
+        The first poll shows the step running; the poll that ends the wait (merged, behind, failed, or past
+        `timeout_s`) reports it from the wait's start. A poll that waits reports nothing: the workflow polls again.
+        """
         pr = spec.pr
-        inputs = {"pr": pr.url, "head_sha": pr.head_sha, "title": spec.title}
-        async with self._reporter.step(
-            spec.run_id, MERGE_PLAN_STAGE, StepExecutor.GITHUB, spec.attempt, inputs=inputs
-        ) as step:
-            github = self._app()
-            try:
-                token = await github.installation_token(pr.repo)
-                async with github.api_client(token.token) as client:
-                    result = await self._merge(client, spec, step)
-                    if result.merged is not None:
-                        await self._delete_branch(client, pr.repo, spec.branch, step)
-            except GitHubError as exc:
-                if exc.status_code in PERMANENT_STATUSES:
-                    raise _non_retryable(str(exc)) from exc
-                raise
-            if result.problem is not None:
-                step.log(result.problem)
-                step.finish(StepOutcome.FAILED_ERROR, result.problem, outputs={"pr": pr.url})
-            else:
-                merged = result.merged or ""
-                step.finish(StepOutcome.PASSED, f"merged {pr.url} as {merged[:12]}", outputs={"merged": merged})
+        if spec.poll == 1 and spec.started_at is not None:
+            await self._reporter.open_step(
+                spec.run_id, MERGE_PLAN_STAGE, StepExecutor.GITHUB, spec.attempt, spec.started_at
+            )
+        github = self._app()
+        try:
+            token = await github.installation_token(pr.repo)
+            async with github.api_client(token.token) as client:
+                result = await self._poll(client, spec)
+                if result.waiting is not None and spec.waited_s < spec.timeout_s:
+                    return result
+                if result.merged is not None:
+                    await self._delete_branch(client, pr.repo, spec.branch)
+        except GitHubError as exc:
+            if exc.status_code in PERMANENT_STATUSES:
+                raise _non_retryable(str(exc)) from exc
+            raise
+        if result.waiting is not None:  # past the time: nothing merged
+            minutes = round(spec.timeout_s / 60)
+            result = MergePlanPRResult(problem=f"{pr.url} could not merge within {minutes} min: {result.waiting}")
+        await self._report(spec, result)
         return result
 
-    async def _merge(self, client: httpx.AsyncClient, spec: MergePlanPRInput, step: StepContext) -> MergePlanPRResult:
+    async def _poll(self, client: httpx.AsyncClient, spec: MergePlanPRInput) -> MergePlanPRResult:
         pr = spec.pr
         current = (await client.get(f"/repos/{pr.repo}/pulls/{pr.number}")).json()
         if current.get("merged"):
-            step.log(f"{pr.url} is merged already")
             return MergePlanPRResult(merged=str(current.get("merge_commit_sha") or ""))
-        if (unsafe := await not_green(client, pr, current)) is not None:
-            return MergePlanPRResult(problem=f"{pr.url} was not merged: {unsafe}")
-        body = {"merge_method": "squash", "sha": pr.head_sha, "commit_title": spec.title, "commit_message": pr.url}
-        step.log(f"squash-merging {pr.url} at {pr.head_sha} as {spec.title!r}")
-        try:
-            answer = (await client.put(f"/repos/{pr.repo}/pulls/{pr.number}/merge", json=body)).json()
-        except GitHubError as exc:
-            if exc.status_code not in REFUSED_STATUSES:
-                raise
-            state = await merge_state(client, pr.repo, pr.number, pr.head_sha, delay_s=self._delay_s)
-            return MergePlanPRResult(problem=f"GitHub refused to merge {pr.url} (mergeable_state {state}): {exc}")
-        return MergePlanPRResult(merged=str(answer.get("sha") or ""))
+        return await merge_verdict(client, spec, current, self._delay_s)
+
+    async def _report(self, spec: MergePlanPRInput, result: MergePlanPRResult) -> None:
+        """Report the wait and the merge as one step, from the wait's start."""
+        pr = spec.pr
+        inputs = {"pr": pr.url, "head_sha": pr.head_sha, "title": spec.title}
+        async with self._reporter.step(
+            spec.run_id, MERGE_PLAN_STAGE, StepExecutor.GITHUB, spec.attempt, started_at=spec.started_at, inputs=inputs
+        ) as step:
+            step.log(f"waited {spec.waited_s:.0f}s for {pr.url} to merge at {pr.head_sha}, {spec.poll} polls")
+            if result.merged is not None:
+                step.log(f"squash-merged as {spec.title!r}; deleted {spec.branch}")
+                summary = f"merged {pr.url} as {result.merged[:12]}"
+                step.finish(StepOutcome.PASSED, summary, outputs={"merged": result.merged})
+            elif result.behind:
+                summary = f"{pr.url} is behind its base or conflicts with it: the default branch is merged in again"
+                step.log(summary)
+                step.finish(StepOutcome.PASSED, summary, outputs={"behind": True})
+            else:
+                problem = result.problem or "not merged"
+                step.log(problem)
+                step.finish(StepOutcome.FAILED_ERROR, problem, outputs={"pr": pr.url})
 
     @staticmethod
-    async def _delete_branch(client: httpx.AsyncClient, repo: str, branch: str, step: StepContext) -> None:
+    async def _delete_branch(client: httpx.AsyncClient, repo: str, branch: str) -> None:
         """Delete the merged work branch; one GitHub deleted on merge already is fine."""
         try:
             await client.delete(f"/repos/{repo}/git/refs/heads/{branch}")
@@ -185,4 +194,3 @@ class PlanPRActivities:
             if exc.status_code == httpx.codes.UNPROCESSABLE_ENTITY:  # "Reference does not exist"
                 return
             raise
-        step.log(f"deleted {branch}")
