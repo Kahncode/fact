@@ -2,7 +2,8 @@
 A planning commit's PR (`open_plan_pr`, `merge_plan_pr`) against a mocked GitHub API.
 
 Its files are judged by GitHub's list alone, a rename by both its paths; a file outside the planning paths refuses it
-before any merge; the merge is one squash commit at the checked head, and a refusal says why.
+before any merge; the merge is one squash commit at the checked head as soon as GitHub's rules allow it (waiting for a
+required check, never for one no rule requires), and a refusal says why.
 """
 
 import json
@@ -38,6 +39,9 @@ class FakeGitHub:
     heads: list[str] = field(default_factory=lambda: [HEAD])  # the PR's head per read, the last one kept
     merge_status: int = 200
     merged: bool = False
+    state: str = "clean"  # the PR's `mergeable_state`
+    required: list[str] = field(default_factory=list)  # the checks the default branch's ruleset requires
+    check_runs: list[dict] = field(default_factory=list)
     writes: list[tuple[str, str, dict | None]] = field(default_factory=list)
 
     async def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911 - one answer per route
@@ -53,12 +57,16 @@ class FakeGitHub:
                 return httpx.Response(self.merge_status, json={"message": "Repository rule violations found"})
             return httpx.Response(200, json={"merged": True, "sha": "squashed1"})
         if path.endswith("/check-runs"):
-            return httpx.Response(200, json={"total_count": 0, "check_runs": []})
+            return httpx.Response(200, json={"total_count": len(self.check_runs), "check_runs": self.check_runs})
+        if path == f"/repos/{REPO}/rules/branches/main":
+            checks = [{"context": name} for name in self.required]
+            rules = [{"type": "required_status_checks", "parameters": {"required_status_checks": checks}}]
+            return httpx.Response(200, json=rules if checks else [])
         if path.startswith(f"/repos/{REPO}/git/refs/heads/"):
             return httpx.Response(204)
         head = self.heads.pop(0) if len(self.heads) > 1 else self.heads[0]
         pull = {"merged": self.merged, "merge_commit_sha": "squashed0", "head": {"sha": head}}
-        return httpx.Response(200, json=pull | {"mergeable": True, "mergeable_state": "blocked"})
+        return httpx.Response(200, json=pull | {"mergeable": True, "mergeable_state": self.state})
 
 
 STATIC: dict[tuple[str, str], tuple[int, object]] = {
@@ -68,6 +76,7 @@ STATIC: dict[tuple[str, str], tuple[int, object]] = {
     ("GET", f"/repos/{REPO}/pulls"): (200, []),  # no open PR yet
     ("POST", f"/repos/{REPO}/pulls"): (201, {"number": 7, "html_url": PR.url}),
     ("GET", f"/repos/{REPO}/commits/{HEAD}/status"): (200, {"statuses": []}),
+    ("GET", f"/repos/{REPO}/branches/main"): (200, {"name": "main", "protection": {"enabled": False}}),
 }
 
 
@@ -128,33 +137,78 @@ async def test_a_pr_at_a_head_fact_did_not_push_is_refused(
     assert "someone-else" in result.problem  # type: ignore[attr-defined]
 
 
-async def test_the_merge_is_one_squash_commit_at_the_checked_head_then_the_branch_goes(
+def _run(name: str, conclusion: str | None) -> dict:
+    status = "completed" if conclusion else "in_progress"
+    return {"name": name, "status": status, "conclusion": conclusion, "app": {"slug": "github-actions", "id": 15368}}
+
+
+async def _merge(fake: FakeGitHub, key: str, reporter: StepReporter, run_id: str, **fields: object) -> object:
+    spec = MergePlanPRInput(run_id=run_id, pr=PR, branch=BRANCH, title="docs(spec): x", message="- y", **fields)
+    return await ActivityEnvironment().run(_activities(fake, key, reporter).merge_plan_pr, spec)
+
+
+async def test_where_nothing_is_required_it_merges_at_once_as_one_squash_commit_whatever_check_runs(
     private_key: str, reporter: StepReporter, run_id: str
 ) -> None:
-    fake = FakeGitHub()
-    spec = MergePlanPRInput(run_id=run_id, pr=PR, branch=BRANCH, title="docs: plan x")
+    fake = FakeGitHub(state="unstable", check_runs=[_run("ci", None), _run("lint", "failure")])
 
-    result = await ActivityEnvironment().run(_activities(fake, private_key, reporter).merge_plan_pr, spec)
+    result = await _merge(fake, private_key, reporter, run_id)
 
-    assert (result.merged, result.problem) == ("squashed1", None)
+    assert (result.merged, result.problem, result.waiting) == ("squashed1", None, None)  # type: ignore[attr-defined]
     merge, delete = fake.writes
     assert merge[2] is not None
-    assert (merge[1], merge[2]["merge_method"], merge[2]["sha"], merge[2]["commit_title"]) == (
-        f"{PULL}/merge",
-        "squash",
-        HEAD,
-        "docs: plan x",
-    )
+    assert (merge[1], merge[2]["merge_method"], merge[2]["sha"]) == (f"{PULL}/merge", "squash", HEAD)
+    assert (merge[2]["commit_title"], merge[2]["commit_message"]) == ("docs(spec): x", "- y")
     assert delete[:2] == ("DELETE", f"/repos/{REPO}/git/refs/heads/{BRANCH}")
+
+
+@pytest.mark.parametrize(
+    ("state", "conclusion", "merged", "waiting", "problem"),
+    [
+        ("blocked", None, None, "ci", None),  # the required check runs: wait, merge nothing
+        ("blocked", "failure", None, None, "ci"),  # it failed: stop
+        ("clean", "success", "squashed1", None, None),  # its first pass: merge
+    ],
+)
+async def test_a_required_check_holds_the_merge_until_its_first_pass(  # noqa: PLR0913, PLR0917 - the table's row
+    private_key: str,
+    reporter: StepReporter,
+    run_id: str,
+    state: str,
+    conclusion: str | None,
+    merged: str | None,
+    waiting: str | None,
+    problem: str | None,
+) -> None:
+    fake = FakeGitHub(state=state, required=["ci"], check_runs=[_run("ci", conclusion), _run("other", None)])
+
+    result = await _merge(fake, private_key, reporter, run_id)
+
+    assert result.merged == merged  # type: ignore[attr-defined]
+    assert (waiting in (result.waiting or "")) if waiting else result.waiting is None  # type: ignore[attr-defined]
+    assert (problem in (result.problem or "")) if problem else result.problem is None  # type: ignore[attr-defined]
+    assert bool([p for _, p, _ in fake.writes if p.endswith("/merge")]) == (merged is not None)
+
+
+async def test_a_wait_past_its_time_and_a_pr_behind_its_base_merge_nothing(
+    private_key: str, reporter: StepReporter, run_id: str
+) -> None:
+    held = FakeGitHub(state="blocked", required=["ci"], check_runs=[_run("ci", None)])
+    late = await _merge(held, private_key, reporter, run_id, waited_s=60.0, timeout_s=60.0)
+    behind = FakeGitHub(state="behind")
+    landed = await _merge(behind, private_key, reporter, run_id)
+
+    assert "could not merge within 1 min" in (late.problem or "")  # type: ignore[attr-defined]
+    assert (landed.behind, landed.merged) == (True, None)  # type: ignore[attr-defined]
+    assert not held.writes + behind.writes
 
 
 async def test_a_merge_github_refuses_says_why_and_keeps_the_branch(
     private_key: str, reporter: StepReporter, run_id: str
 ) -> None:
     fake = FakeGitHub(merge_status=REFUSED)
-    spec = MergePlanPRInput(run_id=run_id, pr=PR, branch=BRANCH, title="docs: plan x")
 
-    result = await ActivityEnvironment().run(_activities(fake, private_key, reporter).merge_plan_pr, spec)
+    result = await _merge(fake, private_key, reporter, run_id)
 
     assert result.merged is None
     assert result.problem is not None

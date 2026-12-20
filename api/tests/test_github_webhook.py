@@ -164,12 +164,11 @@ async def test_a_sub_issues_delivery_updates_both_issues_relations(
     assert temporal.started == []  # its parent is not ready
 
 
-async def _open_run_on_pr(client: AsyncClient, n: int, status: str) -> None:
+async def _open_run_on_pr(client: AsyncClient, n: int, status: str, output: str = "change_set") -> None:
+    """Record an open run whose `output` holds the PR: its change set, or a planning commit's action (`fact.core.action_steps`)."""
     body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": f"gh:{REPO}#{n}", "workflow_type": "standard"}
     run = (await client.post("/api/v1/run-records", json=body)).json()
-    await client.put(
-        f"/api/v1/runs/{run['id']}/outputs/change_set", json={"output_type": "change_set", "data": {"prs": [PR]}}
-    )
+    await client.put(f"/api/v1/runs/{run['id']}/outputs/{output}", json={"output_type": output, "data": {"prs": [PR]}})
     await client.patch(f"/api/v1/runs/{run['id']}", json={"status": status})
 
 
@@ -187,6 +186,17 @@ async def test_a_review_wakes_the_open_run_whose_change_set_holds_the_pr(
 
     expected = GitHubEvent(repo=REPO, number=40, event="pull_request_review")
     assert temporal.signals == [("run-1", GITHUB_EVENT, expected)]
+
+
+async def test_a_check_suite_done_wakes_the_planning_run_waiting_for_its_plans_pr_to_merge(
+    client: AsyncClient, github_client: AsyncClient, temporal: SignalTemporal
+) -> None:
+    await _open_run_on_pr(client, 1, "waiting", output="action")
+    suite = {"action": "completed", "check_suite": {"pull_requests": [{"number": 40}]}}
+
+    await _deliver(github_client, "check_suite", "d-1", suite)
+
+    assert temporal.signals == [("run-1", GITHUB_EVENT, GitHubEvent(repo=REPO, number=40, event="check_suite"))]
 
 
 async def test_a_push_to_the_pr_wakes_its_run_and_an_edit_does_not(

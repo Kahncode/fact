@@ -41,6 +41,7 @@ with workflow.unsafe.imports_passed_through():
         StepResult,
         WorkspaceHandle,
     )
+    from fact.sdk.action_steps import ActionSteps
     from fact.sdk.activities import call_activity
     from fact.sdk.agents import AgentSteps
     from fact.sdk.asking import AskSteps
@@ -143,6 +144,11 @@ class Run(RunWorkspace):
         self.github_runner = GitHubRunnerSteps(self)
         self.follow_up_steps = FollowUpSteps(self)
         self.plan_commit = PlanningSteps(self)
+
+    @cached_property
+    def actions(self) -> ActionSteps:
+        """The steps of a session's running action, Commit plan or Open PR (`fact.sdk.action_steps`)."""
+        return ActionSteps(self)
 
     @cached_property
     def pool_holds(self) -> PoolHoldSteps:

@@ -20,7 +20,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import Harness
     from fact.core.types import RunInput
     from fact.sdk.interactive_choices import checked_choices, pick_refusal
-    from fact.sdk.interactive_turns import commit_refusal, edit_refusal
+    from fact.sdk.interactive_turns import commit_refusal, edit_refusal, missing_commit_title
     from fact.sdk.script import Script
     from fact.sdk.steps import Step
 
@@ -119,9 +119,19 @@ class Session:
     phase: SessionPhase | None = None  # where the running turn is (`state` thinking)
     queued: QueuedMessage | None = None  # the message sent while a turn ran: the next turn's, once this one ends
     choice: str | None = None  # the step's choice its turns run on (`Interactive.choices`); None: it offers none
+    # a planning session's work branch changes files against the default branch, as its last checkpoint read: its
+    # proposal then needs a commit subject (`fact.sdk.interactive_turns.missing_commit_title`)
+    spec_changed: bool = False
+    title_asked: bool = False  # the planner was asked for its commit subject since the person's last message
     saving: bool = False  # the last turn's checkpoint and check run, in the background (`fact.sdk.interactive_saves`)
     fixes: int = 0  # the agent's own turns on a failed check since the person's last message
     fix_due: bool = False  # the last check failed and the agent fixes it next, unless the person writes first
+
+    @property
+    def title_due(self) -> bool:
+        """Whether the planner is asked for its commit subject next, without the person (once per message)."""
+        missing = missing_commit_title(self.output, spec_changed=self.spec_changed)
+        return self.plan_complete and not self.title_asked and missing
 
     @property
     def harness(self) -> Harness | None:
@@ -136,6 +146,7 @@ class Session:
             plan_complete=self.plan_complete,
             task_key=task_key,
             check=None if check is None else (check.label, self.check_passed, self.check_summary or ""),
+            spec_changed=self.spec_changed,
         )
 
     def status(self, task_key: str) -> SessionStatus:
