@@ -23,7 +23,7 @@ async def _run(client: AsyncClient, workflow_id: str, sha: str, status: str, *, 
     return run_id
 
 
-async def test_lists_the_open_runs_on_older_versions_and_which_wait_long(app: FastAPI, client: AsyncClient) -> None:
+async def test_lists_the_open_runs_on_older_versions(app: FastAPI, client: AsyncClient) -> None:
     await record_current(app.state.sessions, OLD, "0.1.0")
     await record_current(app.state.sessions, NEW, "0.1.1")
     app.state.factory_version = (NEW, "0.1.1")
@@ -38,7 +38,6 @@ async def test_lists_the_open_runs_on_older_versions_and_which_wait_long(app: Fa
     assert body["factory_sha"] == NEW
     runs = {r["run_id"]: r for r in body["runs"]}
     assert set(runs) == {review, computing, asking}
-    assert {r: runs[r]["long_wait"] for r in runs} == {review: True, computing: False, asking: False}
     assert runs[review]["factory_sha"] == OLD[:12]
     assert runs[review]["superseded_at"] is not None  # the drain limit counts from it
     assert runs[review]["restart"] is None
@@ -51,7 +50,7 @@ async def test_a_recorded_restart_is_listed_until_its_task_started_again(app: Fa
     run_id = await _run(client, "review", OLD, "waiting", slot=False)
     path = f"/api/v1/upgrade/runs/{run_id}/restart"
 
-    first = (await client.post(path, json={"cause": "long_wait"})).json()
+    first = (await client.post(path, json={"cause": "drain_limit"})).json()
     again = (await client.post(path, json={"cause": "drain_limit"})).json()  # a repeat keeps the first record
     await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": "stopped"})
     listed = (await client.get("/api/v1/upgrade/runs")).json()["runs"]
@@ -59,7 +58,7 @@ async def test_a_recorded_restart_is_listed_until_its_task_started_again(app: Fa
     after = (await client.get("/api/v1/upgrade/runs")).json()["runs"]
 
     assert again == first
-    assert first["cause"] == "long_wait"
+    assert first["cause"] == "drain_limit"
     assert [(r["run_id"], r["status"], r["restart"]["stop_at"]) for r in listed] == [
         (run_id, "finished", first["stop_at"])
     ]

@@ -2,9 +2,7 @@
 What a cloud upgrade reads and records (`docs/spec/upgrades.md`, Upgrades, items 4 and 5; `fact.cli.cloud_upgrade`).
 
 `upgrade_runs` lists every open run pinned to a version other than the API's, with when its version stopped being
-current (the drain limit counts from it) and whether it is in a long wait (it holds no slot and asks for none: a gate,
-a question, a review wait, `fact.sdk.slots`), and every run the upgrade stopped whose task has not
-started again yet. The upgrade's progress is a row per run it stopped (`UpgradeRestart`), so a control worker
+current (the drain limit counts from it), and every run the upgrade stopped whose task has not started again yet. The upgrade's progress is a row per run it stopped (`UpgradeRestart`), so a control worker
 restarted part way finds it here. Every time is the API's (`now` with them), so the worker compares no clock of its own.
 
 A breaking upgrade's runs (cause `breaking`, `fact.api.breaking_upgrade`) are its own and never listed here, and while
@@ -26,12 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 BREAKING = "breaking"  # the cause of a breaking upgrade's rows (`fact.api.breaking_upgrade.CAUSE`)
-Cause = Literal["long_wait", "drain_limit"]  # the cloud upgrade's
-RecordedCause = Literal["long_wait", "drain_limit", "breaking"]  # with a breaking upgrade's
+Cause = Literal["drain_limit"]  # the cloud upgrade's
 
 
 class RestartOut(BaseModel):
-    cause: RecordedCause
+    cause: str  # as recorded: the cloud upgrade's `Cause` or a breaking upgrade's `breaking`
     stop_at: datetime  # when the upgrade asked the run to stop: the stop limit counts from it
     forced_at: datetime | None  # when it was terminated, past the stop limit
     done_at: datetime | None  # when its task started again (or would not)
@@ -46,7 +43,6 @@ class UpgradeRunOut(BaseModel):
     outcome: str | None
     factory_sha: str  # the 12 characters of its build id
     superseded_at: datetime | None  # when its version stopped being current; None while it is the API's
-    long_wait: bool  # open, holding no slot and asking for none
     restart: RestartOut | None  # the upgrade's record of it, once it asked it to stop
 
 
@@ -73,7 +69,7 @@ def _aware(value: datetime | None) -> datetime | None:
 
 def restart_out(row: UpgradeRestart) -> RestartOut:
     return RestartOut(
-        cause=row.cause,  # type: ignore[arg-type] - written from `RecordedCause` only
+        cause=row.cause,
         stop_at=_aware(row.stop_at) or utcnow(),
         forced_at=_aware(row.forced_at),
         done_at=_aware(row.done_at),
@@ -126,7 +122,6 @@ async def upgrade_runs(session: AsyncSession, factory_sha: str) -> UpgradeRunsOu
                 outcome=run.outcome,
                 factory_sha=short,
                 superseded_at=superseded.get(short, superseded[""]),
-                long_wait=run.status in OPEN and not run.holds_slot and run.wants_slot_at is None,
                 restart=None if restart is None else restart_out(restart),
             )
         )

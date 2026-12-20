@@ -8,8 +8,8 @@ with this checkout's settings (`settings.api_url` and `temporal.address`) until 
 them.
 
 Both follow the API's version (`fact.cli.api_follow`): each version is its own worker generation, the API's version newest and each older one with open runs until Temporal reports it
-drained (`fact.cli.generations`); the control worker also stops the runs an older version keeps in a long wait, and
-those past the drain limit, and starts their tasks again on the current one (`fact.cli.cloud_upgrade`).
+drained (`fact.cli.generations`); the control worker also stops the runs an older version still holds past the drain
+limit, and starts their tasks again on the current one (`fact.cli.cloud_upgrade`).
 
 An installed runner (`fact-cli` installed with uv, no checkout of fact) needs no checkout: each version it follows is a
 venv of its own holding `fact-cli`, `fact-worker`, `fact-sdk` and `fact-core` at that SHA (`fact.cli.version_venvs`),

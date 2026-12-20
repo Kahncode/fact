@@ -1,4 +1,4 @@
-"""The control worker stops the runs older versions keep waiting, and those past the drain limit, then restarts them."""
+"""The control worker stops the runs older versions keep past the drain limit, then restarts them on the current one."""
 
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -24,7 +24,6 @@ class FakeRun:
     sha: str
     status: str = RunStatus.RUNNING
     outcome: str | None = None
-    long_wait: bool = False
 
 
 class FakeApi:
@@ -53,9 +52,7 @@ class FakeApi:
             msg = "cannot reach the API"
             raise UpgradeApiError(msg)
         found = [
-            UpgradeRun(
-                r.run, r.status, r.outcome, r.sha[:12], self.superseded.get(r.sha), r.long_wait, self.restarts.get(i)
-            )
+            UpgradeRun(r.run, r.status, r.outcome, r.sha[:12], self.superseded.get(r.sha), self.restarts.get(i))
             for i, r in self.runs.items()
             if (r.sha != self.sha and r.status != RunStatus.FINISHED) or (i in self.restarts and i not in self.done)
         ]
@@ -138,14 +135,14 @@ def factory(limits: Settings, workers: Generations, api: FakeApi) -> Factory:
     return Factory(limits, workers, api)
 
 
-def test_a_run_waiting_for_review_on_the_old_version_starts_again_on_the_new_one(
-    factory: Factory, api: FakeApi
-) -> None:
-    api.add("review", status=RunStatus.WAITING, long_wait=True)
-    factory.check()
-    assert api.stopping == ["review"]  # gracefully, on its own version: it writes its handoff note
-    assert api.restarts["review"].cause == "long_wait"
+def test_a_run_waiting_for_review_keeps_its_version_until_the_drain_limit(factory: Factory, api: FakeApi) -> None:
+    api.add("review", status=RunStatus.WAITING)  # holding no slot: a deploy alone does not stop it
+    factory.check(after=DRAIN - timedelta(seconds=1))
+    assert (api.stopping, api.restarts) == ([], {})
 
+    factory.check(after=timedelta(seconds=1))
+    assert api.stopping == ["review"]  # gracefully, on its own version: it writes its handoff note
+    assert api.restarts["review"].cause == "drain_limit"
     factory.check()
     assert api.started == []  # not stopped yet
 
@@ -163,16 +160,16 @@ def test_nothing_is_stopped_before_the_new_version_is_served_here(
     workers = make_workers(limits, tmp_path / "run")
     workers.add(prepare(limits, NEW))  # recorded, not through its start yet
     factory = Factory(limits, workers, api)
-    api.add("review", status=RunStatus.WAITING, long_wait=True)
+    api.add("review", status=RunStatus.WAITING)
 
-    factory.check()
+    factory.check(after=DRAIN)
 
     assert (api.stopping, api.served_shas) == ([], [])  # a breaking upgrade to NEW is not carried out either
 
 
-def test_a_run_computing_or_waiting_for_ci_finishes_on_the_old_version(factory: Factory, api: FakeApi) -> None:
+def test_a_run_that_ends_within_the_drain_limit_finishes_on_the_old_version(factory: Factory, api: FakeApi) -> None:
     api.add("computing")
-    api.add("ci", status=RunStatus.WAITING)  # waiting for CI keeps its slot: not a long wait
+    api.add("ci", status=RunStatus.WAITING)
     factory.check(after=DRAIN / 2)
     api.finish("computing", RunOutcome.SUCCEEDED)
     api.finish("ci", RunOutcome.SUCCEEDED)
@@ -181,42 +178,14 @@ def test_a_run_computing_or_waiting_for_ci_finishes_on_the_old_version(factory: 
     assert (api.stopping, api.forced, api.started, api.restarts) == ([], [], [], {})
 
 
-def test_a_run_that_starts_waiting_for_review_later_is_restarted_at_the_next_check(
-    factory: Factory, api: FakeApi
-) -> None:
-    run = api.add("ci", status=RunStatus.WAITING)
-    factory.check()
-    assert api.stopping == []
-
-    run.long_wait = True  # CI went green: it waits for a review now
-    factory.check()
-    api.finish("ci")
-    factory.check()
-
-    assert (api.stopping, api.started) == (["ci"], ["gh:o/acme#ci"])
-
-
-def test_a_run_still_active_past_the_drain_limit_is_stopped_and_started_again(factory: Factory, api: FakeApi) -> None:
-    api.add("long")
-    factory.check(after=DRAIN - timedelta(seconds=1))
-    assert api.stopping == []
-
-    factory.check(after=timedelta(seconds=1))
-    assert api.stopping == ["long"]
-    assert api.restarts["long"].cause == "drain_limit"
-    api.finish("long")
-    factory.check()
-    assert api.started == ["gh:o/acme#long"]
-
-
-def test_versions_in_quick_succession_leave_each_active_run_its_full_drain_limit(
+def test_versions_in_quick_succession_leave_each_run_its_full_drain_limit(
     limits: Settings, factory: Factory, api: FakeApi
 ) -> None:
     factory.workers.add(prepare(limits, NEWER))  # a third version, a minute after the second
     started(factory.workers, {"acme": "d" * 40})
     api.sha, api.superseded[NEW] = NEWER, T0 + timedelta(minutes=1)
     api.add("on-old")
-    api.add("on-new", sha=NEW)
+    api.add("on-new", sha=NEW, status=RunStatus.WAITING)  # waiting on a person counts alike
 
     factory.check(after=DRAIN - timedelta(seconds=1))
     assert api.stopping == []  # two newer versions landed: neither run loses any of its time
@@ -228,8 +197,8 @@ def test_versions_in_quick_succession_leave_each_active_run_its_full_drain_limit
 
 
 def test_a_run_that_ignores_its_stop_is_terminated_and_its_task_started_again(factory: Factory, api: FakeApi) -> None:
-    api.add("stuck", status=RunStatus.WAITING, long_wait=True)
-    factory.check()
+    api.add("stuck", status=RunStatus.WAITING)
+    factory.check(after=DRAIN)
     factory.restart()  # the control worker restarts part way: the record is the API's
     factory.check(after=STOP - timedelta(seconds=1))
     assert api.forced == []
@@ -243,10 +212,10 @@ def test_a_run_that_ignores_its_stop_is_terminated_and_its_task_started_again(fa
 
 
 def test_a_run_whose_start_fails_does_not_hold_up_the_next_one(factory: Factory, api: FakeApi) -> None:
-    api.add("broken", status=RunStatus.WAITING, long_wait=True)
-    api.add("review", status=RunStatus.WAITING, long_wait=True)
+    api.add("broken", status=RunStatus.WAITING)
+    api.add("review", status=RunStatus.WAITING)
     api.failing["gh:o/acme#broken"] = UpgradeApiError("starting gh:o/acme#broken answered 502: Temporal is down")
-    factory.check()
+    factory.check(after=DRAIN)
     api.finish("broken")
     api.finish("review")
 
@@ -261,9 +230,9 @@ def test_a_run_whose_start_fails_does_not_hold_up_the_next_one(factory: Factory,
 
 
 def test_an_api_that_cannot_be_reached_is_retried_at_the_next_check(factory: Factory, api: FakeApi) -> None:
-    api.add("review", status=RunStatus.WAITING, long_wait=True)
+    api.add("review", status=RunStatus.WAITING)
     api.down = True
-    factory.check()
+    factory.check(after=DRAIN)
     api.down = False
     factory.check()
 
@@ -272,8 +241,8 @@ def test_an_api_that_cannot_be_reached_is_retried_at_the_next_check(factory: Fac
 
 def test_the_api_hears_its_version_is_served_and_a_refusal_holds_up_no_run(factory: Factory, api: FakeApi) -> None:
     api.served_error = UpgradeApiError("POST /upgrade/breaking/served answered 404: Not Found")  # an older API
-    api.add("review", status=RunStatus.WAITING, long_wait=True)
-    factory.check()
+    api.add("review", status=RunStatus.WAITING)
+    factory.check(after=DRAIN)
     assert api.stopping == ["review"]
 
     api.served_error = None

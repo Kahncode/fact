@@ -1,5 +1,5 @@
 """
-The cloud upgrade: older versions keep no waiting run alive, and drain within a time limit.
+The cloud upgrade: every run on an older version keeps it for a day, then starts again on the current one.
 
 `docs/spec/upgrades.md`, Upgrades, items 4 and 5; run by `fact control` only (local `fact dev --follow` never does
 this).
@@ -8,12 +8,10 @@ this).
 `upgrade.poll_seconds` once the API's version is current here (the newest generation, through its start), reading
 `GET /api/v1/upgrade/runs`:
 
-- a run on an older version in a long wait (a gate or a question, the review wait: it holds no slot and
-  asks for none) is stopped gracefully on its own version (reason `upgrade`), and its task started again on the current
-  one once it shows `stopped` (`fact.cli.restarts`, shared with the breaking upgrade). A run entering a long wait later
-  is found at a later check. A run holding a slot (computing, waiting for CI) finishes where it is;
-- past `upgrade.drain_limit` (2 h) from when its version stopped being current (recorded with the version), every run
-  still open on it is stopped and restarted the same way. However many versions land meanwhile, each counts its own;
+- a run on an older version, computing or waiting on a person, goes on there until `upgrade.drain_limit` (24 h) from
+  when its version stopped being current (recorded with the version). Past it, every run still open on that version is
+  stopped gracefully on it (reason `upgrade`), and its task started again on the current one once it shows `stopped`
+  (`fact.cli.restarts`, shared with the breaking upgrade). However many versions land meanwhile, each counts its own;
 - a run not `stopped` `upgrade.stop_limit` (10 min) after it was asked is terminated (`force`): the API records it
   `stopped`, and its task starts again from its pushed branch and PR, with no handoff note.
 
@@ -41,7 +39,7 @@ from fact.core.enums import RunStatus
 from fact.core.settings import Settings
 
 REASON = "upgrade"
-LONG_WAIT, DRAIN_LIMIT = "long_wait", "drain_limit"
+DRAIN_LIMIT = "drain_limit"  # the cause the upgrade records
 
 
 class CloudUpgrade:
@@ -99,10 +97,12 @@ class CloudUpgrade:
 
     def _handle(self, run: UpgradeRun, now: datetime) -> None:
         if run.restart is None:
-            if run.status != RunStatus.FINISHED and (cause := self._cause(run, now)):
-                self._api.record_restart(run.run.run_id, cause)  # first: a restarted control worker finds it
-                why = "in a long wait" if cause == LONG_WAIT else f"past the drain limit ({self._drain})"
-                self._log(f"{run.run.task_key}: {why} on version {run.factory_sha}: stopping it to start it again")
+            if run.status != RunStatus.FINISHED and self._drained(run, now):
+                self._api.record_restart(run.run.run_id, DRAIN_LIMIT)  # first: a restarted control worker finds it
+                self._log(
+                    f"{run.run.task_key}: past the drain limit ({self._drain}) on version {run.factory_sha}: "
+                    "stopping it to start it again"
+                )
                 self._restarts.stop(run.run, REASON)
             return
         if run.status == RunStatus.FINISHED:
@@ -114,12 +114,9 @@ class CloudUpgrade:
             self._api.stop(run.run.run_id, REASON, force=True)
             self._api.update_restart(run.run.run_id, forced=True)
 
-    def _cause(self, run: UpgradeRun, now: datetime) -> str | None:
-        if run.long_wait:
-            return LONG_WAIT
-        if run.superseded_at is not None and now - run.superseded_at >= self._drain:
-            return DRAIN_LIMIT
-        return None
+    def _drained(self, run: UpgradeRun, now: datetime) -> bool:
+        """Whether the run's version stopped being current `upgrade.drain_limit` ago or more."""
+        return run.superseded_at is not None and now - run.superseded_at >= self._drain
 
     def _finish(self, run: UpgradeRun) -> None:
         """Start the task of a run that showed `stopped` again; one that ended otherwise is only recorded."""
