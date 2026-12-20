@@ -58,7 +58,6 @@ from fact.core.factory_project import is_factory
 from fact.core.logging import configure_logging, get_logger
 from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import default_machine_id, runner_headers
-from fact.core.runner_home import HEARTBEATS_SUBDIR
 from fact.core.settings import Settings, get_settings
 from fact.worker.base_token import api_base_token
 from fact.worker.bases import Bases
@@ -71,6 +70,7 @@ from fact.worker.generation import Served, make_current, serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.light_sessions import LightSessions, runner_clients
 from fact.worker.loader import ProjectWorkflows, factory_sha
+from fact.worker.machine_generations import MachineGenerations, heartbeat_path
 from fact.worker.namespaces import TemporalClients, in_namespaces
 from fact.worker.pool_switch import switch_pools
 from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task, version_ops
@@ -100,11 +100,6 @@ class RunnerOptions:
     pools: tuple[str, ...] = ()  # `<project>/<pool>` each, beside `runner.pools`
     slots: int | None = None  # the machine's; None: `runner.slots`, else 1
     machine_id: str | None = None  # None: this host's name
-
-
-def heartbeat_record(settings: Settings, generation: str | None) -> Path:
-    """Where this runner process writes its last heartbeat (`capacity.Advertiser`), which `fact runner status` reads."""
-    return settings.data_dir / HEARTBEATS_SUBDIR / f"{generation or 'source'}.json"
 
 
 def runner_pools(
@@ -240,7 +235,8 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             holds=ChainMap(holds, pools.switching, unserved),
             pools=pools.pools,
             missing=machine_.missing_secrets,
-            record=heartbeat_record(settings, generation),
+            record=heartbeat_path(settings.data_dir, generation),
+            generations=MachineGenerations(settings.data_dir, generation),  # only the newest advertises the machine
         )
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(advertiser.run()))

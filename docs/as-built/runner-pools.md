@@ -24,6 +24,14 @@ A runner whose Docker is down advertises no free slot on a `docker` pool, with t
 
 A runner also advertises no free slot on a pool while its project's workflows do not run on it: still loading at start, refused, or their workers ended (`worker/src/fact/worker/serving_holds.py`). The reason is its hold, so the scheduler waits and the project's banner says it. It heartbeats at once when its start is done. While it starts beside an older generation on an upgrade it holds nothing, since that one still runs the projects. A pool of the factory project is never held for this: its workflows are the control worker's.
 
+Of the worker generations alive on one machine during an upgrade, only one advertises it: the newest whose heartbeat is on disk (`worker/src/fact/worker/machine_generations.py`). An older generation sends no heartbeat, on its rounds or after an agent step, and removes its heartbeat record, once a newer generation's record (`<data_dir>/run/heartbeats/<generation>.json`) was written within the last 60 seconds. Should that record go stale, the older one advertises again, before the API counts the machine gone.
+
+Why: the API keeps one row per pool and machine, so every generation heartbeating under the same machine id made the row flip between them. An older generation that refused a project kept holding the pool the newest served, and each counted only its own runs.
+
+Why the heartbeat record and not the newest generation record: a new generation's runner sends nothing until its control worker is through its start, which takes minutes. The older one keeps the machine connected until the new one's first heartbeat, and the new one holds no pool while it starts, as above.
+
+The advertising generation counts the whole machine. The workspaces each other recorded generation still holds (`<data_dir>/run/slots/<generation>-<project>.<pool>.json`) take a slot from the free ones and are listed in `runs` under their pool. A slot record of a generation that is gone (its record deleted) takes none. `fact runner status` reads the newest heartbeat the API took, so it shows the same runs. A runner run from the source tree has no generation: it always advertises and counts only its own.
+
 A machine's first heartbeat on a pool, or its first after being gone, tells the open pages through `/stream`, so they show the runner connect.
 
 Each start takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. Two starts in a row therefore never go past what a runner offered.

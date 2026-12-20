@@ -20,6 +20,8 @@ A worker refuses to start from another factory checkout than its generation's. A
 
 Two generations' workers poll the same `control` and runner queues under different build ids, and Temporal sends each run's activities to its own build.
 
+Only one generation's runner advertises the machine's capacity to the API: the newest whose heartbeat is fresh on disk, counting the slots and runs the older ones still hold ([runner pools](runner-pools.md#capacity)).
+
 `fact dev` from the source tree runs one unrecorded set of workers at the projects' heads. Runs pinned to an older version wait there.
 
 ### Starting a generation
