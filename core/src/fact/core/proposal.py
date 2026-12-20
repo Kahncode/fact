@@ -23,7 +23,7 @@ from typing import Annotated
 
 from fact.core.tasks.base import is_internal, parse_key
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, HUMAN_TYPE, WORK_TYPES, Priority
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 
@@ -135,6 +135,12 @@ class Proposal(BaseModel):
             "of its PR: `A daily budget is per project, not per pool`."
         ),
     )
+
+    @field_validator("decisions", mode="before")
+    @classmethod
+    def _no_decisions(cls, value: object) -> object:
+        # an agent's answer that leaves `decisions` out reads as null (`Agent.parse`), as a report's always does
+        return [] if value is None else value
 
     @model_validator(mode="after")
     def _references(self) -> Proposal:
