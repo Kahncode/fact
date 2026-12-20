@@ -176,7 +176,7 @@ It removes the entry first, waits up to 150 s until no heartbeat lists the pool 
 
 `leave` keeps the pool's env file, which may hold secrets a person wrote.
 
-`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, and the secrets it lacks, with the file to add them to. It reads the last heartbeats on disk, as no API route gives a runner its own connection.
+`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, and the secrets it lacks, with the file to add them to. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 
 ### The user service
 
