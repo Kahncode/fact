@@ -4,6 +4,7 @@ GitHub for runners: a token narrowed to the run's repositories, only for an acti
 Project `fact` of the test settings names pool `docker` and repository `Kahncode/fact` in its `.fact/project.yaml`.
 """
 
+from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
@@ -14,11 +15,14 @@ from fact.core.enums import ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
+from fact.core.model_columns import utcnow
 from fact.core.models import Project, Repository
+from fact.core.prepared_session_models import PreparedSession
 from fact.core.project_config import ProjectConfig, RepositoryConfig
 from fastapi import FastAPI
 from httpx import AsyncClient
 from runner_github_env import REPO, T0, TOKEN, FakeApp, runner_headers
+from sqlalchemy import update
 
 
 @pytest.fixture
@@ -212,3 +216,24 @@ async def test_without_a_readable_config_only_a_factory_run_gets_a_token_for_the
 
     assert answer.status_code == status, answer.text
     assert [repositories for repositories, _ in fake.minted] == ([[repository]] if status == HTTPStatus.OK else [])
+
+
+async def test_a_prepared_chat_gets_a_read_token_for_its_pool_while_it_may_be_taken(
+    app: FastAPI, client: AsyncClient, fake: FakeApp
+) -> None:
+    async with app.state.sessions() as session:
+        row = PreparedSession(run_id="prep1", project="fact", user_id=1, workflow="plan", created_at=utcnow())
+        session.add(row)
+        await session.commit()
+    own, other = await runner_headers(app, "fact/docker"), await runner_headers(app, "_factory/local")
+    read = {"access": "read", "repositories": [REPO]}
+
+    assert (await client.post(_url("prep1"), json=read, headers=own)).status_code == HTTPStatus.OK
+    assert (await client.post(_url("prep1"), json=read, headers=other)).status_code == HTTPStatus.FORBIDDEN
+    write = {"access": "write", "repositories": [REPO]}
+    assert (await client.post(_url("prep1"), json=write, headers=own)).status_code == HTTPStatus.CONFLICT
+    async with app.state.sessions() as session:
+        await session.execute(update(PreparedSession).values(created_at=utcnow() - timedelta(hours=1)))
+        await session.commit()
+    assert (await client.post(_url("prep1"), json=read, headers=own)).status_code == HTTPStatus.CONFLICT
+    assert fake.minted == [([REPO], {"contents": "read"})]

@@ -1125,6 +1125,24 @@
         "title": "ChatOut",
         "type": "object"
       },
+      "ChatPrepareIn": {
+        "properties": {
+          "task_key": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
+          }
+        },
+        "title": "ChatPrepareIn",
+        "type": "object"
+      },
       "ChoiceOut": {
         "properties": {
           "default": {
@@ -5197,6 +5215,19 @@
           "reasons"
         ],
         "title": "PrepareIn",
+        "type": "object"
+      },
+      "Prepared": {
+        "properties": {
+          "prepared": {
+            "title": "Prepared",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "prepared"
+        ],
+        "title": "Prepared",
         "type": "object"
       },
       "ProblemCase": {
@@ -15678,6 +15709,63 @@
         "summary": "New Chat Choices"
       }
     },
+    "/api/v1/projects/{project}/chat/prepare": {
+      "post": {
+        "description": "Prepare the person's session of a new planning chat, or of a draft's (`task_key`).",
+        "operationId": "prepare_chat_api_v1_projects__project__chat_prepare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ChatPrepareIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prepared"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare Chat"
+      }
+    },
     "/api/v1/projects/{project}/chats": {
       "get": {
         "description": "List the project's unsettled chats (its AI edits included), newest message first.",
@@ -15920,6 +16008,46 @@
           }
         },
         "summary": "Discard Edit"
+      }
+    },
+    "/api/v1/projects/{project}/edit/prepare": {
+      "post": {
+        "description": "Prepare the person's session of the project's AI edit, when its task exists (a draft, an open PR).",
+        "operationId": "prepare_edit_api_v1_projects__project__edit_prepare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prepared"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare Edit"
       }
     },
     "/api/v1/projects/{project}/experiments": {

@@ -4,7 +4,14 @@ import ast
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import AGENT_STEP, CONTROL_QUEUE, NOTIFY, SHELL_STEP
+from fact.core.activity_contract import (
+    AGENT_STEP,
+    CONTROL_QUEUE,
+    NOTIFY,
+    PREPARE_CHAT,
+    SHELL_STEP,
+    past_cap_queue,
+)
 from fact.core.activity_specs import UnknownActivityError, spec_for
 from fact.core.types import WorkspaceHandle
 from fact.sdk.activities import task_queue
@@ -36,6 +43,10 @@ def test_workspace_activities_go_to_the_handles_queue() -> None:
     assert task_queue(SHELL_STEP, spec_for(SHELL_STEP), handle) == "runner-7"
     assert task_queue(AGENT_STEP, spec_for(AGENT_STEP), handle) == "runner-7"
     assert task_queue(NOTIFY, spec_for(NOTIFY), handle) == CONTROL_QUEUE
+
+
+def test_a_chat_prepared_ahead_goes_to_its_pools_past_cap_queue() -> None:
+    assert task_queue(PREPARE_CHAT, spec_for(PREPARE_CHAT), None, "local") == past_cap_queue("local")
 
 
 def test_an_activity_without_a_spec_cannot_be_called() -> None:

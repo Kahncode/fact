@@ -777,6 +777,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/chat/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare Chat
+         * @description Prepare the person's session of a new planning chat, or of a draft's (`task_key`).
+         */
+        post: operations["prepare_chat_api_v1_projects__project__chat_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/chats": {
         parameters: {
             query?: never;
@@ -861,6 +881,26 @@ export interface paths {
          *     with no draft or with its PR open.
          */
         post: operations["discard_edit_api_v1_projects__project__edit_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/edit/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare Edit
+         * @description Prepare the person's session of the project's AI edit, when its task exists (a draft, an open PR).
+         */
+        post: operations["prepare_edit_api_v1_projects__project__edit_prepare_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3857,6 +3897,11 @@ export interface components {
              */
             workflow: "plan" | "edit" | "gate";
         };
+        /** ChatPrepareIn */
+        ChatPrepareIn: {
+            /** Task Key */
+            task_key?: string | null;
+        };
         /** ChoiceOut */
         ChoiceOut: {
             /**
@@ -5454,6 +5499,11 @@ export interface components {
             factory_sha: string;
             /** Reasons */
             reasons: string[];
+        };
+        /** Prepared */
+        Prepared: {
+            /** Prepared */
+            prepared: boolean;
         };
         /**
          * ProblemCase
@@ -9944,6 +9994,41 @@ export interface operations {
             };
         };
     };
+    prepare_chat_api_v1_projects__project__chat_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ChatPrepareIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prepared"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     project_chats_api_v1_projects__project__chats_get: {
         parameters: {
             query?: never;
@@ -10094,6 +10179,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DraftDiscarded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepare_edit_api_v1_projects__project__edit_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prepared"];
                 };
             };
             /** @description Validation Error */

@@ -39,6 +39,7 @@ const NOT_TYPED = new Set([
   "BenchmarkCompareAsk.experiment", // picked from the declared experiments
   "BenchmarkCompareAsk.task_key", // the Benchmarks view's own
   "BenchmarkRunAsk.task_key",
+  "ChatPrepareIn.task_key", // the draft's own
   "Closing.reason", // the worker's
   "CommandsReport.harness", // the worker's
   "CommandsReport.repository",

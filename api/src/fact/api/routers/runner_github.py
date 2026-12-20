@@ -13,7 +13,9 @@ it has ended; a `control` or `merge` token for `run_tokens.ENDED_GRACE` after, f
 caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`), or the caller's own run with a run token
 (a GitHub runners job's or a project run's control activities', `fact.api.auth.run_tokens`; 403 for another run). `GET /api/v1/runner/github-identity` (`runner`) is the App's bot
 user, which the runner's clones commit as: no run's data, so a run token gets it too. A dry run (`runs.dry`) gets no
-token but a pool token's `read`, which refreshes the runner's repository cache (`refuse_dry`).
+token but a pool token's `read`, which refreshes the runner's repository cache (`refuse_dry`). A chat prepared while
+its person types has no run yet: its reserved run id gets `read` alone, from a pool token of its project's pool, while
+it may still be taken (`fact.core.prepared_sessions`), for its clones.
 A factory run whose subject's `.fact/project.yaml` is missing or invalid (onboarding writes it, AI edit repairs it) gets
 the subject's home alone, so it can fix the file. 503 while the API has no GitHub App or cannot read the config otherwise.
 """
@@ -24,7 +26,7 @@ from typing import Annotated
 
 from fact.api.auth import RUNNER, run_tokens
 from fact.api.auth.policy import runner
-from fact.api.auth.scope import caller_run, require_run_pool
+from fact.api.auth.scope import caller_run, require_member_pool, require_run_pool
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.pools import project_config
@@ -37,6 +39,8 @@ from fact.core.github import app as github_app
 from fact.core.github.run_access import CONTROL_ACCESS, PERMISSIONS, Access
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
+from fact.core.prepared_session_models import PreparedSession
+from fact.core.prepared_sessions import DISCARD_MARGIN, PREPARED_TTL
 from fact.core.tasks import is_internal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -78,7 +82,7 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
     """Return the repositories of an active run of the caller's pool, lowercased; refuse any other run."""
     run = await session.get(Run, run_id)
     if run is None:
-        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+        return await _prepared_repositories(request, session, run_id, access)
     await require_run_pool(request, session, run)
     refuse_dry(request, run, access)
     if run.status == RunStatus.FINISHED and not (
@@ -88,12 +92,37 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
     project = await _workspace_project(session, run)
     if project is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
+    return await _project_repositories(request, session, project, access, factory_run=project.id != run.project_id)
+
+
+async def _prepared_repositories(request: Request, session: AsyncSession, run_id: str, access: Access) -> set[str]:
+    """
+    Return the repositories of a chat prepared under `run_id`, before its run exists (`fact.core.prepared_sessions`).
+
+    Read only, and only while it may still be prepared, for its project's pool: its runner clones them.
+    """
+    row = await session.get(PreparedSession, run_id)
+    if row is None or caller_run(request) is not None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    if access != "read" or datetime.now(UTC) - row.created_at.replace(tzinfo=UTC) > PREPARED_TTL + DISCARD_MARGIN:
+        raise HTTPException(HTTPStatus.CONFLICT, f"prepared run {run_id} gets no {access} GitHub token")
+    project = await session.scalar(select(Project).where(Project.name == row.project))
+    await require_member_pool(request, project)
+    if project is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
+    return await _project_repositories(request, session, project, access, factory_run=row.workflow == "edit")
+
+
+async def _project_repositories(
+    request: Request, session: AsyncSession, project: Project, access: Access, *, factory_run: bool
+) -> set[str]:
+    """Return the project's repositories a run token may reach; `factory_run`: a factory run on it (AI edit)."""
     ref = ref_of(project)
     try:
         config = await project_config(request.app.state.settings, ref)
     except HomeError as exc:
         # a factory run on a project is what writes or repairs this file: its registered home needs no config to trust
-        if isinstance(exc, HomeConfigError) and project.id != run.project_id:
+        if isinstance(exc, HomeConfigError) and factory_run:
             return {ref.home.lower()}
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc
     names = {repo.full_name.lower() for repo in config.repositories}

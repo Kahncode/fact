@@ -41,3 +41,10 @@ class OwnHarnessPlanning(Planning):
     plan = Interactive(
         "Plan", prompt="plan", output=Proposal, harness=harness(command=["my-agent"], capabilities=["resume"])
     )
+
+
+@workflow("prepared-planning")
+class PreparedPlanning(LightPlanning):
+    """A planning chat in a light workspace, as `fact.prepare_session` prepares one before its first message."""
+
+    planning = True

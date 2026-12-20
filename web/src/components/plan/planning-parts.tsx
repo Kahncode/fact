@@ -5,6 +5,7 @@ import { useState } from "react";
 import { runChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
 import { usePlanTask } from "@/api/planning-queries";
+import { usePrepareOnType } from "@/api/prepare-queries";
 import { LIMITS } from "@/api/limits";
 import { TaskLink } from "@/components/links";
 import { Icon } from "@/components/icons";
@@ -71,12 +72,18 @@ function EndedComposer({ project, task, run }: { project: string; task: Task; ru
   const choices = useQuery(runChoicesQuery(run.id)); // the session's pick: the next one starts on it
   const [picked, setPicked] = useState<string>();
   const committed = run.outcome === "succeeded";
+  // a draft's message resumes it, so its session is prepared from the draft; a committed plan's starts a new chat
+  const type = usePrepareOnType(
+    project,
+    { chat: "plan", taskKey: committed ? undefined : task.key },
+    setComposing,
+  );
   return (
     <Composer
       project={project}
       value={composing}
       max={LIMITS.PlanIn.message}
-      onChange={setComposing}
+      onChange={type}
       onSend={(text) => {
         plan.mutate(
           { key: task.key, message: text, choice: picked },

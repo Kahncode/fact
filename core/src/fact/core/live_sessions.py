@@ -7,6 +7,9 @@ session. Each such process records itself in `<workspace root>/.fact-harness/liv
 and `<session id>.json` once the session is known, both a `LiveRecord`. The process is only a speed cache: nothing a
 run needs lives only in it, and a turn that finds no record, or a dead process, resumes the saved session.
 
+A chat's session prepared ahead of its first message (`fact.core.prepared_sessions`) starts its process before any turn
+and records it as `prepared.json` too: the first turn whose launch matches takes it, and removes that record.
+
 A process is ended by asking it (`request_stop`: a `stop` line with its token, on its port), never by the pid its
 record names: a record outlives a process that died uncleanly (a reboot, the OOM killer, a container restarted) and its
 pid may name another process by then. A process that answers ends itself and its agent (its own process group) before
@@ -32,6 +35,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 LIVE_DIR = (".fact-harness", "live")  # under the workspace root, outside every clone
 RELAY_PREFIX = "relay-"
+PREPARED_RECORD = "prepared.json"  # the process a prepared session started, waiting for its first turn
 CONTROL = "fact_live"  # the key of a live process's own lines (no stream-json line has it)
 STOP_CONNECT_TIMEOUT_S = 2.0
 STOP_REPLY_TIMEOUT_S = 10.0  # for the process to reply and end (its end closes the connection)
@@ -44,7 +48,9 @@ class LiveRecord(BaseModel):
     One live process: `pid` leads its process group (the agent is in it), reached on `127.0.0.1:port` with `token`.
 
     `fingerprint` names how its agent was started (a turn started otherwise does not reach it), `started_at` when
-    (epoch seconds), `session_id` the session once known.
+    (epoch seconds), `session_id` the session once known. `setup` names what its first turn gave it on top of its
+    command line (its instructions and answer schema, hashed): None until a turn did, and a later turn giving other ones
+    does not reach it.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -55,6 +61,7 @@ class LiveRecord(BaseModel):
     fingerprint: str
     started_at: float
     session_id: str | None = None
+    setup: str | None = None
 
 
 def live_dir(root: Path) -> Path:
@@ -67,6 +74,10 @@ def session_record(root: Path, session_id: str) -> Path:
 
 def relay_record(root: Path, pid: int) -> Path:
     return live_dir(root) / f"{RELAY_PREFIX}{pid}.json"
+
+
+def prepared_record(root: Path) -> Path:
+    return live_dir(root) / PREPARED_RECORD
 
 
 def read_record(path: Path) -> LiveRecord | None:

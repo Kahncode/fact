@@ -12,6 +12,7 @@ const STARTS: Record<string, string> = {
   warm: "Warm",
   cold_start: "Cold start",
   cold_resume: "Cold resume",
+  prepared: "Prepared",
 };
 
 // each phase in the order a turn runs them, by its field

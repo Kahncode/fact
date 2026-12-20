@@ -7,6 +7,7 @@ export const LIMITS = {
   BenchmarkAdd: { body: 65536, task_key: 300, title: 300 },
   BenchmarkCompareAsk: { experiment: 100, task_key: 300 },
   BenchmarkRunAsk: { task_key: 300 },
+  ChatPrepareIn: { task_key: 300 },
   Closing: { reason: 30 },
   CommandsReport: { harness: 100, repository: 300 },
   DropIn: { note: 4000 },

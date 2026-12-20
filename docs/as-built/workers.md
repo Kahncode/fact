@@ -84,7 +84,7 @@ With `temporal.jwt` on, a runner asks the API for its JWT and replaces it once t
 
 | Queue | What runs there | Who polls it |
 | --- | --- | --- |
-| `wf-<project>` | The project's workflows and its `fact.hook` workflow | Its runners; the control worker for `_factory` |
+| `wf-<project>` | The project's workflows and its `fact.hook` and `fact.prepare_session` workflows | Its runners; the control worker for `_factory` |
 | `control` | Control activities, per namespace | The same processes |
 | `runner-<project>.<pool>` | `prepare_workspace` | Every runner of the pool with a free slot |
 | `past-cap-<project>.<pool>` | `prepare_workspace` of a light workspace | Every runner of the pool, whatever its slots |

@@ -29,7 +29,7 @@ from typing import Any
 from fact.core.harness_protocol import HarnessRequest, MessageEvent, ProgressEvent, SteeringMessage
 from fact.harness.claude_code.collector import ClaudeResult, Collector, parse_line
 from fact.harness.claude_code.events import EventTranslator, is_partial
-from fact.harness.claude_code.live import relay_argv
+from fact.harness.claude_code.live_process import relay_argv
 from fact.harness.process import Child
 from fact.harness.protocol_io import Events, Inbox
 

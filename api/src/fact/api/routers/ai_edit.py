@@ -16,11 +16,14 @@ running (its run); with `?key=`, its edit of that task, the current one or one t
 
 An onboarding project's edit is its setup (`docs/spec/onboarding.md`): its page uses these same routes, and a new one
 starts the factory's `onboard` workflow with New project's choices.
+
+A start of an edit whose task exists takes the session prepared while the person typed (`POST
+/projects/{project}/edit/prepare`, `fact.api.routers.chat_prepare`), when there is one: its run id.
 """
 
 from typing import Annotated
 
-from fact.api import audit
+from fact.api import audit, prepared_sessions
 from fact.api.ai_edit import (
     Edit,
     EditState,
@@ -114,6 +117,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
     instructions: str = "",
     opening_context: str = "",
     message: str = "",
+    prepared: str | None = None,
 ) -> RunStarted:
     if len(instructions) > INSTRUCTIONS_MAX_CHARS:  # a message continuing an edit is the run's instruction
         detail = f"A message continuing an edit is at most {INSTRUCTIONS_MAX_CHARS} characters"
@@ -129,6 +133,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
         author=author,
         opening_context=opening_context,
         message=message,
+        run_id=prepared,
     )
 
 
@@ -151,13 +156,17 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
     if edit.state == "running" and edit.run is not None:
         detail = f"{row.name} has an AI edit running: run {edit.run.id} ({edit.task.key if edit.task else ''})"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    user, key = request.state.viewer.user_id, edit.task.key if edit.task is not None else None
+    prepared = await prepared_sessions.take(session, row.name, user, "edit", key) if key is not None else None
     if edit.state == "draft" and edit.task is not None:  # Resume: its saved session picks up the new message
-        run = await start_session(request, session, edit.task.key, message=body.message.strip())
+        run = await start_session(request, session, edit.task.key, message=body.message.strip(), prepared=prepared)
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
     elif edit.state == "open_pr" and edit.task is not None and edit.pr is not None:
         # the task's body stays the person's first message; the new message joins the conversation as an instruction
         context = await continuation(request.app.state.settings, session, edit.task, edit.pr)
-        run = await start_session(request, session, edit.task.key, instructions=body.message, opening_context=context)
+        run = await start_session(
+            request, session, edit.task.key, instructions=body.message, opening_context=context, prepared=prepared
+        )
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
     else:
         task = edit.task or await _new_task(session, row, body.message)
@@ -166,7 +175,7 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
             await session.commit()
         key, setup = task.key, is_onboarding(row)  # read now: a refusal's rollback expires the row
         try:
-            run = await start_session(request, session, key)
+            run = await start_session(request, session, key, prepared=prepared)
         except Exception:  # a refusal, Temporal down or anything else: a new edit task got no run, so it goes
             await session.rollback()
             if not setup:  # a setup's stays: it holds New project's choices, and starting reuses it

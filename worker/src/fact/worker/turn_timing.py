@@ -8,8 +8,9 @@ session started or its prompt sent: the first `session` or `message` event), in 
 command started up to the request (`command_ms`); from there to the first token (the first text delta, tool call or `assistant` message), each at its time as the harness
 saw it, and the model's time as the harness reports it (`HarnessResult.model_time_ms`), and, after it, from the command's end to
 the step's (`finish_ms`: its result read, its transcripts stored, its outcome recorded). The turn was `warm` when the
-session's live process took it (`HarnessResult.live_reused`), else `cold_resume` when it resumed a session and
-`cold_start` when it started one. The step returns them in its result's `outputs.timings`, which the workflow
+session's live process took it (`HarnessResult.live_reused`), `prepared` when that process was started ahead by a
+prepared session (`HarnessResult.live_prepared`), else `cold_resume` when it resumed a session and `cold_start` when it
+started one. The step returns them in its result's `outputs.timings`, which the workflow
 completes with its own phases and records on the step (`fact.sdk.turn_clock`).
 
 The step also logs how long the first text delta took from the harness to the API (`fact.worker.harness_session`),
@@ -100,7 +101,7 @@ class TurnTiming:
         if self.message_at is None:
             return None
         cold = TurnStart.COLD_RESUME if resumed else TurnStart.COLD_START
-        start = TurnStart.WARM if result.live_reused else cold
+        start = TurnStart.PREPARED if result.live_prepared else TurnStart.WARM if result.live_reused else cold
         requested = self.requested or self.first_answer
         return TurnTimings(
             start_type=start,

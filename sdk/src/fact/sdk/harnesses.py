@@ -26,7 +26,7 @@ name it cannot supply refuses the project version on that runner. fact stores no
 
 from collections.abc import Iterable, Mapping
 
-from fact.core.harness_spec import FACT_HARNESS, INSTRUCTIONS, LIVE_SESSION, RESUME, STEER, Harness, Secret
+from fact.core.harness_spec import FACT_HARNESS, INSTRUCTIONS, LIVE_SESSION, PREPARE, RESUME, STEER, Harness, Secret
 
 CLAUDE_CODE_MODEL = "sonnet"  # `claude_code()`'s model when it names none
 CLAUDE_CODE_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the secret's name: its login (`claude setup-token`)
@@ -71,7 +71,8 @@ def harness(  # noqa: PLR0913 - the value's parts, each a keyword
     `capabilities` are what it declares it can do: `resume` lets an interactive step, a question's answer and a
     retried session resume the session it started; `live_session` asks it to keep an interactive step's agent alive
     between turns (`HarnessRequest.keep_alive_s`, `fact.core.live_sessions`); `steer` gives every other session a
-    person's instructions while it runs (`fact.core.harness_protocol.STEERING_ENV`).
+    person's instructions while it runs (`fact.core.harness_protocol.STEERING_ENV`); `prepare`, with `live_session`,
+    lets a chat start its agent while the person types (`HarnessRequest.prepare`).
     """
     if isinstance(command, str) or isinstance(tools, str) or isinstance(args, str):
         msg = "harness: `command`, `args` and `tools` are lists of strings, such as ['my-agent', '--fact']"
@@ -110,7 +111,7 @@ def claude_code(
         args=args,
         model=model,
         tools=tools,
-        capabilities=(RESUME, LIVE_SESSION, STEER, INSTRUCTIONS),
+        capabilities=(RESUME, LIVE_SESSION, STEER, INSTRUCTIONS, PREPARE),
         label="Claude Code",
         icon="claude",
     )

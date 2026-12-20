@@ -172,7 +172,12 @@ test("a public view shows the planning's actions, each off with why", async () =
 
 test("a new chat creates nothing until its first Send, which opens its chat", async () => {
   const started: string[] = [];
+  const prepared: (string | null | undefined)[] = [];
   server.use(
+    http.post("/api/v1/projects/{project}/chat/prepare", async ({ request, response }) => {
+      prepared.push((await request.json())?.task_key);
+      return response(200).json({ prepared: true });
+    }),
     http.post("/api/v1/projects/{project}/planning-sessions", async ({ request, response }) => {
       started.push((await request.json()).message);
       return response(201).json({ key: KEY, run: STARTED });
@@ -183,9 +188,15 @@ test("a new chat creates nothing until its first Send, which opens its chat", as
   expect(await screen.findByRole("button", { name: /Commit plan/ })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+    target: { value: "Export" },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Export items as CSV" },
   });
   expect(started).toEqual([]);
+  await vi.waitFor(() => {
+    expect(prepared).toEqual([null]); // the first keystroke prepares its session, once
+  });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
   await vi.waitFor(() => {
