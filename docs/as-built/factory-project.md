@@ -88,6 +88,8 @@ A project's edit is a session task, `fact:_factory/edit-<n>`, and a project has 
 | `draft` | Resumes the saved session, the message as its next prompt. |
 | `open_pr` | Starts a new session on the same task, branch and PR. Its first context is the conversation, the PR's link and its review comments, read through the App; the message is the run's instruction. |
 
+`GET .../edit?key=<task>` reads that task's edit instead, for a chat's own page: the current one, or one that ended (`ended`), with the PR it opened and that PR's `state`, `open`, `merged` or `closed` ([Interactive sessions](interactive-sessions.md#chats)).
+
 The message to an edit with an open PR takes the limit of a run's instructions (4,000 characters), not a first message's (16,000). The task's body stays the first message.
 
 `POST .../edit/discard` discards the draft as planning's Discard does, deleting its work branch. Starts and discards are audited.

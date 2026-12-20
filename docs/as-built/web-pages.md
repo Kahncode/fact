@@ -118,23 +118,23 @@ Opening a chat marks it read for that person, and so does a message arriving whi
 
 New chat and New task open an empty chat. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
 
-A session's page is the conversation beside what the session changes, with every action next to Send. Planning shows the spec's changes and the proposed tasks; AI edit shows the `.fact/` diff. The server side is in [interactive sessions](interactive-sessions.md) and [planning](planning.md).
+A session's page is the conversation beside what the session changes, with every action next to Send and nothing between the conversation and the composer: an error that stopped a message shows under the composer's bar. Planning shows the commit's subject, the spec's changes and the proposed tasks; AI edit shows the `.fact/` diff. The server side is in [interactive sessions](interactive-sessions.md) and [planning](planning.md).
 
-The running turn streams live in the place its recorded reply then takes. The planner's numbered questions can be answered with one click.
+A message sent shows at once, with the turn as "Thinking…" and its seconds, before the API answers. The turn names only a real wait (a runner slot, the workspace, the draft: `lib/session-phase.ts`) and streams live in the place its recorded reply then takes. The planner's numbered questions can be answered with one click.
 
 In a planning chat, a message starting with `/` opens the command menu above the field: the project's home repository's commands (`GET /projects/{project}/commands`), which a chat of that repository and harness last reported, so it shows before a new chat's first message too. AI edit and a gate's chat have none. A turn that ran a command (`/compact`, or one a chat does not offer) shows its text as a notice row, not a reply ([interactive sessions](interactive-sessions.md), Commands).
 
 Every change to a proposed task stores the whole proposal at once, and the planner hears of it on its next turn.
 
-Commit plan is on only while the session may commit and no message was sent since it was read. It commits at once. The callout above the composer lists what it will write (`commitRows`): the commit's subject, the spec files, the tasks, and the tracker task it closes when the plan replaces it. A failed or refused commit says why in the same callout, and committing again retries.
+Commit plan is on only while the session may commit, no message was sent since it was read and its last commit did not fail. It commits at once. Commit plan, Open PR and a gate's Send answer are a row of the conversation (`ActionRow`, `plan/use-action-rows.tsx`) at the time they started, with their steps from `SessionStatus.action` or, after a reload or once the run ended, the run's `action` output (`lib/session-action.ts`); fact's own message saying how the commit ended is left out of the conversation, as the row says it. While one runs, the composer's field and buttons are off. A failed one says why in the row, with Try again while the session holds the failure (`commit_error`), which retries the same commit; a refused click is a failed row at the end.
 
 The model picker (`ModelPicker`) sits after Discard and Pause when the planning step offers choices, read from `GET /runs/{id}/chat/choices` (a new chat's from `GET /projects/{project}/chat-choices`). A pick is kept on the page and sent with each message from the next on, the first one included; a new chat starts on the default. AI edit and a gate's chat read no choices and show no picker.
 
-After the run ended, a draft keeps its composer, where Send resumes the session. A committed session offers Continue, which starts a new session from it, and New task.
+After the run ended, a draft keeps its composer, where Send resumes the session. A committed session keeps it too, "Ask for a follow-up…", with New chat: Send starts a new session from it and opens it.
 
 A task created by a plan links the session that planned it.
 
-An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. Its run belongs to the factory, so the project's stream carries no hint of it: its page polls.
+An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. At its key the page reads that task's edit (`GET /projects/{project}/edit?key=`), so it still shows once its PR merged or closed. Its run belongs to the factory, so the project's stream carries no hint of it: its page polls. Once its PR is open the conversation ends with the PR's card (`PrCard`), Review PR its main action, and the composer offers Send alone, which starts a new session on the PR's branch; once the PR merged or closed, New AI edit alone. Chats keeps it listed, In review, until then.
 
 A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its run belongs to the factory too, so its page polls. Once its session ended while the gate waits, Chat starts it again.
 

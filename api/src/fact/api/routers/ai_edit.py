@@ -11,7 +11,7 @@ and the message as its body (empty: the agent speaks first). The run is a person
 not parse or validate), its cost the project's. 409 while an edit runs.
 
 `GET /projects/{project}/edit` reads the project's current edit: none, a draft, an open PR (its number and URL), or
-running (its run). `POST /projects/{project}/edit/discard` discards its draft as planning's Discard does
+running (its run); with `?key=`, its edit of that task, the current one or one that ended (its PR merged or closed). `POST /projects/{project}/edit/discard` discards its draft as planning's Discard does
 (`fact.api.routers.planning_drafts.discard`), the work branch deleted from the home. Each write is audited.
 
 An onboarding project's edit is its setup (`docs/spec/onboarding.md`): its page uses these same routes, and a new one
@@ -21,7 +21,16 @@ starts the factory's `onboard` workflow with New project's choices.
 from typing import Annotated
 
 from fact.api import audit
-from fact.api.ai_edit import Edit, EditState, continuation, create_setup_task, create_task, current_edit, factory_id
+from fact.api.ai_edit import (
+    Edit,
+    EditState,
+    continuation,
+    create_setup_task,
+    create_task,
+    current_edit,
+    edit_of,
+    factory_id,
+)
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
@@ -34,6 +43,7 @@ from fact.api.routers.planning_drafts import DraftDiscarded, discard
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_instructions import INSTRUCTIONS_MAX_CHARS
 from fact.core.conversation import MESSAGE_MAX_CHARS
+from fact.core.enums import ChangeSetState
 from fact.core.factory_project import FACTORY_PROJECT, is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project
@@ -57,6 +67,7 @@ class EditPR(BaseModel):
     repo: str
     number: int
     url: str
+    state: ChangeSetState = ChangeSetState.OPEN  # merged or closed once its edit ended
 
 
 class CurrentEdit(BaseModel):
@@ -75,7 +86,9 @@ class EditStarted(BaseModel):
 
 
 def _current(edit: Edit) -> CurrentEdit:
-    pr = EditPR(repo=edit.pr.repo, number=edit.pr.number, url=edit.pr.url) if edit.pr is not None else None
+    pr = None
+    if edit.pr is not None:
+        pr = EditPR(repo=edit.pr.repo, number=edit.pr.number, url=edit.pr.url, state=edit.pr_state)
     return CurrentEdit(
         state=edit.state,
         key=edit.task.key if edit.task is not None else None,
@@ -168,10 +181,20 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
 
 
 @router.get("/projects/{project}/edit", dependencies=[project("read", by_project(), anonymous=True)])
-async def read_edit(project: str, session: Session) -> CurrentEdit:
-    """Read the project's current AI edit: none, a draft, an open PR, or running."""
+async def read_edit(project: str, session: Session, key: str | None = None) -> CurrentEdit:
+    """
+    Read the project's current AI edit: none, a draft, an open PR, or running.
+
+    With `key`, its edit of that task (a chat's own page): the current one, or one that ended, with its PR merged or
+    closed; 404 when the project has no edit of that task.
+    """
     row = await _project(session, project)
-    return _current(await current_edit(session, row.name))
+    if key is None:
+        return _current(await current_edit(session, row.name))
+    edit = await edit_of(session, row.name, key)
+    if edit is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{row.name} has no AI edit {key}")
+    return _current(edit)
 
 
 @router.post("/projects/{project}/edit/discard", dependencies=[project("admin", by_project())])

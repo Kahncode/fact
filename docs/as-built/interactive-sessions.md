@@ -162,7 +162,7 @@ A turn's agent step reads the harness's events every 100 ms and pushes them to t
 
 ## Chats
 
-A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded, its draft was discarded, or its task closed and the run ended, since a closed task has no draft to resume. A gate's chat is settled as soon as its task closed, when its gate closed ([Factory project](factory-project.md#a-gates-chat)).
+A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded, its draft was discarded, or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. A gate's chat is settled as soon as its task closed, when its gate closed ([Factory project](factory-project.md#a-gates-chat)).
 
 `GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit` or `gate`.
 
@@ -172,8 +172,10 @@ A chat is a task whose last run is a session run, planning, AI edit or a gate's 
 | `answering` | the person spoke last in the open run, or nobody yet |
 | `your_turn` | the agent or fact spoke last |
 | `ready_to_commit` | the same, and the session may commit now |
+| `ready_for_pr` | an AI edit's, which may open its PR now |
+| `in_review` | an AI edit's run opened its PR, still open |
 
-Only the workflow knows `ready_to_commit`, so its status query is asked, for the chats where the agent spoke last alone. One that does not answer within 3 s reads `your_turn`.
+Only the workflow knows `ready_to_commit` and `ready_for_pr`, so its status query is asked, for the chats where the agent spoke last alone. One that does not answer within 3 s reads `your_turn`, and so does one whose last commit failed (`commit_error`), until the agent says the plan is complete again.
 
 Unread is per person (`chat_reads`): the last message is not a person's and is newer than their last opening of the chat. `POST /runs/{id}/chat/read` marks it read, and needs write access. A reader who is no person, such as an anonymous visitor of a public project, has nothing unread.
 
@@ -185,6 +187,8 @@ The step sets `paths` to `.fact/**`, `check` to `fact-check .fact` (fact's own c
 
 - It checkpoints, pushes the work branch and opens its PR with the agent's title and summary, then ends the run `succeeded` with its change set open. A later session on the same branch replaces the open PR's body, not its title.
 - When the checkpoint pushed nothing because of a conflict or a path outside the limit, or GitHub refuses the push or the PR, the commit fails and the session stays open, as a failed Commit plan does.
+
+`GET /projects/{project}/edit?key=<task>` reads the edit of that task, for a chat's own page: the current one, or one that ended (`ended`), with its last run and the PR it opened, whose `state` is `open`, `merged` or `closed` (the newest change set output of the task's runs). The project's current edit (no `key`) gives its open PR's `state` as `open`.
 
 A new session on an edit whose PR is open starts from the conversation and the PR's review comments. Comments that cannot be read from GitHub are said so in the context and do not fail the start.
 

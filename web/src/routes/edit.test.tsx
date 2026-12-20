@@ -1,5 +1,5 @@
 import { useLocation, type HistoryState } from "@tanstack/react-router";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -46,8 +46,24 @@ const WAITING: Schemas["SessionStatus"] = {
   saving: false,
   output: { title: "chore: raise the fact range", summary: "To 0.5." },
 };
-const PR = { repo: "acme/home", number: 7, url: "https://github.com/acme/home/pull/7" };
+const PR = {
+  repo: "acme/home",
+  number: 7,
+  url: "https://github.com/acme/home/pull/7",
+  state: "open" as const,
+};
 const OK = { run_id: "r1", human_touches: 1 };
+/** The PR's title and body the agent wrote, stored as the run's `proposal` output. */
+const DESCRIBED: Schemas["OutputOut"] = {
+  output_type: "proposal",
+  key: "proposal",
+  data: { title: "chore: raise the fact range", body: "To 0.5." },
+  pushed: true,
+  state: null,
+  url: null,
+  created_at: "2026-11-29T08:10:00Z",
+  updated_at: "2026-11-29T08:10:00Z",
+};
 
 /** Serve the project's edit and its run, the session `session`; record what the page posts. */
 function serve(edit: Schemas["CurrentEdit"], session = WAITING, run = RUN) {
@@ -94,19 +110,19 @@ async function tooltipOf(button: HTMLElement): Promise<string | null> {
   return (await screen.findByRole("tooltip")).textContent;
 }
 
-test("Open PR stays off, saying why, until the last fact-check passed; the panel shows the .fact/ diff", async () => {
+test("Open PR stays off, saying why, until .fact/ passes its checks; the panel shows the .fact/ diff", async () => {
   serve({ state: "running", key: KEY, run_id: "r1" }, { ...WAITING, check_passed: false });
   openChat();
 
   const open = await screen.findByRole("button", { name: "Open PR" });
   expect(open).toBeDisabled();
-  expect(await tooltipOf(open)).toBe("The last fact-check did not pass");
+  expect(await tooltipOf(open)).toBe(".fact/ does not pass its checks yet");
   expect(screen.getByLabelText(".fact/project.yaml")).toHaveTextContent('+fact: "~0.5"');
   expect(screen.queryByRole("button", { name: /^Tasks/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Commit plan/ })).not.toBeInTheDocument();
 });
 
-test("once fact-check passed, Open PR opens the PR", async () => {
+test("once .fact/ passes its checks, Open PR opens the PR", async () => {
   const calls = serve(
     { state: "running", key: KEY, run_id: "r1" },
     { ...WAITING, check_passed: true, can_commit: true },
@@ -122,7 +138,7 @@ test("once fact-check passed, Open PR opens the PR", async () => {
   });
 });
 
-test("a refused Open PR says why", async () => {
+test("a refused Open PR says so in the conversation, with Try again", async () => {
   serve(
     { state: "running", key: KEY, run_id: "r1" },
     { ...WAITING, check_passed: true, can_commit: true },
@@ -140,22 +156,59 @@ test("a refused Open PR says why", async () => {
     expect(screen.getByRole("button", { name: "Open PR" })).toBeEnabled();
   });
   fireEvent.click(screen.getByRole("button", { name: "Open PR" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("The PR was not opened:");
+  const row = await screen.findByRole("listitem", { name: "The PR was not opened" });
+  expect(within(row).getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
 
-test("once the PR is open the chat links it, and Continue starts a new session on it", async () => {
-  const done = runDetail({ ...RUN, status: "finished", outcome: "succeeded" });
+test("with its PR open, the chat ends with its card, Review PR its main action, and Send changes the PR", async () => {
+  const done = runDetail({
+    ...RUN,
+    status: "finished",
+    outcome: "succeeded",
+    outputs: [DESCRIBED],
+  });
   const calls = serve({ state: "open_pr", key: KEY, run_id: "r1", pr: PR }, WAITING, done);
   openChat();
 
-  expect(await screen.findByText("PR opened")).toBeInTheDocument();
-  for (const link of screen.getAllByRole("link", { name: "PR #7" })) {
-    expect(link).toHaveAttribute("href", PR.url);
-  }
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  await waitFor(() => {
-    expect(calls).toEqual(['start ""']);
+  const card = await screen.findByRole("listitem", { name: "PR #7" });
+  expect(card).toHaveTextContent("chore: raise the fact range");
+  expect(card).toHaveTextContent("Open");
+  const review = within(card).getByRole("link", { name: "Review PR" });
+  expect(review).toHaveAttribute("href", PR.url);
+  expect(review).toHaveAttribute("target", "_blank");
+  expect(screen.getByRole("status")).toHaveTextContent("In review");
+  // the composer offers Send alone: no other way to start the agent
+  const composer = screen.getByRole("form", { name: "Message the agent" });
+  expect(
+    within(composer)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(["Send"]);
+  fireEvent.change(within(composer).getByRole("textbox", { name: "Message" }), {
+    target: { value: "Address the review" },
   });
+  fireEvent.click(within(composer).getByRole("button", { name: "Send" }));
+  await waitFor(() => {
+    expect(calls).toEqual(['start "Address the review"']);
+  });
+});
+
+test("once its PR merged, the chat says so, links the PR and offers New AI edit alone", async () => {
+  const done = runDetail({
+    ...RUN,
+    status: "finished",
+    outcome: "succeeded",
+    outputs: [DESCRIBED],
+  });
+  const merged = { ...PR, state: "merged" as const };
+  serve({ state: "ended", key: KEY, run_id: "r1", pr: merged }, WAITING, done);
+  renderWithRouter(<Opened />, CHATS + encodeURIComponent(KEY));
+
+  const card = await screen.findByRole("listitem", { name: "PR #7" });
+  expect(within(card).getByRole("link", { name: "View PR" })).toHaveAttribute("href", PR.url);
+  expect(screen.getByRole("status")).toHaveTextContent("Merged");
+  expect(screen.getByRole("button", { name: "New AI edit" })).toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
 });
 
 test("a handed message is prefilled and editable, nothing starts before Send, which opens the edit's own chat", async () => {

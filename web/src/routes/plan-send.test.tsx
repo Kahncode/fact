@@ -11,7 +11,7 @@ import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 // The person is never left wondering whether the session heard them: their message shows at once, the live turn says
-// where it is until the first words, and a message sent while a turn runs waits in the conversation, cancellable.
+// what it waits for, if anything, and a message sent while a turn runs waits in the conversation, cancellable.
 
 const THINKING: Schemas["SessionStatus"] = { ...SESSION, state: "thinking" };
 
@@ -40,6 +40,7 @@ test("a sent message shows at once, before the API answers; a refused one is rem
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
   expect(screen.getByLabelText("Sending: Split the route")).toBeInTheDocument();
+  expect(screen.getByText("Thinking…")).toBeInTheDocument(); // the turn too
   expect(composer).toHaveValue("");
 
   answer();
@@ -47,19 +48,20 @@ test("a sent message shows at once, before the API answers; a refused one is rem
     "the step is committing: wait for it to finish",
   );
   expect(screen.queryByLabelText("Sending: Split the route")).not.toBeInTheDocument();
+  expect(screen.queryByText("Thinking…")).not.toBeInTheDocument();
   expect(composer).toHaveValue("Split the route"); // back in the composer, to send again
 });
 
-test("the live turn says each phase it is in until the agent writes", async () => {
+test("the live turn names only a real wait, and never how the agent is started", async () => {
   const run = runDetail({ ...RUN, steps: [] });
   const phases: [Schemas["SessionPhase"], string][] = [
     ["waiting_for_slot", "Waiting for a free runner slot…"],
     ["preparing_workspace", "Preparing the workspace…"],
-    ["restoring_session", "Restoring the planner's session…"],
-    ["starting_agent", "Starting the planner…"],
-    ["requesting", "Waiting for the first words…"],
-    ["answering", "Writing…"],
-    ["checkpointing", "Saving the changes…"],
+    ["restoring_session", "Restoring the draft…"],
+    ["starting_agent", "Thinking…"],
+    ["requesting", "Thinking…"],
+    ["answering", "Thinking…"],
+    ["checkpointing", "Thinking…"],
   ];
   for (const [phase, words] of phases) {
     const { unmount } = renderWithRouter(
@@ -90,7 +92,7 @@ test("a message sent while a turn runs is queued in the conversation, and Cancel
   );
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  const message = await screen.findByLabelText(/^Queued: .*: And the gadget$/);
+  const message = await screen.findByLabelText(/^Queued: And the gadget$/);
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Rather the widget" },
   });
@@ -126,7 +128,7 @@ test("a message sent while a turn runs, then cancelled, does not come back as se
   });
   fireEvent.change(composer, { target: { value: "Rather the widget" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  const message = await screen.findByLabelText(/^Queued: .*: Rather the widget$/);
+  const message = await screen.findByLabelText(/^Queued: Rather the widget$/);
   expect(screen.queryByLabelText("Sending: Rather the widget")).not.toBeInTheDocument();
 
   fireEvent.click(within(message).getByRole("button", { name: "Cancel" }));

@@ -32,7 +32,7 @@ export function fixMessage({
     `The factory runs fact ${factVersion}.`,
     "",
     "Fixed means:",
-    "- `fact-check` (`python -m fact.sdk.check .fact`) passes;",
+    "- `python -m fact.sdk.check .fact` passes;",
     `- ${sandbox} builds;`,
     `- the \`fact\` range in \`.fact/project.yaml\` includes ${factVersion}, and the workflows pass the check at it.`,
   ].join("\n");

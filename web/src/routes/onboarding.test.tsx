@@ -15,6 +15,7 @@ const PR = {
   repo: "example/widgets",
   number: 3,
   url: "https://github.com/example/widgets/pull/3",
+  state: "open" as const,
 };
 const RUN = runDetail({
   task_key: KEY,
@@ -123,24 +124,19 @@ test("the setup is a chat that names no stage, run or cost, and opens the PR", a
   await expect.poll(() => calls).toEqual(["open pr"]);
 });
 
-test("a config that fails fact's check holds the PR, and one click asks the agent to fix it", async () => {
-  const calls = serve({ session: { ...READY, can_commit: false, check_passed: false } });
+test("a config that does not pass its checks holds the PR, and nothing asks the person to fix it", async () => {
+  serve({ session: { ...READY, can_commit: false, check_passed: false } });
   open();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Ask the agent to fix it" }));
-
-  expect(screen.getByRole("button", { name: "Open PR" })).toBeDisabled();
-  await expect.poll(() => calls).toEqual(['say "Fix what the check found."']);
+  expect(await screen.findByRole("button", { name: "Open PR" })).toBeDisabled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument(); // the agent fixes it on its own
 });
 
 test("the open PR is linked to merge on GitHub, and a message changes it", async () => {
   const calls = serve({ edit: { state: "open_pr", key: KEY, run_id: "r1", pr: PR } });
   open();
 
-  expect(await screen.findByRole("link", { name: /Review on GitHub/ })).toHaveAttribute(
-    "href",
-    PR.url,
-  );
+  expect(await screen.findByRole("link", { name: "Review PR" })).toHaveAttribute("href", PR.url);
   expect(screen.getByText("Waiting for the PR to be merged")).toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Drop the lint step" },
@@ -173,7 +169,7 @@ test("Abandon offers to close the PR, then leaves the page", async () => {
   const left = vi.fn(() => Promise.resolve());
   renderWithRouter(<OnboardingPage project="widgets" onAbandoned={left} />);
 
-  await screen.findByRole("link", { name: /Review on GitHub/ });
+  await screen.findByRole("link", { name: "Review PR" });
   fireEvent.click(screen.getByRole("button", { name: "Abandon" }));
   expect(screen.getByRole("checkbox", { name: "Also close the PR on GitHub" })).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "Abandon widgets" }));

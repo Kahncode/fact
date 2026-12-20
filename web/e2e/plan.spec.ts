@@ -44,16 +44,18 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   await page.getByRole("button", { name: "Spec 1" }).click();
   await expect(page.getByText("+Items export as CSV, archived ones left out.")).toBeVisible();
 
-  await expect(page.getByLabel("What the commit writes")).toContainText(
-    "docs(spec): items export as CSV",
-  );
+  await expect(
+    page.getByRole("heading", { level: 2, name: /^docs\(spec\): items export as CSV/ }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /Commit plan/ }).click();
 
   await expect(page.getByRole("status").getByText("Committed")).toBeVisible();
   await page.getByRole("button", { name: "Tasks 2" }).click();
   await expect(route.getByRole("link", { name: "gh:example/demo#101", exact: true })).toBeVisible();
   await expect(conversation.getByText(/Created gh:example\/demo#100/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
+  await expect(
+    page.getByRole("form", { name: "Message the planner" }).getByRole("link", { name: "New chat" }),
+  ).toHaveAttribute("href", "/projects/demo/chats/new");
 });
 
 test("Pause keeps the draft, a message resumes it; Discard asks first and deletes it", async ({
