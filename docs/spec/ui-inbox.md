@@ -66,12 +66,12 @@ Why: beside a pane on a phone, a title is cut to its first letters, and the item
 
 A task a run filed on its own (`task_filed`) is news, not a request, so it is not a Needs you card. It shows as a green card that opens with "Idea.", with the task's text and two actions:
 
-- **Plan** (secondary) starts the planning workflow on the task and opens its chat. It reads **Resume planning** while the task holds a draft.
+- **Plan** (secondary) opens the task's [chat](ui-chats.md#a-chat-on-a-task-or-a-gate), ready to type in. It reads **Open chat** once the chat has started.
 - **Drop** (destructive) opens its form under the buttons ([ui-tasks.md](ui-tasks.md)).
 
 Why: a filed task is mostly an idea nobody asked for, so the person turns it into work or clears it where it arrives, without opening the task.
 
-Both show while the task is an idea or planned, and neither once it is ready, running, held or closed. Either action resolves the item.
+Both show while the task is an idea or planned, and neither once it is ready, running, held or closed. Drop resolves the item, and so does the first message of its chat.
 
 ## Needs you card
 
@@ -95,6 +95,7 @@ Every button says what it does. The actions by situation:
 | PRs wait for a review | none | **Review PR #n**: the review happens on GitHub |
 | A held task no run held | Needs human action | **Done**; **Chat** |
 | A task held by a run's end | Needs instruction | **Reschedule**; **Open the last run**; **Open the step**; **Chat** |
+| A forgotten chat keeps a ready task from starting | none | **Open chat**; **Discard chat**, which lets the task start |
 | A red default branch | none | **Plan** |
 | A project problem or a refusal | none | See [project-problems.md](project-problems.md) |
 
@@ -120,7 +121,7 @@ A task held by `fact:needs-human` with no run going shows one of two cards:
 
 **Done** and **Reschedule** release the hold: the label is removed, the item resolves, and the scheduler may start the task again. Their optional instructions go to the task's next run ([asking-a-person.md](asking-a-person.md)).
 
-**Chat** is for a person who would rather discuss the task than do what it asks. It starts the planning workflow on the task, which releases the hold as any start a person makes does, and opens its chat, where the session decides what becomes of the task.
+**Chat** is for a person who would rather discuss the task than do what it asks. It opens the task's [chat](ui-chats.md#a-chat-on-a-task-or-a-gate) and [never releases the hold](planning-sessions.md#starting): the item stays in the Inbox, its button reading **Open chat** once the chat has started, until the person answers it or the chat's outcome settles the task.
 
 When one of the framework's loops ended the run, the card writes the reason from recorded data, naming the stage by its label:
 
@@ -130,7 +131,7 @@ When one of the framework's loops ended the run, the card writes the reason from
 
 **Open the step** then opens that step on the run page. These loops are CI out of fixes or never finished, a PR that still conflicts or is still out of date after its base merges, conflicts left after the resolve sessions, and checks out of fixes that a person did not send round again. A project's own workflow may give the same data; without it, the card reads as the notification says.
 
-Held cards show only while no run is going. During a run, a request for a person is the agent's question, whose answer goes to that run.
+Held cards show only while no run but a chat's is going. During a run, a request for a person is the agent's question, whose answer goes to that run.
 
 **Run now** is off while a task is held, and no card points to it: starting by hand is not how a person answers a hold.
 

@@ -146,6 +146,7 @@ None of these has an issue.
 - **Notification rules**: which events notify whom and on which channel, and notifications addressed to a person (who started the run, or is assigned) instead of the whole project. Slack and Discord are later channels.
 - **Quiet hours**: a span in which nothing but an error interrupts a person.
 - **Reminders**: a second notification for a gate or a review nobody answered.
+- **Chat on a running task**, not only on its gates: it would end by sending the run the agreed instructions, or with a [plan](planning-sessions.md#a-plan).
 - Showing which workflow a task will get before it starts, by calling the project's `route` hook.
 - A project that adds prompts to its base's instead of replacing a whole file.
 - Review evidence on the PR: a Playwright screenshot of every screen the change touches, a preview link, a before and after diagram of the components touched, and findings of a static analyser such as SonarCloud with at most 3 fix passes. The files go to the artifact store and the PR links them. Screenshots first, on `web/`.

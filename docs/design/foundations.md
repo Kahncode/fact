@@ -156,7 +156,7 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `retry` | RotateCcw | Do it again: Reschedule, Try again. |
 | `delete` | Trash | Every discard or delete. |
 | `drop` | Ban | Drop: a task closed as not planned. |
-| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open draft, Continue, Analyze, New experiment, New scorer; and Chats (its tabs, New chat). |
+| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Analyze, New experiment, New scorer; and Chats (its tabs, New chat). |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
 | `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice. |
 | `confirm` | UserCheck | Confirms a repository a project names. |

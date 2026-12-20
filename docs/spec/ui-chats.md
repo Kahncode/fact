@@ -4,7 +4,7 @@ Where a person talks with an agent: the list of chats, the planning view, and AI
 
 ## Chats
 
-A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed, its AI edit's PR is merged or closed, its gate is answered, its task is closed, or it is discarded. A settled chat leaves the list and stays reachable from its task's page and its runs.
+A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed, its AI edit's PR is merged or closed, its gate or its held task is answered, its task is closed, or it is discarded. A settled chat leaves the list and stays reachable from its task's page and its runs.
 
 A project's **Chats** tab lists that project's chats. Home's **Chats** tab lists those of every project the person can read, each with its project as a tag.
 
@@ -47,6 +47,16 @@ Why: stacked, the conversation starts a screen down and the plan is below all of
 
 **New chat**, a secondary button so that the open chat keeps the page's one main action, opens an empty chat in the project, at once and ready to type in. No task or run exists before its first message; the first keystroke only [prepares a workspace](planning-sessions.md#starting). On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
 
+### A chat on a task or a gate
+
+**Plan** and **Chat** open the chat's page at once, with its composer focused. While the workspace [gets ready in the background](planning-sessions.md#starting), the person types and sends as in any chat. Nothing starts before Send, and a chat with no message is not in the list.
+
+On a held task or a gate, the empty chat shows at its top why the task is held or what the gate asks, so the person knows what they reply to.
+
+Where the person may have nothing to add, on an idea or a planned task, the empty chat offers one first message to send in one click: **Plan this task**.
+
+Where fact knows what the chat is about, such as a [red default branch](project-problems.md), the message is prefilled and editable.
+
 ## What goes where
 
 Every chat (planning, AI edit, a project's setup, a gate's chat) has four parts, and each thing shows in one of them only.
@@ -66,7 +76,7 @@ Why: the same status used to show in the header, in a banner and in the conversa
 
 ### Actions in the conversation
 
-Commit plan, Open PR and a gate's Send answer show as a row of the conversation the moment they are clicked. The row lists their steps as they happen, each with its result and a link where there is one. A step still running counts its seconds, and the steps to come show in grey.
+Commit plan, Open PR and an answer to the task show as a row of the conversation the moment they are clicked. The row lists their steps as they happen, each with its result and a link where there is one. A step still running counts its seconds, and the steps to come show in grey.
 
 While an action runs, the composer stays in place with its field and buttons off. They come back when it ends or fails.
 
@@ -83,7 +93,7 @@ Why steps: one line saying "Committing" for a minute looks like nothing is happe
 
 A chat's page is `/projects/<project>/chats/<key>`: a full-page conversation with the plan in a panel that changes live while the planner works.
 
-Plan on a task's page opens the same page.
+Plan or Chat on a task opens the same page. The panel shows once the chat has a plan or an answer to propose, never before.
 
 **The header** holds the title and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
 
@@ -105,11 +115,12 @@ The composer is docked at the bottom of the conversation, with every action in i
 | **Discard** | Asks to confirm, then drops the session's work |
 | **Pause** | Ends the run and keeps the draft |
 | **Send** | Sends the message |
-| **Commit plan** | Writes the plan, once the planner says it is complete |
+| **Commit plan** | Writes the plan, once the planner says it is complete. It reads **Update task** when the plan only updates the chat's own task |
+| **Reschedule**, **Done**, **Drop**, or a gate's **Send answer** | [Answers the task](planning-sessions.md#an-answer), once the agent proposes it. The panel shows the instructions, which the person can edit |
 
 Commit plan is disabled, with a tooltip, until the planner says the plan is complete, and any new message disables it again. Once it is on, it is the main action instead of Send.
 
-**Commit plan** commits on one click, with no dialog. What it will write is in the panel: the commit's subject and the spec files on Spec, the tasks to create or edit on Tasks, with the session's tracker task when the plan closes it.
+**Commit plan** commits on one click, with no dialog. What it will write is in the panel: the commit's subject and the spec files on Spec, the tasks to create or edit on Tasks, with [what becomes of the chat's own task](planning-sessions.md#a-plan), its run and its PRs.
 
 Why no dialog: it covered the plan being committed and repeated what the page already shows, and the button is off until the planner says the plan is complete.
 
@@ -133,7 +144,7 @@ A command that the agent runs by itself shows as a notice and never as a failed 
 
 - A draft keeps the composer. Send resumes it, with **Discard draft** beside it.
 - After a commit, the composer stays, its field saying "Ask for a follow-up…", with **New chat** beside it. Send starts [a new session from this one](planning-sessions.md#after-a-commit).
-- After a discard, only **Plan**.
+- After a discard, a tracker task's page is its empty chat again.
 
 ### What a person always knows
 

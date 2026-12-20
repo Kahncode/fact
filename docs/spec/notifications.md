@@ -19,6 +19,7 @@ A failed notification never fails a run.
 | `run_failed` | A run ended `failed` or `needs_human` | error |
 | `run_finished` | A run a person started ended in any other way | info |
 | `task_held` | A run's end left its task held with `fact:needs-human`, or a human task is due | warning |
+| `chat_open` | A chat nobody wrote in for 24 hours keeps a ready task from starting | warning |
 | `task_filed` | A run created a task on its own | info |
 | `step_notice` | A step of a workflow tells a person something | info |
 | `secret_scrubbed` | A secret was scrubbed from something a step published | warning |
@@ -39,7 +40,7 @@ The sender may give another severity. The Inbox sorts and filters on it.
 
 `secret_scrubbed` is informational because what was posted went out scrubbed. A push that holds a secret fact holds ends its run `needs_human`, whose `task_held` asks for the action ([secrets.md](secrets.md)).
 
-A draft sends nothing: it waits in [Chats](ui-chats.md) with its state.
+**`chat_open`** is sent once for a chat that [keeps a ready task from starting](planning-sessions.md#the-scheduler-leaves-the-task-alone), 24 hours after its last message, and again 24 hours after a later one. Every other draft sends nothing: it waits in [Chats](ui-chats.md) with its state.
 
 ### What a gate asks
 
@@ -56,7 +57,8 @@ Nothing resolves a notification by hand, in the UI or through the API. It resolv
 | `gate_waiting` | Its gate is answered or its run ends |
 | `prs_ready` | A review answers it: approved, changes requested, a PR merged or closed. Also when the change set is merged or closed after its run ended |
 | `run_failed` | It is read, its run ends stopped, or a later run of the task starts |
-| `task_held` | A later run of the task starts, its `fact:needs-human` is removed, or the task is closed |
+| `chat_open` | Someone writes in the chat, the chat is settled, or the task starts or is no longer ready |
+| `task_held` | A later run of the task starts, a chat's aside, its `fact:needs-human` is removed, or the task is closed |
 | `task_filed` | It is read, the task becomes ready, has a run (a planning run included), or is closed |
 | `error` (a refusal) | The check that failed passes: a version of the project becomes current, or the machine's cause is gone |
 | The project problems | Their cause passes |

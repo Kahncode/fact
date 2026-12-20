@@ -14,7 +14,7 @@ Nothing ticks. Work starts when capacity or a task becomes available, through on
 2. It queries the [task mirror](task-mirror.md) for the pool's top 10 candidates, in [order](#order).
 3. It re-reads each candidate from its source in turn, writes what it learned to the mirror, and starts the first one still valid.
 
-A candidate is a ready task: an issue labeled `fact:ready` without `fact:needs-human`, or a [due scheduled task](scheduled-tasks.md) not held. Every ancestor is ready, every dependency is done, no run of it is in progress, and it has not reached the failure cap.
+A candidate is a ready task: an issue labeled `fact:ready` without `fact:needs-human`, or a [due scheduled task](scheduled-tasks.md) not held. Every ancestor is ready, every dependency is done, no run of it is in progress, no [chat is open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone), and it has not reached the failure cap.
 
 Every start, by `start_next` or by hand, re-reads its task and is refused once the task is closed. A stale mirror never starts wrong work.
 
@@ -88,11 +88,11 @@ Why two labels may sit together: with one `type:*` per issue, a parent would hav
 
 ## The label is the hold
 
-An issue the scheduler will not start for a reason only a person can lift always carries `fact:needs-human`. So `fact:ready` without it means the scheduler starts the issue once its ancestors, dependencies and caps allow.
+An issue the scheduler will not start for a reason only a person can lift always carries `fact:needs-human`. So `fact:ready` without it means the scheduler starts the issue once its ancestors, dependencies and caps allow. The one exception is a [chat open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone), which shows in fact alone: it needs no answer, and ends when its person settles it.
 
 Why: a hold kept only in fact's tables tells no one. The issue still reads ready while nothing will ever start it.
 
-Only a person clears the hold: by answering the gate, removing the label by hand, or starting the task with Run now, which removes it first. A run's end never releases a held task. It removes the label only when it closes the task.
+Only a person clears the hold: by answering the gate or the held task, on its card or at the [end of its chat](planning-sessions.md#how-a-chat-on-a-task-ends), removing the label by hand, or starting the task with Run now, which removes it first. A run's end never releases a held task. It removes the label only when it closes the task.
 
 A run end that the scheduler does not retry adds the label, keeps `fact:ready`, comments why and how to release it, and sends `task_held`.
 

@@ -61,7 +61,7 @@ It starts nothing and files nothing. Why: an issue filed per failed job would st
 
 fact keeps a record of each repository's default branch, updated on GitHub's webhooks for checks, statuses and pushes. Each task sync also reads the branches whose record is out of date, so a lost webhook, or a factory without webhooks, settles within minutes. Showing the problem never calls GitHub.
 
-The item's card has **Plan**, for whoever may write: it starts a planning chat whose first message is the failed checks, and opens it.
+The item's card has **Plan**, for whoever may write: it opens a new chat with the failed checks as its first message, prefilled and editable. Nothing starts before Send.
 
 ## Refusals
 

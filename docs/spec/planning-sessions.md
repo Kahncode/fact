@@ -14,19 +14,30 @@ The person talks to the planner in the web UI, never through a comment on the is
 
 ### Starting
 
-**New task** opens an empty planning page. No task or run exists until the person's first message, so leaving the page before it leaves nothing in the history.
+**The person speaks first.** Every button that opens a chat opens its page at once, ready to type in, and starts nothing. The first message starts the run and is its first turn's prompt. Leaving before it changes nothing and leaves nothing in the history. This holds for **New task** and for Plan and Chat on a task or a gate alike.
 
-**The workspace is prepared while the person types.** The first keystroke in a new chat, or in a draft's, asks the project's runner to prepare the session: the shared container, the folder with its clone, and the agent process. The first message then takes the prepared session.
+Why: an agent started by the button spends its first turn guessing what the person wants, while the person's own question waits behind it.
+
+The agent speaks first in two places only, where it has something to say before the person does: a new project's setup, and [AI edit](ui-chats.md#ai-edit) opened from Settings.
+
+**The workspace is prepared before the first message**: the shared container, the folder with its clone, and the agent process. The first message then takes the prepared session. When that starts depends on how sure it is that a message follows:
+
+- a chat opened from a button on a task or a gate: as its page opens, since the click shows the intent;
+- a new chat, or a draft: at the first keystroke, since the Chats tab opens a draft by itself.
 
 - It is best effort. With no free runner, or on a pool that cannot prepare ahead (`github`), the first message prepares the session itself.
 - It takes no slot and no model call, and records nothing.
-- One not taken within 5 minutes is removed. A person has one at a time per project.
+- One not taken within 5 minutes is removed. A person has one at a time per project: opening another chat replaces it.
 
 Why: preparing took 14 s and starting the agent 8 s more in the first hosted sessions, all of it after Send, when the person is watching.
 
-The first message creates the session's internal task, `fact:<project>/plan-<n>`, never in the tracker and with the message as its body, and starts its planning run.
+In a new chat, the first message creates the session's internal task, `fact:<project>/plan-<n>`, never in the tracker and with the message as its body, and starts its planning run.
 
-**Plan** on a task's page (an issue, an idea, a planned task) starts a planning run on that task. That run is the task's planning session, and the task shows `planning` while it is open.
+On a task (an issue, an idea, a planned or held task), the first message starts a planning run on that task. That run is the task's planning session, and the task shows `planning` while it is open, unless it is held.
+
+**A chat never releases a hold**, neither by opening nor by a message. A held task stays held, and in the Inbox, until the person answers it or the chat's outcome settles it.
+
+Why: talking about a task does not do what it asks. A hold released by the chat left nothing in the Inbox when the person walked away from it, and let the scheduler start a task nobody had answered for.
 
 Plan is off while the task has a run going, as any start is.
 
@@ -47,6 +58,12 @@ A message sent while a turn or its checkpoint runs is queued, not refused. It is
 At most one message is queued: a second replaces it, and the person is told. It is held as workflow state, so it survives a worker restart.
 
 Commit plan and Pause are refused while a turn or its checkpoint runs. Interrupting a running turn is not offered.
+
+### What the agent does with a message
+
+The agent answers what the person asked. It goes through its planning routine (reading up, numbered questions, a proposal) when they want a plan, and changes no file and proposes no task before that.
+
+Why: a person who opens a chat on a task often has one question about it, and a plan they did not ask for buries the answer.
 
 ### Skills
 
@@ -105,7 +122,9 @@ A session left alone for any time is revived from what lives off the machine: it
 
 The agent edits the spec in its workspace, but nothing reaches the default branch or the tracker before **Commit plan**.
 
-Each checkpoint pushes the session's work branch, `fact/<safe key>`, as any run's task branch. A workspace torn down loses nothing, and a resumed session continues from the branch.
+The session's work branch is its own, started from the default branch, and never the branch of the task it talks about. Each checkpoint pushes it. A workspace torn down loses nothing, and a resumed session continues from the branch.
+
+Why its own: a task a run worked on has that run's code on its branch, and a plan landed from there would carry the code with it.
 
 The work branch is never rewritten, and fact never force-pushes.
 
@@ -116,7 +135,7 @@ Every reply may carry the current *proposal*, which with the spec changes in the
 - the tasks to create: any number, with or without a parent and dependencies, each with its body, acceptance criteria, labels and priority;
 - the edits to existing tasks;
 - each task's mark, planned or ready, by how complete its plan is;
-- what becomes of the session's own task when it is a tracker task: *edited* into its plan and marked planned or ready, or *superseded*, closed as not planned with a comment linking the tasks created;
+- [what becomes of the session's own task](#a-plan) when it is a tracker task;
 - the subject of the commit that lands the spec: one line, a conventional commit subject saying what was decided, never only a task key;
 - the commit's body: the decisions, one line each.
 
@@ -140,13 +159,13 @@ A commit that fails is retried by pressing it again. There is no Apply before it
 
 Why one commit: writing in the middle of a session could leave half a plan in the tracker, and nothing a person has not agreed to may land.
 
-A proposal that leaves the session's tracker task an idea is refused.
+A proposal that leaves the session's idea an idea is refused.
 
 A proposal that edits a *started* task is refused too, before anything lands, naming each one. A task is started once a run that is not a planning run was started on it, whatever became of that run. The agent works from the text it was given at the start, so an edit would not reach it and would leave the issue saying something other than what is being built. New or different work is a new task; a correction goes to the run as an [instruction](asking-a-person.md#instructions), or the person stops it.
 
 The check runs again just before the tasks are written, because a task may start while the spec lands. Nothing is written then: the conversation says the spec landed and which edits to remove, and committing again writes the rest.
 
-A new task may still name a started one as its parent or its blocker. A session on a started task whose run ended supersedes it instead of editing it.
+A new task may still name a started one as its parent or its blocker. A session on a started task never edits its text: it [answers, makes it wait or replaces it](#a-plan).
 
 The agent holds no write token for the tracker, so nothing reaches it until a person commits.
 
@@ -172,6 +191,47 @@ A merge conflict pushes nothing. The agent's next turn resolves it, and the view
 
 Why a PR: the default branch can then carry a ruleset that no installation token bypasses ([Security](security.md)).
 
+## How a chat on a task ends
+
+A chat on a task, or on a gate of its run, starts as a discussion and has no modes to switch between. It ends in one of two ways, or both at once: an answer for the task, or a plan. The agent proposes the ending, and the person confirms it with one click in the chat. The agent never ends it by itself.
+
+Why one chat for both: a person often finds out while talking that the task itself is wrong. Sending them to another page to plan would break the thought that got them there.
+
+### An answer
+
+The usual ending, on a task that is held or whose run waits at a gate. It is one of the answers its [card](ui-inbox.md#needs-you-card) has:
+
+- on a held task, **Reschedule** with the instructions the person and the agent agreed on, **Done** or **Drop**;
+- on a gate, [the gate's answer](asking-a-person.md#talking-it-through).
+
+With the first message, the agent gets why the task is held or what the gate asks. On a task a run already worked on, it also reads that run's branch and handoff note, and never writes to that branch. A spec change that belongs to the task goes into the instructions, and the next run makes it with its code.
+
+An answer given on the card while the chat is open wins, and the chat is settled. The next run reads the conversation, as it does every conversation of its task. When the chat holds an uncommitted plan, the card asks to confirm first, since the plan is discarded.
+
+### A plan
+
+When the person asks for new tasks or for a change of the spec, the agent drafts them in the same conversation, and they land with [Commit plan](#commit-plan). Before that the chat shows no plan and no Commit plan.
+
+The plan also says what becomes of the task, as agreed in the conversation. Committing a plan does not close the task by itself:
+
+| The task | What the commit does with it |
+| --- | --- |
+| Stays as it is | Nothing: a hold or a gate stays open, and still waits for its answer |
+| Goes on | Gives the answer agreed on with the same click, such as Reschedule with instructions |
+| Waits for new tasks | Makes it depend on them. Its hold is released, and a run waiting at a gate ends, so it starts again with the agreed instructions once they are done |
+| Is updated | Writes its new text and its mark, planned or ready; only for a task not [started](#commit-plan) |
+| Is replaced | Closes it as not planned with a comment linking the new tasks, stops a run waiting at a gate and closes its open PRs unmerged. Its branch stays, so a new task can take code from it |
+
+The person sees this in the panel before they commit. An agent that cannot tell which one the person wants asks.
+
+On a planned or ready task no run has started, a plan often only updates the task. The button then reads **Update task**. On an idea, planning is the point of the chat and the idea never stays one: the commit updates or replaces it.
+
+### The scheduler leaves the task alone
+
+Once a ready task's chat has a message, the scheduler does not start the task until the chat is settled or discarded, also while the chat is paused. The task's detail line says that a chat is open on it and links it. A person can still use Run now.
+
+Why: it could otherwise start between two messages, on the text the person is changing. A draft never expires, so after 24 hours without a message the chat also [goes to the Inbox](ui-inbox.md#needs-you-card). fact never drops the chat and starts the task by itself, because that text may be the one the person was changing.
+
 ## Drafts
 
 A planning session lives as long as its *draft*, not its run. The draft is what a session whose run ended uncommitted keeps:
@@ -191,7 +251,7 @@ A run ends `stopped` after `interactive.idle_stop` without a message (reason `id
 
 Leaving a session is not a failure, and a planning run's `stopped` is not a hold. It reports nothing to its task: no `fact:needs-human` and no comment. The task shows the state it had before the session, and a session task stays open while it holds a draft.
 
-A draft waits in [Chats](ui-chats.md), not in the Inbox. No planning stop sends a notification.
+A draft waits in [Chats](ui-chats.md), not in the Inbox, and no planning stop sends a notification. The one exception is a chat that [keeps a ready task from starting](#the-scheduler-leaves-the-task-alone).
 
 ### Resume
 
@@ -207,7 +267,7 @@ The conversation and the runs stay, as history. The task's Plan then starts afre
 
 A dropped session task is hidden from the Tasks tab's default list and shown by its Closed filter.
 
-Discard is offered only while the task's last run is an uncommitted planning run. It is refused while the work branch has an open PR, because the work branch has the task branch's name, which the task's later runs reuse.
+Discard is offered only while the task's last run is an uncommitted planning run. It is refused while the work branch has an open PR.
 
 ### After a commit
 
