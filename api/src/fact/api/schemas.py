@@ -67,6 +67,9 @@ class ProjectOut(BaseModel):
     open_runs: int = 0  # its runs queued, running or waiting: while any is open it cannot be deleted
     # None while GitHub webhooks are off: the worker then asks each home with `git ls-remote` every config round
     config_pushes: ConfigPushes | None = None
+    # its first sync is asked for and not done yet: the sync service has not read its GitHub issues whole
+    # (`fact.api.sync.first_sync`); never for a project with fact's own tasks
+    first_sync_requested: bool = False
 
 
 class ProjectDetail(ProjectOut):

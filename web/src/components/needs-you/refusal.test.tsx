@@ -28,6 +28,7 @@ const ACME = {
   visibility: "private",
   access: "write",
   open_runs: 0,
+  first_sync_requested: false,
 } satisfies Schemas["ProjectOut"];
 
 function serveProjects() {

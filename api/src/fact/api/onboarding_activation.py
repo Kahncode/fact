@@ -15,8 +15,12 @@ Once live, its `.fact/schedules/` is read at once, whatever its task tracker (`f
 there leaves it live, for the next sync pass to read.
 
 `activate` records the repositories the file names, the home confirmed and each other one waiting for an admin of it to
-confirm it, and creates fact's labels on the task repository when the tasks are GitHub issues (`create_labels`).
+confirm it, and creates fact's labels on the task repository when the tasks are GitHub issues (`create_labels`). Such a
+project's first sync is requested in the transaction that makes it active (`fact.api.sync.first_sync`): the sync
+service reads its issues within seconds, then fills its pool.
 """
+
+from datetime import UTC, datetime
 
 import httpx
 from fact.api import analytics_tasks
@@ -24,6 +28,7 @@ from fact.api.onboarding import setup_choices
 from fact.api.project_home import HomeConfigError, HomeError, HomeNoConfigError, project_settings
 from fact.api.projects import is_onboarding, ref_of, set_repositories
 from fact.api.schedule_reads import read_now
+from fact.api.sync import first_sync
 from fact.api.temporal_namespaces import ensure_namespace
 from fact.core.enums import ProjectStatus
 from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, sync_labels
@@ -69,6 +74,7 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
     choices = await setup_choices(session, project.name)
     await analytics_tasks.project_activated(session, project, choices.model_dump(mode="json"))
     project.status = ProjectStatus.ACTIVE
+    first_sync.request(project, config, datetime.now(UTC))  # its issues, read by the sync service within seconds
     await session.commit()
     log.info("project_activated", project=project.name, repositories=sorted(names))
     if config.task_source is not None:

@@ -11,6 +11,7 @@ import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
 import { RunTotalsCell } from "@/components/tasks/task-totals";
 import { Button } from "@/components/ui/button";
 import type { Column } from "@/lib/table";
+import { useReadingTasksContext } from "@/lib/reading-tasks";
 import { labelChoices } from "@/lib/task-labels";
 import { taskStatus } from "@/lib/task-status";
 import { hasFilters, type TasksSearch } from "@/lib/tasks-search";
@@ -136,6 +137,7 @@ export function FinishedView({
 }) {
   const settled = JSON.parse(useSettled(JSON.stringify(filtersOf(search)))) as FinishedFilters;
   const pages = useInfiniteQuery(finishedPagesQuery(project, settled));
+  const reading = useReadingTasksContext();
   const tasks = unique(pages.data?.pages.flat() ?? []);
   const more = () => {
     if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
@@ -158,7 +160,7 @@ export function FinishedView({
           onRetry={() => void pages.refetch()}
         />
       )}
-      {pages.data && tasks.length === 0 && (
+      {pages.data && tasks.length === 0 && !reading && (
         <NoMatch
           title="No finished task matches."
           onClear={

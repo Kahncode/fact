@@ -19,14 +19,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class Deadline:
-    """The pass's time box: `passed` once `seconds` went by since it was made."""
+    """The pass's time box: `passed` once `seconds` went by since it was made, or once `stopped` (the service stops)."""
 
-    def __init__(self, seconds: float, clock: Callable[[], float] = time.monotonic) -> None:
-        self._clock = clock
+    def __init__(
+        self, seconds: float, clock: Callable[[], float] = time.monotonic, stopped: Callable[[], bool] | None = None
+    ) -> None:
+        self._clock, self._stopped = clock, stopped
         self._end = clock() + seconds
 
     def passed(self) -> bool:
-        return self._clock() >= self._end
+        return self._clock() >= self._end or (self._stopped is not None and self._stopped())
+
+
+async def _anyone(_repo: str) -> bool:
+    return True
+
+
+# Called before a pass reads a task repository: whether it may (the full pass skips the one a first sync reads)
+type Claim = Callable[[str], Awaitable[bool]]
 
 
 @dataclass
@@ -70,3 +80,4 @@ class SyncContext:
     synced: SyncedRepos
     budgets: Budgets
     deadline: Deadline
+    claim: Claim = _anyone

@@ -7,7 +7,7 @@ every secret is declared here with `preserve()` (its value is set in Railway, ne
 Railway named them. Run the CLI through `scripts/railway_config.py`, which gives it this file's SDK (`railway-sdk`, the
 `deploy` dependency group).
 
-Services: `api` (the API and the built UI), `control-worker` (`fact control`), `sync` (the hourly task sync cron),
+Services: `api` (the API and the built UI), `control-worker` (`fact control`), `sync` (the task sync service),
 `temporal` (Temporal's server with fact's authorizer), `temporal-db` (Railway's Postgres, Temporal's database),
 `temporal-ui` (Temporal's Web UI) and `cloudflared` (the Cloudflare Tunnel to it). `temporal-ui` has no domain and no
 TCP proxy: the only way in is the Tunnel, which Cloudflare Access guards (`temporal-admin.sofact.dev`, `docs/deploy.md`
@@ -134,12 +134,14 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         },
     )
 
-    # One task sync pass every hour, from the `api` image; it stops itself after 55 minutes (`task_sync.max_seconds`)
+    # The task sync service, from the `api` image: always on, one instance (`replicas`), a full pass an hour after the
+    # last one started (`task_sync.interval_seconds`) and a new project's first sync within seconds. Two instances
+    # while a deploy replaces it share the database's lease, so their passes never overlap
     sync = service(
         "sync",
         **from_repository("docker/api.Dockerfile"),
         start="python -m fact.api.sync",
-        deploy={"cronSchedule": "0 * * * *", "restartPolicyType": "NEVER"},
+        deploy={"restartPolicyType": "ALWAYS"},
         env={
             name: api.env[name]
             for name in (

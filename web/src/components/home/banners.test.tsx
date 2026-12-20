@@ -25,6 +25,7 @@ const ACME = {
   visibility: "private",
   access: "admin",
   open_runs: 0,
+  first_sync_requested: false,
 } satisfies Schemas["ProjectOut"];
 
 const REFUSED = {

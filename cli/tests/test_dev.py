@@ -27,12 +27,17 @@ def ui_sources(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
 
 
 def test_build_commands(settings: Settings, tmp_path: Path) -> None:
-    temporal, api, control, runner = dev_commands.build_commands(settings, "/bin/temporal", environ={})
+    temporal, api, sync, control, runner = dev_commands.build_commands(settings, "/bin/temporal", environ={})
 
     assert temporal.argv[0] == "/bin/temporal"
     assert Path(temporal.argv[temporal.argv.index("--db-filename") + 1]) == tmp_path / "data" / "temporal.db"
     assert temporal.argv[temporal.argv.index("--port") + 1] == "7300"  # from settings.temporal.address
     assert api.argv[-2:] == ["-m", "fact.api"]
+    assert (sync.name, sync.argv[-6:]) == (  # the service: a full pass every dev_interval_seconds
+        "sync",
+        ["-m", "fact.api.sync", "--interval-seconds", "120.0", "--max-seconds", "60.0"],
+    )
+    assert sync.wait_for == (settings.api.host, settings.api.port)  # once the API (which migrates the database) is up
     assert (control.name, control.argv[-4:]) == ("worker-control", ["-m", "fact.worker", "--role", "control"])
     assert (runner.name, runner.argv[-4:]) == ("worker-runner", ["-m", "fact.worker", "--role", "runner"])
     assert control.wait_for == runner.wait_for == ("localhost", 7300)  # the workers start once Temporal listens
@@ -103,10 +108,11 @@ def test_build_commands_from_pinned(settings: Settings, tmp_path: Path) -> None:
     (checkout / dev_commands.RUNNER_ROLE).touch()
     generation = Generation(id="2-abcabcabcabc", factory="abc")
     workers = dev_commands.worker_commands(settings, checkout, generation, environ={})
-    temporal, api, *_ = dev_commands.build_commands(settings, "temporal", checkout, environ={}, workers=workers)
+    temporal, api, sync, *_ = dev_commands.build_commands(settings, "temporal", checkout, environ={}, workers=workers)
 
     python = str(dev.venv_python(checkout))
     assert api.argv == [python, "-m", "fact.api"]
+    assert (sync.argv[:3], sync.build) == ([python, "-m", "fact.api.sync"], "abc")
     assert [(w.name, w.argv) for w in workers] == [
         (
             f"worker-2-abcabcabcabc-{role}",
@@ -177,9 +183,10 @@ def test_dev_pinned_runs_current_pin(
     generation = generations.newest(generations.generations_dir(settings.data_dir))
     assert generation is not None
     assert generation.factory == sha  # the pin's first start records its generation
-    assert started[2][-4:] == ["--role", "control", "--generation", generation.id]
-    assert started[3][-4:] == ["--role", "runner", "--generation", generation.id]
-    assert len(started) == 4  # noqa: PLR2004 - Temporal, the API, the two workers (not the UI dev server)
+    assert started[2][:3] == [str(dev.venv_python(checkout)), "-m", "fact.api.sync"]  # the pin's task sync
+    assert started[3][-4:] == ["--role", "control", "--generation", generation.id]
+    assert started[4][-4:] == ["--role", "runner", "--generation", generation.id]
+    assert len(started) == 5  # noqa: PLR2004 - Temporal, the API, the sync, the two workers (not the UI dev server)
     assert ui_sources == [dev.REPO_ROOT]  # the launcher runs it, from its own repository
 
 
@@ -202,10 +209,10 @@ def test_children_start_without_the_venv_activation(settings: Settings, tmp_path
     other = tmp_path / "tools"
     environ = {"VIRTUAL_ENV": str(venv), "PATH": os.pathsep.join([str(scripts), str(other)])}
 
-    temporal, api, control, runner = dev_commands.build_commands(settings, "temporal", environ=environ)
+    temporal, api, sync, control, runner = dev_commands.build_commands(settings, "temporal", environ=environ)
 
-    assert api.env["PATH"] == control.env["PATH"] == runner.env["PATH"] == str(other)
-    assert api.unset == control.unset == dev_commands.VENV_VARS
+    assert api.env["PATH"] == sync.env["PATH"] == control.env["PATH"] == runner.env["PATH"] == str(other)
+    assert api.unset == sync.unset == control.unset == dev_commands.VENV_VARS
     assert set(dev_commands.VENV_VARS) <= set(runner.unset)
     assert temporal.unset == ()
 

@@ -46,7 +46,7 @@ flowchart LR
 | Process | Started as | What it does |
 | --- | --- | --- |
 | API | `python -m fact.api` | Serves the UI and `/api/v1`, owns the database, mints GitHub and Temporal credentials, runs `start_next` ([scheduler](scheduler.md)) and takes webhooks. It migrates the database at start. |
-| Task sync | `python -m fact.api.sync` | One time-boxed pass over the trackers, the open runs and the pull requests, then exit ([task mirror](task-mirror.md)). |
+| Task sync | `python -m fact.api.sync` | A service: a time-boxed full pass over the trackers, the open runs and the pull requests on its interval, and each new project's first sync ([task mirror](task-mirror.md)). |
 | Control worker | `python -m fact.worker --role control` | Hosts the factory project's workflows and control activities, and `fire_schedule` ([workers](workers.md)). |
 | Runner | `python -m fact.worker --role runner` | Hosts its pools' projects: their workflows, their control activities and every workspace activity ([runners](runners.md)). |
 | Temporal server | dev server locally, fact's own build hosted | Keeps workflow state and task queues ([runner credentials](runner-access.md)). |
@@ -57,7 +57,7 @@ The worker process and the agent are separate: a runner starts commands and agen
 
 Locally, `fact dev` starts all of it on one machine ([Local Process Model](#local-process-model)).
 
-Hosted, the control plane is Railway services: `api`, `control-worker`, `sync` (an hourly cron at minute 0), `temporal` with its Postgres, `temporal-ui` and `cloudflared`. The factory database and the artifact store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in [deploy](../guides/deploy.md). Why: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
+Hosted, the control plane is Railway services: `api`, `control-worker`, `sync` (the always-on task sync service), `temporal` with its Postgres, `temporal-ui` and `cloudflared`. The factory database and the artifact store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in [deploy](../guides/deploy.md). Why: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
 
 Locally the factory database is the SQLite file `fact.db` and the artifact store a folder; hosted they are Postgres and an S3 bucket. Both choices are one setting each ([configuration](configuration.md)).
 
@@ -141,7 +141,7 @@ A status is retried only for a body that can be sent again. A streamed upload is
 
 ## Local Process Model
 
-`uv run fact dev` starts and supervises a Temporal dev server, the API, a control worker and a runner, and beside them the UI's Vite dev server and a task sync pass every 2 minutes. Temporal's UI is on port 8233 and fact's on 5173. The commands are in [factory CLI](factory-cli.md).
+`uv run fact dev` starts and supervises a Temporal dev server, the API, a control worker and a runner, the task sync service with a full pass every 2 minutes, and beside them the UI's Vite dev server. Temporal's UI is on port 8233 and fact's on 5173. The commands are in [factory CLI](factory-cli.md).
 
 The supervised processes run detached and outlive `fact dev`: each has a record in `run/`, and the next `fact dev` adopts the ones still alive. Restarting `fact dev` therefore touches no running work.
 

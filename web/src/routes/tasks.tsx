@@ -10,7 +10,7 @@ import { PAGE_CLASSES } from "@/lib/page";
 import { useRowKeys } from "@/lib/row-keys";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
-import { LiveQuery } from "@/components/states";
+import { LiveQuery, Loading } from "@/components/states";
 import { useRemember } from "@/lib/recent";
 import { isSessionTaskKey, isInternalKey } from "@/lib/task-key";
 import { TaskDetail } from "@/components/tasks/task-detail";
@@ -23,6 +23,7 @@ import { SideNav } from "@/components/ui/side-nav";
 import { FACTORY_PROJECT } from "@/lib/factory";
 import type { IconName } from "@/lib/icons";
 import type { TasksSearch } from "@/lib/tasks-search";
+import { ReadingTasksContext, useReadingTasks } from "@/lib/reading-tasks";
 
 type View = NonNullable<TasksSearch["view"]> | "queue";
 
@@ -87,6 +88,7 @@ export function TasksPage({
   onSearchChange: (search: TasksSearch) => void;
 }) {
   const view = search.view ?? "queue";
+  const reading = useReadingTasks(project);
   // A view can hold several tables (the queue's held groups, say): one set of `j`/`k` keys moves through every row of the view.
   const rows = useRef<HTMLDivElement>(null);
   useRowKeys("Tasks", rows);
@@ -103,14 +105,18 @@ export function TasksPage({
       }
     >
       <div ref={rows} className="flex flex-col gap-6">
-        {view === "all" && (
-          <AllTasks project={project} search={search} onSearchChange={onSearchChange} />
-        )}
-        {view === "finished" && (
-          <FinishedView project={project} search={search} onSearchChange={onSearchChange} />
-        )}
-        {view === "scheduled" && <ScheduledTasks project={project} />}
-        {view === "queue" && <TasksQueue project={project} />}
+        {/* a new project's first sync: each view shows this in place of its empty state, or above what is read */}
+        {reading && <Loading label="Reading tasks from GitHub…" />}
+        <ReadingTasksContext value={reading}>
+          {view === "all" && (
+            <AllTasks project={project} search={search} onSearchChange={onSearchChange} />
+          )}
+          {view === "finished" && (
+            <FinishedView project={project} search={search} onSearchChange={onSearchChange} />
+          )}
+          {view === "scheduled" && <ScheduledTasks project={project} />}
+          {view === "queue" && <TasksQueue project={project} />}
+        </ReadingTasksContext>
       </div>
     </Page>
   );

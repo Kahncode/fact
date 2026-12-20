@@ -57,7 +57,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `ui` | `url`, the UI's public origin. Every run link fact writes outside itself is `<url>/projects/<project>/runs/<run>`; without it there is no link. |
 | `api` | `host`, `port`, `url`, `anonymous_stream_limit` 100. |
 | `concurrency` | `max_failed_runs` 3: failed runs in a row before the scheduler stops retrying a task. |
-| `task_sync` | `max_seconds` 3300 a pass, `rate_floor` 500, `hydrate_max_age_seconds` 600, `crawl_interval_seconds` one day, `crawl_pages_per_pass` 5; under `fact dev`, a pass every `dev_interval_seconds` 120 of at most `dev_max_seconds` 60. |
+| `task_sync` | a full pass every `interval_seconds` 3600 of at most `max_seconds` 3300, a first sync looked for every `first_sync_poll_seconds` 5 and retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500, `hydrate_max_age_seconds` 600, `crawl_interval_seconds` one day, `crawl_pages_per_pass` 5; under `fact dev`, a pass every `dev_interval_seconds` 120 of at most `dev_max_seconds` 60. |
 | `interactive` | `idle_stop` 30 min: a planning session without a message that long ends, keeping its draft. |
 | `access` | `ttl` 15 min and `max_age` 6 h of a stored project role ([auth](auth.md)). |
 | `factory` | `runner_pool`: which of `pools` the factory project runs on. |

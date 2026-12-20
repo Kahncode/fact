@@ -25,7 +25,7 @@ from httpx import AsyncClient
 from onboarding_env import HOME, KEY, NAME, FakeHome, FakeTemporal, github, temporal  # noqa: F401 - fixtures
 from run_start_env import Connection
 from sqlalchemy import select
-from task_repo import PROJECT_YAML
+from task_repo import PROJECT_YAML, TASK_REPO
 
 EDIT = f"/api/v1/projects/{NAME}/edit"
 PR = {"repo": HOME, "number": 3, "url": f"https://github.com/{HOME}/pull/3"}
@@ -77,15 +77,21 @@ async def test_a_new_project_is_set_up_by_a_session_of_the_factorys_own(
     assert (detail["settings"], detail["settings_error"]) == (None, None)  # nothing of its `.fact/` is read
 
 
+OWN_TASKS_YAML = PROJECT_YAML.replace(f"task_source:\n  type: github\n  repo: {TASK_REPO}\n", "")
+
+
+@pytest.mark.parametrize(("yaml", "first_sync"), [(PROJECT_YAML, True), (OWN_TASKS_YAML, False)])
 async def test_a_home_set_up_already_makes_the_project_live_with_no_session(
-    client: AsyncClient, github: FakeHome, temporal: FakeTemporal
+    client: AsyncClient, github: FakeHome, temporal: FakeTemporal, *, yaml: str, first_sync: bool
 ) -> None:
-    github.project_yaml = PROJECT_YAML
+    github.project_yaml = yaml
 
     created = await _create(client)
 
     assert (created["status"], created["task_key"], created["run_id"]) == ("active", None, None)
     assert temporal.started == []
+    # its GitHub issues are asked for in the transaction that made it live; fact's own tasks need no first sync
+    assert (await client.get(f"/api/v1/projects/{NAME}")).json()["first_sync_requested"] is first_sync
 
 
 @pytest.mark.usefixtures("temporal")

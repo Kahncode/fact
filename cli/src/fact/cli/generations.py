@@ -39,7 +39,7 @@ CHECK_INTERVAL_S = 15.0
 
 # (its pin's checkout, generation) to its workers' commands: the control worker, then the runner
 WorkerSpec = Callable[[Path, Generation], list[ChildSpec]]
-ApiSpec = Callable[[Path], ChildSpec]  # a pin's checkout to the API's command
+ApiSpec = Callable[[Path], list[ChildSpec]]  # a pin's checkout to the API's command and those that follow it (the sync)
 InUse = Callable[[Sequence[Version]], InUseAnswer]
 
 
@@ -117,7 +117,7 @@ class Generations:
 
     def add(self, checkout: Path) -> list[ChildSpec]:
         """
-        Record a new generation of `checkout` and return its workers, after the API when it runs another pin.
+        Record a new generation of `checkout` and return its workers, after the API (and the task sync) when it runs another pin.
 
         Without `api_spec` (`fact runner`, `fact control`: the API runs elsewhere and leads) only the workers.
         """
@@ -125,7 +125,7 @@ class Generations:
         specs = list(self._worker_spec(checkout, generation))
         if self._api_spec is not None and checkout.name != self._api_build:
             self._log(f"pinned {checkout.name[:12]}: restarting the API")
-            specs.insert(0, self._api_spec(checkout))
+            specs[:0] = self._api_spec(checkout)
             self._api_build = checkout.name
         self._log(f"starting generation {generation.id}")
         self.running.add(generation.id)

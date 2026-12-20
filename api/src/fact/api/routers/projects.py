@@ -80,6 +80,7 @@ async def project_out(session: AsyncSession, project: Project, viewer: Viewer, s
         held=_held(project),
         open_runs=await open_runs(session, project.id),
         config_pushes=pushes_of(settings, project),
+        first_sync_requested=project.first_sync_requested_at is not None,
     )
 
 

@@ -51,7 +51,7 @@ from fact.core.scheduler_models import (  # noqa: F401 (registers their tables o
 )
 from fact.core.score_models import RunScore  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.scorers import ScorerRow  # noqa: F401 (registers its table on Base.metadata)
-from fact.core.task_mirror_models import MirroredTask, TaskCursor  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.task_mirror_models import MirroredTask, SyncLease, TaskCursor  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.version_models import BreakingUpgrade, FactoryVersion  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
@@ -126,6 +126,11 @@ class Project(Base):
     # secret names of theirs its runner last reported lacking; None: not reported yet
     chat_choices: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     choices_missing: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    # its first sync (`fact.api.sync.first_sync`): when going live asked for it, None once it was read whole (or never
+    # asked: fact's own tasks); the failures since, and when it is tried again after the last one
+    first_sync_requested_at: Mapped[datetime | None] = _ts()
+    first_sync_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    first_sync_retry_at: Mapped[datetime | None] = _ts()
 
 
 class Repository(Base):

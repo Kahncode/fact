@@ -77,7 +77,7 @@ Two Sentry monitors say the hosted services are up. Each check-in declares its m
 
 | Monitor | Checks in | Down when |
 | --- | --- | --- |
-| `sync` | At the start and end of each hourly task sync pass | 10 minutes late, over 60 minutes long, or ended in error |
+| `sync` | At the start and end of each full task sync pass, due an hour after the last one started (an interval, not minute 0); a pass a restart cut is closed `ok` when the next takes over; first syncs never | 10 minutes late, over 60 minutes long, or ended in error |
 | `control-worker` | Every 5 minutes, only after Temporal answered a health check | 15 minutes late |
 
 Because the control worker asks Temporal first, its monitor also says Temporal answers.

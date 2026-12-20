@@ -74,7 +74,7 @@ def make_workers(settings: Settings, run_dir: Path) -> Generations:
     manager = Generations(
         settings,
         worker_spec=lambda checkout, g: worker_specs(checkout.name, g.id),
-        api_spec=lambda checkout: ChildSpec("api", [checkout.name]),
+        api_spec=lambda checkout: [ChildSpec("api", [checkout.name])],
         in_use=lambda _: set(),
         ready=lambda checkout: checkout.is_dir(),
         log=lambda _: None,

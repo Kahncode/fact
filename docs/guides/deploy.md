@@ -10,7 +10,7 @@ Never deploy without the owner's explicit yes.
 | --- | --- | --- |
 | `api` | `docker/api.Dockerfile` (the API and the built UI) | `app.sofact.dev` for browsers, `api.sofact.dev` for the webhook, runners and CI, both proxied by Cloudflare |
 | `control-worker` | `docker/control-worker.Dockerfile` | Private |
-| `sync` | `docker/api.Dockerfile`, an hourly cron | Private |
+| `sync` | `docker/api.Dockerfile`, the task sync service: always on, one instance | Private |
 | `temporal` | `docker/temporal.Dockerfile` (Temporal's server) | A TCP proxy at `temporal.sofact.dev` (DNS only), only while a runner connects |
 | `temporal-db` | Railway's Postgres | Private |
 | `temporal-ui` | `docker/temporal-ui.Dockerfile` (Temporal's web UI) | Private: only through the Cloudflare Tunnel, at `temporal-admin.sofact.dev` behind Cloudflare Access |
@@ -142,7 +142,7 @@ Each answer's `token` is shown only this once: keep it in your password manager.
 - The `temporal` log ends with the `default` namespace registered.
 - The `control-worker` log shows `worker_started` and no `workflow_load_failed`.
 - A project's first start logs `temporal_namespace_registered` for its namespace, `fact-<project>`.
-- The `sync` cron's last run ended `task_sync_done`; start one with **Run now**.
+- The `sync` service's log shows a full pass ended, `task_sync_done`, within a few minutes of its start; the next one comes an hour after it started.
 - `uv run --group deploy python scripts/railway_config.py plan` says the configuration is up to date, so nothing was changed on the dashboard.
 
 Read a service's logs as JSON (`railway logs --service <service> --json`, or the dashboard's JSON export): the plain-text export keeps only the level and drops the message and fields.

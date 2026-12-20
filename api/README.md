@@ -1,15 +1,16 @@
 # fact.api
 
-The FastAPI app: the factory's database, its routes and its change stream. The package also holds the task sync (`python -m fact.api.sync`), the scheduler the API's events call, and the demo server (`python -m fact.api.demo`).
+The FastAPI app: the factory's database, its routes and its change stream. The package also holds the task sync service (`python -m fact.api.sync`, always on), the scheduler the API's events call, and the demo server (`python -m fact.api.demo`).
 
 This file says how to run and test the package and which rules a change follows. How it works is in the pages at the end.
 
 ## Run
 
 ```bash
-uv run python -m fact.api                        # the API alone; it migrates its database at start
-uv run python -m fact.api.sync --max-seconds 60  # one task sync pass
-uv run fact dev                                  # the whole factory
+uv run python -m fact.api                               # the API alone; it migrates its database at start
+uv run python -m fact.api.sync                          # the task sync service, until stopped
+uv run python -m fact.api.sync --once --max-seconds 60  # one task sync pass, then exit
+uv run fact dev                                         # the whole factory
 ```
 
 Starting an API migrates the database of its `data_dir`. Never start one on the running factory's: use a data folder of its own (`FACT_DATA_DIR=<copy>`).

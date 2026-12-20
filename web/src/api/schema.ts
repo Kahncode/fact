@@ -5525,6 +5525,11 @@ export interface components {
              */
             access: "read" | "write" | "admin";
             config_pushes?: components["schemas"]["ConfigPushes"] | null;
+            /**
+             * First Sync Requested
+             * @default false
+             */
+            first_sync_requested: boolean;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -5583,6 +5588,11 @@ export interface components {
              */
             access: "read" | "write" | "admin";
             config_pushes?: components["schemas"]["ConfigPushes"] | null;
+            /**
+             * First Sync Requested
+             * @default false
+             */
+            first_sync_requested: boolean;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -5690,6 +5700,11 @@ export interface components {
              */
             access: "read" | "write" | "admin";
             config_pushes?: components["schemas"]["ConfigPushes"] | null;
+            /**
+             * First Sync Requested
+             * @default false
+             */
+            first_sync_requested: boolean;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */

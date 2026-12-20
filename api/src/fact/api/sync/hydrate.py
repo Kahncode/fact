@@ -41,7 +41,7 @@ from fact.core.github import GitHubError, GitHubNotFoundError
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.tasks.github_fields import READY_LABEL
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,10 +57,17 @@ class Hydrated:
     conflicted: set[str] = field(default_factory=set)  # lower-cased keys whose writes kept conflicting: the next pass
 
 
-async def _due(session: AsyncSession, cutoff: datetime, found: Hydrated) -> list[MirroredTask]:
+def _of(repos: set[str] | None) -> ColumnElement[bool]:
+    """Rows of a task repository: every one, or those of `repos` (a first sync's), compared case-insensitively."""
+    if repos is None:
+        return MirroredTask.repo.is_not(None)
+    return func.lower(MirroredTask.repo).in_({repo.lower() for repo in repos})
+
+
+async def _due(session: AsyncSession, cutoff: datetime, found: Hydrated, repos: set[str] | None) -> list[MirroredTask]:
     query = (
         select(MirroredTask)
-        .where(MirroredTask.repo.is_not(None))
+        .where(_of(repos))
         .where(or_(MirroredTask.relations_synced_at.is_(None), MirroredTask.relations_synced_at < cutoff))
         .order_by(MirroredTask.relations_synced_at.asc().nulls_first(), MirroredTask.id)
         .limit(BATCH)
@@ -72,11 +79,14 @@ async def _due(session: AsyncSession, cutoff: datetime, found: Hydrated) -> list
     return list(await session.scalars(query))
 
 
-async def _undecided(session: AsyncSession, before: datetime, found: Hydrated) -> list[MirroredTask]:
+async def _undecided(
+    session: AsyncSession, before: datetime, found: Hydrated, repos: set[str] | None
+) -> list[MirroredTask]:
     """Return the open ready issues whose trust is not decided, not read since `before`."""
     query = (
         select(MirroredTask)
-        .where(MirroredTask.repo.is_not(None), MirroredTask.minimal.is_(False), MirroredTask.state == "open")
+        .where(_of(repos))
+        .where(MirroredTask.minimal.is_(False), MirroredTask.state == "open")
         .where(MirroredTask.trust.is_(None), MirroredTask.relations_synced_at < before)
         .order_by(MirroredTask.id)
     )
@@ -134,6 +144,9 @@ async def _write_all(ctx: SyncContext, reads: list[_Read], found: Hydrated) -> N
 async def _round(ctx: SyncContext, repo: str, wanted: list[Wanted], found: Hydrated) -> None:
     """Read one repository's share of a round from GitHub, then write it."""
     session, budgets = ctx.session, ctx.budgets
+    if not await ctx.claim(repo):  # a first sync reads it: it reads its rows itself
+        found.skipped.add(repo)
+        return
     if budgets.low(repo, "graphql"):
         log.info("task_sync_rate_floor", repo=repo, budgets=budgets.of(repo))
         found.skipped.add(repo)
@@ -161,18 +174,22 @@ def _by_repo(rows: list[MirroredTask]) -> dict[str, list[Wanted]]:
     return by_repo
 
 
-async def hydrate_due(ctx: SyncContext, max_age: timedelta) -> Hydrated:
-    """Re-read due rows until none is left or the time box is up, committing each row's write on its own."""
+async def hydrate_due(ctx: SyncContext, max_age: timedelta, repos: set[str] | None = None) -> Hydrated:
+    """
+    Re-read due rows until none is left or the time box is up, committing each row's write on its own.
+
+    `repos`: only the rows of these repositories (a first sync's); None: every row.
+    """
     found = Hydrated()
     start = datetime.now(UTC)
     cutoff = start - max_age
-    for repo, wanted in _by_repo(await _undecided(ctx.session, start, found)).items():
+    for repo, wanted in _by_repo(await _undecided(ctx.session, start, found, repos)).items():
         await _round(ctx, repo, wanted, found)
     while True:
         if ctx.deadline.passed():
             found.finished = False
             break
-        due = await _due(ctx.session, cutoff, found)
+        due = await _due(ctx.session, cutoff, found, repos)
         if not due:
             break
         for repo, wanted in _by_repo(due).items():

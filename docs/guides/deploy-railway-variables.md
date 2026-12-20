@@ -90,7 +90,7 @@ It moves older versions' runs on ([Upgrades](../as-built/upgrades.md)): a run st
 
 All are in the file, as references to `api`'s: `FACT_DATABASE_URL`, `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_ID`, `FACT_GITHUB_APP_PRIVATE_KEY`, `FACT_SENTRY__DSN`, `FACT_POSTHOG__API_KEY` and `FACT_POSTHOG__HOST`.
 
-A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly passes never overlap.
+It is the task sync service, always on, one instance, restarted whenever it stops. A full pass starts an hour after the last one started (`task_sync.interval_seconds`) and stops itself after 55 minutes (`task_sync.max_seconds`). Two passes never overlap, not even while a deploy runs the old and the new instance together: they share a lease in the database.
 
 ### `temporal-ui`
 
@@ -120,6 +120,6 @@ fact's own bugs go to Sentry and product analytics to PostHog, both in the EU an
 7. **PostHog settings.** Turn on **Cookieless server hash mode**: a signed-out viewer of a public project is counted without cookies, and PostHog drops such events otherwise. Add the group type `project` (**Group analytics**). Leave autocapture, heatmaps, session replay and surveys off.
 8. **Set the values** of `FACT_SENTRY__DSN`, `SENTRY_AUTH_TOKEN` and `FACT_POSTHOG__API_KEY` on `api` in Railway, then deploy the change. `.railway/railway.py` already declares them.
 
-The `sync` monitor expects a pass every hour: late after 10 minutes, at most 60 minutes a pass. The `control-worker` monitor expects a check-in every 5 minutes and counts it missed after 15.
+The `sync` monitor expects a full pass an hour after the last one started, whatever the minute: late after 10 minutes, at most 60 minutes a pass. The `control-worker` monitor expects a check-in every 5 minutes and counts it missed after 15.
 
 `sentry.environment` (`production`) and `sentry.traces_sample_rate` (`0.1`, the share of requests and activities traced) are in `fact.production.yaml`. `FACT_SENTRY__ENVIRONMENT` and `FACT_SENTRY__TRACES_SAMPLE_RATE` override them.

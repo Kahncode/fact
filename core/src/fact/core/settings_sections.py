@@ -72,11 +72,16 @@ class ConcurrencySettings(_Section):
 
 
 class TaskSyncSettings(_Section):
-    """The task sync job (`python -m fact.api.sync`): its time box, the rate floor and how often `fact dev` starts it."""
+    """The task sync service (`python -m fact.api.sync`): its interval, time box, rate floor and first syncs."""
 
-    max_seconds: float = Field(default=3300.0, gt=0)  # a pass stops after this (hosted: an hourly cron, 55 minutes)
-    dev_interval_seconds: float = Field(default=120.0, gt=0)  # `fact dev` starts a pass this often
-    dev_max_seconds: float = Field(default=60.0, gt=0)  # and gives it this time box
+    interval_seconds: float = Field(default=3600.0, gt=0)  # a full pass starts this long after the last one started
+    max_seconds: float = Field(default=3300.0, gt=0)  # and stops after this (hosted: every hour, for 55 minutes)
+    dev_interval_seconds: float = Field(default=120.0, gt=0)  # under `fact dev`, a full pass starts this often
+    dev_max_seconds: float = Field(default=60.0, gt=0)  # and gets this time box
+    first_sync_poll_seconds: float = Field(default=5.0, gt=0)  # how often the service looks for a first sync to run
+    # a first sync that failed (or met the rate floor) is tried again after this, doubled at each failure, at most max
+    first_sync_retry_seconds: float = Field(default=30.0, gt=0)
+    first_sync_retry_max_seconds: float = Field(default=1800.0, gt=0)
     rate_floor: int = Field(default=500, ge=0)  # an installation with fewer requests left is skipped until its reset
     hydrate_max_age_seconds: float = Field(default=600.0, ge=0)  # rows re-read in the hydrate phase past this age
     crawl_interval_seconds: float = Field(default=86400.0, ge=0)  # a task repository is listed whole this often

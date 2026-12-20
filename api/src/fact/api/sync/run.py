@@ -17,12 +17,16 @@ frees the
 slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), and prunes
 the old webhook deliveries (`fact.api.webhooks.deliveries`).
 
-`sync_and_start` is what `python -m fact.api.sync` runs: the pass, then every onboarding project whose home holds a
+`sync_and_start` is the full pass the sync service runs on its interval (`fact.api.sync.service`): the pass, then every onboarding project whose home holds a
 valid `.fact/` goes live (`fact.api.onboarding_activation`), then the end of every open run whose Temporal
 workflow already closed or is gone (`fact.api.sync.closed_runs`, a lost run's restart in `fact.api.sync.lost_runs`),
 then the termination of every open workflow no run row holds (`fact.api.sync.orphans`), then the analyses of the
 experiments whose `analyze` cron fired (`fact.api.analyses.start_due_analyses`), then `start_next` for every pool (`start_all`), so a slot that
 frees is used in the same pass: the safety net for anything time-based (a usage window's reset) and for whatever the pass found ready.
+
+Before each task repository it reads, the pass asks `claim` (the service's: not the repository a project's first sync
+reads, `fact.api.sync.first_sync_run`), and once the GitHub phases are done it clears the first sync request of each
+project it read whole (`fact.api.sync.first_sync.clear_read`).
 
 The mirror is recomputed (`compute.refresh`) after each phase. The time box is checked between pages and batches, so
 a pass may overrun it by one request; what it did not reach, the next pass reads first (the saved cursor, the oldest
@@ -55,10 +59,11 @@ from fact.api.schedule_firing import ScheduleSync, sync_schedules
 from fact.api.scheduler import start_all
 from fact.api.slots import free_ended
 from fact.api.sync.actions import close_finished_parents, hold_unreadable, hold_untrusted
-from fact.api.sync.budget import Budgets, Deadline, SyncContext
+from fact.api.sync.budget import Budgets, Claim, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
 from fact.api.sync.closed_runs import record_closed_runs
 from fact.api.sync.crawl import Crawled, crawl_repo
+from fact.api.sync.first_sync import clear_read
 from fact.api.sync.hydrate import Hydrated, hydrate_due
 from fact.api.sync.orphans import terminate_orphans
 from fact.api.sync.pull_requests import PullRequests, read_pull_requests
@@ -98,6 +103,7 @@ class SyncReport:
     activated: list[str] = field(default_factory=list)  # onboarding projects whose `.fact/` is now valid
     analyses: list[str] = field(default_factory=list)  # run ids of the experiments' analyses their cron started
     branches: list[str] = field(default_factory=list)  # repositories whose default branch checks were read again
+    first_synced: list[str] = field(default_factory=list)  # projects whose first sync request it cleared, read whole
 
 
 async def _given_up(session: AsyncSession, exc: Exception) -> None:
@@ -107,7 +113,7 @@ async def _given_up(session: AsyncSession, exc: Exception) -> None:
         raise exc
 
 
-async def _refresh(session: AsyncSession) -> Rows:
+async def refresh_mirror(session: AsyncSession) -> Rows:
     """Recompute the mirror and commit; one that keeps conflicting is logged, and the pass goes on with no rows."""
     try:
         return await committed(session, lambda: refresh(session))
@@ -123,6 +129,8 @@ async def _changes(ctx: SyncContext, report: SyncReport) -> None:
         if ctx.deadline.passed():
             report.finished = False
             return
+        if not await ctx.claim(repo):  # its first sync reads it
+            continue
         try:
             found = await read_changes(ctx, repo, project)
         except (GitHubError, httpx.HTTPError, DBAPIError) as exc:  # a write conflict: the next pass reads it again
@@ -136,6 +144,8 @@ async def _changes(ctx: SyncContext, report: SyncReport) -> None:
 async def _crawl(ctx: SyncContext, report: SyncReport, settings: Settings) -> None:
     interval = timedelta(seconds=settings.task_sync.crawl_interval_seconds)
     for repo, project in ctx.synced.github.values():
+        if not await ctx.claim(repo):
+            continue
         try:
             report.crawled.append(
                 await crawl_repo(ctx, repo, project, interval, settings.task_sync.crawl_pages_per_pass)
@@ -149,32 +159,40 @@ async def _github(ctx: SyncContext, report: SyncReport, settings: Settings) -> N
     max_age = timedelta(seconds=settings.task_sync.hydrate_max_age_seconds)
     await _changes(ctx, report)
     await _crawl(ctx, report, settings)
-    await _refresh(ctx.session)
+    await refresh_mirror(ctx.session)
     try:
         report.hydrated = await hydrate_due(ctx, max_age)
         report.finished &= report.hydrated.finished
     except (GitHubError, httpx.HTTPError) as exc:
         await ctx.session.rollback()
         log.warning("task_sync_hydrate_failed", error=str(exc))
-    rows = await _refresh(ctx.session)  # committed: the actions wait on GitHub, never with the write lock held
+    rows = await refresh_mirror(ctx.session)  # committed: the actions wait on GitHub, never with the write lock held
     report.closed_parents = await close_finished_parents(ctx.session, ctx.app, rows)
     report.held = await hold_unreadable(ctx.session, ctx.app, rows, ctx.synced)
     report.held += await hold_untrusted(ctx.session, ctx.app, rows)
+    await ctx.claim("")  # no repository is read past here
+    crawl_on = settings.task_sync.crawl_pages_per_pass > 0
+    report.first_synced = await clear_read(
+        ctx.session, ctx.synced, report.changes, report.crawled, report.hydrated, crawl_on=crawl_on
+    )
     report.pull_requests = await read_pull_requests(ctx)
     report.finished &= report.pull_requests.finished
 
 
-async def sync_pass(
+async def sync_pass(  # noqa: PLR0913 - the pass and what it may reach
     settings: Settings,
     sessions: async_sessionmaker[AsyncSession],
     app: GitHubApp | None,
     deadline: Deadline,
     temporal: TemporalConnection | None = None,
+    *,
+    claim: Claim | None = None,
 ) -> SyncReport:
     """
     Run one pass within `deadline`; without `app`, only the local schedule files.
 
-    Without `temporal`, the scheduled tasks' Temporal Schedules are left as they are.
+    Without `temporal`, the scheduled tasks' Temporal Schedules are left as they are. `claim` is asked before each
+    task repository is read (the service's: not the one a first sync reads; `""`: none any more).
     """
     report = SyncReport()
     refs = await registry(sessions)
@@ -186,11 +204,12 @@ async def sync_pass(
         if temporal is not None:
             report.schedules = await sync_schedules(session, temporal)
         if app is not None:  # None: the GitHub App is not configured, issues are not read
-            ctx = SyncContext(session, app, synced, Budgets(settings.task_sync.rate_floor), deadline)
+            budgets = Budgets(settings.task_sync.rate_floor)
+            ctx = SyncContext(session, app, synced, budgets, deadline, **({"claim": claim} if claim else {}))
             await _github(ctx, report, settings)
             report.access = await _access(session, app, settings, ctx)
             report.finished &= report.access.finished
-        await _refresh(session)
+        await refresh_mirror(session)
         await _sweep(session, report)
         if app is not None:
             report.branches = await read_stale(session, app)
@@ -222,14 +241,16 @@ async def _sweep(session: AsyncSession, report: SyncReport) -> None:
         log.warning("task_sync_sweep_failed", error=str(exc))
 
 
-async def sync_and_start(state: State, app: GitHubApp | None, deadline: Deadline) -> SyncReport:
+async def sync_and_start(
+    state: State, app: GitHubApp | None, deadline: Deadline, claim: Claim | None = None
+) -> SyncReport:
     """
     Run one pass, reconcile the runs with Temporal both ways, then `start_next` for every pool.
 
     Before the starts, a project whose benchmark `drift` cron fired gets its drift fill (`benchmark_triggers`).
     `state` carries what a start needs (as `app.state` does).
     """
-    report = await sync_pass(state.settings, state.sessions, app, deadline, state.temporal)
+    report = await sync_pass(state.settings, state.sessions, app, deadline, state.temporal, claim=claim)
     if app is not None:
         report.activated = await activate_waiting(state)
     report.reconciled = await record_closed_runs(state)

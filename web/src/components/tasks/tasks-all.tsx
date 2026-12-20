@@ -6,6 +6,7 @@ import { DataTable } from "@/components/data-table";
 import { ErrorState, Loading, NoMatch } from "@/components/states";
 import { indexTasks, taskColumns } from "@/components/tasks/task-columns";
 import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
+import { useReadingTasksContext } from "@/lib/reading-tasks";
 import { labelChoices } from "@/lib/task-labels";
 import {
   hasFilters,
@@ -30,6 +31,7 @@ export function AllTasks({
   onSearchChange: (search: TasksSearch) => void;
 }) {
   const tasks = useQuery(tasksQuery(project, "all"));
+  const reading = useReadingTasksContext();
   const index = useMemo(() => indexTasks(tasks.data ?? []), [tasks.data]);
   const matching = (tasks.data ?? []).filter((task) => matchesSearch(task, search));
   const closed = matching.filter((task) => task.state === "closed");
@@ -50,7 +52,7 @@ export function AllTasks({
       {tasks.isError && (
         <ErrorState message="Could not load the tasks." onRetry={() => void tasks.refetch()} />
       )}
-      {tasks.data && shown.length === 0 && (
+      {tasks.data && shown.length === 0 && !reading && (
         <NoMatch
           title={showClosed ? "No closed task matches." : "No open task matches."}
           onClear={

@@ -9,10 +9,11 @@ import {
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 
-// A fresh cache per test, and no retries, so a failing request shows its error state at once.
+// A fresh cache per test, and no retries, so a failing request shows its error state at once. `client` is that cache,
+// for a test to do what a change hint from the stream does.
 export function renderWithQuery(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
 }
 
 /**

@@ -9,6 +9,7 @@ import { TaskCell } from "@/components/tasks/task-bits";
 import { TaskStatusCell } from "@/components/tasks/task-status";
 import { Cron, NextFire, type Schedule } from "@/components/tasks/task-schedule";
 import { apiDate } from "@/lib/format";
+import { useReadingTasksContext } from "@/lib/reading-tasks";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import type { Column } from "@/lib/table";
 
@@ -103,6 +104,7 @@ function columns(project: string): Column<Scheduled>[] {
 
 export function ScheduledTasks({ project }: { project: string }) {
   const tasks = useQuery(tasksQuery(project));
+  const reading = useReadingTasksContext();
   const scheduled = (tasks.data ?? [])
     .filter(isScheduled)
     .sort((a, b) => rank(a) - rank(b) || fireTime(a) - fireTime(b));
@@ -115,7 +117,7 @@ export function ScheduledTasks({ project }: { project: string }) {
           onRetry={() => void tasks.refetch()}
         />
       )}
-      {tasks.data && scheduled.length === 0 && (
+      {tasks.data && scheduled.length === 0 && !reading && (
         <Empty title="No scheduled tasks" sketch="clock" size="page">
           Snoozing.
         </Empty>

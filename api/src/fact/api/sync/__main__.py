@@ -1,24 +1,30 @@
 """
-`python -m fact.api.sync`: run one sync pass of the task mirror, within `--max-seconds`, then exit.
+`python -m fact.api.sync`: the task sync service, up until it is stopped (`fact.api.sync.service`).
 
-With a Sentry DSN, the pass checks in to the cron monitor `sync` at its start and its end (`in_progress`, then `ok` or
-`error`, `fact.core.error_monitors`), and an exception escaping it is reported. With `posthog.api_key`, its sessions
-send the product events of what it records (`fact.api.analytics`: runs ended, change sets merged), like the API's.
+It runs a full pass every `--interval-seconds` (default `task_sync.interval_seconds`) within `--max-seconds` (default
+`task_sync.max_seconds`), and the first syncs projects ask for. `--once` runs one full pass now, whatever the interval,
+and exits (1 when another instance holds the full pass's lease): for tests and a run by hand.
+
+It stops on SIGTERM or SIGINT (SIGBREAK too on Windows) and, started by `fact dev`, once its stop file appears
+(`fact.core.stop_file`). With a Sentry DSN, each full pass checks in to the cron monitor `sync`, and an exception is
+reported. With `posthog.api_key`, its sessions send the product events of what it records (`fact.api.analytics`: runs
+ended, change sets merged), like the API's.
 """
 
 import argparse
 import asyncio
+import signal
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import httpx
 from fact.api import analytics
 from fact.api.auth import url_signer
 from fact.api.events import Forwarder, session_class
-from fact.api.sync.budget import Deadline
-from fact.api.sync.run import SyncReport, sync_and_start
+from fact.api.sync.service import Service, full_pass, serve
 from fact.api.temporal import TemporalConnection
 from fact.core.db import create_engine, database_url, session_factory
-from fact.core.error_monitors import monitored_pass
 from fact.core.error_reports import report_errors
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
@@ -29,14 +35,22 @@ from fact.core.logging import configure_logging, get_logger
 from fact.core.request_ids import forward_request_id
 from fact.core.s3_artifacts import open_store
 from fact.core.settings import Settings, get_settings
+from fact.core.stop_file import stop_file_path, wait_for_stop_file
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.datastructures import State
-from structlog.stdlib import BoundLogger
+
+_watches: set[asyncio.Task[None]] = set()  # keeps the stop file's watch referenced while it runs
 
 
 def _args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m fact.api.sync", description=__doc__)
-    parser.add_argument("--max-seconds", type=float, help="the pass's time box (default: task_sync.max_seconds)")
+    parser.add_argument("--max-seconds", type=float, help="a full pass's time box (default: task_sync.max_seconds)")
+    parser.add_argument(
+        "--interval-seconds",
+        type=float,
+        help="from a full pass's start to the next (default: task_sync.interval_seconds)",
+    )
+    parser.add_argument("--once", action="store_true", help="run one full pass now and exit")
     return parser.parse_args(argv)
 
 
@@ -54,39 +68,10 @@ def _state(settings: Settings, engine: AsyncEngine, forwarder: Forwarder) -> Sta
     return state
 
 
-async def run(max_seconds: float | None) -> int:
-    """Run one pass, checked in to the `sync` monitor."""
-    settings = get_settings()
-    configure_logging(settings.env, settings.effective_log_level, gcp=settings.log_gcp)
-    report_errors(settings)
-    analytics.start(settings)  # the runs it records ended and the merges it records, to PostHog with a key only
+@asynccontextmanager
+async def _service(settings: Settings, args: argparse.Namespace) -> AsyncIterator[Service]:
+    """Build the service on its own engine and its forwarder of change hints to the API."""
     log = get_logger("fact.api.sync")
-    try:
-        async with monitored_pass():
-            report = await one_pass(settings, max_seconds, log)
-    finally:
-        analytics.stop()  # what is queued goes out before the pass exits
-    log.info(
-        "task_sync_done",
-        finished=report.finished,
-        repos=[(c.repo, c.issues, c.not_modified) for c in report.changes],
-        crawled=[(c.repo, c.pages, c.added) for c in report.crawled],
-        hydrated=report.hydrated.read if report.hydrated else 0,
-        gone=report.hydrated.gone if report.hydrated else [],
-        closed_parents=report.closed_parents,
-        held=report.held,
-        resolved=report.resolved,
-        held_notified=report.held_notified,
-        pruned_deliveries=report.pruned_deliveries,
-        reconciled=report.reconciled,
-        access=len(report.access.resolved) if report.access else 0,
-        started=report.started,
-    )
-    return 0
-
-
-async def one_pass(settings: Settings, max_seconds: float | None, log: BoundLogger) -> SyncReport:
-    """Run the pass: the mirror, then the runs' reconciliation and the starts."""
     app: GitHubApp | None
     try:
         app = github_app.shared_app(settings)
@@ -95,7 +80,6 @@ async def one_pass(settings: Settings, max_seconds: float | None, log: BoundLogg
         app = None
     engine = create_engine(database_url(settings))
     try:
-        seconds = max_seconds or settings.task_sync.max_seconds
         async with (
             httpx.AsyncClient(
                 base_url=settings.api_url,
@@ -104,13 +88,51 @@ async def one_pass(settings: Settings, max_seconds: float | None, log: BoundLogg
             ) as client,
             Forwarder(client) as forwarder,
         ):
-            return await sync_and_start(_state(settings, engine, forwarder), app, Deadline(seconds))
+            interval = args.interval_seconds or settings.task_sync.interval_seconds
+            box = args.max_seconds or settings.task_sync.max_seconds
+            yield Service(_state(settings, engine, forwarder), app, interval, box)
     finally:
         await engine.dispose()
 
 
+def _stop_on_signals(stop: asyncio.Event) -> None:
+    """Set `stop` on SIGTERM, SIGINT and Windows' SIGBREAK, and once `fact dev`'s stop file appears."""
+    loop = asyncio.get_running_loop()
+    for name in ("SIGTERM", "SIGINT", "SIGBREAK"):
+        if (number := getattr(signal, name, None)) is None:
+            continue
+        try:
+            loop.add_signal_handler(number, stop.set)
+        except NotImplementedError:  # Windows: a handler of its own, which wakes the loop
+            signal.signal(number, lambda *_: loop.call_soon_threadsafe(stop.set))
+    if (path := stop_file_path()) is not None:
+
+        async def watch() -> None:
+            await wait_for_stop_file(path)
+            stop.set()
+
+        _watches.add(loop.create_task(watch()))
+
+
+async def run(args: argparse.Namespace) -> int:
+    """Serve until stopped, or run one full pass with `--once`."""
+    settings = get_settings()
+    configure_logging(settings.env, settings.effective_log_level, gcp=settings.log_gcp)
+    report_errors(settings)
+    analytics.start(settings)  # the runs it records ended and the merges it records, to PostHog with a key only
+    try:
+        async with _service(settings, args) as svc:
+            if args.once:
+                return 0 if await full_pass(svc, force=True) is not None else 1
+            _stop_on_signals(svc.stop)
+            await serve(svc)
+            return 0
+    finally:
+        analytics.stop()  # what is queued goes out before it exits
+
+
 def main(argv: list[str] | None = None) -> None:
-    sys.exit(asyncio.run(run(_args(argv).max_seconds)))
+    sys.exit(asyncio.run(run(_args(argv))))
 
 
 if __name__ == "__main__":

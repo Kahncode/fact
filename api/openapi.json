@@ -5348,6 +5348,11 @@
               }
             ]
           },
+          "first_sync_requested": {
+            "default": false,
+            "title": "First Sync Requested",
+            "type": "boolean"
+          },
           "held": {
             "items": {
               "$ref": "#/components/schemas/RunsHeld"
@@ -5491,6 +5496,11 @@
                 "type": "null"
               }
             ]
+          },
+          "first_sync_requested": {
+            "default": false,
+            "title": "First Sync Requested",
+            "type": "boolean"
           },
           "held": {
             "items": {
@@ -5794,6 +5804,11 @@
                 "type": "null"
               }
             ]
+          },
+          "first_sync_requested": {
+            "default": false,
+            "title": "First Sync Requested",
+            "type": "boolean"
           },
           "held": {
             "items": {
