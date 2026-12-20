@@ -1,5 +1,8 @@
 """
-A project's scheduled tasks in the mirror: its `.fact/schedules/` read whole each pass, one row per enabled file.
+A project's scheduled tasks in the mirror: its `.fact/schedules/` read whole, one row per enabled file.
+
+Each sync pass reads every active project's folder; a project going live and a push touching its `.fact/` read its own at
+once (`fact.api.schedule_reads`).
 
 Each enabled schedule file is the internal task `fact:<project>/<name>`, its row the task's truth
 (`docs/spec/scheduled-tasks.md`, Scheduled tasks): the file gives its title, priority, type, complexity, cron, workflow,

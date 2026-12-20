@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from fact.core.project_config import FACT_DIR
 from fact.core.tasks.github_fields import issue_key, unique_keys
 
 # GitHub's issue events (issue-dependencies is `issue_dependencies`, sent since August 2025)
@@ -23,6 +24,10 @@ WAKE_EVENTS = frozenset(
 ISSUE_FIELDS = ("issue", "parent_issue", "sub_issue", "blocked_issue", "blocking_issue")
 
 type Payload = dict[str, Any]
+
+# the most commits a push delivery lists: one listing as many may have left some out
+PUSH_COMMITS_LIMIT = 2048
+_FILE_LISTS = ("added", "modified", "removed")
 
 
 def repository(payload: Payload) -> str | None:
@@ -78,3 +83,32 @@ def wake_targets(event: str, payload: Payload) -> list[int]:
     found = payload.get("issue") if event == "issue_comment" else payload.get("pull_request")
     number = found.get("number") if isinstance(found, dict) else None
     return [number] if isinstance(number, int) else []
+
+
+def _paths(commit: object) -> list[str] | None:
+    """Return the files a pushed commit added, changed or removed; None when the commit does not say."""
+    if not isinstance(commit, dict):
+        return None
+    lists = [commit.get(name) for name in _FILE_LISTS]
+    if not all(isinstance(paths, list) for paths in lists):
+        return None
+    return [str(path) for paths in lists for path in paths]
+
+
+def touches_fact(payload: Payload) -> bool:
+    """
+    Return whether a push may have added, changed or removed a file under `.fact/`.
+
+    True when a pushed commit lists one, and when the payload cannot tell: a forced push or a new ref (its commits
+    are not the change), no commit listed, a list at GitHub's limit or a commit without its file lists.
+    """
+    commits = payload.get("commits")
+    if payload.get("forced") or payload.get("created") or not isinstance(commits, list):
+        return True
+    if not commits or len(commits) >= PUSH_COMMITS_LIMIT:
+        return True
+    for commit in commits:
+        paths = _paths(commit)
+        if paths is None or any(path.startswith(f"{FACT_DIR}/") for path in paths):
+            return True
+    return False

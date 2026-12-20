@@ -1,8 +1,8 @@
 """
 Each scheduled task's Temporal Schedule, kept in step with its mirror row (`scheduled-tasks.md`, Scheduled tasks).
 
-The file is the only source and the Temporal Schedule a derived copy: once the task sync has upserted and deleted the
-scheduled tasks' rows (`fact.api.sync.schedules`), `sync_schedules` makes Temporal hold one Schedule per row,
+The file is the only source and the Temporal Schedule a derived copy: once the task sync, or a read outside it
+(`fact.api.schedule_reads`), has upserted and deleted the scheduled tasks' rows (`fact.api.sync.schedules`), `sync_schedules` makes Temporal hold one Schedule per row,
 `fact-schedule-<project>-<name>`, firing on the row's cron in UTC by starting `fire_schedule` with the task's key on the
 factory queue. A missing one is created, one whose cron, key or format changed is updated (its note says all three, so a
 Schedule already in step costs one describe; `SCHEDULE_FORMAT` goes up with any change to the action or spec built
