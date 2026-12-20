@@ -96,7 +96,8 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
     beats = heartbeats(home.folder, now or datetime.now(UTC)) if running else []
     for entry in entries:
         pool = entry.get("pool", "?")
-        seen = [p for b in beats if b.get("ok") for p in b.get("pools", []) if p.get("pool") == pool]
+        # the newest heartbeat the API took, as the API holds it: the one generation advertising counts the machine
+        seen = [p for b in beats if b.get("ok") for p in b.get("pools", []) if p.get("pool") == pool][:1]
         runs = sorted({r for p in seen for r in p.get("runs", [])})
         lines.append(
             f"{pool}: {'connected' if seen else 'not connected'}, {entry.get('type', 'docker')}, "
@@ -104,7 +105,7 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
         )
         if home.token(entry) is None:
             lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
-        if missing := sorted({s for p in seen[:1] for s in p.get("missing_secrets", [])}):
+        if missing := sorted({s for p in seen for s in p.get("missing_secrets", [])}):
             target = pool_env_file(home.folder, pool)
             lines.append(f"  missing secret(s) {', '.join(missing)}: add each to {home.dotenv} or {target}")
     return lines

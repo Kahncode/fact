@@ -67,7 +67,7 @@ class Generation:
 
     @property
     def number(self) -> int:
-        return _number(self.id)
+        return number(self.id)
 
     def build_id(self, project: str) -> str | None:
         """
@@ -116,7 +116,8 @@ def worker_names(generation: Generation) -> tuple[str, ...]:
     return (*(worker_name(generation, role) for role in WORKER_ROLES), single_worker_name(generation))
 
 
-def _number(generation_id: str) -> int:
+def number(generation_id: str) -> int:
+    """Return the generation's number, which orders generations: the greatest is the newest."""
     match = _ID.match(generation_id)
     if match is None:
         msg = f"invalid generation id {generation_id!r}"
@@ -139,7 +140,7 @@ def refused_incompatible(data_dir: Path, project: str) -> str:
 
 
 def _path(directory: Path, generation_id: str) -> Path:
-    _number(generation_id)  # never a path outside the directory
+    number(generation_id)  # never a path outside the directory
     return directory / f"{generation_id}.json"
 
 
@@ -193,8 +194,8 @@ def newest(directory: Path) -> Generation | None:
 def create(directory: Path, factory: str) -> Generation:
     """Record a new generation of `factory`, newer than every other; its projects are recorded by its worker."""
     latest = newest(directory)
-    number = 1 if latest is None else latest.number + 1
-    generation = Generation(id=f"{number}-{factory[:SHORT_SHA]}", factory=factory)
+    next_number = 1 if latest is None else latest.number + 1
+    generation = Generation(id=f"{next_number}-{factory[:SHORT_SHA]}", factory=factory)
     directory.mkdir(parents=True, exist_ok=True)
     _starting_path(directory, generation.id).touch()  # first, so the record is never seen as started too early
     write(directory, generation)
@@ -202,7 +203,7 @@ def create(directory: Path, factory: str) -> Generation:
 
 
 def _starting_path(directory: Path, generation_id: str) -> Path:
-    _number(generation_id)
+    number(generation_id)
     return directory / f"{generation_id}{STARTING_SUFFIX}"
 
 

@@ -13,6 +13,11 @@ it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.
 Each heartbeat is also written to `record` (`<data_dir>/run/heartbeats/<generation>.json`, with when it was sent and
 whether the API took it), which `fact runner status` reads. Nothing here is a run's state.
+
+Of the worker generations alive on one machine, only one advertises (`machine_generations.py`): an older one sends no
+heartbeat and removes its record once a newer one's is fresh, on its rounds and after its agent steps alike, so its
+slots, holds and runs never overwrite the newer one's. The one advertising counts the slots the others hold, and lists
+their runs under their pools.
 """
 
 import json
@@ -25,8 +30,10 @@ import httpx
 from fact.core.capacity import HEARTBEAT_S
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.logging import get_logger
+from fact.core.pools import pool_slug
 from fact.core.runner_settings import RunnerPool
 from fact.core.version import VERSION
+from fact.worker.machine_generations import MachineGenerations
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import Refusal, UsageWatch
 from fact.worker.wake import Wake
@@ -51,6 +58,7 @@ class Advertiser:
         pools: Mapping[str, RunnerPool] | None = None,
         missing: Mapping[str, list[str]] | None = None,
         record: Path | None = None,
+        generations: MachineGenerations | None = None,
     ) -> None:
         self._http, self._base = http, api_url.rstrip("/") + API_PREFIX
         self._machine_id, self._slots, self._watch = machine_id, slots, watch
@@ -58,19 +66,26 @@ class Advertiser:
         self._pools = pools if pools is not None else {}  # how it runs each pool (`runner_pools.RunnerPools.pools`)
         self._missing = missing if missing is not None else {}  # pool to the secret names it lacks (`Machine`)
         self._record = record  # where the last heartbeat is written, for `fact runner status`
+        self._generations = generations  # the machine's other generations: None, it is alone
+        self._standing_down = False  # a newer generation advertises the machine
         self.woken = Wake()  # set: the next round runs now (a pool joined, left or changed)
 
     def heartbeat(self) -> dict[str, Any]:
-        """Return the heartbeat's body now: how it runs each pool, its slots, none free while held, and what it holds."""
+        """
+        Return the heartbeat's body now: how it runs each pool, its slots, none free while held, and what it holds.
+
+        The slots and runs are the machine's: the runs older generations still hold count with its own.
+        """
+        elsewhere = self._generations.held_elsewhere() if self._generations is not None else {}
         pools = [
             {
                 "pool": pool,
                 "type": settings.type if (settings := self._pools.get(pool)) is not None else None,
                 "slots": s.machine.size,
                 "shared": len(self._slots) > 1,
-                "free": 0 if pool in self._holds else s.open_slots(),
+                "free": 0 if pool in self._holds else _open_slots(s, elsewhere),
                 "hold": self._holds.get(pool),
-                "runs": sorted(s.held),
+                "runs": sorted({*s.held, *elsewhere.get(pool_slug(pool), ())}),
                 "version": VERSION,
                 "missing_secrets": list(self._missing.get(pool, [])),
             }
@@ -78,7 +93,19 @@ class Advertiser:
         ]
         return {"machine_id": self._machine_id, "pools": pools}
 
+    def _advertises(self) -> bool:
+        """Whether it advertises the machine now; when a newer generation does, its own record goes."""
+        advertises = self._generations is None or self._generations.advertises()
+        if advertises == self._standing_down:
+            self._standing_down = not advertises
+            log.info("runner_heartbeat_handover", advertises=advertises)
+        if not advertises and self._record is not None:
+            self._record.unlink(missing_ok=True)
+        return advertises
+
     async def beat(self) -> None:
+        if not self._advertises():
+            return
         body, ok = self.heartbeat(), False
         try:
             response = await self._http.put(self._base + "/runner/heartbeat", json=body)
@@ -116,3 +143,10 @@ class Advertiser:
             except Exception:  # a bug here must not stop the heartbeats: the pool would lose this runner
                 log.exception("runner_heartbeat_failed")
             await self.woken.sleep(HEARTBEAT_S)
+
+
+def _open_slots(slots: Slots, elsewhere: Mapping[str, set[str]]) -> int:
+    """Return the machine's slots no workspace holds: of any pool, its own generation's or another's."""
+    own = {run_id for pool in slots.machine.pools for run_id in pool.held}
+    others = {run_id for runs in elsewhere.values() for run_id in runs} - own
+    return max(slots.open_slots() - len(others), 0)
