@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from fact.api import organizations
 from fact.api.auth import pool_tokens
+from fact.api.planning_sessions import edit_change_set_ended
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
 from fact.core.models import Project, Run, RunOutputRow
@@ -199,3 +200,30 @@ async def test_an_edit_sessions_routes_are_its_projects_admins(
     assert sent.status_code == status, sent.text
     assert len(temporal.updates) == (1 if role == "admin" else 0)
     assert read.status_code == (HTTPStatus.NOT_FOUND if role is None else HTTPStatus.OK)
+
+
+async def test_an_edit_read_by_its_task_keeps_its_pr_once_it_merged(app: FastAPI, client: AsyncClient) -> None:
+    """A chat's own page reads its edit after the PR ended: how it ended, while the project has no current edit."""
+    started = await _start(client, "Move the range")
+    await finish(client, started["run"]["run_id"], "succeeded")
+    await _open_pr(app, started["run"]["run_id"])
+    assert (await client.get(EDIT, params={"key": KEY})).json()["pr"]["state"] == "open"
+    async with app.state.sessions() as session, session.begin():
+        row = await session.scalar(select(RunOutputRow).where(RunOutputRow.run_id == started["run"]["run_id"]))
+        assert row is not None
+        row.state = ChangeSetState.MERGED
+    await _close_as_merged(app, started["run"]["run_id"])
+
+    ended = (await client.get(EDIT, params={"key": KEY})).json()
+
+    assert (ended["state"], ended["run_id"], ended["pr"]["state"]) == ("ended", started["run"]["run_id"], "merged")
+    assert (await client.get(EDIT)).json()["state"] == "none"
+    unknown = await client.get(EDIT, params={"key": f"fact:{FACTORY_PROJECT}/edit-9"})
+    assert unknown.status_code == HTTPStatus.NOT_FOUND
+
+
+async def _close_as_merged(app: FastAPI, run_id: str) -> None:
+    """Close the edit's task as the task sync does once its PR merged."""
+    async with app.state.sessions() as session:
+        await edit_change_set_ended(session, run_id, ChangeSetState.MERGED)
+        await session.commit()

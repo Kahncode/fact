@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 
-import { useAnswerGate } from "@/api/run-actions";
+import type { useAnswerGate } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
 import { Asked } from "@/components/needs-you/gate-fields";
 import { PlanPanel } from "@/components/plan/plan-panel";
@@ -17,17 +17,21 @@ import { GATE_NOTE_MAX, noteTooLong } from "@/lib/gate-note";
 // A gate's chat's panel (docs/spec/asking-a-person.md, Talking it through): what the gate asks, and the answer the
 // agent proposes, its decision and its instructions for the run, which the person edits and sends as their own answer
 // to the gate (`POST /runs/{id}/gates/{gate}`, as the gate's card does). The proposal fills the fields until the person
-// edits them; a newer proposal then waits, offered with Use the new proposal. Sending answers the gate, which ends the chat.
+// edits them; a newer proposal then waits, offered with Use the new proposal. Sending answers the gate, which ends the
+// chat; the request shows as a row of the conversation (`AnswerRow`), its failure with Try again.
+
+/** Send answer's request: the chat's own, so its row in the conversation follows it. */
+export type AnswerGate = ReturnType<typeof useAnswerGate>;
 
 export function AnswerPanel({
-  gateRunId,
+  answer,
   gateId,
   question,
   open,
   proposal,
   live,
 }: {
-  gateRunId: string;
+  answer: AnswerGate;
   gateId: string;
   question: string;
   /** The gate still waits for its answer. */
@@ -36,7 +40,6 @@ export function AnswerPanel({
   /** Thinking: the proposal may change; false: up to date; undefined: the session ended. */
   live: boolean | undefined;
 }) {
-  const answer = useAnswerGate(gateRunId);
   const form = useId();
   // the person's own once they edit it; until then the agent's latest
   const [edited, setEdited] = useState<Proposal | undefined>(undefined);
@@ -123,11 +126,6 @@ export function AnswerPanel({
               </Button>
             )}
           </div>
-          {answer.error && (
-            <p role="alert" className="text-sm text-status-failed">
-              Could not answer the gate: {answer.error.message}
-            </p>
-          )}
         </form>
       )}
     </PlanPanel>

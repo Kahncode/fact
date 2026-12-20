@@ -5,7 +5,8 @@ import { useEffect } from "react";
 import type { Schemas } from "@/api/client";
 import { editQuery } from "@/api/edit-queries";
 import { useCommitPlan } from "@/api/planning-queries";
-import { EditChanges, EditEnded, EditGuide, PrLink } from "@/components/plan/edit-parts";
+import { EditChanges, EditEnded, EditPrCard, PrLink } from "@/components/plan/edit-parts";
+import { prState } from "@/components/plan/edit-state";
 import { CommitButton } from "@/components/plan/session-actions";
 import { SessionView } from "@/components/plan/session-view";
 import { useSession } from "@/components/plan/use-session";
@@ -19,9 +20,10 @@ import { SessionVariantContext } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
 // AI edit's chat (docs/spec/ui-chats.md, AI edit), opened beside the Chats list: the session page's AI edit variant
-// (`SessionView`, shared with planning's), on the project's current edit (`GET /projects/{project}/edit`). Its panel is
-// the `.fact/` diff of the session's work branch, and its commit Open PR, off until the last `fact-check` passed; once
-// the PR is open the chat links it. Every link to it is `/projects/<project>/chats/edit`, which needs no task key.
+// (`SessionView`, shared with planning's), on the project's current edit (`GET /projects/{project}/edit`), or at a
+// task's address on that task's edit, the current one or one that ended. Its panel is the `.fact/` diff of the
+// session's work branch, and its commit Open PR, off until `.fact/` is valid; once the PR is open the conversation ends
+// with its card, Review PR the page's main action, until it merged or closed. Every link to it is `/projects/<project>/chats/edit`, which needs no task key.
 // Settings' AI edit starts or continues the edit, then opens it, where the agent speaks first. The navigation's `message`
 // (`HistoryState`; Fix with AI, the deprecation notice) prefills the first message, editable, and nothing starts before Send.
 
@@ -78,11 +80,25 @@ function Editing({
       title={`Edit .fact/ of ${project}`}
       crumbs={<Crumbs project={project} edit={edit} />}
       model={model}
-      guide={<EditGuide session={live} ready={ready} refused={commit.error} />}
-      placeholder={ready ? "Ask for another change…" : "Answer the agent…"}
+      placeholder={
+        live?.state === "committing"
+          ? "Ask for a change to this PR…"
+          : ready
+            ? "Ask for another change…"
+            : "Message the agent…"
+      }
       sendPrimary={!ready}
       discardKey=""
-      empty="The agent reads .fact/ and speaks first, or answers the message you send."
+      actions={{
+        onRetry: () => {
+          commit.mutate();
+        },
+        retrying: commit.isPending,
+        refused: commit.error?.message,
+        keepDone: false,
+      }}
+      tail={!model.going && <EditPrCard edit={edit} run={run} />}
+      endedState={prState(edit)}
       commit={
         <CommitButton
           why={why}
@@ -93,19 +109,10 @@ function Editing({
           }}
         />
       }
-      ended={
-        <EditEnded
-          project={project}
-          edit={edit}
-          run={run}
-          message={message}
-          onStarted={onStarted}
-        />
-      }
+      ended={<EditEnded project={project} edit={edit} message={message} onStarted={onStarted} />}
       panel={
         <EditChanges
           changes={changes}
-          committed={run?.outcome === "succeeded"}
           live={model.going ? live?.state === "thinking" : undefined}
         />
       }
@@ -116,14 +123,17 @@ function Editing({
 /** The project's current edit, loaded: its session (`Editing`), else its loading or error state. */
 function EditSession({
   project,
+  chatKey,
   message,
   onStarted,
 }: {
   project: string;
+  /** The edit's task; none at `chats/edit`, the project's current edit. */
+  chatKey: string | undefined;
   message: string | undefined;
   onStarted: (key: string) => void;
 }) {
-  const edit = useQuery(editQuery(project));
+  const edit = useQuery(editQuery(project, chatKey));
   return (
     <>
       {edit.isPending && <Loading label="Loading the edit session…" size="page" />}
@@ -177,6 +187,7 @@ export function EditChat({ project, chatKey }: { project: string; chatKey: strin
     <SessionVariantContext value="edit">
       <EditSession
         project={project}
+        chatKey={chatKey === EDIT_CHAT ? undefined : chatKey}
         message={message}
         onStarted={(key) =>
           // the message is sent: the history entry forgets it

@@ -12,6 +12,8 @@ export const CHAT_STATES: Record<ChatState, { status: Status; word: string; puls
   answering: { status: "running", word: "Answering…", pulse: true },
   your_turn: { status: "waiting", word: "Your turn" },
   ready_to_commit: { status: "passed", word: "Ready to commit" },
+  ready_for_pr: { status: "passed", word: "Ready for PR" },
+  in_review: { status: "waiting", word: "In review" },
   draft: { status: "queued", word: "Draft" },
 };
 

@@ -67,7 +67,12 @@ test("AI edit starts the project's edit and opens its chat, where the agent spea
 });
 
 test("while an edit's PR is open the header says so, and AI edit continues it", async () => {
-  const pr = { repo: "acme/home", number: 12, url: "https://github.com/acme/home/pull/12" };
+  const pr = {
+    repo: "acme/home",
+    number: 12,
+    url: "https://github.com/acme/home/pull/12",
+    state: "open" as const,
+  };
   const state: State = { paused: false, calls: [], edit: { state: "open_pr", key: "k", pr } };
   serve(state);
   renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);

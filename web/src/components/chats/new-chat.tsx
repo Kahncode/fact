@@ -43,6 +43,7 @@ export function NewChatButton({ project }: { project: string }) {
     <Button
       writes
       size="sm"
+      variant="secondary"
       onClick={() => {
         open(project);
       }}
@@ -84,6 +85,7 @@ export function NewChatPicker() {
       trigger={
         <Button
           size="sm"
+          variant="secondary"
           aria-expanded={picking}
           aria-haspopup="menu"
           onClick={() => {

@@ -86,6 +86,36 @@ export const COMPLETE: Schemas["SessionStatus"] = {
   plan_complete: true,
   can_commit: true,
 };
+export const PR_URL = "https://github.com/acme/app/pull/12";
+export const MERGE: Schemas["ActionStep"] = {
+  step_id: "merge",
+  label: "Merge once GitHub's rules allow it",
+  state: "running",
+  started_at: "2026-11-29T08:11:00Z",
+};
+export const TASKS: Schemas["ActionStep"] = {
+  step_id: "tasks",
+  label: "Write the tasks",
+  state: "pending",
+};
+/** Commit plan's steps before its merge: the spec saved, the PR opened. */
+export const OPENED: Schemas["ActionStep"][] = [
+  { step_id: "land", label: "Save the spec", state: "passed", result: "pushed 1 spec file" },
+  {
+    step_id: "open_pr",
+    label: "Open the PR",
+    state: "passed",
+    result: "opened #12",
+    url: PR_URL,
+  },
+];
+/** Commit plan, its PR opened, waiting to merge it. */
+export const COMMITTING: Schemas["ActionProgress"] = {
+  label: "Commit plan",
+  started_at: "2026-11-29T08:10:00Z",
+  prs: [],
+  steps: [...OPENED, MERGE, TASKS],
+};
 const MESSAGES: Schemas["MessageOut"][] = [
   {
     id: 1,

@@ -1,13 +1,15 @@
 import { Empty } from "@/components/states";
 import { Tag } from "@/components/ui/chip";
+import { Heading } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 import { diffRows, diffStat, statLabel, type DiffRow, type FileChange } from "@/lib/plan-changes";
 import { useSessionCopy } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
 // The session page's changes (docs/spec/ui-chats.md, Planning view; AI edit), planning's Spec tab and AI
-// edit's panel: every file the session's work branch changes against the default branch, each a card with its path, its count of lines added and removed, and its
-// diff (DESIGN.md, Components: `DiffBlock`), then the line saying nothing is pushed before the commit.
+// edit's panel: the commit's subject (planning's), then every file the session's work branch changes against the
+// default branch, each a card with its path, its count of lines added and removed, and its diff (DESIGN.md, Components:
+// `DiffBlock`).
 
 const ROW_CLASSES: Record<DiffRow["kind"], string> = {
   add: "bg-status-passed/14",
@@ -52,7 +54,14 @@ function FileCard({ change }: { change: FileChange }) {
   );
 }
 
-export function SpecChanges({ changes, committed }: { changes: FileChange[]; committed: boolean }) {
+export function SpecChanges({
+  changes,
+  subject,
+}: {
+  changes: FileChange[];
+  /** The commit's subject, on planning's Spec tab: what the commit will say. */
+  subject?: string | undefined;
+}) {
   const copy = useSessionCopy();
   if (changes.length === 0) {
     return (
@@ -63,6 +72,7 @@ export function SpecChanges({ changes, committed }: { changes: FileChange[]; com
   }
   return (
     <div className="flex flex-col gap-3">
+      {subject && <Heading level="section">{subject}</Heading>}
       <ul aria-label={copy.changes} className="flex flex-col gap-3">
         {changes.map((change) => (
           <li key={`${change.repo}:${change.path}`}>
@@ -70,7 +80,6 @@ export function SpecChanges({ changes, committed }: { changes: FileChange[]; com
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{committed ? copy.landed : copy.notPushed}</p>
     </div>
   );
 }

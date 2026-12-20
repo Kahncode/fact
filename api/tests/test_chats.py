@@ -98,6 +98,13 @@ async def _edit(app: FastAPI, number: int, *, outcome: str | None) -> str:
     return key
 
 
+async def _run_of(app: FastAPI, key: str) -> str:
+    async with app.state.sessions() as session:
+        run_id = await session.scalar(select(Run.id).where(Run.task_key == key))
+    assert run_id is not None
+    return run_id
+
+
 async def _person(app: FastAPI, name: str) -> AsyncClient:
     """Return a client signed in as a new factory admin (every project of the dev environment is theirs to act on)."""
     async with app.state.sessions() as session, session.begin():
@@ -130,7 +137,20 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
         )
         await session.commit()
     edit = await _edit(app, 1, outcome=None)
-    await _edit(app, 2, outcome="succeeded")  # its PR opened
+    in_review = await _edit(app, 2, outcome="succeeded")  # its PR opened, its task open until the PR ends
+    merged = await _edit(app, 3, outcome="succeeded")
+    ready_for_pr = await _edit(app, 4, outcome=None)
+    await _say(app, await _run_of(app, ready_for_pr), "agent", "Open the PR when you like.", 45)
+    temporal.statuses["edit-4"] = WorkflowStatus(
+        session=SessionStatus(stage_id="edit", state=SessionState.WAITING, can_commit=True)
+    )
+    failed = await _session(app, client, 35, said="The plan is complete.")  # its commit failed: Your turn
+    temporal.statuses[failed["run"]["workflow_id"]] = WorkflowStatus(
+        session=SessionStatus(stage_id="plan", state=SessionState.WAITING, can_commit=True, commit_error="refused")
+    )
+    async with app.state.sessions() as session, session.begin():
+        for key, state in ((in_review, "open"), (merged, "closed")):
+            session.add(MirroredTask(key=key, project=FACTORY_PROJECT, title=key, state=state))
 
     listed = await client.get(CHATS)
 
@@ -142,14 +162,18 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
         ready["key"]: "ready_to_commit",
         draft["key"]: "draft",
         edit: "answering",
+        in_review: "in_review",
+        ready_for_pr: "ready_for_pr",
+        failed["key"]: "your_turn",
     }
     # newest message first: the answering one's is its start, now
-    assert [chat["key"] for chat in listed.json()] == [
+    assert [chat["key"] for chat in listed.json()][:6] == [
         answering["key"],
+        ready_for_pr,
         ready["key"],
+        failed["key"],
         your_turn["key"],
         draft["key"],
-        edit,
     ]
     assert (chats[edit]["workflow"], chats[edit]["project"]) == ("edit", PROJECT)
     assert (chats[your_turn["key"]]["workflow"], chats[your_turn["key"]]["last_message"]) == (

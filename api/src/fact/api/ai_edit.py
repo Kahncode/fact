@@ -16,6 +16,9 @@ of these states (`CurrentEdit`):
   review comments, read from GitHub (`continuation`);
 - `none`: no open edit task; starting one creates the next.
 
+An edit read by its task (`edit_of`, a chat's own page) that is not the current one has ended: `ended`, with its last
+run and the PR it opened, merged or closed (`pr_state`), if any.
+
 The task closes `completed` once its PR merges, `dropped` once it is closed unmerged (the task sync,
 `fact.api.planning_sessions.edit_change_set_ended`) or its draft is discarded.
 
@@ -33,12 +36,14 @@ from fact.api.onboarding import OpenPR, open_prs
 from fact.api.planning_sessions import Draft, latest_draft, next_session_name
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.conversation_models import TaskMessage
+from fact.core.enums import ChangeSetState, OutputType
 from fact.core.factory_project import EDIT_WORKFLOW, FACTORY_PROJECT, ONBOARD_WORKFLOW
 from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import Project, Run
+from fact.core.models import Project, Run, RunOutputRow
 from fact.core.onboarding import OnboardingChoices
+from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import EDIT_TASK_PREFIX, internal_key, is_edit_task
@@ -49,7 +54,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
 
-EditState = Literal["none", "draft", "open_pr", "running"]
+EditState = Literal["none", "draft", "open_pr", "running", "ended"]
 CREATE_ATTEMPTS = 3
 COMMENTS_MAX = 100  # review comments read per list: a PR's latest ones
 EDIT_TITLE = "Edit .fact/ of {project}"
@@ -63,7 +68,8 @@ class Edit:
     state: EditState
     task: MirroredTask | None = None
     run: Run | None = None  # its last run that started (or is starting): the running one, the draft's
-    pr: OpenPR | None = None  # its open PR, once a run opened it
+    pr: OpenPR | None = None  # its open PR, once a run opened it; an ended edit's, merged or closed
+    pr_state: ChangeSetState = ChangeSetState.OPEN
 
 
 async def factory_id(session: AsyncSession) -> int | None:
@@ -109,6 +115,43 @@ async def current_edit(session: AsyncSession, project: str) -> Edit:
     if pr is not None:
         return Edit("open_pr", task, run, pr)
     return Edit("none", task, run)  # an open task with neither (a start that never ran): starting again reuses it
+
+
+async def edit_of(session: AsyncSession, project: str, key: str) -> Edit | None:
+    """Read the project's edit of task `key`: the current one, else an ended one (module docstring); None: none such."""
+    current = await current_edit(session, project)
+    if current.task is not None and current.task.key.lower() == key.lower():
+        return current
+    query = (
+        select(MirroredTask)
+        .where(MirroredTask.project == FACTORY_PROJECT, func.lower(MirroredTask.key) == key.lower())
+        .where(func.lower(MirroredTask.subject) == project.lower())
+    )
+    task = await session.scalar(query)
+    if task is None or not is_edit_task(task.key):
+        return None
+    run = await _last_run(session, task.key)
+    found = await _last_pr(session, task.key)
+    if found is None:
+        return Edit("ended", task, run)
+    return Edit("ended", task, run, pr=found[0], pr_state=found[1])
+
+
+async def _last_pr(session: AsyncSession, key: str) -> tuple[OpenPR, ChangeSetState] | None:
+    """Return the PR the task's newest change set holds, with that change set's state (open, merged, closed)."""
+    query = (
+        select(RunOutputRow)
+        .join(Run, Run.id == RunOutputRow.run_id)
+        .where(func.lower(Run.task_key) == key.lower())
+        .where(RunOutputRow.key == CHANGE_SET_KEY, RunOutputRow.output_type == OutputType.CHANGE_SET)
+        .order_by(RunOutputRow.updated_at.desc(), RunOutputRow.id.desc())
+    )
+    for row in await session.scalars(query):
+        for pr in (row.data or {}).get("prs", []):
+            if isinstance(pr, dict) and "repo" in pr and "number" in pr:
+                found = OpenPR(pr["repo"], int(pr["number"]), str(pr.get("url", "")))
+                return found, ChangeSetState(row.state or ChangeSetState.OPEN)
+    return None
 
 
 async def draft_of(session: AsyncSession, key: str) -> Draft | None:

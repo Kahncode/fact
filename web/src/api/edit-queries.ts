@@ -4,17 +4,18 @@ import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
 // A project's AI edit (docs/spec/ui-chats.md, AI edit; `fact.api.routers.ai_edit`): its current edit
-// (none, a draft, an open PR, running), start or continue it, and discard its draft. The key starts with `runs`, so
+// (none, a draft, an open PR, running) or a chat's own (ended too: its PR merged or closed), start or continue it, and discard its draft. The key starts with `runs`, so
 // whatever refetches the runs (a session action, a run's hint) reads it again.
 
 const RUNNING_MS = 5_000;
 
-export function editQuery(project: string) {
+/** The project's current edit; with `key`, its edit of that task, the current one or one that ended (its PR's state). */
+export function editQuery(project: string, key?: string) {
   return queryOptions({
-    queryKey: ["runs", "edit", project],
+    queryKey: key === undefined ? ["runs", "edit", project] : ["runs", "edit", project, key],
     queryFn: async () => {
       const { data, error, response } = await api.GET("/api/v1/projects/{project}/edit", {
-        params: { path: { project } },
+        params: { path: { project }, query: key === undefined ? {} : { key } },
       });
       if (!response.ok || !data) throw refusal(error, response);
       return data;
