@@ -12,26 +12,37 @@ with a run in progress and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`).
 
 `candidates` is, for each project of the pool, the one with the fewest active runs first, its first `CANDIDATES` tasks
-nothing holds, in start order (`fact.core.scheduler.start_order`: effective priority, then id). The mirror may be
-stale: `start_next` re-reads each before starting it.
+nothing holds, in start order (`fact.core.scheduler.start_order`: effective priority, then id). It reads them a page
+at a time (`fact.api.mirror.reads.candidate_rows`, which leaves out in SQL what holds a task by itself), a few pages at
+most, so a pass costs the same however many tasks are ready. The mirror may be stale: `start_next` re-reads each
+before starting it.
 """
 
 from datetime import UTC, datetime
 
 from fact.api.capacity import connected
 from fact.api.failure_cap import released
-from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
+from fact.api.mirror.compute import Rows, has_label, is_ready, not_ready_ancestor
+from fact.api.mirror.reads import candidate_rows, ready_rows, with_ancestors
 from fact.api.pool_pauses import effective_pauses
 from fact.api.pools import Member, catalog, loads, members
 from fact.api.run_counts import active_by_project, held_by_project, run_histories, slot_requests
 from fact.core.holds import NEEDS_HUMAN
+from fact.core.logging import get_logger
 from fact.core.scheduler import Hold, ReadyTask, ReadyTasks, RunRecord, run_history_hold, start_order
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_issue, parse_key
 from sqlalchemy.ext.asyncio import AsyncSession
 
-CANDIDATES = 10  # read from the mirror per project and `start_next`; each is re-read in turn until one starts
+CANDIDATES = 10  # offered per project and `start_next`; each is re-read in turn until one starts
+
+PAGE = 2 * CANDIDATES  # rows read at a time
+MAX_PAGES = 10  # a project's rows read per `start_next` at most: the scheduler need not be perfect, it must scale
+
+Ready = dict[str, list[ReadyTask]]  # by project
+
+log = get_logger(__name__)
 
 
 def _own_hold(row: MirroredTask, gated_by: str | None) -> Hold | None:
@@ -90,14 +101,44 @@ def apply_history(task: ReadyTask, history: list[RunRecord], max_failed: int) ->
     return task.model_copy(update=update)
 
 
-async def pool_tasks(settings: Settings, session: AsyncSession, member: Member) -> list[ReadyTask]:
-    """Every ready task of the project in the mirror, in start order, each with its hold; none a run history drops."""
-    rows = await load(session)
-    tasks = [_task(r, rows, member) for r in rows.values() if _offered(r, member)]
-    histories = await run_histories(session)
+async def _with_holds(
+    settings: Settings, session: AsyncSession, ready: list[MirroredTask], by_project: dict[str, Member]
+) -> list[ReadyTask]:
+    """Return the rows the scheduler offers, each with its hold; their ancestors and runs are read for them alone."""
+    rows = await with_ancestors(session, ready)
+    tasks = [_task(r, rows, by_project[r.project]) for r in ready if _offered(r, by_project[r.project])]
+    histories = await run_histories(session, keys={t.task_key for t in tasks})
     max_failed = settings.concurrency.max_failed_runs
     kept = (apply_history(t, histories.get((t.project, t.task_key), []), max_failed) for t in tasks)
-    return sorted(await released(session, [t for t in kept if t is not None]), key=start_order)
+    return await released(session, [t for t in kept if t is not None])
+
+
+async def _ready(settings: Settings, session: AsyncSession, found: list[Member], key: str | None = None) -> Ready:
+    """Each member's ready tasks (only task `key` when given) in start order, each with its hold; none a history drops."""
+    by_project = {m.project: m for m in found}
+    tasks = await _with_holds(settings, session, await ready_rows(session, by_project, key=key), by_project)
+    grouped: Ready = {m.project: [] for m in found}
+    for task in sorted(tasks, key=start_order):
+        grouped[task.project].append(task)
+    return grouped
+
+
+async def _project_candidates(settings: Settings, session: AsyncSession, member: Member) -> list[ReadyTask]:
+    """
+    Return the project's first `CANDIDATES` tasks nothing holds, read a page at a time in start order (`candidate_rows`).
+
+    It stops after `MAX_PAGES`: a project whose first pages hold only tasks held in ways SQL does not see (a parent
+    not ready, the failure cap) offers none this time, rather than a pass reading every ready task.
+    """
+    found: list[ReadyTask] = []
+    for page in range(MAX_PAGES):
+        rows = await candidate_rows(session, member.project, offset=page * PAGE, limit=PAGE)
+        tasks = await _with_holds(settings, session, rows, {member.project: member})
+        found += [t for t in tasks if t.hold is None]
+        if len(found) >= CANDIDATES or len(rows) < PAGE:
+            return sorted(found, key=start_order)[:CANDIDATES]
+    log.warning("candidates_scan_capped", project=member.project, rows=MAX_PAGES * PAGE, found=len(found))
+    return sorted(found, key=start_order)[:CANDIDATES]
 
 
 async def candidates(
@@ -106,21 +147,22 @@ async def candidates(
     """Each project's first `CANDIDATES` tasks nothing holds, in start order, the project with fewest active runs first."""
     found: list[ReadyTask] = []
     for member in sorted(pool, key=lambda m: (active.get(m.project, 0), m.project)):
-        found += [t for t in await pool_tasks(settings, session, member) if t.hold is None][:CANDIDATES]
+        if _project_hold(member) is None:  # a held project's tasks are all held
+            found += await _project_candidates(settings, session, member)
     return found
 
 
 async def still_ready(settings: Settings, session: AsyncSession, member: Member, key: str) -> bool:
     """Whether task `key` is still one nothing holds, by the mirror as it is now (after a re-read)."""
-    return any(
-        t.task_key.lower() == key.lower() and t.hold is None for t in await pool_tasks(settings, session, member)
-    )
+    ready = await _ready(settings, session, [member], key)
+    return any(t.task_key.lower() == key.lower() and t.hold is None for t in ready[member.project])
 
 
 async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
     """Every project's ready tasks with their holds, each pool's slots held against its cap, the runs asking for one."""
     active, found = await active_by_project(session), await members(settings, session)
-    tasks = [t for member in found for t in await pool_tasks(settings, session, member)]
+    ready = await _ready(settings, session, found)
+    tasks = [t for member in found for t in ready[member.project]]
     runners = await connected(session, datetime.now(UTC))
     pauses = await effective_pauses(catalog(settings, found), session)
     pools, projects = loads(settings, found, active, await held_by_project(session), runners, pauses=pauses)

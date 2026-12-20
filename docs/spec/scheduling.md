@@ -45,6 +45,8 @@ A task's *effective priority* is the highest of its own and of every ready task 
 
 Effective priority and what a task waits on are stored in the mirror and recomputed when a task or one it depends on changes, so the pick is one ordered query.
 
+The pick reads a page of a project's tasks at a time in this order, with what holds a task by itself (not ready, `fact:needs-human`, a dependency, a run in progress) left out by the query, and stops at the first 10 nothing holds or after a few pages. A project whose first pages are all held in ways the query cannot see (a parent not ready, the failure cap) starts nothing that time. The pick need not be perfect; it must cost the same however many tasks are ready ([Scale](overview.md#scale)).
+
 Priority comes only from the tracker. There is no manual reordering.
 
 Priority only orders which ready task starts next. It never preempts a run and never bypasses a cap or a pool's pause. **Run now** starts anything by hand.
