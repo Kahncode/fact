@@ -178,7 +178,8 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Variant**: an alternative a share of the runs gets, with an optional payload of settings.
 - **Default**: the project as it is, for a run that gets no variant.
 - **Assigned**: said of a run's variant or default, chosen at random when it starts.
-- **Exposed**: said of a run whose workflow asked for its variant. Only exposed runs count in an analysis.
+- **Forced**: said of a run's variant when Compare or Run on a task chose it. No experiment's analysis counts a forced run.
+- **Exposed**: said of a run whose workflow asked for its variant. Only exposed runs whose variant was assigned count in an analysis.
 - **Benchmark task**: an internal task copied from a task and run dry again and again.
 - **Point**: the results of a benchmark task at one config version and fact version.
 

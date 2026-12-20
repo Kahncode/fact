@@ -47,6 +47,12 @@ Pointing Claude Code at another endpoint is only its environment (`ANTHROPIC_BAS
 
 What a harness reports for cost is what is recorded, right or wrong. fact never corrects it, and an unreported cost stays unknown: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
 
+### Chosen during a run
+
+A step's call may name its harness, over the one the step declares: `await self.implement(harness=glm)`. Workflow code can so pick one from anything it knows: the run's [experiment](experiments.md#read-by-workflow-code), the task's complexity, an earlier step's answer.
+
+It holds for every session that call starts: the step's own, and the fix sessions of a step that loops, such as `Checks` and `ChangeSet`. Every step type that runs agent sessions takes it, but `Interactive`, whose [choices](#a-person-picks-among-the-choices-a-chat-offers) are the person's. The next call starts from the declared one again.
+
 ### A person picks among the choices a chat offers
 
 An interactive step may offer several harnesses by name, and the person picks one in the [composer](ui-chats.md#the-composer):
@@ -253,6 +259,8 @@ On `local`, Claude Code's credential is the person's own login.
 
 For an interactive step with [choices](#a-person-picks-among-the-choices-a-chat-offers), only the default's are required.
 
+A harness [chosen during a run](#chosen-during-a-run) is not required to load a version, since no one knows yet whether a run will pick it. What it lacks is found when its session starts. A harness that one variant uses therefore never keeps a version from loading.
+
 fact checks these where checking is cheap, and never lets a missing one fail a task.
 
 **When a worker loads a project version**, a missing input refuses the version on that runner, as an image that fails to build does. The refusal names the input and how to provide it. It is a `machine` refusal, fixed where that pool supplies its environment.
@@ -260,6 +268,8 @@ fact checks these where checking is cheap, and never lets a missing one fail a t
 **When a session starts**, the harness checks again, since a token may have been removed or revoked. A missing or refused credential fails the step as a factory error, not an agent outcome.
 
 Such a step is not retried, its run does not count toward the task's failure cap, and the task is not held. One notification says which harness and input is missing, and the scheduler starts nothing that routes to that harness until a check passes again.
+
+This holds for the harnesses a workflow declares. A harness [chosen during a run](#chosen-during-a-run) that lacks its credential fails that run as any failure: it stops no other start, since other runs may not use it, and it counts toward the failure cap, which is what ends the retries of a task whose every run picks it.
 
 A missing token says nothing about any task. Without this rule, one missing token fails every ready task until each reaches its failure cap and is held.
 

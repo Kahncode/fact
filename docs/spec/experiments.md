@@ -118,7 +118,7 @@ experiments:
       tool: {probability: 0.5}
 ```
 
-- `variants`: each has the probability a run gets it and an optional `payload`, any YAML mapping, handed to the code as is. The probabilities add up to at most 1, and the rest of the runs get the default. No variant is named `default`.
+- `variants`: each has the probability a run gets it and an optional `payload`, any YAML mapping, handed to the code as is. The probabilities add up to at most 1, and the rest of the runs get the default. At 0, no run gets the variant unless a person [runs it on a task](#run-on-a-task). No variant is named `default`.
 - `description`: prose for the analysis agent. It says what is tried, what would count as a win and what to watch. There is no structured hypothesis and no threshold.
 - `scorers`: the scorers to run on its exposed runs.
 - `analyze`: an optional cron (UTC) for scheduled analysis.
@@ -131,9 +131,9 @@ A run is assigned once, when it starts, by hashing the experiment's name with th
 
 Assignment is therefore random across runs, independent between experiments, and the same when the start is retried.
 
-Every run of the project takes part, scheduled or manual. A variant is forced only for a [benchmark comparison](benchmarks.md#benchmarks).
+Every run of the project takes part, scheduled or manual. A variant is forced only by a [benchmark comparison](benchmarks.md#benchmarks) and by [Run on a task](#run-on-a-task).
 
-The assignments are fixed for the run's whole life, restarts and resumes included. A later run of the same task is assigned afresh.
+The assignments are fixed for the run's whole life, restarts and resumes included. A later run of the same task is assigned afresh, unless fact restarts a [forced](#run-on-a-task) one.
 
 The variants a run got are recorded on it, and an experiment that gave it the default is absent. Which experiments were active follows from its pinned project config.
 
@@ -143,17 +143,45 @@ Only workflow code reads an experiment, by calling `self.experiment(name)` where
 
 The call records the run's *exposure*: that the run reached the decision, in which arm and at which stage, the first time per experiment. It is recorded durably, so a replay records nothing twice.
 
-Analysis counts only exposed runs. A run that never reaches the branch, such as a docs task or a planning run, never dilutes the result.
+Analysis counts only exposed runs whose variant was assigned, never forced. A run that never reaches the branch, such as a docs task or a planning run, never dilutes the result.
 
 Nothing outside workflow code reads an experiment: no step library, harness adapter or `Script`. A `Script` gets what the workflow passes in its input.
 
+To vary a harness or a model, the code gives each step's call the one it picked ([harnesses](harnesses.md#chosen-during-a-run)):
+
+```python
+coder = CODEX if await self.experiment("codex") else OPUS
+await self.implement(harness=coder)
+await self.checks(harness=coder)
+```
+
 A variant does nothing by itself. One that no code reads changes nothing, so a project can declare an experiment before the code that acts on it ships.
 
-### Never shared or inherited
+### Run on a task
 
-Experiments are the project's own `.fact/`, as its scheduled tasks are, for fact's own project too. A base never declares or carries one, and `fact.sdk.check` refuses `self.experiment` in a base's files.
+**Run on a task**, on an experiment's page, runs one of its variants once, on a task the person picks. With the variant at probability 0, it tries a change on real work while every other run keeps the default.
 
-To experiment on a workflow it takes from a base, a project overrides that file in its own `.fact/`. An experiment never changes the base's repository.
+It is a live run like any other: it opens a PR, waits for CI and merges as its workflow does. The button and its form say so, and never "try" or "test", because the run changes the project. Like Run now, it needs write access. The way to run a variant with no effect outside the run is [Compare](benchmarks.md#triggers), on benchmark tasks.
+
+**Which tasks.** Any open task, marked ready or not. It refuses one with a run going, with an unfinished dependency or a parent not ready, whose text is not trusted, or that is for a person. Why not only ready ones: the scheduler never picks up a task that is not ready, so such a task is a place to experiment that the factory leaves alone before and after the run.
+
+**What comes after.** A run that fails leaves the task as it was. The scheduler starts a ready one again, its variant assigned as for any run, so a bad variant cannot trap a real task. One that is not ready waits for a person. When fact itself restarts the run, as for an upgrade or a lost run, the new run keeps the variant: otherwise it would silently become a run of the default.
+
+The run is marked as forced. The experiment's page lists forced runs apart from the arms, each with its outcome, cost and scores, and no analysis counts them: a person picked the task, so they would bias a comparison of random arms. One that never reached the experiment's code says so.
+
+Why on the experiment and not a test mode of its own: the same variant then goes from one task, to a share of the runs, to all of them, with nothing to rewrite.
+
+A whole new workflow is not a variant. To run one on chosen tasks, the project's [`route` hook](workflow-routing.md#the-route-hook) sends it the tasks that carry a label, and nothing else goes to it.
+
+### Declared by the project alone
+
+A project's experiments are those its own `.fact/project.yaml` declares, as its scheduled tasks are, for fact's own project too. A base never declares one for the projects that extend it.
+
+A base's code may read an experiment. In a project that does not declare it, `self.experiment` returns the default and records nothing, so the branch does not exist for that project. One that does declare it takes part with its own probabilities, payloads and runs.
+
+Why a base may read one: fact's own `.fact/` is the `stock` base, so fact could not experiment on its own workflows otherwise. A project can also take part in an experiment its base offers without copying the file, which would then stop following the base.
+
+To experiment on something its base's code does not offer, a project overrides that file in its own `.fact/`. An experiment never changes the base's repository.
 
 A change to fact itself (the SDK, a harness adapter) is a task on fact, not an experiment.
 
