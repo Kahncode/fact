@@ -14,6 +14,7 @@ from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
 from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.settings import Settings, reset_settings
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from planning_env import FakeTemporal, new_task, planner_settings, planning_app
@@ -156,6 +157,19 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
         "Here is the plan.",
     )
     assert [chat["key"] for chat in (await client.get("/api/v1/chats")).json()] == list(chats)
+
+
+async def test_a_chat_whose_task_closed_leaves_the_list_once_its_run_ended(app: FastAPI, client: AsyncClient) -> None:
+    ended = await _edit(app, 1, outcome="stopped")  # its PR merged, or its setup was abandoned
+    running = await _edit(app, 2, outcome=None)
+    draft = await _edit(app, 3, outcome="stopped")
+    async with app.state.sessions() as session, session.begin():
+        for key, state in ((ended, "closed"), (running, "closed"), (draft, "open")):
+            session.add(MirroredTask(key=key, project=FACTORY_PROJECT, title=key, state=state))
+
+    listed = await client.get(CHATS)
+
+    assert {chat["key"] for chat in listed.json()} == {running, draft}
 
 
 async def test_opening_a_chat_marks_it_read_for_that_person_only(app: FastAPI, client: AsyncClient) -> None:

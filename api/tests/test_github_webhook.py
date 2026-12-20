@@ -4,6 +4,7 @@
 Against the fake GitHub of the mirror tests; Temporal is a fake recording the starts and the signals.
 """
 
+import asyncio
 import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -13,9 +14,10 @@ from typing import Any
 
 import pytest
 from fact.api.auth.webhook import signature
-from fact.api.mirror import store
+from fact.api.mirror import hydrate, store
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
+from fact.api.webhooks import issues
 from fact.core.gates import GITHUB_EVENT, GitHubEvent
 from fact.core.github import app as github_app
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -227,3 +229,49 @@ async def test_the_sync_pass_prunes_the_deliveries_older_than_their_retention(ap
     async with app.state.sessions() as session:
         kept = (await session.scalars(select(WebhookDelivery.id))).all()
     assert (report.pruned_deliveries, kept) == (1, ["recent"])
+
+
+async def test_a_burst_of_issue_deliveries_holds_one_database_connection(
+    app: FastAPI,
+    github_client: AsyncClient,
+    github: MirrorGitHub,
+    temporal: SignalTemporal,  # noqa: ARG001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression: a bulk edit's deliveries, each reading GitHub with a connection open, left none for the UI."""
+    numbers = range(1, 9)
+    for n in numbers:
+        github.add(n, "fact:planned")
+    reading, most, waiting = 0, 0, asyncio.Event()
+    received = 0
+    read_one = hydrate.read_one
+
+    async def slow_read(client: AsyncClient, key: str) -> Any:  # noqa: ANN401
+        nonlocal reading, most
+        reading += 1
+        most = max(most, reading)
+        async with asyncio.timeout(10):
+            await waiting.wait()  # GitHub answers only once every delivery is in
+        await asyncio.sleep(0)
+        reading -= 1
+        return await read_one(client, key)
+
+    refresh_issues = issues.refresh_issues
+
+    async def counted(*args: Any) -> set[str]:  # noqa: ANN401
+        nonlocal received
+        received += 1
+        if received == len(numbers):
+            waiting.set()
+        return await refresh_issues(*args)
+
+    monkeypatch.setattr(hydrate, "read_one", slow_read)
+    monkeypatch.setattr(issues, "refresh_issues", counted)
+
+    await asyncio.gather(
+        *(_deliver(github_client, "issues", f"d-{n}", {"action": "edited", "issue": _issue(n)}) for n in numbers)
+    )
+
+    assert most == 1
+    async with app.state.sessions() as session:
+        assert len(await store.find_many(session, [f"gh:{REPO}#{n}" for n in numbers])) == len(numbers)

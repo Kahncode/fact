@@ -30,9 +30,17 @@ class WorkspaceGit:
     worktree: str
 
     async def __call__(
-        self, *args: str, env: Mapping[str, str] | None = None, redact: Callable[[str], str] = str
+        self,
+        *args: str,
+        env: Mapping[str, str] | None = None,
+        redact: Callable[[str], str] = str,
+        stdin: str | None = None,
     ) -> tuple[int, list[str]]:
-        """Run `git <args>`; return its exit code and its merged output lines, each passed through `redact`."""
+        """
+        Run `git <args>`; return its exit code and its merged output lines, each passed through `redact`.
+
+        `stdin` is written to its standard input (`git cat-file --batch`), else that is closed.
+        """
         lines: list[str] = []
         code = -1
         stream = self.runner.exec(
@@ -41,6 +49,7 @@ class WorkspaceGit:
             cwd=self.worktree,
             env={**GIT_ENV, **(env or {})},
             timeout=GIT_TIMEOUT_S,
+            stdin=None if stdin is None else stdin.encode("utf-8"),
         )
         async for item in stream:
             if isinstance(item, ExecLine):

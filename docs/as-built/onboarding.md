@@ -73,7 +73,7 @@ An allow list alone would restrict nothing, because the container's default mode
 
 Its prompt comes from the factory's own version. The repository's prompts may lack the factory's, or hold others under the same names.
 
-`scaffold` and `check` run fact's SDK from `main` through `uvx`, as a project's CI does. The sandbox has no copy of the factory's SDK, and both then come from one version.
+`scaffold` and `check` run `fact-scaffold` and `fact-check` of the worker's own fact version, which the runner installed ahead ([Factory project](factory-project.md)). Both come from one version, the factory's, and nothing is fetched while the person waits.
 
 ## `seed_home`
 

@@ -1,5 +1,7 @@
 """
 `push_branch` through a real `LocalRunner` to a local bare remote: LFS first, no pre-push hook, the token in env only.
+
+LFS hands git-lfs only the objects the pushed commits add, and runs it not at all when they add none.
 """
 
 # ruff: noqa: F811 - the tests take the fixtures imported from git_push_env by name
@@ -17,8 +19,10 @@ from git_push_env import (
     BRANCH,
     RecordingRunner,
     _clone,
+    _commit_lfs,
     _git,
     _has_lfs,
+    _lfs_pushes,
     remote,  # noqa: F401 - fixture
     runner,  # noqa: F401 - fixture
     worktree,  # noqa: F401 - fixture
@@ -57,20 +61,45 @@ async def test_push_refuses(  # noqa: PLR0913, PLR0917
 
 
 @pytest.mark.skipif(not _has_lfs(), reason="needs git-lfs")
-async def test_lfs_objects_are_pushed(runner: RecordingRunner, worktree: Path, remote: Path) -> None:
-    _git("lfs", "install", "--local", cwd=worktree)  # also installs git-lfs's own pre-push hook, which must not run
-    _git("lfs", "track", "*.bin", cwd=worktree)
-    (worktree / "model.bin").write_bytes(b"\x00weights\x01" * 64)
-    _git("add", ".gitattributes", "model.bin", cwd=worktree)
-    _git("commit", "-m", "add a model", cwd=worktree)
-    oid = _git("lfs", "ls-files", "--long", cwd=worktree).split()[0]
+async def test_the_lfs_objects_of_every_unpushed_commit_are_pushed(
+    runner: RecordingRunner, worktree: Path, remote: Path
+) -> None:
+    first = _commit_lfs(worktree, "model.bin", b"\x00weights\x01" * 64)
+    second = _commit_lfs(worktree, "model.bin", b"\x00weights\x02" * 64)  # the same file, changed
+    (worktree / "notes.txt").write_text("notes\n", encoding="utf-8")
+    _git("add", "notes.txt", cwd=worktree)
+    _git("commit", "-m", "notes", cwd=worktree)
 
     await push_branch(
         _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=None, log=print
     )
 
-    assert (remote / "lfs" / "objects" / oid[:2] / oid[2:4] / oid).is_file()
+    for oid in (first, second):
+        assert (remote / "lfs" / "objects" / oid[:2] / oid[2:4] / oid).is_file()
     assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == _git("rev-parse", "HEAD", cwd=worktree)
+
+
+@pytest.mark.skipif(not _has_lfs(), reason="needs git-lfs")
+async def test_git_lfs_gets_only_the_objects_the_pushed_commits_add(
+    runner: RecordingRunner, worktree: Path, remote: Path
+) -> None:
+    clone = _clone(runner, worktree)
+    pushed = _commit_lfs(worktree, "model.bin", b"\x00weights\x01" * 64)
+    await push_branch(clone, BRANCH, url=remote.as_uri(), default_branch="main", token=None, log=print)
+    (worktree / "notes.txt").write_text("notes\n", encoding="utf-8")
+    _git("add", "notes.txt", cwd=worktree)
+    _git("commit", "-m", "notes", cwd=worktree)
+    runner.calls.clear()
+
+    await push_branch(clone, BRANCH, url=remote.as_uri(), default_branch="main", token=None, log=print)
+    no_object = _lfs_pushes(runner)
+    added = _commit_lfs(worktree, "other.bin", b"\x00other\x01" * 64)
+    await push_branch(clone, BRANCH, url=remote.as_uri(), default_branch="main", token=None, log=print)
+
+    assert no_object == []  # a push adding no LFS object runs no `git lfs push`
+    assert _lfs_pushes(runner) == [[added]]  # never the object pushed before
+    assert pushed != added
+    assert (remote / "lfs" / "objects" / added[:2] / added[2:4] / added).is_file()
 
 
 async def test_failed_push_raises(runner: RecordingRunner, worktree: Path, remote: Path) -> None:

@@ -50,7 +50,8 @@ async def test_pushes_the_work_branch_with_what_it_changes_and_never_the_default
 
     result = await _checkpoint(push, handle, repos)
 
-    assert result == CheckpointResult(pushed={REPO: head_of(remote, BRANCH)}, recorded=True)
+    pushed = head_of(remote, BRANCH)
+    assert result == CheckpointResult(pushed={REPO: pushed}, recorded=True, heads={REPO: pushed})
     assert head_of(remote, "main") == main
     assert git("show", f"{BRANCH}:tasks/backlog.md", cwd=remote) == "an idea"
     (step,) = await _checkpoint_steps(client, handle.run_id)
@@ -62,7 +63,7 @@ async def test_pushes_the_work_branch_with_what_it_changes_and_never_the_default
     assert "-first" not in changes["docs/spec/plan.md"]["diff"]
     assert changes["tasks/backlog.md"]["status"] == "A"
     again = await _checkpoint(push, handle, repos, 2, tuple(result.pushed.values()))
-    assert again == CheckpointResult()
+    assert again == CheckpointResult(heads={REPO: pushed})  # nothing to push: the head the turn compares
 
 
 async def test_a_session_limited_to_paths_that_changed_another_is_restored_and_pushes_nothing(

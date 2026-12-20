@@ -53,6 +53,8 @@ An edit lives in workflow state as the current output, so what a person edited i
 
 `check=`, a declared `Script`, runs after each turn. A commit is then refused until the last check passed, which replaces the agent's word that its work is complete. `commit_label` names the commit to the person.
 
+A turn that changed nothing runs no check, and the last result stands. That needs a paths limit (`paths=`) on a writing step: the turn's planning checkpoint returns each clone's head (`CheckpointResult.heads`), and when every head is the one the limit read at the turn's start and no clone holds uncommitted changes, the check is skipped. The first turn's check always runs. Any other turn may have changed something, so its check runs.
+
 ### A queued message
 
 A message sent while a turn runs, or right after another before its turn starts, is held and becomes the next turn's as soon as the checkpoint and the check end. At most one is held: a second replaces it, and the answer says `queued` and `replaced`. Cancel drops it.
@@ -143,7 +145,7 @@ A turn's agent step reads the harness's events every 100 ms and pushes them to t
 
 ## Chats
 
-A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded or its draft was discarded. A gate's chat is settled once its task closed, when its gate closed ([Factory project](factory-project.md#a-gates-chat)).
+A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded, its draft was discarded, or its task closed and the run ended, since a closed task has no draft to resume. A gate's chat is settled as soon as its task closed, when its gate closed ([Factory project](factory-project.md#a-gates-chat)).
 
 `GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit` or `gate`.
 
@@ -162,7 +164,7 @@ Unread is per person (`chat_reads`): the last message is not a person's and is n
 
 A project's AI edit is an interactive session with a commit, like a planning session, so its idle stop, pause, draft and chat work as above. Its states, its routes, its task and what a start does in each state are in [Factory project](factory-project.md).
 
-The step sets `paths` to `.fact/**`, `check` to `fact-check .fact`, and names its commit Open PR. The commit opens a PR instead of landing a plan:
+The step sets `paths` to `.fact/**`, `check` to `fact-check .fact` (fact's own command at the worker's version, see [Factory project](factory-project.md)), and names its commit Open PR. The commit opens a PR instead of landing a plan:
 
 - It checkpoints, pushes the work branch and opens its PR with the agent's title and summary, then ends the run `succeeded` with its change set open. A later session on the same branch replaces the open PR's body, not its title.
 - When the checkpoint pushed nothing because of a conflict or a path outside the limit, or GitHub refuses the push or the PR, the commit fails and the session stays open, as a failed Commit plan does.

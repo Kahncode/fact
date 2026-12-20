@@ -9,6 +9,7 @@ import asyncio
 import functools
 import os
 import shutil
+import sysconfig
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from pathlib import Path
 
@@ -224,6 +225,14 @@ class LocalRunner(LocalClones):
     async def fact_harness(self, handle: WorkspaceHandle, sha: str) -> str | None:  # noqa: ARG002 - the protocol's
         """None: a `local` runner runs `fact-harness` through `uvx`, from the host's uv cache."""
         return None
+
+    async def fact_tool(self, handle: WorkspaceHandle, sha: str, name: str) -> str | None:  # noqa: ARG002 - the protocol's
+        """
+        Return `name` from the worker's own environment, the fact version it runs, or None when it is not there.
+
+        The runner's version venv holds `fact-sdk` with the worker (`fact.cli.version_venvs`), a checkout its `uv sync`.
+        """
+        return shutil.which(name, path=sysconfig.get_path("scripts"))
 
     async def _remove(self, root: Path) -> None:
         """Remove the run folder and its clones; the caller holds the run lock."""

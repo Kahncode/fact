@@ -1,9 +1,11 @@
 """
 Push a run's branch from its clone through `Runner.exec`: on the host (`LocalRunner`) or in its container (`docker`).
 
-The push runs `git lfs push <url> <branch>` first, then `git push --no-verify <url> <branch>`: LFS objects upload
-explicitly, so the repository's pre-push hooks (where `git lfs` would otherwise upload) never run. A project's checks
-belong in `pre-commit` hooks or check steps.
+The push uploads the LFS objects its commits add first, then runs `git push --no-verify <url> <branch>`: LFS objects
+upload explicitly, so the repository's pre-push hooks (where `git lfs` would otherwise upload) never run. A project's
+checks belong in `pre-commit` hooks or check steps. The objects are those the pointers of the pushed commits name
+(`fact.worker.git_lfs`), handed to `git lfs push --object-id <url> <oid>...`, which skips any the remote has; a push
+adding none runs no git-lfs at all. Each part's time goes to the log, which the step shows.
 
 `<url>` is the URL fact cloned the repository from, `https://github.com/<owner>/<repo>.git` (the runner's
 `remote_url`), never a remote's name: an agent can repoint `remote.origin.url` at another repository the write token
@@ -30,10 +32,12 @@ A planning session's work branch is pushed with `push_branch` too, fast-forward 
 `fact.worker.plan_land`. fact never forces a push.
 """
 
+import time
 from collections.abc import Callable, Sequence
 from types import MappingProxyType
 
 from fact.core.secrets import Held
+from fact.worker.git_lfs import LfsError, push_lfs
 from fact.worker.git_token import push_env, redactor
 from fact.worker.push_check import PushCheckError, PushFinding, check_push
 from fact.worker.runners.base import RunnerError
@@ -103,15 +107,6 @@ async def current_branch(git: WorkspaceGit) -> str:
         return await git.value("symbolic-ref", "--quiet", "--short", "HEAD")
     except RunnerError as exc:
         raise PushError(str(exc)) from exc
-
-
-async def has_lfs(git: WorkspaceGit) -> bool:
-    """
-    Whether `git lfs` runs where the clone is.
-
-    Without it nothing was ever cleaned into LFS there, so a branch made there has no LFS object to upload.
-    """
-    return await git.ok("lfs", "version")
 
 
 def unsafe_setting(name: str) -> bool:
@@ -190,7 +185,7 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     found: Callable[[Sequence[PushFinding]], None] | None = None,
 ) -> str:
     """
-    Push `branch` to `url`, LFS objects first, without pre-push hooks; return the commit pushed.
+    Push `branch` to `url`, the LFS objects its commits add first, without pre-push hooks; return the commit pushed.
 
     `url` is the run's repository, which the clone's `origin` must be (`refuse_unsafe_clone`); once pushed,
     `origin/<branch>` is set to the commit pushed. Refuses the default branch and a branch not checked out in the
@@ -210,18 +205,37 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     if checked_out != branch:
         msg = f"the clone is on {checked_out!r}, not the run's branch {branch!r}"
         raise PushRefusedError(msg)
+    started = time.monotonic()
     await refuse_unsafe_clone(git, url, f"push {branch!r}")
+    log(f"checked the clone's origin and config in {took(started)}")
     await check_secrets(git, branch, {**held, "GitHub token (push)": token} if token else held, log, found)
     env, redact = push_env(token), redactor(token)
-    if await has_lfs(git):
-        await run_logged(git, ["lfs", "push", url, branch], env, log, redact)
-    else:
-        log("git-lfs is not installed here: no LFS object to push")
+    started = time.monotonic()
+    try:
+        await push_lfs(git, url, branch, env=env, log=log, redact=redact)
+    except LfsError as exc:
+        raise PushError(str(exc)) from exc
+    log(f"LFS in {took(started)}")
+    return await _push_ref(git, url, branch, env=env, log=log, redact=redact)
+
+
+async def _push_ref(  # noqa: PLR0913 - the push's URL, environment and log
+    git: WorkspaceGit,
+    url: str,
+    branch: str,
+    *,
+    env: dict[str, str],
+    log: Callable[[str], None],
+    redact: Callable[[str], str],
+) -> str:
+    """Run `git push` of `branch` to `url`, then set `origin/<branch>` to the commit pushed and return it."""
+    started = time.monotonic()
     args = ["push", "--no-verify", "--porcelain", url, f"refs/heads/{branch}:refs/heads/{branch}"]
     log(f"$ git {' '.join(args)}")
     code, lines = await git(*args, env=env, redact=redact)
     for line in lines:
         log(line)
+    log(f"git push in {took(started)}")
     if code != 0 and any(line.startswith("!") and REJECTED in line for line in lines):
         raise PushRejectedError(branch, await _remote_head(git, url, branch, env, redact))
     if code != 0:
@@ -233,6 +247,11 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     except RunnerError as exc:
         raise PushError(str(exc)) from exc
     return sha
+
+
+def took(started: float) -> str:
+    """Return the time since `started` (`time.monotonic()`), as a checkpoint's log gives each part's."""
+    return f"{time.monotonic() - started:.2f}s"
 
 
 async def check_secrets(

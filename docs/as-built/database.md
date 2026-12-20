@@ -12,6 +12,8 @@ On SQLite each connection sets `foreign_keys=ON` and `journal_mode=WAL`. Foreign
 
 On Postgres the engine checks a pooled connection before using it, because the pooler closes idle ones and the request would fail instead.
 
+The engine opens at most 10 connections (5 kept, 5 more under load). Supabase's pooler in session mode gives the whole factory 15 and refuses the next one (`EMAXCONNSESSION`), so an API allowed all 15 failed requests whenever the task sync ran beside it.
+
 Names starting with `_` (the system's) sort first on both databases through `byte_order`: Postgres otherwise follows the database's collation, which in some locales skips punctuation.
 
 ## Conventions

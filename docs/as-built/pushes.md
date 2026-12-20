@@ -45,9 +45,17 @@ Without a GitHub App the push gets no token. A token the API refuses for good (a
 
 ## LFS and hooks
 
-`git lfs push` runs first, then `git push --no-verify`. LFS objects upload explicitly, so the repository's pre-push hooks never run. A project's checks belong in `pre-commit` hooks or in check steps.
+The LFS objects upload first, then `git push --no-verify` runs. LFS objects upload explicitly, so the repository's pre-push hooks never run. A project's checks belong in `pre-commit` hooks or in check steps.
 
-`git lfs push` is skipped where git-lfs is not installed: nothing was cleaned into LFS there.
+fact uploads only the LFS objects the pushed commits add, those of earlier unpushed commits included: the push's range (the same as the secret check's) is read with git alone (`fact.worker.git_lfs`: `rev-list --objects` for blobs under 1024 bytes, then `cat-file --batch-check` and `cat-file --batch`), and every blob that is an LFS pointer names one object. They go to `git lfs push --object-id <url> <oid>...`, at most 100 per command, which skips any the remote already has. A push whose commits add no LFS object runs no git-lfs at all.
+
+Why not `git lfs push <url> <branch>`: given a URL rather than a remote's name, git-lfs cannot tell what the remote has, so on every push it goes through every LFS object of the branch's history. fact names the URL for safety (see above), so it reads the range itself.
+
+The upload is skipped where git-lfs is not installed: nothing was cleaned into LFS there.
+
+## Timings
+
+The step's log gives how long each part of a push took: the clone's guards, the secret check, LFS and `git push`. A checkpoint's log also gives the token (getting it and revoking it), the commit of what the clone holds and, for a planning checkpoint, reading the work branch's changes.
 
 ## The secret check
 

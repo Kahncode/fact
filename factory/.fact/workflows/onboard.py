@@ -11,7 +11,10 @@ project has no runner yet, in a light workspace of the home alone, nothing of th
   `extends: stock` from New project's choices and `repo.yaml`, nothing else. A resumed draft has them already.
 - `talk` (an `Interactive` step on the prompt `onboard`) fills them in from the repository and shows the person the
   commands it found, then changes what they ask. Its turns may change only `.fact/**`, and `check` runs
-  `fact-check .fact` after each: the agent fixes what it names on its next turn.
+  `fact-check .fact` after each that changed a file: the agent fixes what it names on its next turn.
+
+`fact-scaffold` and `fact-check` are named alone: the worker runs its own fact version's, installed on the runner
+ahead (`fact.worker.fact_tools`), so nothing is fetched while the person waits.
 - **Open PR** (`commit_pr`, refused until the last check passed) opens the PR and ends the run `succeeded`.
 
 Nothing here waits for the merge, activates the project or connects a runner. The API makes the project `active` once
@@ -34,8 +37,6 @@ from fact.sdk import (
     workflow,
 )
 
-FACT_SDK = "fact-sdk @ git+https://github.com/Kahncode/fact@main#subdirectory=sdk"
-UVX = ["uvx", "--python", "3.15", "--from", FACT_SDK]
 FACT_PATHS = (".fact/**",)  # the only paths a turn may change
 # Read, search and edit files, and run git: no general shell, so nothing of the repository runs (Claude Code's names)
 AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
@@ -52,8 +53,8 @@ class Onboard(Workflow):
     planning = True  # checkpoints push the session's work branch; Open PR opens it as a PR, never merged by fact
     harness = claude_code(model="opus", tools=AGENT_TOOLS)
 
-    scaffold = Script("Start .fact/", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
-    check = Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False)
+    scaffold = Script("Start .fact/", run=["fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
+    check = Script("Check .fact/", run=["fact-check", ".fact"], writes=False)
     talk = Interactive(
         "Set up .fact/", prompt="onboard", output=PRDescription, paths=FACT_PATHS, check=check, commit_label="Open PR"
     )

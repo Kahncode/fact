@@ -5,8 +5,9 @@ A chat is a task whose last run (open, or one that started: a start that never r
 session run (trigger `plan`: a planning session, an AI edit or a gate's chat, whose runs are the factory project's and
 work for their subject, `Run.for_project_id`). It is settled, and left out, once that run succeeded (a plan committed,
 an AI edit's PR opened) or its draft was discarded (its `proposal` output `discarded`); a later run of another sort
-settles it too. A gate's chat is settled once its task closed: its gate was answered, or its run ended
-(`fact.api.gate_chats`).
+settles it too. A chat whose task is closed is settled once its run ended, however it ended: nothing can resume it (an
+AI edit stopped after its PR merged, an abandoned setup). A gate's chat is settled as soon as its task closed: its gate
+was answered, or its run ended (`fact.api.gate_chats`).
 
 Its state (`ChatState`) comes from that run and the task's conversation: `draft` once the run ended; while it is open,
 `answering` until the agent spoke last in it (no message of this run yet, or the person's), then `your_turn`, or
@@ -160,17 +161,19 @@ def _workflow(key: str) -> ChatWorkflow:
     return "gate" if is_gate_chat_task(key) else "plan"
 
 
-def _settled_gate(run: Run, tasks: dict[str, MirroredTask]) -> bool:
-    """Whether the run is a gate's chat whose task is closed: its gate was answered, or its run ended."""
+def _task_closed(run: Run, tasks: dict[str, MirroredTask]) -> bool:
+    """Whether the chat is settled by its closed task: a gate's chat at once, any other once its run ended."""
     task = tasks.get(run.task_key.lower())
-    return is_gate_chat_task(run.task_key) and (task is None or task.state != "open")
+    if is_gate_chat_task(run.task_key):
+        return task is None or task.state != "open"
+    return run.status == RunStatus.FINISHED and task is not None and task.state != "open"
 
 
 async def list_chats(request: Request, session: AsyncSession, projects: frozenset[int] | None) -> list[ChatOut]:
     """Return the unsettled chats of `projects` (None: every project), newest message first, read as the viewer."""
     runs = await _last_runs(session, projects)
     tasks = await _tasks(session, runs)
-    runs = [run for run in runs if not _settled_gate(run, tasks)]
+    runs = [run for run in runs if not _task_closed(run, tasks)]
     messages = await _last_messages(session, runs)
     reader = request.state.viewer.user_id
     reads = await _reads(session, reader, runs)
