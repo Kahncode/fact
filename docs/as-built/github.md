@@ -106,7 +106,7 @@ A webhook only makes things sooner. Nothing is taken from a payload but what to 
 | --- | --- |
 | Issues, labels, sub-issues, dependencies | The issues it names are read again into the [task mirror](task-mirror.md), and their projects' pools are filled. |
 | Reviews, comments, a check suite completed, a pull request pushed to or closed | Each open run whose change set holds the pull request, or whose task is the issue, gets the `github_event` signal, and its wait reads GitHub at once. |
-| Push to a home's default branch or to a base's ref | The new head is recorded on the project. |
+| Push to a home's default branch or to a base's ref | The new head is recorded on the project. An onboarding project goes live if its `.fact/` is valid now, and an active one reads its schedule files again when the push may have changed its home's `.fact/` ([internal tasks](internal-tasks.md#reading-the-files)). |
 | Checks, statuses and pushes on a default branch | The repository's checks are read again and its projects' Inbox is updated. |
 | Collaborator and team changes | The project roles it names are read again. A removal deletes the rows first, so a GitHub outage leaves a person out, never in. |
 
