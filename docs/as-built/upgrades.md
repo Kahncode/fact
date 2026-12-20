@@ -119,7 +119,7 @@ Each supervisor removes what its drained versions leave, and a runner the worksp
 
 `fact control` also stops runs on older versions and starts their tasks again on the current one, once the API's version is started. `fact dev --follow` never does this. It looks every `upgrade.poll_seconds`.
 
-A run on an older version goes on there, computing, waiting for CI or waiting on a person (a review, a gate, a question): a deploy alone stops none. One still open `upgrade.drain_limit` (24 h) after its version stopped being current is stopped. Each version counts its own limit, however many land after it.
+A run on an older version goes on there, computing, waiting for CI or waiting on a person (a review, a gate, a question): a deploy alone stops none. One still open `upgrade.drain_limit` (24 h) after its version stopped being current is stopped. Each version counts its own limit, however many land after it. Why a day for every run: [A version drains for a day](../adr/2026-12-19-a-version-drains-for-a-day.md).
 
 The stop is graceful, with the reason `upgrade`. A run not stopped after `upgrade.stop_limit` (10 min) is terminated.
 
