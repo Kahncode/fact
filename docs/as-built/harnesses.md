@@ -24,6 +24,7 @@ The request holds the prompt, the JSON Schema the final answer must match, the m
 - `isolation` is `none` on the runner's own machine and `container` on `docker`. A harness may choose its defaults from it.
 - `working_directory` is the folder the agent's CLI starts in, relative to the workspace root.
 - `keep_alive_s` asks a harness that declares `live_session` to keep the agent alive after the turn. Only interactive turns set it.
+- `prepare`, with `keep_alive_s`, asks a harness that declares `prepare` to start the session's live agent and leave it waiting, its prompt unused and no model called ([A prepared process](#a-prepared-process)).
 
 The harness itself always runs in the workspace root and keeps its session files there, outside every clone, so a checkpoint never commits them.
 
