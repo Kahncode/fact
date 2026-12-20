@@ -109,15 +109,25 @@ class Lease:
         """
         Renew the lease every `RENEW` while the block runs; a renewal that finds it lost cancels the block.
 
-        The block then raises `LostLeaseError`. The caller releases the lease itself.
+        A renewal that raises is tried again at the next tick: the lease counts as lost only once renewals failed until
+        its `TTL` ran out, when another holder may take it. The block then raises `LostLeaseError`. The caller releases
+        the lease itself.
         """
         task = asyncio.current_task()
         lost = asyncio.Event()
 
         async def renew() -> None:
+            expires = self._clock() + TTL
             while True:
                 await asyncio.sleep(RENEW.total_seconds())
-                if not await self.update():
+                try:
+                    ours = await self.update()
+                except Exception:  # a dropped connection, a locked SQLite: try again at the next tick
+                    log.warning("task_sync_lease_renewal_failed", lease=self.name, holder=self.holder, exc_info=True)
+                    ours = self._clock() < expires
+                else:
+                    expires = self._clock() + TTL
+                if not ours:
                     log.error("task_sync_lease_lost", lease=self.name, holder=self.holder)
                     lost.set()
                     if task is not None:

@@ -5,8 +5,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from fact.api.sync import service
-from fact.api.sync.lease import FULL_PASS, TTL, Lease
+from fact.api.sync import lease, service
+from fact.api.sync.lease import FULL_PASS, TTL, Lease, LostLeaseError
 from fact.api.sync.run import SyncReport
 from fact.api.sync.service import Service, full_pass, serve
 from fastapi import FastAPI
@@ -67,6 +67,49 @@ async def test_two_holders_never_hold_the_lease_together_and_a_dead_ones_is_take
     clock.now += timedelta(seconds=2)
     assert await other.acquire()  # dead: taken over
     assert not await holder.update()  # the old holder learns it lost it
+
+
+class FailingRenewals(Lease):
+    """A lease whose renewals raise `failures` times, the clock moving `step` each, then succeed."""
+
+    def __init__(self, app: FastAPI, clock: Clock, failures: int, step: timedelta) -> None:
+        super().__init__(app.state.sessions, FULL_PASS, "holder", clock)
+        self.clock, self.failures, self.step = clock, failures, step
+        self.renewed = asyncio.Event()
+
+    async def update(self, **values: Any) -> bool:  # noqa: ANN401
+        if self.failures:
+            self.failures -= 1
+            self.clock.now += self.step
+            raise ConnectionError
+        ours = await super().update(**values)
+        self.renewed.set()
+        return ours
+
+
+async def test_a_renewal_that_raises_is_tried_again_and_the_lease_stays_held(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(lease, "RENEW", timedelta(0))
+    held = FailingRenewals(app, Clock(), failures=1, step=timedelta(seconds=20))
+    assert await held.acquire()
+
+    async with held.held():
+        await asyncio.wait_for(held.renewed.wait(), timeout=5)
+
+    assert (await held.row()).holder == "holder"  # type: ignore[union-attr]
+
+
+async def test_renewals_failing_until_the_ttl_ran_out_lose_the_lease(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(lease, "RENEW", timedelta(0))
+    held = FailingRenewals(app, Clock(), failures=10, step=TTL / 2)
+    assert await held.acquire()
+
+    with pytest.raises(LostLeaseError):
+        async with held.held():
+            await asyncio.wait_for(asyncio.Event().wait(), timeout=5)
 
 
 async def test_a_pass_is_due_an_hour_after_the_last_started_also_after_a_restart(app: FastAPI, passes: Passes) -> None:
