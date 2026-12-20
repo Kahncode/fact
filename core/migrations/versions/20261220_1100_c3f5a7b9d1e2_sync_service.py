@@ -5,7 +5,7 @@ sync service: the task sync's leases (`sync_leases`) and each project's first sy
 a server default.
 
 Revision ID: c3f5a7b9d1e2
-Revises: b7d9f1a3c5e7
+Revises: e3a5c7d9f1b2
 Create Date: 2026-12-20 10:00:00.000000
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c3f5a7b9d1e2"
-down_revision: str | None = "b7d9f1a3c5e7"
+down_revision: str | None = "e3a5c7d9f1b2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
