@@ -14,7 +14,7 @@ test("an onboarding project opens on its setup, waiting for its PR to be merged"
 
   await expect(page.getByRole("heading", { name: "Set up widgets" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "pnpm test", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Review on GitHub/ })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Review PR" })).toHaveAttribute(
     "href",
     "https://github.com/example/widgets/pull/3",
   );

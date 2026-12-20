@@ -10,32 +10,32 @@ import { usePrepareOnType } from "@/api/prepare-queries";
 import { useTask } from "@/api/task-queries";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import { PlanPanel, PlanTabs, type PlanTab } from "@/components/plan/plan-panel";
-import { PlanEnded, PlanGuide } from "@/components/plan/planning-parts";
+import { CreatedTasks, PlanEnded } from "@/components/plan/planning-parts";
 import { ProposalTasks } from "@/components/plan/proposal-tasks";
 import { CommitButton } from "@/components/plan/session-actions";
 import { ModelPicker } from "@/components/plan/model-picker";
 import { FirstMessage, SessionView } from "@/components/plan/session-view";
 import { SpecChanges } from "@/components/plan/spec-changes";
 import { useSession } from "@/components/plan/use-session";
-import { Callout } from "@/components/ui/callout";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges, type FileChange } from "@/lib/plan-changes";
 import { asApplied, asProposal, type Proposal } from "@/lib/proposal";
-import { SAVING, commitRows, outputData } from "@/lib/session-outputs";
+import { SAVING, outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
 // The planning chat (docs/spec/ui-chats.md, Planning view), the session page's planning variant
 // (`SessionView`, shared with AI edit's), opened beside the Chats list: its panel is the plan, Spec and Tasks, and its
-// commit Commit plan, which commits at once: the guide above the composer lists what it writes.
+// commit Commit plan, which commits at once and shows as a row of the conversation with its steps.
 // `/projects/<project>/chats/<key>` is a task's latest planning run (a session task's page opens on it); once that run
 // ended, a draft keeps its composer, Send resuming it (`PlanEnded`).
 // `/projects/<project>/chats/new` is a new chat before its first message: nothing exists until Send creates the
 // session task and opens its chat.
 
 type Task = Schemas["TaskDetail"];
+type Session = Schemas["SessionStatus"];
 
 const NOT_COMPLETE = "The planner has not finished its plan";
 
@@ -56,7 +56,6 @@ function Plan({
   changes,
   proposal,
   written,
-  committed,
   editable,
   live,
   onAsk,
@@ -69,7 +68,6 @@ function Plan({
   changes: FileChange[];
   proposal: Proposal | undefined;
   written: ReturnType<typeof asApplied>;
-  committed: boolean;
   editable: boolean;
   live: boolean | undefined;
   onAsk: (text: string) => void;
@@ -89,7 +87,7 @@ function Plan({
       live={live}
     >
       {tab === "spec" ? (
-        <SpecChanges changes={changes} committed={committed} />
+        <SpecChanges changes={changes} subject={proposal?.commit_title ?? undefined} />
       ) : (
         <ProposalTasks
           project={project}
@@ -115,19 +113,10 @@ function Planning({ project, task }: { project: string; task: Task }) {
   // the live session's proposal, else the one stored on the run (an ended session reopens where it stopped)
   const proposal = asProposal(live?.output) ?? asProposal(outputData(run, "proposal"));
   const changes = latestChanges(run);
-  const ready = waiting && live?.can_commit === true && !stale;
+  const failed = live?.commit_error != null; // Try again commits the same plan; Commit plan waits for a new one
+  const ready = waiting && live?.can_commit === true && !stale && !failed;
   const taskCount = proposal ? proposal.create.length + proposal.edit.length : 0;
-  const commitWhy = !live
-    ? NOT_COMPLETE
-    : live.state === "committing"
-      ? "The plan is being committed"
-      : !waiting
-        ? "The planner is working: wait for its answer"
-        : ready
-          ? undefined
-          : live.saving
-            ? SAVING
-            : NOT_COMPLETE;
+  const written = asApplied(live?.applied) ?? asApplied(outputData(run, "tasks"));
   return (
     <SessionView
       project={project}
@@ -135,23 +124,25 @@ function Planning({ project, task }: { project: string; task: Task }) {
       crumbs={<TaskCrumbs project={project} taskKey={task.key} />}
       model={model}
       opening={isSessionTaskKey(task.key) ? task.body : undefined}
-      guide={
-        <PlanGuide
-          session={live}
-          ready={ready}
-          refused={commit.error?.message}
-          rows={commitRows(changes, proposal, task.key)}
-        />
-      }
-      placeholder={ready ? "Ask for a change to the plan…" : "Answer the planner…"}
+      placeholder={placeholder(live, ready || failed)}
       sendPrimary={!ready}
       discardKey={task.key}
       onPaused={() => {
         setTab("tasks");
       }}
+      actions={{
+        onRetry: () => {
+          commit.mutate();
+        },
+        retrying: commit.isPending,
+        refused: commit.error?.message,
+        detail: {
+          tasks: <CreatedTasks project={project} proposal={proposal} written={written} />,
+        },
+      }}
       commit={
         <CommitButton
-          why={commitWhy}
+          why={commitWhy(live, waiting, ready)}
           count={`${String(changes.length)} + ${String(taskCount)}`}
           pending={commit.isPending}
           onCommit={() => {
@@ -169,8 +160,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
           onTabChange={setTab}
           changes={changes}
           proposal={proposal}
-          written={asApplied(outputData(run, "tasks"))}
-          committed={run?.outcome === "succeeded"}
+          written={written}
           editable={waiting && !stale}
           live={model.going ? live?.state === "thinking" : undefined}
           onAsk={model.append}
@@ -178,6 +168,27 @@ function Planning({ project, task }: { project: string; task: Task }) {
       }
     />
   );
+}
+
+/** What the field says, by where the session stands (the composer's text, docs/spec/ui-chats.md). */
+function placeholder(live: Session | undefined, complete: boolean): string {
+  if (live?.state === "committing") return "Ask for a follow-up…";
+  return complete ? "Ask for a change to the plan…" : "Message the planner…";
+}
+
+/** Why Commit plan is off, or undefined when the plan may be committed. */
+function commitWhy(
+  live: Session | undefined,
+  waiting: boolean,
+  ready: boolean,
+): string | undefined {
+  if (!live) return NOT_COMPLETE;
+  if (live.state === "committing") return "The plan is being committed";
+  if (!waiting) return "The planner is working: wait for its answer";
+  if (ready) return undefined;
+  if (live.commit_error != null)
+    return "The commit failed: Try again, or ask the planner for a change";
+  return live.saving ? SAVING : NOT_COMPLETE;
 }
 
 /** A planning chat (`/projects/<project>/chats/<key>`): the task's latest planning session, or Plan before its first. */
@@ -235,12 +246,7 @@ export function NewPlanningChat({ project }: { project: string }) {
             Tell me what&apos;s on your mind.
           </Empty>
         }
-        guide={
-          <Callout>
-            Your first message creates the task and starts the planner. Nothing exists before it.
-          </Callout>
-        }
-        placeholder="An idea, a problem, a feature"
+        placeholder="Message the planner…"
         commit={<CommitButton why={NOT_COMPLETE} count={undefined} onCommit={() => undefined} />}
         panel={
           <Plan
@@ -252,7 +258,6 @@ export function NewPlanningChat({ project }: { project: string }) {
             changes={[]}
             proposal={undefined}
             written={undefined}
-            committed={false}
             editable={false}
             live={undefined}
             onAsk={setComposing}

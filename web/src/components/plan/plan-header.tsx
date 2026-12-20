@@ -17,7 +17,7 @@ import type { Status } from "@/lib/status";
 type Run = Schemas["RunDetail"];
 type Session = Schemas["SessionStatus"];
 
-interface SessionState {
+export interface SessionState {
   status: Status;
   words: string;
   pulse?: boolean;
@@ -31,15 +31,14 @@ function sessionState(
 ): SessionState {
   if (!run) return { status: "queued", words: "Not started" };
   if (run.status === "finished") {
-    if (run.outcome === "succeeded") return { status: "passed", words: copy.committed };
+    if (run.outcome === "succeeded") return { status: "passed", words: copy.done };
     if (isDiscarded(run)) return { status: "queued", words: "Discarded" };
     if (run.outcome === "stopped") return { status: "queued", words: "Draft saved" };
     return { status: "failed", words: `Ended (${run.outcome ?? "finished"})` };
   }
   if (!session) return { status: "running", words: "Starting", pulse: true };
   if (session.conflict) return { status: "waiting", words: "Conflict with the default branch" };
-  if (session.state === "thinking")
-    return { status: "running", words: `${copy.agent} is thinking`, pulse: true };
+  if (session.state === "thinking") return { status: "running", words: "Thinking", pulse: true };
   if (session.state === "committing")
     return { status: "running", words: copy.committing, pulse: true };
   if (session.state === "applying") return { status: "running", words: "Applying", pulse: true };
@@ -81,6 +80,7 @@ export function PlanHeader({
   crumbs,
   run,
   session,
+  ended,
 }: {
   project: string;
   title: string;
@@ -88,12 +88,13 @@ export function PlanHeader({
   crumbs: ReactNode;
   run: Run | undefined;
   session: Session | undefined;
+  /** How the session ended, when the run alone does not say: an AI edit's PR in review, merged or closed. */
+  ended?: SessionState | undefined;
 }) {
   const copy = useSessionCopy();
   const showProject = use(ShowProjectContext);
-  const state = sessionState(run, session, copy);
+  const state = ended ?? sessionState(run, session, copy);
   const facts = [
-    copy.session,
     session ? `${String(session.turns)} turn${session.turns === 1 ? "" : "s"}` : undefined,
     run ? `${formatUsd(run.cost_usd)}${run.cost_unknown_steps > 0 ? " +?" : ""}` : undefined,
   ].filter(Boolean);

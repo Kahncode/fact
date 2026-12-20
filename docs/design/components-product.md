@@ -160,7 +160,7 @@ A transcript's opened edit call shows its diff in it too, whole, on `paper-sunke
 
 ### ChatRow and ChatList
 
-`chats/`. The list has a heading with New chat (`ai`, primary, `sm`; on Home a `Menu` asking **Which project?** among those the person may write), then a `Segmented` All / Your turn with mono counts, the rows with the newest message first, and a `Kbd` footer (`j` `k` move, `c` new chat).
+`chats/`. The list has a heading with New chat (`ai`, secondary, `sm`, so that the open chat keeps the page's one main action; on Home a `Menu` asking **Which project?** among those the person may write), then a `Segmented` All / Your turn with mono counts, the rows with the newest message first, and a `Kbd` footer (`j` `k` move, `c` new chat).
 
 A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan`, `AI edit` or `gate`), with the project's `Tag` beside it on Home.
 
@@ -168,23 +168,26 @@ A row is a button. From the left: its state's `StatusDot`; the title, semibold w
 | --- | --- |
 | Answering | `running`, pulsing |
 | Your turn | `waiting` |
-| Ready to commit | `passed` |
+| Ready to commit, Ready for PR | `passed` |
+| In review | `waiting` |
 | Draft | `queued` |
 
 Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is in [chats](../spec/ui-chats.md).
 
 ### Composer
 
-`plan/composer`. The session page's docked composer. Planning and AI edit are one page in two variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). From the top:
+`plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit, a project's setup and a gate's chat are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
 
 1. A top rule.
-2. The guide `Callout`: `neutral` while the planner asks, `success` once its plan is complete, with what the commit writes as a `KeyValue` (the commit's subject in mono, the spec files, the tasks), `error` for a failed commit.
-3. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line.
-4. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the model picker when the chat's step offers choices, the key hint in `Kbd`s, Send (`send`), then Commit plan (`done`).
+2. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line; no hint says so.
+3. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the model picker when the chat's step offers choices, then at its right Send (`send`) and Commit plan (`done`).
+4. Under the bar, only an error that stopped a message (Small, `status-failed`), or that the message sent replaced the one queued.
 
-There is one primary: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`). An action that is off for a reason says why in its tooltip.
+There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
 
-AI edit's commit is **Open PR** (`pr`), off until the last `fact-check` passed, and its panel shows the `.fact/` changes with no Tasks.
+The field says where the session stands: "Message the planner…", "Ask for a change to the plan…" once it is complete, "Ask for a follow-up…" once it commits; AI edit's "Message the agent…", "Ask for another change…", "Ask for a change to this PR…".
+
+AI edit's commit is **Open PR** (`pr`), off until `.fact/` passes its checks, and its panel shows the `.fact/` changes with no Tasks. No text names `fact-check` outside a turn's folded calls.
 
 In a planning chat, `/` at the start of the message opens the **command menu** (`plan/command-menu`): the repository's commands the harness last reported ([chats](../spec/ui-chats.md), The composer).
 
@@ -195,13 +198,34 @@ In a planning chat, `/` at the start of the message opens the **command menu** (
 
 A gate's chat has no Discard and no commit beside Send. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`).
 
-A new project's setup (`onboarding/setup-chat`) is the same conversation and composer alone, centered at the narrow page width: no panel, header facts or Pause, and **Abandon** (secondary, `delete`, its `ConfirmDialog` offering to close the PR) where planning has Discard. The files it writes are folded under the conversation (**Show the files fact writes**). Its guide shows only what stands in the way of the PR; once the PR is open, a neutral `Callout` with **Review on GitHub** (primary, `external`) and a pulsing `running` dot with "Waiting for the PR to be merged".
+A new project's setup (`onboarding/setup-chat`) is the same conversation and composer alone, centered at the narrow page width: no panel, header facts or Pause, and **Abandon** (secondary, `delete`, its `ConfirmDialog` offering to close the PR) where planning has Discard. The files it writes are folded under the conversation (**Show the files fact writes**). Once the PR is open, the conversation ends with the `PrCard` and a pulsing `running` dot with "Waiting for the PR to be merged".
 
-Once a session ended, a draft keeps the composer, with Discard draft before Send; Send resumes it with the message. Otherwise a `Callout` takes the composer's place, with what comes next:
+Once a session ended, what takes the composer's place depends on how:
 
-- after a commit, Continue and New task;
-- after a discard, Plan;
-- in AI edit, the open PR's link with Continue, or AI edit.
+- a draft keeps the composer, with Discard draft before Send; Send resumes it with the message;
+- after a commit, the composer stays, "Ask for a follow-up…", with **New chat** (secondary, `ai`) before Send, which starts a new session from this one;
+- with an AI edit's PR open, the composer with Send alone, secondary, which starts a new session on the PR's branch;
+- once that PR merged or closed, **New AI edit** (primary, `ai`) alone;
+- after a discard, Plan alone.
+
+No Continue anywhere: it did not say what it did.
+
+### ActionRow
+
+`plan/action-row`. An action the person asked for (Commit plan, Open PR, a gate's Send answer) as a row of the conversation, from the click, at the time it started (`plan/use-action-rows`, from `SessionStatus.action` or, after a reload or once the run ended, the run's `action` output). A `card`-coloured, bordered block, as wide as a message (72ch), 12 px padding:
+
+- Its heading, semibold, in the variant's words: running "Committing the plan" (a pulsing `running` dot), failed "The plan was not committed" (`failed`, `status-failed`) with **Try again** (secondary, `sm`, `retry`) at its right while the session holds the failure, done "Plan committed" (`done`, `status-passed`).
+- Its steps, one line each: passed with `passed` (a tick, `status-passed`) and what it did ("Opened #12"), linked where it has a link, and what it made under it (Commit plan's created tasks, each a `TaskLink` with its title); the running one in medium weight with its seconds in mono 12 muted and what it waits on; those to come in muted ink with an empty ring; a failed one with `failed` and why, in plain words.
+
+A failure no step recorded (the API refused the click) is a failed row at the conversation's end. An AI edit's done Open PR becomes its `PrCard` instead.
+
+### PrCard
+
+`plan/pr-card`. An AI edit's PR, ending its conversation once a run opened it: the `pr` icon at 20 px in the PR's state colour (`pr-open`, `pr-merged`, `pr-closed`), its title (semibold, the agent's), then its repository's name and number in mono and its state in its colour, and at its right **Review PR** (primary, `external`), which opens it on GitHub in a new tab and is the page's main action; **View PR** (secondary) once it merged or closed. The same block as `ActionRow`.
+
+### Live turn
+
+`plan/live-turn`. The agent's turn while it runs, shown at once on Send, before the API answers: the agent's name, then a pulsing `running` dot, "Thinking…" in medium weight and its seconds in mono 12 muted. Only a real wait is named instead: "Waiting for a free runner slot", "Preparing the workspace", "Restoring the draft". How the agent is started is never said. Its calls follow under it as they happen (`Turn work`).
 
 ### ModelPicker
 

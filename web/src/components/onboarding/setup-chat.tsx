@@ -9,6 +9,8 @@ import { Composer } from "@/components/plan/composer";
 import { Conversation } from "@/components/plan/conversation";
 import { CommitButton } from "@/components/plan/session-actions";
 import { SpecChanges } from "@/components/plan/spec-changes";
+import { EditPrCard } from "@/components/plan/edit-parts";
+import { useActionRows } from "@/components/plan/use-action-rows";
 import { useSession, type SessionModel } from "@/components/plan/use-session";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -21,74 +23,43 @@ import { openPrWhy } from "@/lib/session-outputs";
 // and merges it on GitHub. A message after that continues on the same PR. No stage, log, cost or run is shown.
 
 type Edit = Schemas["CurrentEdit"];
-type Session = Schemas["SessionStatus"];
+type Run = Schemas["RunDetail"];
 
 /** How often the going session is read again: its run is the factory's, whose hints may not reach this page. */
 const POLL_MS = 3_000;
 
-function ErrorCallout({ children }: { children: ReactNode }) {
+function ErrorLine({ children }: { children: ReactNode }) {
   return (
-    <Callout tone="error" role="alert">
+    <p role="alert" className="text-sm text-status-failed">
       {children}
-    </Callout>
-  );
-}
-
-/** What stands in the way of the PR; nothing while all is well. */
-function Problem({
-  session,
-  refused,
-  onFix,
-}: {
-  session: Session | undefined;
-  refused: Error | null;
-  onFix: () => void;
-}) {
-  const failed = refused?.message ?? session?.commit_error;
-  if (failed) {
-    return <ErrorCallout>The PR was not opened: {failed} Open PR again to retry.</ErrorCallout>;
-  }
-  if (session?.state !== "waiting" || session.check_passed !== false) return null;
-  return (
-    <Callout
-      tone="attention"
-      actions={
-        <Button writes size="sm" variant="secondary" onClick={onFix}>
-          <Icon name="ai" />
-          Ask the agent to fix it
-        </Button>
-      }
-    >
-      The config does not pass fact&apos;s check yet, so the PR cannot be opened.
-    </Callout>
+    </p>
   );
 }
 
 /** The session going: the person answers, asks for changes, and opens the PR. */
-function Talking({ model, abandon }: { model: SessionModel; abandon: ReactNode }) {
-  const commit = useCommitPlan(model.runId);
+function Talking({
+  model,
+  commit,
+  abandon,
+}: {
+  model: SessionModel;
+  commit: ReturnType<typeof useCommitPlan>;
+  abandon: ReactNode;
+}) {
   const why = openPrWhy(model.live, model.stale);
   return (
     <Composer
-      guide={
-        <Problem
-          session={model.live}
-          refused={commit.error}
-          onFix={() => {
-            model.onSend("Fix what the check found.");
-          }}
-        />
-      }
       value={model.composing}
       max={LIMITS.MessageIn.text}
       onChange={model.setComposing}
       onSend={model.onSend}
       canSend={model.canSend}
+      disabled={model.live?.state === "committing"}
       sending={model.send.isPending}
       sendPrimary={why !== undefined}
       placeholder={why ? "Say how you build and test, or ask a question…" : "Ask for a change…"}
       fieldRef={model.field}
-      error={model.actionError && <ErrorCallout>{model.actionError.message}</ErrorCallout>}
+      error={model.actionError && <ErrorLine>{model.actionError.message}</ErrorLine>}
       before={abandon}
       after={
         <CommitButton
@@ -104,32 +75,18 @@ function Talking({ model, abandon }: { model: SessionModel; abandon: ReactNode }
   );
 }
 
-/** The PR to merge on GitHub, and the wait for it. */
-function Merge({ project, pr }: { project: string; pr: NonNullable<Edit["pr"]> }) {
+/** The PR to merge on GitHub, ending the conversation, and the wait for it. */
+function Merge({ edit, run }: { edit: Edit; run: Run | undefined }) {
   return (
-    <div className="flex flex-col gap-2">
-      <Callout
-        icon="pr"
-        actions={
-          <Button asChild>
-            <a href={pr.url} target="_blank" rel="noreferrer">
-              Review on GitHub
-              <Icon name="external" />
-            </a>
-          </Button>
-        }
-      >
-        <b>The PR is open.</b> Merge{" "}
-        <span className="font-mono">
-          {pr.repo}#{pr.number}
-        </span>{" "}
-        on GitHub and {project} goes live.
-      </Callout>
-      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-        <StatusDot status="running" size={8} pulse />
-        Waiting for the PR to be merged
-      </p>
-    </div>
+    <>
+      <EditPrCard edit={edit} run={run} />
+      {edit.pr?.state === "open" && (
+        <li role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <StatusDot status="running" size={8} pulse />
+          Waiting for the PR to be merged
+        </li>
+      )}
+    </>
   );
 }
 
@@ -140,7 +97,6 @@ function Continue({ project, edit, abandon }: { project: string; edit: Edit; aba
   const onPr = edit.state === "open_pr" && edit.pr;
   return (
     <Composer
-      guide={onPr && <Merge project={project} pr={onPr} />}
       value={composing}
       max={onPr ? LIMITS.RunStart.instructions : LIMITS.EditIn.message}
       onChange={setComposing}
@@ -151,8 +107,8 @@ function Continue({ project, edit, abandon }: { project: string; edit: Edit; aba
       canSend
       sending={start.isPending}
       sendPrimary={!onPr}
-      placeholder={onPr ? "Ask for a change to the PR…" : "Answer the agent to pick it up again…"}
-      error={start.error && <ErrorCallout>Could not send it: {start.error.message}</ErrorCallout>}
+      placeholder={onPr ? "Ask for a change to this PR…" : "Message the agent…"}
+      error={start.error && <ErrorLine>Could not send it: {start.error.message}</ErrorLine>}
     />
   );
 }
@@ -197,7 +153,7 @@ function StartAgain({
           </>
         )}
       </Callout>
-      {start.error && <ErrorCallout>Could not start: {start.error.message}</ErrorCallout>}
+      {start.error && <ErrorLine>Could not start: {start.error.message}</ErrorLine>}
       <div>{abandon}</div>
     </div>
   );
@@ -219,6 +175,15 @@ export function SetupChat({
   const running = edit.state === "running";
   const model = useSession(edit.run_id ?? undefined, running ? "running" : "finished", POLL_MS);
   const changes = latestChanges(model.run);
+  const commit = useCommitPlan(model.runId);
+  const { rows, refused } = useActionRows(model, {
+    onRetry: () => {
+      commit.mutate();
+    },
+    retrying: commit.isPending,
+    refused: commit.error?.message,
+    keepDone: false,
+  });
   if (edit.state === "none")
     return <StartAgain project={project} problem={problem} abandon={abandon} />;
   return (
@@ -234,23 +199,24 @@ export function SetupChat({
         pending={model.pending}
         cancelling={model.cancel.isPending}
         onCancel={model.onCancel}
-        empty={
-          <li className="max-w-[72ch] text-sm text-muted-foreground">
-            fact reads your repository to find how it is installed, linted and tested, then shows
-            you. Nothing reaches your default branch before you merge its PR.
-          </li>
+        rows={rows}
+        tail={
+          <>
+            {refused}
+            {!model.going && edit.pr && <Merge edit={edit} run={model.run} />}
+          </>
         }
       />
       {changes.length > 0 && (
         <details className="text-sm">
           <summary className="cursor-pointer text-sage-ink">Show the files fact writes</summary>
           <div className="mt-2 flex max-h-[40vh] flex-col gap-3 overflow-auto">
-            <SpecChanges changes={changes} committed={edit.state === "open_pr"} />
+            <SpecChanges changes={changes} />
           </div>
         </details>
       )}
       {model.going ? (
-        <Talking model={model} abandon={abandon} />
+        <Talking model={model} commit={commit} abandon={abandon} />
       ) : (
         <Continue project={project} edit={edit} abandon={abandon} />
       )}

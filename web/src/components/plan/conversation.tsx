@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
@@ -18,7 +18,7 @@ import {
 } from "@/lib/plan-changes";
 import { questionIds } from "@/lib/proposal";
 import type { Notice } from "@/lib/transcript-notices";
-import { useSessionCopy, useSessionVariant } from "@/lib/session-variant";
+import { useSessionVariant } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
 // The planning view's conversation (docs/spec/ui-chats.md, Planning view): the task's messages as the
@@ -32,7 +32,19 @@ type Session = Schemas["SessionStatus"];
 type Run = Schemas["RunDetail"];
 type Queued = Schemas["QueuedMessage"];
 
-type Item = { at: string; message: Message } | { at: string; edited: FileChange[] };
+const NO_ROWS: readonly TimedRow[] = [];
+
+type Item =
+  | { at: string; message: Message }
+  | { at: string; edited: FileChange[] }
+  | { at: string; row: TimedRow };
+
+/** A row of the conversation that is no message, at its time: an action's (Commit plan, Open PR). */
+export interface TimedRow {
+  at: string;
+  key: string;
+  node: ReactNode;
+}
 
 /**
  * A person's message. `note` marks one not taken yet (dashed, as a queued instruction is): sent and not answered by
@@ -77,12 +89,11 @@ function QueuedMessage({
   onCancel: () => void;
   cancelling: boolean;
 }) {
-  const copy = useSessionCopy();
   return (
     <PersonMessage
       author={queued.author || "You"}
       body={queued.text}
-      note={`Queued: the ${copy.agent.toLowerCase()} reads it once this turn ends`}
+      note="Queued"
       action={
         <Button writes size="sm" variant="secondary" pending={cancelling} onClick={onCancel}>
           <Icon name="close" />
@@ -156,9 +167,14 @@ function Choices({
   );
 }
 
-/** The conversation with a note wherever a checkpoint changed the spec, oldest first. */
-function items(messages: readonly Message[], run: Run | undefined): Item[] {
+/** The conversation with a note wherever a checkpoint changed the spec, and its other rows, oldest first. */
+function items(
+  messages: readonly Message[],
+  run: Run | undefined,
+  rows: readonly TimedRow[],
+): Item[] {
   const all: Item[] = messages.map((message) => ({ at: message.at, message }));
+  for (const row of rows) all.push({ at: row.at, row });
   let before: FileChange[] = [];
   for (const checkpoint of checkpointChanges(run)) {
     const edited = changedSince(before, checkpoint.changes);
@@ -181,6 +197,8 @@ export function Conversation({
   pending,
   onCancel,
   cancelling = false,
+  rows = NO_ROWS,
+  tail,
 }: {
   project: string;
   run: Run | undefined;
@@ -199,11 +217,16 @@ export function Conversation({
   /** Cancel the message queued behind the running turn (`session.queued`). */
   onCancel?: () => void;
   cancelling?: boolean;
+  /** Rows placed at their time among the messages: the session's action. */
+  rows?: readonly TimedRow[];
+  /** What ends the conversation: an AI edit's PR, a refused action. */
+  tail?: ReactNode;
 }) {
-  const copy = useSessionCopy();
-  const listed = useMemo(() => items(messages, run), [messages, run]);
+  const listed = useMemo(() => items(messages, run, rows), [messages, run, rows]);
   const waiting = session?.state === "waiting";
   const thinking = session?.state === "thinking";
+  // a message sent shows its turn at once, before the API answers (not behind a turn running or an action)
+  const turn = thinking || (pending !== undefined && (session === undefined || waiting));
   const last = messages.at(-1);
   const ids = waiting && last?.author_type === "agent" ? questionIds(last.body) : [];
   return (
@@ -212,7 +235,9 @@ export function Conversation({
         {!opening && listed.length === 0 && empty}
         {opening && <PersonMessage author="You" body={opening} />}
         {listed.map((item) =>
-          "edited" in item ? (
+          "row" in item ? (
+            <Fragment key={item.row.key}>{item.row.node}</Fragment>
+          ) : "edited" in item ? (
             <EditedNote key={`edited:${item.at}`} edited={item.edited} />
           ) : item.message.author_type === "person" ? (
             <PersonMessage
@@ -233,13 +258,14 @@ export function Conversation({
         {pending !== undefined && !thinking && (
           <PersonMessage author="You" body={pending} note="Sending" />
         )}
-        {session?.state === "thinking" && run && (
+        {turn && (
           <LiveTurn
-            run={run}
-            stageId={session.stage_id}
+            run={thinking ? run : undefined}
+            stageId={session?.stage_id}
             since={last?.at}
+            startedAt={thinking && last?.author_type === "person" ? last.at : undefined}
             project={project}
-            phase={session.phase}
+            phase={thinking ? session.phase : undefined}
           />
         )}
         {session?.queued && (
@@ -252,7 +278,7 @@ export function Conversation({
         {pending !== undefined && thinking && (
           <PersonMessage author="You" body={pending} note="Sending" />
         )}
-        {session?.state === "committing" && <Note>{copy.committing}…</Note>}
+        {tail}
         {ids.length > 0 && (
           <Choices
             ids={ids}

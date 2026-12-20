@@ -98,7 +98,7 @@ test("a project refusal leads with Fix with AI: AI edit opens with the whole err
   expect(message).toContain(ERROR);
   expect(message).toContain(".fact/workflows/standard.py, line 12");
   expect(message).toContain(`${SHA} (https://github.com/example/acme/commit/${SHA})`);
-  expect(message).toContain("`fact-check` (`python -m fact.sdk.check .fact`) passes");
+  expect(message).toContain("`python -m fact.sdk.check .fact` passes");
   expect(message).toContain("the sandbox `default` builds");
   expect(message).toContain("includes 0.4.1, and the workflows pass the check at it");
 });

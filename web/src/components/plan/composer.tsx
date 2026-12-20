@@ -6,7 +6,6 @@ import { CommandMenu } from "@/components/plan/command-menu";
 import { useCommandMenu } from "@/components/plan/use-command-menu";
 import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/chip";
 import { HeightHandle } from "@/components/ui/height-handle";
 import { Field } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,10 +14,11 @@ import { overLimit } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 import { useSessionCopy } from "@/lib/session-variant";
 
-// The planning view's docked composer (docs/spec/ui-chats.md, Planning view; DESIGN.md, Components:
-// `Composer`): the guide callout saying where the session stands, the message field, and every action on one bar
-// beside Send: what comes before it (Discard, Pause) at its left, what comes after it (Commit plan) at its right. Enter
-// sends, Shift+Enter starts a new line. The field grows with its text up to 40% of the window, then scrolls. Docked at
+// The planning view's docked composer (docs/spec/ui-chats.md, The composer; DESIGN.md, Components: `Composer`): what
+// the person can do now, the message field and every action on one bar beside Send: what comes before it (Discard,
+// Pause) at its left, what comes after it (Commit plan) at its right. Nothing sits above it; an error that stops a
+// message shows under the bar. While an action runs, the field and Send are off (`disabled`). Enter sends,
+// Shift+Enter starts a new line, which no hint says. The field grows with its text up to 40% of the window, then scrolls. Docked at
 // the bottom, it is resized from its top edge and top right corner (`HeightHandle`), up to 45% of the window, so the bar under it stays in view.
 // In a planning chat, `/` at the start of the message opens the menu of the repository's commands above the field
 // (`CommandMenu`), with the keyboard of `useCommandMenu`.
@@ -27,7 +27,6 @@ const MIN_PX = 60; // two rows
 const MAX_SHARE = 0.45;
 
 export function Composer({
-  guide,
   value,
   max,
   onChange,
@@ -38,12 +37,12 @@ export function Composer({
   placeholder,
   error,
   before,
+  beside,
   after,
   fieldRef,
   project,
+  disabled = false,
 }: {
-  /** The callout above the field. */
-  guide?: ReactNode;
   value: string;
   /** The API's longest message here (`LIMITS`): Send waits past it. */
   max: number;
@@ -55,18 +54,23 @@ export function Composer({
   /** Send is the bar's main action, unless the commit (Commit plan, Open PR) is. */
   sendPrimary: boolean;
   placeholder: string;
+  /** Why the last message was not sent, or what the composer says of it (it replaced the one queued). */
   error?: ReactNode;
   before?: ReactNode;
+  /** Right before Send: a committed plan's New chat. */
+  beside?: ReactNode;
   after?: ReactNode;
   fieldRef?: RefObject<HTMLTextAreaElement | null>;
   /** The chat's project: its home repository's commands make the menu (a planning chat's alone). */
   project?: string;
+  /** An action runs: the field and Send are off until it ends. */
+  disabled?: boolean;
 }) {
   const copy = useSessionCopy();
   const readOnlyPage = useReadOnly();
   const [height, setHeight] = useState<number>(); // the dragged one; its text's own until then
   const menu = useCommandMenu(useChatCommands(project), value, onChange);
-  const sendable = canSend && Boolean(value.trim()) && !overLimit(value, max);
+  const sendable = canSend && !disabled && Boolean(value.trim()) && !overLimit(value, max);
   const send = () => {
     if (sendable) onSend(value);
   };
@@ -79,7 +83,6 @@ export function Composer({
         send();
       }}
     >
-      {guide}
       <div className="relative">
         <Field label="Message" hideLabel limit={{ value, max }}>
           <Writes className="flex w-full flex-col">
@@ -92,7 +95,7 @@ export function Composer({
                 aria-controls={menu.open ? menu.id : undefined}
                 aria-activedescendant={menu.open ? `${menu.id}-${String(menu.active)}` : undefined}
                 value={value}
-                disabled={readOnly}
+                disabled={readOnly || disabled}
                 placeholder={placeholder}
                 style={height === undefined ? undefined : { height }}
                 className={cn(
@@ -135,10 +138,8 @@ export function Composer({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {before}
-        <span className="hidden flex-1 text-right text-xs text-muted-foreground sm:inline">
-          <Kbd>Enter</Kbd> send · <Kbd>Shift</Kbd>+<Kbd>Enter</Kbd> new line
-        </span>
-        <span className="flex-1 sm:hidden" />
+        <span className="flex-1" />
+        {beside}
         <Button
           writes
           type="submit"

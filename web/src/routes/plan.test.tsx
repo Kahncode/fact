@@ -3,16 +3,24 @@ import { expect, test, vi } from "vitest";
 
 import { PlanningChat } from "@/routes/plan";
 import {
+  COMMITTING,
   COMPLETE,
   KEY,
+  MERGE,
+  OPENED,
+  PR_URL,
+  RUN,
   SENT,
   PROPOSAL,
   SESSION,
   TASK,
+  TASKS,
   card,
+  output,
   serve,
   tooltipOf,
 } from "@/routes/plan.fixtures";
+import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -33,7 +41,8 @@ test("the page shows the conversation, the proposal's cards and the spec's diff,
   const file = screen.getByLabelText("spec/12-integrations.md");
   expect(file).toHaveTextContent("+then is parked for a person.");
   expect(file).not.toHaveTextContent("diff --git"); // git's headers are left out
-  expect(screen.getByText("Nothing is pushed until you commit the plan.")).toBeInTheDocument();
+  // the tab starts with the commit's subject
+  expect(screen.getByRole("heading", { name: PROPOSAL.commit_title })).toBeInTheDocument();
 });
 
 test("Send posts the composer's message on Enter, and a question's recommendation is one click", async () => {
@@ -135,7 +144,6 @@ test("Commit plan stays off, saying why, until the planner says its plan is comp
   const commit = await screen.findByRole("button", { name: /Commit plan/ });
   expect(commit).toBeDisabled();
   expect(await tooltipOf(commit)).toBe("The planner has not finished its plan");
-  expect(screen.getByText(/still asking questions/)).toBeInTheDocument();
 });
 
 test("Commit plan waits, saying so, while the last turn's changes are saved after its reply", async () => {
@@ -148,23 +156,7 @@ test("Commit plan waits, saying so, while the last turn's changes are saved afte
   expect(screen.getByRole("textbox")).toBeEnabled(); // the person has the turn back meanwhile
 });
 
-test("a complete plan lists what the commit writes, and Commit plan commits at once", async () => {
-  const { calls } = serve(COMPLETE);
-  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
-
-  const writes = await screen.findByLabelText("What the commit writes");
-  const values = within(writes)
-    .getAllByRole("definition")
-    .map((value) => value.textContent);
-  expect(values).toEqual([PROPOSAL.commit_title, "1 file", "2 new: 1 planned, 1 ready"]);
-
-  fireEvent.click(screen.getByRole("button", { name: "Commit plan 1 + 2" }));
-  await vi.waitFor(() => {
-    expect(calls).toEqual(["commit"]);
-  });
-});
-
-test("a human task's card says it is for a person, with no planned/ready toggle, and the commit counts it", async () => {
+test("a human task's card says it is for a person, with no planned/ready toggle", async () => {
   const human = {
     ref: "secret",
     title: "Add the CSV bucket's secret",
@@ -174,34 +166,88 @@ test("a human task's card says it is for a person, with no planned/ready toggle,
   serve({ ...COMPLETE, output: { ...PROPOSAL, create: [...PROPOSAL.create, human] } });
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  const writes = await screen.findByLabelText("What the commit writes");
+  await screen.findByRole("list", { name: "Proposed tasks" });
   const humanCard = card(human.title);
   expect(humanCard).toHaveTextContent("for a person");
   expect(within(humanCard).queryByRole("button", { name: "Ready" })).toBeNull();
-  expect(writes).toHaveTextContent("3 new: 1 planned, 1 ready, 1 for a person");
 });
 
-test("a plan replacing its tracker task says the commit closes it", async () => {
-  serve({ ...COMPLETE, output: { ...PROPOSAL, subject: "supersede" } });
+test("while Commit plan runs, its steps show in the conversation and the composer is off", async () => {
+  serve({ ...COMPLETE, state: "committing", action: COMMITTING });
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  expect(await screen.findByLabelText("What the commit writes")).toHaveTextContent(
-    "Closes" + KEY + " as not planned",
-  );
+  const row = await screen.findByRole("listitem", { name: "Committing the plan" });
+  expect(within(row).getByRole("link", { name: "Opened #12" })).toHaveAttribute("href", PR_URL);
+  expect(row).toHaveTextContent("Merge once GitHub's rules allow it"); // running: what it does, its seconds
+  expect(row).toHaveTextContent("Write the tasks"); // to come
+  // while it runs, the composer stays with its field and buttons off
+  expect(screen.getByRole("textbox", { name: "Message" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
 });
 
-test("a failed commit says why above the composer, and Commit plan retries it", async () => {
-  const { calls } = serve({ ...COMPLETE, commit_error: "the plan changes src/app.py" });
+test("a failed commit says why in its row, keeps Commit plan off, and Try again commits the same plan", async () => {
+  const failed = {
+    ...COMMITTING,
+    ended_at: "2026-11-29T08:12:00Z",
+    steps: [
+      ...OPENED,
+      { ...MERGE, state: "failed" as const, error: "The check docs failed on PR #12" },
+      TASKS,
+    ],
+  };
+  const { calls } = serve({
+    ...COMPLETE,
+    commit_error: "Commit plan failed: docs",
+    action: failed,
+  });
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("the plan changes src/app.py");
-  fireEvent.click(screen.getByRole("button", { name: /Commit plan/ }));
+  const row = await screen.findByRole("listitem", { name: "The plan was not committed" });
+  expect(row).toHaveTextContent("The check docs failed on PR #12");
+  expect(screen.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
+  fireEvent.click(within(row).getByRole("button", { name: "Try again" }));
   await vi.waitFor(() => {
     expect(calls).toEqual(["commit"]);
   });
 });
 
-test("a commit the API refuses says why above the composer", async () => {
+test("a commit's steps read again from its run once the page reloads after it ended", async () => {
+  const done = {
+    ...COMMITTING,
+    ended_at: "2026-11-29T08:12:00Z",
+    steps: [
+      ...OPENED,
+      { ...MERGE, state: "passed" as const, result: "merged #12", url: PR_URL },
+      { ...TASKS, state: "passed" as const, result: "created gh:acme/app#41" },
+    ],
+  };
+  const finished = runDetail({
+    ...RUN,
+    status: "finished",
+    outcome: "succeeded",
+    outputs: [
+      output("action", done),
+      output("proposal", PROPOSAL),
+      output("tasks", { created: { route: "gh:acme/app#41" } }),
+    ],
+  });
+  serve(SESSION, finished);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  const row = await screen.findByRole("listitem", { name: "Plan committed" });
+  expect(within(row).getByRole("link", { name: "Merged #12" })).toHaveAttribute("href", PR_URL);
+  expect(within(row).getByRole("list", { name: "Tasks created" })).toHaveTextContent(
+    "feat(api): the CSV route",
+  );
+  expect(screen.getByRole("textbox", { name: "Message" })).toHaveAttribute(
+    "placeholder",
+    "Ask for a follow-up…",
+  );
+  expect(screen.getByRole("link", { name: "New chat" })).toBeInTheDocument();
+});
+
+test("a commit the API refuses says why in the conversation", async () => {
   serve(COMPLETE);
   server.use(
     http.post("/api/v1/runs/{run_id}/session/commit", ({ response }) =>
@@ -211,7 +257,8 @@ test("a commit the API refuses says why above the composer", async () => {
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Commit plan 1 + 2" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("the step is thinking");
+  const row = await screen.findByRole("listitem", { name: "The plan was not committed" });
+  expect(row).toHaveTextContent("the step is thinking");
 });
 
 test("a new message turns Commit plan off again", async () => {
@@ -237,6 +284,6 @@ test("a new message turns Commit plan off again", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  expect(await screen.findByText("Planner is thinking")).toBeInTheDocument();
+  expect(await screen.findByText("Thinking", { selector: "[role=status] *" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
 });

@@ -1,14 +1,15 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { LIMITS } from "@/api/limits";
 import { Composer } from "@/components/plan/composer";
 import { Conversation } from "@/components/plan/conversation";
-import { PlanHeader } from "@/components/plan/plan-header";
+import { PlanHeader, type SessionState } from "@/components/plan/plan-header";
 import { PlanLayout } from "@/components/plan/plan-panel";
 import { ModelPicker } from "@/components/plan/model-picker";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
 import type { SessionModel } from "@/components/plan/use-session";
-import { Callout } from "@/components/ui/callout";
+import { useActionRows, type ActionOptions } from "@/components/plan/use-action-rows";
+import { withoutActionMessages } from "@/lib/session-action";
 import { useSessionCopy } from "@/lib/session-variant";
 
 // The session page (docs/spec/ui-chats.md, Planning view; AI edit): a full-page conversation beside a
@@ -36,19 +37,20 @@ export function SessionView({
   commit,
   model,
   opening,
-  guide,
   placeholder,
   sendPrimary,
   discardKey,
   discard = true,
   ended,
+  endedState,
   empty,
   onPaused,
+  actions = {},
+  tail,
 }: Frame & {
   model: SessionModel;
   /** A session task's first message, its body: the conversation starts with it. */
   opening?: string | undefined;
-  guide: ReactNode;
   placeholder: string;
   /** Send is the bar's main action, until the session may commit. */
   sendPrimary: boolean;
@@ -57,12 +59,23 @@ export function SessionView({
   /** Whether the session keeps a draft Discard deletes: a gate's chat has none, and ends with its gate. */
   discard?: boolean;
   ended: ReactNode;
+  /** The header's state once the run ended, when the run alone does not say it (an AI edit's PR). */
+  endedState?: SessionState | undefined;
   /** What a conversation without a message says. */
   empty?: ReactNode;
   onPaused?: () => void;
+  actions?: ActionOptions;
+  /** What ends the conversation: an AI edit's PR. */
+  tail?: ReactNode;
 }) {
   const copy = useSessionCopy();
-  const { live, waiting, pause, actionError } = model;
+  const { live, waiting, pause, actionError: refusal } = model;
+  const { action, rows, refused } = useActionRows(model, actions);
+  const messages = useMemo(
+    () => withoutActionMessages(model.messages, model.run, action, copy.commit),
+    [model.messages, model.run, action, copy.commit],
+  );
+  const acting = live?.state === "committing";
   const working = `The ${copy.agent.toLowerCase()} is working: pause once it answers`;
   return (
     <PlanLayout
@@ -73,6 +86,7 @@ export function SessionView({
           crumbs={crumbs}
           run={model.run}
           session={live}
+          ended={model.going ? undefined : endedState}
         />
       }
       conversation={
@@ -80,7 +94,7 @@ export function SessionView({
           project={project}
           run={model.run}
           session={live}
-          messages={model.messages}
+          messages={messages}
           opening={opening}
           sending={model.send.isPending}
           onPick={model.append}
@@ -89,32 +103,39 @@ export function SessionView({
           cancelling={model.cancel.isPending}
           onCancel={model.onCancel}
           empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
+          rows={rows}
+          tail={
+            <>
+              {refused}
+              {tail}
+            </>
+          }
         />
       }
       composer={
         model.going ? (
           <Composer
             project={project}
-            guide={guide}
             value={model.composing}
             max={LIMITS.MessageIn.text}
             onChange={model.setComposing}
             onSend={model.onSend}
             canSend={model.canSend}
+            disabled={acting}
             sending={model.send.isPending}
             sendPrimary={sendPrimary}
             placeholder={placeholder}
             fieldRef={model.field}
             error={
-              actionError ? (
-                <Callout tone="error" role="alert">
-                  {actionError.message}
-                </Callout>
+              refusal ? (
+                <p role="alert" className="text-sm text-status-failed">
+                  {refusal.message}
+                </p>
               ) : (
                 model.replaced && (
-                  <Callout role="status">
-                    Your new message replaced the one queued: only the last one runs.
-                  </Callout>
+                  <p role="status" className="text-xs text-muted-foreground">
+                    It replaced the message queued: only the last one runs.
+                  </p>
                 )
               )
             }
@@ -124,23 +145,25 @@ export function SessionView({
                   <DiscardButton
                     project={project}
                     taskKey={discardKey}
-                    disabled={live?.state === "committing"}
+                    disabled={acting}
                     why={`${copy.committing}…`}
                   />
                 )}
                 <PauseButton
                   disabled={!waiting}
-                  why={working}
+                  why={acting ? `${copy.committing}…` : working}
                   pending={pause.isPending}
                   onPause={() => {
                     pause.mutate(undefined, { onSuccess: () => onPaused?.() });
                   }}
                 />
-                <ModelPicker
-                  choices={model.choices}
-                  picked={model.picked}
-                  onPick={model.setPicked}
-                />
+                {!acting && (
+                  <ModelPicker
+                    choices={model.choices}
+                    picked={model.picked}
+                    onPick={model.setPicked}
+                  />
+                )}
               </>
             }
             after={commit}
@@ -171,7 +194,6 @@ export function FirstMessage({
   pending,
   error,
   empty,
-  guide,
   placeholder,
   picker,
 }: Frame & {
@@ -186,7 +208,6 @@ export function FirstMessage({
   error: Error | null;
   /** What the empty conversation says. */
   empty: ReactNode;
-  guide: ReactNode;
   placeholder: string;
 }) {
   const before = "Nothing exists before your first message";
@@ -210,13 +231,13 @@ export function FirstMessage({
           sending={pending}
           onPick={onChange}
           onSend={onChange}
+          pending={pending ? value : undefined}
           empty={<li>{empty}</li>}
         />
       }
       composer={
         <Composer
           project={project}
-          guide={guide}
           value={value}
           max={max}
           onChange={onChange}
@@ -227,9 +248,9 @@ export function FirstMessage({
           placeholder={placeholder}
           error={
             error && (
-              <Callout tone="error" role="alert">
+              <p role="alert" className="text-sm text-status-failed">
                 Could not start the session: {error.message}
-              </Callout>
+              </p>
             )
           }
           before={

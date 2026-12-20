@@ -113,6 +113,7 @@ export const Icons = {
   search: Search,
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)
   copied: Check,
+  passed: Check, // a step of an action that passed (Commit plan's and Open PR's rows in a chat)
   close: X, // closes a panel or a dialog: always the icon alone (`CloseButton`)
   shortcuts: Keyboard,
   signOut: LogOut,

@@ -99,7 +99,7 @@ test("a discarded session offers only Plan", async () => {
   expect(screen.queryByRole("button", { name: "Discard draft" })).not.toBeInTheDocument();
 });
 
-test("a committed session links the tasks it created, and Continue opens the new session", async () => {
+test("a committed session links the tasks it created, and a follow-up opens the new session", async () => {
   const committed = {
     ...RUN,
     status: "finished",
@@ -113,10 +113,13 @@ test("a committed session links the tasks it created, and Continue opens the new
     ],
   };
   serve(SESSION, committed);
+  const asked: string[] = [];
   server.use(
-    http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ response }) =>
-      response(201).json({ key: "fact:acme/plan-2", run: STARTED }),
-    ),
+    http.post("/api/v1/projects/{project}/tasks/{key}/plan", async ({ request, response }) => {
+      const body = await request.json();
+      asked.push(body?.message ?? "");
+      return response(201).json({ key: "fact:acme/plan-2", run: STARTED });
+    }),
   );
   const { router } = renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
@@ -130,14 +133,19 @@ test("a committed session links the tasks it created, and Continue opens the new
   expect(
     within(card("feat(api): the CSV route")).getByRole("button", { name: "Ready" }),
   ).toBeDisabled();
-  expect(screen.getByRole("link", { name: "New task" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "New chat" })).toHaveAttribute(
     "href",
     "/projects/acme/chats/new",
   );
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+    target: { value: "And JSON too" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-2");
   });
+  expect(asked).toEqual(["And JSON too"]);
 });
 
 test("a public view shows the planning's actions, each off with why", async () => {

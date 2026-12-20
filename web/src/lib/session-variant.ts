@@ -11,23 +11,22 @@ export type SessionVariant = "planning" | "edit" | "gate" | "setup";
 export interface SessionCopy {
   /** Who answers in the conversation. */
   agent: string;
-  /** The header's first fact. */
-  session: string;
   /** The composer's name. */
   composer: string;
   /** The main action (the session's commit), and its icon. */
   commit: string;
   commitIcon: IconName;
-  /** While the commit runs: the conversation's note and the header's chip. */
+  /** The commit's row in the conversation (docs/spec/ui-chats.md, Actions in the conversation): running, failed,
+   * done; the header's chip says the first and the last too. */
   committing: string;
-  /** The header's chip once the commit ended the run. */
+  commitFailed: string;
   committed: string;
-  /** The panel's name, its empty state and the line under its changes. */
+  /** The header's chip once the commit ended the run. */
+  done: string;
+  /** The panel's name and its empty state. */
   changes: string;
   noChange: string;
   noChangeWords: string;
-  notPushed: string;
-  landed: string;
   /** What stays after Discard. */
   discardStays: string;
 }
@@ -35,64 +34,60 @@ export interface SessionCopy {
 export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
   planning: {
     agent: "Planner",
-    session: "Planning session",
     composer: "Message the planner",
     commit: "Commit plan",
     commitIcon: "done",
     committing: "Committing the plan",
-    committed: "Committed",
+    commitFailed: "The plan was not committed",
+    committed: "Plan committed",
+    done: "Committed",
     changes: "Spec changes",
     noChange: "No spec change yet",
     noChangeWords: "Blank pages, for now.",
-    notPushed: "Nothing is pushed until you commit the plan.",
-    landed: "Landed on the default branch with the commit.",
     discardStays:
       "The conversation and the runs stay, as history. You can start a new session on the task afresh.",
   },
   edit: {
     agent: "Agent",
-    session: "AI edit",
     composer: "Message the agent",
     commit: "Open PR",
     commitIcon: "pr",
     committing: "Opening the PR",
+    commitFailed: "The PR was not opened",
     committed: "PR opened",
+    done: "In review",
     changes: ".fact/ changes",
     noChange: "No change yet",
     noChangeWords: "Talk first, edit later.",
-    notPushed: "Nothing reaches the default branch: Open PR opens a PR you review and merge.",
-    landed: "In the PR, for you to review and merge on GitHub.",
     discardStays:
       "The conversation and the runs stay, as history. AI edit starts a new session afresh.",
   },
   setup: {
     agent: "Agent",
-    session: "Setup",
     composer: "Message the agent",
     commit: "Open PR",
     commitIcon: "pr",
     committing: "Opening the PR",
+    commitFailed: "The PR was not opened",
     committed: "PR opened",
+    done: "In review",
     changes: "The files fact writes",
     noChange: "No file yet",
     noChangeWords: "The agent is still reading.",
-    notPushed: "Nothing reaches your default branch before you merge the PR.",
-    landed: "In the PR, for you to review and merge on GitHub.",
     discardStays: "The conversation stays, as history.",
   },
   gate: {
     agent: "Agent",
-    session: "Gate chat",
     composer: "Message the agent",
     commit: "Send answer",
     commitIcon: "send",
     committing: "Sending the answer",
+    commitFailed: "The answer was not sent",
     committed: "Answered",
+    done: "Answered",
     changes: "The gate's answer",
     noChange: "No proposal yet",
     noChangeWords: "Talk first, answer later.",
-    notPushed: "The agent reads the run's branch and changes nothing.",
-    landed: "Sent to the gate as your answer.",
     discardStays: "The conversation and the runs stay, as history.",
   },
 };

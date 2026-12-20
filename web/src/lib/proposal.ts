@@ -108,18 +108,6 @@ export function proposalRows(proposal: Proposal): ProposalRow[] {
   ];
 }
 
-/** The tasks a commit creates, by planned, ready, idea or for a person. */
-export function commitCounts(proposal: Proposal) {
-  const work = proposal.create.filter((task) => !task.human);
-  return {
-    ready: work.filter((task) => task.ready).length,
-    idea: work.filter((task) => !task.ready && task.idea).length,
-    planned: work.filter((task) => !task.ready && !task.idea).length,
-    human: proposal.create.length - work.length,
-    create: proposal.create.length,
-  };
-}
-
 /** The proposal with the task `ref` changed by `change`. */
 export function updateTask(
   proposal: Proposal,

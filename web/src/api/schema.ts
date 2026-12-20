@@ -847,6 +847,9 @@ export interface paths {
         /**
          * Read Edit
          * @description Read the project's current AI edit: none, a draft, an open PR, or running.
+         *
+         *     With `key`, its edit of that task (a chat's own page): the current one, or one that ended, with its PR merged or
+         *     closed; 404 when the project has no edit of that task.
          */
         get: operations["read_edit_api_v1_projects__project__edit_get"];
         put?: never;
@@ -3834,6 +3837,11 @@ export interface components {
             step: string;
         };
         /**
+         * ChangeSetState
+         * @enum {string}
+         */
+        ChangeSetState: "open" | "merged" | "closed";
+        /**
          * ChangeType
          * @enum {string}
          */
@@ -3878,7 +3886,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "answering" | "your_turn" | "ready_to_commit" | "draft";
+            state: "answering" | "your_turn" | "ready_to_commit" | "ready_for_pr" | "in_review" | "draft";
             /** Title */
             title: string;
             /** Unread */
@@ -3998,7 +4006,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "none" | "draft" | "open_pr" | "running";
+            state: "none" | "draft" | "open_pr" | "running" | "ended";
         };
         /**
          * CurrentStage
@@ -4210,6 +4218,8 @@ export interface components {
             number: number;
             /** Repo */
             repo: string;
+            /** @default open */
+            state: components["schemas"]["ChangeSetState"];
             /** Url */
             url: string;
         };
@@ -10070,7 +10080,9 @@ export interface operations {
     };
     read_edit_api_v1_projects__project__edit_get: {
         parameters: {
-            query?: never;
+            query?: {
+                key?: string | null;
+            };
             header?: never;
             path: {
                 project: string;

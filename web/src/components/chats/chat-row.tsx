@@ -12,6 +12,8 @@ const STATE_TEXT: Record<Chat["state"], string> = {
   answering: "text-status-running",
   your_turn: "text-ink",
   ready_to_commit: "text-status-passed",
+  ready_for_pr: "text-status-passed",
+  in_review: "text-ink",
   draft: "text-ink-muted",
 };
 

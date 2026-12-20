@@ -993,6 +993,15 @@
         "title": "ChangeSetSettings",
         "type": "object"
       },
+      "ChangeSetState": {
+        "enum": [
+          "open",
+          "merged",
+          "closed"
+        ],
+        "title": "ChangeSetState",
+        "type": "string"
+      },
       "ChangeType": {
         "enum": [
           "run",
@@ -1076,6 +1085,8 @@
               "answering",
               "your_turn",
               "ready_to_commit",
+              "ready_for_pr",
+              "in_review",
               "draft"
             ],
             "title": "State",
@@ -1435,7 +1446,8 @@
               "none",
               "draft",
               "open_pr",
-              "running"
+              "running",
+              "ended"
             ],
             "title": "State",
             "type": "string"
@@ -1757,6 +1769,10 @@
           "repo": {
             "title": "Repo",
             "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChangeSetState",
+            "default": "open"
           },
           "url": {
             "title": "Url",
@@ -15837,7 +15853,7 @@
     },
     "/api/v1/projects/{project}/edit": {
       "get": {
-        "description": "Read the project's current AI edit: none, a draft, an open PR, or running.",
+        "description": "Read the project's current AI edit: none, a draft, an open PR, or running.\n\nWith `key`, its edit of that task (a chat's own page): the current one, or one that ended, with its PR merged or\nclosed; 404 when the project has no edit of that task.",
         "operationId": "read_edit_api_v1_projects__project__edit_get",
         "parameters": [
           {
@@ -15847,6 +15863,22 @@
             "schema": {
               "title": "Project",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Key"
             }
           }
         ],
