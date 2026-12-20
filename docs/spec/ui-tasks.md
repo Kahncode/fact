@@ -23,6 +23,10 @@ The tab's sidebar has four views, each with its count where it has one:
 
 Views, filters and sorts are in the URL.
 
+Every view loads 30 rows at a time, the next page as you scroll to the end, and its count. The server filters, searches, sorts, counts and pages in SQL; the page never receives more rows than it shows.
+
+Why: a project can hold thousands of tasks, and a list the server reads whole costs per view what the whole project costs ([Scale](overview.md#scale)).
+
 Every view uses one table with the same columns:
 
 | Column | Holds |
@@ -41,7 +45,11 @@ What holds the whole project (it is paused, its fact version is out of range) is
 
 The Queue has no filters: it is the whole queue, held tasks grouped under a heading per reason, such as Needs you, Waiting on other tasks, Parent not ready, and Parents with open sub-issues.
 
-**Next up** goes on with an optimistic queue. A task held only by dependencies that are all queued, running or done joins after them, in the scheduler's order, marked as optimistic because the scheduler decides when it gets there. A task held for a person, at the failure cap, or under a parent that is not ready never joins.
+**Next up** numbers the first 50 tasks in start order (#1 to #50), as the scheduler's [preview](scheduling.md#seeing-what-the-scheduler-will-do) does. A ready task past them reads Ready, In queue, with no number, and the rest of Next up loads as you scroll. Each held group shows its count and loads its tasks as you scroll.
+
+Why: a position is the preview's answer, and the preview reads a bounded number of tasks; past it the order still holds, only the number is not computed.
+
+Within the first 50, Next up goes on with an optimistic queue. A task held only by dependencies that are all queued, running or done joins after them, in the scheduler's order, marked as optimistic because the scheduler decides when it gets there. A task held for a person, at the failure cap, or under a parent that is not ready never joins.
 
 A planned task not marked ready, and a scheduled task between its fires, are in no Queue group: All tasks lists them.
 

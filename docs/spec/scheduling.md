@@ -178,4 +178,7 @@ It shows, for each pool:
 - its slots held and its connected runners: machine id, slots, free slots, last seen, paused until;
 - why it takes no new run: none connected, or paused;
 - the runs asking for a slot, served first, oldest first;
-- the ready tasks in start order, and why each one waits: a dependency, the cap, the failure cap, `needs_human`, or no runner capacity.
+- the first 50 ready tasks of each project in start order, and why each one waits: a dependency, the cap, the failure cap, `needs_human`, or no runner capacity;
+- how many more ready tasks each project has.
+
+The preview reads those 50 with the ordered, limited query the pick uses, whatever the number of ready tasks ([Scale](overview.md#scale)).

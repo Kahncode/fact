@@ -31,6 +31,7 @@ Railway's service ids, in `production`:
 2. In **Connect > Session pooler**, copy the URI, `postgresql://postgres.<ref>:<password>@<pooler host>:5432/postgres`. It is `FACT_DATABASE_URL`.
 3. In **Project Settings > API Keys**, copy the publishable (or legacy `anon`) key. It is `FACT_SUPABASE__PUBLISHABLE_KEY`.
 4. The day after the project is created, check in **Database > Backups** that a daily backup is listed. Pro keeps 7. It is the factory's one backup ([Backup and recovery](operate-hosted.md#backup-and-recovery)); nothing else needs turning on.
+5. Set the logs to errors only: open `https://supabase.com/dashboard/project/<ref>/settings/general?featurePreviewModal=supabase-ui-log-volume-control`, turn on **Log volume control**, then in **Project Settings > Logs** select **Errors Only**. Supabase then keeps Postgres errors and the API gateway's 4xx and 5xx responses, and drops the other gateway events; Storage and Auth logs are still kept. fact never reads Supabase's logs, and log ingest is billed past the plan's quota.
 
 Use the session pooler, never the direct connection, which is IPv6 only: Railway has no outbound IPv6. Never use the transaction pooler (port 6543), which breaks the scheduler's advisory locks.
 
