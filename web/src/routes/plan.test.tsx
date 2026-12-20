@@ -156,6 +156,22 @@ test("Commit plan waits, saying so, while the last turn's changes are saved afte
   expect(screen.getByRole("textbox")).toBeEnabled(); // the person has the turn back meanwhile
 });
 
+test("a human task's card says it is for a person, with no planned/ready toggle", async () => {
+  const human = {
+    ref: "secret",
+    title: "Add the CSV bucket's secret",
+    human: true,
+    depends_on: ["route"],
+  };
+  serve({ ...COMPLETE, output: { ...PROPOSAL, create: [...PROPOSAL.create, human] } });
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  await screen.findByRole("list", { name: "Proposed tasks" });
+  const humanCard = card(human.title);
+  expect(humanCard).toHaveTextContent("for a person");
+  expect(within(humanCard).queryByRole("button", { name: "Ready" })).toBeNull();
+});
+
 test("while Commit plan runs, its steps show in the conversation and the composer is off", async () => {
   serve({ ...COMPLETE, state: "committing", action: COMMITTING });
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
