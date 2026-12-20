@@ -50,7 +50,7 @@ The modules are named by the home SHA, or by the config version when the home ex
 
 The hooks (`.fact/hooks/*.py`) are imported in one package with the workflow modules, so a hook imports the project's workflows relatively and gets the very classes its version registers. `route.py` is required, and the check calls `route` on sample tasks.
 
-Each version's workflow worker also serves `fact.hook`, a framework workflow made for that version. It takes a hook's name and input, calls the pure function in workflow code with no activity, and returns the result with the version's build id. The API calls it to route a task ([run start](run-start.md)).
+Each version's workflow worker also serves `fact.hook`, a framework workflow made for that version. It takes a hook's name and input, calls the pure function in workflow code with no activity, and returns the result with the version's build id. The API calls it to route a task ([run start](run-start.md)). It serves `fact.prepare_session` too, which prepares a chat's session before its first message ([Interactive sessions](interactive-sessions.md#prepared-sessions)).
 
 An unknown hook, a raise, or a result that is not a workflow of the version fails it at once, naming the cause.
 

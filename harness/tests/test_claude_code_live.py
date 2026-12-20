@@ -26,7 +26,7 @@ from fact.core.live_sessions import (
     write_record,
 )
 from fact.core.process_records import process_alive
-from fact.harness.claude_code import live as live_module
+from fact.harness.claude_code import live_process as live_module
 from fact.harness.claude_code.adapter import run_claude_code
 from fact.harness.protocol_io import Events
 from pydantic import BaseModel

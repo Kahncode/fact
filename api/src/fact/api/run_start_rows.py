@@ -53,9 +53,12 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     dry: DryStart | None = None,
     scores: list[str] | None = None,
     benchmark: BenchmarkStart | None = None,
+    run_id: str | None = None,
 ) -> Run:
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
+
+    `run_id`: the id it takes, a prepared chat's (`fact.api.prepared_sessions`); a new one when it is taken.
 
     `scores`: a scoring run's scored runs, its trigger `score` (`fact.core.scorers`), started by the scheduler.
     `benchmark`: a benchmark run's point, recorded beside it (`BenchmarkRun`), its trigger `benchmark`.
@@ -65,8 +68,9 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Project {found.ref.name} is not in the database")
     task = found.check.task
     mirrored = await mirror_store.find(session, task.key)  # its row, once the mirror has it
+    reserved = run_id
     for _ in range(RESERVE_ATTEMPTS):
-        run_id = new_id()
+        run_id, reserved = reserved or new_id(), None
         run = Run(
             id=run_id,
             workflow_id=workflow_id(task.key, await next_run_number(session, task.key)),

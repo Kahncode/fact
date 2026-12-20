@@ -17,7 +17,7 @@ outcome (`fact.worker.activities.agent_outcome`); a session that answered also r
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP
 from fact.core.enums import StepExecutor, StepOutcome
@@ -32,6 +32,7 @@ from fact.core.types import StepResult
 from fact.worker import harness_files
 from fact.worker.activities.agent_outcome import denied, final_text, judge
 from fact.worker.activities.agent_prompt import Prompts, home
+from fact.worker.agent_requests import harness_request, session_folder
 from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
 from fact.worker.harness_session import FOLLOW_INTERVAL_S, INTERACTIVE_FOLLOW_INTERVAL_S, HarnessRun, Progress
 from fact.worker.reporting import StepContext, StepReporter
@@ -48,25 +49,6 @@ __all__ = ["AgentActivities", "AgentStepInput"]
 
 type HarnessCommand = Callable[[AgentStepInput], Awaitable[list[str]]]
 type Secrets = Callable[[], Mapping[str, str]]
-
-
-def session_folder(spec: AgentStepInput) -> str | None:
-    """
-    Return the folder the agent starts in, relative to the workspace root: the clone of its one repository.
-
-    The agent then loads that repository's own setup (`AGENTS.md`, its settings, skills and subagents). None, the
-    workspace root, for a workspace of several repositories and for the factory project's own runs
-    (`factory_prompts`: onboarding, AI edit, analysis), and for a clone that is not under the root.
-    """
-    repos = spec.handle.repos
-    if spec.factory_prompts or len(repos) != 1:
-        return None
-    (clone,) = repos.values()
-    root = PurePosixPath(spec.handle.root.replace("\\", "/"))
-    path = PurePosixPath(clone.replace("\\", "/"))
-    if not path.is_relative_to(root) or path == root:
-        return None
-    return path.relative_to(root).as_posix()
 
 
 class AgentActivities:
@@ -133,6 +115,10 @@ class AgentActivities:
             outputs = {**outputs, TIMINGS_KEY: timings.model_dump(mode="json", exclude_none=True)}
         return step.result.model_copy(update={"session_id": progress.session_id, "outputs": outputs})
 
+    async def harness_argv(self, spec: AgentStepInput) -> list[str]:
+        """Return the command the session's harness runs with (`_fact_harness`, or the tests' own)."""
+        return await self._command(spec)
+
     async def _fact_harness(self, spec: AgentStepInput) -> list[str]:
         """
         Return the harness's argv; any command runs as it is but `fact-harness <name>`, which is fact's own.
@@ -172,21 +158,7 @@ class AgentActivities:
         """
         prompt, schema, values, instructions = await self._prompts.prompt(spec, await self._prompts.handoff(spec, step))
         progress.timing.mark_rendered()
-        isolation = "none" if self._runner.capabilities().isolation == "none" else "container"
-        request = HarnessRequest(
-            prompt=prompt,
-            answer_schema=schema,
-            model=spec.harness.model,
-            tools=list(spec.harness.tools),
-            arguments=list(spec.harness.arguments),
-            max_turns=spec.max_turns,
-            resume_session_id=spec.resume_session_id,
-            permission_mode=spec.permission_mode,
-            isolation=isolation,
-            keep_alive_s=spec.keep_alive_s,
-            working_directory=session_folder(spec),
-            instructions=instructions,
-        )
+        request = harness_request(spec, self._runner, prompt=prompt, schema=schema, instructions=instructions)
         folder = harness_files.attempt_folder(self._runner, spec.handle, spec.stage_id, spec.attempt)
         try:
             async with asyncio.TaskGroup() as group:

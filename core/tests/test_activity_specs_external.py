@@ -36,6 +36,9 @@ EXTERNAL = {
 INSIDE = {
     names.PREPARE_WORKSPACE,
     names.TEARDOWN_WORKSPACE,
+    names.PREPARE_CHAT,  # a chat's session prepared ahead of its run, and removed when not taken
+    names.PREPARE_AGENT,
+    names.DISCARD_PREPARED,
     names.SAVE_SESSION,
     names.RESTORE_SESSION,
     names.AGENT_STEP,

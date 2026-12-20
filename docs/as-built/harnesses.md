@@ -24,6 +24,7 @@ The request holds the prompt, the JSON Schema the final answer must match, the m
 - `isolation` is `none` on the runner's own machine and `container` on `docker`. A harness may choose its defaults from it.
 - `working_directory` is the folder the agent's CLI starts in, relative to the workspace root.
 - `keep_alive_s` asks a harness that declares `live_session` to keep the agent alive after the turn. Only interactive turns set it.
+- `prepare`, with `keep_alive_s`, asks a harness that declares `prepare` to start the session's live agent and leave it waiting, its prompt unused and no model called ([A prepared process](#a-prepared-process)).
 
 The harness itself always runs in the workspace root and keeps its session files there, outside every clone, so a checkpoint never commits them.
 
@@ -66,6 +67,7 @@ A harness that declares `steer` follows the instructions file while the session 
 | `live_session` | keep an interactive session's agent alive between turns | yes | no | no |
 | `steer` | give a running session a person's instructions | yes | no | no |
 | `instructions` | take the request's `instructions` as standing rules every turn (a system prompt), apart from its prompt, and report the session's commands | yes | no | yes |
+| `prepare` | start a live session's agent ahead of its first turn (`prepare` in the request), with no model call | yes | no | no |
 
 ## How `fact-harness` is started
 
@@ -135,7 +137,11 @@ The age limit keeps it from outliving the GitHub read token its environment got 
 
 The relay is started in the sandbox by the harness. A server in the worker would tie a session to one worker process and lose it on every deploy. A named pipe cannot tell a dead reader from a slow one and does not exist on Windows.
 
-The answer schema is fixed for a process's life, so a turn with another schema has another launch and starts a new one.
+The standing rules and the answer schema are not launch arguments: the first turn gives them to the process with Claude Code's `initialize` control request (`appendSystemPrompt`, `jsonSchema`), whose answer also lists the session's commands, so a live turn runs no separate command listing. The record keeps a hash of them (`setup`), fixed for the process's life: a turn with other rules or another schema starts a new process.
+
+### A prepared process
+
+A request with `prepare` starts the relay and its `claude` and answers at once, with no message and no model call (`prepare_live`). The relay is recorded as `live/prepared.json`, with the session it resumes, if any. The first turn of the same launch takes it: it becomes the session's record, the turn gives it its rules and schema, and its result says `live_prepared`, which times the turn as `prepared`. A turn of another launch (another model, another session) asks the prepared process to stop and starts its own. A prepared process left alone ends after its `keep_alive_s`, as any relay.
 
 ### How a live session ends
 

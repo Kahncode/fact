@@ -18,11 +18,14 @@ again and the new run gets the handoff, the conversation and the stored proposal
 completed) a new session task starts, its body the old conversation and the keys it created, and the old one is left as
 it was: the answer names the new key. A start that fails leaves nothing new: a new session task is removed, a reopened
 one closed again.
+
+A new chat's run, and a draft's, takes the session prepared while the person typed, when there is one
+(`fact.api.prepared_sessions`): its run id.
 """
 
 from typing import Annotated
 
-from fact.api import analytics_tasks, audit
+from fact.api import analytics_tasks, audit, prepared_sessions
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
@@ -76,14 +79,30 @@ async def _known(session: AsyncSession, project: str) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
 
 
-async def _plan(  # noqa: PLR0913 - the chat's message and pick
-    request: Request, session: AsyncSession, project: str, key: str, message: str = "", *, choice: str | None = None
+async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared session
+    request: Request,
+    session: AsyncSession,
+    project: str,
+    key: str,
+    message: str = "",
+    *,
+    choice: str | None = None,
+    prepared: str | None = None,
 ) -> RunStarted:
+    """Start the planning run of `key`; `prepared`: the run id of the session prepared while the person typed."""
     body = RunStart(task_key=key, project=project, override_deps=True)  # planning waits on nothing
     author = await author_of(request, session) if message else ""
     viewer = request.state.viewer.user_id
     return await start_task(
-        request.app.state, body, session, plan=True, user=viewer, author=author, message=message, choice=choice
+        request.app.state,
+        body,
+        session,
+        plan=True,
+        user=viewer,
+        author=author,
+        message=message,
+        choice=choice,
+        run_id=prepared,
     )
 
 
@@ -98,9 +117,10 @@ async def _start_new(  # noqa: PLR0913 - its first context, title and the person
     choice: str | None = None,
 ) -> PlanningStarted:
     """Create a session task with `message` as its body and start its run (`said` its first prompt); undone on failure."""
+    prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "plan", None)
     key = (await create_session_task(session, project, message, title)).key
     try:
-        started = await _plan(request, session, project, key, said, choice=choice)
+        started = await _plan(request, session, project, key, said, choice=choice, prepared=prepared)
     except Exception:  # a refusal, Temporal down or anything else: the session task got no run, so it goes
         await session.rollback()
         await session_not_started(session, key)
@@ -173,7 +193,9 @@ async def plan_task(
     await _known(session, project)
     row = await _closed_session(session, project, key)
     if row is None:
-        started = PlanningStarted(key=key, run=await _plan(request, session, project, key, message, choice=choice))
+        prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "plan", key)
+        run = await _plan(request, session, project, key, message, choice=choice, prepared=prepared)
+        started = PlanningStarted(key=key, run=run)
     elif row.close_reason == COMPLETED:
         context = await continuation_body(session, row)
         started = await _start_new(request, session, project, context, title=row.title, said=message, choice=choice)

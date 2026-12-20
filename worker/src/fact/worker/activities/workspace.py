@@ -7,7 +7,8 @@ activity it heartbeats (the worker's wrapper), so a retry starts only once Tempo
 stale attempt. On a runner with slots (`fact.worker.slots`) it first claims the run's slot, failing retryably
 (`SLOTS_FULL`) when none is free, unless it is a light workspace, which a person waits on: it comes on the pool's
 past-cap queue and holds a slot past the runner's size. Its handle names the runner machine's queue, so the run's
-later steps go there.
+later steps go there. A chat prepared while its person typed is under the run's id already, finished: it is taken as
+it is, a new chat's clones put on the task's branch (`fact.worker.activities.prepared.adopt`).
 
 `sync_base`: fetch, then merge each repository's default branch into the run's branch, all through `Runner.exec`,
 reported as a `shell` step; it names what the merge changed of what `setup` reads, so the run sets up again only then.
@@ -23,6 +24,7 @@ from fact.core.git_inputs import SyncBaseInput
 from fact.core.project_config import FACT_DIR, REPO_FILE, Command, parse_repo_config
 from fact.core.sandboxes import chosen_sandbox
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
+from fact.worker.activities.prepared import adopt
 from fact.worker.base_merge import merge_base
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner
@@ -80,6 +82,7 @@ class WorkspaceActivities:
         async with self._reporter.step(spec.run_id, PREPARE_STAGE, StepExecutor.SHELL, attempt, inputs=inputs) as step:
             step.log(f"preparing workspace for {spec.task_key}: {', '.join(r.full_name for r in spec.repos)}")
             handle = await self._runner.prepare(spec)  # a stale attempt is canceled at its next heartbeat
+            handle = await adopt(self._runner, spec, handle)  # a chat prepared while its person typed
             for repo in spec.repos:
                 step.log(f"{repo.full_name} -> {handle.repos[repo.full_name]} on {handle.branches[repo.full_name]}")
             handle = await self._behind_base(spec, handle, step)

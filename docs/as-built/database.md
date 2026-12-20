@@ -81,6 +81,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |
 | `breaking_upgrades` | The breaking upgrades hosted deploys prepared: while one is open, for an hour at most, nothing new starts ([upgrades](upgrades.md#a-breaking-hosted-deploy)). |
 | `branch_checks` | Each repository's default branch head and whether its checks failed. |
+| `prepared_sessions` | A chat's session prepared before its first message, one per person and project: its reserved run id, taken by that message's run ([Interactive sessions](interactive-sessions.md#prepared-sessions)). |
 | `reported_commands` | The commands (skills, `/compact`) each repository's sessions last reported, per harness: a chat's command menu. |
 | `webhook_deliveries` | The ids of the webhook deliveries received. |
 | `usage_gate` | Retired: nothing reads or writes it, and it stays until a breaking migration drops it. |

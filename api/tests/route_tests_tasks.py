@@ -87,6 +87,14 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/edit", "GET"): [
         "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
     ],
+    ("/api/v1/projects/{project}/chat/prepare", "POST"): [
+        "test_prepared_sessions.test_typing_prepares_one_session_with_no_task_or_run_and_the_first_message_takes_it",
+        "test_prepared_sessions.test_a_drafts_preparation_restores_its_branch_and_session_and_its_message_takes_it",
+        "test_prepared_sessions.test_with_no_free_runner_nothing_is_prepared_and_the_message_works_as_before",
+    ],
+    ("/api/v1/projects/{project}/edit/prepare", "POST"): [
+        "test_route_matrix.test_every_route_answers_each_caller_as_its_table_row_says",
+    ],
     ("/api/v1/projects/{project}/edit/discard", "POST"): [
         "test_ai_edit.test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task",
     ],

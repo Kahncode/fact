@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
 import { useStartEdit } from "@/api/edit-queries";
+import { usePrepareOnType } from "@/api/prepare-queries";
 import { Icon } from "@/components/icons";
 import { Composer } from "@/components/plan/composer";
 import { PlanPanel } from "@/components/plan/plan-panel";
@@ -88,6 +89,7 @@ export function EditEnded({
   const start = useStartEdit(project);
   const [composing, setComposing] = useState(message ?? "");
   const draft = edit.state === "draft";
+  const type = usePrepareOnType(project, { chat: "edit" }, setComposing);
   // a message continuing an open PR is its run's instructions, whose limit is lower; a draft's is its first prompt
   const onPr = edit.state === "open_pr";
   const go = (text: string) => {
@@ -109,7 +111,7 @@ export function EditEnded({
       <Composer
         value={composing}
         max={onPr ? LIMITS.RunStart.instructions : LIMITS.EditIn.message}
-        onChange={setComposing}
+        onChange={type}
         onSend={go}
         canSend
         sending={start.isPending}

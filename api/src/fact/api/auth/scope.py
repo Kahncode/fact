@@ -100,12 +100,16 @@ async def require_run_pool(request: Request, session: AsyncSession, run: Run) ->
     """Refuse (403) a pool token on a run of another pool, and a run token on another run."""
     if (own := caller_run(request)) is not None and own != run.id:
         raise _other_run(own)
+    # the pool of the project it works for, unless it started on the factory's
+    owner = run.project_id if run.factory_pool else run.for_project_id or run.project_id
+    await require_member_pool(request, await session.get(Project, owner))
+
+
+async def require_member_pool(request: Request, project: Project | None) -> None:
+    """Refuse (403) a pool token unless the project's pool is one of its pools (its runs run there)."""
     pools = pool_limit(request)
     if pools is None:
         return
-    # the pool of the project it works for, unless it started on the factory's
-    owner = run.project_id if run.factory_pool else run.for_project_id or run.project_id
-    project = await session.get(Project, owner)
     if project is None or project.name not in _owners(pools):
         raise _refused(pools)
     member = await read_member(request.app.state.settings, ref_of(project))

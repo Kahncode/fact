@@ -23,6 +23,7 @@ __all__ = [
     "CONTROL_QUEUE",
     "DELIVER_STEERING",
     "DESCRIBE_CHANGE_SET",
+    "DISCARD_PREPARED",
     "DISPATCH_GITHUB_RUNNER",
     "FACTORY_QUEUE",
     "FACT_DIR_CHANGED",
@@ -38,6 +39,8 @@ __all__ = [
     "OPEN_PLAN_PR",
     "POST_COMMENT",
     "POST_REPLIES",
+    "PREPARE_AGENT",
+    "PREPARE_CHAT",
     "PREPARE_WORKSPACE",
     "PUSH_BRANCH",
     "READ_EXPERIMENT",
@@ -94,6 +97,11 @@ FACTORY_QUEUE = "factory"
 FIRE_SCHEDULE = "fire_schedule"  # the factory workflow a scheduled task's Temporal Schedule starts at each fire
 
 PREPARE_WORKSPACE = "prepare_workspace"
+# a chat's session prepared while the person types (`fact.core.prepared_sessions`): its workspace, with no slot and no
+# step, on the pool's past-cap queue; its agent started, on the machine's; removed once no first message took it
+PREPARE_CHAT = "prepare_chat"
+PREPARE_AGENT = "prepare_agent"
+DISCARD_PREPARED = "discard_prepared"
 TEARDOWN_WORKSPACE = "teardown_workspace"
 SAVE_SESSION = "save_session"  # an agent session's file to the artifact store, before a long wait's teardown
 RESTORE_SESSION = "restore_session"  # and back into the fresh workspace

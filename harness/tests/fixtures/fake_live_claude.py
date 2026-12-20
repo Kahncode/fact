@@ -6,6 +6,8 @@ Each message on stdin gets: an `init`, the message echoed (`isReplay`), the repl
 and a `result` whose `structured_output` is `{"turn": <this process's turn>}`, with running totals
 of `duration_api_ms` (100 per turn) and `total_cost_usd`, as Claude Code's. A message saying `hang` is never answered.
 With CLAUDE_CONFIG_DIR set the session's file is kept in its store, as Claude Code does. Exits at stdin's end.
+A `control_request` (`initialize`) gets its `control_response`, and its request is appended to the file FAKE_INITS
+names, when set, as `{"pid", "request"}`.
 """
 
 import json
@@ -31,6 +33,15 @@ def _save(session: str, line: str) -> None:
         f.write(line + "\n")
 
 
+def _initialized(sent: dict) -> None:
+    if inits := os.environ.get("FAKE_INITS"):
+        with Path(inits).open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"pid": os.getpid(), "request": sent["request"]}) + "\n")
+    commands = [{"name": "plan-it", "description": "A skill"}]
+    answer = {"subtype": "success", "request_id": sent["request_id"], "response": {"commands": commands}}
+    _emit({"type": "control_response", "response": answer})
+
+
 def main() -> int:
     sys.stdout.reconfigure(newline="\n")
     argv = sys.argv[1:]
@@ -42,6 +53,9 @@ def main() -> int:
         if not line.strip():
             continue
         sent = json.loads(line)
+        if sent.get("type") == "control_request":
+            _initialized(sent)
+            continue
         text = sent["message"]["content"]
         _emit({"type": "system", "subtype": "init", "session_id": session, "claude_code_version": "2.1.331"})
         _emit({**sent, "session_id": session, "parent_tool_use_id": None, "isReplay": True})
