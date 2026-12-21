@@ -28,7 +28,7 @@ The factory's processes start without the Python environment `fact dev` itself w
 
 Why: workspaces inherit the worker's environment, so a bare `python` in one would otherwise run the factory's own. `uv run` in a workspace now picks the workspace's `.venv`.
 
-`fact dev` also runs a task sync pass every 2 minutes, best effort, once the API accepts connections and never two at once ([task mirror](task-mirror.md)). Its output goes to `run/task-sync.log`.
+`fact dev` also supervises the task sync service, `sync`, with a full pass every 2 minutes and a time box of 60 seconds ([task mirror](task-mirror.md)). It starts once the API accepts connections, from the same build as the API (the newest pin's under `--pinned` and `--follow`, started again on the new pin after an upgrade), stops with the rest, and its output goes to `run/sync.log`.
 
 Once the API is up, it prints and opens a one-time link that signs the browser in. Pinned, it also prints one for the API's own address, as a cookie belongs to one host.
 

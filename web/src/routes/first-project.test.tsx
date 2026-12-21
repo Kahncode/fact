@@ -28,6 +28,7 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
     visibility: "private",
     access: "admin",
     open_runs: 0,
+    first_sync_requested: false,
   };
 }
 

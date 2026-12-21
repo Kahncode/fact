@@ -1,5 +1,5 @@
 """
-`fact dev`: Temporal dev server, API, worker and the UI's Vite dev server in one command.
+`fact dev`: Temporal dev server, API, task sync service, worker and the UI's Vite dev server in one command.
 
 Temporal, the API and the workers run detached, tracked in `<data_dir>/run/` (`fact.cli.processes`), so restarting
 `fact dev` adopts them and touches no running work; `<data_dir>/fact-dev.lock` (`fact.cli.dev_lock`) refuses a second
@@ -26,7 +26,7 @@ from fact.cli.dev_commands import (
     api_command,
     build_commands,
     plain_env,
-    python_argv,
+    sync_command,
     temporal_endpoint,
     worker_commands,
 )
@@ -38,7 +38,6 @@ from fact.cli.processes import RunDir
 from fact.cli.relaunch import SelfRestart, launch
 from fact.cli.sign_in import SignInLink
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, port_open, run_all
-from fact.cli.task_sync import TaskSync
 from fact.cli.temporal_admin import NamespaceRetention
 from fact.cli.use import PinError, current_pin, pin, venv_python
 from fact.cli.web_dev import ui_dev_server, ui_url
@@ -104,7 +103,7 @@ def generations(settings: Settings, log: Callable[[str], None], tokens: DevPoolT
         worker_spec=lambda checkout, generation: worker_commands(
             settings, checkout, generation, prepare_runner=tokens.runner_env if tokens is not None else None
         ),
-        api_spec=lambda checkout: api_command(settings, checkout),
+        api_spec=lambda checkout: [api_command(settings, checkout), sync_command(settings, checkout)],
         in_use=in_use,
         ready=pin_ready,
         log=log,
@@ -113,20 +112,6 @@ def generations(settings: Settings, log: Callable[[str], None], tokens: DevPoolT
 
 def run_dir(settings: Settings) -> RunDir:
     return RunDir(settings.data_dir / "run")
-
-
-def task_sync(settings: Settings, checkout: Path | None, log: Callable[[str], None]) -> TaskSync:
-    """Return the 2-minute task sync, run by the source tree's Python or the newest pin's (as the API is)."""
-
-    def python() -> list[str]:
-        if checkout is None:
-            return python_argv(None)
-        try:
-            return python_argv(current_pin(settings))
-        except PinError:
-            return python_argv(checkout)
-
-    return TaskSync(settings, python, run_dir(settings).path, log)
 
 
 def _supervise(  # noqa: PLR0913
@@ -152,13 +137,12 @@ def _supervise(  # noqa: PLR0913
     log = fact_logger("fact", width, run_dir(settings).path / FACT_LOG_NAME)
 
     retention = NamespaceRetention(settings, temporal_endpoint(settings), log)
-    sync = task_sync(settings, checkout, log)
     built_ui = [settings.api_url] if checkout is not None else []  # its cookie is the API host's, not Vite's
     sign_in = SignInLink(settings, log, origins=[ui_url(), *built_ui])
     tokens = DevPoolTokens(settings, log)  # its runner serves the factory's pools with tokens it makes
     if checkout is None:
         commands = build_commands(settings, temporal_exe, prepare_runner=tokens.runner_env)
-        return run_all(commands, run_dir(settings), chain(retention, sync, sign_in))
+        return run_all(commands, run_dir(settings), chain(retention, sign_in))
     workers = generations(settings, log, tokens)
     initial = workers.initial(checkout, run_dir(settings))
     commands = build_commands(settings, temporal_exe, checkout, workers=initial)
@@ -168,7 +152,6 @@ def _supervise(  # noqa: PLR0913
     restarters: list[Restarter] = [
         SelfRestart(settings, running=running, repo=source, log=log, launcher=launcher),
         retention,
-        sync,
         sign_in,
     ]
     if follow is not None:

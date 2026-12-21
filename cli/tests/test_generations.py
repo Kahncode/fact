@@ -60,7 +60,7 @@ def manager(settings: Settings, temporal: Temporal, clock: Clock) -> Generations
     return Generations(
         settings,
         worker_spec=lambda checkout, g: worker_specs(checkout.name, g.id),
-        api_spec=lambda checkout: ChildSpec("api", [checkout.name]),
+        api_spec=lambda checkout: [ChildSpec("api", [checkout.name]), ChildSpec("sync", [checkout.name])],
         in_use=temporal,
         ready=lambda checkout: checkout.is_dir(),
         log=lambda _: None,
@@ -96,7 +96,12 @@ def test_fact_use_starts_a_new_generation_next_to_the_old_one_which_stops_once_d
     gen_b = generations.newest(manager.directory)
     assert gen_b.factory == B
     # the API from B's pin, then B's workers
-    assert [s.argv for s in changes.start] == [[B], [B, gen_b.id, "control"], [B, gen_b.id, "runner"]]
+    assert [s.argv for s in changes.start] == [
+        [B],
+        [B],
+        [B, gen_b.id, "control"],
+        [B, gen_b.id, "runner"],
+    ]  # the API and the sync of B
     assert changes.stop == ()
 
     assert _tick(manager, clock) is None  # A's run waits for review: DRAINING

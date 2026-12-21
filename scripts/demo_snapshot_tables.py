@@ -15,7 +15,10 @@ from pathlib import Path
 KEPT: dict[str, frozenset[str]] = {
     "alembic_version": frozenset({"version_num"}),
     # `path` is the server's (the bundle's home), `organization_id` too: the demo's start gives it `default`
-    "projects": frozenset({"id", "name", "home_repo", "paused", "status", "internal", "visibility", "created_at"}),
+    # `first_sync_requested_at` is blanked (no first sync shown as reading); its failure count, not nullable, is kept
+    "projects": frozenset({
+        "id", "name", "home_repo", "paused", "status", "internal", "visibility", "created_at", "first_sync_failures",
+    }),
     "repositories": frozenset({"id", "project_id", "full_name", "role", "default_branch", "merge_order"}),
     "tasks": frozenset({
         "id", "key", "project", "repo", "node_id", "minimal", "title", "state", "close_reason", "closed_at",

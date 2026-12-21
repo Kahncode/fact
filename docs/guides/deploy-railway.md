@@ -27,7 +27,7 @@ Once the variables are set, the services come up in this order by themselves:
 2. `temporal`, whose log ends with the `default` namespace registered;
 3. `api`, its migrations first, then `/health` answers;
 4. `control-worker`, with `worker_started` in its log;
-5. `sync`, whose first pass is at the next full hour (**Run now** on the cron to try it).
+5. `sync`, the always-on task sync service, whose first full pass starts as soon as it is up (`task_sync_done` in its log).
 
 ### A new service
 
@@ -51,6 +51,8 @@ When that step fails, the new version is live and the job is red, with the HTTP 
 
 The commit is deployed explicitly because an apply never moves one: Railway's Infrastructure as Code holds configuration only. An apply also keeps a key the file no longer names, a branch trigger included. Railway's own deploys on a push were rejected, as they would neither wait for CI nor keep pushes in order.
 
+`sync` is an always-on service like `control-worker`, and its deploy is judged the same way: `railway redeploy` succeeds, and the job then waits for the API alone. While Railway replaces it, the old and the new instance share the full pass's lease in the database, so their passes never overlap; the old one stops at its next safe point on SIGTERM, and a pass it had to cut starts again in the new one.
+
 `control-worker` is redeployed only when its supervisor changed, since it follows the API's version by itself. `temporal` is redeployed only when its image changed, since its restart drops every worker's connection.
 
 A push that keeps the version deploys nothing until the hour, and a red CI deploys nothing at all. After a version bump whose CI was red, fix the job and use **Re-run failed jobs** on the bump's CI run, or let the hour deploy the green fix that follows.
@@ -61,7 +63,7 @@ A commit older than the one the API runs is skipped, so pushes deploy in order.
 
 ### The hourly deploy
 
-`Deploy` runs on a `schedule` at minute 23 of every hour, away from minute 0, when GitHub delays scheduled jobs most and the task sync runs. It deploys to `production` what a run by hand with no commit named would ([With no commit named](#with-no-commit-named)): the newest green commit of `main` after the one the API runs, never an older one. With nothing new, the run ends green and its deploy job is skipped.
+`Deploy` runs on a `schedule` at minute 23 of every hour, away from minute 0, when GitHub delays scheduled jobs most. It deploys to `production` what a run by hand with no commit named would ([With no commit named](#with-no-commit-named)): the newest green commit of `main` after the one the API runs, never an older one. With nothing new, the run ends green and its deploy job is skipped.
 
 Two rules hold for the hour alone (`scripts/deploy_schedule.py`, `deploy_choice.py --scheduled`):
 

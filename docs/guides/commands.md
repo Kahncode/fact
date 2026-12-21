@@ -151,14 +151,15 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | Do | Command |
 | --- | --- |
 | Run the API | `uv run python -m fact.api` |
-| Run one task sync pass | `uv run python -m fact.api.sync --max-seconds 60` |
+| Run one task sync pass, then exit | `uv run python -m fact.api.sync --once --max-seconds 60` |
+| Run the task sync service | `uv run python -m fact.api.sync` |
 | Migrate the factory database to head and exit | `uv run python -m fact.core.migrate` |
 | Build the API image | `docker build -f docker/api.Dockerfile -t fact-api .` |
 | Check the built API image | `uv run --no-project python scripts/image_smoke.py fact-api` |
 
 An API migrates its database when it starts, so never point one at the running factory's data folder. To try a change on real data, copy the database into a folder of its own and set `FACT_DATA_DIR` to it.
 
-`fact dev` runs a task sync pass every 2 minutes with a 60 s limit.
+`fact dev` runs the task sync service with a full pass every 2 minutes and a 60 s limit.
 
 ## Seeded data and the demo
 

@@ -13,6 +13,7 @@ import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { HOLD_LABELS } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
 import { optimisticQueue } from "@/lib/optimistic-queue";
+import { useReadingTasksContext } from "@/lib/reading-tasks";
 import { HELD_GROUPS, heldGroup } from "@/lib/task-status";
 
 // The Tasks tab's Queue view (docs/spec/ui-tasks.md, Queue: Tasks): the whole queue, what
@@ -207,13 +208,14 @@ function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) 
 /** The Queue view: every open task of the project, where it stands in the queue. */
 export function TasksQueue({ project }: { project: string }) {
   const tasks = useQuery(tasksQuery(project));
+  const reading = useReadingTasksContext();
   return (
     <div className="flex flex-col gap-6">
       {tasks.isPending && <Loading label="Loading the tasks…" />}
       {tasks.isError && (
         <ErrorState message="Could not load the tasks." onRetry={() => void tasks.refetch()} />
       )}
-      {tasks.data?.length === 0 && (
+      {tasks.data?.length === 0 && !reading && (
         <Empty title="No open tasks" sketch="ticked" size="page">
           What&apos;s next?
         </Empty>

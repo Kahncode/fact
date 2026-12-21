@@ -164,6 +164,7 @@ export function serveImprove() {
         visibility: "public",
         access: "admin",
         open_runs: 0,
+        first_sync_requested: false,
       }),
     ),
     http.get("/api/v1/projects/{project}/benchmarks", ({ response }) => response(200).json(TASKS)),

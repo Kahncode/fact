@@ -29,6 +29,7 @@ const FACT: Schemas["ProjectDetail"] = {
   visibility: "public",
   access: "read",
   open_runs: 0,
+  first_sync_requested: false,
 };
 
 function serve(demo: Schemas["DemoOut"] | null) {

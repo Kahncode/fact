@@ -43,7 +43,13 @@ The worker never touches the database. It calls this route after its write-backs
 
 ## The task sync
 
-`python -m fact.api.sync --max-seconds N` runs one time-boxed pass and exits, so two passes never overlap. The hosted factory runs it every hour; `fact dev` starts it every 120 seconds with a box of 60 (`task_sync.dev_interval_seconds`, `task_sync.dev_max_seconds`).
+`python -m fact.api.sync` is a service that stays up (`api/src/fact/api/sync/service.py`). It runs a full pass on its interval, and the [first sync](#the-first-sync) of each project that went live. Hosted, a full pass starts an hour after the last one started and has 55 minutes (`task_sync.interval_seconds`, `task_sync.max_seconds`); `fact dev` runs the same service with a pass every 120 seconds and a box of 60 (`task_sync.dev_interval_seconds`, `task_sync.dev_max_seconds`, passed as `--interval-seconds` and `--max-seconds`). `--once` runs one full pass now and exits, for tests and a run by hand.
+
+Two full passes never overlap, even while a deploy runs two instances: a pass holds the `full_pass` row of `sync_leases` (`fact.api.sync.lease`). It is taken in one `UPDATE ... WHERE` the row is free or expired, renewed every 20 seconds, and taken over 90 seconds after its holder stopped renewing it. The row keeps when the last pass started and whether it ended. After a restart the next pass is still due an hour after the last start, and a pass that never ended starts again at once.
+
+A pass that raises is logged at error level, so reported, and checked in `error`; the service stays up and the next pass comes on its interval. On SIGTERM, SIGINT, Windows' SIGBREAK or `fact dev`'s stop file, the time boxes pass at once, so each phase ends at its next check; what is still running 10 seconds later is cancelled. Such a pass never ended, so the next start of the service runs it again.
+
+Each full pass checks in to the `sync` monitor at its start and its end. A pass a restart cut is closed `ok` when the next one takes over. First syncs never check in.
 
 The time box is checked between pages and batches, so a pass may overrun it by one request. What it did not reach, the next pass reads first. A failing step is logged and the pass goes on.
 
@@ -54,6 +60,18 @@ A write conflict with the webhook or a hydrate never ends the pass. A changes or
 A repository whose last seen rate budget is under `task_sync.rate_floor` (500) is skipped until that budget resets. Budgets are kept on the cursor, so the next pass knows them.
 
 A project whose config cannot be read keeps the task repositories its rows show. A failed read is not a project that stopped syncing, so nothing is demoted, dropped or held for it.
+
+### The first sync
+
+Going live records `first_sync_requested_at` on a project whose tasks are GitHub issues, in the transaction that makes it active (`fact.api.onboarding_activation.activate`). A project with fact's own tasks gets none.
+
+Every 5 seconds (`task_sync.first_sync_poll_seconds`) the service takes the `first_sync` lease, so one first sync runs at a time, and picks the project asked first whose retry time came (`fact.api.sync.first_sync_run`). It names the project's task repository on the lease, and the full pass names the one it reads on its own. Before each repository, and each hydrate round, the full pass skips the one a first sync reads; a first sync whose repository the full pass reads now waits for the next poll. Each writes its own lease before reading the other's, so the two never both go ahead.
+
+A first sync runs the changes, crawl and hydrate phases limited to that repository, box after box, until it was read whole: its changes to the end, its crawl lap done and every row of it hydrated. It then clears the request and fills the project's pool (`start_project_pool`). A full pass that read a requested project whole clears its request too.
+
+A GitHub failure, an error or the rate floor leaves the request and sets when it is tried again: 30 seconds, doubled at each failure, at most 30 minutes (`first_sync_failures`, `first_sync_retry_at`, on the project). The phases keep their place (the cursor, the crawl's page, each row's last read), so the next attempt, after a restart too, goes on from there.
+
+`ProjectOut.first_sync_requested` says whether the request is still there. Until it is cleared, the Tasks tab says "Reading tasks from GitHub…" in every view, in place of its empty state or above the tasks already read. It reads the project and its task lists again every 5 seconds, and once more when the request goes, so the tab updates without a reload (`web/src/lib/reading-tasks.ts`).
 
 ### Phases
 

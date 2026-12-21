@@ -32,6 +32,7 @@ const DEMO: Schemas["ProjectDetail"] = {
   visibility: "public",
   access: "read",
   open_runs: 0,
+  first_sync_requested: false,
 };
 
 type Role = "anonymous" | "viewer" | "member" | "admin";

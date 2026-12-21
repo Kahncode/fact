@@ -1,5 +1,5 @@
 """
-The factory's processes `fact dev` runs: Temporal, the API and the workers, each as a `ChildSpec`.
+The factory's processes `fact dev` runs: Temporal, the API, the task sync service and the workers, each a `ChildSpec`.
 
 The workers are a control worker and a runner per generation (or for the source tree). The UI's Vite dev server is not one of them (`fact.cli.web_dev`).
 
@@ -72,6 +72,21 @@ def api_command(settings: Settings, pinned: Path | None = None, environ: Mapping
     return ChildSpec("api", argv, build=build, port=settings.api.port, env=_child_env(environ), unset=VENV_VARS)
 
 
+def sync_command(settings: Settings, pinned: Path | None = None, environ: Mapping[str, str] | None = None) -> ChildSpec:
+    """
+    Return the task sync service (`python -m fact.api.sync`), from the same build as the API.
+
+    A full pass every `task_sync.dev_interval_seconds` with a time box of `task_sync.dev_max_seconds`, and the first
+    sync of each project that goes live. It starts once the API accepts connections (the API migrates the database),
+    and stops on its stop file.
+    """
+    task_sync = settings.task_sync
+    argv = [*python_argv(pinned), "-m", "fact.api.sync"]
+    argv += ["--interval-seconds", str(task_sync.dev_interval_seconds), "--max-seconds", str(task_sync.dev_max_seconds)]
+    build, api = SOURCE_BUILD if pinned is None else pinned.name, (settings.api.host, settings.api.port)
+    return ChildSpec("sync", argv, build=build, wait_for=api, env=_child_env(environ), unset=VENV_VARS)
+
+
 def worker_command(  # noqa: PLR0913 - the worker, its build and what it starts with
     settings: Settings,
     role: str,
@@ -141,14 +156,15 @@ def build_commands(  # noqa: PLR0913 - the processes and what they start with
     *,
     prepare_runner: Prepare | None = None,
 ) -> list[ChildSpec]:
-    """Return the processes `fact dev` starts, in order: Temporal, the API, `workers` (the source tree's two)."""
+    """Return the processes `fact dev` starts, in order: Temporal, the API, the task sync, `workers` (the source's two)."""
     _, temporal_port = temporal_endpoint(settings)
     temporal = temporal_argv(temporal_exe, settings.temporal_db_path, temporal_port)
     temporal += ["--ui-port", str(TEMPORAL_UI_PORT)]
     api = api_command(settings, pinned, environ)
     workers = worker_commands(settings, environ=environ, prepare_runner=prepare_runner) if workers is None else workers
     # killed, not stopped gracefully: it has no stop file to watch
-    return [ChildSpec("temporal", temporal, build=api.build, port=temporal_port, graceful=False), api, *workers]
+    temporal_spec = ChildSpec("temporal", temporal, build=api.build, port=temporal_port, graceful=False)
+    return [temporal_spec, api, sync_command(settings, pinned, environ), *workers]
 
 
 def plain_env(environ: Mapping[str, str]) -> dict[str, str]:
