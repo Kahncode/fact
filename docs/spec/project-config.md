@@ -84,7 +84,7 @@ A project may name a base in its `project.yaml` with `extends`: a `.fact/` tree 
 ### What a base gives
 
 - A base gives `workflows/` with their settings, `hooks/`, `prompts/`, `templates/` and `scorers/`.
-- `project.yaml`, `repo.yaml`, `schedules/` and `sandboxes/` are always the project's own. So are its experiments, which a base's code never reads.
+- `project.yaml`, `repo.yaml`, `schedules/` and `sandboxes/` are always the project's own. So are its [experiments](experiments.md#declared-by-the-project-alone): a base's code may read one, which does nothing in a project that does not declare it.
 - A project's file replaces the base's file at the same path, whole. Nothing is appended, and no workflow of a base is subclassed.
 - A base that extends another is refused: there is one level.
 

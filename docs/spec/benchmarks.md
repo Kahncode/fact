@@ -73,7 +73,7 @@ Triggers fill the missing points of every benchmark task of the project, and nev
 - a new fact version made current;
 - the `drift` cron, which runs the current key again to see what changed outside the code (a harness CLI, a served model): a point of the current key filled before the last drift run gets a new point;
 - **Run** in the Benchmarks view, for one task or all;
-- **Compare**, which runs the tasks with one experiment's variants forced, one point per variant. It is the only place a variant is forced.
+- **Compare**, which runs the tasks with one experiment's variants forced, one point per variant. It forces variants dry; [Run on a task](experiments.md#run-on-a-task) forces one live.
 
 At most one fill per project runs at a time. A trigger during one joins it.
 

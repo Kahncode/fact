@@ -99,7 +99,7 @@ What each composite step does, and `ChangeSet`'s arguments, are in [change sets]
 
 ### What an agent step declares
 
-- **`harness`**: the program and model that run it, else the workflow's ([harnesses](harnesses.md)). A harness value may list the only tools its sessions get, in the harness's own names. Nothing else runs then, whatever the permission mode.
+- **`harness`**: the program and model that run it, else the workflow's ([harnesses](harnesses.md)). A call may name another for its own sessions: `self.implement(harness=...)`. A harness value may list the only tools its sessions get, in the harness's own names. Nothing else runs then, whatever the permission mode.
 - **`choices`** (`Interactive` only): the harnesses a person may pick from, by name, the first being the default ([harnesses](harnesses.md#a-person-picks-among-the-choices-a-chat-offers)).
 - **`answer`**: the model its structured answer must fit.
 - **`writes`** (on by default, on `Script` too): whether it changes the workspace. A step that writes ends with a [checkpoint](runs.md). One declared `writes=False` that moved a branch gets a warning and no checkpoint.

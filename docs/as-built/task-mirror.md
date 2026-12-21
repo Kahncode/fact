@@ -25,7 +25,7 @@ Nothing ever sets `runs.task_id` to NULL. Why: [History is never unlinked or del
 
 ## What is computed
 
-Every change recomputes `waiting_on` and `effective_priority` of every row, and drops minimal rows that nothing references (`compute.refresh`). With hundreds of tasks, a full recompute is cheaper than getting incremental invalidation right, and it keeps one set of rules.
+Every change recomputes `waiting_on` and `effective_priority` of every row, and drops minimal rows that nothing references (`compute.refresh`). With hundreds of tasks, a full recompute is cheaper than getting incremental invalidation right, and it keeps one set of rules. The reads are not: the scheduler and the Tasks page read only the rows they need ([scheduler](scheduler.md#candidates)), and a lookup by key compares `lower(key)`, which the index `ix_tasks_key_lower` serves.
 
 The rules are the [GitHub source's](task-sources.md): own blockers and `Depends on` lines, open sub-issues, and every ancestor's blockers and `Depends on` lines. A dependency the mirror lacks or has not read yet is not done.
 

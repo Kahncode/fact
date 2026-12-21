@@ -61,11 +61,11 @@ The card shows choices as buttons, and one click answers. The issue's comment nu
 
 Every gate has **Chat**: an interactive session about its task and run, with an agent that has the task, the run's state (its steps, outputs and PRs) and the task's whole conversation.
 
-It works like a [planning session](planning-sessions.md): leaving it and coming back continues it. The gate stays open and can still be answered without it.
+It works like a [planning session](planning-sessions.md): the person speaks first, and leaving it and coming back continues it. The gate stays open and can still be answered without it.
 
-The agent reads the code on the run's branch and changes nothing. A change made there would have to pass the checks and the review again; what should change goes to the run as instructions instead.
+The agent reads the code on the run's branch and changes nothing on it. A change made there would have to pass the checks and the review again; what should change goes to the run as instructions instead.
 
-Its outcome is the gate's answer: the instructions the person and the agent agreed on, which resume the run as an approval with a note does.
+Its usual outcome is the gate's answer: the instructions the person and the agent agreed on, which resume the run as an approval with a note does. When the talk shows that the task itself is wrong, it can [end in a plan](planning-sessions.md#a-plan) instead.
 
 A yes or no is often too thin to unblock a run.
 

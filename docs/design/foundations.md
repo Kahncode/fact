@@ -156,7 +156,7 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `retry` | RotateCcw | Do it again: Reschedule, Try again. |
 | `delete` | Trash | Every discard or delete. |
 | `drop` | Ban | Drop: a task closed as not planned. |
-| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open draft, Continue, Analyze, New experiment, New scorer; and Chats (its tabs, New chat). |
+| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Analyze, New experiment, New scorer; and Chats (its tabs, New chat). |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
 | `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice. |
 | `confirm` | UserCheck | Confirms a repository a project names. |
@@ -192,9 +192,11 @@ Width goes to panes side by side (list and detail, main column and sidebar, grap
 
 A tab's left sidebar ([SideNav](components.md#sidenav)) takes its 13rem beside the title and content from `lg`, inside the 1280 px, and sits above them below `lg`. From a window of 108rem it hangs in the left margin, outside the 1280 px, so the content stays where it would be without a sidebar. The graph and the step panel share what remains.
 
-Below 1280 px a page's right sidebar moves under its main column and the step panel becomes a sheet. The Inbox's list and item pane stay side by side at every width, the list column shrinking.
+Below 1280 px a page's right sidebar moves under its main column and the step panel becomes a sheet.
 
-A project's Inbox tab is one grid: its sidebar (13rem), a clamped list column and the item pane, with the sidebar and the pane sticky. Home's inbox keeps its controls above the list.
+The Inbox, a project's and Home's, is one grid: its sidebar (13rem), a clamped list column and the item pane, with the sidebar and the pane sticky.
+
+Below `lg` (1024 px) every page takes the [narrow layout](patterns.md#the-narrow-layout).
 
 ### Full-window pages
 
@@ -208,7 +210,7 @@ Both sidebars are always open and resized with their [PanelHandle](components.md
 
 With no chat opened, the pane is the `cups` empty state at the page size, hidden below `lg` while there are chats.
 
-Below 1280 px the plan sits under the conversation. Below `lg` the list is above it too.
+From `lg` to 1280 px the plan sits under the conversation. Below `lg` the list, the conversation and the plan each take the whole window, one at a time.
 
 ## Dark theme
 

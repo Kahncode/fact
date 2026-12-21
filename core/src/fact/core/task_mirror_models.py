@@ -9,7 +9,7 @@ from typing import Any
 
 from fact.core.db import Base
 from fact.core.model_columns import _ts
-from sqlalchemy import JSON, Boolean, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -83,6 +83,9 @@ class MirroredTask(Base):
     # a project's onboarding task's: New project's choices (`fact.core.onboarding.OnboardingChoices`), which its runs
     # (Restart's too) take as `RunInput.onboarding_choices`; None on any other task
     onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+    # keys are compared case-insensitively (`lower(key) = ...`): without it each lookup reads every row
+    __table_args__ = (Index("ix_tasks_key_lower", func.lower(key)),)
 
 
 class TaskCursor(Base):

@@ -31,9 +31,9 @@ from fact.api.mirror.compute import (
     human_waits,
     is_marked_ready,
     is_ready,
-    load,
     not_ready_ancestor,
 )
+from fact.api.mirror.reads import project_rows, with_references
 from fact.api.mirror.trust import distrust_of
 from fact.api.scheduler import preview
 from fact.api.tracker_links import task_url
@@ -203,13 +203,10 @@ async def project_queue(
     state: State, session: AsyncSession, project: str, running: set[str], states: frozenset[str] = frozenset({"open"})
 ) -> list[MirroredView]:
     """Every task of the project in the mirror in `states`, with its place in the queue, in the page's order."""
-    rows = await load(session)
+    listed = await project_rows(session, project, states)
+    rows = await with_references(session, listed)
     cap = state.settings.concurrency.max_failed_runs
     planned = Planned(_planned((await preview(state)).tasks, project), cap)
     active = {k.lower() for k in running}
-    views = [
-        view_of(row, rows, running=row.key.lower() in active, planned=planned)
-        for row in rows.values()
-        if row.project == project and not row.minimal and row.state in states
-    ]
+    views = [view_of(row, rows, running=row.key.lower() in active, planned=planned) for row in listed]
     return sorted(views, key=_order)

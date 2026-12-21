@@ -6,6 +6,7 @@ asking for a slot.
 """
 
 from collections import defaultdict
+from collections.abc import Collection
 
 from fact.api.run_start import counts_as_run
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
@@ -27,9 +28,15 @@ def _record(run_id: str, status: str, outcome: str | None, trigger: str) -> RunR
 
 
 async def run_histories(
-    session: AsyncSession, project: str | None = None, task_key: str | None = None
+    session: AsyncSession,
+    project: str | None = None,
+    task_key: str | None = None,
+    *,
+    keys: Collection[str] | None = None,
 ) -> dict[tuple[str, str], list[RunRecord]]:
-    """Read the counted runs of every task (or one), newest first, by (project, task key)."""
+    """Read the counted runs of every task (or one, or those of `keys`), newest first, by (project, task key)."""
+    if keys is not None and not keys:
+        return {}
     query = (
         select(Project.name, Run.task_key, Run.id, Run.status, Run.outcome, Run.trigger)
         .join(Project, Project.id == Run.project_id)
@@ -38,6 +45,8 @@ async def run_histories(
     )
     if project is not None and task_key is not None:
         query = query.where(Project.name == project, Run.task_key == task_key)
+    if keys is not None:
+        query = query.where(Run.task_key.in_(sorted(keys)))
     histories: dict[tuple[str, str], list[RunRecord]] = defaultdict(list)
     for name, key, run_id, status, outcome, trigger in (await session.execute(query)).all():
         histories[name, key].append(_record(run_id, status, outcome, trigger))

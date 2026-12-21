@@ -14,7 +14,7 @@ Nothing ticks. Work starts when capacity or a task becomes available, through on
 2. It queries the [task mirror](task-mirror.md) for the pool's top 10 candidates, in [order](#order).
 3. It re-reads each candidate from its source in turn, writes what it learned to the mirror, and starts the first one still valid.
 
-A candidate is a ready task: an issue labeled `fact:ready` without `fact:needs-human`, or a [due scheduled task](scheduled-tasks.md) not held. Every ancestor is ready, every dependency is done, no run of it is in progress, and it has not reached the failure cap.
+A candidate is a ready task: an issue labeled `fact:ready` without `fact:needs-human`, or a [due scheduled task](scheduled-tasks.md) not held. Every ancestor is ready, every dependency is done, no run of it is in progress, no [chat is open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone), and it has not reached the failure cap.
 
 Every start, by `start_next` or by hand, re-reads its task and is refused once the task is closed. A stale mirror never starts wrong work.
 
@@ -44,6 +44,8 @@ A task's priority is `urgent`, `high`, `medium` or `low`. One without a priority
 A task's *effective priority* is the highest of its own and of every ready task of the same project it blocks, directly or through others. A blocker then never waits behind work less urgent than what it holds up. A task not ready yet raises nothing.
 
 Effective priority and what a task waits on are stored in the mirror and recomputed when a task or one it depends on changes, so the pick is one ordered query.
+
+The pick reads a page of a project's tasks at a time in this order, with what holds a task by itself (not ready, `fact:needs-human`, a dependency, a run in progress) left out by the query, and stops at the first 10 nothing holds or after a few pages. A project whose first pages are all held in ways the query cannot see (a parent not ready, the failure cap) starts nothing that time. The pick need not be perfect; it must cost the same however many tasks are ready ([Scale](overview.md#scale)).
 
 Priority comes only from the tracker. There is no manual reordering.
 
@@ -88,11 +90,11 @@ Why two labels may sit together: with one `type:*` per issue, a parent would hav
 
 ## The label is the hold
 
-An issue the scheduler will not start for a reason only a person can lift always carries `fact:needs-human`. So `fact:ready` without it means the scheduler starts the issue once its ancestors, dependencies and caps allow.
+An issue the scheduler will not start for a reason only a person can lift always carries `fact:needs-human`. So `fact:ready` without it means the scheduler starts the issue once its ancestors, dependencies and caps allow. The one exception is a [chat open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone), which shows in fact alone: it needs no answer, and ends when its person settles it.
 
 Why: a hold kept only in fact's tables tells no one. The issue still reads ready while nothing will ever start it.
 
-Only a person clears the hold: by answering the gate, removing the label by hand, or starting the task with Run now, which removes it first. A run's end never releases a held task. It removes the label only when it closes the task.
+Only a person clears the hold: by answering the gate or the held task, on its card or at the [end of its chat](planning-sessions.md#how-a-chat-on-a-task-ends), removing the label by hand, or starting the task with Run now, which removes it first. A run's end never releases a held task. It removes the label only when it closes the task.
 
 A run end that the scheduler does not retry adds the label, keeps `fact:ready`, comments why and how to release it, and sends `task_held`.
 
@@ -176,4 +178,7 @@ It shows, for each pool:
 - its slots held and its connected runners: machine id, slots, free slots, last seen, paused until;
 - why it takes no new run: none connected, or paused;
 - the runs asking for a slot, served first, oldest first;
-- the ready tasks in start order, and why each one waits: a dependency, the cap, the failure cap, `needs_human`, or no runner capacity.
+- the first 50 ready tasks of each project in start order, and why each one waits: a dependency, the cap, the failure cap, `needs_human`, or no runner capacity;
+- how many more ready tasks each project has.
+
+The preview reads those 50 with the ordered, limited query the pick uses, whatever the number of ready tasks ([Scale](overview.md#scale)).

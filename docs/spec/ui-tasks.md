@@ -23,6 +23,10 @@ The tab's sidebar has four views, each with its count where it has one:
 
 Views, filters and sorts are in the URL.
 
+Every view loads 30 rows at a time, the next page as you scroll to the end, and its count. The server filters, searches, sorts, counts and pages in SQL; the page never receives more rows than it shows.
+
+Why: a project can hold thousands of tasks, and a list the server reads whole costs per view what the whole project costs ([Scale](overview.md#scale)).
+
 Every view uses one table with the same columns:
 
 | Column | Holds |
@@ -41,7 +45,11 @@ What holds the whole project (it is paused, its fact version is out of range) is
 
 The Queue has no filters: it is the whole queue, held tasks grouped under a heading per reason, such as Needs you, Waiting on other tasks, Parent not ready, and Parents with open sub-issues.
 
-**Next up** goes on with an optimistic queue. A task held only by dependencies that are all queued, running or done joins after them, in the scheduler's order, marked as optimistic because the scheduler decides when it gets there. A task held for a person, at the failure cap, or under a parent that is not ready never joins.
+**Next up** numbers the first 50 tasks in start order (#1 to #50), as the scheduler's [preview](scheduling.md#seeing-what-the-scheduler-will-do) does. A ready task past them reads Ready, In queue, with no number, and the rest of Next up loads as you scroll. Each held group shows its count and loads its tasks as you scroll.
+
+Why: a position is the preview's answer, and the preview reads a bounded number of tasks; past it the order still holds, only the number is not computed.
+
+Within the first 50, Next up goes on with an optimistic queue. A task held only by dependencies that are all queued, running or done joins after them, in the scheduler's order, marked as optimistic because the scheduler decides when it gets there. A task held for a person, at the failure cap, or under a parent that is not ready never joins.
 
 A planned task not marked ready, and a scheduled task between its fires, are in no Queue group: All tasks lists them.
 
@@ -80,7 +88,7 @@ Why: an idea, a draft and a planned task are one flow to the person who follows 
 | State | Means |
 | --- | --- |
 | `Idea` | Needs a planning session before it can be ready |
-| `Planning` | A planning run is open on it |
+| `Planning` | A planning run is open on it, and it is not held |
 | `Planned` | Planned and agreed; may be planned again or marked ready |
 | `Ready` | The scheduler may start it |
 | `Running` | A run is going |
@@ -99,6 +107,7 @@ What holds a `Ready` task is its detail line, never a state of its own:
 - its place in the queue (#n in queue), or after the tasks it waits on;
 - waiting on tasks, each a short link (`#12`, or `repo#12` in another repository) with a dot for its own status;
 - a parent not ready;
+- [a chat open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone);
 - the project paused, its pool full or without a runner;
 - an incompatible fact version, or a factory problem.
 
@@ -115,7 +124,7 @@ The Tasks tab has one Status filter, on these states.
 | State | Actions |
 | --- | --- |
 | `Idea` | Plan, Drop |
-| `Planning` | **Open the planning view**, with **Open the run** beside it |
+| `Planning` | **Open chat**, with **Open the run** beside it |
 | `Planned` | Plan, Mark ready, Drop |
 | `Ready` | Run now, Chat, Drop |
 | `Running` | Open the run |
@@ -123,7 +132,7 @@ The Tasks tab has one Status filter, on these states.
 
 An idea is never marked ready, nor is a human task, which has no Run now either.
 
-The button that opens a session with the agent has one name per situation, on every page and card: **Plan** up to `Planned`, when there is work to plan; **Chat** once the task is past it, gates and held tasks included; **Open draft** while the task holds a draft.
+The button that opens a session with the agent has one name per situation, on every page and card: **Plan** up to `Planned`, when there is work to plan; **Chat** once the task is past it, gates and held tasks included; **Open chat** once its chat has started, whether its run is open or it holds a draft.
 
 ## Task detail
 

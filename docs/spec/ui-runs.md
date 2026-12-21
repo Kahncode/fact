@@ -40,8 +40,8 @@ The run page leads with what the run is for and what it produced. From top to bo
 3. **Its outputs**: a change set's PRs with their state, and once merged whether it was auto merged or had a human review; a deployment's URL; the tasks it created.
 4. **Instructions waiting** for an agent step, one card each.
 5. **The graph**, then **the steps table**: each step attempt in order with its outcome, time and cost. A row opens the same panel as its node.
-6. **Usage**, then **Scores** when the run has some.
-7. **The handoff note** the run left at its end, and the assumptions its agent steps wrote, folded.
+6. **The handoff note** the run left at its end, open, and the assumptions its agent steps wrote, folded.
+7. **Usage**, then **Scores** when the run has some.
 8. **Previous runs**: the task's earlier runs, in the task page's table.
 
 The task's conversation shows here as on the [task's page](ui-tasks.md).
@@ -51,6 +51,17 @@ How a workflow decided to ask for a review is that workflow's own step, so its r
 **The run's details** are who or what started it, its workflow and build, when it started and ended, machine time and time waiting on you, and its id with a copy button. Factory admins have Open in Temporal under it. They sit as a sidebar in the window's right margin when there is room and no step is open, otherwise under the usage.
 
 A run over three repositories shows three PRs on its open-PRs stage and three CI runs on its CI stage, each labelled with its repository.
+
+### On a narrow window
+
+Below 1024 px a **Steps | Graph** switch shows the steps, the default, or the graph, never both.
+
+- The steps are a list in order, one row per attempt with its state, time and cost. A row opens the step full screen, with Back to the run.
+- The step's tabs are one button with the current one (`Transcript ▾`), since seven do not fit a row.
+- Under the steps, the handoff note is open, and Usage, Previous runs and the run's details are folded cards.
+- The error stepper is docked at the bottom, under the thumb.
+
+Why steps first: a graph on a phone is panned to be read, and the list says the same in one scroll.
 
 ### Actions
 

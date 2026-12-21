@@ -77,7 +77,7 @@ In the task page's header the state is a `default` chip. In the Tasks tables it 
 
 ### CountBadge
 
-`ui/count-badge`. The inbox badge: the hand-drawn amber blob in `badge-fill` with a mono bold 12 px number. It is 24 px high and as wide as its digits need (`3`, `12`, `99+`).
+`ui/count-badge`. How many things wait on the person, wherever it is counted (the inbox icon, the Inbox and Chats tabs): the hand-drawn amber blob in `badge-fill` with a mono bold 12 px number. It is 24 px high and as wide as its digits need (`3`, `12`, `99+`).
 
 ### Segmented
 

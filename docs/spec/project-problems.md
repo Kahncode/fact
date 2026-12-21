@@ -61,7 +61,7 @@ It starts nothing and files nothing. Why: an issue filed per failed job would st
 
 fact keeps a record of each repository's default branch, updated on GitHub's webhooks for checks, statuses and pushes. Each task sync also reads the branches whose record is out of date, so a lost webhook, or a factory without webhooks, settles within minutes. Showing the problem never calls GitHub.
 
-The item's card has **Plan**, for whoever may write: it starts a planning chat whose first message is the failed checks, and opens it.
+The item's card has **Plan**, for whoever may write: it opens a new chat with the failed checks as its first message, prefilled and editable. Nothing starts before Send.
 
 ## Refusals
 
@@ -117,7 +117,7 @@ Docker missing or stopped, no network to GitHub, a disk or file-system error, or
 
 ## Factory problems
 
-A `factory` refusal, and a `machine` refusal from the control worker or a runner of the factory's own pools, belong to the factory and not to a project. They show only on Home's inbox, under **Factory**.
+A `factory` refusal, and a `machine` refusal from the control worker or a runner of the factory's own pools, belong to the factory and not to a project. They show only in Home's Inbox, under **Factory**.
 
 - The title names the machine or setting, never a project: "Runner `kryopc` (pool `docker`): Docker is not available". The control worker is `control`, never its host name, which changes with each deploy.
 - The card says that no change in a project fixes it, names who does (whoever runs the factory; its organization's admins once there are organizations), gives the fix on that machine or setting ("start Docker Desktop on `kryopc`"), and has **Open Pools**.

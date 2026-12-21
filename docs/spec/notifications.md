@@ -19,6 +19,7 @@ A failed notification never fails a run.
 | `run_failed` | A run ended `failed` or `needs_human` | error |
 | `run_finished` | A run a person started ended in any other way | info |
 | `task_held` | A run's end left its task held with `fact:needs-human`, or a human task is due | warning |
+| `chat_open` | A chat nobody wrote in for 24 hours keeps a ready task from starting | warning |
 | `task_filed` | A run created a task on its own | info |
 | `step_notice` | A step of a workflow tells a person something | info |
 | `secret_scrubbed` | A secret was scrubbed from something a step published | warning |
@@ -39,7 +40,7 @@ The sender may give another severity. The Inbox sorts and filters on it.
 
 `secret_scrubbed` is informational because what was posted went out scrubbed. A push that holds a secret fact holds ends its run `needs_human`, whose `task_held` asks for the action ([secrets.md](secrets.md)).
 
-A draft sends nothing: it waits in [Chats](ui-chats.md) with its state.
+**`chat_open`** is sent once for a chat that [keeps a ready task from starting](planning-sessions.md#the-scheduler-leaves-the-task-alone), 24 hours after its last message, and again 24 hours after a later one. Every other draft sends nothing: it waits in [Chats](ui-chats.md) with its state.
 
 ### What a gate asks
 
@@ -56,7 +57,8 @@ Nothing resolves a notification by hand, in the UI or through the API. It resolv
 | `gate_waiting` | Its gate is answered or its run ends |
 | `prs_ready` | A review answers it: approved, changes requested, a PR merged or closed. Also when the change set is merged or closed after its run ended |
 | `run_failed` | It is read, its run ends stopped, or a later run of the task starts |
-| `task_held` | A later run of the task starts, its `fact:needs-human` is removed, or the task is closed |
+| `chat_open` | Someone writes in the chat, the chat is settled, or the task starts or is no longer ready |
+| `task_held` | A later run of the task starts, a chat's aside, its `fact:needs-human` is removed, or the task is closed |
 | `task_filed` | It is read, the task becomes ready, has a run (a planning run included), or is closed |
 | `error` (a refusal) | The check that failed passes: a version of the project becomes current, or the machine's cause is gone |
 | The project problems | Their cause passes |
@@ -66,11 +68,38 @@ A failed run asks nothing of a person, since the scheduler retries it. The run t
 
 ### Who receives them
 
-A notification belongs to a project and everyone on it sees it, or to the factory, when nothing in a project fixes it. A factory's one shows in Home's inbox only.
+A notification belongs to a project and everyone on it sees it, or to the factory, when nothing in a project fixes it. A factory's one shows in Home's Inbox only.
 
 ### Channels
 
 - The Inbox holds every notification, read and unread.
-- A desktop notification fires for each one created while the app is open. The browser asks for permission once, at the first click or key press.
+- **The device** shows a system notification, on a computer and on a phone alike, whether fact is open or not. What it says and when is [below](#on-a-device).
 - Slack and Discord come later.
 - Rules on what is sent, reminders and quiet hours are in the [backlog](backlog.md).
+
+### On a device
+
+One rule holds on every device, computer or phone: a device is notified only of what waits on the person.
+
+- **In**: a gate, PRs to review, a held task or a due human task, a problem that stops a project, an `error` a person must fix, and a chat whose turn it is for the person who wrote in it.
+- **Out**: an idea, a finished run, a failed run the scheduler retries, and whatever else only informs. They wait in the Inbox.
+
+Why one rule: a setting per device or per notification type is a thing to keep in mind, and what differs between devices is never understood when it surprises.
+
+**Notify this device**, in the user menu, turns it on for that browser, all or nothing. It is off until the person turns it on, and the browser's permission is asked then. On an iPhone, which allows it only for an app on the Home Screen, the switch first says how to add fact there.
+
+**They never pile up.** However many things wait, the device holds one notification: "fact: 3 need you", with what they are under it. With one thing waiting it says which.
+
+- What arrives next updates that notification in place, and what is dealt with elsewhere lowers its number. It goes once nothing waits.
+- The browser replaces a notification of the same tag. On an iPhone this is [reported not to work](https://bugs.webkit.org/show_bug.cgi?id=258922), so there they may pile up; fact does nothing special about it yet.
+
+**When it is sent:**
+
+- A chat's reply at once, unless that chat is in view on one of the person's devices. Why: a person goes back and forth with an agent, and a minute's wait each time is felt.
+- Anything else after one minute, and not while the person is using fact on any device. Why: what arrives together makes one notification, and the phone stays quiet while its owner works at a desk.
+
+**Opening it** goes to the item or the chat when one thing waits, else to [Home's Overview](ui-home.md#the-user-home), which lists all of it.
+
+The key pair that signs what is sent to a browser is derived from the API's session secret. Why: a secret of its own would be one more to create and set, and losing this one costs only that each device subscribes again at its next visit.
+
+fact can be installed as an app (its icon, its own window) from the browser on every device. It is the same web app and does not work offline, as a factory's state from an hour ago misleads.

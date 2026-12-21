@@ -18,7 +18,16 @@ Deleting the last project lands there too, with its notice.
 
 ### The user home
 
-The user home (`/`) is your inbox with your projects above it, and nothing else: no lists of running or finished work, no numbers or charts across projects, no banner for a paused pool.
+The user home (`/`) is the Overview of every project: what needs you, then your projects, and nothing else. It has no lists of running or finished work, no numbers or charts across projects, no banner for a paused pool.
+
+**Needs you** shows the first 5 of what waits on the person across projects, and how many more there are: the rows of the inbox by priority, and after them the chats whose turn it is, newest first. Rows carry no action buttons.
+
+- Its heading, with its count, opens Home's [Inbox](ui-inbox.md) (`/inbox`), and a row opens its item there.
+- A chat's row opens the chat, and the line under the list that counts the chats opens Home's [Chats](ui-chats.md).
+
+Why chats here and not in the Inbox: it is the one place that holds everything a [device's notification](notifications.md#on-a-device) counted. The Inbox stays for what blocks runs.
+
+Why a short list and not the inbox itself: with many projects, their cards and a full inbox push each other off the page, and answering several items in a row needs a page of its own. It is also how a project's home shows its inbox.
 
 **Your projects** is a row of cards, one per active project, those with tasks needing you first, then by name. Each card is a link as a whole, with an arrow, and shows:
 
@@ -29,7 +38,9 @@ The user home (`/`) is your inbox with your projects above it, and nothing else:
 
 The factory project has no card: it is in the project switcher and on All projects. The heading's **All projects** opens `/projects`.
 
-**Inbox** is the inbox across projects: the same list and pane as a project's [Inbox](ui-inbox.md), with the project's name as a square chip on each row. With nothing open, no controls, list or pane show; the empty state's sketch fills the page.
+### Home's Inbox
+
+Home's Inbox (`/inbox`) is the inbox across projects: the same page as a project's [Inbox](ui-inbox.md), its controls in the left sidebar, with the project's name as a square chip on each row. With nothing open, no controls, list or pane show; the empty state's sketch fills the page.
 
 **Nothing is running** is a row for a project that is active, not paused and writable while no run is going except those waiting on you. It opens the project's Queue to show why. It is read from state and never stored, so it goes as soon as a run starts.
 

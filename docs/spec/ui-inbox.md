@@ -4,9 +4,9 @@ The Inbox lists every unresolved notification, and the Needs you card is where a
 
 ## Inbox
 
-The Inbox is one view filtered by scope: a project's Inbox tab, and Home's inbox across projects ([ui-home.md](ui-home.md)), later an organization's. It keeps what blocks runs; drafts of chats wait in [Chats](ui-chats.md).
+The Inbox is one view filtered by scope: a project's Inbox tab, and Home's Inbox across projects ([ui-home.md](ui-home.md#homes-inbox)), later an organization's. It keeps what blocks runs; drafts of chats wait in [Chats](ui-chats.md).
 
-It is a quiet list beside a framed pane, side by side at every width.
+It is a quiet list beside a framed pane, side by side from 1024 px.
 
 ### The list
 
@@ -15,7 +15,7 @@ There is one list of everything unresolved, one row per task. A row shows:
 - its icon on a tinted square: what the item needs from a person, else its notification type's icon;
 - the task's title, over the need's or notification type's name and what it asks, muted;
 - its priority and its age;
-- in Home's inbox, its project.
+- in Home's Inbox, its project.
 
 What waits on a person shows one of two needs:
 
@@ -37,7 +37,7 @@ Filters, each with its count:
 
 The list is sorted by priority or by newest. The **Resolved** switch adds the resolved items, dimmed, below the open ones.
 
-A project's Inbox tab puts the filters, the sort and the switch in its left sidebar, under Show, Sort by and Include. Home's inbox keeps them above the list, until a place for that sidebar is designed there.
+The filters, the sort and the switch are in the left sidebar, under Show, Sort by and Include, in a project's Inbox and in Home's.
 
 ### The pane
 
@@ -52,16 +52,26 @@ The pane shows only what the list shows:
 - Answering an item opens the next one, or the one before when it was the last.
 - An informational item, which resolves as it is opened, stays in the pane until another is opened, so it can be read.
 
+### On a narrow window
+
+Below 1024 px the list takes the whole width and an item opens in its place, full screen, with Back to the list where it was.
+
+- Nothing opens by itself: the page opens on the list, and an item its filter no longer holds leads back to it.
+- Answering an item opens the next one, as on a wide window, so several are cleared in a row. After the last one the list shows.
+- The links under the title are the same as on a wide window, small and on one line that wraps: the task's key, the run and where it stands, each PR with its state's colour. They are never rows with a heading of their own.
+
+Why: beside a pane on a phone, a title is cut to its first letters, and the item is too narrow to read.
+
 ### Filed ideas
 
 A task a run filed on its own (`task_filed`) is news, not a request, so it is not a Needs you card. It shows as a green card that opens with "Idea.", with the task's text and two actions:
 
-- **Plan** (secondary) starts the planning workflow on the task and opens its chat. It reads **Resume planning** while the task holds a draft.
+- **Plan** (secondary) opens the task's [chat](ui-chats.md#a-chat-on-a-task-or-a-gate), ready to type in. It reads **Open chat** once the chat has started.
 - **Drop** (destructive) opens its form under the buttons ([ui-tasks.md](ui-tasks.md)).
 
 Why: a filed task is mostly an idea nobody asked for, so the person turns it into work or clears it where it arrives, without opening the task.
 
-Both show while the task is an idea or planned, and neither once it is ready, running, held or closed. Either action resolves the item.
+Both show while the task is an idea or planned, and neither once it is ready, running, held or closed. Drop resolves the item, and so does the first message of its chat.
 
 ## Needs you card
 
@@ -85,6 +95,7 @@ Every button says what it does. The actions by situation:
 | PRs wait for a review | none | **Review PR #n**: the review happens on GitHub |
 | A held task no run held | Needs human action | **Done**; **Chat** |
 | A task held by a run's end | Needs instruction | **Reschedule**; **Open the last run**; **Open the step**; **Chat** |
+| A forgotten chat keeps a ready task from starting | none | **Open chat**; **Discard chat**, which lets the task start |
 | A red default branch | none | **Plan** |
 | A project problem or a refusal | none | See [project-problems.md](project-problems.md) |
 
@@ -110,7 +121,7 @@ A task held by `fact:needs-human` with no run going shows one of two cards:
 
 **Done** and **Reschedule** release the hold: the label is removed, the item resolves, and the scheduler may start the task again. Their optional instructions go to the task's next run ([asking-a-person.md](asking-a-person.md)).
 
-**Chat** is for a person who would rather discuss the task than do what it asks. It starts the planning workflow on the task, which releases the hold as any start a person makes does, and opens its chat, where the session decides what becomes of the task.
+**Chat** is for a person who would rather discuss the task than do what it asks. It opens the task's [chat](ui-chats.md#a-chat-on-a-task-or-a-gate) and [never releases the hold](planning-sessions.md#starting): the item stays in the Inbox, its button reading **Open chat** once the chat has started, until the person answers it or the chat's outcome settles the task.
 
 When one of the framework's loops ended the run, the card writes the reason from recorded data, naming the stage by its label:
 
@@ -120,7 +131,7 @@ When one of the framework's loops ended the run, the card writes the reason from
 
 **Open the step** then opens that step on the run page. These loops are CI out of fixes or never finished, a PR that still conflicts or is still out of date after its base merges, conflicts left after the resolve sessions, and checks out of fixes that a person did not send round again. A project's own workflow may give the same data; without it, the card reads as the notification says.
 
-Held cards show only while no run is going. During a run, a request for a person is the agent's question, whose answer goes to that run.
+Held cards show only while no run but a chat's is going. During a run, a request for a person is the agent's question, whose answer goes to that run.
 
 **Run now** is off while a task is held, and no card points to it: starting by hand is not how a person answers a hold.
 

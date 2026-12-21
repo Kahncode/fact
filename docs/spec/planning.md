@@ -121,7 +121,7 @@ An *idea* is an issue labeled `fact:idea` that still needs a planning session. T
 
 fact never runs an idea, and an idea can never be marked ready.
 
-**Plan** opens its session. Only that session's commit makes it a planned task, or supersedes it. A person may also label a plan written by hand `fact:planned` in the tracker.
+**Plan** opens its session. Only that session's commit makes it a planned task, or replaces it. A person may also label a plan written by hand `fact:planned` in the tracker.
 
 The project's backlog page stays the planner's context and is edited like the spec.
 
