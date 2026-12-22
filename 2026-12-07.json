@@ -6040,5 +6040,150 @@
     "net": 773,
     "files_changed": 54,
     "largest_commit": 477
+  },
+  "rework": {
+    "14": {
+      "end": "2cb27ca3b8f218f6175bb562d16afc9422eacd40",
+      "added": 753,
+      "survived": 562,
+      "moved": 116,
+      "reworked": 75,
+      "modules": {
+        "api": {
+          "added": 95,
+          "survived": 59,
+          "moved": 24,
+          "reworked": 12
+        },
+        "cli": {
+          "added": 41,
+          "survived": 18,
+          "moved": 10,
+          "reworked": 13
+        },
+        "core": {
+          "added": 30,
+          "survived": 29,
+          "moved": 0,
+          "reworked": 1
+        },
+        "sdk": {
+          "added": 47,
+          "survived": 17,
+          "moved": 13,
+          "reworked": 17
+        },
+        "web": {
+          "added": 88,
+          "survived": 83,
+          "moved": 0,
+          "reworked": 5
+        },
+        "worker": {
+          "added": 452,
+          "survived": 356,
+          "moved": 69,
+          "reworked": 27
+        }
+      },
+      "files": {
+        "api/src/fact/api/sync/pull_requests.py": {
+          "added": 12,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 10
+        },
+        "api/tests/test_human.py": {
+          "added": 3,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/tests/test_sync_pull_requests.py": {
+          "added": 29,
+          "survived": 28,
+          "moved": 0,
+          "reworked": 1
+        },
+        "cli/src/fact/cli/sandbox_cleanup.py": {
+          "added": 27,
+          "survived": 5,
+          "moved": 10,
+          "reworked": 12
+        },
+        "cli/tests/test_sandbox_cleanup.py": {
+          "added": 14,
+          "survived": 13,
+          "moved": 0,
+          "reworked": 1
+        },
+        "core/src/fact/core/sandboxes.py": {
+          "added": 10,
+          "survived": 9,
+          "moved": 0,
+          "reworked": 1
+        },
+        "sdk/src/fact/sdk/human.py": {
+          "added": 18,
+          "survived": 0,
+          "moved": 13,
+          "reworked": 5
+        },
+        "sdk/src/fact/sdk/interactive.py": {
+          "added": 10,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 10
+        },
+        "sdk/tests/test_human.py": {
+          "added": 19,
+          "survived": 17,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/components/insights/day-charts.tsx": {
+          "added": 14,
+          "survived": 13,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/lib/day-chart.ts": {
+          "added": 6,
+          "survived": 5,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/routes/insights.test.tsx": {
+          "added": 32,
+          "survived": 29,
+          "moved": 0,
+          "reworked": 3
+        },
+        "worker/src/fact/worker/runners/sandbox_harness.py": {
+          "added": 116,
+          "survived": 108,
+          "moved": 0,
+          "reworked": 8
+        },
+        "worker/tests/test_interactive.py": {
+          "added": 33,
+          "survived": 29,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker/tests/test_plan_workflow.py": {
+          "added": 72,
+          "survived": 0,
+          "moved": 63,
+          "reworked": 9
+        },
+        "worker/tests/test_sandbox_harness.py": {
+          "added": 110,
+          "survived": 104,
+          "moved": 0,
+          "reworked": 6
+        }
+      }
+    }
   }
 }
