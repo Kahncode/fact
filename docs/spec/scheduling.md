@@ -155,7 +155,7 @@ A paused pool is unavailable, and an unavailable pool starts no new task. Who pa
 
 A project that has spent its daily budget is held the same way, alone in its pools ([Budgets](runner-pools.md#budgets)).
 
-A person's start never waits: it ignores the cap, the pool's capacity, its pause and the project's budget.
+A person's start never waits: it ignores the cap, the pool's capacity, its pause and the project's budget. A restart (the run that replaces one an upgrade or a recovery stopped) is not a person's start: the cap, the capacity, the pause and the budget all apply to it, and only the factory's [halt](operations.md#halt) refuses it besides.
 
 A run a person waits on (planning, onboarding: a light workspace) also resumes past the cap, so it gets its slot at once after every wait.
 

@@ -39,7 +39,7 @@ Every task sync pass compares the factory database with Temporal, in both direct
 
 A pass acts only on a run or workflow more than 5 minutes old, and only on Temporal's definite "not found", never while Temporal is out of reach.
 
-**A run open in the database whose workflow Temporal does not have** is recorded `stopped` with reason `lost`, and its slot is freed. Its task starts again as an upgrade restarts one: a manual start with its dependencies overridden, no failure counted, and the new run told that its previous run was lost.
+**A run open in the database whose workflow Temporal does not have** is recorded `stopped` with reason `lost`, and its slot is freed. Its task starts again as an upgrade restarts one: a restart (the factory's start, held by a pause and the budget) with its dependencies overridden, no failure counted, and the new run told that its previous run was lost.
 
 Three runs are not restarted:
 

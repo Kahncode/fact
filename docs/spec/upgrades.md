@@ -28,7 +28,7 @@ The hosted factory upgrades itself, with nobody at a runner's machine, and never
 
 5. **An old version goes once drained, within a day.** When its last open run ends, its workers stop and [everything it left is removed](#what-a-drained-version-leaves).
 
-   `upgrade.drain_limit` (24 hours) counts from when the version stopped being current, for every run alike. A run still open on it then is stopped gracefully, reason `upgrade`, with its handoff note, keeping its branch and PR. Its task starts again on the current version as a manual start, which asks for the review or its question again if it needs to.
+   `upgrade.drain_limit` (24 hours) counts from when the version stopped being current, for every run alike. A run still open on it then is stopped gracefully, reason `upgrade`, with its handoff note, keeping its branch and PR. Its task starts again on the current version as a restart, which asks for the review or its question again if it needs to. A restart releases the hold the stop added, and is held by a pool's pause and the project's budget like the scheduler's runs ([runner pools](runner-pools.md#what-a-pause-holds)). It notifies as the scheduler's runs do, not as a person's start.
 
    `upgrade.stop_limit` (10 minutes) bounds that stop. A run that has not shown `stopped` by then is terminated. Its task starts again from its pushed branch and PR with no handoff note, since every step that writes has already pushed its commits.
 
@@ -156,7 +156,7 @@ No person is involved.
 1. The scheduler stops, and the open runs and their tasks are recorded on disk, so a crash part way resumes the upgrade.
 2. Each open run is stopped gracefully on its own generation. It writes its handoff note and keeps its branch and PR.
 3. The upgrade runs as usual, with its migrations, and the old generations stop.
-4. Each recorded task starts again as a manual start, which releases the hold the stop added, and resumes from its branch with the handoff note. The scheduler turns back on if it was on.
+4. Each recorded task starts again as a restart, which releases the hold the stop added, and resumes from its branch with the handoff note. A pool's pause and the project's budget hold it as they hold any run. The scheduler turns back on if it was on.
 
 ### On the hosted factory
 

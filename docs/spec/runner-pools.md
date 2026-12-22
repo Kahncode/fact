@@ -100,6 +100,10 @@ Work that needs no runner goes on: waiting for CI, reading reviews, merging.
 
 Two runs are not held, since a person asked for them knowing of the pause: one a person started while the pool was already paused, and a planning or onboarding session, which a person is waiting on.
 
+A restart is held. It is the run an upgrade, or the recovery of a lost run, starts in place of one it stopped: the factory's own start, so no person chose to spend. It takes its slot as the scheduler's runs do, waits for the pause like any run it holds, and begins once the pause ends, with its branch, PR and handoff note kept. Another pool's restarts are not held by this one.
+
+Why: a person's start passes a pause because a person weighed it. A restart carries no such choice, and starting it through a pause spends the account's reserve the pause protects.
+
 The run's page and the runs list say what holds it and until when. There is no notification per run: the project's banner says the pool is paused.
 
 The end of a pause is caught by the next scheduling pass: a task sync, or a person clearing it. It starts new tasks and grants the slots held.
@@ -154,7 +158,7 @@ A project may set `budget_usd_per_day` in its `.fact/project.yaml`. None set: no
 
 What counts is the cost its runs' steps reported since 00:00 UTC, dry, scoring and benchmark runs included. A step with no known cost counts nothing, since a cost is never estimated ([unknown cost](../adr/2026-11-27-unknown-cost-is-null.md)), and the project's page says how many there were.
 
-At 80% the project's admins get a warning. At 100% the project is held until 00:00 UTC, by the same rule as a paused pool: no new task starts, and runs going hold at their next step that needs the runner. Only this project is held. A running session finishes, so a day can go over by what it costs.
+At 80% the project's admins get a warning. At 100% the project is held until 00:00 UTC, by the same rule as a paused pool: no new task starts, and runs going hold at their next step that needs the runner. A restart is held too, as by a pause. Only this project is held. A running session finishes, so a day can go over by what it costs.
 
 The hold is a [project problem](project-problems.md), with one action for an admin: lift it for the rest of the day.
 
