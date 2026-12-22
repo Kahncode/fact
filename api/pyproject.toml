@@ -6,7 +6,7 @@ requires-python = ">=3.15"
 dependencies = [
     "fact-core",
     "fastapi[standard]",
-    "posthog==8.17.0",
+    "posthog==8.19.1",
     "sse-starlette>=3.7.1",
     "temporalio>=1.38.0",
     "uvicorn[standard]",
