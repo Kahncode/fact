@@ -15,15 +15,15 @@ from pathlib import Path
 
 from fact.core.release_download import fetch, write_executable
 
-VERSION = "1.10.2"
+VERSION = "1.11.0"
 # each release archive's, from the release's `checksums.txt`
 SHA256 = {
-    "darwin_amd64": "84bf3eadb793f8c20ec1703b26eca2233480257ea920ff5e48de1c5084328ee4",
-    "darwin_arm64": "517b60d811253a8e2b109896ae6fbbd2f261d67bd07f8da85ba78e331f2bc0dc",
-    "linux_amd64": "83393382bc386e64e6b18fd62e2f145662e38a130b075c9c71c4ff65eacf7894",
-    "linux_arm64": "f56b84b9df7c2cccd066e6e6bced63692b15783b7876b456410cc3d7974fbcc3",
-    "windows_amd64": "0fbdf9df7e1d5d024cd032d011c4b59215e90cc9123cec0caa03ec76b4bd23a2",
-    "windows_arm64": "263efb2279d998d3de734636cfef091691253f9d4b8373a396c987056911b722",
+    "darwin_amd64": "37104a50e2bfac436ae0f618720e351639e968f1dc961050a4bcf80ed3e562d4",
+    "darwin_arm64": "ee09e808724092234551f530452f578e26622813b69815bb6af202f3dd7f31c2",
+    "linux_amd64": "aa4f18975ef08c367052549568e06f94038a6c3755c4581fa1556f5eb62fa24f",
+    "linux_arm64": "5d95ec183531597b140f330c6b0ad8be711936fec8e83cc0b4334f4a454f7bd3",
+    "windows_amd64": "f24cc086594d0527a12eba3d35081996ba592e73c16b2021fb3687f893e8edbe",
+    "windows_arm64": "7d4ccc28a96f7b2950b1e21bd69226a0e5037a480b8f6444b73760623a8e3067",
 }
 PREINSTALLED = Path("/opt/temporal/temporal")  # fact's sandbox image's: nothing to install there
 RELEASE_URL = f"https://github.com/temporalio/cli/releases/download/v{VERSION}"
