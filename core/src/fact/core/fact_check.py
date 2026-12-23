@@ -11,8 +11,8 @@ instead (`FACT_TOOLS`): the run's worker resolves them to its own fact version's
 
 A person's own coding agent, in its own repository, runs it with nothing of fact installed: `check_line` is the one
 command, with only `uv` (which also fetches Python), at a commit of fact's public repository. Onboarding's prompt names
-it (`fact.api.routers.project_onboarding`), and `GET /api/v1/version` gives it at the factory's own commit, beside
-`agent_docs_url`, the docs for agents of the factory's fact version on sofact.dev (`docs/spec/site.md`, Docs).
+it (`fact.api.routers.project_onboarding`), and `GET /api/v1/version` gives it at the factory's own commit, beside the
+address of the factory's docs for agents (`fact.core.agent_docs`).
 """
 
 FACT_CHECK = "fact_check"  # the check's name among a `Checks` step's (`fact.core.step_inputs.Check`)
@@ -20,7 +20,6 @@ FACTORY_ROLE = "factory"  # the role of fact's own repository in its `.fact/proj
 FACT_GIT = "https://github.com/Kahncode/fact"
 FACT_REF = "main"
 PYTHON = "3.15"
-AGENT_DOCS = "https://sofact.dev/docs/agents"  # the docs for agents, one folder per fact version (`site/README.md`)
 # fact's SDK commands a `Script` names alone (`run=["fact-check", ".fact"]`): run at the worker's own fact version
 FACT_TOOLS = frozenset({"fact-check", "fact-scaffold"})
 
@@ -46,8 +45,3 @@ def check_line(ref: str, fact_dir: str = ".fact") -> str:
     """
     argv = check_command(factory=False, ref=ref, fact_dir=fact_dir)
     return " ".join(f'"{arg}"' if " " in arg else arg for arg in argv)
-
-
-def agent_docs_url(version: str) -> str:
-    """Return the docs for agents of fact `version`, a URL that stays once that version's docs are published."""
-    return f"{AGENT_DOCS}/{version}/"

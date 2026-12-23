@@ -3510,6 +3510,12 @@ export interface components {
             origin: "skill" | "session";
         };
         /**
+         * AgentPage
+         * @description A page of the docs for agents, by its path under `/docs/agents/<version>/`.
+         * @enum {string}
+         */
+        AgentPage: "fact.md" | "project-folder.md" | "config.md" | "workflows.md" | "sandboxes.md" | "check.md" | "examples.md" | "sdk.md" | "api.md" | "planning.md";
+        /**
          * AgentsOut
          * @description What a prompt fact gives a person's coding agent names: fact's docs for agents and the check, at this factory.
          */
@@ -5169,6 +5175,8 @@ export interface components {
             config_problem?: string | null;
             /** Default Branch */
             default_branch: string;
+            /** Docs Pages */
+            docs_pages: components["schemas"]["AgentPage"][];
             /** Docs Url */
             docs_url: string;
             /** Fact Version */

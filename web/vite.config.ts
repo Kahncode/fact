@@ -11,7 +11,8 @@ import { defineConfig } from "vitest/config";
 
 import { HOSTED_MODE, hostedProxy, sameOriginOnly } from "./vite.hosted.ts";
 
-// The dev and preview servers forward API calls, and the local sign-in link (`/auth/local`), to the factory API
+// The dev and preview servers forward API calls, the local sign-in link (`/auth/local`) and the docs for agents, whose
+// links are on the UI's address, to the factory API
 // (`FACT_API_URL`, the local API by default). They keep the request's host, so the session cookie the sign-in sets is
 // the UI's own, sent with every call and stream, and a write's `Origin` is the host the API sees.
 // (Vite's string shorthand would rewrite the host, so each entry says `changeOrigin: false`.)
@@ -41,7 +42,7 @@ const forward: ProxyOptions = {
       }
     : undefined,
 };
-const proxy = { "/api": forward, "/auth": forward };
+const proxy = { "/api": forward, "/auth": forward, "/docs/agents": forward };
 
 // The commit the UI is built (or served by the dev server) from, shown beside the API's when the two differ. An image
 // build has no `.git`: docker/api.Dockerfile passes the commit in FACT_FACTORY_SHA.

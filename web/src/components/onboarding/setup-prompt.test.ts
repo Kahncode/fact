@@ -14,7 +14,7 @@ const FACTS = {
   task_source: "github" as const,
   runner_pool: "default",
   fact_version: "0.28.0",
-  docs_url: "https://app.sofact.dev/docs/agents/0.28.0/",
+  docs_url: "https://app.sofact.dev/docs/agents/0.28.0-3f9c1b7a2e/",
   check_command: CHECK,
   starter_files: [
     { path: ".fact/project.yaml", content: "name: widgets\nrunner_pool: default\n" },
@@ -29,7 +29,7 @@ test.each([
   expect(prompt).toContain("`widgets`");
   expect(prompt).toContain("runner pool `default`");
   expect(prompt).toContain("fact 0.28.0");
-  expect(prompt).toContain(FACTS.docs_url);
+  expect(prompt).toContain(`${FACTS.docs_url}config.md`);
   expect(prompt).toContain(CHECK);
   expect(prompt).toContain("name: widgets\nrunner_pool: default");
   expect(prompt).toContain("pull request on `trunk`");

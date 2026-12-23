@@ -68,7 +68,7 @@ Why not `uvx` from fact's `main`: every turn would fetch `main` and the first wo
 
 A prompt naming `$sdk_api` gets fact's SDK snapshot (`sdk/api-snapshot.json`): the public names and signatures of `fact.sdk`, the schemas of `.fact/project.yaml` and of a schedule file, the step and harness protocols, and the sandbox contract.
 
-The authoring rules, what fact requires of a `.fact/`, are one text, `builtin/.fact/prompts/shared/authoring.md`. AI edit's prompt places it with `$shared_authoring`, and the site's docs for agents publish the same file ([`site/README.md`](../../site/README.md)), so after changing it run `uv run python scripts/agent_docs.py`.
+The authoring rules, what fact requires of a `.fact/`, are one text per domain, `builtin/.fact/prompts/shared/authoring_config.md`, `authoring_sandboxes.md` and `authoring_workflows.md`. AI edit's prompt places all three (`$shared_authoring_config`, ...), and the docs for agents publish the same files ([`core/README.md`](../../core/README.md)), so after changing one run `uv run python scripts/agent_docs.py`.
 
 ## Analysis
 

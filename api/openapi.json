@@ -196,6 +196,23 @@
         "title": "AgentCommand",
         "type": "object"
       },
+      "AgentPage": {
+        "description": "A page of the docs for agents, by its path under `/docs/agents/<version>/`.",
+        "enum": [
+          "fact.md",
+          "project-folder.md",
+          "config.md",
+          "workflows.md",
+          "sandboxes.md",
+          "check.md",
+          "examples.md",
+          "sdk.md",
+          "api.md",
+          "planning.md"
+        ],
+        "title": "AgentPage",
+        "type": "string"
+      },
       "AgentsOut": {
         "description": "What a prompt fact gives a person's coding agent names: fact's docs for agents and the check, at this factory.",
         "properties": {
@@ -4260,6 +4277,13 @@
             "title": "Default Branch",
             "type": "string"
           },
+          "docs_pages": {
+            "items": {
+              "$ref": "#/components/schemas/AgentPage"
+            },
+            "title": "Docs Pages",
+            "type": "array"
+          },
           "docs_url": {
             "title": "Docs Url",
             "type": "string"
@@ -4313,6 +4337,7 @@
           "runner_pool",
           "fact_version",
           "docs_url",
+          "docs_pages",
           "check_command",
           "webhooks"
         ],
