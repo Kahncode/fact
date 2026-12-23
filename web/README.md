@@ -41,6 +41,7 @@ It needs an API token of yours ([the API tokens page](https://app.sofact.dev/acc
 - Never edit `src/api/schema.ts` or `src/api/limits.ts`: `pnpm gen:api` writes both from `api/openapi.json`, and CI fails while either is stale.
 - A refused call throws `refusal(error, response)` (`src/api/refusal.ts`). No call reads the answer's `detail` itself, and raw JSON never shows.
 - A text field takes its limit from `LIMITS`, never a number typed here, and its form is off while the text is over it. `src/api/limits.test.ts` lists every limited request field with the file that uses it: add a new one there.
+- A prompt for a person's own agent links a page of the docs for agents only through `agentDocUrl` (`src/lib/agent-docs.ts`): its `AgentPage` is generated from the API's list, so a page that does not exist fails the type-check.
 
 ### What a viewer may do
 

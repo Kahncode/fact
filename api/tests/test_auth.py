@@ -32,7 +32,8 @@ from httpx import ASGITransport, AsyncClient
 from people import admin_cookie, cookie_headers
 from pydantic import SecretStr
 
-PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks"}
+AGENT_DOCS = {"/docs/agents/{version}/", "/docs/agents/{version}/{page}"}
+PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks", *AGENT_DOCS}
 MANY = 50  # fewer: the enumeration missed routes
 OTHER_CLASSES = {AuthClass.USER: ["runner"], AuthClass.RUNNER: ["cookie"], AuthClass.SERVICE: ["cookie", "runner"]}
 
@@ -47,7 +48,7 @@ def app_routes(app: FastAPI) -> Iterator[tuple[str, str, list[AuthClass]]]:
                     yield method, ctx.path, route_classes(ctx.dependencies)
 
 
-def test_every_route_declares_one_class_and_one_policy_and_only_health_version_and_the_jwks_are_public(
+def test_every_route_declares_one_class_and_one_policy_and_only_health_version_the_jwks_and_the_agent_docs_are_public(
     settings: Settings,
 ) -> None:
     app = create_app(settings)

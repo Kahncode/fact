@@ -33,6 +33,7 @@ from fact.api.projects import is_onboarding, projects_by_home
 from fact.api.routers.projects import find_project, project_out
 from fact.api.schemas import ProjectOut
 from fact.api.temporal_namespaces import ensure_namespace
+from fact.core.agent_docs import AgentPage, docs_url
 from fact.core.fact_check import FACT_REF, check_line
 from fact.core.github import split_full_name
 from fact.core.models import Project, Repository
@@ -52,8 +53,6 @@ router = APIRouter(prefix="/api/v1")  # each route declares its class
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 PROJECT_NAME_MAX_CHARS = 200
-# fact's docs for agents, which each factory serves on its own address for the version it runs (`docs/spec/site.md`, Docs)
-AGENT_DOCS_PATH = "/docs/agents/{version}/"
 
 
 class ProjectCreate(BaseModel):
@@ -92,7 +91,8 @@ class Onboarding(BaseModel):
     task_source: TaskSourceChoice  # New project's choice: the home's issues, or fact's own tasks
     runner_pool: str  # the pool the starter `project.yaml` declares, which Connect a runner joins
     fact_version: str  # this factory's
-    docs_url: str  # fact's docs for agents at that version, on this factory's address
+    docs_url: str  # the index of fact's docs for agents at that version, on this factory's address; it ends with `/`
+    docs_pages: list[AgentPage]  # every page there is, each a path under `docs_url`: a prompt links no other
     check_command: str  # `fact-check` at the factory's commit, one line for the person's shell
     webhooks: bool  # a push tells the page by itself; off, the page has Check again
     starter_files: list[StarterFile] = Field(default_factory=list)
@@ -161,7 +161,8 @@ async def _onboarding(request: Request, session: AsyncSession, row: Project) -> 
         task_source=choices.task_source,
         runner_pool=SCAFFOLD_POOL,
         fact_version=version,
-        docs_url=(settings.ui.url or settings.api_url).rstrip("/") + AGENT_DOCS_PATH.format(version=version),
+        docs_url=docs_url(settings),
+        docs_pages=list(AgentPage),
         check_command=check_line(sha or FACT_REF),
         webhooks=settings.github_webhooks,
         starter_files=[StarterFile(path=f"{FACT_DIR}/{p}", content=c) for p, c in starter_files(spec).items()],

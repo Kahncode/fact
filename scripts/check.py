@@ -34,6 +34,8 @@ DOC_FILES = {"AGENTS.md", "CLAUDE.md"}
 WEB = ("web/", "web/design/", "api/openapi.json")
 NOT_PYTHON = ("web/", "site/")
 FACT_DIRS = (".fact/", "builtin/.fact/", "sdk/")
+# What the docs for agents are written from (scripts/agent_docs.py), and the pages themselves (in core/).
+AGENT_DOCS = ("builtin/.fact/prompts/shared/", "sdk/", "core/", "api/", "scripts/agent_docs", "pyproject.toml")
 # Stands for a change git could not tell: one path of each sort that runs every check.
 EVERYTHING = ("pyproject.toml", "web/package.json", ".fact/project.yaml")
 
@@ -119,9 +121,9 @@ def lint_commands(paths: list[str]) -> list[Command]:
             commands += [
                 uv("python", "-m", "fact.sdk.check", ".fact"),
                 uv("python", "-m", "fact.sdk.check", "builtin/.fact"),
-                # the site's docs for agents of this version follow the SDK and the authoring rules
-                uv("python", "scripts/agent_docs.py", "--check"),
             ]
+        if any(path.startswith(AGENT_DOCS) for path in paths):
+            commands.append(uv("python", "scripts/agent_docs.py", "--check"))
     if any(is_web(path) for path in paths):
         commands += [pnpm("lint:fix"), pnpm("format"), pnpm("typecheck")]
     return commands + lengths

@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from fact.api.factory_versions import record_current
+from fact.core.agent_docs import docs_url
 from fact.core.models import Run
 from fact.core.settings_sections import PostHogSettings, PublicTemporalSettings, SentrySettings, TemporalSettings
 from fact.core.version_models import FactoryVersion
@@ -51,9 +52,9 @@ async def test_version_names_the_apis_and_every_version_with_open_runs_oldest_fi
         (f"{OLD[:12]}+{NEXT_CONFIG}", HOME, NEXT_CONFIG),
     ]
     assert (new["factory_sha"], new["superseded_at"]) == (NEW, None)
-    # what a prompt for a person's coding agent names: the check at the API's commit, the docs of its version
+    # what a prompt for a person's coding agent names: the check at the API's commit, its own docs
     assert body["agents"] == {
-        "docs_url": "https://sofact.dev/docs/agents/0.2.0/",
+        "docs_url": docs_url(app.state.settings),
         "check_command": f'uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@{NEW}'
         '#subdirectory=sdk" fact-check .fact',
     }

@@ -98,7 +98,7 @@ The factory stores no Claude usage window and no harness credential: both belong
 - `path`: an optional local checkout.
 - `home_pushed_sha`, `base_pushed_sha`: the heads GitHub's webhooks recorded for the home and the base ([GitHub](github.md)).
 - `onboarding_choices`: New project's choices, which the starter `project.yaml` is written from ([onboarding](onboarding.md)).
-- `internal`: unused; `Project.internal` answers from the environment.
+- `internal`: every project of a development environment, none elsewhere, set at registration and at every API start ([auth](auth.md#organizations)).
 
 A project's Temporal namespace is not stored: it derives from the name.
 

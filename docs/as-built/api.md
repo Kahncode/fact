@@ -35,15 +35,23 @@ The built files need no credential, since they hold no data.
 
 `fact use` makes the build in a pinned checkout. In development Vite serves the UI from the source tree instead ([factory CLI](factory-cli.md)).
 
+## The docs for agents
+
+`GET /docs/agents/<version>/` answers the index of fact's docs for a person's own coding agent, and `GET /docs/agents/<version>/<page>` each page, as Markdown, without a sign-in (`fact.api.routers.agent_docs`). They are files shipped in `fact.core` ([`core/README.md`](../../core/README.md)), read from disk: a request without a credential reads no database. They are left out of the OpenAPI schema.
+
+`<version>` is fact's version and a digest of the pages, such as `0.28.0-3f9c1b7a2e` (`fact.core.agent_docs.docs_version`). A page is cached for a year (`immutable`), so its address must change whenever its text does, and production gets new commits every hour without fact's version moving. A digest and not the commit, because a prompt a person copied keeps working through a deploy that changed no page.
+
+A factory keeps no other version's pages. fact's version alone redirects to the current address, and any other version answers a 404 that names it. Neither is cached.
+
 ## Routes
 
-Every API route is under `/api/v1`. Outside it are only `GET /health` and the local sign-in's `GET /auth/local`.
+Every API route is under `/api/v1`. Outside it are only `GET /health`, the docs for agents and the local sign-in's `GET /auth/local`.
 
 Paths are namespaced: a level holds fixed words or one parameter, never both. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md).
 
 Every route declares one class and one policy, and a router is included only through `auth.mount`, which refuses one that does not ([Auth](auth.md)).
 
-The app has no `/docs` and no `/openapi.json` route: every route is authenticated, and the schema is the committed `api/openapi.json`.
+The app has no FastAPI `/docs` page and no `/openapi.json` route: every route declares who may call it, and the schema is the committed `api/openapi.json`.
 
 Two routers exist only in a development environment: the scheduler's on/off switch and the local sign-in.
 

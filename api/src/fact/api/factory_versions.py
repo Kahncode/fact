@@ -11,8 +11,9 @@ the runs are pinned to, so a worker on an empty disk serves them again until the
 
 from datetime import datetime
 
+from fact.core.agent_docs import docs_url
 from fact.core.enums import RunStatus
-from fact.core.fact_check import FACT_REF, agent_docs_url, check_line
+from fact.core.fact_check import FACT_REF, check_line
 from fact.core.factory_sha import UNKNOWN as UNKNOWN_SHA
 from fact.core.generations import SHORT_SHA
 from fact.core.model_columns import utcnow
@@ -93,13 +94,13 @@ class DemoOut(BaseModel):
 class AgentsOut(BaseModel):
     """What a prompt fact gives a person's coding agent names: fact's docs for agents and the check, at this factory."""
 
-    docs_url: str  # the docs for agents of the API's fact version, on sofact.dev
+    docs_url: str  # the index of the docs for agents of the version the API runs, on the factory's own address
     check_command: str  # `fact-check .fact` at the API's commit with only `uv`; at `main` when the commit is unknown
 
 
-def agents(factory_sha: str, fact_version: str) -> AgentsOut:
+def agents(factory_sha: str, settings: Settings) -> AgentsOut:
     ref = FACT_REF if factory_sha == UNKNOWN_SHA else factory_sha
-    return AgentsOut(docs_url=agent_docs_url(fact_version), check_command=check_line(ref))
+    return AgentsOut(docs_url=docs_url(settings), check_command=check_line(ref))
 
 
 class VersionOut(BaseModel):
@@ -167,7 +168,7 @@ async def version(
         telemetry=telemetry(settings),
         temporal=None if public is None else PublicTemporalOut(**public.model_dump()),
         demo=demo,
-        agents=agents(factory_sha, fact_version),
+        agents=agents(factory_sha, settings),
     )
 
 

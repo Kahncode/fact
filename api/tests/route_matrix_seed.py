@@ -252,6 +252,8 @@ async def _seed_shared(seeded: Seeded, now: datetime) -> None:
         "attempt": "1",
         "name": "log",
         "owner": "o",  # a repository's: `o/log`
+        "version": "0.0.0",  # of the docs for agents: another version's, the handler's 404
+        "page": "sdk.md",
         "experiment": "e",  # an experiment's name: a run's exposure to it
         "api_token_id": "999999",  # no one's: revoking it is the handler's 404, and no token of the matrix goes
     }

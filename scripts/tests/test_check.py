@@ -37,8 +37,8 @@ LINT = [
 FACT_CHECK = [
     "uv run python -m fact.sdk.check .fact",
     "uv run python -m fact.sdk.check builtin/.fact",
-    "uv run python scripts/agent_docs.py --check",
 ]
+AGENT_DOCS = ["uv run python scripts/agent_docs.py --check"]
 WEB_LINT = ["(in web/) pnpm lint:fix", "(in web/) pnpm format", "(in web/) pnpm typecheck"]
 LENGTHS_AND_WEB_LINT = [*WEB_LINT, *LENGTHS]  # the lengths last: the fixers change them
 
@@ -108,12 +108,12 @@ def test_a_deleted_test_file_is_not_run() -> None:
     ("paths", "lint"),
     [
         (["worker/src/fact/worker/slots.py"], LINT + LENGTHS),
-        (["sdk/src/fact/sdk/checks.py"], LINT + FACT_CHECK + LENGTHS),
+        (["sdk/src/fact/sdk/checks.py"], LINT + FACT_CHECK + AGENT_DOCS + LENGTHS),
         ([".fact/prompts/implement.md"], LINT + FACT_CHECK + LENGTHS),
         (["builtin/.fact/workflows/edit.py"], LINT + FACT_CHECK + LENGTHS),
         (["web/src/app.tsx"], LENGTHS_AND_WEB_LINT),
         (["web/design/tokens.json"], LENGTHS_AND_WEB_LINT),
-        (["api/openapi.json"], LINT + WEB_LINT + LENGTHS),
+        (["api/openapi.json"], LINT + AGENT_DOCS + WEB_LINT + LENGTHS),
         (["site/src/pages/index.astro"], LENGTHS),
     ],
 )

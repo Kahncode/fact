@@ -15,6 +15,7 @@ from fact.api.middleware import NoStoreMiddleware, RequestIdMiddleware, unhandle
 from fact.api.projects import sync_projects
 from fact.api.routers import (
     admin_halt,
+    agent_docs,
     ai_edit,
     api_tokens,
     artifacts,
@@ -155,7 +156,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
             analytics.stop()  # what is queued goes out before the process ends
             await engine.dispose()
 
-    # No /docs or /openapi.json: every route is authenticated (`fact.api.auth`); the schema is `api/openapi.json`.
+    # No FastAPI /docs or /openapi.json: every route is authenticated (`fact.api.auth`); the schema is `api/openapi.json`.
     app = FastAPI(title="fact", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(NoStoreMiddleware)
     app.add_middleware(RequestIdMiddleware)
@@ -168,6 +169,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
 def _mount_routers(app: FastAPI, settings: Settings) -> None:
     for module in (
         health,
+        agent_docs,
         projects,
         project_settings,
         repository_setup,

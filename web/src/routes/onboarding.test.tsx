@@ -21,7 +21,8 @@ const ONBOARDING: Schemas["Onboarding"] = {
   task_source: "github",
   runner_pool: "default",
   fact_version: "0.28.0",
-  docs_url: "https://app.sofact.dev/docs/agents/0.28.0/",
+  docs_url: "https://app.sofact.dev/docs/agents/0.28.0-3f9c1b7a2e/",
+  docs_pages: [],
   check_command:
     "uvx --python 3.15 --from 'fact-sdk @ git+https://github.com/Kahncode/fact@abc#subdirectory=sdk' fact-check .fact",
   webhooks: true,
