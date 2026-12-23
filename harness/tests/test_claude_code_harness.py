@@ -178,6 +178,22 @@ def test_limit_error_text_is_rate_limited_without_a_reset() -> None:
     assert (result.end, result.limit_resets_at, result.usage_windows.windows) == ("rate_limited", None, ())
 
 
+@pytest.mark.parametrize(
+    ("api_error", "end"),
+    [
+        ({"api_error_status": 401, "api_error_type": "authentication_error"}, "credential_error"),  # invalid or expired
+        ({"api_error_status": 403, "api_error": "token_revoked"}, "credential_error"),
+        ({"api_error_status": None, "api_error": "no_credential"}, "credential_error"),  # not logged in
+        ({"api_error_status": 403, "api_error": "request_forbidden"}, "error"),  # a model the account may not use
+        ({"api_error_status": 500, "api_error_type": "api_error"}, "error"),
+    ],
+)
+def test_only_a_refused_or_missing_credential_is_a_credential_error(api_error: dict[str, Any], end: str) -> None:
+    """The fields Claude Code 2.1.357 gives the `result` of a session whose API call failed."""
+    message = {"type": "result", "subtype": "success", "is_error": True, "num_turns": 1, "result": "API Error"}
+    assert protocol_result(result_from_messages([{**message, **api_error}], exit_code=1), []).end == end
+
+
 def test_rejected_event_then_a_successful_result_is_not_a_limit() -> None:
     """Claude Code can go on after a rejected event (extra usage): only a run that failed was cut short."""
     *events, result = messages(REJECTED_STREAM)

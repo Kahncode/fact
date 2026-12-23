@@ -81,7 +81,7 @@ Why the code lists them, and not the harness: each choice carries its own endpoi
 
 - **The pick belongs to the chat.** It is kept with the session, so it survives a pause and a resumed draft. A new chat starts on the default again: one expensive choice must not quietly become the norm.
 - **The model changes on any message, the harness never does.** A choice on the same harness as the session applies from the next turn. One on another harness is for a new chat only, because a harness cannot resume another's session.
-- **A choice whose secret the runner lacks is shown disabled**, naming the secret. Only the default's inputs are [required](#required-inputs) for the project's version to load.
+- **A choice whose secret the runner lacks is shown disabled**, naming the secret. No choice's secret is [required](#required-inputs) for the project's version to load.
 - **AI edit and a gate's chat offer none.** They are fact's [built-in workflows](project-config.md#built-in-workflows) and run on the project's default harness, with its runner's credentials.
 
 A harness value says how it is shown: its label ("Claude Code") and its icon, which the harnesses fact ships set. A harness with no icon of its own gets a generic one. Nothing in the UI branches on which harness it is.
@@ -212,7 +212,7 @@ The end is a field of the result, from a fixed set, never guessed from text by t
 | `answered` | Judged by its structured answer |
 | `command` | In an interactive turn, the agent ran a command of its own, such as `/compact`, and the model gave no answer. Not a failure: the result's text is shown as a notice |
 | `no_answer` | The step fails |
-| `credential_error` | A factory error: not retried, not counted toward the failure cap, the task not held, one notification |
+| `credential_error` | A [runner configuration error](runner-pools.md#a-runner-configuration-error-pauses-its-pool): the pool is paused until a person resumes it, the run waits, no failure |
 | `rate_limited` | Saved, and resumed after the reset ([runner pools](runner-pools.md#a-refused-session-waits-and-resumes)) |
 | `interrupted` | Resumed on the next attempt, as when a worker stops |
 | `error` | `failed_error` |

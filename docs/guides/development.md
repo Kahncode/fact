@@ -26,7 +26,7 @@ It runs `uv sync`, installs the git hooks and the web UI's dependencies, and put
 
 Copy `.env.example` to `.env` for local secrets. `.env` is git-ignored: secrets live only there.
 
-Set `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`. It is the secret `claude_code()` references, which the runner gives to the agent sessions alone. A runner missing a secret a project's harness references refuses that version, with a `machine` refusal.
+Set `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`. It is the secret `claude_code()` references, which the runner gives to the agent sessions alone. A step that needs a secret its runner lacks pauses the pool until you resume it.
 
 `fact dev` runs the factory's own pool by itself. To run fact's own project too, give its runner fact's `docker` pool (declared under `pools` in `.fact/project.yaml`, key `fact/docker`), which a runner serves only with a pool token:
 

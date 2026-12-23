@@ -8,9 +8,10 @@ from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.version import VERSION
 from fact.worker.generation import Refused, load_projects
-from fact.worker.load_errors import WorkflowLoadError, git_error
+from fact.worker.load_errors import git_error
 from fact.worker.loader import load_checkout
 from fact.worker.runners import LocalRunner
+from fact.worker.secrets import harness_secrets
 from home_repo import HELLO, HOME, HomeRepo, _project, with_route
 
 
@@ -83,26 +84,22 @@ class Glm(Workflow):
 """
 
 
-async def test_a_secret_the_runner_cannot_supply_refuses_the_version_there_as_a_machine_refusal(
+@pytest.mark.usefixtures("runs_local")
+async def test_a_runner_lacking_a_harness_secret_serves_the_version(
     settings: Settings, home: HomeRepo, runner: LocalRunner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "a-token-value-for-the-test")
     monkeypatch.delenv("ZAI_KEY_FOR_THIS_TEST", raising=False)
     project = "name: x\nfact: '~" + VERSION + "'\nrepositories: [{full_name: " + HOME + ", role: app}]\n"
     files = {".fact/project.yaml": project, ".fact/workflows/glm.py": AGENT_WORKFLOW, ".fact/prompts/implement.md": "x"}
     files |= {f".fact/prompts/{name}.md": "x" for name in ("answer",)}
     sha = home.push(files)
-    refs = [ProjectRef(name=_project(), home=HOME)]
     refused: list[Refused] = []
 
-    assert await load_projects(settings, runner, "f" * 40, refs, refused=refused) == []
+    refs = [ProjectRef(name=_project(), home=HOME)]
+    (version,) = await load_projects(settings, runner, "f" * 40, refs, refused=refused)
 
-    (item,) = refused
-    assert (item.refusal_class, item.settled, item.home_sha) == (RefusalClass.MACHINE, False, sha)
-    assert "ZAI_KEY_FOR_THIS_TEST" in item.error
-    assert "CLAUDE_CODE_OAUTH_TOKEN" not in item.error  # that one the runner has
-    # the control worker runs no harness: it loads the version
-    assert await load_projects(settings, runner, "f" * 40, refs, build_sandboxes=False)
+    assert (version.home_sha, refused) == (sha, [])
+    assert "ZAI_KEY_FOR_THIS_TEST" in harness_secrets(version.workflows)  # its heartbeat says it lacks it
 
 
 CHOICES_WORKFLOW = """
@@ -118,29 +115,16 @@ class Talk(Workflow):
 """
 
 
-@pytest.mark.parametrize(
-    ("held", "lacking"),
-    [
-        ("CLAUDE_CODE_OAUTH_TOKEN", "CODEX_API_KEY"),  # another choice's: it loads, the choice reported missing
-        ("CODEX_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"),  # the default's: refused, as any harness's
-    ],
-)
-async def test_only_the_default_choice_s_secret_is_required_and_another_s_missing_is_reported(
-    settings: Settings, tmp_path: Path, held: str, lacking: str
-) -> None:
+async def test_a_chat_choice_whose_secret_the_runner_lacks_is_reported(settings: Settings, tmp_path: Path) -> None:
     checkout = tmp_path / "home é"
     project = "name: x\nfact: '~" + VERSION + "'\nrepositories: [{full_name: " + HOME + ", role: app}]\n"
     files = {".fact/project.yaml": project, ".fact/workflows/talk.py": CHOICES_WORKFLOW, ".fact/prompts/talk.md": "x"}
     for name, text in with_route(files).items():
         (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         (checkout / name).write_text(text, encoding="utf-8")
-    shas = ("a" * 40 if held == "CODEX_API_KEY" else "c" * 40, "b" * 40, "f" * 40)  # each its own modules
+    shas = ("c" * 40, "b" * 40, "f" * 40)
 
-    load = load_checkout(_project(), HOME, checkout, shas, settings, build_sandboxes=False, secrets={held: "x"})
+    held = {"CLAUDE_CODE_OAUTH_TOKEN": "x"}
+    version = await load_checkout(_project(), HOME, checkout, shas, settings, build_sandboxes=False, secrets=held)
 
-    if lacking == "CODEX_API_KEY":
-        assert (await load).choices_missing == ("CODEX_API_KEY",)
-    else:
-        with pytest.raises(WorkflowLoadError, match="CLAUDE_CODE_OAUTH_TOKEN") as refused:
-            await load
-        assert refused.value.refusal_class == RefusalClass.MACHINE
+    assert version.choices_missing == ("CODEX_API_KEY",)

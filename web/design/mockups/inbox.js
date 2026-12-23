@@ -14,6 +14,7 @@ const INBOX = (() => {
     secret_scrubbed: { icon: "secret", tone: "waiting", label: "Secret scrubbed" },
     default_branch_red: { icon: "failed", tone: "waiting", label: "Default branch red" },
     runner_problem: { icon: "error", tone: "waiting", label: "Runner problem" },
+    pool_paused: { icon: "held", tone: "muted", label: "Pool paused" },
   };
 
   /** `NotificationTypeIcon`: 24 px in a row, 20 px (`sm`) in the pane and on the card. */

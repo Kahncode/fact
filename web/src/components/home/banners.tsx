@@ -47,6 +47,7 @@ function ProblemAction({ project, problem }: { project: string; problem: Problem
       return <ToSettings project={project}>Connect a runner</ToSettings>;
     case "runner_problem":
       return <ToSettings project={project}>Open Runners</ToSettings>;
+    case "pool_misconfigured":
     case "pool_reserve":
     case "pool_paused":
     case "project_paused":

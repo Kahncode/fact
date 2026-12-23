@@ -2664,6 +2664,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/runner-configuration-error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Misconfigured Pool
+         * @description Pause the run's pool until a person resumes it: one of its machines is not set up for its work.
+         */
+        post: operations["pause_misconfigured_pool_api_v1_runs__run_id__runner_configuration_error_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/scores": {
         parameters: {
             query?: never;
@@ -5692,7 +5712,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
+        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
         /** ProjectActivity */
         ProjectActivity: {
             /**
@@ -6721,6 +6741,15 @@ export interface components {
          * @enum {string}
          */
         RunWait: "gate" | "review" | "ci";
+        /** RunnerConfigurationErrorIn */
+        RunnerConfigurationErrorIn: {
+            /** Machine */
+            machine?: string | null;
+            /** Reason */
+            reason: string;
+            /** Stage Id */
+            stage_id?: string | null;
+        };
         /** RunnerHeartbeatIn */
         RunnerHeartbeatIn: {
             /** Machine Id */
@@ -13319,6 +13348,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_misconfigured_pool_api_v1_runs__run_id__runner_configuration_error_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunnerConfigurationErrorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolPause"];
+                };
             };
             /** @description Validation Error */
             422: {

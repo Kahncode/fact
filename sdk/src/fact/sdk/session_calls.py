@@ -1,0 +1,79 @@
+"""
+What an agent session is started or resumed with, and the waits it goes on after (`fact.sdk.agents`).
+
+`waited` waits out what stopped a session without being a failure of it: a usage limit until its reset
+(`fact.sdk.pool_holds`), a machine not set up for it until a person fixed it (`fact.sdk.runner_configuration`).
+"""
+
+from dataclasses import dataclass, replace
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+from temporalio import workflow
+
+with workflow.unsafe.imports_passed_through():
+    from fact.core.harness_spec import RESUME, Harness
+    from fact.core.types import StepResult
+    from fact.sdk.pool_holds import CONFIGURED_RESUMED, LIMIT_RESUMED, limit_refused
+    from fact.sdk.runner_configuration import configuration_error
+    from fact.sdk.sessions import HandBack
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
+
+
+@dataclass(frozen=True)
+class Turn:
+    """An interactive step's turn: the answer schema its `reply` and `output` add, and whether it checkpoints."""
+
+    output_schema: dict[str, Any]
+    writes: bool = True
+    message_at: datetime | None = None  # when the person's message was taken: the turn is timed from it
+
+
+@dataclass(frozen=True)
+class Options:
+    writes: bool = True
+    turn: Turn | None = None
+    message: bool = False  # `context` is the person's message to the resumed session
+    harness: Harness | None = None  # the step's own (`Agent(harness=...)`); None: its workflow's, else the SDK's
+    set_up: bool = True  # False: the checkout without the repositories' setup (`Run.checkout`)
+    hand_back: HandBack | None = None  # takes a blocked result back before it is resumed or asked (`fact.sdk.sessions`)
+    instructions: str | None = None  # an interactive turn's step context, as the harness's instructions on every turn
+
+
+@dataclass(frozen=True)
+class Call:
+    """What a session is started or resumed with."""
+
+    resume: str | None
+    context: str
+    options: Options
+
+
+async def waited(run: Run, stage_id: str, result: StepResult, first_context: str, call: Call) -> Call | None:
+    """
+    Wait out what stopped the session but is no failure of it, and return the call it goes on with; None: nothing did.
+
+    A usage limit waits for its reset, a machine not set up for it for a person's fix; a chat never waits for the
+    latter (None: its failed turn tells its person).
+    """
+    resume, options = call.resume, call.options
+    harness = run.harness(options.harness)
+    session = result.session_id if harness.can(RESUME) else None
+    if limit_refused(result):
+        await run.pool_holds.wait_for_reset(stage_id, result, session)
+        again = session is not None and options.message  # a person's message, maybe never read: sent again
+        context = call.context if again else LIMIT_RESUMED if session else first_context
+        return Call(session, context, replace(options, message=again))
+    error = configuration_error(result, harness.name)
+    if error is None:
+        return None
+    kept = session or resume
+    if not await run.pool_holds.wait_until_configured(error, stage_id, kept):
+        return None
+    if kept is not None and kept not in run.long_waits.saved:  # nothing to resume: started over
+        return Call(None, first_context, replace(options, message=False))
+    if session is None:  # nothing ran: the same call again
+        return call
+    return Call(session, call.context if options.message else CONFIGURED_RESUMED, options)

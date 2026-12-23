@@ -14,6 +14,7 @@ SCRUBBED = frozenset({
     "notifications.body",
     "notifications.refusal",  # a refused version's error, from the project's code
     "pending_instructions.body",
+    "pool_audit_log.detail",  # what a machine lacks, in a workflow's words
     "pool_pauses.reason",
     "reported_commands.commands",  # the descriptions of a repository's skills, from its files
     "projects.chat_choices",  # names and labels from the project's code
@@ -70,6 +71,9 @@ EXEMPT: dict[str, str] = {
     "prepared_sessions.task_key": _ID,
     "pool_locks.pool": _NAME,
     "pool_locks.holder": _ID,
+    "pool_audit_log.pool": _NAME,
+    "pool_audit_log.run_id": _ID,
+    "pool_audit_log.action": _ENUM,
     "pool_pauses.pool": _NAME,
     "pool_pauses.set_by": _LOGIN,
     "pool_requests.pool": _NAME,

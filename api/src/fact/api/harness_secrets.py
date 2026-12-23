@@ -8,7 +8,8 @@ The API never imports a project's code, nor `fact.sdk`, so this reads each `.fac
 every `secret("<NAME>")` call, and each harness fact ships by the secret it signs in with (`claude_code()`,
 `codex()`, `pi(provider="<provider>")`, as `fact.sdk.harnesses` declares them; `api/tests` keeps the two equal). Code
 naming no harness runs the default one, Claude Code (`fact.sdk.step_defaults.HARNESS`). A name built by code this
-cannot read is missed: a runner without it says so in its heartbeat (`missing_secrets`).
+cannot read is missed: a runner without it says so in its heartbeat (`missing_secrets`), and the step needing it pauses
+the pool (`fact.sdk.runner_configuration`).
 """
 
 import ast

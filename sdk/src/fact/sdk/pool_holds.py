@@ -18,6 +18,11 @@ the reset, `fact.worker.usage_watch`) waits too (`wait_for_reset`): it is saved,
 is no failure: it counts toward no retry and sends no notification. The timer keeps a run no pause holds (a light one,
 or one whose pause could not be written) from resuming into the same refusal at once.
 
+A runner configuration error (`fact.sdk.runner_configuration`: a secret the machine lacks, a credential refused, a
+workflow's own) pauses the pool until a person resumes it (the `pause_misconfigured_pool` control activity), and the run
+waits the same way (`wait_until_configured`), whoever started it. A pause that cannot be written is tried again after
+`UNPAUSED_WAIT`, so the run never meets the same error in a tight loop.
+
 Everything lives in Temporal's history (the activity's answer, the timer, the grant), so a worker restart loses nothing.
 
 `PoolHoldSteps` uses the run's `input`, `workflow`, `stopping`, `stop_requested`, `slots`, `long_waits`, `human` and
@@ -30,15 +35,22 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import READ_POOL_HOLD
-    from fact.core.activity_inputs import PoolHoldInput
+    from fact.core.activity_contract import PAUSE_MISCONFIGURED_POOL, READ_POOL_HOLD, machine_of
+    from fact.core.activity_inputs import MisconfiguredPoolInput, PoolHoldInput
     from fact.core.harness_protocol import LIMIT_RESETS_OUTPUT, SESSION_END_OUTPUT
+    from fact.core.payload_text import cut_text
     from fact.core.pool_pause import PoolHoldAnswer
     from fact.core.types import StepResult
     from fact.core.usage_reserve import RESET_MARGIN
     from fact.sdk.component import Component
+    from fact.sdk.runner_configuration import RunnerConfigurationError
 
 LIMIT_WAIT = timedelta(hours=1)  # how long a refused session waits when its harness gave no reset
+UNPAUSED_WAIT = timedelta(minutes=10)  # before pausing a misconfigured pool is tried again
+REASON_MAX_BYTES = 1500  # of a runner configuration error, as the pause's reason (the API refuses over 2000 characters)
+CONFIGURED_RESUMED = (
+    "the machine was not set up for this session, and a person has fixed it since: go on where you were."
+)
 LIMIT_RESUMED = "the account's usage limit stopped the session, and it has reset since: go on where you were."
 
 
@@ -92,6 +104,47 @@ class PoolHoldSteps(Component):
         finally:
             run.human.note_waiting(None)
         await run.slots.acquire(waiting)
+
+    async def wait_until_configured(
+        self, error: RunnerConfigurationError, stage_id: str | None = None, session: str | None = None
+    ) -> bool:
+        """
+        Pause the run's pool for `error`, raised at `stage_id`, and wait until a person resumed it, `session` saved.
+
+        The caller then runs again what raised it. False for a chat, which only pauses the pool: a pause never holds one,
+        and its person is told at once.
+        """
+        run = self.run
+        reason = cut_text(str(error) or type(error).__name__, REASON_MAX_BYTES)
+        spec = MisconfiguredPoolInput(
+            run_id=run.input.run_id,
+            stage_id=stage_id,
+            machine=machine_of(run.handle.task_queue if run.handle else None, run.input.runner_pool),
+            reason=reason,
+        )
+        workflow.logger.warning("the runner is not set up for %s: %s", stage_id, reason)
+        paused = await self._pause(spec)
+        if run.chat:
+            return False
+        await run.long_waits.enter(stage_id if session else None, session)
+        waiting = f"held: {reason}"
+        while not paused:
+            run.human.note_waiting(waiting)
+            try:
+                await workflow.sleep(UNPAUSED_WAIT)
+            finally:
+                run.human.note_waiting(None)
+            paused = await self._pause(spec)
+        await run.slots.acquire(waiting, past_cap=False)  # never past the pause, a light workspace's run either
+        return True
+
+    async def _pause(self, spec: MisconfiguredPoolInput) -> bool:
+        try:
+            await self.run.activity(PAUSE_MISCONFIGURED_POOL, spec, type(None))
+        except ActivityError as exc:
+            workflow.logger.warning("pausing the misconfigured pool failed: %s", exc.cause or exc)
+            return False
+        return True
 
     @staticmethod
     def _reset(result: StepResult) -> datetime:

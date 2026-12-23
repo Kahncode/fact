@@ -5506,6 +5506,7 @@
           "repository_to_confirm",
           "no_runner",
           "runner_problem",
+          "pool_misconfigured",
           "deprecated_config",
           "pool_reserve",
           "budget_reached",
@@ -8404,6 +8405,45 @@
         ],
         "title": "RunWait",
         "type": "string"
+      },
+      "RunnerConfigurationErrorIn": {
+        "properties": {
+          "machine": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RunnerConfigurationErrorIn",
+        "type": "object"
       },
       "RunnerHeartbeatIn": {
         "properties": {
@@ -21573,6 +21613,56 @@
           }
         },
         "summary": "Report Commands"
+      }
+    },
+    "/api/v1/runs/{run_id}/runner-configuration-error": {
+      "post": {
+        "description": "Pause the run's pool until a person resumes it: one of its machines is not set up for its work.",
+        "operationId": "pause_misconfigured_pool_api_v1_runs__run_id__runner_configuration_error_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunnerConfigurationErrorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolPause"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Misconfigured Pool"
       }
     },
     "/api/v1/runs/{run_id}/scores": {
