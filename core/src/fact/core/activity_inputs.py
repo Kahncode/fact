@@ -115,12 +115,14 @@ class PoolHoldInput(_Input):
 
 
 class MisconfiguredPoolInput(_Input):
-    """A step raised a runner configuration error: pause the run's pool until a person resumes it."""
+    """A runner configuration error, or an error of the workflow's code: pause the run's pool until a person resumes it."""
 
     run_id: str
     stage_id: str | None = None  # the step; None: raised before any
     machine: str | None = None  # the machine that lacks something; None: not known (no workspace, a GitHub job)
-    reason: str  # what it lacks and how to fix it, never a value
+    reason: str  # what it lacks and how to fix it, never a value; or the code error with its file and line
+    file: str | None = None  # a workflow code error's file, such as `.fact/workflows/<name>.py`; None: the machine's
+    line: int | None = None
 
 
 class GateOpenedInput(_Input):

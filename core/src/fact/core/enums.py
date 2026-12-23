@@ -51,11 +51,13 @@ class RunOutcome(StrEnum):
 
 
 class RunEndCause(StrEnum):
-    """How the stage that ended a run `needs_human` ended it (`fact.core.run_end.RunEnd`): the loop's mechanism."""
+    """How the stage that ended a run ended it (`fact.core.run_end.RunEnd`): the loop's mechanism, or an error."""
 
     OUT_OF_ATTEMPTS = "out_of_attempts"  # still not passing after the stage's limit of attempts
     TIMED_OUT = "timed_out"  # the stage never finished, such as CI that never reported
     NOT_PASSED = "not_passed"  # the stage did not pass, and another attempt would not help
+    # the workflow's code raised an error at the stage: a `failed` run, which counts toward no failure cap
+    CODE_ERROR = "code_error"
 
 
 class OutputType(StrEnum):

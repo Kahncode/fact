@@ -14,7 +14,7 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
 | `no_runner` | no runner of its pool is connected; a `github` pool never has this | error |
 | `runner_problem` | a runner holds its slots (Docker down, the project not running on it) or refused the project; one per machine | error, or warning while another runner of the pool can work |
-| `pool_misconfigured` | fact paused the pool: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)) | error |
+| `pool_misconfigured` | fact paused the pool: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)), or a workflow's code raised an error ([run lifecycle](run-lifecycle.md#workflow-code-errors)) | error |
 | `pool_reserve` | a runner paused the pool for its usage | warning |
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
 | `project_paused` | a person paused the project | info |
@@ -22,6 +22,8 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `default_branch_red` | a repository's default branch has a failed check; one per repository | warning |
 
 The API's own read of `.fact/project.yaml` counts for `config_refused` only when the file is missing, does not parse or does not validate, and only while no worker's refusal says it already. A read that fails because GitHub is unreachable neither raises nor clears it.
+
+A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner and Inbox card show **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
 
 Two more cases have names in the model, `repository_to_confirm` and `deprecated_config`, but nothing produces them: they are never listed.
 

@@ -2675,7 +2675,7 @@ export interface paths {
         put?: never;
         /**
          * Pause Misconfigured Pool
-         * @description Pause the run's pool until a person resumes it: one of its machines is not set up for its work.
+         * @description Pause the run's pool until a person resumes it: a machine of it is not set up, or its workflow's code failed.
          */
         post: operations["pause_misconfigured_pool_api_v1_runs__run_id__runner_configuration_error_post"];
         delete?: never;
@@ -5618,6 +5618,10 @@ export interface components {
          * @description A pool's stored pause, as `GET /api/v1/pools` and the scheduler preview show it.
          */
         PoolPause: {
+            /** File */
+            file?: string | null;
+            /** Line */
+            line?: number | null;
             /** Paused Until */
             paused_until: string | null;
             /** Pool */
@@ -6456,10 +6460,10 @@ export interface components {
         };
         /**
          * RunEndCause
-         * @description How the stage that ended a run `needs_human` ended it (`fact.core.run_end.RunEnd`): the loop's mechanism.
+         * @description How the stage that ended a run ended it (`fact.core.run_end.RunEnd`): the loop's mechanism, or an error.
          * @enum {string}
          */
-        RunEndCause: "out_of_attempts" | "timed_out" | "not_passed";
+        RunEndCause: "out_of_attempts" | "timed_out" | "not_passed" | "code_error";
         /**
          * RunHold
          * @description What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why.
@@ -6743,6 +6747,10 @@ export interface components {
         RunWait: "gate" | "review" | "ci";
         /** RunnerConfigurationErrorIn */
         RunnerConfigurationErrorIn: {
+            /** File */
+            file?: string | null;
+            /** Line */
+            line?: number | null;
             /** Machine */
             machine?: string | null;
             /** Reason */

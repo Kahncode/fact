@@ -47,6 +47,7 @@ function attempts(limit: number): string {
 function endedHow(end: RunEnd): string {
   if (end.cause === "timed_out") return "timed out.";
   if (end.cause === "not_passed") return "did not pass.";
+  if (end.cause === "code_error") return "met an error in the workflow's code.";
   return end.limit == null
     ? "ran out of attempts."
     : `still not passing after ${attempts(end.limit)}.`;

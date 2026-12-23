@@ -128,6 +128,8 @@ A chat is never held. The pool is paused, and its turn says the error to its per
 
 A pause that cannot be written is tried again every 10 minutes, so a run never meets the same error in a tight loop.
 
+An error a workflow's code raised pauses the pool the same way, but its run ends instead of waiting: [workflow code errors](run-lifecycle.md#workflow-code-errors). The call then carries the `file` and `line`, kept on the pause, and the reason names them instead of the machine.
+
 It is the project problem `pool_misconfigured`, whose Inbox item is its one notification ([project problems](project-problems.md)), and a row of [`pool_audit_log`](database.md#pool-audit-entry).
 
 ## Usage watch

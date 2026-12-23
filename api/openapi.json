@@ -5216,6 +5216,28 @@
       "PoolPause": {
         "description": "A pool's stored pause, as `GET /api/v1/pools` and the scheduler preview show it.",
         "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
           "paused_until": {
             "anyOf": [
               {
@@ -7511,11 +7533,12 @@
         "type": "object"
       },
       "RunEndCause": {
-        "description": "How the stage that ended a run `needs_human` ended it (`fact.core.run_end.RunEnd`): the loop's mechanism.",
+        "description": "How the stage that ended a run ended it (`fact.core.run_end.RunEnd`): the loop's mechanism, or an error.",
         "enum": [
           "out_of_attempts",
           "timed_out",
-          "not_passed"
+          "not_passed",
+          "code_error"
         ],
         "title": "RunEndCause",
         "type": "string"
@@ -8408,6 +8431,30 @@
       },
       "RunnerConfigurationErrorIn": {
         "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
           "machine": {
             "anyOf": [
               {
@@ -21617,7 +21664,7 @@
     },
     "/api/v1/runs/{run_id}/runner-configuration-error": {
       "post": {
-        "description": "Pause the run's pool until a person resumes it: one of its machines is not set up for its work.",
+        "description": "Pause the run's pool until a person resumes it: a machine of it is not set up, or its workflow's code failed.",
         "operationId": "pause_misconfigured_pool_api_v1_runs__run_id__runner_configuration_error_post",
         "parameters": [
           {

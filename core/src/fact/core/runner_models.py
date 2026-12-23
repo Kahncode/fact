@@ -62,6 +62,9 @@ class PoolPause(Base):
     # when the pool became paused: kept while a pause is moved later or replaced before it ends, so a run a person
     # started meanwhile stays one started while the pool was paused (`PoolPause.holds`)
     since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # fact's pause for an error of a workflow's code: its file and line; NULL for every other pause
+    file: Mapped[str | None] = mapped_column(String(500))
+    line: Mapped[int | None] = mapped_column(Integer)
 
 
 class GitHubDispatch(Base):

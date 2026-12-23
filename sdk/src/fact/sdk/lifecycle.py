@@ -12,6 +12,7 @@ run, whatever happened:
   `nothing_to_do` answer, or its answer after a person did what it asked) and the run recorded only the tasks it
   filed; that reason is then its summary;
 - a step ends the run (`RunEnded`: a required step that did not pass, a loop a person ended): its outcome;
+- the workflow's code raises an error: outcome `failed`, its pool paused (`fact.sdk.workflow_errors`);
 - a Temporal failure escapes `steps()`: outcome `failed`, and the workflow fails after its end is recorded;
 - a person stopped the run (Stop on its page): `stop` (`fact.sdk.stop`).
 
@@ -48,6 +49,7 @@ with workflow.unsafe.imports_passed_through():
         NotificationSeverity,
         NotificationType,
         OutputType,
+        RunEndCause,
         RunOutcome,
         StartedBy,
     )
@@ -56,9 +58,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import RunEnded, failure_summary, filed_tasks
+    from fact.sdk.outcomes import failure_summary, filed_tasks
     from fact.sdk.run_workspace import is_chat
-    from fact.sdk.runner_configuration import RunnerConfigurationError
+    from fact.sdk.workflow_errors import run_steps
 
 BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
@@ -83,8 +85,8 @@ class LifecycleSteps(Component):
         """
         Run the lifecycle steps around `steps()` (module docstring) and return how the run ended.
 
-        Any exception but a Temporal failure or a cancellation is a bug in workflow code: it fails the workflow task,
-        which Temporal retries once the code is fixed, so the run is not recorded as finished.
+        An error `steps()` raises ends the run (`fact.sdk.workflow_errors`). One the framework itself raises around it is
+        a bug of fact: it fails the workflow task, which Temporal retries, so the run is not recorded as finished.
         """
         run = self.run
         run.start(run_input)
@@ -97,7 +99,7 @@ class LifecycleSteps(Component):
         try:
             await run.record(RECORD_RUN_STARTED, started)
             await run.tasks.report("run_started")
-            ended = await self._steps()
+            ended = await run_steps(run)
             if not run.stop_requested() and (ended is None or ended.outcome != RunOutcome.STOPPED):
                 await run.follow_up_steps.file()
         except (FailureError, asyncio.CancelledError) as exc:  # a canceled activity may raise either
@@ -111,22 +113,6 @@ class LifecycleSteps(Component):
         if run.stop_requested() and not self._done(result):
             return await run.stops.stop()  # stopped as it ended: free the branch for the restart
         return await self.end_run(result)
-
-    async def _steps(self) -> RunResult | None:
-        """
-        Run the project's `steps()`; a step that ends the run (`RunEnded`) gives its end.
-
-        A runner configuration error it raises itself waits for a person's fix, then `steps()` runs again.
-        """
-        while True:
-            try:
-                return await self.run.workflow.fact_steps()
-            except RunEnded as end:
-                return end.result
-            except RunnerConfigurationError as exc:
-                stage, _ = self.run.human.position()
-                if not await self.run.pool_holds.wait_until_configured(exc, stage):
-                    return RunResult(outcome=RunOutcome.FAILED, summary=str(exc))
 
     async def end_run(self, result: RunResult, detail: str | None = None) -> RunResult:
         """Write the note, record the end, report it (`detail`, else the summary), notify, tear down."""
@@ -211,9 +197,12 @@ class LifecycleSteps(Component):
         does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing,
         and neither does a planning run's `stopped` (its draft waits in Chats, `fact.sdk.interactive_drafts`) nor
         an editing session's open PR (AI edit's Open PR: the person who asked for it reviews it on GitHub), nor a
-        workflow that notifies no end (`notify_end`: a gate's chat).
+        workflow that notifies no end (`notify_end`: a gate's chat), nor a workflow code error, whose paused pool is the
+        project's one notification.
         """
         if self._planning_stop(result) or not type(self.run.workflow).notify_end:
+            return
+        if result.end is not None and result.end.cause == RunEndCause.CODE_ERROR:
             return
         state = self.change_set_state() if result.outcome == RunOutcome.SUCCEEDED else None
         human = self.run.human

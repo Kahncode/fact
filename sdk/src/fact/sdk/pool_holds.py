@@ -23,6 +23,9 @@ workflow's own) pauses the pool until a person resumes it (the `pause_misconfigu
 waits the same way (`wait_until_configured`), whoever started it. A pause that cannot be written is tried again after
 `UNPAUSED_WAIT`, so the run never meets the same error in a tight loop.
 
+An error of the workflow's code (`fact.sdk.workflow_errors`) pauses the pool the same way (`pause_for_code_error`), but the
+run then ends instead of waiting.
+
 Everything lives in Temporal's history (the activity's answer, the timer, the grant), so a worker restart loses nothing.
 
 `PoolHoldSteps` uses the run's `input`, `workflow`, `stopping`, `stop_requested`, `slots`, `long_waits`, `human` and
@@ -30,6 +33,7 @@ Everything lives in Temporal's history (the activity's answer, the timer, the gr
 """
 
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
@@ -44,6 +48,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.usage_reserve import RESET_MARGIN
     from fact.sdk.component import Component
     from fact.sdk.runner_configuration import RunnerConfigurationError
+
+if TYPE_CHECKING:
+    from fact.sdk.workflow_errors import CodeError
 
 LIMIT_WAIT = timedelta(hours=1)  # how long a refused session waits when its harness gave no reset
 UNPAUSED_WAIT = timedelta(minutes=10)  # before pausing a misconfigured pool is tried again
@@ -115,28 +122,51 @@ class PoolHoldSteps(Component):
         and its person is told at once.
         """
         run = self.run
-        reason = cut_text(str(error) or type(error).__name__, REASON_MAX_BYTES)
-        spec = MisconfiguredPoolInput(
-            run_id=run.input.run_id,
-            stage_id=stage_id,
-            machine=machine_of(run.handle.task_queue if run.handle else None, run.input.runner_pool),
-            reason=reason,
-        )
-        workflow.logger.warning("the runner is not set up for %s: %s", stage_id, reason)
+        spec = self._pause_input(str(error) or type(error).__name__, stage_id)
+        workflow.logger.warning("the runner is not set up for %s: %s", stage_id, spec.reason)
         paused = await self._pause(spec)
         if run.chat:
             return False
         await run.long_waits.enter(stage_id if session else None, session)
-        waiting = f"held: {reason}"
+        waiting = f"held: {spec.reason}"
+        if not paused:
+            await self._pause_later(spec, waiting)
+        await run.slots.acquire(waiting, past_cap=False)  # never past the pause, a light workspace's run either
+        return True
+
+    async def pause_for_code_error(self, error: CodeError, stage_id: str | None) -> None:
+        """
+        Pause the run's pool for an error its workflow's code raised at `stage_id`; the caller then ends the run.
+
+        It returns once the pool is paused (a chat's, once tried): the run counts toward no failure cap, so its task
+        would otherwise start again at once, for ever.
+        """
+        spec = self._pause_input(str(error), stage_id)
+        spec = spec.model_copy(update={"file": error.file, "line": error.line})
+        if await self._pause(spec) or self.run.chat:
+            return
+        await self.run.slots.release()
+        await self._pause_later(spec, f"pausing the pool: {spec.reason}")
+
+    def _pause_input(self, reason: str, stage_id: str | None) -> MisconfiguredPoolInput:
+        run = self.run
+        return MisconfiguredPoolInput(
+            run_id=run.input.run_id,
+            stage_id=stage_id,
+            machine=machine_of(run.handle.task_queue if run.handle else None, run.input.runner_pool),
+            reason=cut_text(reason, REASON_MAX_BYTES),
+        )
+
+    async def _pause_later(self, spec: MisconfiguredPoolInput, waiting: str) -> None:
+        """Try the pause that could not be written again every `UNPAUSED_WAIT`, until it is."""
+        paused = False
         while not paused:
-            run.human.note_waiting(waiting)
+            self.run.human.note_waiting(waiting)
             try:
                 await workflow.sleep(UNPAUSED_WAIT)
             finally:
-                run.human.note_waiting(None)
+                self.run.human.note_waiting(None)
             paused = await self._pause(spec)
-        await run.slots.acquire(waiting, past_cap=False)  # never past the pause, a light workspace's run either
-        return True
 
     async def _pause(self, spec: MisconfiguredPoolInput) -> bool:
         try:

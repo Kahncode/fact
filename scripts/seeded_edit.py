@@ -34,7 +34,7 @@ OUTPUT = {"title": "chore: raise the fact range", "summary": "Raises the `fact` 
 PATH = ".fact/project.yaml"
 DIFF = (
     f"diff --git a/{PATH} b/{PATH}\n--- a/{PATH}\n+++ b/{PATH}\n"
-    '@@ -1,2 +1,2 @@\n name: demo\n-fact: "~0.1"\n+fact: "~0.9"\n'
+    '@@ -1,2 +1,2 @@\n name: demo\n-fact: "~0.1"\n+fact: ">=0.9"\n'
 )
 PR_NUMBER = 50  # the made-up PR Open PR "opens"
 

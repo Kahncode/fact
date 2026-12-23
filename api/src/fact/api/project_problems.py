@@ -20,7 +20,8 @@ Inbox, resolved by the same state:
    `fact.api.routers.runner_projects`); one per machine, an error while no runner of the pool can take work, else a
    warning.
 `pool_misconfigured`, after case 5: fact paused the pool for a runner configuration error a step raised, a machine not
-   set up for its work (`fact.api.routers.runner_configuration`), until a person resumes it: an error.
+   set up for its work, or for an error a workflow's code raised, whose file and line are its `refusal`'s
+   (`fact.api.routers.runner_configuration`), until a person resumes it: an error.
 7. `pool_reserve`: the pool is paused by a runner's usage reserve, until its reset: a warning.
 8. `budget_reached`: the project spent its daily budget (`fact.api.budgets`), held until 00:00 UTC unless an admin
    lifted it for today: a warning.
@@ -166,9 +167,15 @@ def _pool_problems(state: ProblemState) -> list[ProjectProblem]:
 
 
 def _paused(project: str, pause: PoolPause) -> ProjectProblem:
-    """Return the pool's pause as the problem of who set it: fact (a machine to set up), a reserve or a person."""
-    name = pool_name(pause.pool)
-    if pause.misconfigured:
+    """Return the pool's pause as the problem of who set it: fact (a machine or a workflow to fix), a reserve or a person."""
+    name, refusal = pool_name(pause.pool), None
+    if pause.misconfigured and pause.file is not None:
+        case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR
+        title = f"Runner pool `{name}` paused by an error in a workflow's code: {pause.reason}"
+        refusal = Refusal(
+            refusal_class=RefusalClass.PROJECT, worker=RefusalWorker.RUNNER, file=pause.file, line=pause.line
+        )
+    elif pause.misconfigured:
         case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR
         title = f"Runner pool `{name}` paused until its runner is set up: {pause.reason}"
     elif pause.paused_until is not None:
@@ -188,6 +195,7 @@ def _paused(project: str, pause: PoolPause) -> ProjectProblem:
         pool=pause.pool,
         paused_until=pause.paused_until,
         reason=pause.reason,
+        refusal=refusal,
     )
 
 

@@ -7,7 +7,7 @@
 
   function general(n, f) {
     const tracker = `GitHub Issues on <code>${f ? "acme/factory" : "acme/atlas"}</code>`;
-    const pairs = [["Name", mono(f ? "_factory" : DATA.project)], ["Task tracker", tracker], ["fact versions", mono("~0.28.0")], ["Plan workflow", mono("plan")], ["Agent harnesses", "In each workflow's code"]];
+    const pairs = [["Name", mono(f ? "_factory" : DATA.project)], ["Task tracker", tracker], ["fact versions", mono(">=0.28")], ["Plan workflow", mono("plan")], ["Agent harnesses", "In each workflow's code"]];
     return P.section("General", P.fields(pairs, n), f ? "" : P.pen());
   }
 
