@@ -1,0 +1,98 @@
+// Inbox: Home's Inbox (`/inbox`, spec ui-home.md, Home's Inbox): every project's inbox in one, each row tagged with its
+// project, a project running nothing as its own row, and the factory's problems grouped first under Factory.
+(() => {
+  const { ITEMS, row, rows, needsCard, gateCard } = INBOX;
+  const COUNTS = { All: 17, "Needs human action": 3, "Needs instruction": 5, Reviews: 2, Ideas: 1, Failures: 3 };
+
+  Object.assign(INBOX.TASKS, {
+    "#87": { title: "Reconcile the March statements", state: ["waiting", "Needs you"], priority: "high", labels: ["type:feature", "complexity:standard"], text: ["Match each bank line of March to a ledger entry and list what is left over."], runs: [["waiting", "run_01JF3T6L", "Implement", "15 min ago"]] },
+    "#85": { title: "Export the ledger as CSV", state: ["waiting", "Review"], priority: "medium", labels: ["type:feature", "complexity:trivial"], text: ["An Export button on the ledger page that downloads the filtered entries as CSV."], runs: [["waiting", "run_01JF3H1D", "Review", "2 h ago"]] },
+  });
+
+  /** A factory problem: a setting of the factory refuses a project's version; it appears nowhere else. */
+  const FACTORY = {
+    state: "Factory problem",
+    row: { look: "error", title: "The worker refused the newest `.fact/` of ledger", ask: "runner pool `gpu` is not in the factory's settings", age: "35 min", unread: true },
+    pane: {
+      title: "The worker refused the newest `.fact/` of ledger: runs use the previous version.",
+      card: () =>
+        needsCard({
+          look: "error",
+          reason: "Runner pool `gpu` is not in the factory's settings. It is in the factory: no change in a project fixes it.",
+          message: "ledger's `.fact/project.yaml` names runner pool `gpu`, which this factory does not have.",
+          body: "<p class=\"fx-reading\">Whoever runs the factory fixes it: provide runner pool <code>gpu</code> in the factory's settings, or name one the factory has in the project's <code>.fact/project.yaml</code>.</p>",
+          actions: btn("Open .fact/project.yaml", { size: "sm", after: "external" }) + btn("Open Pools", { size: "sm", icon: "pools", to: ["admin"] }),
+        }),
+    },
+  };
+  const QUESTION = {
+    state: "A project's item",
+    row: { key: "#87", look: "instruction", ask: "Should a missing receipt fail the run or be listed?", priority: "high", age: "15 min", unread: true, project: "ledger" },
+    pane: { stage: "Implement", attempt: 1, title: "Should a missing receipt fail the run or be listed?", run: { status: "waiting", text: "waiting at Implement" }, card: (o) => gateCard("instruction", "Four March lines have no receipt. Should a missing receipt fail the reconciliation, or be listed at the end for a person?", { choices: ["Fail the run", "List them at the end"], ...o }) },
+  };
+  const REVIEW = { row: { key: "#85", look: "prs_ready", ask: "PR #96 waits for your review", priority: "medium", age: "2 h", project: "ledger" } };
+  const ROW_TITLE = (each) => ({ ...each.row, title: each.row.title ?? INBOX.TASKS[each.row.key].title, project: each.row.project ?? "atlas" });
+
+  /** The rows below Factory: atlas's and ledger's, by priority then newest. */
+  const PROJECT_ROWS = (() => {
+    const all = [QUESTION, ...ITEMS.filter((each) => each.row.key), REVIEW];
+    const rank = { urgent: 0, high: 1, medium: 2, low: 3 };
+    const sorted = all.sort((a, b) => rank[a.row.priority] - rank[b.row.priority]);
+    return [...sorted, ...ITEMS.filter((each) => !each.row.key)];
+  })();
+  /** Where a row leads: a Home item of its own, else the same item in its project's Inbox. */
+  const target = (each) => (each === QUESTION ? ["home-inbox", QUESTION.state] : each.state ? ["inbox", each.state] : undefined);
+
+  function list(opened) {
+    const factory = `<p class="fx-igroup">Factory</p>${rows(row(FACTORY.row, { opened: opened === FACTORY, to: ["home-inbox", FACTORY.state] }))}`;
+    const others = PROJECT_ROWS.map((each) => row(ROW_TITLE(each), { opened: opened === each, to: target(each) })).join("");
+    return `${rows(INBOX.idleRow("ledger"))}<div class="stack" style="gap:4px">${factory}</div>${rows(others)}`;
+  }
+
+  const OPENS = { "Every project": [FACTORY, {}], "Factory problem": [FACTORY, {}], "A project's item": [QUESTION, {}], "Read-only project": [QUESTION, { readOnly: true }], "Views sheet": [FACTORY, {}] };
+  const LIST_STATES = ["Empty", "Loading", "Error"];
+
+  function desktop(state) {
+    const head = `<div class="head">${pageHead("Inbox")}</div>`;
+    if (state === "Empty") return page(`${pageHead("Inbox")}<div class="fx-iwhole">${empty("coffee", "Nothing in your inbox", "You're free!", "page")}</div>`);
+    if (LIST_STATES.includes(state)) {
+      const body = state === "Loading" ? loading("Loading the inbox…") : errorBox("Could not load the inbox.");
+      return page(`<div class="fx-inbox"><div class="side">${INBOX.side({ dash: true })}</div>${head}<section class="items">${body}</section><div class="pane"></div></div>`);
+    }
+    const [opened, o] = OPENS[state];
+    const pane = INBOX.pane(opened, { keys: true, ...o });
+    return page(`<div class="fx-inbox"><div class="side">${INBOX.side({ counts: COUNTS })}</div>${head}<section class="items" aria-label="Inbox items">${list(opened)}</section><div class="pane">${pane}</div></div>`);
+  }
+
+  function phoneList(state) {
+    const head = `<h2 style="font-size:24px;line-height:32px">Inbox</h2>`;
+    if (state === "Empty") return head + empty("coffee", "Nothing in your inbox", "You're free!", "section");
+    if (state === "Loading") return head + loading("Loading the inbox…");
+    if (state === "Error") return head + errorBox("Could not load the inbox.");
+    const idle = `<div class="fx-list"><div class="it"${go("tasks")}><span style="color:var(--status-waiting)">${icon("queue", "lg")}</span><span class="x"><b>Nothing is running</b><span class="cap" style="font-size:13px">Open the queue to feed it</span><span class="sub">${tag("ledger", true)}</span></span></div></div>`;
+    const factory = `<p class="fx-igroup" style="padding:0">Factory</p>${INBOX.phoneRows([{ r: FACTORY.row, to: ["home-inbox", FACTORY.state] }])}`;
+    const entries = PROJECT_ROWS.map((each) => ({ r: ROW_TITLE(each), to: target(each) }));
+    const sheetOpen = state === "Views sheet" ? INBOX.viewSheet(COUNTS) : "";
+    return head + INBOX.viewButton("All", COUNTS.All) + idle + factory + INBOX.phoneRows(entries) + sheetOpen;
+  }
+  const onList = (state) => state === "Every project" || state === "Views sheet" || LIST_STATES.includes(state);
+
+  function phone(state) {
+    if (onList(state)) return phoneList(state);
+    const [opened, o] = OPENS[state];
+    return INBOX.pane(opened, { phone: true, ...o });
+  }
+
+  screen({
+    id: "home-inbox",
+    area: "Home",
+    name: "Home: Inbox",
+    frame: "home",
+    tab: "Inbox",
+    note: "Every project's inbox in one place, each item tagged with its project. A project with nothing running is a row of its own, and the factory's problems come first.",
+    states: ["Every project", "Factory problem", "A project's item", "Read-only project", "Views sheet", "Empty", "Loading", "Error"],
+    desktop,
+    phone,
+    narrow: (state) => (onList(state) ? {} : { back: true, title: "Inbox", line: "Home" }),
+  });
+})();

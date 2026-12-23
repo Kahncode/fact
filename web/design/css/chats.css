@@ -1,0 +1,54 @@
+/* Chats (mockups/chats.js, chat*.js): the Chats page's list sidebar beside the open chat, the session page's header,
+   conversation, side panel and the narrow layout's chat; translated from web/src/components/chats/ and plan/. Tokens only. */
+
+/* the page: the list as its left sidebar, the open chat taking the rest of the window (ChatsView, PlanLayout) */
+.fx-chatsview { flex: 1; display: flex; min-height: 820px; min-width: 0; }
+.fx-chatlist { width: 256px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 24px 16px 12px; border-right: 1px solid var(--border); }
+.fx-chatlist .fx-chats { width: auto; }
+.fx-chatlist .fx-chats li { cursor: pointer; } .fx-chatlist .fx-chats .tags { display: flex; gap: 4px; margin-top: 2px; }
+.fx-chatlist .foot { margin-top: auto; display: flex; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; color: var(--ink-muted); }
+.fx-chatlist h2 { font-size: 18px; line-height: 28px; }
+.fx-chatnone { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 16px; }
+.fx-session { flex: 1; min-width: 0; display: flex; position: relative; }
+.fx-session > .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 20px 16px; max-width: 1280px; margin: 0 auto; }
+.fx-session > .side { width: 340px; flex: none; display: flex; flex-direction: column; gap: 12px; padding: 24px 16px 40px; background: var(--card); border-left: 1px solid var(--border); }
+.fx-session > .side .head { display: flex; align-items: center; gap: 12px; } .fx-session > .side h2 { font-size: 18px; line-height: 28px; }
+.fx-livedot { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); } .fx-livedot .fx-dot { width: 8px; height: 8px; }
+
+/* the session's header: where it is, its title, its turns and cost, its state (PlanHeader) */
+.fx-shead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding-bottom: 16px; }
+.fx-shead .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .fx-shead h1 { font-size: 30px; line-height: 36px; }
+.fx-crumbs, .fx-shead .facts { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-crumbs a, .fx-shead .facts a { color: var(--sage-ink); text-decoration: none; } .fx-shead .facts .m { font-family: var(--font-mono); }
+
+/* the conversation: oldest first, scrolling over the docked composer (Conversation) */
+.fx-convo { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 4px 4px 16px; list-style: none; }
+.fx-msg-user { display: flex; flex-direction: column; gap: 4px; } .fx-msg-user .who { font-size: 12px; font-weight: 500; color: var(--muted-foreground); } .fx-msg-user .who span { font-weight: 400; }
+.fx-msg-user .text { font-size: 14px; white-space: pre-wrap; } .fx-msg-user.pending { border-style: dashed; } .fx-msg-user .act { display: flex; justify-content: flex-end; }
+.fx-turn { display: flex; flex-direction: column; gap: 4px; max-width: 72ch; } .fx-turn .who { display: flex; align-items: baseline; gap: 8px; font-size: 14px; } .fx-turn .who b { font-weight: 500; } .fx-turn .who span { font-size: 12px; color: var(--muted-foreground); }
+.fx-turn .reply p { margin: 0; } .fx-turn .reply p + p { margin-top: 8px; } .fx-turn .reply code { padding: 0 4px; border-radius: 4px; background: var(--paper-sunken); font: 12px var(--font-mono); }
+.fx-fold { margin: 0 0 4px 24px; padding: 2px 8px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); } .fx-fold .say { font: 14px/20px var(--font-sans); color: var(--ink-muted); }
+.fx-waiton { padding-left: 28px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); }
+.fx-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* the composer's own: its field's height handle, Send and the commit; a viewer's tooltip over it */
+.fx-composer .msg { font-size: 12px; color: var(--muted-foreground); } .fx-composer .err { font-size: 14px; color: var(--status-failed); }
+.fx-composer .fx-sized textarea:disabled { cursor: not-allowed; }
+.fx-composer.ended { align-items: flex-end; }
+
+/* a proposed task opened: its body, its acceptance criteria, its actions (Opened) */
+.fx-pcard .body { display: flex; flex-direction: column; gap: 8px; font-size: 14px; } .fx-pcard .body p { margin: 0; } .fx-pcard .body ul { margin: 0; padding-left: 20px; }
+.fx-pcard .made { font-size: 12px; } .fx-panelnote { font-size: 12px; color: var(--muted-foreground); }
+
+/* the narrow layout's chat: it fills the phone, Chat | Plan at its top, the composer at its bottom edge */
+.fx-pchat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fx-pchat .top { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--border); }
+.fx-pchat .top .tl { display: flex; align-items: center; gap: 8px; } .fx-pchat .top b { flex: 1; min-width: 0; font: 600 16px/24px var(--font-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-pchat .fx-convo { padding: 16px; }
+.fx-pchat .bar { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--paper-raised); border-top: 1px solid var(--border); position: relative; }
+.fx-pchat .bar .row { display: flex; align-items: center; gap: 8px; } .fx-pchat .bar .model { flex: 1; font-size: 12px; color: var(--ink-muted); }
+.fx-pchat .bar textarea.fx-field { height: auto; min-height: 44px; padding: 10px 12px; resize: none; width: 100%; }
+.fx-pchat .panel { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.fx-pchat .panel h3 { font-size: 16px; line-height: 24px; }
+.fx-session .fx-pcard .top .t, .fx-pchat .fx-pcard .top .t { flex: 1 1 160px; }
+.fx-pchat .fx-prcard { flex-wrap: wrap; } .fx-sheet .it[aria-disabled] { color: var(--muted-foreground); }
+.fx-act a { text-decoration: none; } .fx-act a:hover { text-decoration: underline; }

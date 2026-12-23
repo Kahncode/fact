@@ -1,0 +1,259 @@
+/* The web app's elements and generic components, as the app draws them (web/src/components, Tailwind classes written out). Shared by the design page (index.html) and the master mockup (mockups.html); written by hand.
+   The tokens are css/tokens.css, generated from tokens.json by scripts/design_system.py. */
+
+/* Fonts: the app bundles them; this page asks Google Fonts, falling back to the system's. */
+:root {
+  --font-heading: "Fraunces", "Fraunces Variable", Georgia, serif;
+  --font-sans: "DM Sans", "DM Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Variable", ui-monospace, monospace;
+}
+* { box-sizing: border-box; border-color: var(--border); }
+body { margin: 0; background: var(--background); color: var(--foreground); font: 14px/20px var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 600; margin: 0; }
+p { margin: 0; }
+code, kbd, samp { font-family: var(--font-mono); }
+a { color: var(--sage-ink); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+/* layout helpers, standing for Tailwind's flex utilities */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.cap { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+
+/* square toggles and marks: no pills */
+.fx-filter { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--ink); font: 14px/20px var(--font-sans); cursor: pointer; transition: background-color .15s, border-color .15s; }
+.fx-filter:hover { background: var(--accent); }
+.fx-filter[aria-pressed="true"] { background: var(--sage-soft); border-color: var(--sage-ink); font-weight: 500; }
+.fx-filter b { font: 700 12px/16px var(--font-mono); color: var(--ink-muted); }
+.fx-check, .fx-radio { appearance: none; margin: 0; width: 16px; height: 16px; flex: none; border: 1px solid var(--ink-muted); background: var(--field); display: inline-grid; place-content: center; cursor: pointer; vertical-align: middle; }
+.fx-check { border-radius: 4px; } .fx-radio { border-radius: 50%; }
+.fx-check:checked { background: var(--primary); border-color: var(--primary); }
+.fx-check:checked::after { content: ""; width: 8px; height: 4px; border: 2px solid var(--primary-foreground); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+.fx-radio:checked { border-color: var(--primary); } .fx-radio:checked::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.fx-check:focus-visible, .fx-radio:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.fx-opt { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.fx-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.fx-switch .track { position: relative; flex: none; width: 28px; height: 16px; border-radius: 4px; background: var(--line); transition: background-color .15s; }
+.fx-switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 3px; background: var(--paper-raised); transition: left .15s; }
+.fx-switch.on .track { background: var(--sage); } .fx-switch.on .track::after { left: 14px; }
+.fx-help { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-help.err { color: var(--status-failed); }
+.fx-limit { display: flex; align-items: flex-start; gap: 8px; } .fx-count { margin-left: auto; flex-shrink: 0; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); } .fx-count.err { color: var(--status-failed); }
+.fx-ctabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.fx-ctabs button { padding: 4px 10px; border: 0; border-radius: var(--radius); background: none; color: var(--ink-muted); font: 14px/20px var(--font-sans); cursor: pointer; }
+.fx-ctabs button:hover { background: var(--accent); color: var(--ink); } .fx-ctabs button[aria-selected="true"] { background: var(--secondary); color: var(--ink); font-weight: 500; }
+.fx-disc { padding: 4px 8px; border-radius: var(--radius); } .fx-disc[open] { background: var(--card); border: 1px solid var(--border); }
+.fx-disc summary { cursor: pointer; font: 12px/18px var(--font-mono); } .fx-disc .body { padding: 6px 0 4px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; }
+/* an instruction a person gave a run: the queued card (dashed) and a step's Instructions tab; long lines scroll, never wrap */
+.fx-instr { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; line-height: 20px; }
+.fx-instr.queued { border-style: dashed; } .fx-instr .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; } .fx-instr .meta b { color: var(--foreground); font-weight: 500; }
+.fx-instr .text { overflow-x: auto; white-space: pre; padding-bottom: 4px; }
+.fx-notice { display: flex; align-items: baseline; gap: 8px; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--radius); background: var(--paper-sunken); color: var(--muted-foreground); font: 12px/18px var(--font-mono); }
+.fx-notice.warning { background: color-mix(in oklab, var(--status-waiting) 15%, transparent); color: var(--ink); }
+.fx-notice.error { background: color-mix(in oklab, var(--status-failed) 10%, transparent); color: var(--status-failed); }
+.fx-notice.unknown { background: none; border: 1px dashed var(--border); }
+.fx-latest-wrap { position: relative; max-width: 520px; }
+.fx-latest-wrap .fx-log { height: 140px; overflow: hidden; }
+.fx-latest { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); height: 28px; padding: 0 12px; gap: 4px; border-radius: var(--radius); font-size: 12px; box-shadow: var(--shadow-popover); }
+.fx-tbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fx-tsearch { display: inline-flex; align-items: center; gap: 6px; height: 28px; width: 160px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--field); color: var(--ink); font-size: 13px; }
+.fx-tpos { font: 12px/16px var(--font-mono); color: var(--muted-foreground); }
+.fx-errors { display: inline-flex; align-items: center; height: 28px; border: 1px solid color-mix(in oklab, var(--status-failed) 40%, transparent); border-radius: var(--radius); color: var(--status-failed); font-size: 12px; font-weight: 600; overflow: hidden; }
+.fx-errors > span { padding: 0 10px; }
+.fx-errors .steps { display: flex; height: 100%; padding: 0; border-left: 1px solid color-mix(in oklab, var(--status-failed) 30%, transparent); }
+.fx-errors button { all: unset; display: inline-flex; align-items: center; padding: 0 6px; font-size: 14px; cursor: pointer; }
+.fx-errors button:hover { background: color-mix(in oklab, var(--status-failed) 10%, transparent); }
+.fx-trow { display: flex; align-items: baseline; gap: 10px; }
+.fx-trow .n { width: 28px; flex-shrink: 0; text-align: right; font: 11px/16px var(--font-mono); color: var(--muted-foreground); }
+.fx-trow .m { font: 12px/18px var(--font-mono); color: var(--muted-foreground); }
+.fx-trow .failed { color: var(--status-failed); font-weight: 600; }
+.fx-fcall { border-radius: 4px; padding: 1px 4px; background: color-mix(in oklab, var(--status-failed) 12%, transparent); color: var(--status-failed); font: 12px/18px var(--font-mono); }
+.fx-flash { border-radius: var(--radius); box-shadow: 0 0 0 2px color-mix(in oklab, var(--status-failed) 60%, transparent); background: color-mix(in oklab, var(--status-failed) 10%, transparent); }
+.fx-stat { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-stat .v { font: 700 24px/32px var(--font-mono); } .fx-stat .k, .fx-stat .n { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-stat.sm .v { font-size: 18px; line-height: 28px; } .fx-stat .up { color: var(--status-passed); } .fx-stat .down { color: var(--status-failed); }
+.fx-kv { display: flex; flex-direction: column; gap: 14px; }
+.fx-kv h5 { margin: 0 0 6px; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.fx-kv dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; } .fx-kv dt { color: var(--muted-foreground); } .fx-kv dd { margin: 0; text-align: right; font-family: var(--font-mono); }
+.fx-listbox { width: 220px; padding: 4px; display: flex; flex-direction: column; gap: 2px; }
+.fx-listbox .opt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius); cursor: pointer; }
+.fx-listbox .opt:hover, .fx-listbox .opt.hl { background: var(--accent); } .fx-listbox .opt.sel { font-weight: 500; } .fx-listbox .opt .fx-icon { margin-left: auto; color: var(--sage-ink); }
+.fx-menu .sep { height: 1px; margin: 4px -4px; background: var(--border); } .fx-menu .item.danger { color: var(--status-failed); }
+.fx-menu .item .kbds { margin-left: auto; display: flex; gap: 2px; } .fx-menu .grp { padding: 6px 8px 2px; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.fx-combo { width: 300px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.fx-combo .fx-field { width: 100%; } .fx-combo .foot { border-top: 1px solid var(--border); margin: 2px -8px -8px; padding: 8px; }
+.fx-datatip { min-width: 190px; padding: 8px 12px; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 4px; }
+.fx-datatip .r { display: flex; align-items: center; gap: 6px; } .fx-datatip .r i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); } .fx-datatip .r b { margin-left: auto; padding-left: 16px; font-family: var(--font-mono); }
+.fx-sheet { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: 16px; }
+.fx-sheet .hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .fx-sheet .hd h4 { font-size: 18px; line-height: 28px; }
+.fx-prose p + p { margin-top: 8px; } .fx-prose code { background: var(--paper-sunken); padding: 0 4px; border-radius: 4px; font-size: 12px; }
+.fx-prose pre { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper-sunken); font: 12px/18px var(--font-mono); overflow-x: auto; }
+
+/* ---- The components, as the app draws them (web/src/components, Tailwind classes written out) ---- */
+.fx-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fx-icon.lg { width: 20px; height: 20px; }
+.fx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--radius); background: none; color: inherit; font: 500 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s; }
+.fx-btn:focus-visible, .fx-btn.is-focus { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.fx-btn:disabled { opacity: .5; pointer-events: none; }
+.fx-btn.default { background: var(--primary); color: var(--primary-foreground); }
+.fx-btn.default:hover { background: color-mix(in oklab, var(--primary) 90%, transparent); }
+.fx-btn.destructive { background: var(--destructive); color: var(--destructive-foreground); }
+.fx-btn.destructive:hover { background: color-mix(in oklab, var(--destructive) 90%, transparent); }
+.fx-btn.secondary { border-color: var(--border); background: var(--card); }
+.fx-btn.secondary:hover, .fx-btn.ghost:hover { background: var(--accent); color: var(--accent-foreground); }
+.fx-btn.tertiary { border-color: var(--border); background: var(--secondary); color: var(--secondary-foreground); }
+.fx-btn.tertiary:hover { background: color-mix(in oklab, var(--secondary) 70%, var(--border)); }
+.fx-btn.tertiary:disabled { border-color: transparent; }
+.fx-btn.link { color: var(--sage-ink); padding: 0 4px; } .fx-btn.link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.fx-btn.sm { height: 32px; padding: 0 12px; } .fx-btn.lg { height: 40px; padding: 0 24px; }
+.fx-btn.icon { width: 36px; padding: 0; } .fx-btn.icon-sm { width: 32px; height: 32px; padding: 0; } .fx-btn.icon-xs { width: 28px; height: 28px; padding: 0; }
+.fx-spin { animation: fx-spin 1s linear infinite; } @keyframes fx-spin { to { transform: rotate(360deg); } }
+.fx-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-weight: 500; white-space: nowrap; }
+.fx-chip.sm { gap: 6px; padding: 2px 8px; font-size: 12px; line-height: 16px; }
+.fx-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--status-queued); }
+.sm > .fx-dot { width: 8px; height: 8px; } .fx-dot.s10 { width: 10px; height: 10px; }
+.queued { background: var(--status-queued); } .waiting { background: var(--status-waiting); } .running { background: var(--status-running); } .passed { background: var(--status-passed); } .failed { background: var(--status-failed); }
+.fx-tag { display: inline-block; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font: 12px/20px var(--font-mono); }
+.fx-tag.muted { background: none; color: var(--muted-foreground); }
+.fx-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--paper-sunken); }
+.fx-seg button { display: inline-flex; gap: 6px; align-items: center; padding: 4px 12px; border: 0; border-radius: 5px; background: none; color: var(--ink-muted); font: inherit; cursor: pointer; transition: color .15s; }
+.fx-seg button:hover { color: var(--ink); }
+.fx-seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 500; box-shadow: var(--shadow-sm); }
+.fx-seg b { font: 700 12px/16px var(--font-mono); }
+.fx-chats { display: flex; flex-direction: column; gap: 2px; width: 300px; margin: 0; padding: 0; list-style: none; }
+.fx-chats li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: var(--radius); }
+.fx-chats li:hover { background: color-mix(in srgb, var(--paper-sunken) 60%, transparent); }
+.fx-chats li[aria-current] { background: var(--sage-soft); }
+.fx-chats .fx-dot { width: 8px; height: 8px; margin-top: 6px; }
+.fx-chats .body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; font-size: 14px; }
+.fx-chats .body .state { font-size: 12px; font-weight: 500; }
+.fx-chats .body .last { color: var(--ink-muted); font-size: 12px; }
+.fx-chats .side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
+.fx-field { height: 36px; min-width: 0; padding: 0 12px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--field); color: var(--foreground); font: 14px/20px var(--font-sans); transition: border-color .15s; }
+.fx-field.sm { height: 32px; padding: 0 10px; } .fx-field.mono { font-family: var(--font-mono); }
+.fx-field::placeholder { color: var(--ink-muted); }
+.fx-field:hover { border-color: color-mix(in oklab, var(--ink-muted) 50%, transparent); }
+.fx-field:focus, .fx-field.is-focus { outline: none; background: var(--card); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); border-color: var(--ring); }
+.fx-field.error { border-color: color-mix(in oklab, var(--status-failed) 60%, transparent); }
+.fx-field:disabled { opacity: .6; }
+textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
+.fx-label { font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.fx-selectwrap { position: relative; display: inline-flex; }
+.fx-selectwrap select { appearance: none; padding-right: 28px; cursor: pointer; }
+.fx-selectwrap svg { position: absolute; right: 8px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%); color: var(--ink-muted); pointer-events: none; fill: currentColor; }
+.fx-side { width: 208px; display: flex; flex-direction: column; }
+.fx-side ul { list-style: none; margin: 0; padding: 0; }
+.fx-side h5 { display: flex; align-items: center; gap: 4px; margin: 0; padding: 12px 8px 4px; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.fx-side a { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: var(--radius); color: var(--ink-muted); text-decoration: none; font-size: 14px; line-height: 20px; transition: background-color .15s, color .15s; }
+.fx-side a:hover { background: var(--paper-sunken); color: var(--ink); }
+.fx-side a[aria-current="page"] { background: var(--sage-soft); color: var(--ink); font-weight: 500; }
+.fx-side a.sub { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--line); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.fx-side a b { margin-left: auto; font: 700 12px/16px var(--font-mono); }
+.fx-tabs { display: flex; gap: 4px; padding: 8px 12px; list-style: none; margin: 0; }
+.fx-tabs li { position: relative; } .fx-tabs li.apart { margin-left: auto; padding-left: 24px; }
+.fx-tabs a { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius); color: var(--ink-muted); text-decoration: none; }
+.fx-tabs a:hover { color: var(--ink); }
+.fx-tabs a[aria-current] { color: var(--ink); font-weight: 500; } .fx-tabs a[aria-current] .fx-icon { color: var(--sage-ink); }
+.fx-tabs svg.loop { position: absolute; left: -6px; top: -4px; width: calc(100% + 12px); height: calc(100% + 8px); overflow: visible; fill: none; stroke: var(--sage); stroke-linecap: round; pointer-events: none; }
+.fx-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+.fx-table thead { font-size: 12px; color: var(--muted-foreground); }
+.fx-table th { padding: 8px 12px; font-weight: 500; white-space: nowrap; }
+.fx-table th .sortable { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+.fx-table th .sortable .fx-icon { width: 14px; height: 14px; opacity: .4; } .fx-table th .sortable.on .fx-icon { opacity: 1; }
+.fx-table th .hint { text-decoration: underline dotted; text-underline-offset: 4px; }
+.fx-table td { padding: 8px 12px; border-top: 1px solid var(--border); }
+.fx-table tbody tr.row-link { cursor: pointer; } .fx-table tbody tr.row-link:hover { background: color-mix(in oklab, var(--paper-sunken) 60%, transparent); }
+.fx-table tr.selected { background: var(--sage-soft); }
+.fx-table tr.group td { padding: 6px 12px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); background: color-mix(in oklab, var(--paper-sunken) 40%, transparent); }
+.fx-table tfoot td { border-top: 2px solid var(--border); font-weight: 600; }
+.fx-table .num { text-align: right; font-family: var(--font-mono); }
+.fx-surface { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: 12px 16px; }
+.fx-surface.compact { padding: 12px; } .fx-surface.raised { box-shadow: var(--shadow-sm); }
+.fx-popover { border: 1px solid var(--border); border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground); box-shadow: var(--shadow-popover); }
+.fx-tip { display: inline-block; max-width: 288px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--popover); box-shadow: var(--shadow-popover); font-size: 12px; line-height: 16px; }
+.fx-menu { width: 280px; padding: 4px; display: flex; flex-direction: column; gap: 2px; }
+.fx-menu .item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius); cursor: pointer; }
+.fx-menu .item:hover, .fx-menu .item.active { background: var(--accent); } .fx-menu .item .cap { margin-left: auto; font-family: var(--font-mono); }
+.fx-dialog { max-width: 420px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow-modal); }
+.fx-callout { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; }
+.fx-callout.attention { border-color: color-mix(in oklab, var(--status-waiting) 50%, transparent); background: color-mix(in oklab, var(--status-waiting) 15%, transparent); }
+.fx-callout.error { border-color: color-mix(in oklab, var(--status-failed) 40%, transparent); background: color-mix(in oklab, var(--status-failed) 10%, transparent); }
+.fx-callout.success { border-color: color-mix(in oklab, var(--status-passed) 40%, transparent); background: color-mix(in oklab, var(--status-passed) 10%, transparent); }
+.fx-callout .grow { flex: 1 1 14rem; display: flex; gap: 10px; align-items: center; }
+.fx-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-waiting) 50%, transparent); border-radius: var(--radius); background: var(--card); }
+.fx-needs .grow { flex: 1 1 14rem; display: flex; gap: 10px; align-items: center; }
+.fx-needs .fx-icon { color: var(--status-waiting); }
+.fx-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-failed) 40%, transparent); border-radius: var(--radius); background: var(--card); color: var(--status-failed); }
+.fx-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 256px; gap: 8px; padding: 40px 0; text-align: center; }
+.fx-empty .t { font: 400 18px/28px var(--font-heading); } .fx-empty .d { max-width: 52ch; color: var(--muted-foreground); }
+/* A pencil image (PencilImage): two masks filled with ink and sage; drawn by the script at the end of this page */
+.fx-pencil { display: inline-block; aspect-ratio: 1; flex: none; user-select: none; }
+.fx-pencil svg { display: block; width: 100%; height: 100%; }
+.fx-sketch { display: flex; flex: none; } /* sized inline: the area of a square of its size's side, at its own aspect */
+.fx-sketch .fx-pencil { width: 100%; height: 100%; }
+.fx-empty.small { min-height: 128px; justify-content: center; gap: 4px; padding: 16px 0; }
+.fx-empty.small .t { font-size: 16px; line-height: 24px; }
+.fx-empty.page { min-height: 50vh; justify-content: center; gap: 12px; padding: 48px 0; }
+.fx-empty.page .t { font-size: 24px; line-height: 32px; margin-top: 8px; }
+.fx-sketches { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.fx-sketches figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fx-sketches figcaption { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-nomatch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted-foreground); }
+.fx-nomatch button { border: 0; background: none; padding: 0; font: 500 14px var(--font-sans); color: var(--sage-ink); cursor: pointer; }
+.fx-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; min-height: 128px; padding: 24px 0; font-size: 14px; color: var(--muted-foreground); }
+.fx-loading .ring { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--sage-soft); border-top-color: var(--primary); animation: fx-spin 1s linear infinite; }
+.fx-loading.page { min-height: 220px; gap: 14px; padding: 0 0 6%; color: var(--foreground); font: 400 18px var(--font-heading); }
+.fx-loading.page .ring { width: 36px; height: 36px; border-width: 3px; }
+.fx-section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.fx-section-h h4 { font-size: 18px; line-height: 28px; } .fx-section-h h4 b { font: 700 16px var(--font-mono); }
+.fx-link-mono { font: 14px var(--font-mono); color: var(--sage-ink); text-decoration: none; } .fx-link-mono:hover { text-decoration: underline; }
+.fx-setup { list-style: none; margin: 0; padding: 0; } .fx-setup li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); } .fx-setup li:first-child { border-top: 0; padding-top: 0; } .fx-setup li:last-child { padding-bottom: 0; } .fx-setup .body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; } .fx-setup .msg { font-size: 14px; line-height: 20px; color: var(--ink-muted); } .fx-setup a { font-size: 14px; color: var(--sage-ink); text-decoration: none; } .fx-setup a:hover { text-decoration: underline; }
+.fx-ext { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius); color: var(--ink-muted); } .fx-ext:hover { background: var(--accent); color: var(--ink); }
+.fx-ext .fx-icon { width: 14px; height: 14px; }
+/* the tasks a step filed (step panel, `run/step-tasks`): a group title, then a card of rows: title link, key, tracker */
+.fx-filed { display: flex; flex-direction: column; gap: 4px; }
+.fx-filed h5 { margin: 0; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.fx-filed ul { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-filed li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 14px; line-height: 20px; }
+.fx-filed li > a:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sage-ink); text-decoration: none; }
+.fx-filed li > a:first-child:hover { text-decoration: underline; }
+.fx-filed li .k { font: 12px var(--font-mono); color: var(--muted-foreground); }
+.fx-pr { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); font-size: 14px; } .fx-pr span { font-family: var(--font-mono); }
+/* The narrow layout's list (docs/spec/mockups/phone): a table becomes a card of rows, each its title, then a line of
+   its facts; a row that leads somewhere is pressed anywhere. */
+.fx-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-list > .it { display: flex; align-items: flex-start; gap: 12px; min-height: 56px; padding: 12px; }
+.fx-list > .it + .it { border-top: 1px solid var(--border); }
+.fx-list .x { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.fx-list .x b { font-weight: 600; line-height: 1.3; }
+.fx-list .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 13px; color: var(--ink-muted); }
+.fx-list .sub .fx-dot { width: 8px; height: 8px; }
+
+/* ---- Shared by several screens of the master mockup (mockups.html); the app's own components ---- */
+/* a page's banner (paused project, public view, read only): a callout across the page, under the header */
+.fx-callout.fx-banner { border-width: 0 0 1px; border-radius: 0; padding: 8px 24px; }
+.fx-banner a { color: var(--sage-ink); text-decoration: none; } .fx-banner a:hover { text-decoration: underline; }
+.fx-banner code { font: 12px var(--font-mono); padding: 0 4px; border-radius: 4px; background: var(--paper-sunken); }
+.fx-banner-form { padding: 12px 24px; border-bottom: 1px solid var(--border); }
+/* a live status dot (Answering, Running) */
+.fx-dot.pulse { animation: fx-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; } @keyframes fx-pulse { 50% { opacity: 0.5; } }
+/* RadioCards (ui/radio-cards): one choice a card, its help under its title */
+.fx-rcards { display: flex; flex-direction: column; gap: 8px; } .fx-rcards > h3 { margin: 0; font: 500 14px/20px var(--font-sans); }
+.fx-rcard { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; line-height: 20px; cursor: pointer; }
+.fx-rcard:hover { background: var(--accent); } .fx-rcard.on { border-color: var(--sage-ink); background: var(--sage-soft); }
+.fx-rcard .fx-radio { margin-top: 2px; } .fx-rcard > span { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.fx-rcard b { font-weight: 500; } .fx-rcard span span, .fx-rcard .h { color: var(--muted-foreground); }
+/* numbered steps (Connect a runner, the first steps to a project): a mono number in a bordered square, then the step */
+.fx-steps { display: flex; flex-direction: column; gap: 20px; margin: 0; padding: 0; list-style: none; } .fx-steps > li { display: flex; gap: 12px; }
+.fx-steps .n { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font: 700 12px/16px var(--font-mono); }
+.fx-steps .b { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 20px; }
+.fx-steps .b h3 { margin: 0; font: 600 16px/24px var(--font-heading); } .fx-steps p { margin: 0; color: var(--muted-foreground); }
+.fx-steps ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 20px; }
+/* DangerSection: a project's Settings and Admin; each group a row, its button outlined in the failed colour */
+.fx-danger { display: flex; flex-direction: column; gap: 12px; } .fx-danger > h2, .fx-danger > h3 { font-size: 18px; line-height: 28px; color: var(--status-failed); }
+.fx-danger > .fx-surface { display: flex; flex-direction: column; gap: 16px; border-color: color-mix(in oklab, var(--status-failed) 60%, transparent); }
+.fx-danger-group { display: flex; flex-direction: column; gap: 8px; }
+.fx-danger-group + .fx-danger-group { padding-top: 16px; border-top: 1px solid color-mix(in oklab, var(--status-failed) 30%, transparent); }
+.fx-danger-row { display: flex; align-items: center; gap: 16px; } .fx-danger-row > div { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.fx-danger-row b { font-weight: 500; } .fx-danger-row span { font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+.fx-danger-row .fx-btn { width: 176px; flex-shrink: 0; border-color: color-mix(in oklab, var(--status-failed) 60%, transparent); color: var(--status-failed); }
+.fx-danger-row .fx-btn:hover { background: var(--destructive); color: var(--destructive-foreground); }
+.fx-danger-row.narrow { flex-direction: column; align-items: stretch; gap: 12px; } .fx-danger-row.narrow .fx-btn { width: 100%; }

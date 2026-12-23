@@ -1,0 +1,139 @@
+// A run's page (web/src/routes/run.tsx, components/run/): what it is for and what it produced first, then the graph,
+// the steps, its usage and details, the handoff note and the task's earlier runs. Its parts are run-kit.js's.
+(() => {
+  const K = RUNS_KIT;
+  const T = (key) => DATA.tasks.find((t) => t.key === key)?.title ?? "";
+  const P = (status, secs, attempts = 1, cost) => (i) => [...[["Implement", "agent"], ["Checks", "checks"], ["Review", "agent"], ["Open PR", "github"], ["Wait for CI", "github"], ["Wait for review", "github"], ["Merge", "github"]][i], status, secs, attempts, cost];
+  const done = (...rows) => K.nodesOf(rows.map((make, i) => make(i)));
+  const VIEWER = "You can view this project, not change it: that needs write access to its repository on GitHub.";
+  const PUBLIC = "This is a public view: it cannot be modified.";
+
+  // the runs each state shows: #231 running, #228 at a gate, #226 across two repositories, #224 failed, #214 merged
+  const RUNNING = { key: "#231", status: "running", state: "Running", time: "6m 02s", cost: "$0.42", nodes: done(P("running", 362, 1, "$0.42")), ago: "6 min ago" };
+  const GATE = { key: "#228", status: "waiting", state: "Waiting", time: "38m 10s", cost: "$1.20", ago: "38 min ago" };
+  const gateNodes = (label, executor = "gate") => K.nodesOf([P("passed", 1260, 1, "$0.81")(0), P("passed", 190)(1), [label, executor, "waiting", 760, 1]]);
+  const CI = { key: "#226", status: "running", state: "Running", time: "52m 30s", cost: "$0.96", ago: "52 min ago", prs: [{ n: 418, state: "open", repo: "atlas" }, { n: 77, state: "open", repo: "atlas-web" }] };
+  const MERGED = { key: "#214", status: "passed", state: "Succeeded", time: "38m 12s", cost: "$2.83", ago: "yesterday", ended: true, loops: [[1, 0, true]] };
+  const allPassed = done(P("passed", 840, 2, "$1.60"), P("passed", 180, 2), P("passed", 240, 1, "$0.52"), P("passed", 12), P("passed", 540), P("passed", 300), P("passed", 8));
+
+  const RUNS = {
+    Queued: { key: "#233", status: "queued", state: "Queued", reason: "Waiting: a free runner in pool linux", time: "—", cost: "$0.00", nodes: K.nodesOf([]) },
+    Running: RUNNING,
+    "Waiting at a gate: a choice": { ...GATE, reason: "Waiting for you: Review the retry budget", nodes: gateNodes("Review") },
+    "Waiting at a gate: an action": { ...GATE, reason: "Waiting for you: Add the signing key", nodes: gateNodes("Add the signing key") },
+    "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
+    "Waiting at a gate: checks out of fixes": { key: "#224", status: "waiting", state: "Waiting", reason: "Waiting for you: Checks out of fixes", time: "47m 05s", cost: "$1.94", ago: "47 min ago", loops: [[1, 0, true]], nodes: [P("passed", 610, 4, "$1.94")(0), P("failed", 150, 4)(1), ["Needs human", "gate", "waiting", 420, 1], ...K.nodesOf([]).slice(2)] },
+    "Instruction queued": RUNNING,
+    "Add instruction open": RUNNING,
+    "Stop open": RUNNING,
+    "Checks failed, fixing": { ...CI, loops: [[4, 4, true]], nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("running", 640, 2)) },
+    Failed: { key: "#224", status: "failed", state: "Failed", time: "51m 20s", cost: "$2.08", ago: "2 h ago", ended: true, nodes: done(P("passed", 1500, 1, "$1.31"), P("passed", 160), P("failed", 1220, 1, "$0.77")) },
+    Stopped: { key: "#236", status: "queued", state: "Stopped", time: "12m 04s", cost: "$0.31", ago: "3 days ago", ended: true, nodes: done(P("passed", 620, 1, "$0.31"), P("failed", 104)) },
+    "Succeeded with a merged PR": { ...MERGED, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
+    "Several PRs": { ...CI, status: "passed", state: "Succeeded", time: "3h 12m", cost: "$2.41", ago: "today", ended: true, merged: "Human review", prs: [{ n: 418, state: "merged", repo: "atlas" }, { n: 77, state: "merged", repo: "atlas-web" }], nodes: allPassed },
+    "Dry run": { ...MERGED, above: `<span class="row" style="gap:8px">${mono("fact:atlas/bench-3")}${tag("dry run", true)}</span>`, extra: muted("A change ready to open as a PR"), nodes: K.nodesOf([P("passed", 840, 2, "$1.60")(0), P("passed", 180, 2)(1), P("passed", 240, 1, "$0.52")(2), ["Open PR", "github", "skipped", null], ["Wait for CI", "github", "skipped", null], ["Wait for review", "github", "skipped", null], ["Merge", "github", "skipped", null]]) },
+    "Read viewer": RUNNING,
+    "Public visitor": RUNNING,
+  };
+  const STATES = [...Object.keys(RUNS), "Loading", "Error", "Not found"];
+  const runOf = (state) => ({ title: T(RUNS[state].key), ...RUNS[state] });
+  const offFor = (state) => ({ "Read viewer": VIEWER, "Public visitor": PUBLIC })[state];
+
+  const GATES = {
+    "Waiting at a gate: a choice": { lead: "Needs you.", icon: "gate", reason: "Review asks for a decision.", asked: "The retry budget: 5 attempts over 24 hours, then the delivery is dropped and logged. Approve to open the PR.", label: "Note (optional)", placeholder: "Why, or what the run should know", buttons: [["Approve", "approve", "default"], ["Decline", "decline", "secondary"]] },
+    "Waiting at a gate: an action": { lead: "Needs human action.", icon: "needsHuman", reason: "Do this, then choose Done.", asked: "Add WEBHOOK_SIGNING_KEY to the repository's secrets on GitHub (Settings, Secrets and variables, Actions).", label: "Instructions (optional)", placeholder: "What you did or found, and what the agent should do next.", buttons: [["Done", "done", "default"], ["Stop", "stop", "destructive"]] },
+    "Waiting at a gate: a question": { lead: "Needs instruction.", icon: "question", reason: "The agent has a question.", asked: "A receiver answers 410 Gone. Should the delivery retry like any other failure, or be dropped at once?", label: "Your answer", placeholder: "Your answer", buttons: [["Answer", "send", "default"], ["Stop", "stop", "destructive"]] },
+    "Waiting at a gate: checks out of fixes": { lead: "Needs instruction.", icon: "question", reason: "The checks still fail: try again, or stop the run.", asked: "Checks failed after 3 fix sessions: tests/e2e/test_login.py::test_remember_me times out waiting for the session cookie.", label: "Instructions (optional)", placeholder: "What the next fix session should know.", buttons: [["Try again", "retry", "default"], ["Stop", "stop", "destructive"]] },
+  };
+
+  // ---- what the header's actions open under it (run-actions.tsx) ----
+  const instructionForm = () =>
+    `<form class="fx-ractform" aria-label="Add instruction">${field("", { label: "Your instruction for the agent", help: "The agent step running now gets it as soon as it can, without losing its work. With none running, the next step gets it." }).replace(/<input[^>]*>/, textarea("", { rows: 3, value: "Keep the form's field names as the API has them: no camelCase." }))}<div class="row" style="gap:8px">${btn("Send instruction", { variant: "default", size: "sm", icon: "instruct" })}${btn("Cancel", { size: "sm" })}</div></form>`;
+  const stopForm = () =>
+    `<form class="fx-ractform" aria-label="Stop run"><div class="stack" style="gap:4px"><span class="fx-label">Reason</span>${textarea("", { rows: 3, value: "The API's settings routes change in #229 first." })}<span class="fx-help">The next run reads it in its handoff note.</span></div>${checkbox("Terminate at once, only when no worker runs this run's version. No handoff note is written and the workspace stays")}<div class="row" style="gap:8px">${btn("Stop run", { variant: "destructive", size: "sm", icon: "stop" })}${btn("Cancel", { size: "sm" })}</div></form>`;
+  const queued = () =>
+    `<section aria-label="Queued instructions" class="stack" style="gap:4px"><h3 style="font-size:16px;line-height:24px">Queued for the next agent step</h3><ul class="stack" style="gap:8px;list-style:none;margin:0;padding:0"><li class="fx-instr queued"><span class="meta"><b>ada</b><span>2 minutes ago</span></span><div class="text">Keep the form's field names as the API has them: no camelCase.</div></li><li class="fx-instr queued"><span class="meta"><b>grace</b><span>just now</span></span><div class="text">The save button stays disabled until a field changed:
+  web/src/components/settings/settings-form.tsx, useDirty() already exists in web/src/lib/use-dirty.ts and returns a boolean.</div></li></ul></section>`;
+  const below = (state) => ({ "Add instruction open": instructionForm(), "Stop open": stopForm() })[state] ?? "";
+
+  // ---- the sections under the graph ----
+  const usage = (run) => {
+    const rows = K.stepsOf(run.nodes).filter((s) => s.executor === "agent").map((s) => [s.label, s.attempt, "claude_code · opus", mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
+    if (rows.length === 0) return sectionHead("Usage") + empty("clock", "No usage yet", "", "small");
+    const cols = ["Stage", ["Attempt", "num"], "Harness and model", ["Duration", "num"], ["Turns", "num"], ["Peak context", "num"], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Cost", "num"]];
+    return `<div class="stack">${sectionHead("Usage")}${table(cols, rows, { foot: ["Total", "", "", mono(run.time), "", mono("118K"), "", "", "", "", mono(run.cost)] })}</div>`;
+  };
+  const details = (run, state) => {
+    const item = (term, value) => `<div><dt>${term}</dt><dd>${value}</dd></div>`;
+    const id = `<span class="row" style="gap:4px"><code>${DATA.runs.find((r) => r.task === run.key)?.id ?? "run_01JF3R1A"}</code>${btn("", { variant: "ghost", size: "icon-xs", icon: "copy", aria: "Copy run id" })}</span>${offFor(state) ? "" : `<a href="#" class="cap" style="display:flex;gap:4px;align-items:center">Open in Temporal ${icon("external")}</a>`}`;
+    const ended = run.ended ? run.ago : "—";
+    return `<dl class="fx-rsum" aria-label="Run summary">${item("Started by", run.key === "#231" ? "ada · run now" : "scheduler · ready")}${item("Workflow and build", `standard<small>atlas-7f3c2e1 · fact 0.28.3</small>`)}${item("Started", run.ago ?? "Not yet")}${item("Ended", ended)}${item("Total machine time", `${mono(run.time)}<small>human wait ${run.status === "waiting" ? "12m 40s" : "0s"}</small>`)}${item("Run id", id)}</dl>`;
+  };
+  const HANDOFF = {
+    Failed: "Review stopped at its turn limit before it answered: it read the whole e2e suite to judge the login fix. The fix itself passed the checks; a new run can review it with the diff alone.",
+    "Several PRs": "Insights shows merged PRs per day: the API counts them in atlas, the chart is in atlas-web. Both PRs merged after grace's review; atlas#418 had to merge first, as atlas-web reads its new route.",
+    Stopped: "Stopped by ada: the CSV format is not settled yet. Implement had read the importer and written the parser's skeleton; nothing was pushed.",
+  };
+  const handoff = (state) => {
+    const run = RUNS[state];
+    if (!run.ended || !run.nodes.some((n) => n[2] !== "not_started")) return "";
+    const text = HANDOFF[state] ?? "Flaky checks now run a second time, once. The list of flaky tests is read from checks.yaml; a test fails the step only when both attempts fail.";
+    return `<div class="stack">${sectionHead("Handoff note")}${card(`<p class="fx-prose" style="max-width:72ch">${text}</p>`)}</div><details class="fx-disc"><summary>Assumptions <b>2</b></summary><div class="body">The retry applies to tests only, never to lint. A test marked flaky in a PR's own change counts as flaky.</div></details>`;
+  };
+  const runAgain = (state) => (state === "Failed" ? `<div class="row">${btn("Run now", { variant: "default", icon: "start" })}</div>` : "");
+  const banner = (state) =>
+    ({
+      "Public visitor": `<div class="fx-callout" role="status" style="border-radius:0;border-width:0 0 1px">${icon("makePublic")}<span><b>Public view, read only.</b> Sign in to interact.</span><a href="#"${go("login")} style="margin-left:auto">Sign in</a></div>`,
+      "Read viewer": `<div class="fx-callout" role="status" style="border-radius:0;border-width:0 0 1px">${icon("info")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here.</span></div>`,
+    })[state] ?? "";
+
+  function main(state) {
+    const run = runOf(state);
+    const off = offFor(state);
+    const needs = GATES[state] ? K.needsCard(GATES[state], off) : "";
+    const dry = state === "Dry run" ? callout("neutral", "info", "A dry run: it pushes nothing, opens no PR and asks no one. Its change is kept for the scorers.") : "";
+    const steps = `<div class="stack">${sectionHead("Steps")}${K.stepsTable(run.nodes, { ago: run.ago })}</div>`;
+    return K.header(run, { off, below: below(state) }) + dry + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.graph(run.nodes, { loops: run.loops, to: ["run-step"] }) + steps + usage(run) + details(run, state) + handoff(state);
+  }
+  const notFound = () => page(pageHead("Not found") + empty("signpost", "There is no page here", "Wrong turn?", "page"), "narrow");
+  function desktop(state) {
+    if (state === "Loading") return loading("Loading the run…", { page: true });
+    if (state === "Error") return page(errorBox("Could not load the run."));
+    if (state === "Not found") return notFound();
+    return banner(state) + page(main(state));
+  }
+
+  // ---- the narrow layout: the header, Steps | Graph, the steps list, the folded cards ----
+  const fold = (title, n, html, open = false) => `<details class="fx-surface compact"${open ? " open" : ""}><summary class="row" style="justify-content:space-between;cursor:pointer"><b>${title}</b>${muted(n)}</summary><div style="padding-top:8px">${html}</div></details>`;
+  function phoneHead(run, state) {
+    const off = offFor(state);
+    const active = !run.ended && run.status !== "passed" && run.status !== "failed";
+    const acts = active ? `<div class="row" style="gap:8px">${btn("Add instruction", { icon: "instruct", disabled: Boolean(off) })}${btn("", { size: "icon", icon: "actions", aria: "More actions" })}</div>` : "";
+    const facts = `<div class="row" style="gap:6px 16px">${chip(run.status, run.state)}${K.fig("time", "Duration", run.time)}${K.fig("cost", "Total cost", run.cost)}</div>`;
+    return `${run.above ?? `<span>${taskRef(run.key)}</span>`}<h2 style="font-size:24px;line-height:32px">${run.title}</h2>${facts}${run.reason ? callout("attention", "info", run.reason) : ""}${K.prList(run)}${acts}${below(state)}`;
+  }
+  function phone(state) {
+    if (state === "Loading") return loading("Loading the run…");
+    if (state === "Error") return errorBox("Could not load the run.");
+    if (state === "Not found") return empty("signpost", "There is no page here", "Wrong turn?", "section");
+    const run = runOf(state);
+    const needs = GATES[state] ? K.needsCard(GATES[state], offFor(state)) : "";
+    const graph = state === "Several PRs";
+    const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(run.nodes);
+    const tail = (handoff(state) ? fold("Handoff note", "", `<p>${HANDOFF[state] ?? "Flaky checks now run a second time, once."}</p>`, true) : "") + fold("Usage", run.cost, usage(run).replace(/<div class="fx-section-h">.*?<\/div>/, "")) + fold("Details", "", details(run, state));
+    return banner(state) + phoneHead(run, state) + needs + (state === "Instruction queued" ? queued() : "") + K.switcher(graph ? "Graph" : "Steps") + body + tail;
+  }
+  const narrow = (state) => (state === "Not found" || state === "Loading" || state === "Error" ? { back: true, title: "Run", line: DATA.project } : { back: true, title: "Run", line: `${DATA.project} · ${RUNS[state].key}` });
+
+  screen({
+    id: "run",
+    area: "Runs",
+    name: "Run",
+    tab: "Runs",
+    note: "One run: what it is for and what it produced, why it waits, then its graph and steps. Stop and Add instruction sit at the header's right while it goes.",
+    states: STATES,
+    desktop,
+    phone,
+    narrow,
+  });
+})();

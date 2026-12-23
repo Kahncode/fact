@@ -1,10 +1,10 @@
 """
 Keep the web app's design system consistent: `web/design/tokens.json` is the source of truth.
 
-`uv run python scripts/design_system.py` writes the token CSS (both themes) into the block between the
-`tokens:begin` and `tokens:end` markers of the design page `web/design/index.html` and of the app's
-`web/src/styles/index.css`.
-`--check` writes nothing and exits 1 when either block is out of date, so the design and the app cannot drift.
+`uv run python scripts/design_system.py` writes the token CSS (both themes) to `web/design/css/tokens.css`, which the
+design page (`web/design/index.html`) and the master mockup (`web/design/mockups.html`) load, and into the block between
+the `tokens:begin` and `tokens:end` markers of the app's `web/src/styles/index.css`.
+`--check` writes nothing and exits 1 when either is out of date, so the design, the mockup and the app cannot drift.
 """
 
 import argparse
@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN = ROOT / "web" / "design"
 TOKENS = DESIGN / "tokens.json"
-PAGE = DESIGN / "index.html"
+TOKENS_CSS = DESIGN / "css" / "tokens.css"
 APP_CSS = ROOT / "web" / "src" / "styles" / "index.css"
 
 BEGIN = "/* tokens:begin"
@@ -75,14 +75,15 @@ def replace_block(path: Path, page: str, css: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when a token block is out of date")
+    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when the token CSS is out of date")
     args = parser.parse_args()
     tokens = json.loads(TOKENS.read_text(encoding="utf-8"))
     css = build_css(tokens)
     stale: list[Path] = []
-    for path in (PAGE, APP_CSS):
-        text = path.read_text(encoding="utf-8")
-        updated = replace_block(path, text, css)
+    app_css = APP_CSS.read_text(encoding="utf-8")
+    wanted = {TOKENS_CSS: css + "\n", APP_CSS: replace_block(APP_CSS, app_css, css)}
+    for path, updated in wanted.items():
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
         if updated == text:
             continue
         stale.append(path)

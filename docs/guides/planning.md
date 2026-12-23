@@ -17,7 +17,8 @@ Where a planning session writes what it decides, and how it publishes. Planning 
 | A brand or copy decision | `docs/brand/` (below) |
 | How the web app looks | `docs/design/` and `web/design/` (below) |
 | The site's own look | `site/DESIGN.md` |
-| An approved HTML mockup | `docs/spec/mockups/<name>/index.html` ([Approved mockups](issues.md#approved-mockups)) |
+| A screen or state of the web app, approved | The [master mockup](../design/mockups.md), `web/design/mockups.html` ([Approved mockups](issues.md#approved-mockups)) |
+| A page of the site, approved | `docs/spec/mockups/<name>/index.html` ([Approved mockups](issues.md#approved-mockups)) |
 
 The spec describes the target application. Never mark in it what is built or not built yet.
 
@@ -39,11 +40,11 @@ A spec page names the copy a feature needs; the wording rules stay in `voice.md`
 
 ### Web design
 
-A token, component, variant or rule goes into [`docs/design/`](../design/README.md) and `web/design/` in the same change: `tokens.json` for a token, `index.html` for a component or variant.
+A token, component, variant or rule goes into [`docs/design/`](../design/README.md) and `web/design/` in the same change: `tokens.json` for a token, `css/` and `index.html` for a component or variant, the [master mockup](../design/mockups.md) for a screen or a state. A design is drawn in the master mockup, at desktop and phone width, and the person approves it there before any task is filed.
 
 After a token change, run both generators in the same change (`--check` verifies each):
 
-- `uv run python scripts/design_system.py` writes the token block of `web/design/index.html` and of `web/src/styles/index.css`;
+- `uv run python scripts/design_system.py` writes `web/design/css/tokens.css` and the token block of `web/src/styles/index.css`;
 - `uv run python scripts/site_tokens.py` writes the site's `site/src/styles/tokens.css`. CI's `site` job checks it on any change to `web/design/tokens.json`.
 
 ## Planning goes straight to `main`
@@ -57,7 +58,7 @@ Planning changes docs only, so it goes to `main` without a PR, from a worktree o
    git worktree add --detach .claude/worktrees/plan-<topic> origin/main
    ```
 
-2. Write the session's spec changes there and nowhere else.
+2. Write the session's spec changes there and nowhere else. A change to the [master mockup](../design/mockups.md) runs its check first, in `web/`: `pnpm install --frozen-lockfile`, then `pnpm exec vitest run src/mockups.test.ts`, as a push to `main` runs CI's `web` job.
 3. Commit, then publish. Rebase, never merge: these are docs.
 
    ```

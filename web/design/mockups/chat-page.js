@@ -1,0 +1,86 @@
+// Chats: the page around a chat (web/src/components/chats/chats-view.tsx, chat-list, chat-row; plan/plan-header.tsx,
+// plan-panel.tsx's PlanLayout): the list as the page's left sidebar, the open chat's header, conversation, composer and
+// panel beside it; and the narrow layout's open chat, filling the phone.
+(() => {
+  // each chat's row opens its state of the `chat` screen
+  const OPENS = { "c-12": "Your turn with a question", "c-11": "Draft", "c-10": "Ready to commit", "c-9": "AI edit: Answering", "c-8": "Gate's chat", "c-7": "AI edit: In review" };
+  const ORDER = ["c-8", "c-12", "c-11", "c-10", "c-9", "c-7"]; // latest message first
+  const STATE_COLOR = { Draft: "var(--ink-muted)", "Ready to commit": "var(--status-passed)", "Ready for PR": "var(--status-passed)", "Answering…": "var(--status-running)" };
+  const TAG = { plan: "plan", "AI edit": "AI edit", gate: "gate" };
+
+  const chatsOf = (home) => ORDER.map((key) => DATA.chats.find((c) => c.key === key)).filter((c) => home || !c.project);
+  const projectOf = (c) => c.project ?? DATA.project;
+
+  /** One row: its state's dot, the title (semibold while unread), the state's word, the last message, age and tags. */
+  function row(c, { home, opened }) {
+    const dot = MK_CHATS.small(c.status, c.status === "running").replace('style="', 'style="margin-top:6px;');
+    const title = c.unread ? `<b style="font-weight:600">${c.title}</b>` : `<span>${c.title}</span>`;
+    const state = `<span class="state" style="color:${STATE_COLOR[c.state] ?? "var(--ink)"}">${c.state}</span>`;
+    const tags = home ? `<span class="tags">${tag(projectOf(c), true)}${tag(TAG[c.type], true)}</span>` : "";
+    const side = `<span class="side">${c.age}${home ? "" : tag(TAG[c.type], true)}</span>`;
+    return `<li${opened === c.key ? ' aria-current="true"' : ""}${go("chat", OPENS[c.key])}>${dot}<span class="body">${title}${state}<span class="last">${c.last}</span>${tags}</span>${side}</li>`;
+  }
+
+  /** The chats listed, those whose turn it is, and those the filter shows; `nobody`: none waits on the person. */
+  function counted(o) {
+    let all = o.none ? [] : chatsOf(o.home);
+    if (o.nobody) all = all.filter((c) => c.state !== "Your turn");
+    const turn = all.filter((c) => c.state === "Your turn");
+    return { all, turn, shown: o.filter === "Your turn" ? turn : all };
+  }
+
+  /**
+   * The list: its heading with New chat, All and Your turn with their counts, the rows, the keys at its foot.
+   * o: { home, opened, filter, none (no chat at all), picking (Home's New chat asks which project), readOnly }.
+   */
+  function chatList(o = {}) {
+    const { all, turn, shown } = counted(o);
+    const newChat = btn("New chat", { size: "sm", icon: "ai", disabled: o.readOnly, to: o.home ? undefined : ["chat", "New chat"] });
+    const head = `<div class="row"><${o.opened ? "h2" : "h1"} style="font-size:18px;line-height:28px">Chats</${o.opened ? "h2" : "h1"}><span style="margin-left:auto">${newChat}</span></div>`;
+    const filters = `<div style="align-self:flex-start">${seg([["All", all.length], ["Your turn", turn.length]], o.filter ?? "All")}</div>`;
+    let rows = `<ul class="fx-chats" aria-label="Chats">${shown.map((c) => row(c, o)).join("")}</ul>`;
+    if (o.nobody) rows = noMatch("Nobody's waiting. You're off the hook!");
+    if (o.none) rows = o.opened ? `<p class="cap" style="font-size:14px;padding:24px 0">So quiet in here.</p>` : "";
+    const picker = o.picking ? `<div class="mk-float" style="top:64px;right:16px"><div class="fx-popover fx-menu" style="width:224px" role="menu" aria-label="Which project?"><p class="cap" style="padding:4px 8px 6px;margin:0">Which project?</p><div class="item active">atlas</div><div class="item">ledger</div></div></div>` : "";
+    const foot = `<p class="foot">${kbd("j")}${kbd("k")} move · ${kbd("c")} new chat</p>`;
+    return `<aside class="fx-chatlist" aria-label="Chats" style="position:relative">${head}${filters}${rows}${foot}${picker}</aside>`;
+  }
+
+  /** The list's phone layout: it takes the whole page; New chat under the title. */
+  function phoneList(o = {}) {
+    const { all, turn, shown } = counted(o);
+    const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Chats</h2>${btn("New chat", { icon: "ai", to: o.home ? undefined : ["chat", "New chat"] })}</div>`;
+    const filters = seg([["All", all.length], ["Your turn", turn.length]], o.filter ?? "All");
+    const rows = list(shown.map((c) => ({ lead: MK_CHATS.small(c.status, c.status === "running"), title: c.unread ? c.title : `<span style="font-weight:400">${c.title}</span>`, facts: [`<span style="color:${STATE_COLOR[c.state] ?? "var(--ink)"}">${c.state}</span>`, ...(o.home ? [tag(projectOf(c), true)] : []), tag(TAG[c.type], true), c.age], to: ["chat", OPENS[c.key]] })));
+    if (o.none) return head + empty("cups", "Sit down for a chat", "The coffee is ready.", "page");
+    if (o.nobody) return head + filters + noMatch("Nobody's waiting. You're off the hook!");
+    return head + filters + rows;
+  }
+
+  /** The session's header: where it is, the title, its turns, cost and run, its state. */
+  function header({ crumbs, title, facts, state, home }) {
+    const where = `${home ? `${tag(home, true)} ` : ""}${crumbs}`;
+    const line = facts ? `<p class="facts" aria-label="Session"><span class="m">${facts}</span> · <a href="#"${go("run")}>its run</a></p>` : `<p class="facts" aria-label="Session"></p>`;
+    return `<header class="fx-shead"><div class="t"><nav class="fx-crumbs" aria-label="Breadcrumb">${where}</nav><h1>${title}</h1>${line}</div><span role="status">${chip(state[0], state[1], { sm: false }).replace(`fx-dot ${state[0]}`, `fx-dot ${state[0]}${state[2] ? " pulse" : ""}`)}</span></header>`;
+  }
+  const taskCrumbs = (key) => `<a href="#"${go("tasks")}>Tasks</a> / ${key ? `<a href="#"${go("task")} style="font-family:var(--font-mono)">${key}</a>` : "<span>New task</span>"}`;
+
+  /** The open chat beside the list: its header, conversation and composer, its panel at the right edge. */
+  const session = ({ head, rows, composer, panel, overlay = "" }) =>
+    `<section class="fx-session" aria-label="Chat"><div class="main">${header(head)}${MK_CHATS.convo(rows)}${composer}</div>${panel}${overlay}</section>`;
+  const view = (listHtml, sessionHtml) => `<div class="fx-chatsview">${listHtml}${sessionHtml}</div>`;
+  /** Nothing open: the empty state invites to start a chat. */
+  const none = () => `<section class="fx-chatnone" aria-label="Chat">${empty("cups", "Sit down for a chat", "The coffee is ready.", "page")}</section>`;
+
+  /** The narrow layout's open chat: its title and state, Chat | Plan, then the conversation or the panel, the composer. */
+  function phoneChat({ title, state, tabs, tab = "Chat", rows, plan = "", composer = "", overlay = "" }) {
+    const st = `<span class="fx-chip sm">${MK_CHATS.small(state[0], state[2])}${state[1]}</span>`;
+    const sw = tabs ? seg(tabs, tab) : "";
+    const body = tab === "Chat" ? MK_CHATS.convo(rows) : plan;
+    return `<div class="mk-fill fx-pchat"><div class="top"><div class="tl"><b>${title}</b>${st}</div>${sw}</div>${body}${composer}${overlay}</div>`;
+  }
+  /** The narrow header of an open chat: Back to Chats, no bottom bar. */
+  const narrow = () => ({ back: true, title: "Chats", bottomBar: false });
+
+  Object.assign(MK_CHATS, { chatList, phoneList, header, taskCrumbs, session, view, none, phoneChat, narrow });
+})();
