@@ -161,7 +161,7 @@ git prunes an unreachable object only after two weeks, far longer than a light w
 
 A chat is a run of a light workflow that plans or has an `Interactive` step (`fact.sdk.run_workspace.is_chat`): planning, AI edit, a new project's setup and a gate's chat. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
 
-A chat on the factory's pool keeps a container of its own (`fact.sdk.run_workspace.shares_sandbox`): that pool serves every project, and sessions sharing a container reach each other's files. These are a new project's setup, and an AI edit of a project whose config does not read.
+A chat on the factory's pool keeps a container of its own (`fact.sdk.run_workspace.shares_sandbox`): that pool serves the setup of every new project, and sessions sharing a container reach each other's files.
 
 On `local` the session folder is the run's workspace folder, holding the marker `.fact-session`.
 

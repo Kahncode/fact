@@ -179,7 +179,7 @@ Nothing of it lives only in memory. A runner's start removes every chat folder n
 
 ## Chats
 
-A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded, its draft was discarded, or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. A gate's chat is settled as soon as its task closed, when its gate closed ([Factory project](builtin-workflows.md#a-gates-chat)).
+A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded, its draft was discarded, or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
 
 `GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit` or `gate`.
 

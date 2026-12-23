@@ -28,7 +28,7 @@ Class attributes set how the run works:
 - `light_workspace`: no `setup`, nothing of the repositories executed, started and resumed past the pool's cap (planning, onboarding, AI edit, a gate's chat).
 - `shallow_clone`: each repository cloned with only its tip.
 - `planning`: the run's branch lands only through its commit ([planning.md](planning.md)).
-- `notify_end`: False, the run's end sends no notification and reports nothing to its task. A gate's chat, which ends with its gate ([factory-project.md](builtin-workflows.md#a-gates-chat)).
+- `notify_end`: False, the run's end sends no notification and reports nothing to its task. A gate's chat, which ends with its gate ([builtin-workflows.md](builtin-workflows.md#a-gates-chat)).
 
 The workflow file `.fact/workflows/<name>.yaml` may replace a stage's `prompt` and `max_fixes`, and nothing else ([configuration.md](configuration.md)).
 

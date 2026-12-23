@@ -60,7 +60,7 @@ All are under `/api/v1/runs/{id}`.
 | Route | What it does |
 | --- | --- |
 | `POST gates/{gate_id}` | `decision`, `note`, optional `data`: runs `answer_gate` |
-| `POST gates/{gate_id}/chat` | starts the gate's chat on the person's first message ([Factory project](builtin-workflows.md#a-gates-chat)) |
+| `POST gates/{gate_id}/chat` | starts the gate's chat on the person's first message ([built-in workflows](builtin-workflows.md#a-gates-chat)) |
 | `POST instructions` | `text`, at most 8,000 characters and not blank: signals `instruct` with the signed-in person as author |
 | `GET status` | the `status` query |
 | `POST stop` | `reason`, at most 4,000 characters; `force` |
