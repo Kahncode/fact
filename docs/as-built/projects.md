@@ -114,7 +114,7 @@ It refuses an open run instead of stopping it, so the deletion stays one transac
 
 The transaction removes its notifications, runs with all their records, instructions, scores, benchmarks, task mirror rows, roles, audit rows, repositories and the project. It also removes the sync cursors of repositories no other project syncs.
 
-Only this explicit deletion, and abandoning an onboarding, remove history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md). The factory's own runs that worked for the project stay, and stop naming it.
+Only this explicit deletion, which onboarding's Abandon is too, removes history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md). The factory's own runs that worked for the project stay, and stop naming it.
 
 A new table keyed to a project or its runs must be added to `delete_rows` (`api/src/fact/api/project_delete.py`).
 

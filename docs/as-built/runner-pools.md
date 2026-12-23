@@ -61,7 +61,7 @@ Before each step that needs the runner (an agent session, the checks, a script),
 The pause holds every run of its pool but two:
 
 - a run a person started at or after the pause's `since`;
-- a run with a light workspace (planning, onboarding), which never asks, and gets its slot past the cap and the pause.
+- a run with a light workspace (planning, AI edit, a gate's chat), which never asks, and gets its slot past the cap and the pause.
 
 A step that is running is never interrupted. Waiting for CI or a review and merging need no runner, so a held run still sees CI's result and merges an approved change set. The classify session before an auto-merge is an agent session, so it waits for the pause to end.
 
@@ -83,7 +83,7 @@ The budget is reached at the end of the step whose cost crossed it (`reached_at`
 - `GET /runs/{id}/pool-hold` answers a hold with `held_by: daily_budget`, until the next 00:00 UTC, so a run going holds at its next runner step as for a pause;
 - `start_next` grants no slot to a run the budget holds.
 
-It spares the same runs as a pause: one a person started at or after `reached_at`, and a planning or onboarding session. Another project, even on the same machine, is not affected: each project has its own pools.
+It spares the same runs as a pause: one a person started at or after `reached_at`, and a run with a light workspace. Another project, even on the same machine, is not affected: each project has its own pools.
 
 Nothing ticks at midnight: the next scheduling pass reads a new day, whose spend starts at 0, and grants the held runs first.
 

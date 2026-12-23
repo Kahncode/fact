@@ -77,7 +77,7 @@ Why: interrupting a step loses its turn and pays for it twice, as with a pause.
 
 ### Runs past the cap follow the same order
 
-A person's start, and a run a person waits on (planning, onboarding, a chat), take the highest priority pool with a connected runner that is not paused. They still ignore its cap and its advertised slots. When every pool is paused, they take the highest with a connected runner, as a single paused pool does today.
+A person's start, and a run a person waits on (planning, AI edit, a gate's chat), take the highest priority pool with a connected runner that is not paused. They still ignore its cap and its advertised slots. When every pool is paused, they take the highest with a connected runner, as a single paused pool does today.
 
 Why skip a paused pool here: with several, the paused one is the account near its limit, and another account can serve the person at once.
 

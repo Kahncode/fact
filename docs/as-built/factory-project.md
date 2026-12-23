@@ -78,7 +78,7 @@ The message to an edit with an open PR takes the limit of a run's instructions (
 
 `POST .../edit/discard` discards the draft as planning's Discard does, deleting its work branch. Starts and discards are audited.
 
-A project on a `github` pool has no AI edit (409), and neither has the factory project.
+A project on a `github` pool has no AI edit (409), and neither has the factory project, nor one still [onboarding](onboarding.md), whose first `.fact/` the person's own agent writes.
 
 A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
 
