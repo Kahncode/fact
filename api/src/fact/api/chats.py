@@ -54,9 +54,9 @@ STATUS_TIMEOUT = 3.0  # seconds a chat's status query may take before it reads `
 class ChatOut(BaseModel):
     """One chat of the list: its task, project, workflow, state and last message, and whether the reader read it."""
 
-    key: str  # its task: a session task, an issue being planned, an AI edit's `fact:_factory/edit-<n>`
+    key: str  # its task: a session task, an issue being planned, an AI edit's `fact:<project>/edit-<n>`
     title: str
-    project: str  # the project it is about: an AI edit's subject
+    project: str  # the project it is about: its task's (a setup's: the project set up)
     workflow: ChatWorkflow  # `plan`, `edit` (an AI edit) or `gate` (a gate's chat)
     state: ChatState
     run_id: str  # its last run: the open one, or the draft's

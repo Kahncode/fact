@@ -140,7 +140,7 @@ async def _connect(
     """
     Connect to Temporal, a client per namespace on one connection (`namespaces.py`); return it and its JWT's reissue.
 
-    With `temporal.jwt`, with a JWT from the API reaching the namespaces of its pools' projects and the factory's, kept
+    With `temporal.jwt`, with a JWT from the API reaching the namespaces of its pools' projects alone, kept
     fresh until the stack closes: set on the connection, each refresh reaches every namespace's client. The reissue
     asks for one at once, after the runner's pools changed, so a pool's project joined is reached without waiting.
     """
