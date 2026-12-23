@@ -18,6 +18,7 @@ from typing import Annotated
 import typer
 from fact.cli import prompts, runner_home_commands
 from fact.cli.prompts import Option, Prompts, TerminalPrompts
+from fact.cli.runner_docker import check_docker_pool, limits_notice
 from fact.cli.runner_home import Home, HomeError
 from fact.cli.runner_home_pools import add_pool, change_pool, check_join, copy_env_file, needed_secrets
 from fact.cli.runner_home_status import CONNECT_WAIT_S, runner_running, status_lines, wait_connected
@@ -74,6 +75,8 @@ def join(  # noqa: PLR0913 - its command-line options
             setup = RunnerSetup(home, pool, PROMPTS())
             answers = setup.ask(needed_secrets(api, pool, token), run_type=run_type, slots=slots)
             run_type, slots = answers.run_type, answers.slots
+        elif (run_type or "docker") == "docker":  # its status, below, names the limits Docker cannot apply
+            check_docker_pool(pool)
         add_pool(home, api=api, pool=pool, token=token, run_type=run_type, slots=slots, env_file=env_file)
     except HomeError as exc:
         raise _fail(exc) from None
@@ -146,6 +149,8 @@ def configure(
         if not given and pool is not None:
             answers = RunnerSetup(home, pool, PROMPTS()).ask(_secrets(home, pool), again=True)
             run_type, slots = answers.run_type, answers.slots
+        elif run_type == "docker" and pool is not None and (notice := limits_notice(check_docker_pool(pool))):
+            typer.echo(notice)
         if env_file is not None and pool is not None:
             copy_env_file(home, pool, env_file)
         change_pool(home, pool, run_type=run_type, slots=slots)

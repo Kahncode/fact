@@ -27,6 +27,8 @@ The container starts with these arguments, in this order:
 
 fact itself adds no bind mount and no Docker socket.
 
+**A container never runs without its limits** (`docker_cli.docker_run`). Docker refuses `--cpus` when it lacks the controller, but starts the container without `--memory` or `--pids-limit`, with a warning. Both fail the step, the second after removing the container, and on Linux the error holds the `sudo` commands that give the runner's account the controllers.
+
 ### A workflow's arguments
 
 A workflow's `sandbox_args` come last, after fact's hardening and the runner's arguments, so each one overrides both. The runner refuses those that weaken the isolation (`core/src/fact/core/sandbox_args.py`): more rights, the host's files, the host's or another container's namespaces, published ports, a `--memory`, `--cpus` or `--pids-limit` above the pool entry's own or unlimited, and what fact sets itself (the name, labels, entrypoint and image). The rest passes, such as `--env`, `--shm-size`, `--tmpfs` and `--ulimit`.

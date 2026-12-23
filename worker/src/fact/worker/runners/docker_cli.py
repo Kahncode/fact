@@ -13,6 +13,8 @@ command as they do with the local runner.
 
 import os
 import posixpath
+import re
+import sys
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Mapping, Sequence
@@ -21,6 +23,7 @@ from pathlib import Path, PurePosixPath
 
 from fact.core.light_sandbox import LABEL_LIGHT
 from fact.core.logging import get_logger
+from fact.core.machine_docker import limits_help
 from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import LABEL_RUN, container_name, volume_name
 from fact.worker.runners.base import ExecExit, ExecLine, ExecOutput, RunnerError
@@ -43,6 +46,12 @@ _WRAPPER = 'echo $$ > "$0"; "$@"'
 _KILL_GROUP = '[ -s "$0" ] && kill -KILL -- "-$(cat "$0")" 2>/dev/null; rm -f "$0"; true'
 # a stopped or canceled command may not have written its pid yet: wait up to 5 s for it
 _KILL = 'i=0; while [ ! -s "$0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; ' + _KILL_GROUP
+# what Docker, or its runtime, says when it lacks the controller of a limit: it refuses the CPU's, but starts the
+# container without the memory's or the processes' ("discarded"). One on swap alone is no limit of fact's
+_LIMIT_REFUSED = re.compile(
+    r"cgroup is not mounted|requested cgroup controller|(cpu|memory|pids)\.max.*no such file", re.IGNORECASE
+)
+_LIMIT_DROPPED = re.compile(r"limit(ation)? discarded", re.IGNORECASE)
 _HOST_CWD = Path(tempfile.gettempdir())  # the client touches no file; any existing folder will do
 
 
@@ -195,6 +204,29 @@ async def docker_ok(args: Sequence[str], timeout: float = CLI_TIMEOUT) -> list[s
         msg = f"docker {' '.join(args[:2])} failed ({code}): {' '.join(lines[-20:])}"
         raise RunnerError(msg)
     return lines
+
+
+async def docker_run(args: Sequence[str]) -> None:
+    """
+    Start the container of `args` (`run_args` and the like), never without one of its limits.
+
+    `RunnerError` when Docker refuses it, and when it started it without a limit: the container is then removed. Both
+    name the commands that let the account's Docker apply them (`fact.core.machine_docker`).
+    """
+    code, lines = await docker(args)
+    lines = [line for line in lines if "swap limit" not in line]
+    limit = any(_LIMIT_DROPPED.search(line) or (code != 0 and _LIMIT_REFUSED.search(line)) for line in lines)
+    if code == 0 and not limit:
+        return
+    log.warning("docker_run_failed", exit_code=code, limit=limit, output=lines[-20:])
+    if code == 0:
+        await docker_ok(["rm", "--force", args[args.index("--name") + 1]])
+    msg = f"docker run failed ({code}): {' '.join(lines[-20:])}"
+    if limit:
+        msg = f"Docker on this machine cannot apply the sandbox's limits (--cpus, --memory, --pids-limit): {msg}"
+        if sys.platform == "linux":
+            msg += f"\nOn the runner's machine, from an account that can use sudo:\n\n{limits_help()}"
+    raise RunnerError(msg)
 
 
 async def ensure_running(container: str) -> None:

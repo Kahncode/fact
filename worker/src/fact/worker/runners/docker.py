@@ -130,7 +130,7 @@ class DockerRunner(DockerClones, DockerSessions):
                 spec.run_id, image, self._pool, spec.sandbox_args, cache, tools_volume=tools, harness_volume=harness
             )
             started = time.monotonic()
-            await docker_cli.docker_ok(run)
+            await docker_cli.docker_run(run)
             container_start_ms = round((time.monotonic() - started) * 1000)
             container = container_name(spec.run_id)
             await self._set_up(container)

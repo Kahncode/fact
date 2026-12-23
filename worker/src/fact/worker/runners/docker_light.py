@@ -84,7 +84,7 @@ async def ensure(  # noqa: PLR0913 - the container, then how it is made and wher
         log.info("light_container_creating", container=container)
         await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_LIGHT}={pool}", container])
         try:
-            await docker_cli.docker_ok(args)
+            await docker_cli.docker_run(args)
             await set_up(container)
         except BaseException:
             await remove(container)
