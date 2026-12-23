@@ -21,7 +21,7 @@ A run's status reads the same everywhere: queued, running or waiting while it go
 The run page shows the workflow's stages as a left-to-right node graph, like a GitHub Actions run, drawn from the workflow's recorded stages. It shows the **main path** first, and only edges a run can take.
 
 - **The main path** is the graph's rows: the stages a run goes through when every step passes the first time. They wrap into rows like text, as many as fit the canvas, so a long workflow fills it instead of running off in one line.
-- **An alternative path** hangs under the stage it leaves from, with its edge back to where it returns (address a review back to lint, fix CI back to wait for CI), or a note where it goes far (reply to a review, back to Implement).
+- **An alternative path** hangs under the stage it leaves from, with its edge back to where it returns (address a review back to lint, fix CI back to open PR, which pushes the fix and waits for CI again), or a note where it goes far (reply to a review, back to Implement).
 - **A failure loop** (a check back to Implement for a fix) arcs above the row. A loop shows as an attempt count on its node, never as extra nodes.
 - **Asking a person** can happen from any agent step, so its stages sit in their own box, "From any agent step", with no edge drawn into it. The edge from the stage that asked appears once a run asks.
 - **The framework's push after a writing step** (its checkpoint) is not a node: it belongs to the step it follows, and shows in that step's panel, its warnings on that step's node.

@@ -80,7 +80,10 @@ const RUN_GRAPH = (() => {
       if (self) svg.push(edgeSvg([`M${base.x + W * 0.7} ${pos.y} V${base.y + H + 2}`, arrow.up(base.x + W * 0.7, base.y + H)], alt.taken?.[1]));
       else if (alt.back !== undefined) {
         const t = at[alt.back], ex = t.x + W * 0.5, sy = pos.y + H / 2;
-        svg.push(edgeSvg([`M${pos.x} ${sy} C${ex} ${sy} ${ex} ${sy} ${ex} ${t.y + H + 2}`, arrow.up(ex, t.y + H)], alt.taken?.[1]));
+        // to an earlier row: up the left margin, along that row's gutter and up into the stage, as loops do
+        const mx = PAD - 22, gy = t.y + H + lane + GY / 2 - 12;
+        const line = t.y < base.y ? `M${pos.x} ${sy} H${mx + 10} q-10 0 -10 -10 V${gy + 10} q0 -10 10 -10 H${ex - 10} q10 0 10 -10 V${t.y + H + 2}` : `M${pos.x} ${sy} C${ex} ${sy} ${ex} ${sy} ${ex} ${t.y + H + 2}`;
+        svg.push(edgeSvg([line, arrow.up(ex, t.y + H)], alt.taken?.[1]));
       }
       const note = alt.note ? `<span class="fx-gnote" style="left:${pos.x + W + 8}px;top:${pos.y + H / 2 - 8}px">${alt.note}</span>` : "";
       return nodeHtml(alt.node, pos, { to, lines: lines && alt.lines }) + note;

@@ -49,7 +49,7 @@ const RUNS_KIT = (() => {
     };
     const asked = run.asked;
     return {
-      alts: [alt(2, "Address review", "agent", { back: 1 }), alt(4, "Fix CI", "agent", { back: 4 }), alt(5, "Reply to review", "agent", { note: "↺ back to Implement" })],
+      alts: [alt(2, "Address review", "agent", { back: 1 }), alt(4, "Fix CI", "agent", { back: 3 }), alt(5, "Reply to review", "agent", { note: "↺ back to Implement" })],
       aside: { nodes: [["Needs human", "gate", asked?.[1] ?? idle, asked?.[3] ?? null, 1], ["Read the answer", "agent", asked?.[2] ?? idle, null, 1]], from: asked?.[0], taken: Boolean(asked) },
     };
   }
