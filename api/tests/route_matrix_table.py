@@ -86,6 +86,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/planned"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/release"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/drop"): Rule.WRITE,
+    ("POST", "/api/v1/projects/{project}/tasks/{key:path}/plan-ending"): Rule.RUN,
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/sync"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/task-crawl"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/tracker"): Rule.READ,
@@ -196,5 +197,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/version"): Rule.OPEN,
     ("GET", "/api/v1/versions"): Rule.ADMIN,
     ("GET", "/auth/local"): Rule.SIGN_IN,
+    ("GET", "/docs/agents/{version}/"): Rule.OPEN,
+    ("GET", "/docs/agents/{version}/{page}"): Rule.OPEN,
     ("GET", "/health"): Rule.OPEN,
 }

@@ -3,9 +3,12 @@
 
 The control worker holds the tracker's write access, the planning agent never does: the activity writes the proposal
 through the project's task source (`fact.core.tasks.proposals.apply`: parents first, sub-issues, blocked-by links,
-statuses, then the edits, then the session's own task when the proposal supersedes it; labels fact does not define
+statuses, then the edits, then the session's own task as the proposal's `subject` says; labels fact does not define
 are dropped and logged), then asks the API to hydrate every task it wrote, so the mirror has them when it returns. A
-proposal that would leave the session's tracker task (`task_key`) an idea is refused before anything is written.
+proposal whose subject does not fit the session's tracker task (`task_key`), such as one leaving an idea an idea, is
+refused before anything is written. For a subject that asks more than tracker writes (`goes_on`, `waits`, `replaced`),
+it then has the API end it (`POST /api/v1/projects/{project}/tasks/{key}/plan-ending`, `fact.api.routers.plan_endings`):
+the answer given, the hold released, a run waiting at a gate stopped, open PRs closed.
 It is idempotent, so Temporal retries it freely: a task an earlier attempt created is found by its marker.
 
 Before its first write it reads which of the tasks it would edit or supersede a run has started, from fact's own runs
@@ -31,6 +34,7 @@ from fact.core.activity_inputs import NotifyInput
 from fact.core.enums import NotificationType
 from fact.core.github import GitHubError
 from fact.core.logging import bind_run, get_logger
+from fact.core.plan_subjects import PlanEnding, SubjectFate
 from fact.core.proposal import ApplyProposalInput, ApplyResult, ProposedTask
 from fact.core.settings import get_settings
 from fact.core.started_tasks import (
@@ -40,6 +44,7 @@ from fact.core.started_tasks import (
     checked_keys,
     started_refusal,
 )
+from fact.core.tasks import is_internal
 from fact.core.tasks.proposals import TaskWriter, apply
 from fact.worker.activities.task_status import API_PREFIX, TaskStatusActivities, permanent
 from fact.worker.scrubbed_posts import notify_scrubbed
@@ -48,6 +53,7 @@ from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
 
+ENDED_BY_API = frozenset({SubjectFate.GOES_ON, SubjectFate.WAITS, SubjectFate.REPLACED})
 BODY_LINES = 3  # a `task_filed`'s body: the first lines of the task's own
 TEXT_MAX_CHARS = 300  # `NotifyInput`'s title and key limit
 
@@ -114,22 +120,43 @@ class ApplyProposalActivities(TaskStatusActivities):
             api_url = (self._settings or get_settings()).api_url
             try:
                 async with notify_scrubbed(self._http, api_url, spec.run_id, "apply_proposal"):
-                    result = await apply(writer, spec.proposal, spec.run_id, spec.task_key)
+                    result = await apply(
+                        writer, spec.proposal, spec.run_id, spec.task_key, idea=spec.idea, human=spec.human
+                    )
             except GitHubError as exc:
                 if permanent(exc):
                     raise ApplicationError(str(exc), non_retryable=True) from exc
                 raise
             except ValueError as exc:  # a key naming no issue, or a proposal leaving its session's task an idea
                 raise ApplicationError(str(exc), non_retryable=True) from exc
-            superseded = [result.superseded] if result.superseded else []
-            for key in dict.fromkeys([*result.created.values(), *result.edited, *superseded]):
+            replaced = [result.replaced] if result.replaced else []
+            for key in dict.fromkeys([*result.created.values(), *result.edited, *replaced]):
                 await self._hydrate(key)
+            await self._end_subject(spec)
             if result.dropped_labels:
                 log.warning("proposal_labels_dropped", dropped_labels=result.dropped_labels)
             log.info("proposal_applied", created=len(result.created), edited=len(result.edited))
             if spec.notify:
                 await self._notify_filed(spec.run_id, spec.project, spec.proposal.create, result.created)
             return result
+
+    async def _end_subject(self, spec: ApplyProposalInput) -> None:
+        """Have the API do what the proposal's subject asks of the session's tracker task beyond the tracker writes."""
+        key, subject = spec.task_key, spec.proposal.subject
+        if key is None or is_internal(key) or subject not in ENDED_BY_API:
+            return
+        if self._http is None:
+            msg = f"no API client: what becomes of {key} cannot be done"
+            raise ApplicationError(msg, non_retryable=True)
+        base = (self._settings or get_settings()).api_url.rstrip("/")
+        url = f"{base}{API_PREFIX}/projects/{quote(spec.project, safe='')}/tasks/{quote(key, safe='')}/plan-ending"
+        body = PlanEnding(run_id=spec.run_id, subject=subject, answer=spec.proposal.answer)
+        response = await self._http.post(url, json=body.model_dump(mode="json"))
+        if response.is_client_error:  # refused: retrying asks the same
+            msg = f"what becomes of {key} was refused: {response.status_code} {response.text[:300]}"
+            raise ApplicationError(msg, non_retryable=True)
+        response.raise_for_status()
+        log.info("plan_subject_ended", task_key=key, subject=subject)
 
     async def _notify_filed(
         self, run_id: str, project: str, tasks: list[ProposedTask], created: dict[str, str]

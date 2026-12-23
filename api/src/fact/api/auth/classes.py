@@ -9,7 +9,9 @@ class AuthClass(StrEnum):
     SERVICE = "service"  # internal callers: a service token; locally `fact dev`'s token (`fact.core.local_auth`)
     WEBHOOK = "webhook"  # GitHub: the App's webhook signature
     PRESIGNED = "presigned"  # a presigned URL of the local artifact store: its own signature (`fact.core.presign`)
-    PUBLIC = "public"  # anyone: `/health` and `/version` only (read-only, no side effects)
+    PUBLIC = (
+        "public"  # anyone: `/health`, `/version`, the JWKS and the docs for agents only (read-only, no side effects)
+    )
     POOL = "pool"  # a runner of the path's pool (its pool token) or a person: a pool's pause (`pool_writer()`)
 
 

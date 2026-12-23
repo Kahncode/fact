@@ -7,6 +7,9 @@ released on its mirror row, and Mark ready turns a scheduled task on (`fact.api.
 
 A human task (`type:human`, `docs/spec/planning.md`, Human tasks) is never marked ready (409), and Release, its Done,
 closes it as completed instead of removing the label: no run follows, so it takes no instructions (422).
+
+Release is Done and Reschedule, on the task's card and in its chat alike: it first settles the task's open chat
+(`fact.api.chat_answers`), whose plan is discarded and whose run ends.
 """
 
 from dataclasses import replace
@@ -18,6 +21,7 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.authors import author_of
+from fact.api.chat_answers import settle_chat
 from fact.api.mirror.internal import read_internal, release_internal
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
 from fact.api.routers.tasks import refresh_mirror
@@ -120,15 +124,17 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
     """
     Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
 
-    The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
-    is not held changes nothing. A human task is closed as completed instead (`_done_human`). Non-empty `instructions`
-    are stored for the task's next run in the same transaction, the signed-in person their author
+    The mirror's write-through resolves the task's `task_held` notifications and fills its pool. The task's open chat
+    is settled first (`fact.api.chat_answers.settle_chat`), but a release that is refused leaves it open. Releasing a
+    task that is not held changes nothing more. A human task is closed as completed instead (`_done_human`). Non-empty
+    `instructions` are stored for the task's next run in the same transaction, the signed-in person their author
     (`fact.api.run_instructions`). The body may be empty.
     """
     _check_key(key)
     instructions = body.instructions if body is not None else ""
     running = await _running(session, project)
     if is_internal(key):  # its row is its truth: written there, no hydrate
+        await settle_chat(request, session, project, key)
         await run_instructions.add(session, project, key, await author_of(request, session), instructions)
         await release_internal(session, project, key)  # commits them with the release
         await audit.record(session, request, "task.release", key)
@@ -142,6 +148,8 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
             return await _done_human(
                 request, session, background, source, view, project=project, instructions=instructions
             )
+        await settle_chat(request, session, project, view.task.key)  # once nothing refuses the release
+        running = await _running(session, project)  # without the chat's run, which just ended
         await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
     await _write_through(request, session, background, view.task.key)
     log.info("task_released", task_key=view.task.key)
@@ -175,6 +183,7 @@ async def _done_human(  # noqa: PLR0913 - the release's facts
     key = view.task.key
     if instructions.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, human_refusal(key, "takes no instructions"))
+    await settle_chat(request, session, project, key)
     await source.close(key)
     await _write_through(request, session, background, key)
     log.info("human_task_done", task_key=key)

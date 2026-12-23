@@ -58,6 +58,7 @@ At the root there are only fixed words:
 | `/admin` | Factory admin pages: `/admin/pools`, `/admin/invite`, `/admin/danger-zone`; `/admin/login`, the [admins' sign-in](access.md#sign-in-is-github-by-invitation), open signed out |
 | `/login` | Sign in |
 | `/api`, `/auth`, `/health` | The API's own |
+| `/docs/agents` | No page: the [docs for agents](site.md#docs), plain Markdown the API serves |
 | `/orgs/<org>`, `/settings` | Kept for organizations and a user's own settings |
 
 A project is `/projects/<project>`, whose default page is its Home. Under it:

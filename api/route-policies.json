@@ -553,6 +553,12 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/plan-ending",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/planned",
     "class": "user",
     "policy": "project(write, by_task(key))"
@@ -1126,6 +1132,18 @@
     "path": "/auth/local",
     "class": "user",
     "policy": "signed_in"
+  },
+  {
+    "method": "GET",
+    "path": "/docs/agents/{version}/",
+    "class": "public",
+    "policy": "public"
+  },
+  {
+    "method": "GET",
+    "path": "/docs/agents/{version}/{page}",
+    "class": "public",
+    "policy": "public"
   },
   {
     "method": "GET",

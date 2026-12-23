@@ -74,7 +74,7 @@ test("Send posts the composer's message on Enter, and a question's recommendatio
 });
 
 test("the planned/ready toggle stores the whole proposal, what becomes of the session's task included", async () => {
-  const { edits } = serve({ ...SESSION, output: { ...PROPOSAL, subject: "supersede" } });
+  const { edits } = serve({ ...SESSION, output: { ...PROPOSAL, subject: "replaced" } });
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   const parent = await screen.findByRole("listitem", { name: "feat: export items as CSV" });
@@ -86,7 +86,7 @@ test("the planned/ready toggle stores the whole proposal, what becomes of the se
   expect(edits[0]).toEqual({
     create: [{ ...PROPOSAL.create[0], ready: true }, PROPOSAL.create[1]],
     edit: [],
-    subject: "supersede",
+    subject: "replaced",
     commit_title: PROPOSAL.commit_title,
   });
 });

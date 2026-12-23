@@ -15,6 +15,10 @@ MERGE_REVIEW_FIELD = "merge_review"  # a merged change set output's data: how it
 TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
 PROPOSAL_KEY = "proposal"  # a planning session's output: its current proposal
 DISCARDED = "discarded"  # Discard's stop reason, and the `proposal` output's state once it deleted the draft
+# the stop reason of a chat an answer on its task settled, and its `proposal` output's state: the plan is discarded, the
+# conversation stays (`fact.api.chat_answers`)
+ANSWERED = "answered"
+SETTLED_PROPOSALS = (DISCARDED, ANSWERED)  # a `proposal` output's states once its chat is settled uncommitted
 SESSION_KEY = "session"  # a stopped planning run's output: the agent session it saved (`SavedSession`)
 
 

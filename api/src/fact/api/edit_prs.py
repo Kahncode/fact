@@ -1,14 +1,24 @@
 """
-The PRs an AI edit's runs left open (`fact.api.ai_edit`): read from their change set outputs, never from GitHub.
+The PRs a task's runs left open: read from their change set outputs, never from GitHub, and closed there unmerged.
+
+An AI edit reads its own (`fact.api.ai_edit`); a plan that replaces its task closes them
+(`fact.api.routers.plan_endings`).
 """
 
 from dataclasses import dataclass
 
+import httpx
 from fact.core.enums import ChangeSetState, OutputType
+from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
+from fact.core.github import app as github_app
+from fact.core.logging import get_logger
 from fact.core.models import Run, RunOutputRow
 from fact.core.run_output_keys import CHANGE_SET_KEY
+from fact.core.settings import Settings
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+log = get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -33,3 +43,22 @@ async def open_prs(session: AsyncSession, key: str) -> list[OpenPR]:
             if isinstance(pr, dict) and "repo" in pr and "number" in pr:
                 found[(pr["repo"], int(pr["number"]))] = OpenPR(pr["repo"], int(pr["number"]), str(pr.get("url", "")))
     return list(found.values())
+
+
+async def close_prs(settings: Settings, prs: list[OpenPR]) -> tuple[list[OpenPR], list[str]]:
+    """Close each PR on GitHub through the App; return those closed and what could not be, for the person."""
+    closed: list[OpenPR] = []
+    errors: list[str] = []
+    for pr in prs:
+        owner, name = split_full_name(pr.repo)
+        try:
+            app = github_app.shared_app(settings)
+            token = await app.installation_token(pr.repo)
+            async with app.api_client(token.token) as client:
+                await client.patch(f"/repos/{owner}/{name}/pulls/{pr.number}", json={"state": "closed"})
+        except (GitHubAppConfigError, GitHubError, httpx.HTTPError) as exc:
+            errors.append(f"cannot close {pr.repo}#{pr.number}: {exc}")
+            continue
+        closed.append(pr)
+        log.info("task_pr_closed", repo=pr.repo, number=pr.number)
+    return closed, errors

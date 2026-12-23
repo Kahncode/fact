@@ -103,7 +103,7 @@ The long wait first pushes what the session left uncommitted as a `wip:` commit,
 
 ## Drafts
 
-A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch and the saved agent session. A task holds a draft when its last run is a planning run that did not succeed and was not discarded. Any later run of another sort makes it stale. A draft never expires. A draft with a message keeps its ready task from the scheduler until it is committed or discarded ([a chat open on a ready task](task-holds.md#a-chat-open-on-a-ready-task)).
+A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch and the saved agent session. A task holds a draft when its last run is a planning run that did not succeed and was not discarded, nor settled by an answer on its task ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)). Any later run of another sort makes it stale. A draft never expires. A draft with a message keeps its ready task from the scheduler until it is committed, answered or discarded ([a chat open on a ready task](task-holds.md#a-chat-open-on-a-ready-task)).
 
 A session that stops to keep its draft sends no notification and reports nothing to its task: the draft waits in Chats.
 
@@ -179,7 +179,7 @@ Nothing of it lives only in memory. A runner's start removes every chat folder n
 
 ## Chats
 
-A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded, its draft was discarded, or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
+A chat is a task whose last run is a session run, planning, AI edit or a gate's chat, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
 
 `GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit` or `gate`.
 

@@ -13,7 +13,11 @@ Three things carry a version:
 
 A change that affects projects moves fact's version: the public `fact.sdk` API, the step protocol, the schema of `.fact/project.yaml`, the sandbox contract (the build arguments fact gives a project's Dockerfile and what it requires of its image), prompt variables. A committed snapshot of them makes a forgotten bump fail a test.
 
-A project declares the range it works with in `.fact/project.yaml` (`fact: "~0.1"`). A `.fact/` change that needs something new in fact raises that range to the version that brought it, so an older fact refuses the config instead of failing on it. Before 1.0 that range and the check below are the only compatibility machinery: nothing is kept for old versions, and there are no git tags.
+A project declares the versions of fact it works with in `.fact/project.yaml`, in npm's range syntax. Before 1.0 it declares a minimum alone (`fact: ">=0.28"`): onboarding's starter, fact's own `.fact/` folders and every example write it so. A `.fact/` change that needs something new in fact raises that minimum to the version that brought it, so an older fact refuses the config instead of failing on it.
+
+Why no upper bound: minor versions move too often before 1.0, and most of their breaking changes touch nothing a given project uses. Whether a project works with a newer fact is what the check says, and [an error its code raises](project-problems.md#workflow-code-errors) says the rest. An upper bound a project writes still refuses. A factory-wide minimum for projects was rejected: no rule would reliably raise it.
+
+ Before 1.0 that range and the check below are the only compatibility machinery: nothing is kept for old versions, and there are no git tags.
 
 ## How pinning is built
 
