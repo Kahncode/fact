@@ -71,7 +71,7 @@
   function runForm(state) {
     const refused = state === "Run on a task refused";
     const error = refused ? `<p role="alert" style="margin:0;font-size:14px;color:var(--status-failed)">Could not start the run: gh:acme/atlas#231 has a run going.</p>` : "";
-    return `<form class="fx-form" aria-label="Run on a task">${field("gh:owner/repo#12", { label: "Task", value: refused ? "gh:acme/atlas#231" : "gh:acme/atlas#241", mono: true, help: "Its key, as its page shows it. Any open task of the project, marked ready or not." })}<p class="cap" style="font-size:14px;line-height:20px">This is a live run: it opens a PR and can merge it.</p>${error}<div class="row" style="gap:8px">${btn("Start", { variant: "default", size: "sm", icon: "start" })}${btn("Cancel", { size: "sm" })}</div></form>`;
+    return `<form class="fx-form" aria-label="Run on a task">${field("gh:owner/repo#12", { label: "Task", value: refused ? "gh:acme/atlas#231" : "gh:acme/atlas#241", mono: true, help: "The task's key, as shown on the task's page. Any open task of the project, ready or not." })}<p class="cap" style="font-size:14px;line-height:20px">This is a live run: it opens a PR and can merge it.</p>${error}<div class="row" style="gap:8px">${btn("Start", { variant: "default", size: "sm", icon: "start" })}${btn("Cancel", { size: "sm" })}</div></form>`;
   }
 
   function body(state, phone) {

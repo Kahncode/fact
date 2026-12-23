@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
@@ -246,6 +247,7 @@ function OpenedAccess({
 /**
  * Open the first item while none shows (nothing selected, or the selection resolved or filtered out), or none when the
  * list is empty: the pane, always beside the list, is never empty while the list is not, nor shows what it does not.
+ * Never while a navigation is under way: the person is leaving, and opening an item would pull them back.
  */
 function useOpenFirst(
   order: readonly Notification[],
@@ -255,9 +257,10 @@ function useOpenFirst(
   onSelect: (id: number | undefined) => void,
 ) {
   const first = order[0]?.id;
+  const navigating = useRouterState({ select: (state) => state.status === "pending" });
   useEffect(() => {
-    if (loaded && (hidden || selected === undefined) && first !== selected) {
+    if (loaded && !navigating && (hidden || selected === undefined) && first !== selected) {
       onSelect(first);
     }
-  }, [loaded, hidden, selected, first, onSelect]);
+  }, [loaded, navigating, hidden, selected, first, onSelect]);
 }

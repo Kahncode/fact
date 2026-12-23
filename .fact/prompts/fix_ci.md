@@ -29,7 +29,7 @@ $context
   - Leave `temporary_cause` out when the cause is not temporary (a missing secret, a setting only a person can change), and answer `blocked` as below.
 - When you are not sure whether the cause is outside your change, treat it as a problem in your change and try once.
 - When the context says the failed jobs were re-run already, CI failed again after fact re-ran them: look for the cause in the change first. If it is still outside, answer `blocked` with `retryable` `true` when it looks temporary, and a person is asked.
-- Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
+$shared_waiting
 
 $shared_human_actions
 

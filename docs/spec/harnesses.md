@@ -53,6 +53,20 @@ A step's call may name its harness, over the one the step declares: `await self.
 
 It holds for every session that call starts: the step's own, and the fix sessions of a step that loops, such as `Checks` and `ChangeSet`. Every step type that runs agent sessions takes it, but `Interactive`, whose [choices](#a-person-picks-among-the-choices-a-chat-offers) are the person's. The next call starts from the declared one again.
 
+### Chosen from what the machine has
+
+`harness=` also takes a chooser, an async function of the run that returns a harness. The step calls it before each session it starts, after the [pool's hold](runner-pools.md#what-a-pause-holds) is checked, once the run's workspace is on the machine that runs the session.
+
+In it, `await run.has_secret("CODEX_API_KEY")` asks that machine whether it holds the secret: the pool's env file, the runner's `.env`, its environment, in the order a harness's secrets are filled. The answer is yes or no, never the value. The chooser may also read the task, its complexity and labels.
+
+Why the step calls it and not the workflow before the call: a run may change machine at the hold before a session, after a [pool's pause](runner-pools.md#the-pool-is-chosen-at-every-grant), so an answer read earlier could be about another machine.
+
+`has_secret` is an activity on the workspace's machine, so its answer is in the run's history and the workflow stays deterministic. It is refused while the run holds no workspace.
+
+`await run.can_use_harness(codex())` asks the same machine whether a harness can run there: its CLI installed (on `PATH` on `local`, in the run's image on `docker`) and one of its sign-ins present. Each harness value declares its own, so it holds for Claude Code, Codex, Pi or a custom harness alike. The standard workflow's chooser uses it.
+
+The secret names `has_secret` tests are the project's choice, harnesses' or any other. fact never predicts which secrets a machine should hold.
+
 ### A person picks among the choices a chat offers
 
 An interactive step may offer several harnesses by name, and the person picks one in the [composer](ui-chats.md#the-composer):
@@ -207,7 +221,7 @@ A session is resumed at most once, when fact's worker stopped or died during it,
 
 A step that ended `failed_error` is tried once more, counted apart, its session resumed when it has one.
 
-A session that hit its turn limit or timed out is a failure and is not retried.
+A session stopped at its step's time or turn limit is resumed by the step while it makes progress, a bounded number of times ([a limit pauses an agent session](observability.md#a-limit-pauses-an-agent-session)). The harness stops its agent on the worker's signal and writes its result, as for a worker shutting down.
 
 A harness whose agent has no turn limit of its own may stop it at the step's. Codex offers no way to, so a step's turn limit does not apply to it.
 
@@ -249,7 +263,37 @@ Why: [Secrets come from the runner, fact stores none](../adr/2026-12-03-secrets-
 
 A value never goes in the repository or a Temporal payload. It is given only to the command whose step references it, and is scrubbed from transcripts and logs.
 
-`claude_code()` references `CLAUDE_CODE_OAUTH_TOKEN` by default, made once with `claude setup-token`.
+### A subscription or an API key
+
+Claude Code and Codex each sign in with a subscription or with an API key, both supported the same way:
+
+| Harness | Subscription | API key |
+| --- | --- | --- |
+| `claude_code()` | `CLAUDE_CODE_OAUTH_TOKEN`, made once with `claude setup-token` | `ANTHROPIC_API_KEY` |
+| `codex()` | A ChatGPT plan's login | `CODEX_API_KEY` |
+
+When the machine holds both, the subscription signs the session in. There is no fallback from one to the other: a person uses one or the other. A subscription is watched against its usage windows ([the usage reserve](runner-pools.md#the-usage-reserve)); an API key bills per call and is not watched.
+
+A Codex subscription is a login file, `auth.json`, that Codex refreshes, not a variable ([research](../research/2026-12-codex-subscription-auth.md)). `fact runner join` makes it with `codex login --device-auth` into the runner home, one per machine as Claude Code's token is, or one for a pool alone as the env files allow. `join` says that the account must allow device code login, in ChatGPT's security settings.
+
+Every session's Codex folder links to that one file, never a copy: a symlink on `local`, a bind mount of the folder that holds it and its lock on `docker`. Codex's own lock beside the file and its compare-and-swap coordinate the refreshes, and fact refreshes nothing itself.
+
+Why one file and not copies: a refresh rotates the refresh token, so every other copy would fail at its next refresh.
+
+### A credential that fails
+
+| What failed | What fact does |
+| --- | --- |
+| A refresh that could not reach the provider, or that the provider answered with a server error | The session's start is retried, with a backoff, as any activity |
+| A refresh refused as reused (`refresh_token_reused`), the race of two sessions refreshing at once | The session is retried once the login file has changed, the winner's refresh in it. Never a configuration error |
+| A login a person must make again: Codex's refresh token expired, invalidated or refused (`invalid_grant`), a Claude Code token expired after its year or revoked, an API key refused | A [runner configuration error](runner-pools.md#a-runner-configuration-error-pauses-its-pool), naming the harness and the command that signs in again, `fact runner configure` |
+
+Claude Code's token from `claude setup-token` lasts a year and is never refreshed, so its end is the last row too.
+
+### Still open
+
+- How long a Codex login stays usable on a runner nobody uses: the refresh token's lifetime is not in Codex's source. If it ends, the next session raises a runner configuration error and a person signs in again. Whether the runner should keep it alive while idle waits for that number.
+- Codex through its app-server, where the runner alone refreshes and sessions get only the tokens: revisited only if the shared file fails in practice.
 
 ## Required inputs
 
@@ -259,19 +303,11 @@ On `local`, Claude Code's credential is the person's own login.
 
 For an interactive step with [choices](#a-person-picks-among-the-choices-a-chat-offers), only the default's are required.
 
-A harness [chosen during a run](#chosen-during-a-run) is not required to load a version, since no one knows yet whether a run will pick it. What it lacks is found when its session starts. A harness that one variant uses therefore never keeps a version from loading.
+**A missing secret never refuses a runner.** A worker loading a project version does not check the secrets its harnesses reference, so a runner serves a project whatever secrets it holds. A step that needs a secret the machine lacks fails, naming the secret.
 
-fact checks these where checking is cheap, and never lets a missing one fail a task.
+Why: which secrets a machine should hold is the project admin's decision, and they reach well beyond harnesses. fact cannot predict which a run will need, since the workflow's code chooses its harness at each call from what the machine has.
 
-**When a worker loads a project version**, a missing input refuses the version on that runner, as an image that fails to build does. The refusal names the input and how to provide it. It is a `machine` refusal, fixed where that pool supplies its environment.
-
-**When a session starts**, the harness checks again, since a token may have been removed or revoked. A missing or refused credential fails the step as a factory error, not an agent outcome.
-
-Such a step is not retried, its run does not count toward the task's failure cap, and the task is not held. One notification says which harness and input is missing, and the scheduler starts nothing that routes to that harness until a check passes again.
-
-This holds for the harnesses a workflow declares. A harness [chosen during a run](#chosen-during-a-run) that lacks its credential fails that run as any failure: it stops no other start, since other runs may not use it, and it counts toward the failure cap, which is what ends the retries of a task whose every run picks it.
-
-A missing token says nothing about any task. Without this rule, one missing token fails every ready task until each reaches its failure cap and is held.
+**When a session starts**, the runner fills its secrets and the harness signs in. A secret the machine lacks, or a credential the provider refuses, is a [runner configuration error](runner-pools.md#a-runner-configuration-error-pauses-its-pool): the project's to fix on that pool, never an agent outcome, never a factory error.
 
 ## Not part of the protocol
 

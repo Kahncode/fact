@@ -42,7 +42,11 @@ The heading's **All projects** opens `/projects`.
 
 Home's Inbox (`/inbox`) is the inbox across projects: the same page as a project's [Inbox](ui-inbox.md), its controls in the left sidebar, with the project's name as a square chip on each row. With nothing open, no controls, list or pane show; the empty state's sketch fills the page.
 
-**Nothing is running** is a row for a project that is active, not paused and writable while no run is going except those waiting on you. It opens the project's Queue to show why. It is read from state and never stored, so it goes as soon as a run starts.
+**Nothing is running** is a row for a [starved](glossary.md#tasks) project: active, not paused, writable by you, no run going except those waiting on you, nothing in Next up, and no [project problem](project-problems.md) that holds its runs. The row's subtitle reads "The queue is empty." It opens the project's Queue, whose held groups show what could be released. It is read from state and never stored, so it goes as soon as a task is next up or a run starts.
+
+Why only starved: every other reason nothing runs is already in front of you. A problem that holds the project's runs has its banner and its own Inbox item, and a task next up starts as soon as the scheduler gets to it, since a pool serves one project and a slot taken means a run of this project is going. The row is only for the one cause nothing else shows: there is no work to start.
+
+The API decides it (`starved` on each project, from indexed reads: an open run, the first ready task, the problems that hold runs); the UI only filters on it.
 
 **Factory** groups the [factory problems](project-problems.md), which appear nowhere else.
 

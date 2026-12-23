@@ -77,17 +77,43 @@ Hosted Temporal keeps closed workflows 14 days. Sentry and PostHog have their pl
 
 ## Monitors
 
-fact uses the limits that already exist rather than a progress detector of its own.
-
 | Limit | Provided by |
 | --- | --- |
 | Turns | The harness's own flag, or the harness that stops its agent |
-| Time per step | Temporal's activity timeout |
+| Time per step | The worker, which stops the step at its limit |
+| A dead worker | Temporal's activity timeout, the step's limit plus a margin |
 | A stalled process | Temporal's heartbeat timeout: the activity is killed and retried |
 
-A tripped limit ends the step with a typed outcome and shows on its node in the run graph.
-
 A step's default limits are the SDK's, overridden in `.fact/project.yaml`: [project config](project-config.md).
+
+### A limit pauses an agent session
+
+When an agent session reaches its step's time or turn limit, the worker stops it itself, the way it stops a session when the worker shuts down: the agent gets a signal and a short grace period, then the harness collects its result, transcript and usage, and the checkpoint commits what the workspace holds. The step then resumes the same session with a note: it reached its limit, its work so far is committed, and it goes on from where it is. Each resumed stretch gets the step's limits again.
+
+Temporal's activity timeout is the step's time limit plus a margin of 5 minutes, enough for the stop, the collection and the last heartbeat. It fires only for a worker that died, never during a clean stop.
+
+Why: planning sizes a task by an estimate, and a task bigger than its estimate is normal work, not a failure. Failing it throws away the hour already spent and holds the task for a person who has nothing to decide.
+
+### The guard on resuming
+
+A session resumes past its limit only while it makes progress, and only a bounded number of times:
+
+- **Progress**: the stretch that reached the limit changed the workspace: a new commit, or a different diff of the clones from the stretch's start. A stretch that changed nothing ends the step.
+- **The bound**: at most `max_continuations` resumes (`step_defaults`, 3 by default), so a step runs at most four times its limit.
+
+The guard ends the step `stopped_by_monitor`, its log naming the limit, its value, the stretches that ran and why it stopped ("ran 4 × 60 min", "the last 60 min changed nothing"). The run's end then follows as for any step that did not pass.
+
+A resume past a limit is not a failure: it does not count toward the task's [failure cap](scheduling.md). A run the guard ends counts once, as any failed run does.
+
+Why progress and a bound, not more time: a session that keeps changing the workspace is working, and a fixed ceiling would fail it at an arbitrary point; one that changes nothing for a whole stretch is stuck, and more time only costs more. The bound caps what one step may cost whatever it does.
+
+### A shell step at its limit
+
+A shell step has no session to resume. At its limit the worker stops its command and the step ends `stopped_by_monitor`, its log saying it ran past its limit (`ran past its 15 min limit`), with the command's output up to that point.
+
+### A limit is shown as a limit
+
+A step stopped or resumed at a limit says so on its node in the run graph and in its log: `reached its 60 min limit, resumed (2 of 4)`, or the guard's reason. It never shows Temporal's error or a cancellation in its place.
 
 ## Seeing what the scheduler will do
 

@@ -11,8 +11,9 @@ and running read the same `.fact/`. A raise in the hook, a result that is not a 
 `HookError` the worker fails `fact.hook` with) or a timeout is a `RoutingError`; Temporal refusing the call is an
 `RPCError`, raised as it is: no error of the project's.
 
-A timeout has two causes, which `fact.hook`'s own history tells apart: a worker took it and the hook was too slow, the
-project's error, or no worker ever took it (`unserved`), as nothing runs the project's workflows. A runner's heartbeat
+A timeout has two causes, which `fact.hook`'s own history tells apart: a worker took it and answered late, the
+runner's load (the check already saw the hook answer, and a hook is pure), or no worker ever took it (`unserved`), as
+nothing runs the project's workflows. Neither is the project's error (`fact.api.route_start`). A runner's heartbeat
 cannot tell: it says its process is up, not that it runs this project.
 """
 
@@ -136,7 +137,8 @@ async def _timeout(client: Client, hook_id: str) -> RoutingError:
     seconds = int(ROUTE_TIMEOUT.total_seconds())
     if not await _taken(client, hook_id):
         return RoutingError(f"nothing ran the project's `route` hook within {seconds} s", timeout=True, unserved=True)
-    return RoutingError(f"the project's `route` hook took longer than {seconds} s to pick a workflow", timeout=True)
+    msg = f"the project's runner took longer than {seconds} s to answer its `route` hook. Try again in a few minutes."
+    return RoutingError(msg, timeout=True)
 
 
 async def _taken(client: Client, hook_id: str) -> bool:

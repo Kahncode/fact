@@ -148,8 +148,8 @@ function StartAgain({
           </>
         ) : (
           <>
-            <b>{project} is not set up.</b> No setup is open: it did not start, or its PR was closed
-            without merging.
+            <b>{project} is not set up.</b> No setup is open: it did not start, or the setup PR was
+            closed without merging.
           </>
         )}
       </Callout>

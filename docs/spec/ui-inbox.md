@@ -8,6 +8,8 @@ The Inbox is one view filtered by scope: a project's Inbox tab, and Home's Inbox
 
 It is a quiet list beside a framed pane, side by side from 1024 px.
 
+Its tab shows how many tasks need you: a project's Inbox tab the project's, which the switcher shows too, and Home's Inbox tab every project's, the same as the inbox icon in the header.
+
 ### The list
 
 There is one list of everything unresolved, one row per task. A row shows:

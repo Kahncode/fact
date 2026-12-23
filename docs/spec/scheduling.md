@@ -8,10 +8,10 @@ In development, `fact scheduler on|off` is a convenience for the person at the m
 
 ## Starting work
 
-Nothing ticks. Work starts when capacity or a task becomes available, through one function in the API, `start_next(pool)`, for one pool at a time:
+Nothing ticks. Work starts when capacity or a task becomes available, through one function in the API, `start_next(project)`, for one project at a time, over all its pools:
 
-1. It gives a free slot to the pool's oldest run asking for one.
-2. It queries the [task mirror](task-mirror.md) for the pool's top 10 candidates, in [order](#order).
+1. It gives a free slot to the project's oldest run asking for one, in the highest priority pool that can take it ([pool priorities](runner-pools.md#a-projects-pools-have-priorities)).
+2. It queries the [task mirror](task-mirror.md) for the project's top 10 candidates, in [order](#order), each to start in the highest priority pool that can take it.
 3. It re-reads each candidate from its source in turn, writes what it learned to the mirror, and starts the first one still valid.
 
 A candidate is a ready task: an issue labeled `fact:ready` without `fact:needs-human`, or a [due scheduled task](scheduled-tasks.md) not held. Every ancestor is ready, every dependency is done, no run of it is in progress, no [chat is open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone), and it has not reached the failure cap.
@@ -25,9 +25,9 @@ Every start, by `start_next` or by hand, re-reads its task and is refused once t
 - a pool's capacity coming back: a runner's heartbeat advertising free slots again, or a person clearing the pool's pause;
 - a person's action.
 
-Each task sync pass ends by calling it for every pool. That is the safety net for anything time-based.
+Each task sync pass ends by calling it for every project. That is the safety net for anything time-based.
 
-Calls are serialized per pool by a database lock, a Postgres advisory lock when hosted, so two never grant the same slot, even with several API replicas. Nothing is kept in process memory.
+Calls are serialized per project by a database lock, a Postgres advisory lock when hosted, so two never grant the same slot, even with several API replicas. Nothing is kept in process memory.
 
 ### No timers in the API
 
@@ -121,7 +121,7 @@ A [human task](planning.md#human-tasks) carries the label from the start and not
 
 ## Run queue
 
-The queue is a query, not a table: a pool's runs asking for a slot, oldest first, then its ready tasks.
+The queue is a query, not a table: a project's runs asking for a slot, oldest first, then its ready tasks. Which pool each one gets is decided at its grant.
 
 Why not a stored table: it would be a second copy of readiness to keep in step with the tasks.
 
