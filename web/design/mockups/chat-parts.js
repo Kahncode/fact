@@ -9,7 +9,7 @@
     `<li class="fx-msg-user${note ? " pending" : ""}"><span class="who">${who}${note ? ` <span>· ${note}</span>` : ""}</span><div class="text">${text}</div>${act ? `<div class="act">${act}</div>` : ""}</li>`;
   const queued = (text) => user(text, { note: "Queued", act: btn("Cancel", { size: "sm", icon: "close" }) });
 
-  /** What a checkpoint edited: `edited([["docs/spec/ui-tasks.md", "+6 −4"]])`. */
+  /** What a checkpoint edited: `edited([["design/queue.md", "+6 −4"]])`. */
   const edited = (files) => `<li class="fx-note">▸ ${files.map(([path, stat]) => `<b>Edited</b> ${path} <b>${stat}</b>`).join(" · ")}</li>`;
 
   /** The turn's work, one folded line: `fold("Worked 41s · ran 3 commands", { failed: 1 })`; `open` lists its calls. */

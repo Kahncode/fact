@@ -37,8 +37,8 @@
   // the plan of "Rename the queue states": its commit's subject, its spec files, its tasks
   const SUBJECT = "Waiting replaces Blocked in the queue";
   const FILES = [
-    ["docs/spec/ui-tasks.md", "+6 −4", ["@@ -41,4 +41,6 @@ The queue", "-A task waiting on another is Blocked.", "-Blocked tasks sit at the end of the queue.", "+A task waiting on another is Waiting, with what it waits for:", "+\"Waiting on #228\", linked.", "+Waiting tasks sit at the end of the queue.", " The scheduler starts none of them."]],
-    ["docs/spec/glossary.md", "+2 −1", ["@@ -88,1 +88,2 @@ Words", "-Blocked: a task that waits on another.", "+Waiting: a task that waits on another, or a run that", "+waits on a person."]],
+    ["design/queue.md", "+6 −4", ["@@ -41,4 +41,6 @@ The queue", "-A task waiting on another is Blocked.", "-Blocked tasks sit at the end of the queue.", "+A task waiting on another is Waiting, with what it waits for:", "+\"Waiting on #228\", linked.", "+Waiting tasks sit at the end of the queue.", " The scheduler starts none of them."]],
+    ["design/glossary.md", "+2 −1", ["@@ -88,1 +88,2 @@ Words", "-Blocked: a task that waits on another.", "+Waiting: a task that waits on another, or a run that", "+waits on a person."]],
   ];
   const TASKS = (o = {}) => [
     { title: "Rename Blocked to Waiting in the queue", ready: true, tags: ["type:feature", "complexity:standard"], open: o.open, key: o.created && "#250" },

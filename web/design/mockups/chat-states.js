@@ -5,7 +5,7 @@
   const M = MK_CHATS;
   const me = DATA.me.name;
   const H1 = M.user("Blocked and Waiting mean the same thing to me. Can we keep one?", { who: me });
-  const EDITED = M.edited([["docs/spec/ui-tasks.md", "+6 −4"]]);
+  const EDITED = M.edited([["design/queue.md", "+6 −4"]]);
   const T1 = M.turn(
     [
       "Blocked is used for a task that waits on another task, and Waiting for a run that waits on you. In the queue they read the same.",
@@ -20,7 +20,7 @@
     work: M.fold("Worked 1m 02s · ran 5 commands · edited 2 files"),
     age: "12 min ago",
   });
-  const DONE = [...ASKED, H2, M.edited([["docs/spec/glossary.md", "+2 −1"]]), T2];
+  const DONE = [...ASKED, H2, M.edited([["design/glossary.md", "+2 −1"]]), T2];
 
   const crumbs = M.taskCrumbs("#245");
   const head = (state, facts = "1 turn · $0.38") => ({ crumbs, title: "Rename the queue states", facts, state });
@@ -98,7 +98,7 @@
     M.user("Group the Runs tab by workflow, with each group's count.", { who: me }),
     M.turn(["Two views could do it: a group per workflow in the table, or a filter per workflow in the sidebar.", "Which view first?"], {
       age: "5 h ago",
-      work: M.fold("Worked 18s · ran 2 commands · read 3 files", { open: ["Read web/src/routes/runs.tsx", "Read docs/spec/ui-runs.md", { say: "The runs table has no grouping yet." }, "Bash: git grep -n workflow web/src/components/runs · done", "Read web/src/components/runs/runs-table.tsx", "Bash: git log -5 --oneline -- web/src/routes/runs.tsx · done"] }),
+      work: M.fold("Worked 18s · ran 2 commands · read 3 files", { open: ["Read web/src/routes/runs.tsx", "Read design/runs.md", { say: "The runs table has no grouping yet." }, "Bash: git grep -n workflow web/src/components/runs · done", "Read web/src/components/runs/runs-table.tsx", "Bash: git log -5 --oneline -- web/src/routes/runs.tsx · done"] }),
     }),
   ];
   /** A draft: its run ended and kept; a message resumes it, Discard draft beside Send. No plan yet, so no panel. */
