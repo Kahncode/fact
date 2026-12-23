@@ -41,13 +41,15 @@ The [check](workflow-versions.md) wants exactly one `@route` function that impor
 
 A project hook is project code the factory calls outside a run: a typed decorator of `fact.sdk` over a pure function in `.fact/hooks/<hook>.py`. `route` is the first.
 
-- The project's own worker runs it, through Temporal, and the API waits at most 10 s for its answer. The worker already polls, so a call takes tens of milliseconds.
+- The project's own worker runs it, through Temporal, and the API waits at most 10 s for its answer. The worker already polls, so a call usually takes tens of milliseconds, and seconds on a busy runner.
 - It runs on the project's current config version, and the run it routed starts pinned to that version, so routing and running read the same `.fact/`.
 - Hooks are pure, and Temporal's workflow sandbox holds them to it. A hook that needs I/O would run as an activity on the same runner, once one needs it.
 
 ## When routing fails
 
-Routing fails when the hook raises, returns something that is not a workflow of its version, or times out. There is no fallback workflow, because a silent default would hide a bug in the project's code.
+Routing fails when the hook raises or returns something that is not a workflow of its version. There is no fallback workflow, because a silent default would hide a bug in the project's code.
+
+A hook that a worker took and did not answer in time is not a failure of the project's: the start is put off. A scheduled start leaves the task in the queue and tries it again on the scheduler's next pass, nothing held; a person's start says the runner was too slow to answer and to try again. Why: the [check](workflow-versions.md) already called the hook over sample tasks and got a workflow for each, and a hook is pure, so a late answer is the runner's load, not the code. Holding the task sends a person to fix code that works.
 
 - **At a scheduled start**: no run is made. The task is held with `routing failed: <error>`, once per error message, and the scheduler takes its next candidate. A new config version made current releases these holds by itself.
 - **When a person starts the task**: the form shows the error, and nothing is held.
