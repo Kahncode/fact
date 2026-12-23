@@ -81,7 +81,7 @@ def agent_input(
         permission_mode=limits.permission_mode,
         home_repo=run.home_repo,
         resume_session_id=resume,
-        factory_prompts=is_factory(run.project),
+        factory_prompts=run.built_in or is_factory(run.project),
         keep_alive_s=(PREPARED_TTL + DISCARD_MARGIN).total_seconds(),
     )
 

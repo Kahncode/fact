@@ -33,7 +33,7 @@ DOC_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The web UI and the files it is generated from; site/ has its own CI job and is not set up locally.
 WEB = ("web/", "web/design/", "api/openapi.json")
 NOT_PYTHON = ("web/", "site/")
-FACT_DIRS = (".fact/", "factory/.fact/", "sdk/")
+FACT_DIRS = (".fact/", "factory/.fact/", "builtin/.fact/", "sdk/")
 # Stands for a change git could not tell: one path of each sort that runs every check.
 EVERYTHING = ("pyproject.toml", "web/package.json", ".fact/project.yaml")
 
@@ -119,6 +119,7 @@ def lint_commands(paths: list[str]) -> list[Command]:
             commands += [
                 uv("python", "-m", "fact.sdk.check", ".fact"),
                 uv("python", "-m", "fact.sdk.check", "factory/.fact"),
+                uv("python", "-m", "fact.sdk.check", "builtin/.fact"),
             ]
     if any(is_web(path) for path in paths):
         commands += [pnpm("lint:fix"), pnpm("format"), pnpm("typecheck")]

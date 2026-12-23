@@ -32,6 +32,7 @@ from sqlalchemy import select
 from task_repo import PROJECT_YAML, TASK_REPO
 
 CHOICES = {"task_source": "internal"}
+STORED = {**CHOICES, "project": NAME}  # stored with the project the setup is of (`fact.core.onboarding`)
 EDIT = f"/api/v1/projects/{NAME}/edit"
 
 
@@ -123,17 +124,17 @@ async def test_the_choices_are_stored_on_the_task_and_every_run_of_it_takes_them
     restarted = await ada.post(EDIT, json={})
 
     assert restarted.status_code == HTTPStatus.CREATED, restarted.text
-    assert [spec.onboarding_choices for spec in temporal.started] == [CHOICES, CHOICES]  # starting again reuses them
+    assert [spec.onboarding_choices for spec in temporal.started] == [STORED, STORED]  # starting again reuses them
     async with app.state.sessions() as session:
         task = await find(session, KEY)
         assert task is not None
-        assert task.onboarding_choices == CHOICES
+        assert task.onboarding_choices == STORED
 
 
 async def test_without_choices_new_projects_defaults_are_stored(ada: AsyncClient, temporal: FakeTemporal) -> None:
     await _register(ada)
 
-    assert temporal.started[0].onboarding_choices == {"task_source": "github"}
+    assert temporal.started[0].onboarding_choices == {"task_source": "github", "project": NAME}
 
 
 @pytest.mark.parametrize(

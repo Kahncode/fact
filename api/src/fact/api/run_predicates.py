@@ -19,8 +19,8 @@ expression (`docs/spec/ui-insights.md`, Insights navigation, drill-down and numb
 - A failed run (`failed` or `needs_human`) failed at the stage of its last step that ended any way but `passed`, else
   at its last step.
 - A run's attempts at a stage are its step rows of that stage; it reached the stage with one or more.
-- A project's runs are its own and those the factory ran for it (`Run.for_project_id`, AI edit: `counts_for`), which
-  its overview counts, cost included, and the factory's does not; a workflow's own figures stay its project's runs.
+- A project's runs are its own (`counts_for`), fact's built-in workflows' (AI edit, an analysis, a gate's chat)
+  included, which its overview counts, cost included.
 - A run merged in a window when a change set of its was recorded `merged` in it (the output row's `updated_at`, as
   change sets merged per day counts it, `fact.api.insight_merges`); a person acted on it before the merge when someone
   touched it (`human_touches`), answered a gate or it waited for a review (a `wait_for_review` step).
@@ -80,8 +80,8 @@ class MergedBy(StrEnum):
 
 
 def counts_for(project_id: int) -> ColumnElement[bool]:
-    """Match the runs a project's Insights count: its own, and the factory's that worked for it (its AI edits)."""
-    return func.coalesce(Run.for_project_id, Run.project_id) == project_id
+    """Match the runs a project's Insights count: its own, its built-in workflows' included."""
+    return Run.project_id == project_id
 
 
 def merge_review() -> ColumnElement[Any]:

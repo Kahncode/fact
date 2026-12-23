@@ -2,8 +2,8 @@
 Chats (`docs/spec/ui-chats.md`, Chats): every interactive session not settled yet, newest message first.
 
 A chat is a task whose last run (open, or one that started: a start that never reached Temporal is skipped) is a
-session run (trigger `plan`: a planning session, an AI edit or a gate's chat, whose runs are the factory project's and
-work for their subject, `Run.for_project_id`). It is settled, and left out, once that run succeeded (a plan committed,
+session run (trigger `plan`: a planning session, an AI edit or a gate's chat, each a run of its own project). It is
+settled, and left out, once that run succeeded (a plan committed,
 a gate answered) or its draft was discarded (its `proposal` output `discarded`); a later run of another sort settles
 it too. An AI edit whose run succeeded opened its PR: it stays, `in_review`, while its task is open, until the PR
 merges or closes and the task sync closes it. A chat whose task is closed is settled once its run ended, however it ended: nothing can resume it (an
@@ -31,16 +31,16 @@ from fact.api.temporal import run_client
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import ChatRead, TaskMessage
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import STATUS, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
-from fact.core.tasks import EDIT_TASK_PREFIX, internal_key, is_edit_task, is_gate_chat_task
+from fact.core.tasks import EDIT_TASK_PREFIX, is_edit_task, is_gate_chat_task
+from fact.core.tasks.base import INTERNAL_PREFIX
 from fastapi import Request
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -66,23 +66,18 @@ class ChatOut(BaseModel):
     unread: bool  # the reader has not opened it since its last message
 
 
-def _subject() -> ColumnElement[int]:
-    """Return the project a run is about: the one it works for (an AI edit's subject), else its own."""
-    return func.coalesce(Run.for_project_id, Run.project_id)
-
-
 async def _last_runs(session: AsyncSession, projects: frozenset[int] | None) -> list[Run]:
     """Return each chat's last run, among the tasks of `projects` (None: every project) that had a session run."""
     task = func.lower(Run.task_key)
     counted = or_(Run.status.in_(ACTIVE_STATUSES), Run.started_at.is_not(None))
-    scope = [_subject().in_(projects)] if projects is not None else []
+    scope = [Run.project_id.in_(projects)] if projects is not None else []
     planned = select(task).where(Run.trigger == RunTrigger.PLAN, *scope)
     rank = func.row_number().over(partition_by=(Run.project_id, task), order_by=(Run.created_at.desc(), Run.id.desc()))
     latest = select(Run.id.label("id"), rank.label("rank")).where(counted, task.in_(planned), *scope).subquery()
     discarded = exists().where(
         RunOutputRow.run_id == Run.id, RunOutputRow.key == PROPOSAL_KEY, RunOutputRow.state == DISCARDED
     )
-    edits = Run.task_key.startswith(internal_key(FACTORY_PROJECT, EDIT_TASK_PREFIX), autoescape=True)
+    edits = Run.task_key.like(f"{INTERNAL_PREFIX}%/{EDIT_TASK_PREFIX}%")  # an AI edit's, or an onboarding's
     unsettled = or_(Run.status.in_(ACTIVE_STATUSES), Run.outcome.is_(None), Run.outcome != RunOutcome.SUCCEEDED, edits)
     query = (
         select(Run)
@@ -218,7 +213,7 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
             ChatOut(
                 key=run.task_key,
                 title=task.title if task is not None and task.title else run.task_key,
-                project=names.get(run.for_project_id or run.project_id, ""),
+                project=names.get(run.project_id, ""),
                 workflow=_workflow(run.task_key),
                 state=state,
                 run_id=run.id,

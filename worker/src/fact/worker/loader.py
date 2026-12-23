@@ -193,9 +193,13 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     build_sandboxes: bool = True,
     secrets: Mapping[str, str] | None = None,
     module_key: str | None = None,
+    builtin: bool = False,
 ) -> ProjectWorkflows:
     """
     Check and import the `.fact/` of `checkout` at (home SHA, config version, factory SHA).
+
+    `builtin`: fact's built-in workflows' `builtin/.fact/` (`fact.worker.builtin_loader`), whose `project.yaml` is read
+    as the factory project's and which routes nothing.
 
     Its modules are named by `module_key`, else the home SHA: a version extending a base passes its config version,
     since one home SHA may then load on several bases.
@@ -211,7 +215,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     config: ProjectConfig | None = None
     try:
         settings = settings or get_settings()
-        config = project_config_of(checkout, factory=is_factory(project))
+        config = project_config_of(checkout, factory=builtin or is_factory(project))
         if config is not None:
             config = for_project(project, config, settings)
         check_range(config)
@@ -219,7 +223,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         run = settings.runner.entry(pool.name) if build_sandboxes else None  # a runner runs a pool as its entry says
         docker = build_sandboxes and pool.runner_workflow is None and (run is None or run.type == "docker")
         default_sandbox = config.default_sandbox if config is not None else None
-        workflows, hooks = checked_workflows(project, checkout, module_key or sha, config)
+        workflows, hooks = checked_workflows(project, checkout, module_key or sha, config, route=not builtin)
         choices_missing: tuple[str, ...] | None = None  # the control worker holds no runner's secrets
         if secrets is not None or build_sandboxes:
             held = runner_secrets(pool.name) if secrets is None else secrets
@@ -260,4 +264,5 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         hooks,
         run=run,
         choices_missing=choices_missing,
+        built_in=builtin,
     )

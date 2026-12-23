@@ -79,8 +79,8 @@ class Setup:
 
 def _input() -> RunInput:
     task = Task(key="fact:_factory/edit-1", id="edit-1", title="Set up widget", body="")
-    choices = {"task_source": "internal"}
-    update = {"project": FACTORY_PROJECT, "subject": "widget", "task": task, "home_repo": REPO}
+    choices = {"task_source": "internal", "project": "widget"}  # the project set up, stored with New project's choices
+    update = {"project": FACTORY_PROJECT, "task": task, "home_repo": REPO}
     return run_input().model_copy(update={**update, "onboarding_choices": choices})
 
 

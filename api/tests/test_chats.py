@@ -10,7 +10,7 @@ from fact.api import organizations
 from fact.api.auth.session import COOKIE, Identity
 from fact.core.access_models import User
 from fact.core.conversation_models import ChatRead, TaskMessage
-from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
+from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.settings import Settings, reset_settings
@@ -74,17 +74,15 @@ async def _session(app: FastAPI, client: AsyncClient, minutes: int, said: str | 
 
 async def _edit(app: FastAPI, number: int, *, outcome: str | None) -> str:
     """Add an AI edit's run of `acme`, open (`outcome` None) or ended with `outcome`; return its task key."""
-    key = f"fact:{FACTORY_PROJECT}/edit-{number}"
+    key = f"fact:{PROJECT}/edit-{number}"
     async with app.state.sessions() as session:
-        factory = await session.scalar(select(Project.id).where(Project.name == FACTORY_PROJECT))
         acme = await session.scalar(select(Project.id).where(Project.name == PROJECT))
-        assert factory is not None
         assert acme is not None
         session.add(
             Run(
                 workflow_id=f"edit-{number}",
-                project_id=factory,
-                for_project_id=acme,
+                project_id=acme,
+                built_in=True,
                 task_key=key,
                 workflow_type="edit",
                 trigger="plan",
@@ -150,7 +148,7 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
     )
     async with app.state.sessions() as session, session.begin():
         for key, state in ((in_review, "open"), (merged, "closed")):
-            session.add(MirroredTask(key=key, project=FACTORY_PROJECT, title=key, state=state))
+            session.add(MirroredTask(key=key, project=PROJECT, title=key, state=state))
 
     listed = await client.get(CHATS)
 
@@ -189,7 +187,7 @@ async def test_a_chat_whose_task_closed_leaves_the_list_once_its_run_ended(app: 
     draft = await _edit(app, 3, outcome="stopped")
     async with app.state.sessions() as session, session.begin():
         for key, state in ((ended, "closed"), (running, "closed"), (draft, "open")):
-            session.add(MirroredTask(key=key, project=FACTORY_PROJECT, title=key, state=state))
+            session.add(MirroredTask(key=key, project=PROJECT, title=key, state=state))
 
     listed = await client.get(CHATS)
 

@@ -28,15 +28,15 @@ _GITHUB_KEY_RE = re.compile(r"^gh:([A-Za-z0-9-]+/(?!\.{1,2}#)[A-Za-z0-9._-]+)#([
 _INTERNAL_KEY_RE = re.compile(r"^fact:([A-Za-z0-9_][A-Za-z0-9._-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)$")
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 SESSION_TASK_PREFIX = "plan-"  # a planning session task's name: `plan-<n>`
-EDIT_TASK_PREFIX = "edit-"  # an AI edit's session task's name, in the factory project: `edit-<n>`
+EDIT_TASK_PREFIX = "edit-"  # an AI edit's session task's name, in the project it edits: `edit-<n>`
 _SESSION_TASK_RE = re.compile(r"^fact:[^/]+/(?:plan|edit)-([1-9]\d*)$")
 _EDIT_TASK_RE = re.compile(r"^fact:[^/]+/edit-[1-9]\d*$")
-# an experiment's analysis task's name, in the factory project: `analyze-<project>.<experiment>` (`analyze_task_name`)
+# an experiment's analysis task's name, in the experiment's project: `analyze-<experiment>` (`analyze_task_name`)
 ANALYZE_TASK_PREFIX = "analyze-"
-GATE_CHAT_TASK_PREFIX = "gate-"  # a gate's chat's task, in the factory project: `gate-<run id>.<gate id>`
+GATE_CHAT_TASK_PREFIX = "gate-"  # a gate's chat's task, in the gated run's project: `gate-<run id>.<gate id>`
 # a gate's id is `<stage>-<attempt>` (`fact.sdk.human`), its stage an id (`fact.core.types.STAGE_NAME`)
-_GATE_CHAT_TASK_RE = re.compile(r"^fact:_factory/gate-([A-Za-z0-9]+)\.([a-z][a-z0-9_]*-\d+)$")
-_ANALYZE_TASK_RE = re.compile(r"^fact:_factory/analyze-[A-Za-z0-9_][A-Za-z0-9._-]*\.[a-z0-9][a-z0-9_-]*$")
+_GATE_CHAT_TASK_RE = re.compile(r"^fact:[^/]+/gate-([A-Za-z0-9]+)\.([a-z][a-z0-9_]*-\d+)$")
+_ANALYZE_TASK_RE = re.compile(r"^fact:[^/]+/analyze-([a-z0-9][a-z0-9_-]*)$")
 
 TaskKeyPrefix = Literal["gh", "fact"]
 
@@ -98,8 +98,8 @@ def session_task_number(key: str) -> int | None:
 
     A session task is the internal task of a planning session started from scratch (New task), created with the
     person's first message and kept, closed, as the record of what it created (`docs/spec/planning-sessions.md`, The
-    planner). An AI edit's is one too, `fact:_factory/edit-<n>`, its subject the project it edits
-    (`docs/spec/ui-chats.md`, AI edit).
+    planner). An AI edit's is one too, `fact:<project>/edit-<n>`, in the project it edits (`docs/spec/ui-chats.md`,
+    AI edit).
     """
     m = _SESSION_TASK_RE.fullmatch(key)
     return int(m.group(1)) if m else None
@@ -111,28 +111,23 @@ def is_session_task(key: str) -> bool:
 
 
 def is_edit_task(key: str) -> bool:
-    """Whether `key` names an AI edit's session task (`fact:<project>/edit-<n>`), a session task of the factory's."""
+    """Whether `key` names an AI edit's session task (`fact:<project>/edit-<n>`), or an onboarding's (`_factory`'s)."""
     return _EDIT_TASK_RE.fullmatch(key) is not None
 
 
-def analyze_task_name(project: str, experiment: str) -> str:
-    """
-    Return the name of the factory's analysis task of `project`'s experiment `experiment`; its subject is the project.
-
-    The two are joined by `.`, which an experiment's name never holds (`fact.core.experiments.NAME_PATTERN`): the last
-    `.` splits them, so no two pairs share a name even when a project's name holds `-` or `.`.
-    """
-    return f"{ANALYZE_TASK_PREFIX}{project}.{experiment}"
+def analyze_task_name(experiment: str) -> str:
+    """Return the name of the analysis task of experiment `experiment`, an internal task of the experiment's project."""
+    return f"{ANALYZE_TASK_PREFIX}{experiment}"
 
 
 def is_analyze_task(key: str) -> bool:
-    """Whether `key` names an experiment's analysis task (`fact:_factory/analyze-<project>.<experiment>`), only in the factory project."""
+    """Whether `key` names an experiment's analysis task (`fact:<project>/analyze-<experiment>`)."""
     return _ANALYZE_TASK_RE.fullmatch(key) is not None
 
 
 def gate_chat_name(run_id: str, gate_id: str) -> str:
     """
-    Return the name of the factory's task of the chat about gate `gate_id` of run `run_id` (`gate-<run>.<gate>`).
+    Return the name of the task of the chat about gate `gate_id` of run `run_id` (`gate-<run>.<gate>`), in its project.
 
     Its key names the gate, so a gate has one chat: Chat opens it, or resumes it (`fact.api.gate_chats`). A run id
     holds no `.`, so the first `.` splits the two.
@@ -147,7 +142,7 @@ def gate_of_chat(key: str) -> tuple[str, str] | None:
 
 
 def is_gate_chat_task(key: str) -> bool:
-    """Whether `key` names a gate's chat's task (`fact:_factory/gate-<run id>.<gate id>`), only in the factory project."""
+    """Whether `key` names a gate's chat's task (`fact:<project>/gate-<run id>.<gate id>`)."""
     return gate_of_chat(key) is not None
 
 

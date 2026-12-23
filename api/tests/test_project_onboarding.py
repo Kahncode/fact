@@ -60,7 +60,8 @@ async def test_a_new_project_is_set_up_by_a_session_of_the_factorys_own(
     assert [(r["full_name"], r["default_branch"]) for r in created["repositories"]] == [(HOME, "trunk")]
     ((queue, spec),) = temporal.started
     assert temporal.types == ["onboard"]
-    assert (queue, spec.project, spec.subject) == (workflow_queue(FACTORY_PROJECT), FACTORY_PROJECT, NAME)
+    assert (queue, spec.project, spec.built_in) == (workflow_queue(FACTORY_PROJECT), FACTORY_PROJECT, False)
+    assert spec.onboarding_choices == {"task_source": "github", "project": NAME}  # the project it sets up
     assert spec.runner_pool.startswith(f"{FACTORY_PROJECT}/")  # the project has no runner yet
     assert [(r.full_name, r.default_branch) for r in spec.repos] == [(HOME, "trunk")]
     async with app.state.sessions() as session:
@@ -68,7 +69,7 @@ async def test_a_new_project_is_set_up_by_a_session_of_the_factorys_own(
         factory = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
         assert run is not None
         assert factory is not None
-        assert (run.project_id, run.for_project_id) == (factory.id, None)  # its cost counts on the factory
+        assert run.project_id == factory.id  # its cost counts on the factory
     edit = (await client.get(EDIT)).json()  # what its page shows
     assert (edit["state"], edit["key"], edit["run_id"]) == ("running", KEY, created["run_id"])
     onboarding = (await client.get(f"/api/v1/projects/{NAME}/onboarding")).json()

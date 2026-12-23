@@ -34,7 +34,11 @@ LINT = [
     "uv run python scripts/release_downloads.py",
     "uv run python scripts/process_liveness.py",
 ]
-FACT_CHECK = ["uv run python -m fact.sdk.check .fact", "uv run python -m fact.sdk.check factory/.fact"]
+FACT_CHECK = [
+    "uv run python -m fact.sdk.check .fact",
+    "uv run python -m fact.sdk.check factory/.fact",
+    "uv run python -m fact.sdk.check builtin/.fact",
+]
 WEB_LINT = ["(in web/) pnpm lint:fix", "(in web/) pnpm format", "(in web/) pnpm typecheck"]
 LENGTHS_AND_WEB_LINT = [*WEB_LINT, *LENGTHS]  # the lengths last: the fixers change them
 

@@ -1,8 +1,9 @@
 """
 Onboard: a project's first `.fact/`, written with the person in a chat and opened as a PR (`docs/spec/onboarding.md`).
 
-It is AI edit (`edit.py`) on a repository that has no usable `.fact/` yet. The run's subject is the project being set
-up; its task is an edit session task (`fact:_factory/edit-<n>`) that names this workflow, so its draft, its open PR and
+It is AI edit (`builtin/.fact/workflows/edit.py`) on a repository that has no usable `.fact/` yet. The project being
+set up is named in its task's stored choices (`project`); its task is an edit session task (`fact:_factory/edit-<n>`)
+that names this workflow, so its draft, its open PR and
 a message continuing either work as AI edit's do (`fact.api.ai_edit`). It runs on the factory's runner pool, as the
 project has no runner yet, in a light workspace of the home alone, nothing of the repository executed.
 
@@ -37,6 +38,7 @@ from fact.sdk import (
     workflow,
 )
 
+ONBOARDED_PROJECT = "project"  # the project being set up, in its task's stored choices (`fact.core.onboarding`)
 FACT_PATHS = (".fact/**",)  # the only paths a turn may change
 # Read, search and edit files, and run git: no general shell, so nothing of the repository runs (Claude Code's names)
 AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
@@ -62,7 +64,8 @@ class Onboard(Workflow):
     open_pr = Stage("Open the PR", StepExecutor.GITHUB)  # recorded by `open_change_set`, at Open PR
 
     async def steps(self) -> None:
-        project, home = self.input.subject or self.input.project, self.input.repos[0]
+        project = (self.input.onboarding_choices or {}).get(ONBOARDED_PROJECT) or self.input.project
+        home = self.input.repos[0]
         if (
             self.input.opening_context
         ):  # a new session on the open PR: the API's continuation, its branch written already

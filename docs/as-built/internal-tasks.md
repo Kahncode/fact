@@ -125,17 +125,12 @@ Four sorts are never offered to the scheduler as ready tasks, however open they 
 - a scorer's task and a benchmark task, which start only as background runs ([experiments and benchmarks](experiments-and-benchmarks.md));
 - an experiment's analysis task, which starts from its page or its own cron.
 
-### Subject
+### A workspace of its own
 
-A task may have a subject: the project it works on when that is not its own. The factory project's tasks use it to work on another project ([factory project](factory-project.md)).
+Some internal tasks take their repositories from the project's registered rows rather than its `.fact/`, which may be refused or not written yet (`fact.api.run_start_internal`):
 
-The run clones the subject's repositories, and its home is the subject's. It still belongs to its own project, and runs that project's workflows. An unregistered subject answers 404.
+- a setup (an onboarding project's edit, a factory task) gets the onboarded project's registered rows, named in its stored choices (`onboarding_choices["project"]`); its home is that project's. An unregistered project answers 404;
+- an AI edit's and an analysis's is the project's home alone, from its row. When the branch is unknown, it is `main`;
+- a gate's chat gets the project's repositories on the gated run's branch.
 
-Which repositories the run gets depends on the subject:
-
-- an onboarding subject's are its registered rows, since nothing of its `.fact/` is read yet;
-- an AI edit's and an analysis's is the subject's home alone, also from its row, because its `.fact/` may be refused. When the branch is unknown, it is `main`.
-
-The workspace and the run's GitHub tokens hold only the repositories the API admitted, the subject's included.
-
-An AI edit and an analysis work for their subject: the run goes on the subject's runner pool and counts in its Insights. An AI edit of a subject whose config does not parse or validate goes on the factory's pool ([factory project](factory-project.md)). Otherwise a subject without a pool fact knows, or on a `github` pool, refuses the start (409): a GitHub job loads the project's own version, never the factory's.
+The workspace and the run's GitHub tokens hold only the repositories the API admitted. AI edit, an analysis and a gate's chat are [built-in workflows](builtin-workflows.md): the project's own runs on its pool, refused (409) on a `github` pool, since a GitHub job loads the project's own version alone.

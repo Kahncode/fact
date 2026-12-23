@@ -36,7 +36,7 @@ A pool token passes only `runner` routes, plus its own pool's pause. It reaches 
 
 The check reads the pool the project uses now, not the one a run started on. Moving a project to another pool during a run refuses that run's runner until the run ends.
 
-A run that works for another project, as an AI edit does, is on that project's pool, unless it started on the factory's (`runs.factory_pool`).
+A built-in run, as an AI edit is, is its project's own run, so it is on that project's pool like any other. A pool token reaches only the runs of its pool, a factory pool's too.
 
 Some routes are about the pools a runner serves: its projects, active runs, ended runs, versions in use, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 
@@ -131,7 +131,7 @@ Deleting or abandoning a project deletes its namespace.
 
 With `temporal.jwt` on, a runner connects with a JWT from `POST /api/v1/runner/temporal-token`, signed RS256 with `FACT_TEMPORAL_JWT_KEY`. The API answers 503 without that key.
 
-The JWT carries `<namespace>:worker` for each project whose pool the caller's tokens serve, and for the factory's namespace, where AI edit runs. It names no other project.
+The JWT carries `<namespace>:worker` for each project whose pool the caller's tokens serve, and nothing else: a runner of project A cannot poll project B's queues, nor the factory's (built-in workflows run in the project's own namespace, [built-in workflows](builtin-workflows.md)). A factory pool's token names the factory's namespace, as its project's.
 
 It lasts `temporal.jwt_lifetime`, 10 minutes by default. The runner replaces it on the live client once two thirds of its life has passed, which needs no reconnect, and retries a failed refresh every 5 seconds.
 

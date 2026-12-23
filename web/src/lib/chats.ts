@@ -14,16 +14,19 @@ export const EDIT_CHAT = "edit";
 /** Whether the opened chat's header names its project: on Home, whose chats are every project's. */
 export const ShowProjectContext = createContext(false);
 
-/** Whether the task key is an AI edit's (`fact:_factory/edit-<n>`): its chat is the project's AI edit. */
+/**
+ * Whether the task key is an AI edit's (`fact:<project>/edit-<n>`, or an onboarding's `fact:_factory/edit-<n>`): its
+ * chat is the project's AI edit.
+ */
 export function isEditKey(key: string): boolean {
-  return /^fact:_factory\/edit-[1-9]\d*$/.test(key);
+  return /^fact:[^/]+\/edit-[1-9]\d*$/.test(key);
 }
 
 /**
- * The run and gate a gate's chat is about, from its task key (`fact:_factory/gate-<run id>.<gate id>`); none for any
+ * The run and gate a gate's chat is about, from its task key (`fact:<project>/gate-<run id>.<gate id>`); none for any
  * other key.
  */
 export function gateOfChatKey(key: string): { runId: string; gateId: string } | undefined {
-  const found = /^fact:_factory\/gate-([A-Za-z0-9]+)\.([a-z][a-z0-9_]*-\d+)$/.exec(key);
+  const found = /^fact:[^/]+\/gate-([A-Za-z0-9]+)\.([a-z][a-z0-9_]*-\d+)$/.exec(key);
   return found?.[1] && found[2] ? { runId: found[1], gateId: found[2] } : undefined;
 }

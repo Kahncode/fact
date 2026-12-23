@@ -7,8 +7,8 @@ one repository (`register`, confirmed by the person registering it, `fact.api.re
 home's `.fact/` already makes it active (`fact.api.onboarding_activation`), opens its setup task and starts it.
 
 The setup task is the project's AI edit (`fact.api.ai_edit`): an edit session task of the factory project
-(`fact:_factory/edit-<n>`) whose subject is the project, whose workflow is `onboard` and which holds New project's
-choices (`create_setup_task`). So reading it, resuming its draft, continuing its open PR and discarding it are AI
+(`fact:_factory/edit-<n>`) whose workflow is `onboard` and which holds New project's choices and the project's name
+(`create_setup_task`, `fact.core.onboarding.onboarded_project`). So reading it, resuming its draft, continuing its open PR and discarding it are AI
 edit's. Abandon closes the PRs its runs left open (`open_prs`, `close_prs`).
 """
 
@@ -29,7 +29,7 @@ from fact.core.github import (
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository, Run, RunOutputRow
-from fact.core.onboarding import OnboardingChoices
+from fact.core.onboarding import ONBOARDED_PROJECT, OnboardingChoices
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
@@ -99,7 +99,7 @@ async def setup_choices(session: AsyncSession, project: str) -> OnboardingChoice
     query = (
         select(MirroredTask.onboarding_choices)
         .where(MirroredTask.project == FACTORY_PROJECT, MirroredTask.onboarding_choices.is_not(None))
-        .where(func.lower(MirroredTask.subject) == project.lower())
+        .where(func.lower(MirroredTask.onboarding_choices[ONBOARDED_PROJECT].as_string()) == project.lower())
         .order_by(MirroredTask.id.desc())
         .limit(1)
     )

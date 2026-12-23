@@ -1,0 +1,80 @@
+# Built-in workflows
+
+fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit), `analyze` (an experiment's analysis) and `chat` (a gate's chat). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat). Onboarding is not one: it is the [factory project](factory-project.md)'s.
+
+## Serving
+
+`builtin/.fact/` is loaded once per worker generation, as the factory's `.fact/` is, from the worker's checkout or the factory's commit (`fact.worker.builtin_loader.load_builtin`): its config version is the git tree hash of `builtin/.fact`, its build id `<factory SHA, 12 characters>+<tree hash>`. `python -m fact.sdk.check builtin/.fact` checks it in CI; it has no route hook, since every task it runs names its workflow.
+
+Every runner serves it for each project it serves whose `.fact/project.yaml` reads (`fact.worker.builtin_versions.BuiltinVersions`), in that project's namespace (`fact-<project>`), as a worker deployment of its own: queue and deployment `builtin-<project>`, on the project's pool's activity queues. A refused version of the project's `.fact/` keeps a pool, so the built-ins stay served; they stop only when the project's config no longer reads at all (no pool to serve) or the project leaves the runner. A `.fact/` change never moves them: their version moves only with the worker's.
+
+Why their own deployment: a project's workflows and the built-ins change at different times, a pinned run of each finishes on its own build, and a refused `.fact/` must never stop AI edit, which is how a person fixes it.
+
+## Whose run it is
+
+A built-in run is a run of the project it works on, like any other: in its namespace, on its pool, at its cost, in its Runs and Insights, reached by its people and its pool's tokens alone. `runs.built_in` records that its workflow is built in, and the run reads its prompts from the worker's copy of `builtin/.fact/prompts/` (`factory_prompts`), never from the workspace. Writing on an AI edit's run needs `admin` on the project, since it changes `.fact/`.
+
+All three use a light workspace: the project's home alone for an edit and an analysis (from its registered row, as its `.fact/` may be refused), its repositories on the gated branch for a chat; no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md). The agents of AI edit read, search and edit files and run git, with no general shell; the analysis and chat agents only read.
+
+A built-in run is never scored, in an experiment or benchmarked: a scorer's waiting runs leave it out (`fact.api.scorer_waits`), it is assigned no experiment and records no exposure (409), and its task cannot be copied as a benchmark task (422).
+
+## AI edit
+
+AI edit is an interactive session in which a project's admin changes the project's `.fact/` with an agent and gets a PR to review. The session works as planning's does ([interactive sessions](interactive-sessions.md), [planning](planning.md)).
+
+Its code and prompts are fact's, and its workspace is the project's registered home, whatever its `.fact/` says. A project whose `.fact/` fact refuses can therefore be edited, as its runner keeps serving the built-ins (above).
+
+A project's edit is a session task of the project, `fact:<project>/edit-<n>` on the `edit` workflow, and a project has one at a time (an onboarding project's is its setup, a factory task: [factory project](factory-project.md)). `GET /api/v1/projects/{project}/edit` says where it is. `POST` on the same path, for admins, starts or continues it:
+
+| State | What a start does |
+| --- | --- |
+| `none` | Opens a new task whose body is the person's message. With no message the agent speaks first. |
+| `running` | 409. |
+| `draft` | Resumes the saved session, the message as its next prompt. |
+| `open_pr` | Starts a new session on the same task, branch and PR. Its first context is the conversation, the PR's link and its review comments, read through the App; the message is the run's instruction. |
+
+`GET .../edit?key=<task>` reads that task's edit instead, for a chat's own page: the current one, or one that ended (`ended`), with the PR it opened and that PR's `state`, `open`, `merged` or `closed` ([Interactive sessions](interactive-sessions.md#chats)).
+
+The message to an edit with an open PR takes the limit of a run's instructions (4,000 characters), not a first message's (16,000). The task's body stays the first message.
+
+`POST .../edit/discard` discards the draft as planning's Discard does, deleting its work branch. Starts and discards are audited.
+
+A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pool cannot be read now, or no runner of its pool is connected. A project on a `github` pool has no AI edit (409), and neither has the factory project.
+
+A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
+
+After each turn that changed a file, `fact-check .fact` runs in the sandbox, after the turn's checkpoint, both in the background once the reply is in ([Interactive sessions](interactive-sessions.md#the-save-after-a-turn)), and the session's status says whether it passed. A turn that changed nothing keeps the last result. **Open PR** is refused (409) while they run, saying so, and until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
+
+A failed check is the agent's to fix, never the person's: its output goes to the agent alone, as data (`untrusted_block`), and starts the agent's own turn on it, with no message of the person and no `fact` message in the conversation. It does so twice at most per message of the person; the second asks the agent's reply to say in plain words what is wrong and what it needs, since it is the last before the session waits for the person. A message the person sent before such a fix started goes first, the failure with it, and their fixes start over. The prompts (`builtin/.fact/prompts/edit.md`, `factory/.fact/prompts/onboard.md`) tell the agent so.
+
+fact never merges that PR and sends no `prs_ready` for it: the person who asked for the edit reviews it. The run's end holds nothing either: no `fact:needs-human`, no `task_held` (`LifecycleSteps._end_event` reports no event for a `planning` workflow's open change set). A setup's PR is the same.
+
+The task stays open after that run. It closes `completed` once the PR merged, or `dropped` once it was closed unmerged: at once on GitHub's `pull_request` `closed` webhook, else at the task sync's next pass (`fact.api.sync.pull_requests.record_if_ended`, which both call). Discarding the draft also drops it.
+
+## Analysis
+
+Each experiment has one analysis task of its project, `fact:<project>/analyze-<experiment>`, made at its first analysis, never ready and hidden from the Tasks list.
+
+Its run gives one read-only session the experiment's numbers and sampled transcripts, and records the answer as the run's `report` output. What the agent reads, and what starts an analysis, are in [experiments and benchmarks](experiments-and-benchmarks.md).
+
+## A gate's chat
+
+A gate's chat is an interactive session in which a person talks a gate through with an agent before answering it ([asking a person](../spec/asking-a-person.md), Talking it through). It runs the built-in `chat` workflow (`builtin/.fact/workflows/chat.py`).
+
+A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<run id>.<gate id>`, whose key names the gate. A gate of a factory run (a setup's) has no chat (409). It is never ready, the scheduler never starts it, `POST /runs` refuses it, and the Tasks list hides it.
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | The person's first message, `{message, choice}`, for those who may answer the gate: creates the task the first time and starts a new run, the message its first turn's prompt (`RunInput.resume_message`). 409 once the gate is closed, and while the chat's run is open (a message to it goes to its session). Audited. |
+| `GET` on the same path | Reads the chat: its task, project, last run (none before its first message) and gate. Chat opens the page on it. |
+| `POST .../chat/prepare` | Prepares the chat's session as its page opens ([Interactive sessions](interactive-sessions.md#prepared-sessions)), creating its task (listed nowhere before a run) when it has none. |
+
+A new run is a person's start with trigger `plan`, the project's own run, so its cost counts in the project's Insights beside the gated run's. It runs on the project's pool, as an AI edit does. Its light workspace holds the project's repositories on the gated run's branch (`FoundTask.branch`: the task's branch, or a scheduled task's own for that run), falling back to the default branch where the run pushed nothing.
+
+The API builds its first context (`fact.api.gate_chat_context`): the task and its whole conversation, the gate's need and question, every step of the run with what it recorded, the run's outputs and PRs, and the chat's own conversation when a new run continues it. The question and each step's outputs are untrusted blocks, cut through their own limit (16 KB and 4 KB), so a CI log excerpt cannot end its block.
+
+The agent has `Read`, `Glob` and `Grep` alone, and the step is `writes=False`: it changes no file, so nothing is pushed, and the workflow posts nothing. Each answer may carry a `ProposedAnswer` (decision and instructions), the session's output, which the chat's panel offers to the person to edit and send through the gate's own route.
+
+Between messages the session takes the long wait, so leaving and coming back continues it, a worker restart too. Its workflow sets `notify_end = False`: its end sends no notification and reports nothing to its task.
+
+The chat ends with its gate. When the gate's step finishes (`PATCH /steps/{id}`), or the gated run ends (`PATCH /runs/{id}`), the API closes the chat's task `completed` and stops its open run with the reason `gate closed`, after the response.

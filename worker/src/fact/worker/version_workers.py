@@ -14,11 +14,13 @@ Temporal gives each task to one. It also runs the workspace activities of the ve
 runner for the pool the version names, as its entry runs it (`local`: the process's `LocalRunner`, `docker`: one with
 the version's images) whose handles name the machine's queue `runner-<project>.<pool>-<machine id>`, every workspace
 activity on that queue and `prepare_workspace` on the pool's `runner-<project>.<pool>` too, polled while a slot is free
-(`activity_workers.py`). The factory project's version is served on every pool the runner serves (but a `github` one),
-not only its own: an AI edit, a factory run, runs on its subject project's pool; its workflows stay the control
-worker's. Every worker joins the version's deployment version (`deployments.py`), in the version's project's
-namespace (`namespaces.py`: the factory's for `_factory`), which the process registers before it serves the version
-when its Temporal access may (the control worker, a runner connected without a JWT: `fact dev`'s).
+(`activity_workers.py`). fact's built-in workflows served for a project (`ProjectWorkflows.built_in`,
+`builtin_versions.py`) are served as a version of that project: their workflow worker on `builtin-<project>`, their
+control and workspace activities as the project's own. The factory project's version is served on the factory's own
+pools a runner serves alone (onboarding's workspaces); its workflows stay the control worker's. Every worker joins the
+version's deployment version (`deployments.py`), in the version's project's namespace (`namespaces.py`: the
+factory's for `_factory`), which the process registers before it serves the version when its Temporal access may
+(the control worker, a runner connected without a JWT: `fact dev`'s).
 """
 
 from collections.abc import AsyncIterator, Mapping
@@ -138,7 +140,7 @@ class VersionWorkers:
             activities = factory_activities(self.settings, self.http, self.local, self.github, project)
             client = self.clients.of(project.project)
             return [*activity_workers(client, project, activities), workflow_worker(client, project)]
-        if is_factory(project.project):  # AI edit runs on its subject project's pool: the factory serves every one
+        if is_factory(project.project):  # onboarding runs on the factory's pools: its workflows are the control's
             return [w for p in self._pools(project) for w in self._pool_workers(p)]
         return [*self._project_workers(project), *self._pool_workers(project)]
 
@@ -154,12 +156,12 @@ class VersionWorkers:
         return [*activity_workers(client, project, activities), workflow_worker(client, project)]
 
     def _pools(self, project: ProjectWorkflows) -> list[ProjectWorkflows]:
-        """Return the factory project's version on each pool this runner serves (`machine.slots`) that runs a queue."""
+        """Return the factory project's version on each of the factory's pools this runner serves (`machine.slots`)."""
         machine = self.machine
         if machine is None:
             return [project]
         found: list[ProjectWorkflows] = []
-        for name in machine.slots:
+        for name in (key for key in machine.slots if is_factory(pool_owner(key))):
             pool = project.pool if name == project.pool.name else served_pool(name)
             found.append(replace(project, pool=pool, run=machine.pools.get(name)))
         return found

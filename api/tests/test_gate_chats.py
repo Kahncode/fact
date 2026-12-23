@@ -13,7 +13,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.api.auth import pool_tokens
 from fact.api.internal_tasks import create_internal_task
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Project, Run, Step
@@ -91,12 +90,13 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_read_only_sessi
     assert opened.status_code == HTTPStatus.CREATED, opened.text
     chat = opened.json()
     assert (chat["key"], chat["project"], chat["running"]) == (
-        f"fact:{FACTORY_PROJECT}/gate-{run_id}.{GATE}",
+        f"fact:{PROJECT}/gate-{run_id}.{GATE}",
         PROJECT,
         True,
     )
     workflow_type, spec = temporal.started[-1]
-    assert (workflow_type, spec.subject, spec.runner_pool) == ("chat", PROJECT, f"{PROJECT}/local")
+    assert (workflow_type, spec.project, spec.built_in) == ("chat", PROJECT, True)  # the project's own run
+    assert (spec.runner_pool, temporal.queues[-1]) == (f"{PROJECT}/local", f"builtin-{PROJECT}")
     assert {(repo.full_name, repo.branch) for repo in spec.repos} == {("acme/home", "fact/gh-7")}  # the gated branch
     assert QUESTION in spec.opening_context
     assert spec.resume_message is not None
@@ -107,7 +107,7 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_read_only_sessi
         started = await session.get(Run, chat["run_id"])
         acme = await session.scalar(select(Project.id).where(Project.name == PROJECT))
         assert started is not None
-        assert started.for_project_id == acme  # its cost is the project's, apart from the gated run's
+        assert (started.project_id, started.built_in) == (acme, True)  # its cost is the project's
 
     again = await _start(client, run_id, "And the token's scope?")  # its run is open: the message goes to its session
 
@@ -119,36 +119,23 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_read_only_sessi
     assert listed == {chat["key"]: "gate"}
 
 
-async def test_a_chat_on_an_onboarding_gate_is_reached_by_the_factorys_pool_it_runs_on(
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
-) -> None:
+async def test_a_gate_of_a_factory_run_has_no_chat(app: FastAPI, client: AsyncClient, temporal: FakeTemporal) -> None:
     run_id, _ = await _gated(app)
-    async with app.state.sessions() as session:  # the gated run is the factory's, onboarding acme
+    async with app.state.sessions() as session:  # the gated run is the factory's, as a setup's is
         task = await create_internal_task(
-            session,
-            FACTORY_PROJECT,
-            "onboard-acme",
-            title="Onboard acme",
-            body="",
-            work_type="onboard",
-            subject=PROJECT,
+            session, FACTORY_PROJECT, "onboard-acme", title="Onboard acme", body="", work_type="onboard"
         )
         run = await session.get(Run, run_id)
         factory = await session.scalar(select(Project.id).where(Project.name == FACTORY_PROJECT))
         assert run is not None
         assert factory is not None
         run.project_id, run.task_key = factory, task.key
-        token = (await pool_tokens.create(session, f"{FACTORY_PROJECT}/local", "pc")).token
         await session.commit()
 
     opened = await _start(client, run_id)
 
-    assert opened.status_code == HTTPStatus.CREATED, opened.text
-    assert temporal.started[-1][1].runner_pool == f"{FACTORY_PROJECT}/local"
-    step = {"stage_id": "chat", "executor": "agent", "attempt": 1, "queued_at": "2026-01-01T00:00:00Z"}
-    headers = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
-    added = await client.post(f"/api/v1/runs/{opened.json()['run_id']}/steps", json=step, headers=headers)
-    assert added.status_code == HTTPStatus.CREATED, added.text
+    assert opened.status_code == HTTPStatus.CONFLICT, opened.text
+    assert temporal.started == []
 
 
 @pytest.mark.parametrize("closed_by", ["answer", "run_end"])

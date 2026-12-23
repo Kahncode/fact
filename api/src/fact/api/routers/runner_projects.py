@@ -4,7 +4,7 @@ What a runner reads and reports about its pool's projects, as `runner` routes on
 The factory's own credential serves no pool: these routes refuse it (403).
 
 `GET /api/v1/runner/projects` lists the projects it loads (`fact.worker.registry`): with a pool token, those on its
-pool (`fact.api.auth.scope.pool_projects`) and the factory's, each with its `status`: an `onboarding` one is listed so
+pools (`fact.api.auth.scope.pool_projects`, the factory's for a token of the factory's own pools), each with its `status`: an `onboarding` one is listed so
 `fact runner join` takes its pool's token, and the runner loads it once it is active. `POST /api/v1/runner/notifications` records the `error` notification of a
 project version it refused (a sandbox that does not build, which only a runner sees; `fact.worker.refusals`), keyed
 `version_refused:<project>:...`, only for a project of its pool (403); a key it sent before changes nothing. With no
@@ -104,7 +104,7 @@ def _own_machine_key(request: Request, key: str, refusal: Refusal | None = None)
 
 @router.get("/runner/projects")
 async def runner_projects(request: Request, session: Session) -> list[RunnerProject]:
-    """List the projects the runner loads, by name: those of its pools (onboarding included), and the factory's, with their pushes."""
+    """List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes."""
     refs = await pool_projects(request, await registered(session, onboarding=True))
     rows = {p.name: p for p in await session.scalars(select(Project).where(Project.name.in_([r.name for r in refs])))}
     settings = request.app.state.settings

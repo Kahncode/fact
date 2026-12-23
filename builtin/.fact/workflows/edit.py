@@ -1,14 +1,13 @@
 """
 Edit: a project admin changes a project's `.fact/` by talking to an agent, and gets a PR to review (AI edit).
 
-`docs/spec/ui-chats.md`, AI edit. The run's subject is the project being edited; its task is a session task of the
-factory project (`fact:_factory/edit-<n>`), the person's first message its body (empty: the agent speaks first). The
-run belongs to the factory but runs on the subject's runner pool, with its harness credentials, and its cost counts
-toward the subject (the API sets both at its start, `runs.for_project_id`). It runs on the factory's own code and
-prompts, so it works on a project whose `.fact/` is refused.
+`docs/spec/ui-chats.md`, AI edit. A built-in workflow (`docs/spec/project-config.md`, Built-in workflows): its run is the
+project's own, of its session task `fact:<project>/edit-<n>`, the person's first message its body (empty: the agent
+speaks first), on the project's runner and pool, at its cost. It runs on fact's own code and prompts, served apart from
+the project's `.fact/`, so it works on a project whose `.fact/` is refused.
 
-One `Interactive` step on the factory's prompt `edit`, given fact's SDK API snapshot (`$sdk_api`) and the authoring
-rules, in a light workspace: the subject's home alone, checked out on the session's work branch, nothing of it run.
+One `Interactive` step on fact's prompt `edit`, given fact's SDK API snapshot (`$sdk_api`) and the authoring
+rules, in a light workspace: the project's home alone, checked out on the session's work branch, nothing of it run.
 It is a planning session (`planning`): each turn checkpoints to the work branch, and an idle stop or Pause keeps the
 draft (Resume, Discard), as planning's. Its turns may change only `.fact/**` (`paths`): a turn that changed another path
 is restored to where it started and pushes nothing. After each turn that changed a file `check` runs `fact-check .fact`

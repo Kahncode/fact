@@ -46,6 +46,7 @@ class FakeTemporal(FakeRoute):
     def __init__(self) -> None:
         super().__init__()
         self.started: list[tuple[str, RunInput]] = []
+        self.queues: list[str] = []  # each start's task queue, in order
         self.cancelled: list[tuple[str, str]] = []
         self.updates: list[tuple[str, object]] = []
         self.refuse: Exception | None = None
@@ -62,10 +63,11 @@ class FakeTemporal(FakeRoute):
         task_queue: str,
         **kwargs: object,
     ) -> None:
-        del id, task_queue, kwargs
+        del id, kwargs
         if self.refuse is not None:
             raise self.refuse
         self.started.append((wf_type, arg))
+        self.queues.append(task_queue)
 
     def get_workflow_handle(self, workflow_id: str) -> FakeTemporal.Handle:
         return FakeTemporal.Handle(self, workflow_id)

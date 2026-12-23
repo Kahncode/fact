@@ -90,23 +90,23 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
         assert queues(keyed("acme", RunnerPoolSettings(name="other"))) == []  # a pool it does not serve
 
 
-async def test_a_runner_serves_the_factory_project_on_every_pool_it_serves(tmp_path: Path) -> None:
-    entries = [RunnerPool(pool="a/e", type="local"), RunnerPool(pool="b/f", type="local")]
+async def test_a_runner_serves_the_factory_project_on_the_factorys_own_pools_alone(tmp_path: Path) -> None:
+    entries = [RunnerPool(pool="a/e", type="local"), RunnerPool(pool="_factory/f", type="local")]
     settings = Settings(data_dir=tmp_path)
     env = await time_skipping_env()
     slots = {e.pool: Slots(e.pool, MachineSlots(1), tmp_path / f"{e.pool.replace('/', '.')}.json") for e in entries}
     machine = Machine("m9", slots, pools={e.pool: e for e in entries})
     async with httpx.AsyncClient() as http:
         workers = VersionWorkers(clients(env.client, settings), settings, http, LocalRunner(settings), None, machine)
-        own = keyed(FACTORY_PROJECT, RunnerPoolSettings(name="docker"))  # the factory's own, which it does not serve
+        own = keyed(FACTORY_PROJECT, RunnerPoolSettings(name="f"))
         factory = ProjectWorkflows(FACTORY_PROJECT, "acme/fact", "b" * 40, Path("f"), VERSION, (), pool=own)
 
         made = workers._workers(factory)  # noqa: SLF001 - what `run` enters
         queues = sorted(w.task_queue for w in made)
 
     assert {w.client.namespace for w in made} == {"default"}  # the factory's runs stay in its own namespace
-    # AI edit runs on its subject's pool, each run as the runner's entry says
-    assert queues == ["past-cap-a.e", "past-cap-b.f", "runner-a.e", "runner-a.e-m9", "runner-b.f", "runner-b.f-m9"]
+    # never project a's pool: a's AI edit is a's own run, served by its built-in version (`fact.worker.builtin_versions`)
+    assert queues == ["past-cap-_factory.f", "runner-_factory.f", "runner-_factory.f-m9"]
 
 
 def clients(client: Client, settings: Settings) -> TemporalClients:

@@ -1,4 +1,4 @@
-"""The factory's `analyze` workflow (`factory/.fact/workflows/analyze.py`) on fake activities: its report output."""
+"""fact's built-in `analyze` workflow (`builtin/.fact/workflows/analyze.py`) on fake activities: its report output."""
 
 import importlib
 import sys
@@ -8,7 +8,6 @@ from fact.core.activity_contract import AGENT_STEP, RECORD_OUTPUT
 from fact.core.enums import OutputType, RunOutcome, StepOutcome
 from fact.core.experiment_stats import ArmSummary, ExperimentData, TranscriptSample
 from fact.core.experiments import REPORT_KEY
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.settings import REPO_ROOT
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunInput, RunResult, StepResult, Task
@@ -19,7 +18,7 @@ from standard_inputs import REPO, run_input
 from temporal_env import time_skipping_env
 from temporalio import activity
 
-sys.path.insert(0, str(REPO_ROOT / "factory" / ".fact" / "workflows"))
+sys.path.insert(0, str(REPO_ROOT / "builtin" / ".fact" / "workflows"))
 Analyze = importlib.import_module("analyze").Analyze
 
 ANSWER = {
@@ -52,12 +51,8 @@ class Agent:
 
 
 def _input() -> RunInput:
-    task = Task(
-        key="fact:_factory/analyze-acme.greeting", id="analyze-acme.greeting", title="Analyze greeting", body=""
-    )
-    return run_input().model_copy(
-        update={"project": FACTORY_PROJECT, "subject": "acme", "task": task, "home_repo": REPO}
-    )
+    task = Task(key="fact:acme/analyze-greeting", id="analyze-greeting", title="Analyze greeting", body="")
+    return run_input().model_copy(update={"project": "acme", "built_in": True, "task": task, "home_repo": REPO})
 
 
 async def test_analyze_reads_the_experiment_and_records_the_agents_report() -> None:

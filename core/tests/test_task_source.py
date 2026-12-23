@@ -41,16 +41,15 @@ def test_parse_key(key: str, parsed: TaskKey) -> None:
     assert parse_key(key) == parsed
 
 
-def test_an_analysis_task_name_never_mixes_up_a_project_and_its_experiment() -> None:
-    names = {analyze_task_name("acme", "web-tone"), analyze_task_name("acme-web", "tone")}
-    dotted = {analyze_task_name("acme", "web"), analyze_task_name("acme.web", "tone")}
+def test_an_analysis_task_is_its_projects_own_named_by_its_experiment() -> None:
+    key = internal_key("acme", analyze_task_name("web-tone"))
 
-    assert len(names) == len(dotted) == 2  # noqa: PLR2004 - two pairs, two names
-    assert all(is_analyze_task(internal_key("_factory", name)) for name in names | dotted)
+    assert key == "fact:acme/analyze-web-tone"
+    assert is_analyze_task(key)
 
 
-@pytest.mark.parametrize("key", ["fact:acme/analyze-deps", "fact:acme/analyze-acme.tone", "fact:_factory/analyze-x"])
-def test_only_the_factorys_analysis_tasks_are_analysis_tasks(key: str) -> None:
+@pytest.mark.parametrize("key", ["fact:acme/analyze-", "fact:acme/analyze-acme.tone", "fact:acme/edit-1"])
+def test_a_key_that_names_no_experiment_is_no_analysis_task(key: str) -> None:
     assert not is_analyze_task(key)
 
 

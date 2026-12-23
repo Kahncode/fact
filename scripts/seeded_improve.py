@@ -23,7 +23,6 @@ from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun
 from fact.core.enums import OutputType, RunOutcome, RunStatus, RunTrigger, StepStatus
 from fact.core.experiments import REPORT_KEY
 from fact.core.exposures import RunExposure
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Project, Run, RunOutputRow, RunScore, Step
 from fact.core.scorers import ScorerSpec, scorer_task_name
 from fact.core.settings import Settings
@@ -193,14 +192,10 @@ async def _exposures(session: AsyncSession, project: Project) -> None:
 
 
 async def _report(session: AsyncSession, project: Project) -> None:
-    """Write a finished analysis run of the experiment, working for `demo`, with its report."""
-    factory = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
-    if factory is None:
-        msg = f"project {FACTORY_PROJECT} is not registered"
-        raise RuntimeError(msg)
+    """Write a finished analysis run of the experiment, a built-in run of `demo`, with its report."""
     at = _start(-2)  # before the timeline
-    run = _dry_run(factory, analysis_key(PROJECT, EXPERIMENT), "seed-analyze-verify-tool", at, 4)
-    run.dry, run.for_project_id, run.workflow_type = False, project.id, "analyze"
+    run = _dry_run(project, analysis_key(PROJECT, EXPERIMENT), "seed-analyze-verify-tool", at, 4)
+    run.dry, run.built_in, run.workflow_type = False, True, "analyze"
     run.outcome, run.cost_usd = RunOutcome.SUCCEEDED, Decimal("0.62")
     session.add(run)
     await session.flush()

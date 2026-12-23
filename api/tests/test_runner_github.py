@@ -16,7 +16,8 @@ from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.model_columns import utcnow
-from fact.core.models import Project, Repository
+from fact.core.models import Project, Repository, Run
+from fact.core.onboarding import ONBOARDED_PROJECT
 from fact.core.prepared_session_models import PreparedSession
 from fact.core.project_config import ProjectConfig, RepositoryConfig
 from fastapi import FastAPI
@@ -103,15 +104,22 @@ async def test_without_the_app_the_api_says_so(
     assert answer.status_code == HTTPStatus.SERVICE_UNAVAILABLE
 
 
-async def test_an_internal_task_with_a_subject_gets_the_subjects_repositories(
+async def _setup_task(app: FastAPI, project: str) -> str:
+    """Add a setup task of the factory's onboarding `project`, named in its stored choices; return its key."""
+    async with app.state.sessions() as session:
+        task = await create_internal_task(
+            session, FACTORY_PROJECT, f"onboard-{project}", title="t", body="", work_type="chore", workflow="onboard"
+        )
+        task.onboarding_choices = {ONBOARDED_PROJECT: project}
+        await session.commit()
+        return task.key
+
+
+async def test_a_setup_run_gets_the_repositories_of_the_project_it_onboards(
     app: FastAPI, client: AsyncClient, fake: FakeApp
 ) -> None:
-    """The factory project has no repositories: its onboarding run's workspace is its subject's."""
-    key = "fact:_factory/onboard-fact"
-    async with app.state.sessions() as session:
-        await create_internal_task(
-            session, FACTORY_PROJECT, "onboard-fact", title="t", body="", work_type="chore", subject="fact"
-        )
+    """The factory project has no repositories: a setup run's workspace is the onboarded project's."""
+    key = await _setup_task(app, "fact")
     body = {"workflow_id": "wf-2", "project": FACTORY_PROJECT, "task_key": key, "workflow_type": "onboard"}
     run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
 
@@ -161,28 +169,15 @@ async def test_a_repository_no_admin_has_confirmed_gets_no_token(
 @pytest.mark.parametrize(
     ("owner", "error", "repository", "status"),
     [
-        (
-            FACTORY_PROJECT,
-            HomeConfigError,
-            "o/broken",
-            HTTPStatus.OK,
-        ),  # onboarding and AI edit write the file that is wrong
+        (FACTORY_PROJECT, HomeConfigError, "o/broken", HTTPStatus.OK),  # a setup writes the file that is wrong
+        ("edit", HomeConfigError, "o/broken", HTTPStatus.OK),  # AI edit, a built-in run of the project, too
         (FACTORY_PROJECT, HomeConfigError, "o/listed", HTTPStatus.FORBIDDEN),  # nothing but the home
-        (
-            FACTORY_PROJECT,
-            HomeAccessError,
-            "o/broken",
-            HTTPStatus.SERVICE_UNAVAILABLE,
-        ),  # GitHub failed: the runner tries again
-        (
-            "broken",
-            HomeConfigError,
-            "o/broken",
-            HTTPStatus.SERVICE_UNAVAILABLE,
-        ),  # the project's own runs need its config
+        ("edit", HomeConfigError, "o/listed", HTTPStatus.FORBIDDEN),
+        (FACTORY_PROJECT, HomeAccessError, "o/broken", HTTPStatus.SERVICE_UNAVAILABLE),  # GitHub failed: retried
+        ("broken", HomeConfigError, "o/broken", HTTPStatus.SERVICE_UNAVAILABLE),  # its own runs need its config
     ],
 )
-async def test_without_a_readable_config_only_a_factory_run_gets_a_token_for_the_home_alone(  # noqa: PLR0913, PLR0917
+async def test_without_a_readable_config_only_a_setup_or_ai_edit_gets_a_token_for_the_home_alone(  # noqa: PLR0913, PLR0917
     app: FastAPI,
     client: AsyncClient,
     fake: FakeApp,
@@ -198,18 +193,20 @@ async def test_without_a_readable_config_only_a_factory_run_gets_a_token_for_the
         await session.flush()
         session.add(Repository(project_id=project.id, full_name="o/listed", confirmed_at=T0))
         await session.commit()
-        await create_internal_task(
-            session, FACTORY_PROJECT, "onboard-broken", title="t", body="", work_type="chore", subject="broken"
-        )
+    setup = await _setup_task(app, "broken")
 
     async def config(_settings: object, _ref: object) -> ProjectConfig:
         msg = ".fact/project.yaml"
         raise error(msg)
 
     monkeypatch.setattr(runner_github, "project_config", config)
-    key = "fact:_factory/onboard-broken" if owner == FACTORY_PROJECT else "M1-05"
-    body = {"workflow_id": "wf-4", "project": owner, "task_key": key, "workflow_type": "onboard"}
+    key = {FACTORY_PROJECT: setup, "edit": "fact:broken/edit-1"}.get(owner, "M1-05")
+    project = FACTORY_PROJECT if owner == FACTORY_PROJECT else "broken"
+    body = {"workflow_id": "wf-4", "project": project, "task_key": key, "workflow_type": "onboard"}
     run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
+    async with app.state.sessions() as session:
+        await session.execute(update(Run).where(Run.id == run_id).values(built_in=owner == "edit"))
+        await session.commit()
 
     # the push asks the same way as the clone
     answer = await client.post(_url(run_id), json={"access": "write", "repositories": [repository]})

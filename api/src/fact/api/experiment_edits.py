@@ -10,15 +10,17 @@ refused (409) while it has one going, a draft or an open PR.
 """
 
 from fact.api.ai_edit import create_task, current_edit
+from fact.api.ai_edit_offer import offered
 from fact.api.analyses import reports
 from fact.api.authors import author_of
 from fact.api.planning_sessions import session_not_started
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.experiments import ExperimentConfig
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.models import Project
 from fact.core.payload_text import cut_text
 from fastapi import HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 SHIP = (
@@ -68,6 +70,9 @@ async def start_decision(
     request: Request, session: AsyncSession, project: str, name: str, instruction: str
 ) -> tuple[str, RunStarted]:
     """Start the project's AI edit on a new edit task carrying the instruction and the report; its key and run."""
+    row = await session.scalar(select(Project).where(Project.name == project))
+    if row is not None:
+        await offered(request.app.state.settings, session, row)
     edit = await current_edit(session, project)
     if edit.state != "none":
         detail = f"{project} has an AI edit going ({edit.state}): finish or discard it first"
@@ -77,7 +82,7 @@ async def start_decision(
     if edit.task is not None:  # an open edit task that never ran: it takes this message
         task.body = message
         await session.commit()
-    body = RunStart(task_key=task.key, project=FACTORY_PROJECT, override_deps=True)
+    body = RunStart(task_key=task.key, project=project, override_deps=True)
     author = await author_of(request, session)
     try:
         run = await start_task(

@@ -30,11 +30,11 @@ def shares_sandbox(run: RunInput) -> bool:
     Whether a chat's session folder goes in its pool's shared light sandbox, never a dry run's.
 
     Only on a pool of the project it works on, as sessions sharing a sandbox reach each other's files. The factory's
-    pool serves every project (a new project's setup, an AI edit of a config that does not read): a sandbox each.
+    pool serves every project being set up (onboarding): a sandbox each.
     """
     if run.dry:
         return False
-    return not is_factory(pool_owner(run.runner_pool)) or is_factory(run.subject or run.project)
+    return not is_factory(pool_owner(run.runner_pool))
 
 
 def is_chat(cls: type[object]) -> bool:

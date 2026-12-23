@@ -43,12 +43,12 @@ There is no route to activate a project, and no run takes part in it.
 
 ## The setup is an AI edit
 
-The setup task is an edit session task of the factory project, `fact:_factory/edit-<n>`, whose subject is the new project and whose workflow is `onboard` (`fact.api.ai_edit.create_setup_task`). So `GET` and `POST /api/v1/projects/{project}/edit` and its Discard work on it as on any [AI edit](factory-project.md#ai-edit), and it closes once its PR merged or closed, as an AI edit's does: at once on the `pull_request` `closed` webhook, else at the task sync's next pass. Its run, ended `succeeded` with that PR open, holds nothing.
+The setup task is an edit session task of the factory project, `fact:_factory/edit-<n>`, whose stored choices name the new project (`onboarding_choices["project"]`) and whose workflow is `onboard` (`fact.api.ai_edit.create_setup_task`). So `GET` and `POST /api/v1/projects/{project}/edit` and its Discard work on it as on any [AI edit](builtin-workflows.md#ai-edit), and it closes once its PR merged or closed, as an AI edit's does: at once on the `pull_request` `closed` webhook, else at the task sync's next pass. Its run, ended `succeeded` with that PR open, holds nothing.
 
 Two things differ while the project is onboarding:
 
 - **A new edit is a setup.** `POST .../edit` with none open creates a task on `onboard` with the choice of the project's newest setup task. A start that fails keeps that task, which holds the choice.
-- **The run works for no project** (`runs.for_project_id` is null). It runs on the factory's pool and its cost is the factory's. Access still comes from the task's subject.
+- **The run is the factory's.** It runs on the factory's pool and its cost is the factory's. Access comes from the project its choices name.
 
 The factory's pool serves every project, so a setup's session never shares a container with another's ([sandboxes](sandboxes.md#chats-share-a-container)).
 

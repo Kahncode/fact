@@ -7,8 +7,8 @@ exchanges a runner's pool tokens for a JWT valid for `temporal.jwt_lifetime`; 50
 `temporal_jwt_key`.
 
 The JWT reaches only the namespaces the caller's runs live in (`fact.core.temporal_namespaces`): each project whose
-pool its tokens serve, and the factory's, where AI edit runs on those pools (a runner serves the factory's version on
-every pool it serves, `fact.worker.version_workers`). Never another project's.
+pool its tokens serve, its built-in workflows' runs included (`fact.core.builtin_workflows`). Never another project's,
+and the factory's only for a token of the factory's own pools (onboarding's).
 
 Those namespaces are registered first when missing, as a runner cannot: a project older than its namespace, and an
 emptied Temporal, get theirs before a runner serves them.
@@ -25,7 +25,6 @@ from fact.api.deps import get_session
 from fact.api.projects import registered
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.api.temporal_namespaces import ensure_namespace
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.pools import pool_owner
 from fact.core.temporal_namespaces import namespaces
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -65,6 +64,6 @@ async def temporal_token(request: Request, session: Session) -> TemporalTokenOut
     for ref in await registered(session, onboarding=True):  # never a deleted project's, whose namespace went with it
         if ref.name in projects:
             await ensure_namespace(request.app.state.temporal, settings, ref.name)
-    reached = namespaces(settings.temporal, [FACTORY_PROJECT, *projects])
+    reached = namespaces(settings.temporal, projects)
     issued = signer.issue(f"pool:{','.join(sorted(pools))}", reached)
     return TemporalTokenOut(token=issued.token, expires_at=issued.expires_at)

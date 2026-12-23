@@ -19353,7 +19353,7 @@
     },
     "/api/v1/runner/projects": {
       "get": {
-        "description": "List the projects the runner loads, by name: those of its pools (onboarding included), and the factory's, with their pushes.",
+        "description": "List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.",
         "operationId": "runner_projects_api_v1_runner_projects_get",
         "responses": {
           "200": {
@@ -19598,7 +19598,7 @@
     },
     "/api/v1/runner/runs/{run_id}/experiment": {
       "get": {
-        "description": "Return what the analysis run analyses: its task's experiment of the project it works for.",
+        "description": "Return what the analysis run analyses: its task's experiment of its project.",
         "operationId": "read_experiment_api_v1_runner_runs__run_id__experiment_get",
         "parameters": [
           {
@@ -20777,7 +20777,7 @@
     },
     "/api/v1/runs/{run_id}/exposures/{experiment}": {
       "put": {
-        "description": "Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent).",
+        "description": "Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent); 409 if built in.",
         "operationId": "record_exposure_api_v1_runs__run_id__exposures__experiment__put",
         "parameters": [
           {
@@ -21002,7 +21002,7 @@
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare": {
       "post": {
-        "description": "Prepare the person's session of the gate's chat, kept under the project it works for; none once it closed.",
+        "description": "Prepare the person's session of the gate's chat, kept under its task's project; none once it closed.",
         "operationId": "prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post",
         "parameters": [
           {

@@ -11,7 +11,6 @@ from fact.core.experiments import dump
 from fact.core.hooks import RouteTrigger
 from fact.core.model_columns import new_id
 from fact.core.models import Project, Run
-from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal
 from fastapi import HTTPException, status
@@ -86,8 +85,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             forced_experiment=found.forced.experiment if found.forced else None,
             forced_variant=found.forced.variant if found.forced else None,
             task_id=mirrored.id if mirrored else None,
-            for_project_id=await _project_id(session, found.works_for),
-            factory_pool=found.factory_pool,
+            built_in=found.built_in,
             dry=dry is not None,
             scores_runs=scores,
         )
@@ -104,13 +102,6 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             continue
         return run
     raise HTTPException(status.HTTP_409_CONFLICT, f"Could not reserve a workflow id for {task.key}")
-
-
-async def _project_id(session: AsyncSession, ref: ProjectRef | None) -> int | None:
-    """Return the id of the project a run works for (`Run.for_project_id`), None for none."""
-    if ref is None:
-        return None
-    return await session.scalar(select(Project.id).where(Project.name == ref.name))
 
 
 async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) -> None:

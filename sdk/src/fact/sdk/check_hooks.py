@@ -142,18 +142,19 @@ def route_problems(fn: Hook, workflows: Collection[str], *, factory: bool = Fals
     return problems
 
 
-def hook_file_problems(fact_dir: Path) -> list[Problem]:
+def hook_file_problems(fact_dir: Path, *, route: bool = True) -> list[Problem]:
     """
     Check the hook files by name, before anything is imported: each names a hook fact knows, and `route.py` exists.
 
-    Every project routes its tasks, the factory project included.
+    Every project routes its tasks, the factory project included; fact's built-in workflows (`route` False) route none,
+    as each of their tasks names its workflow.
     """
     problems = [
         Problem(where_in(fact_dir, p), f"is no hook fact knows: one of {list(HOOKS)}, or `_`-prefixed for a helper")
         for p in hook_files(fact_dir)
         if p.stem not in HOOKS
     ]
-    if not (fact_dir / ROUTE_FILE).is_file():
+    if route and not (fact_dir / ROUTE_FILE).is_file():
         message = "is missing: every project routes its tasks with a `@route` function there"
         problems.append(Problem(f"{FACT_DIR}/{ROUTE_FILE}", message))
     return problems

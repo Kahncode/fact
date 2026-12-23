@@ -3,7 +3,7 @@ GitHub for runners (`docs/spec/secrets.md`, Credentials stay where they belong):
 
 `POST /api/v1/runner/runs/{id}/github-token` (`runner`) mints an installation token reaching only the repositories the
 caller names, each one of the run's project (`repositories` in its `.fact/project.yaml` the API admitted,
-`fact.api.repository_confirmations.admitted`; an internal task with a subject: the subject project's, which its
+`fact.api.repository_confirmations.admitted`; a project's onboarding, a factory run: the project it sets up, which its
 workspace holds), with `read`, `write`, `control`, `merge` or `rerun` permissions (`fact.core.github.run_access`; 403 when the App's
 installation lacks one, such as `actions: write` for `rerun`, which GitHub refuses with a 422); a `control`
 or `merge` token, a project run's control activities', may also reach the project's task repository once it is
@@ -16,8 +16,8 @@ user, which the runner's clones commit as: no run's data, so a run token gets it
 token but a pool token's `read`, which refreshes the runner's repository cache (`refuse_dry`). A chat prepared while
 its person types has no run yet: its reserved run id gets `read` alone, from a pool token of its project's pool, while
 it may still be taken (`fact.core.prepared_sessions`), for its clones.
-A factory run whose subject's `.fact/project.yaml` is missing or invalid (onboarding writes it, AI edit repairs it) gets
-the subject's home alone, so it can fix the file. 503 while the API has no GitHub App or cannot read the config otherwise.
+An onboarding run, while the `.fact/project.yaml` of the project it sets up is missing or invalid (it writes it), gets
+that project's home alone, so it can write the file. 503 while the API has no GitHub App or cannot read the config otherwise.
 """
 
 from datetime import UTC, datetime
@@ -33,12 +33,14 @@ from fact.api.pools import project_config
 from fact.api.project_home import HomeConfigError, HomeError
 from fact.api.projects import ref_of
 from fact.api.repository_confirmations import confirmed_names
+from fact.core.builtin_workflows import EDIT_WORKFLOW
 from fact.core.enums import RunStatus
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.github.run_access import CONTROL_ACCESS, PERMISSIONS, Access
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
+from fact.core.onboarding import onboarded_project
 from fact.core.prepared_session_models import PreparedSession
 from fact.core.prepared_sessions import DISCARD_MARGIN, PREPARED_TTL
 from fact.core.tasks import is_internal
@@ -92,7 +94,8 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
     project = await _workspace_project(session, run)
     if project is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
-    return await _project_repositories(request, session, project, access, factory_run=project.id != run.project_id)
+    home_only = project.id != run.project_id or run.built_in  # a setup or a built-in run (AI edit) may fix the file
+    return await _project_repositories(request, session, project, access, factory_run=home_only)
 
 
 async def _prepared_repositories(request: Request, session: AsyncSession, run_id: str, access: Access) -> set[str]:
@@ -110,18 +113,23 @@ async def _prepared_repositories(request: Request, session: AsyncSession, run_id
     await require_member_pool(request, project)
     if project is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
-    return await _project_repositories(request, session, project, access, factory_run=row.workflow == "edit")
+    return await _project_repositories(request, session, project, access, factory_run=row.workflow == EDIT_WORKFLOW)
 
 
 async def _project_repositories(
     request: Request, session: AsyncSession, project: Project, access: Access, *, factory_run: bool
 ) -> set[str]:
-    """Return the project's repositories a run token may reach; `factory_run`: a factory run on it (AI edit)."""
+    """
+    Return the project's repositories a run token may reach.
+
+    `factory_run`: a run that may write the project's config, a factory run on it (onboarding) or a built-in one (AI
+    edit), which gets its registered home alone while that config does not read.
+    """
     ref = ref_of(project)
     try:
         config = await project_config(request.app.state.settings, ref)
     except HomeError as exc:
-        # a factory run on a project is what writes or repairs this file: its registered home needs no config to trust
+        # a project's onboarding or AI edit is what writes this file: its registered home needs no config to trust
         if isinstance(exc, HomeConfigError) and factory_run:
             return {ref.home.lower()}
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc
@@ -149,10 +157,11 @@ def refuse_dry(request: Request, run: Run, access: Access) -> None:
 
 
 async def _workspace_project(session: AsyncSession, run: Run) -> Project | None:
-    """Return the project whose repositories the run's workspace holds: its task's subject, else its own."""
+    """Return the project whose repositories the run's workspace holds: the one an onboarding sets up, else its own."""
     task = await mirror_store.find(session, run.task_key) if is_internal(run.task_key) else None
-    if task is not None and task.subject is not None:
-        return await session.scalar(select(Project).where(func.lower(Project.name) == task.subject.lower()))
+    onboarded = onboarded_project(task.onboarding_choices) if task is not None else None
+    if onboarded is not None:
+        return await session.scalar(select(Project).where(func.lower(Project.name) == onboarded.lower()))
     return await session.get(Project, run.project_id)
 
 
