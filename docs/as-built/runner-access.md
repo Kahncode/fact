@@ -32,11 +32,11 @@ A runner gives up its own token with `DELETE /api/v1/runner/token`, which `fact 
 
 ## What a pool token reaches
 
-A pool token passes only `runner` routes, plus its own pool's pause. It reaches the runs and projects of its pools: any other run, step or artifact is 403 (`api/src/fact/api/auth/scope.py`).
+A pool token passes only `runner` routes, plus its own pool's pause. It reaches every run of its pools' projects, whichever pool the run is on: any other project's run, step or artifact is 403 (`api/src/fact/api/auth/scope.py`).
 
-The check reads the pool the project uses now, not the one a run started on. Moving a project to another pool during a run refuses that run's runner until the run ends.
+Why the project and not the pool: a run changes pool at each slot it is given ([choosing the pool](scheduler.md#choosing-the-pool)), and a runner of the project serves the workflows of all its runs. The check compares the token's project with the run's, so changing the project's pools during a run refuses no runner.
 
-A built-in run, as an AI edit is, is its project's own run, so it is on that project's pool like any other. A pool token reaches only the runs of its pool, a factory pool's too.
+A built-in run, as an AI edit is, is its project's own run, so its project's tokens reach it like any other. A factory pool's token reaches the factory project's runs alone.
 
 Some routes are about the pools a runner serves: its projects, active runs, ended runs, versions in use, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 

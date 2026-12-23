@@ -14,7 +14,7 @@ Its `.fact/` ships in `factory/.fact/`, so it changes only with an upgrade of fa
 
 That file is parsed as the factory's because of where it is loaded from, never because of the name written in it.
 
-Its runner pool is the factory setting `factory.runner_pool`, put into its config wherever that is read.
+Its runner pools are the factory setting `pools`, put into its config wherever that is read. Its runs use all of them, by priority, as any project's do.
 
 `python -m fact.sdk.check factory/.fact` checks it in CI. It may hold no workflow, and needs no route hook.
 

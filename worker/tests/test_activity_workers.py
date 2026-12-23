@@ -81,11 +81,11 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
         def queues(pool: RunnerPoolSettings) -> list[str]:
             run = RunnerPool(pool=pool.name, type="local")
             project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool, run=run)
-            made = workers._workers(project)  # noqa: SLF001 - what `run` enters
+            assert workers._workers(project) == []  # noqa: SLF001 - no control queue, no workflow worker
+            made = workers._pool_workers(project)  # noqa: SLF001 - what `run` enters on each pool
             assert {w.client.namespace for w in made} <= {"fact-acme"}  # the project's own namespace
             return sorted(w.task_queue for w in made)
 
-        # no control queue, no workflow worker
         assert queues(served) == ["past-cap-acme.p", "runner-acme.p", "runner-acme.p-m1"]
         assert queues(keyed("acme", RunnerPoolSettings(name="other"))) == []  # a pool it does not serve
 
@@ -119,7 +119,8 @@ async def test_a_runner_serves_the_factory_project_on_the_factorys_own_pools_alo
         own = keyed(FACTORY_PROJECT, RunnerPoolSettings(name="f"))
         factory = ProjectWorkflows(FACTORY_PROJECT, "acme/fact", "b" * 40, Path("f"), VERSION, (), pool=own)
 
-        made = workers._workers(factory)  # noqa: SLF001 - what `run` enters
+        assert workers._workers(factory) == []  # noqa: SLF001 - its workflows are the control worker's
+        made = [w for one in workers.pools_of(factory) for w in workers._pool_workers(one)]  # noqa: SLF001
         queues = sorted(w.task_queue for w in made)
 
     assert {w.client.namespace for w in made} == {"default"}  # the factory's runs stay in its own namespace

@@ -86,15 +86,15 @@ async def _check_caller(request: Request, session: AsyncSession, body: RunnerHea
 async def runner_heartbeat(
     body: RunnerHeartbeatIn, request: Request, session: Session, background: BackgroundTasks
 ) -> RunnerHeartbeatOut:
-    """Record the runner's free slots on each pool it serves; fill each pool whose capacity came back."""
+    """Record the runner's free slots on each pool it serves; fill each project a pool's capacity came back for."""
     await _check_caller(request, session, body)
     now = utcnow()
     before = await capacity.connected(session, now)
     woke = await capacity.record(session, body.machine_id, body.pools, now)
     arrived = [p.pool for p in body.pools if body.machine_id not in {r.machine_id for r in before.get(p.pool, [])}]
     await _hint_changed(request, session, arrived)
-    for pool in woke:
-        background.add_task(start_ready, request.app.state, pool)
+    for owner in sorted({pool_owner(p) for p in woke}):
+        background.add_task(start_ready, request.app.state, owner)
     if joined := [p.pool for p in body.pools if not before.get(p.pool)]:
         state = request.app.state
         background.add_task(keep_soon, state.settings, state.sessions, [pool_owner(p) for p in joined])

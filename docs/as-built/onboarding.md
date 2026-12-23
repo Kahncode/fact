@@ -34,7 +34,7 @@ Three callers ask:
 | The webhook dispatch | A `push` to the home's default branch, once its head is recorded |
 | `sync_and_start` | Each pass, for every onboarding project, so a lost delivery is recovered |
 
-When its tasks are GitHub issues, the transaction that makes it live also asks for its [first sync](task-mirror.md#the-first-sync): the sync service reads its issues within seconds, then fills its pool. Once live, its `.fact/schedules/` is read at once, whatever its task tracker, so its scheduled tasks do not wait for a sync pass ([internal tasks](internal-tasks.md#reading-the-files)). A failure there only logs: the project stays live.
+When its tasks are GitHub issues, the transaction that makes it live also asks for its [first sync](task-mirror.md#the-first-sync): the sync service reads its issues within seconds, then fills its pools. Once live, its `.fact/schedules/` is read at once, whatever its task tracker, so its scheduled tasks do not wait for a sync pass ([internal tasks](internal-tasks.md#reading-the-files)). A failure there only logs: the project stays live.
 
 No run takes part in it.
 

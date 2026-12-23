@@ -35,7 +35,10 @@ class Rule(StrEnum):
     SIGN_IN = "sign_in"  # a sign-in's own credential only (its one-time code, a Supabase JWT): none sent, all refused
     RUNNER = "runner"  # a runner of any pool, or the factory
     POOL_TOKEN = "pool_token"  # noqa: S105 - a rule, no secret: a runner of any pool, never the factory
-    POOL_RUNNER = "pool_runner"  # a runner of the run's pool, or the factory: "only its own pool's runs"
+    PROJECT_POOL = "project_pool"  # as POOL_TOKEN, and of the path's project
+    POOL_RUNNER = (
+        "pool_runner"  # a runner of a pool of the run's project, or the factory: "every run of its own project"
+    )
     POOL_WRITER = "pool_writer"  # a runner of the path's pool, an admin of its project, a factory admin, the factory
     POOL_PERSON = "pool_person"  # as POOL_WRITER, people and the factory only: resuming a pool
     SERVICE = "service"  # the factory only
@@ -67,6 +70,7 @@ _FIXED: dict[Rule, dict[Who, Outcome]] = {
     Rule.SIGN_IN: dict.fromkeys(Who, UNAUTHORIZED),
     Rule.RUNNER: _RUNNERS,
     Rule.POOL_TOKEN: {**_RUNNERS, Who.SERVICE: FORBIDDEN},
+    Rule.PROJECT_POOL: {**_RUNNERS, Who.SERVICE: FORBIDDEN, Who.RUNNER_OTHER: FORBIDDEN},
     Rule.POOL_RUNNER: {**_RUNNERS, Who.RUNNER_OTHER: FORBIDDEN},
     Rule.SERVICE: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},
     Rule.RUN: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},

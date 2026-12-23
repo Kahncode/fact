@@ -29,6 +29,7 @@ import httpx
 from fact.core.activity_contract import github_runner_queue
 from fact.core.held_secrets import held_from_settings
 from fact.core.logging import get_logger
+from fact.core.runner_auth import default_machine_id
 from fact.core.settings import Settings, get_settings
 from fact.core.temporal_namespaces import project_namespace
 from fact.worker.activity_workers import activity_workers
@@ -97,11 +98,12 @@ async def load_version(settings: Settings, credentials: JobCredentials, options:
         secrets=options.secrets,
     )
     checkout = loaded.checkout  # the combined `.fact/` of a home extending a base
-    if loaded.pool.runner_workflow is None:
-        msg = f"project {project}'s runner_pool {loaded.pool.name!r} is not a github pool"
+    pool = next((p for p in loaded.pools if p.runner_workflow is not None), None)
+    if pool is None:
+        msg = f"project {project} declares no github pool"
         raise JobRefusedError(msg)
     names = sandbox_names(project, checkout, loaded.default_sandbox, loaded.workflows)
-    return replace(loaded, sandbox_images=await sandbox_images(project, checkout, names, options.cache))
+    return replace(loaded, pool=pool, sandbox_images=await sandbox_images(project, checkout, names, options.cache))
 
 
 def job_started(environ: Mapping[str, str], now: datetime) -> datetime:
@@ -124,6 +126,7 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
     started_at: datetime | None = None,
     secrets: Mapping[str, str] | None = None,
     held: Mapping[str, str] | None = None,
+    machine_id: str | None = None,
 ) -> list[Worker]:
     """
     Return the version's workspace activity workers on the run's queue alone, its runner the `docker` one.
@@ -152,6 +155,7 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
         registry=StaticRegistry(),
         secrets=lambda: job_env,
         held=held,
+        machine_id=machine_id,
     )
     return activity_workers(client, project, activities, control=False, workspace_queue=queue)
 
@@ -195,6 +199,7 @@ async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
             started_at=options.started_at,
             secrets=options.secrets,
             held=job_held(credentials),
+            machine_id=default_machine_id(),
         )
         return await serve_until_ended(workers, RunWatch(http, settings.api_url, options.run_id))
 

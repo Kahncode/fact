@@ -36,7 +36,7 @@ from fact.api.benchmark_tasks import (
 from fact.api.deps import get_session
 from fact.api.projects import registered
 from fact.api.routers.projects import find_project
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.api.task_ref import TaskReadError, project_files
 from fact.core.benchmarks import Forced
 from fact.core.config_files import ConfigError
@@ -175,7 +175,7 @@ async def _fill(  # noqa: PLR0913 - the trigger's facts
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     if filling is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {row.name} has no benchmark task to run")
-    background.add_task(start_project_pool, request.app.state, row.name)
+    background.add_task(start_ready, request.app.state, row.name)
     return FillOut(id=filling.id, points=filling.points, triggers=filling.triggers, started_at=filling.started_at)
 
 

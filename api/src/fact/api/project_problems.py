@@ -14,23 +14,23 @@ Inbox, resolved by the same state:
 2. `factory_held`: a factory problem holds the project (a `fact` range only a newer fact satisfies, or an open
    `factory_refused:` refusal naming it): an error. Its Inbox item is the factory's own, in Home's Factory section.
 3. `repository_to_confirm` (#750) and 6. `deprecated_config` (#844): no source yet, so never listed.
-4. `no_runner`: no runner of the project's pool is connected (a `github` pool has none of its own): an error.
-5. `runner_problem`: a connected runner of the pool holds its slots (Docker down) or lacks a secret, or an open
-   `machine` refusal of a runner of the pool, addressed to the project (`machine_refused:<project>:<machine>:<cause>`,
-   `fact.api.routers.runner_projects`); one per machine, an error while no runner of the pool can take work, else a
+4. `no_runner`: no runner of any of the project's pools is connected (a `github` pool has none of its own): an error.
+5. `runner_problem`: a connected runner of one of its pools holds its slots (Docker down) or lacks a secret, or an open
+   `machine` refusal of a runner of one, addressed to the project (`machine_refused:<project>:<machine>:<cause>`,
+   `fact.api.routers.runner_projects`); one per machine, an error while no runner of the project can take work, else a
    warning.
-7. `pool_reserve`: the pool is paused by a runner's usage reserve, until its reset: a warning.
+7. `pool_reserve`: one of its pools is paused by a runner's usage reserve, until its reset: a warning.
 8. `budget_reached`: the project spent its daily budget (`fact.api.budgets`), held until 00:00 UTC unless an admin
    lifted it for today: a warning.
 9. `project_paused`: the project is paused: info.
-10. `pool_paused`: the pool is paused by a person: info.
+10. `pool_paused`: one of its pools is paused by a person: info.
 11. `default_branch_red`: a registered repository's default branch head has a failed check run or status, as last
    read (`fact.api.branch_checks`, never GitHub from here): a warning per repository, informational (no action).
 
 The refusals' Inbox items are the workers' own notifications (`error`, `runner_problem`); those of the API's own read
 of case 1 and of cases 4, 7, 8, 9, 10 and 11 are kept here (`keep_notifications`): created while the case lasts
 (reopened when it comes back), resolved once it passes, keyed by project and cause (and pool):
-`config_unreadable:<project>`, `no_runner:<project>:<pool>`, `pool_paused:<project>:<pool>:<case>`,
+`config_unreadable:<project>`, `no_runner:<project>`, `pool_paused:<project>:<pool>:<case>`,
 `budget_reached:<project>`, `project_paused:<project>`, `default_branch_red:<project>:<owner/repo>`. The task sync's pass keeps every project's (`keep_all`), and the events
 that change them keep their project's at once: a project paused or resumed, a pool paused or resumed, a runner
 connecting, a default branch's checks read again changing (`keep_soon`).
@@ -53,6 +53,7 @@ from fact.api.project_problem_model import (
 )
 from fact.api.project_problem_runners import runner_problems
 from fact.core.enums import NotificationSeverity, NotificationType
+from fact.core.pools import GITHUB_POOL
 from fact.core.refusals import (
     FACTORY_REFUSED,
     VERSION_REFUSED,
@@ -143,20 +144,20 @@ def _held(why: str) -> str:
 
 
 def _pool_problems(state: ProblemState) -> list[ProjectProblem]:
-    pool, found = state.pool, []
-    if pool is None:
-        return found
-    if pool.runner_workflow is None and not state.runners:
+    found = []
+    served = [p for p in state.pools if p.pool_type != GITHUB_POOL]
+    if served and not any(p.runners for p in state.pools):
+        where = "its pool" if len(served) == 1 else "one of its pools"
         found.append(
             ProjectProblem(
                 case=ProblemCase.NO_RUNNER,
                 severity=NotificationSeverity.ERROR,
-                title="No runner connected: nothing in this project runs until a machine joins its pool.",
-                dedupe_key=f"{NotificationType.NO_RUNNER}:{state.project}:{pool.name}",
-                pool=pool.name,
+                title=f"No runner connected: nothing in this project runs until a machine joins {where}.",
+                dedupe_key=f"{NotificationType.NO_RUNNER}:{state.project}",
+                pool=served[0].pool,
             )
         )
-    if (pause := state.pause) is not None:
+    for pause in [p.pause for p in state.pools if p.pause is not None]:
         name = pool_name(pause.pool)
         if pause.paused_until is not None:
             until = f"{pause.paused_until.astimezone(UTC):%Y-%m-%d %H:%M} UTC"

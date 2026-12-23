@@ -1,5 +1,5 @@
 // Settings: the Runners section, a project admin's (web/src/components/runners/runners-section.tsx, pool-card.tsx,
-// runner-table.tsx, reconnect-runner.tsx): one card per pool, its status line, Pause or Resume, Connect a runner, and a
+// runner-table.tsx, reconnect-runner.tsx): one card per pool, its priority, its status line, Pause or Resume, Connect a runner, and a
 // row per runner and per token waiting to connect.
 (() => {
   const P = SETTINGS_PARTS;
@@ -56,21 +56,21 @@
   const pauseForm = (error) =>
     `<div class="row" style="flex-wrap:wrap;align-items:flex-start">${field("Why pause it", { size: "sm", width: 280, value: "Upgrading Docker on build-01" })}${btn("Cancel", { size: "sm" })}${btn("Pause", { variant: "destructive", size: "sm", icon: "held" })}</div>${error ? errorBox("Could not pause it: the API did not answer.") : ""}`;
 
-  /** One pool's card. o: keys (its runners), token, pause (person, reserve), pausing, panel (html above the table). */
+  /** One pool's card. o: keys (its runners), token, priority (0 unless said), pause (person, reserve), pausing, panel (html above the table). */
   function poolCard(name, o = {}, n = false) {
     const keys = o.keys ?? [];
     const isEmpty = keys.length === 0 && !o.token;
     const pauseBtn = o.pause ? btn("Resume", { size: "sm", icon: "start" }) : o.pausing ? "" : btn("Pause", { variant: "destructive", size: "sm", icon: "held" });
     const connect = isEmpty || o.panel ? "" : btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] });
-    const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3>${statusLine(keys, o.pause)}<span style="flex:1"></span>${pauseBtn}${connect}</div>`;
+    const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3><span class="fx-set-line" style="display:inline">Priority ${o.priority ?? 0}</span>${statusLine(keys, o.pause)}<span style="flex:1"></span>${pauseBtn}${connect}</div>`;
     const why = o.pause === "person" ? P.line("Paused: “Upgrading Docker on build-01” Runs already going carry on; no new run starts.") : o.pause === "reserve" ? P.line("Paused: “Usage reserve reached on build-01” Runs already going carry on; no new run starts.") : "";
     const none = P.factoryEmpty("No runner yet", "Nothing runs until a machine joins.", btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] }));
     const rest = isEmpty ? (o.panel ? "" : none) : runners(keys, o.token, o, n);
     return `<div class="fx-surface stack fx-pool" style="gap:12px" role="region" aria-label="Pool ${name}">${top}${o.pausing ? pauseForm(o.pauseError) : ""}${why}${o.panel ?? ""}${rest}</div>`;
   }
   /** The Runners section: its heading and pencil, its line, then `body` (the cards, or loading, error, no pool). */
-  const runnersSection = (bodyHtml) =>
-    `<section class="fx-set-section" id="runners"><div class="fx-set-h"><h2>Runners</h2>${P.pen()}</div>${P.line(`The machines that run this project's tasks. Declared in <code>${P.FILE}</code>; connected from here.`)}${bodyHtml}</section>`;
+  const runnersSection = (bodyHtml, several = false) =>
+    `<section class="fx-set-section" id="runners"><div class="fx-set-h"><h2>Runners</h2>${P.pen()}</div>${P.line(`The machines that run this project's tasks. Declared in <code>${P.FILE}</code>; connected from here.${several ? " A run goes to the pool of highest priority that can take it." : ""}`)}${bodyHtml}</section>`;
   Object.assign(P, { poolCard, runnersSection });
 
   const reconnect = () =>
@@ -79,7 +79,7 @@
   const ALL = ["mbp", "build", "studio", "ci", "old"];
   const gpu = (n) => poolCard("gpu", {}, n);
   const STATES = {
-    Connected: (n) => poolCard("docker", { keys: ["mbp", "build"] }, n) + gpu(n),
+    Connected: (n) => poolCard("docker", { keys: ["mbp", "build"], priority: 10 }, n) + gpu(n),
     "Every runner state": (n) => poolCard("docker", { keys: ALL, token: true }, n),
     "No runner connected": (n) => poolCard("docker", { keys: ["old"] }, n),
     "No runner yet": (n) => poolCard("docker", {}, n),
@@ -95,7 +95,7 @@
     Error: () => errorBox("Could not load the runners."),
   };
 
-  const draw = (state, n) => P.wrap(P.head(P.headActions(), n) + runnersSection(STATES[state](n)), n);
+  const draw = (state, n) => P.wrap(P.head(P.headActions(), n) + runnersSection(STATES[state](n), state === "Connected"), n);
 
   screen({
     id: "settings-runners",

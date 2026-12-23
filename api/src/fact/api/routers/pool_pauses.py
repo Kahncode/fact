@@ -8,7 +8,7 @@ A runner pool's pause (`docs/spec/runner-pools.md`, A runner pool can be paused;
   holds, leaves the stored pause as it is (`changed` false). Who set it is recorded: `runner <machine id>`, or
   `person <who>`. While it holds, `start_next` starts no new task in the pool.
 - `DELETE /api/v1/pools/{project}/{pool}/pause` (a person only: an admin of the pool's project or a factory admin):
-  clears it, a runner's too, then calls `start_ready` for the pool, after the response.
+  clears it, a runner's too, then calls `start_ready` for the project, after the response.
 
 Each keeps the pool's project's Inbox item of the pause (`pool_paused`, `fact.api.project_problems`) after the
 response. The pause shows in `GET /api/v1/pools` and the scheduler preview (`PoolLoad.pause`).
@@ -92,12 +92,12 @@ async def pause_pool(  # noqa: PLR0913, PLR0917 - the route's parameters
 async def clear_pool_pause(
     project: str, pool: str, request: Request, session: Session, background: BackgroundTasks
 ) -> Response:
-    """Clear the pool's pause, then fill it."""
+    """Clear the pool's pause, then fill its project's free slots."""
     key = pool_key(project, pool)
     await _defined(request, session, key)
     if await pool_pauses.clear(session, key):
         await audit.record(session, request, "pool.resume", key)
         await session.commit()
-        background.add_task(start_ready, request.app.state, key)
+        background.add_task(start_ready, request.app.state, project)
         background.add_task(keep_soon, request.app.state.settings, request.app.state.sessions, [project])
     return Response(status_code=status.HTTP_204_NO_CONTENT)

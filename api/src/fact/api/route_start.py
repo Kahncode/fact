@@ -15,13 +15,17 @@ returns None for it. Any other start calls `route` with the task's `TaskInfo` an
 - Temporal refusing the call is 502, holding nothing.
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 
 from fact.api.capacity import connected
 from fact.api.mirror import store as mirror_store
-from fact.api.routing import Routed, RoutingError, route, task_info
+from fact.api.routing import Routed, RoutingError, pinned, route, task_info
 from fact.api.routing_holds import hold_routing_failed
 from fact.api.run_start import FoundTask
+from fact.api.run_start_checks import refuse_start
+from fact.api.start_pools import Prepared, pick_start
 from fact.core.factory_project import is_factory
 from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
@@ -33,6 +37,35 @@ from temporalio.client import Client
 from temporalio.service import RPCError
 
 log = get_logger(__name__)
+
+
+async def routed_start(  # noqa: PLR0913 - the start's facts
+    settings: Settings,
+    session: AsyncSession,
+    client: Client,
+    found: FoundTask,
+    *,
+    scheduled: bool,
+    trigger: RouteTrigger,
+    within_cap: bool,
+    prepared: Prepared | None,
+) -> tuple[FoundTask, RunnerPoolSettings, dict[str, Any]]:
+    """
+    Refuse a start the scheduler may no longer make or a task with an active run, pick its pool, then route it.
+
+    Return the task with its workflow, its pool (`fact.api.start_pools`), and the start's pin: the version that routed
+    it, so routing and running read the same `.fact/` (none for a task naming its workflow).
+    """
+    await refuse_start(settings, session, found, scheduled=scheduled)
+    pool = await pick_start(session, found, within_cap=within_cap, prepared=prepared)
+    routed = await route_start(settings, session, client, found, pool, scheduled=scheduled, trigger=trigger)
+    if routed is None:
+        return found, pool, {}
+    return (
+        replace(found, workflow=routed.workflow),
+        pool,
+        {"versioning_override": pinned(found.ref.name, routed.build_id)},
+    )
 
 
 async def route_start(  # noqa: PLR0913 - the start's facts, each a keyword

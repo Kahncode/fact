@@ -10,7 +10,7 @@ import {
   ExperimentsSection,
   GeneralSection,
   RepositoriesSection,
-  RunnerPoolSection,
+  RunnerPoolsSection,
 } from "@/components/settings/project-section";
 import { RepositoryConfirmations } from "@/components/settings/repository-confirmations";
 import { RunnersSection } from "@/components/runners/runners-section";
@@ -26,7 +26,7 @@ function FactoryNote() {
     <div className="flex flex-col items-start gap-3">
       <p className="text-sm text-muted-foreground">
         The factory project ships with fact: its config changes only with an upgrade, and its runner
-        pool is the factory setting <code>factory.runner_pool</code>.
+        pools are the factory setting <code>pools</code>.
         {admin && " Connect and pause its runners in Admin, Pools."}
       </p>
       {admin && <OpenPools />}
@@ -39,7 +39,7 @@ function FactoryNote() {
  * home's `.fact/`, shown read-only. The header edits `.fact/project.yaml` on GitHub or opens AI edit (an admin's);
  * each section's pencil shows its file on GitHub at the section's lines. Sections: General, Repositories, Repositories
  * to confirm (only while one waits), Repository setup (one per repository, advice only), Workflows, Runners (its
- * admins', `RunnersSection`; the factory project's Runner pool instead), Experiments (when there are some), and last the
+ * admins', `RunnersSection`; the factory project's Runner pools instead), Experiments (when there are some), and last the
  * Danger zone (pause and resume, delete); once deleted, `onDeleted` leaves the project's pages.
  *
  * The factory project's config ships with fact (`factory/.fact/`), so its tab only shows it: no edit action, no
@@ -84,7 +84,11 @@ export function SettingsPage({
             {!factory && <RepositoryConfirmations project={project} />}
             {!factory && <RepositorySetupSections project={project} />}
             <WorkflowsSection project={loaded} />
-            {factory ? <RunnerPoolSection project={loaded} /> : <RunnersSection project={loaded} />}
+            {factory ? (
+              <RunnerPoolsSection project={loaded} />
+            ) : (
+              <RunnersSection project={loaded} />
+            )}
             <BudgetSection project={loaded} />
             <ExperimentsSection project={loaded} />
             {!factory && <DangerZone project={loaded} onDeleted={onDeleted} />}

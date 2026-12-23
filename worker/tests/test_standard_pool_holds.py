@@ -12,21 +12,25 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
+    runner_queue,
 )
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import SLOT_GRANTED
 from fact.core.harness_protocol import SESSION_END_OUTPUT
 from fact.core.pool_pause import RunHold
+from fact.core.slot_grants import GrantedPool
 from fact.core.types import RunResult, StepResult
 from fact.sdk.pool_holds import LIMIT_RESUMED, LIMIT_WAIT
 from gate_harness import until_status
-from standard_env import WORKFLOW_QUEUE
+from standard_env import OPTIONS, POOL_QUEUE, WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import STANDARD, run_standard, started_standard, workers
 from standard_inputs import run_input
 from standard_variants import Reviewed
 from temporal_env import terminate_if_running, time_skipping_env
+from temporalio.worker import Worker
 
+SPARE_QUEUE = runner_queue("spare")
 HOLD = RunHold(pool="acme/local", paused_until=None, detail="pool acme/local is paused by person ada until resumed")
 
 
@@ -50,14 +54,17 @@ async def test_a_pause_during_a_session_holds_the_next_runner_step_without_slot_
         assert TEARDOWN_WORKSPACE in names[held:]  # no workspace
         assert [s.ask for s in fakes.of(RECORD_RUN_SLOT)] == [False, True]  # no slot: it asks for one
 
-        await handle.signal(SLOT_GRANTED)  # the pause ended: no worker runs, the grant waits in the history
-        async with workers(env.client, fakes, STANDARD):  # a new worker replays the run
+        # another pool takes the run: no worker runs, the grant waits in the history
+        await handle.signal(SLOT_GRANTED, GrantedPool(pool="spare"))
+        spare = Worker(env.client, task_queue=SPARE_QUEUE, activities=[fakes.prepare_workspace], **OPTIONS)
+        async with spare, workers(env.client, fakes, STANDARD):  # a new worker replays the run
             result = await handle.result()
     finally:
         await terminate_if_running(handle)
 
     assert result.outcome == RunOutcome.SUCCEEDED
     assert [s.run_id for s in fakes.of(PREPARE_WORKSPACE)] == ["run-1"] * 2  # a fresh workspace after the hold
+    assert [q for n, q in fakes.queues if n == PREPARE_WORKSPACE] == [POOL_QUEUE, SPARE_QUEUE]  # on the granted pool
 
 
 async def test_a_restart_during_a_pause_runs_no_runner_step_until_its_slot_is_granted() -> None:
@@ -66,7 +73,7 @@ async def test_a_restart_during_a_pause_runs_no_runner_step_until_its_slot_is_gr
     async with started_standard(fakes, "run-restart", restart) as (_, handle):
         await until_status(handle, lambda s: s.waiting == f"held: {HOLD.detail}", idle=True)
         waiting = {n for n, _ in fakes.calls}
-        await handle.signal(SLOT_GRANTED)
+        await handle.signal(SLOT_GRANTED, GrantedPool(pool="local"))
         result = await handle.result()
 
     assert not {PREPARE_WORKSPACE, AGENT_STEP, SHELL_STEP} & waiting

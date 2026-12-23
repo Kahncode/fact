@@ -18,7 +18,7 @@ An onboarding project has no edit, 409: fact runs nothing for it before its `.fa
 (`docs/spec/onboarding.md`).
 
 A start of an edit whose task exists takes the session prepared while the person typed (`POST
-/projects/{project}/edit/prepare`, `fact.api.routers.chat_prepare`), when there is one: its run id.
+/projects/{project}/edit/prepare`, `fact.api.routers.chat_prepare`), when there is one: its run id and pool.
 """
 
 from typing import Annotated
@@ -43,6 +43,7 @@ from fact.api.projects import is_onboarding
 from fact.api.routers.planning_drafts import DraftDiscarded, discard
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_instructions import INSTRUCTIONS_MAX_CHARS
+from fact.api.start_pools import Prepared
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import ChangeSetState
 from fact.core.factory_project import is_factory
@@ -115,7 +116,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
     instructions: str = "",
     opening_context: str = "",
     message: str = "",
-    prepared: str | None = None,
+    prepared: Prepared | None = None,
 ) -> RunStarted:
     if len(instructions) > INSTRUCTIONS_MAX_CHARS:  # a message continuing an edit is the run's instruction
         detail = f"A message continuing an edit is at most {INSTRUCTIONS_MAX_CHARS} characters"
@@ -131,7 +132,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
         author=author,
         opening_context=opening_context,
         message=message,
-        run_id=prepared,
+        prepared=prepared,
     )
 
 

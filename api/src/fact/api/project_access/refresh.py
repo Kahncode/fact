@@ -20,7 +20,8 @@ from fact.core.access_models import ProjectAccess, User
 from fact.core.enums import ProjectStatus
 from fact.core.factory_project import FACTORY_ORGANIZATION
 from fact.core.github.app import GitHubApp
-from fact.core.models import Organization, Project
+from fact.core.models import Project
+from fact.core.organization_models import Organization
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

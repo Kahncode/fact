@@ -66,6 +66,8 @@ class StepCreate(BaseModel):
     started_at: datetime | None = None
     harness: str | None = None
     model: str | None = None
+    # the machine it runs on, a runner's or a job's: with it the step records its run's pool; None: a control worker's
+    machine_id: str | None = Field(default=None, max_length=200)
 
 
 class StepUpdate(BaseModel):

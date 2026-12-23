@@ -10,8 +10,9 @@ runner (`Machine`: its id, and its slots and entry per pool it serves, by key `<
 project version of its pools but the factory's, the version's workflow worker on `wf-<project>` and its control
 activities on the `control` queue of the project's namespace, on the credentials of the run each acts for (`control`,
 `fact.worker.run_scope`), whichever of the project's pools it serves; several runners of a project all poll them and
-Temporal gives each task to one. It also runs the workspace activities of the versions on the pools it serves: a
-runner for the pool the version names, as its entry runs it (`local`: the process's `LocalRunner`, `docker`: one with
+Temporal gives each task to one. It also runs the workspace activities of the versions on every pool of their project it
+serves, one stack of workers per pool (`version_stacks.py`; `joined_pools.py` starts those of a pool joined since): a
+runner for the pool, as its entry runs it (`local`: the process's `LocalRunner`, `docker`: one with
 the version's images) whose handles name the machine's queue `runner-<project>.<pool>-<machine id>`, every workspace
 activity on that queue and `prepare_workspace` on the pool's `runner-<project>.<pool>` too, polled while a slot is free
 (`activity_workers.py`). fact's built-in workflows served for a project (`ProjectWorkflows.built_in`,
@@ -51,6 +52,7 @@ from fact.worker.secrets import runner_secrets
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import OnUsage
 from fact.worker.version_activities import ControlCredentials, factory_activities
+from fact.worker.version_stacks import WorkerStacks, pool_stack_key, stack_key
 from temporalio.client import Client
 from temporalio.worker import Worker
 
@@ -70,6 +72,12 @@ def workflow_worker(client: Client, project: ProjectWorkflows) -> Worker:
 
 
 log = get_logger(__name__)
+
+
+def on_pool(project: ProjectWorkflows, key: str, machine: Machine) -> ProjectWorkflows:
+    """Return the version as served on the pool `key` of its project, as `machine`'s entry runs it."""
+    pool = project.pool if key == project.pool.name else served_pool(key)
+    return replace(project, pool=pool, run=machine.pools.get(key))
 
 
 def served_pool(key: str) -> RunnerPoolSettings:
@@ -120,7 +128,8 @@ class VersionWorkers:
 
     `machine` None: the control worker, with the GitHub App (`github`), which the factory project's control activities
     use; else the runner it is, which holds no App key and asks the API for its runs' tokens (`run_github`), and whose
-    projects' control activities use the run-scoped credentials (`control`).
+    projects' control activities use the run-scoped credentials (`control`). `on_pools`: by project and build id, a
+    version running here and its workers on each pool of its project.
     """
 
     clients: TemporalClients
@@ -131,6 +140,7 @@ class VersionWorkers:
     machine: Machine | None = None
     run_github: RunGitHub | None = None
     control: ControlCredentials | None = None
+    on_pools: dict[tuple[str, str], tuple[ProjectWorkflows, WorkerStacks]] = field(default_factory=dict)
 
     def _workers(self, project: ProjectWorkflows) -> list[Worker]:
         if self.machine is None:
@@ -140,11 +150,9 @@ class VersionWorkers:
             activities = factory_activities(self.settings, self.http, self.local, self.github, project)
             client = self.clients.of(project.project)
             return [*activity_workers(client, project, activities), workflow_worker(client, project)]
-        if is_factory(project.project):  # its workspaces alone: its workflows are the control's
-            return [w for p in self._pools(project) for w in self._pool_workers(p)]
-        if project.built_in:  # its pools' workers are apart, one stack per pool (`run_pool`)
-            return self._project_workers(project)
-        return [*self._project_workers(project), *self._pool_workers(project)]
+        if is_factory(project.project):  # its workspaces alone (`_run_pools`): its workflows are the control's
+            return []
+        return self._project_workers(project)
 
     def _project_workers(self, project: ProjectWorkflows) -> list[Worker]:
         """Return a project version's workflow worker and its control activities, on its runs' own credentials."""
@@ -157,16 +165,18 @@ class VersionWorkers:
         client = self.clients.of(project.project)
         return [*activity_workers(client, project, activities), workflow_worker(client, project)]
 
-    def _pools(self, project: ProjectWorkflows) -> list[ProjectWorkflows]:
-        """Return the factory project's version on each of the factory's pools this runner serves (`machine.slots`)."""
+    def pools_of(self, project: ProjectWorkflows) -> list[ProjectWorkflows]:
+        """Return the version on each pool of its project this runner serves now (`machine.slots`)."""
         machine = self.machine
         if machine is None:
-            return [project]
-        found: list[ProjectWorkflows] = []
-        for name in (key for key in machine.slots if is_factory(pool_owner(key))):
-            pool = project.pool if name == project.pool.name else served_pool(name)
-            found.append(replace(project, pool=pool, run=machine.pools.get(name)))
-        return found
+            return []
+        return [on_pool(project, key, machine) for key in machine.slots if pool_owner(key) == project.project]
+
+    def serves(self, pool: str) -> bool:
+        """Return whether every version of the pool's project running here has its workers on it."""
+        machine = self.machine
+        found = [v for v in self.on_pools.values() if v[0].project == pool_owner(pool)]
+        return machine is not None and all(stacks.running(on_pool(v, pool, machine)) for v, stacks in found)
 
     def _pool_workers(self, project: ProjectWorkflows) -> list[Worker]:
         machine = self.machine
@@ -185,6 +195,7 @@ class VersionWorkers:
             self.github,
             project,
             slots=slots,
+            machine_id=machine.id,
             on_usage=machine.on_usage,
             run_github=self.run_github,
             secrets=partial(runner_secrets, pool),  # the pool's env file over the shared `.env`
@@ -208,7 +219,20 @@ class VersionWorkers:
         async with AsyncExitStack() as stack:
             for worker in self._workers(project):
                 await stack.enter_async_context(worker)
+            if self.machine is not None and not project.built_in:  # the built-ins' start apart (`builtin_versions.py`)
+                await self._run_pools(project, stack)
             yield
+
+    async def _run_pools(self, project: ProjectWorkflows, stack: AsyncExitStack) -> None:
+        """Run the version's workers on each pool of its project served here, until `stack` closes."""
+        stacks, key = WorkerStacks(self.run_pool, key=pool_stack_key), stack_key(project)
+        stack.push_async_callback(stacks.aclose)
+        if not (pools := self.pools_of(project)):
+            log.info("pool_not_served", project=project.project, version=project.version)
+        for on_one in pools:
+            await stacks.start(on_one)
+        self.on_pools[key] = project, stacks  # `joined_pools.py` adds those of a pool joined later
+        stack.callback(self.on_pools.pop, key, None)
 
     @asynccontextmanager
     async def run_pool(self, project: ProjectWorkflows) -> AsyncIterator[None]:

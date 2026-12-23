@@ -5,12 +5,11 @@ from datetime import datetime
 from enum import StrEnum
 
 from fact.core.budget import DaySpend
-from fact.core.capacity import RunnerSeen
 from fact.core.enums import NotificationSeverity
 from fact.core.models import Notification
-from fact.core.pool_pause import PoolPause
-from fact.core.pools import KEY_SEPARATOR, RunnerPoolSettings
+from fact.core.pools import KEY_SEPARATOR
 from fact.core.refusals import Refusal
+from fact.core.scheduler import PoolLoad
 from pydantic import BaseModel, ValidationError
 
 
@@ -65,9 +64,7 @@ class ProblemState:
     paused: bool = False
     incompatible: str = ""  # why the scheduler holds its tasks: no version of it runs ("" while one does)
     factory_problem: bool = False  # `incompatible` is a factory problem (a range only a newer fact satisfies)
-    pool: RunnerPoolSettings | None = None  # the pool its runs use, keyed
-    runners: list[RunnerSeen] = field(default_factory=list)  # the pool's connected runners
-    pause: PoolPause | None = None  # the pause that holds the pool now
+    pools: list[PoolLoad] = field(default_factory=list)  # its pools, the highest priority first: runners and pause
     notifications: list[Notification] = field(default_factory=list)  # its open refusals, and the factory's naming it
     config_error: str = ""  # why the API's own read of its `.fact/project.yaml` fails to parse or validate
     red_branches: list[RedBranch] = field(default_factory=list)  # its repositories whose default branch is red

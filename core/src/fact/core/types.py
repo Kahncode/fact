@@ -223,8 +223,8 @@ class RunInput(_Model):
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     # a restart: its start only asked for a slot, so its first compute waits for the grant (`fact.sdk.slots`)
     starts_without_slot: bool = False
-    # the key of the pool it runs on (`<project>/<pool>`, its project's `runner_pool`): its
-    # runners poll `runner-<project>.<pool>` for the workspace
+    # the key of the pool it starts on (`<project>/<pool>`), until a grant names another (`fact.sdk.slots`): its
+    # runners poll `runner-<project>.<pool>` for the workspace. A run `starts_without_slot` runs on none before one
     runner_pool: str = DEFAULT_POOL
     # a `github` pool's runner workflow (`.github/workflows/<file>`): the run dispatches it and its job alone polls
     # `runner-github-<run_id>`; None: a pool whose runners poll `runner-<pool>`

@@ -28,8 +28,9 @@ from fact.core.version_models import BreakingUpgrade, UpgradeRestart
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
-from scheduler_env import POOL, FakeHandle, FakeTemporal, connect_runner, write_config
+from scheduler_env import FakeHandle, FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
+from task_repo import PROJECT
 
 URL = "/api/v1/upgrade/breaking"
 OLD, NEW = "a" * 40, "b" * 40
@@ -121,7 +122,7 @@ async def _end(client: AsyncClient, run_id: str, outcome: str) -> None:
 
 async def _start(app: FastAPI, count: int) -> list[str]:
     """Start `count` of acme's ready tasks; return their run ids."""
-    return [(await start_next(app.state, POOL)).started[0].run_id for _ in range(count)]
+    return [(await start_next(app.state, PROJECT)).started[0].run_id for _ in range(count)]
 
 
 async def _run(app: FastAPI, run_id: str) -> Run:
@@ -153,7 +154,7 @@ async def test_every_run_stops_nothing_starts_and_the_tasks_start_again_once_the
     assert (state["open"], state["open_runs"]) == (True, 3)
     workflows = [(await _run(app, run_id)).workflow_id for run_id in runs]
     assert sorted(temporal.cancelled) == sorted((w, "breaking upgrade") for w in workflows)  # gracefully, each
-    held = await start_next(app.state, POOL)
+    held = await start_next(app.state, PROJECT)
     assert (held.hold, held.started, held.granted) == (Hold.UPGRADING, [], [])
     refused = await client.post("/api/v1/runs", json={"task_key": stops_run.task_key})
     assert refused.status_code == HTTPStatus.CONFLICT

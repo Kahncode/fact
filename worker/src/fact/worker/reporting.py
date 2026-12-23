@@ -186,13 +186,14 @@ class StepReporter(StepApi):
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         live_interval: float = LIVE_INTERVAL,
         held: Callable[[], Held] = dict,
+        machine_id: str | None = None,
     ) -> None:
         """`held` gives the secrets the runner holds now (its settings', its runs' tokens), scrubbed from uploads."""
         self._base = api_base_url.rstrip("/") + API_PREFIX
         self._http = http_client
         self._log_dir = log_dir or DEFAULT_LOG_DIR
         self._policy, self._sleep, self._live_interval = policy, sleep, live_interval
-        self.held = held
+        self.held, self._machine_id = held, machine_id
 
     @asynccontextmanager
     async def step(  # noqa: PLR0913, PLR0917

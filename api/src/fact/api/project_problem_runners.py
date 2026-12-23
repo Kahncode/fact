@@ -1,6 +1,7 @@
-"""A project's `runner_problem` cases: one per runner of its pool that has one (`fact.api.project_problems`, case 5)."""
+"""A project's `runner_problem` cases: one per runner of its pools that has one (`fact.api.project_problems`, case 5)."""
 
 from fact.api.project_problem_model import ProblemCase, ProblemState, ProjectProblem, problem_of, refusal_of
+from fact.core.capacity import RunnerSeen
 from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.models import Notification
 from fact.core.refusals import MACHINE_REFUSED
@@ -16,18 +17,25 @@ MACHINE_PROBLEM = "it cannot load the project"
 
 
 def runner_problems(state: ProblemState) -> list[ProjectProblem]:
-    """One problem per runner of the pool that has one: its refusals first, else what its heartbeat says."""
-    if state.pool is None:
+    """One problem per machine of the project's pools that has one: its refusals first, else what its heartbeat says."""
+    if not state.pools:
         return []
     refused: dict[str, Notification] = {}
     for item in state.notifications:
         if item.notification_type == NotificationType.RUNNER_PROBLEM and (machine := _machine_of(item)):
             refused.setdefault(machine, item)
-    held = {r.machine_id: r for r in state.runners if r.hold or r.missing_secrets}
-    working = [r for r in state.runners if r.machine_id not in held and r.machine_id not in refused]
+    # each machine under the first pool that lists it: a runner serving several of them is one machine
+    pool_of: dict[str, str] = {}
+    held: dict[str, RunnerSeen] = {}
+    for pool in state.pools:
+        for runner in pool.runners:
+            pool_of.setdefault(runner.machine_id, pool.pool)
+            if runner.hold or runner.missing_secrets:
+                held.setdefault(runner.machine_id, runner)
+    working = set(pool_of) - set(held) - set(refused)
     severity = NotificationSeverity.WARNING if working else NotificationSeverity.ERROR
     after = (
-        " Other runners of the pool carry on." if working else " Nothing in this project runs on it in the meantime."
+        " The project's other runners carry on." if working else " Nothing in this project runs on it in the meantime."
     )
     found = []
     for machine in sorted(set(refused) | set(held)):
@@ -48,11 +56,12 @@ def runner_problems(state: ProblemState) -> list[ProjectProblem]:
                 case=ProblemCase.RUNNER_PROBLEM,
                 severity=severity,
                 title=f"Runner `{machine}`: {problem}.{after}",
-                pool=state.pool.name,
                 machine_id=machine,
             )
         )
-    return [p.model_copy(update={"pool": state.pool.name}) for p in found]
+    # a refused machine no pool lists now: its refusal names no pool, the project's first stands for it
+    first = state.pools[0].pool
+    return [p.model_copy(update={"pool": pool_of.get(p.machine_id or "", first)}) for p in found]
 
 
 def _machine_of(item: Notification) -> str | None:

@@ -8,7 +8,11 @@ of the run's runner, or preparing its workspace) asks for one (`acquire`): its r
 run waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new
 task. Waiting for CI is not a long wait, and work that needs no compute (a merge) never asks. A run with a light
 workspace (`FactWorkflow.light_workspace`: planning, onboarding) has a person waiting on it, so it asks `past_cap`:
-the API gives it a slot at once, past its pool's cap, as its start did.
+the API gives it a slot at once, past the cap, as its start did.
+
+Each grant names its pool (`GrantedPool`, `docs/spec/runner-pools.md`, The pool is chosen at every grant): `pool` is
+the one the run's next workspace is prepared on, its start's until another is granted. It changes only as a slot is
+taken, when the run has no workspace, so a workspace's machine never does.
 
 Both the request and the grant survive a worker restart: the request is on the run row, the grant in the workflow's
 history. A release or a request the API refuses is logged and the run goes on, as with any bookkeeping: the run's work
@@ -31,6 +35,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_inputs import RunSlotInput
     from fact.core.activity_specs import spec_for
     from fact.core.gates import SessionPhase
+    from fact.core.slot_grants import GrantedPool, RunSlotAnswer
     from fact.sdk.component import Component
 
 if TYPE_CHECKING:
@@ -55,11 +60,32 @@ class SlotSteps(Component):
         super().__init__(run)
         self.holding = True  # a run starts holding the slot its start took
         self.unclaimed = False  # its start asked for one, which it has not claimed yet (a restart)
-        self._granted = False  # `slot_granted` came for the request the run waits on, or has yet to claim
+        # the pool `slot_granted` named for the request the run waits on, or has yet to claim
+        self._granted: GrantedPool | None = None
+        self._pool: GrantedPool | None = None  # the pool of the last slot granted, None: its start's
 
     def start_without(self) -> None:
         """Start holding no slot: the run's start asked for one, granted or not by its first compute."""
         self.holding, self.unclaimed = False, True
+
+    @property
+    def pool(self) -> GrantedPool:
+        """The pool of the slot the run holds, or held last: its workspaces are prepared there."""
+        if self._pool is not None:
+            return self._pool
+        start = self.run.input
+        return GrantedPool(
+            pool=start.runner_pool, runner_workflow=start.runner_workflow, job_deadline_margin=start.job_deadline_margin
+        )
+
+    async def _take(self, granted: GrantedPool | None) -> None:
+        """Hold the slot of the pool `granted`; on another pool than before, a `github` one's job is left first."""
+        self.holding, self.unclaimed = True, False
+        if granted is None or granted == self.pool:
+            return
+        workflow.logger.info("the run goes on in pool %s, after %s", granted.pool, self.pool.pool)
+        await self.run.github_runner.leave()
+        self._pool = granted
 
     async def release(self) -> None:
         """Give the run's slot back before a long wait, so another task may start; nothing when it has none."""
@@ -69,7 +95,7 @@ class SlotSteps(Component):
         self.holding = self.unclaimed = False
         spec = RunSlotInput(run_id=self.run.input.run_id, ask=False)
         try:
-            await self.run.activity(RECORD_RUN_SLOT, spec, bool)
+            await self.run.activity(RECORD_RUN_SLOT, spec, RunSlotAnswer)
         except ActivityError as exc:
             workflow.logger.warning("giving the slot back failed: %s", exc.cause or exc)
 
@@ -82,26 +108,28 @@ class SlotSteps(Component):
         if self.holding or self.run.stopping or self.run.stop_requested():
             return
         if not self.unclaimed:  # an unclaimed slot's grant may have come already, and is not sent again
-            self._granted = False
+            self._granted = None
         try:
             past_cap = type(self.run.workflow).light_workspace
             spec = RunSlotInput(run_id=self.run.input.run_id, ask=True, past_cap=past_cap)
-            holds = await self.run.activity(RECORD_RUN_SLOT, spec, bool)
+            answer = await self.run.activity(RECORD_RUN_SLOT, spec, RunSlotAnswer)
         except ActivityError as exc:
             workflow.logger.warning("asking for a slot failed, going on without one: %s", exc.cause or exc)
-            holds = True
-        if not holds:
+            answer = RunSlotAnswer(holds_slot=True)
+        granted = answer.granted
+        if not answer.holds_slot:
             workflow.logger.info("the run waits for a slot")
             self.run.human.note_waiting(waiting)
             self.run.interactive.note_phase(SessionPhase.WAITING_FOR_SLOT)  # a turn waits on it
             since = workflow.now()
             try:
-                await workflow.wait_condition(lambda: self._granted)
+                await workflow.wait_condition(lambda: self._granted is not None)
             finally:
                 self.run.human.note_waiting(None)
                 self.run.interactive.note_slot_wait(since)
-        self.holding, self.unclaimed = True, False
+            granted = self._granted
+        await self._take(granted)
 
-    def granted(self) -> None:
+    def granted(self, pool: GrantedPool) -> None:
         """Take the `slot_granted` signal; a repeated one, the run asking for none, is dropped by its next request."""
-        self._granted = True
+        self._granted = pool

@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from fact.core.logging import get_logger
+from fact.core.pools import pool_owner
 from fact.core.runner_settings import RunnerPool
 from fact.worker.load_errors import WorkflowLoadError
 from fact.worker.project_version import ProjectWorkflows
@@ -50,9 +51,8 @@ async def switch_pools(
     for key, entry in pools.ready_to_switch().items():
         try:
             if entry.type == "docker":
-                for version in served:
-                    if version.pool.name == key and not (version.sandbox_images or stack_key(version) in images):
-                        images[stack_key(version)] = await _images(version, entry)
+                for version in (v for v in served if v.project == pool_owner(key)):
+                    await sandboxes_ready(version, entry, images)
         except WorkflowLoadError as exc:
             log.warning("runner_pool_type_not_changed", pool=key, error=str(exc))
             if key in pools.switching:
@@ -61,7 +61,12 @@ async def switch_pools(
         pools.switched(key, entry)
 
 
-async def _images(version: ProjectWorkflows, entry: RunnerPool) -> Mapping[str, str]:
+async def sandboxes_ready(
+    version: ProjectWorkflows, entry: RunnerPool, images: dict[tuple[str, str], Mapping[str, str]]
+) -> None:
+    """Check a version can run on a pool as its `docker` entry says; build its images into `images` when it has none."""
     check_sandbox_args(version.project, version.workflows, entry)
+    if version.sandbox_images or stack_key(version) in images:
+        return
     names = sandbox_names(version.project, version.checkout, version.default_sandbox, version.workflows)
-    return await sandbox_images(version.project, version.checkout, names)
+    images[stack_key(version)] = await sandbox_images(version.project, version.checkout, names)

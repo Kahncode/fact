@@ -1095,6 +1095,10 @@
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "type": "string"
           },
+          "priority": {
+            "default": 0,
+            "type": "integer"
+          },
           "type": {
             "anyOf": [
               {
@@ -1286,11 +1290,6 @@
         },
         "minItems": 1,
         "type": "array"
-      },
-      "runner_pool": {
-        "default": "local",
-        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-        "type": "string"
       },
       "step_defaults": {
         "$ref": "#/$defs/StepDefaultsConfig",
@@ -2012,7 +2011,7 @@
         "scorer_spec": "attribute: ClassVar[ScorerSpec | None]",
         "send_message": "def (self, action: SessionAction) -> SessionAck",
         "shallow_clone": "attribute: ClassVar[bool]",
-        "slot_granted": "def (self) -> None",
+        "slot_granted": "def (self, pool: GrantedPool) -> None",
         "stage_manifest": "attribute: tuple",
         "status": "def (self) -> WorkflowStatus",
         "steer": "def (self, text: str) -> None",
@@ -2170,7 +2169,7 @@
         "sandbox_args": "attribute: ClassVar[tuple[str, ...]]",
         "send_message": "def (self, action: SessionAction) -> SessionAck",
         "shallow_clone": "attribute: ClassVar[bool]",
-        "slot_granted": "def (self) -> None",
+        "slot_granted": "def (self, pool: GrantedPool) -> None",
         "stage_manifest": "attribute: ClassVar[tuple[ManifestStage, ...]]",
         "status": "def (self) -> WorkflowStatus",
         "steer": "def (self, text: str) -> None",
@@ -2392,5 +2391,5 @@
       "passed": 0
     }
   },
-  "version": "0.29.1"
+  "version": "0.30.0"
 }

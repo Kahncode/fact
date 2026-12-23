@@ -1,6 +1,6 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-fact: "~0.29.0"
+fact: "~0.30.0"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -17,12 +17,12 @@ planning:
   direct_paths: ["docs/**", "*.md"]
 # The project's own runner pools (any number), each serving fact alone: its runners join it with a token of it
 # (`fact runner join --pool fact/<name> --token ...`), run it as each decides (`type`, limits: the runner's own) and
-# poll `runner-fact.<name>`. `runner_pool` names the one its runs use; its max_concurrent_runs caps them on every
-# machine of the pool together.
+# poll `runner-fact.<name>`. Its runs use them all: each slot goes to the pool of highest `priority` (an integer, 0 by
+# default) that can take a run. max_concurrent_runs caps a pool's runs on every machine of it together.
 pools:
   - name: docker
+    priority: 0
     max_concurrent_runs: 3
-runner_pool: docker
 # .fact/sandboxes/python/: fact's stock image with pnpm, Chromium for Playwright and the tests' tools; the sandbox
 # of every workflow naming none (Standard among them)
 default_sandbox: python

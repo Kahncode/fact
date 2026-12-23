@@ -8,7 +8,7 @@ fact's built-in workflows are the ones every project has, whatever its `.fact/` 
 
 Every runner serves it for each project it serves whose `.fact/project.yaml` reads (`fact.worker.builtin_versions.BuiltinVersions`), in that project's namespace (`fact-<project>`), as a worker deployment of its own: queue and deployment `builtin-<project>`. Once served they stay served until the project leaves the runner, whether a later version of its `.fact/` is refused or its `project.yaml` stops reading. A `.fact/` change never moves them: their version moves only with the worker's.
 
-Their workspace activities run on every pool of the project's that the runner serves, not only the one `project.yaml` names, each pool's workers apart. Why: a run stays on the pool it started on, so a change of `runner_pool` must leave its workers running.
+Their workspace activities run on every pool of the project's that the runner serves, each pool's workers apart. Why: a run may be given a slot on any of them, and one a changed `pools` list no longer names keeps its workers while open runs are on it.
 
 A worker generation records each project it serves them for (`Generation.builtins`), and `Generation.versions()` lists their versions beside the projects' own. An older generation therefore keeps running while an AI edit or a gate's chat is open on it, and a restart serves them again whatever became of the project's `.fact/` ([upgrades](upgrades.md#when-a-generation-stops)).
 
@@ -16,7 +16,7 @@ Why their own deployment: a project's workflows and the built-ins change at diff
 
 ## Whose run it is
 
-A built-in run is a run of the project it works on, like any other: in its namespace, on its pool, at its cost, in its Runs and Insights, reached by its people and its pool's tokens alone. `runs.built_in` records that its workflow is built in, and the run reads its prompts from the worker's copy of `builtin/.fact/prompts/` (`factory_prompts`), never from the workspace. Writing on an AI edit's run needs `admin` on the project, since it changes `.fact/`.
+A built-in run is a run of the project it works on, like any other: in its namespace, on its pools, at its cost, in its Runs and Insights, reached by its people and its pools' tokens alone. `runs.built_in` records that its workflow is built in, and the run reads its prompts from the worker's copy of `builtin/.fact/prompts/` (`factory_prompts`), never from the workspace. Writing on an AI edit's run needs `admin` on the project, since it changes `.fact/`.
 
 All three use a light workspace: the project's home alone for an edit and an analysis (from its registered row, as its `.fact/` may be refused), its repositories on the gated branch for a chat; no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md). The agents of AI edit read, search and edit files and run git, with no general shell; the analysis and chat agents only read.
 
@@ -43,7 +43,7 @@ The message to an edit with an open PR takes the limit of a run's instructions (
 
 `POST .../edit/discard` discards the draft as planning's Discard does, deleting its work branch. Starts and discards are audited.
 
-A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pool cannot be read now, or no runner of its pool is connected. A project on a `github` pool has no AI edit (409), and neither has the factory project, nor one still [onboarding](onboarding.md), whose first `.fact/` the person's own agent writes.
+A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pools cannot be read now, or no runner of any of them is connected. A built-in run never takes a `github` pool, so a project with no other pool has no AI edit (409), and neither has the factory project, nor one still [onboarding](onboarding.md), whose first `.fact/` the person's own agent writes.
 
 A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
 
@@ -88,7 +88,7 @@ A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<ru
 | `GET` on the same path | Reads the chat: its task, project, last run (none before its first message) and gate. Chat opens the page on it. |
 | `POST .../chat/prepare` | Prepares the chat's session as its page opens ([Interactive sessions](interactive-sessions.md#prepared-sessions)), creating its task (listed nowhere before a run) when it has none. |
 
-A new run is a person's start with trigger `plan`, the project's own run, so its cost counts in the project's Insights beside the gated run's. It runs on the project's pool, as an AI edit does. Its light workspace holds the project's repositories on the gated run's branch (`FoundTask.branch`: the task's branch, or a scheduled task's own for that run), falling back to the default branch where the run pushed nothing.
+A new run is a person's start with trigger `plan`, the project's own run, so its cost counts in the project's Insights beside the gated run's. It runs on one of the project's pools, as an AI edit does. Its light workspace holds the project's repositories on the gated run's branch (`FoundTask.branch`: the task's branch, or a scheduled task's own for that run), falling back to the default branch where the run pushed nothing.
 
 The API builds its first context (`fact.api.gate_chat_context`): the task and its whole conversation, the gate's need and question, every step of the run with what it recorded, the run's outputs and PRs, and the chat's own conversation when a new run continues it. The question and each step's outputs are untrusted blocks, cut through their own limit (16 KB and 4 KB), so a CI log excerpt cannot end its block.
 

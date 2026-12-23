@@ -8,7 +8,8 @@ every other project is `default`'s. `for_new_project` is the organization a proj
 """
 
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION, is_factory
-from fact.core.models import Organization, Project
+from fact.core.models import Project
+from fact.core.organization_models import Organization
 from fact.core.settings import Settings
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

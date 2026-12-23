@@ -30,7 +30,8 @@ from fact.api.project_access.rows import effective_role
 from fact.core.access_models import ProjectAccess, User
 from fact.core.enums import AccessRole, ProjectVisibility
 from fact.core.factory_project import FACTORY_ORGANIZATION
-from fact.core.models import Organization, Project
+from fact.core.models import Project
+from fact.core.organization_models import Organization
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

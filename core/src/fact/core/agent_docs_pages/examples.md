@@ -12,7 +12,7 @@ the project's own adds them on top of the stock image, and `default_sandbox` nam
 ````yaml
 # The project's fact config, on fact's stock workflows; its runs use the sandbox in sandboxes/web/.
 name: storefront
-fact: "~0.29"
+fact: "~0.30"
 extends: stock
 repositories:
   - full_name: acme/storefront
@@ -26,7 +26,6 @@ workflows:
 pools:
   - name: default
     max_concurrent_runs: 2
-runner_pool: default
 default_sandbox: web
 classify: {}
 ````
@@ -88,7 +87,7 @@ def route(task: TaskInfo) -> type[Workflow]:
 ````yaml
 # The project's fact config, on fact's stock workflows, with a workflow, a route hook and a schedule of its own.
 name: billing
-fact: "~0.29"
+fact: "~0.30"
 extends: stock
 repositories:
   - full_name: acme/billing
@@ -102,7 +101,6 @@ workflows:
 pools:
   - name: default
     max_concurrent_runs: 2
-runner_pool: default
 classify: {}
 ````
 
@@ -192,7 +190,7 @@ sandbox is added.
 # The project's fact config. `extends: stock`: its workflows, hooks and prompts are fact's own, which a file of this
 # .fact/ at the same path replaces whole.
 name: inventory
-fact: "~0.29"
+fact: "~0.30"
 extends: stock
 repositories:
   - full_name: acme/inventory
@@ -208,7 +206,6 @@ planning:
 pools:
   - name: default
     max_concurrent_runs: 2
-runner_pool: default
 classify: {}
 ````
 

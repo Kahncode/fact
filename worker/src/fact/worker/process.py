@@ -31,6 +31,7 @@ import httpx
 from fact.core import generations
 from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
 from fact.core.logging import get_logger
+from fact.core.pools import pool_owner
 from fact.core.refusals import FACTORY_REFUSED, VERSION_REFUSED, RefusalWorker, runner_machine_prefix
 from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
@@ -266,7 +267,8 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
                 workers.machine.missing_secrets[exc.pool] = sorted(exc.subject.split(","))
             raise
         if workers.machine is not None:
-            workers.machine.missing_secrets.pop(version.pool.name, None)
+            for pool in [p for p in workers.machine.missing_secrets if pool_owner(p) == project]:
+                del workers.machine.missing_secrets[pool]
         # the version's repositories, recorded by the API: the one serving it decides
         await admit(workers.http, settings.api_url, version, runner=not control)
         return version

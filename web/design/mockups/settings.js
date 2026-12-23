@@ -59,10 +59,10 @@
   }
   const experiments = (n) => P.section("Experiments", P.fields([["implement-model", P.codeList(["opus 50%", "sonnet 50%"])], ["review-prompt", P.codeList(["short 30%", "long 70%"])]], n));
 
-  /** The factory project's Runner pool, in place of Runners. */
-  const factoryPool = (n) => P.section("Runner pool", P.fields([["Pool", `<code>_factory/default</code> <span class="fx-set-line" style="display:inline">docker</span>`], ["Max concurrent runs", "4"], ["Active runs", "1 of 4"]], n), "");
+  /** The factory project's Runner pools, in place of Runners. */
+  const factoryPool = (n) => P.section("Runner pools", P.fields([["Pool", `<code>_factory/default</code> <span class="fx-set-line" style="display:inline">docker</span>`], ["Priority", "0"], ["Max concurrent runs", "4"], ["Active runs", "1 of 4"]], n), "");
   const factoryNote = () =>
-    `<div class="stack" style="gap:12px;align-items:flex-start">${P.line("The factory project ships with fact: its config changes only with an upgrade, and its runner pool is the factory setting <code>factory.runner_pool</code>. Connect and pause its runners in Admin, Pools.")}${btn("Open Pools", { size: "sm", icon: "pools", to: ["admin"] })}</div>`;
+    `<div class="stack" style="gap:12px;align-items:flex-start">${P.line("The factory project ships with fact: its config changes only with an upgrade, and its runner pools are the factory setting <code>pools</code>. Connect and pause its runners in Admin, Pools.")}${btn("Open Pools", { size: "sm", icon: "pools", to: ["admin"] })}</div>`;
 
   /** The page's sections, in the app's order. */
   function sections(state, n) {

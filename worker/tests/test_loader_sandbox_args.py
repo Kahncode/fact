@@ -7,7 +7,7 @@ from fact.core.refusals import RefusalClass
 from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
-from fact.worker import loader
+from fact.worker import version_pools
 from fact.worker.generation import Refused, load_projects
 from fact.worker.runners import LocalRunner
 from home_repo import HOME, HomeRepo, _project
@@ -34,7 +34,7 @@ def built(monkeypatch: pytest.MonkeyPatch) -> None:
     async def found(_project: str, _checkout: Path, names: set[str]) -> dict[str, str]:
         return {name: f"{name}:test" for name in names}
 
-    monkeypatch.setattr(loader, "sandbox_images", found)
+    monkeypatch.setattr(version_pools, "sandbox_images", found)
 
 
 @pytest.mark.parametrize("allowed", [False, True])

@@ -2,6 +2,7 @@
 
 from fact.api.dry_start import BenchmarkStart, DryStart
 from fact.api.mirror import store as mirror_store
+from fact.api.pool_loads import record_grant
 from fact.api.run_start import FoundTask, next_run_number, run_experiments, workflow_id
 from fact.api.schedule_switch import is_off
 from fact.api.slots import clear
@@ -54,14 +55,17 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     scores: list[str] | None = None,
     benchmark: BenchmarkStart | None = None,
     run_id: str | None = None,
+    pool: str | None = None,
 ) -> Run:
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
 
     `run_id`: the id it takes, a prepared chat's (`fact.api.prepared_sessions`); a new one when it is taken.
 
+    `pool`: the key of the pool whose slot it takes; None for a restart, whose pool its grant names.
+
     `restart`: fact's own start in place of a run it stopped or lost, so the factory's, as the scheduler's are. It holds
-    no slot yet: it asks for one, which `start_next` grants under the pool's cap, capacity and holds.
+    no slot yet: it asks for one, which `start_next` grants in the pool that takes it.
 
     `scores`: a scoring run's scored runs, its trigger `score` (`fact.core.scorers`), started by the scheduler.
     `benchmark`: a benchmark run's point, recorded beside it (`BenchmarkRun`), its trigger `benchmark`.
@@ -95,8 +99,11 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             scores_runs=scores,
             holds_slot=not restart,
             wants_slot_at=utcnow() if restart else None,
+            pool=pool,
         )
         session.add(run)
+        if pool is not None:
+            await record_grant(session, pool, utcnow())
         if mirrored is not None and is_internal(task.key):  # this run consumes a scheduled task's fire
             mirrored.due_since = None
         try:

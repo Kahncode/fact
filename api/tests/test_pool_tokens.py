@@ -35,8 +35,8 @@ FACT_POOL, ACME_POOL, FACTORY_POOL = "fact/docker", "acme/docker", "_factory/loc
 def more_projects(tmp_path: Path) -> str:
     """Project `acme`, with a pool `docker` of its own: the same name as fact's, another owner."""
     acme = tmp_path / "acme"
-    pools = "pools:\n  - {name: docker}\nrunner_pool: docker\n"
-    write(acme, {".fact/project.yaml": PROJECT_YAML.replace("runner_pool: local\n", pools)})
+    pools = "pools: [{name: docker}]\n"
+    write(acme, {".fact/project.yaml": PROJECT_YAML.replace("pools: [{name: local}]\n", pools)})
     return f"  - name: acme\n    home: acme/home\n    path: {acme.as_posix()}\n"
 
 

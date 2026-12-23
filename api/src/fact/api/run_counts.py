@@ -1,19 +1,19 @@
 """
 The runs the scheduler counts: run histories, active runs, slots held and the runs asking for one.
 
-Each task's run history, the tasks with a run in progress, the active runs per project, the slots each holds against its pool's cap, and the runs
-asking for a slot.
+Each task's run history, the tasks with a run in progress, the active runs per project and per pool, the slots held of each pool against its
+cap, and the runs asking for a slot.
 """
 
 from collections import defaultdict
 from collections.abc import Collection
 
 from fact.api.run_start import counts_as_run
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.models import Project, Run
 from fact.core.run_history import RunRecord
 from fact.core.scheduler import SlotRequest
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 ACTIVE = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
@@ -55,6 +55,7 @@ async def run_histories(
 
 
 async def active_by_project(session: AsyncSession) -> dict[str, int]:
+    """Count the active runs (queued, running or waiting) per project."""
     query = (
         select(Project.name, func.count(Run.id))
         .join(Project, Project.id == Run.project_id)
@@ -70,21 +71,25 @@ async def running_tasks(session: AsyncSession) -> set[str]:
     return set(await session.scalars(query))
 
 
-async def held_by_project(session: AsyncSession) -> dict[str, int]:
-    """Count the runs holding a slot per project: what a pool's `max_concurrent_runs` counts."""
-    query = (
-        select(Project.name, func.count(Run.id))
-        .join(Project, Project.id == Run.project_id)
-        .where(Run.holds_slot.is_(True))
-        .group_by(Project.name)
-    )
-    return {name: int(count) for name, count in (await session.execute(query)).all()}
+async def active_by_pool(session: AsyncSession, pools: Collection[str]) -> dict[str, int]:
+    """Count the active runs of each of `pools` (keyed): those whose slot is, or was last, one of its."""
+    return await _by_pool(session, pools, Run.status.in_(ACTIVE))
+
+
+async def held_by_pool(session: AsyncSession, pools: Collection[str]) -> dict[str, int]:
+    """Count the runs holding a slot of each of `pools` (keyed): what its `max_concurrent_runs` counts."""
+    return await _by_pool(session, pools, Run.holds_slot.is_(True))
+
+
+async def _by_pool(session: AsyncSession, pools: Collection[str], counted: ColumnElement[bool]) -> dict[str, int]:
+    query = select(Run.pool, func.count(Run.id)).where(counted, Run.pool.in_(sorted(pools))).group_by(Run.pool)
+    return {str(pool): int(count) for pool, count in (await session.execute(query)).all()}
 
 
 async def slot_requests(session: AsyncSession, projects: list[str] | None = None) -> list[SlotRequest]:
     """Return the runs asking for a slot (of `projects`, or every one), oldest first."""
     query = (
-        select(Run.id, Project.name, Run.task_key, Run.wants_slot_at, Run.trigger)
+        select(Run.id, Project.name, Run.task_key, Run.wants_slot_at, Run.started_by, Run.created_at, Run.built_in)
         .join(Project, Project.id == Run.project_id)
         .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED)
         .order_by(Run.wants_slot_at, Run.id)
@@ -93,6 +98,14 @@ async def slot_requests(session: AsyncSession, projects: list[str] | None = None
         query = query.where(Project.name.in_(projects))
     rows = (await session.execute(query)).all()
     return [
-        SlotRequest(run_id=r, project=p, task_key=k, asked_at=at, restart=trigger == RunTrigger.RESTART)
-        for r, p, k, at, trigger in rows
+        SlotRequest(
+            run_id=run_id,
+            project=project,
+            task_key=key,
+            asked_at=asked_at,
+            by_person=started_by == StartedBy.PERSON,
+            created_at=created_at,
+            built_in=built_in,
+        )
+        for run_id, project, key, asked_at, started_by, created_at, built_in in rows
     ]

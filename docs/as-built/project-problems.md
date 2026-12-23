@@ -12,12 +12,12 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | --- | --- | --- |
 | `config_refused` | a worker refused the project's `.fact/`, or the API cannot parse it | error, or warning while a previous version runs |
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
-| `no_runner` | no runner of its pool is connected; a `github` pool never has this | error |
-| `runner_problem` | a runner holds its slots (Docker down, the project not running on it), lacks a secret or refused the project; one per machine | error, or warning while another runner of the pool can work |
-| `pool_reserve` | a runner paused the pool for its usage | warning |
+| `no_runner` | no runner of any of its pools is connected; a project with `github` pools alone never has this | error |
+| `runner_problem` | a runner holds its slots (Docker down, the project not running on it), lacks a secret or refused the project; one per machine | error, or warning while another runner of its pools can work |
+| `pool_reserve` | a runner paused one of its pools for its usage; one per pool | warning |
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
 | `project_paused` | a person paused the project | info |
-| `pool_paused` | a person paused the pool | info |
+| `pool_paused` | a person paused one of its pools; one per pool | info |
 | `default_branch_red` | a repository's default branch has a failed check; one per repository | warning |
 
 The API's own read of `.fact/project.yaml` counts for `config_refused` only when the file is missing, does not parse or does not validate, and only while no worker's refusal says it already. A read that fails because GitHub is unreachable neither raises nor clears it.
@@ -33,7 +33,7 @@ The API keeps the items of the others itself, from the same computation. An item
 | Item's key | Notification type |
 | --- | --- |
 | `config_unreadable:<project>` | `error` |
-| `no_runner:<project>:<pool>` | `no_runner` |
+| `no_runner:<project>` | `no_runner` |
 | `pool_paused:<project>:<pool>:<case>` | `pool_paused` |
 | `budget_reached:<project>` | `budget_reached` |
 | `project_paused:<project>` | `project_paused` |

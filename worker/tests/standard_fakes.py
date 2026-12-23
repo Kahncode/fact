@@ -44,6 +44,7 @@ from fact.core.gates import GateDecision
 from fact.core.git_inputs import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.pool_pause import PoolHoldAnswer, RunHold
 from fact.core.session_inputs import SessionFileInput
+from fact.core.slot_grants import RunSlotAnswer
 from fact.core.step_inputs import AgentStepInput, ShellStepInput, StepInstructionsInput, StepOutcomeInput
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.review_wait import REVIEW_STAGE
@@ -121,9 +122,9 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
         self._call(RECORD_STEP_INSTRUCTIONS, spec)
 
     @activity.defn(name=RECORD_RUN_SLOT)
-    async def record_run_slot(self, spec: RunSlotInput) -> bool:
+    async def record_run_slot(self, spec: RunSlotInput) -> RunSlotAnswer:
         self._call(RECORD_RUN_SLOT, spec)
-        return spec.ask and self.slot_free
+        return RunSlotAnswer(holds_slot=spec.ask and self.slot_free)  # in the pool the run is on
 
     @activity.defn(name=READ_POOL_HOLD)
     async def read_pool_hold(self, spec: PoolHoldInput) -> PoolHoldAnswer:

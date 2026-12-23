@@ -190,9 +190,9 @@ async def test_a_projects_runner_dispatches_and_cancels_through_the_api_with_the
     assert found == FIRST_RUN
     job = {"repository": HOME, "workflow": "fact-runner.yaml"}
     assert [(action, body) for action, body, _ in routes.calls] == [
-        ("find", job),
+        ("find", {**job, "after": 0}),
         ("dispatch", {**job, "ref": "main", "factory_sha": FACTORY, "home_sha": HOME_SHA}),
-        ("find", job),
+        ("find", {**job, "after": 0}),
         ("cancel", {"repository": HOME, "actions_run_id": FIRST_RUN}),
     ]
     assert {auth for _, _, auth in routes.calls} == {"Bearer run-token"}

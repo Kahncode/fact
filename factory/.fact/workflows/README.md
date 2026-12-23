@@ -6,7 +6,7 @@ AI edit, an experiment's analysis and a gate's chat are fact's built-in workflow
 
 ## Rules
 
-- `../project.yaml` holds the name and the `fact` range only. The runner pool is the factory setting `factory.runner_pool`.
+- `../project.yaml` holds the name and the `fact` range only. The runner pools are the factory setting `pools`.
 - No name a person chooses starts with `_`: that prefix is fact's own.
 
 `uv run python -m fact.sdk.check factory/.fact` checks the folder, as CI does.

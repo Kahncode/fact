@@ -89,11 +89,11 @@ async def test_a_range_only_newer_versions_satisfy_is_the_factorys_to_upgrade(
     assert "upgrade the factory" in item.error
 
 
-async def test_a_version_naming_a_pool_it_does_not_declare_is_refused_as_its_own_problem(
+async def test_a_version_whose_project_yaml_is_refused_is_its_own_problem(
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
-    config = f"name: {project}\nfact: '~0.29'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    config = f"name: {project}\nfact: '~0.30'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
     home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config})
     home.push({".fact/project.yaml": config + "runner_pool: gpu\n"})
     refused: list[Refused] = []
@@ -102,4 +102,4 @@ async def test_a_version_naming_a_pool_it_does_not_declare_is_refused_as_its_own
 
     (item,) = refused  # its `error` notification's body is this error (`notify_refused`): a commit settles it
     assert item.refusal_class is RefusalClass.PROJECT
-    assert "runner_pool 'gpu' names none of the project's pools (pools: local)" in item.error
+    assert "runner_pool: Extra inputs are not permitted" in item.error

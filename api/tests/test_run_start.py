@@ -15,6 +15,7 @@ from fact.core.enums import StartedBy
 from fact.core.experiments import dump
 from fact.core.hooks import HOOK_WORKFLOW, HookInput, HookOutput
 from fact.core.models import Run
+from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.project_config import ProjectConfig
 from fact.core.settings_sections import ProjectRef
 from fact.core.types import RunInput, Task
@@ -30,6 +31,8 @@ from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Worker
+
+POOL = keyed(PROJECT, RunnerPoolSettings(name="local"))
 
 
 @workflow.defn(name="standard", sandboxed=False)
@@ -53,14 +56,14 @@ def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.29",
+            "fact": "~0.30",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "step_defaults": {"agent": {"max_turns": 7}},
         }
     )
     task = TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
     found = FoundTask(ProjectRef(name=PROJECT, home="acme/home"), config, task, workflow="standard")
-    run = run_input(found, "run-1")
+    run = run_input(found, "run-1", POOL)
     assert run.step_defaults == config.step_defaults
 
 
@@ -188,14 +191,14 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.29",
+            "fact": "~0.30",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "experiments": {"rare": rare},
         }
     )
     task = TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
     found = FoundTask(ProjectRef(name=PROJECT, home="acme/home"), config, task, workflow="standard")
-    assert run_input(found, "r1").experiments == {}
+    assert run_input(found, "r1", POOL).experiments == {}
 
 
 async def test_refuses_a_human_task_even_marked_ready(client: AsyncClient, acme_github: MirrorGitHub) -> None:

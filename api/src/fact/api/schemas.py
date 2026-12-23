@@ -80,5 +80,6 @@ class ProjectDetail(ProjectOut):
     # where each top-level setting is written in `.fact/project.yaml` (`fact.api.config_lines`); a setting at its
     # default is not written, so it has none; empty when the file cannot be read
     settings_lines: dict[str, LineRange] = Field(default_factory=dict)
-    pool: PoolLoad | None = None  # the project's own pool its `runner_pool` names, keyed `<project>/<pool>`
+    # its own pools, keyed `<project>/<pool>`, the highest priority first: the order its runs are offered to them
+    pools: list[PoolLoad] = Field(default_factory=list)
     spend: DaySpend | None = None  # its spend since 00:00 UTC against its `budget_usd_per_day` (`fact.api.budgets`)

@@ -3,11 +3,11 @@ The Tasks page's list, read from the task mirror (`fact.api.mirror`), never from
 
 Its place in the queue (`docs/spec/ui-tasks.md`, Tasks).
 
-The queue is the scheduler's own answer, never computed again here: `fact.api.scheduler.preview` (`plan` over the
+The queue is the scheduler's own answer, never computed again here: `fact.api.scheduler.preview` (`queue` over the
 mirror's ready tasks) gives the start order and why each ready task waits. A task is in one of these places:
 
 - `running`: fact has a run of it queued, running or waiting.
-- `next`: the scheduler would start it in this order (`position`, from 1), as soon as a slot of its runner pool is free
+- `next`: the scheduler would start it in this order (`position`, from 1), as soon as one of its project's runner pools has a slot
   (`hold` CAP) or a runner of its pool has a free slot (`hold` RUNNERS), or now (`hold` None).
 - `held`: ready, but something holds it (`hold`: paused, needs a person, a dependency, its parent, the failure cap,
   incompatible, a factory problem; a paused, incompatible or factory-held project first, as the scheduler reads it, while `task_hold` and
@@ -38,7 +38,8 @@ from fact.api.mirror.trust import distrust_of
 from fact.api.scheduler import preview
 from fact.api.tracker_links import task_url
 from fact.core.holds import NEEDS_HUMAN
-from fact.core.scheduler import Hold, PlannedTask, hold_detail
+from fact.core.scheduler import Hold, PlannedTask
+from fact.core.start_queue import hold_detail
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_issue, parse_key
 from fact.core.tasks.github_fields import IDEA_LABEL, complexity, task_type

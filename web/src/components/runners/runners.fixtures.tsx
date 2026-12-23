@@ -51,6 +51,7 @@ export function pool(over: Partial<Pool> = {}): Pool {
   return {
     name: "acme/default",
     pool_type: "docker",
+    priority: 0,
     tokens: [],
     max_concurrent_runs: 4,
     hold: "",

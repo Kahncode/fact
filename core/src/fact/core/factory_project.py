@@ -6,8 +6,8 @@ decides for every entry point, so the factory project's name can never be taken 
 
 Its `.fact/` ships in the factory repository (`factory/.fact/`), so it changes only with the factory: the API
 registers it at start, pointing at the checkout it runs from, and the worker loads it from its own pin (an installed runner's, from
-that commit fetched), never from a home clone. Its `project.yaml` has no runner pool a person edits: its runs use the factory setting
-`factory.runner_pool`, which `as_factory` puts in its config.
+that commit fetched), never from a home clone. Its `project.yaml` has no runner pool a person edits: its runs use the factory's own,
+the factory setting `pools` (`fact.core.project_config.for_project`).
 """
 
 from pathlib import Path
@@ -18,7 +18,7 @@ from fact.core.settings_sections import ProjectRef
 
 SYSTEM_PREFIX = "_"  # what starts the name of each of the system's own entities, and no name a person chooses
 FACTORY_PROJECT = f"{SYSTEM_PREFIX}factory"
-# the organizations (`fact.core.models.Organization`): the factory's own projects, internal, and every other project
+# the organizations (`fact.core.organization_models.Organization`): the factory's own projects, internal, and every other project
 FACTORY_ORGANIZATION = f"{SYSTEM_PREFIX}factory"
 DEFAULT_ORGANIZATION = "default"
 FACTORY_DIR = "factory"  # the factory project's home inside the factory repository: it holds `.fact/`

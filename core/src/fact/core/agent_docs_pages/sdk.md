@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.29.1: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.30.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -333,7 +333,7 @@ Members:
 - `scorer_spec`: `attribute: ClassVar[ScorerSpec | None]`
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
 - `shallow_clone`: `attribute: ClassVar[bool]`
-- `slot_granted`: `def (self) -> None`. `start_next` gave the run, asking for a slot, one of its pool's (`fact.sdk.slots`).
+- `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: tuple`
 - `status`: `def (self) -> WorkflowStatus`
 - `steer`: `def (self, text: str) -> None`. Take a person's instruction without its author, as an older API sends it.
@@ -471,7 +471,7 @@ Members:
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
 - `shallow_clone`: `attribute: ClassVar[bool]`
-- `slot_granted`: `def (self) -> None`. `start_next` gave the run, asking for a slot, one of its pool's (`fact.sdk.slots`).
+- `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: ClassVar[tuple[ManifestStage, ...]]`
 - `status`: `def (self) -> WorkflowStatus`
 - `steer`: `def (self, text: str) -> None`. Take a person's instruction without its author, as an older API sends it.

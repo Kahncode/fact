@@ -18,6 +18,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from run_start_env import Connection, FailingClient, finish, start
+from scheduler_env import connect_runner
 from task_repo import PROJECT
 
 KEY = f"fact:{PROJECT}/onboard-widget"
@@ -62,6 +63,7 @@ async def test_its_runs_clone_its_projects_repositories_and_share_a_branch_and_t
     fake = FailingClient()
     app.state.temporal = Connection(fake)  # type: ignore[arg-type]
 
+    await connect_runner(app.state)
     first = await start(client, task_key=KEY, scheduled=True)  # ready on creation: the scheduler may start it
 
     assert first.status_code == HTTPStatus.CREATED, first.text
@@ -71,6 +73,7 @@ async def test_its_runs_clone_its_projects_repositories_and_share_a_branch_and_t
     assert spec.task.acceptance_criteria == ["its config is merged"]
     assert spec.task.labels == ["type:chore", "fact:needs-review"]
 
+    await connect_runner(app.state, free=0)  # none free: no run starts by itself once this one ends
     await finish(client, first.json()["run_id"], "stopped")
     app.state.artifacts.put_bytes(handoff_key(first.json()["run_id"]), b"## Handoff\n")
     second = await start(client, task_key=KEY)

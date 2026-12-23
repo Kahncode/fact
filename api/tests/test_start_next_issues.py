@@ -85,7 +85,7 @@ async def test_a_candidate_closed_since_the_mirror_read_it_is_skipped_and_the_ne
     await _sync(app, github)
     github.issues[1].state, github.issues[1].reason = "closed", "not_planned"
 
-    result = await start_next(app.state, f"{PROJECT}/{DEFAULT_POOL}")  # its own pool: it declares none
+    result = await start_next(app.state, PROJECT)  # its own pool: it declares none
 
     assert [s.task_key for s in result.skipped] == ["gh:acme/app#1"]
     assert temporal.started == ["run-gh-acme-app-2-1"]

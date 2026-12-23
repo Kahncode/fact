@@ -37,7 +37,10 @@ function ConnectIt({ project, pool }: { project: string; pool: string }) {
 export function RunnerStep({ project }: { project: string }) {
   const { admin } = useAllowed();
   const detail = useQuery(projectQuery(project));
-  const settings = detail.data?.settings as { runner_pool?: string } | null | undefined;
+  const settings = detail.data?.settings as
+    { pools?: { name: string; priority: number }[] } | null | undefined;
+  // the pool its runs go to first; a starter declares one
+  const pool = settings?.pools?.toSorted((a, b) => b.priority - a.priority)[0];
   if (!admin) {
     return (
       <>
@@ -53,7 +56,7 @@ export function RunnerStep({ project }: { project: string }) {
     );
   }
   if (detail.isPending) return <Loading label="Loading the project…" />;
-  if (!settings?.runner_pool) {
+  if (!pool) {
     return (
       <ErrorState
         message={`Could not read ${project}'s config.`}
@@ -61,5 +64,5 @@ export function RunnerStep({ project }: { project: string }) {
       />
     );
   }
-  return <ConnectIt project={project} pool={settings.runner_pool} />;
+  return <ConnectIt project={project} pool={pool.name} />;
 }

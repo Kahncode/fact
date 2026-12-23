@@ -35,7 +35,7 @@ from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_schemas import RunOut
 from fact.api.run_start import ACTIVE_STATUSES
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.api.task_chat_runs import last_work_runs, open_chat_runs, task_run
 from fact.api.task_filter import TaskFilter
 from fact.api.task_needs import task_needs
@@ -212,7 +212,7 @@ async def _hydrate_later(state: State, key: str) -> None:
         log.warning("task_view_mirror_failed", task_key=key, error=str(exc))
         return
     if refreshed.changed is not None:
-        await start_project_pool(state, refreshed.changed)
+        await start_ready(state, refreshed.changed)
 
 
 def _stale(row: MirroredTask) -> bool:

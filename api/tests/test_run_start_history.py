@@ -11,6 +11,7 @@ from fact.core.models import Run
 from fastapi import FastAPI
 from httpx import AsyncClient
 from run_start_env import Connection, FailingClient, app, finish, settings, start  # noqa: F401 - fixtures
+from scheduler_env import connect_runner
 from task_repo import PROJECT
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -100,6 +101,7 @@ async def test_a_dry_start_leaves_the_tasks_notifications_alone(app: FastAPI, cl
     failed = {"run_id": first, "notification_type": "run_failed", "title": "failed", "dedupe_key": f"{first}:failed"}
     await client.post("/api/v1/notifications", json=failed)
     await finish(client, first, "failed")
+    await connect_runner(app.state)
 
     async with app.state.sessions() as session:
         dry = DryStart(base_sha={"acme/app": "a" * 40, "acme/home": "b" * 40})

@@ -27,7 +27,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from mirror_github import FakeApp
 from people import admin_cookie, cookie_headers
-from scheduler_env import BETA, BETA_POOL, POOL, FakeTemporal, beta_tasks, connect_runner, set_due, write_config
+from scheduler_env import BETA, BETA_POOL, FakeTemporal, beta_tasks, connect_runner, set_due, write_config
 from sqlalchemy import func, select
 from task_repo import PROJECT
 
@@ -97,7 +97,7 @@ async def _spend(app: FastAPI, run_id: str, *costs: Decimal | None, at: datetime
 
 async def _held_run(app: FastAPI, client: AsyncClient, clock: Clock) -> tuple[str, str]:
     """Start acme's #4, spend the budget in it, and have it ask for its slot back: return its run and workflow ids."""
-    started = (await start_next(app.state, POOL)).started[0]
+    started = (await start_next(app.state, PROJECT)).started[0]
     await _spend(app, started.run_id, Decimal(4), None, Decimal(6), at=clock.now - timedelta(minutes=5))
     hold = (await client.get(f"/api/v1/runs/{started.run_id}/pool-hold")).json()["hold"]
     assert (hold["held_by"], hold["paused_until"][:10]) == ("daily_budget", "2026-12-18")  # its next runner step waits
@@ -111,10 +111,10 @@ async def test_a_project_at_its_limit_starts_nothing_and_holds_its_runs_while_an
 ) -> None:
     run_id, workflow_id = await _held_run(app, client, clock)
 
-    result = await start_next(app.state, POOL)
+    result = await start_next(app.state, PROJECT)
     tasks = {t["key"]: t for t in (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()}
     await set_due(app, f"fact:{BETA}/a")
-    other = await start_next(app.state, BETA_POOL)
+    other = await start_next(app.state, BETA)
     spend = (await admin.get(f"/api/v1/projects/{PROJECT}")).json()["spend"]
     problems = (await client.get(f"/api/v1/projects/{PROJECT}/problems")).json()
 
@@ -125,7 +125,7 @@ async def test_a_project_at_its_limit_starts_nothing_and_holds_its_runs_while_an
     assert problems[0]["case"] == "budget_reached"
 
     lifted = await admin.post(f"/api/v1/projects/{PROJECT}/budget/lift")
-    await start_ready(app.state, POOL)
+    await start_ready(app.state, PROJECT)
 
     assert lifted.status_code == HTTPStatus.OK, lifted.text
     assert lifted.json()["held"] is False
@@ -141,11 +141,11 @@ async def test_the_hold_ends_at_00_00_utc_at_the_next_scheduling_pass(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, clock: Clock
 ) -> None:
     _, workflow_id = await _held_run(app, client, clock)
-    await start_ready(app.state, POOL)
+    await start_ready(app.state, PROJECT)
     assert temporal.signals == []
 
     clock.now = datetime(2026, 12, 18, tzinfo=UTC)  # a new day: the spend counts from 0
-    await start_ready(app.state, POOL)
+    await start_ready(app.state, PROJECT)
 
     assert temporal.signals == [(workflow_id, "slot_granted")]
 
@@ -155,7 +155,7 @@ async def test_the_80_percent_warning_is_sent_once_a_day(
     temporal: FakeTemporal,  # noqa: ARG001 - the synced mirror and a runner: #4 starts
     clock: Clock,
 ) -> None:
-    run_id = (await start_next(app.state, POOL)).started[0].run_id
+    run_id = (await start_next(app.state, PROJECT)).started[0].run_id
     await _spend(app, run_id, Decimal(8), at=clock.now - timedelta(hours=1))
 
     async def warnings() -> int:

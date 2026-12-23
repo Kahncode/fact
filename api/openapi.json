@@ -2851,6 +2851,34 @@
         "title": "GitHubJobDispatchIn",
         "type": "object"
       },
+      "GitHubJobFindIn": {
+        "properties": {
+          "after": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "After",
+            "type": "integer"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          },
+          "workflow": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "workflow"
+        ],
+        "title": "GitHubJobFindIn",
+        "type": "object"
+      },
       "GitHubJobFound": {
         "properties": {
           "actions_run_id": {
@@ -2869,28 +2897,6 @@
           "actions_run_id"
         ],
         "title": "GitHubJobFound",
-        "type": "object"
-      },
-      "GitHubJobIn": {
-        "properties": {
-          "repository": {
-            "maxLength": 300,
-            "minLength": 3,
-            "title": "Repository",
-            "type": "string"
-          },
-          "workflow": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Workflow",
-            "type": "string"
-          }
-        },
-        "required": [
-          "repository",
-          "workflow"
-        ],
-        "title": "GitHubJobIn",
         "type": "object"
       },
       "GitHubRunnerCheck": {
@@ -2994,6 +3000,37 @@
           "permissions"
         ],
         "title": "GitHubTokenOut",
+        "type": "object"
+      },
+      "GrantedPool": {
+        "description": "The pool giving a run its slot, with what a run on a `github` pool needs of it.",
+        "properties": {
+          "job_deadline_margin": {
+            "default": "PT30M",
+            "format": "duration",
+            "title": "Job Deadline Margin",
+            "type": "string"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          },
+          "runner_workflow": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Workflow"
+          }
+        },
+        "required": [
+          "pool"
+        ],
+        "title": "GrantedPool",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -3901,7 +3938,7 @@
         "type": "object"
       },
       "NextStart": {
-        "description": "What one `start_next` did for a pool: the run it started, the candidates it passed over, or why nothing.",
+        "description": "What one `start_next` did for a project: the run it started, the candidates it passed over, or why nothing.",
         "properties": {
           "granted": {
             "items": {
@@ -3920,8 +3957,8 @@
               }
             ]
           },
-          "pool": {
-            "title": "Pool",
+          "project": {
+            "title": "Project",
             "type": "string"
           },
           "reason": {
@@ -3945,7 +3982,7 @@
           }
         },
         "required": [
-          "pool"
+          "project"
         ],
         "title": "NextStart",
         "type": "object"
@@ -4877,6 +4914,17 @@
               }
             ]
           },
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
           "request": {
             "$ref": "#/components/schemas/SlotRequest"
           }
@@ -4903,6 +4951,17 @@
                 "type": "null"
               }
             ]
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
           },
           "task": {
             "$ref": "#/components/schemas/ReadyTask"
@@ -5151,11 +5210,24 @@
         "type": "object"
       },
       "PoolLoad": {
-        "description": "A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project.",
+        "description": "A runner pool, keyed `<project>/<pool>`: its priority, its cap, its runs and its runners.",
         "properties": {
           "active": {
+            "default": 0,
             "title": "Active",
             "type": "integer"
+          },
+          "granted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted At"
           },
           "hold": {
             "default": "",
@@ -5184,12 +5256,14 @@
             "title": "Pool Type",
             "type": "string"
           },
-          "projects": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Projects",
-            "type": "array"
+          "priority": {
+            "default": 0,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
           },
           "runners": {
             "items": {
@@ -5206,9 +5280,9 @@
         },
         "required": [
           "pool",
+          "project",
           "pool_type",
-          "max_concurrent_runs",
-          "active"
+          "max_concurrent_runs"
         ],
         "title": "PoolLoad",
         "type": "object"
@@ -5705,15 +5779,12 @@
             "title": "Paused",
             "type": "boolean"
           },
-          "pool": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PoolLoad"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/PoolLoad"
+            },
+            "title": "Pools",
+            "type": "array"
           },
           "repositories": {
             "items": {
@@ -5929,10 +6000,6 @@
             "title": "Active",
             "type": "integer"
           },
-          "pool": {
-            "title": "Pool",
-            "type": "string"
-          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -5940,7 +6007,6 @@
         },
         "required": [
           "project",
-          "pool",
           "active"
         ],
         "title": "ProjectLoad",
@@ -8083,6 +8149,16 @@
       },
       "RunSlot": {
         "properties": {
+          "granted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrantedPool"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "holds_slot": {
             "title": "Holds Slot",
             "type": "boolean"
@@ -8172,6 +8248,17 @@
       },
       "RunStarted": {
         "properties": {
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -8612,6 +8699,17 @@
               }
             ],
             "title": "Pool Type"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
           },
           "runners": {
             "items": {
@@ -10016,14 +10114,31 @@
             "title": "Asked At",
             "type": "string"
           },
+          "built_in": {
+            "default": false,
+            "title": "Built In",
+            "type": "boolean"
+          },
+          "by_person": {
+            "default": false,
+            "title": "By Person",
+            "type": "boolean"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
           "project": {
             "title": "Project",
             "type": "string"
-          },
-          "restart": {
-            "default": false,
-            "title": "Restart",
-            "type": "boolean"
           },
           "run_id": {
             "title": "Run Id",
@@ -10481,6 +10596,18 @@
               }
             ],
             "title": "Harness"
+          },
+          "machine_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Id"
           },
           "model": {
             "anyOf": [
@@ -14943,7 +15070,7 @@
     },
     "/api/v1/pools/{project}/{pool}/pause": {
       "delete": {
-        "description": "Clear the pool's pause, then fill it.",
+        "description": "Clear the pool's pause, then fill its project's free slots.",
         "operationId": "clear_pool_pause_api_v1_pools__project___pool__pause_delete",
         "parameters": [
           {
@@ -19382,7 +19509,7 @@
         "summary": "Runner Stopped"
       },
       "put": {
-        "description": "Record the runner's free slots on each pool it serves; fill each pool whose capacity came back.",
+        "description": "Record the runner's free slots on each pool it serves; fill each project a pool's capacity came back for.",
         "operationId": "runner_heartbeat_api_v1_runner_heartbeat_put",
         "requestBody": {
           "content": {
@@ -19880,7 +20007,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GitHubJobIn"
+                "$ref": "#/components/schemas/GitHubJobFindIn"
               }
             }
           },
@@ -22391,7 +22518,7 @@
     },
     "/api/v1/scheduler/run-next": {
       "post": {
-        "description": "Call `start_next` once for every pool, whether the scheduler is on or off; say what each started or why not.",
+        "description": "Call `start_next` once for every project, whether the scheduler is on or off; say what each started or why not.",
         "operationId": "scheduler_run_next_api_v1_scheduler_run_next_post",
         "responses": {
           "200": {

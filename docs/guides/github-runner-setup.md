@@ -16,11 +16,11 @@ How to run a project's fact runs on GitHub-hosted runners, one Actions job per r
 
 3. Under **Secrets**, set each secret the project's harnesses reference (`secret("NAME")` in `.fact/workflows/`), such as `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code, made with `claude setup-token`. A version whose harnesses reference a secret that is not set is refused there.
 4. Give the GitHub App **Actions: Read and write** on the repository, so fact can start and cancel the job.
-5. In the project's `.fact/project.yaml`, declare a pool with `type: github` under `pools`, name it as `runner_pool`, and merge it on the default branch. The next run starts a job.
+5. In the project's `.fact/project.yaml`, declare a pool with `type: github` under `pools`, with a higher `priority` than the project's other pools, and merge it on the default branch. The next run starts a job. With a lower priority, a job starts only while no other pool can take the run.
 
 To check that the App and the workflow are in place, call `POST /api/v1/projects/{project}/github/check` and read its `runner` field.
 
-To go back, name another pool in `runner_pool`, such as a `docker` pool served by your machine. The next run starts there.
+To go back, give another pool the highest `priority`, such as one served by your machine, or remove the `github` pool. The next run starts there.
 
 ## What to know
 

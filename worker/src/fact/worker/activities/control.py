@@ -46,6 +46,7 @@ from fact.core.conversation import RecordMessageInput
 from fact.core.enums import RunStatus
 from fact.core.logging import bind_run, get_logger
 from fact.core.pool_pause import PoolHoldAnswer
+from fact.core.slot_grants import RunSlotAnswer
 from fact.core.step_inputs import StepInstructionsInput, StepOutcomeInput
 from fact.core.turn_timings import TIMING_EVENT, TIMINGS_KEY
 from fact.core.version import VERSION
@@ -98,13 +99,14 @@ class ControlActivities:
         await self._patch_run(spec.run_id, body)
 
     @activity.defn(name=RECORD_RUN_SLOT)
-    async def record_run_slot(self, spec: RunSlotInput) -> bool:
+    async def record_run_slot(self, spec: RunSlotInput) -> RunSlotAnswer:
         body = {"ask": spec.ask, "past_cap": spec.past_cap}
         response = await self._send(spec.run_id, "post", f"{self._base}/runs/{spec.run_id}/slot", body)
-        holds = bool(response.json()["holds_slot"])
+        found = response.json()
+        answer = RunSlotAnswer(holds_slot=bool(found["holds_slot"]), granted=found.get("granted"))
         with bind_run(spec.run_id):
-            log.info("run_slot_asked" if spec.ask else "run_slot_released", holds_slot=holds)
-        return holds
+            log.info("run_slot_asked" if spec.ask else "run_slot_released", holds_slot=answer.holds_slot)
+        return answer
 
     @activity.defn(name=READ_POOL_HOLD)
     async def read_pool_hold(self, spec: PoolHoldInput) -> PoolHoldAnswer:

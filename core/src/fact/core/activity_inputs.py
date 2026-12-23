@@ -96,12 +96,13 @@ class RunSlotInput(_Input):
     """
     The run gives its pool slot back before a long wait (`ask` False), or asks for one once it has work again (True).
 
-    The activity returns whether the run holds a slot now: asking, it may still hold the one it never gave back.
+    The activity returns whether the run holds a slot now, and in which pool (`fact.core.slot_grants.RunSlotAnswer`):
+    asking, it may still hold the one it never gave back.
     """
 
     run_id: str
     ask: bool
-    past_cap: bool = False  # asking, a person waits on the run: it gets a slot at once, past its pool's cap
+    past_cap: bool = False  # asking, a person waits on the run: it gets a slot at once, past the pool's cap
 
 
 class PoolHoldInput(_Input):

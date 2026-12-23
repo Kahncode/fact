@@ -28,7 +28,8 @@ from fact.core.benchmarks import Forced
 from fact.core.enums import RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
 from fact.core.models import Project, Run
-from fact.core.project_config import ProjectConfig, RepositoryConfig, project_pool
+from fact.core.pools import RunnerPoolSettings
+from fact.core.project_config import ProjectConfig, RepositoryConfig
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import branch_name, planning_branch, safe_key
@@ -171,14 +172,13 @@ def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
 def run_input(  # noqa: PLR0913 - the task and the run's own facts
     found: FoundTask,
     run_id: str,
+    pool: RunnerPoolSettings,
     run_url: str = "",
     handoff_ref: str | None = None,
-    started_by: StartedBy = StartedBy.PERSON,
     *,
+    started_by: StartedBy = StartedBy.PERSON,
     number: int | None = None,
     idle_stop: timedelta | None = None,
-    runner_workflow: str | None = None,
-    job_deadline_margin: timedelta | None = None,
     proposal: dict[str, Any] | None = None,
     resumed_session: SavedSession | None = None,
     task_branch: str | None = None,
@@ -190,9 +190,8 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     the task worked on, which it reads (`fact.api.task_branches`).
 
     The repositories are `FoundTask.repositories` when set, else its project's, and the one holding `.fact/` its
-    project's home. `runner_workflow`: the runner workflow of the
-    project's pool when it is a `github` one (`RunnerPoolSettings.runner_workflow`), and `job_deadline_margin` that
-    pool's own.
+    project's home. `pool` (keyed) is the one it starts on (`fact.api.start_pools`), with its runner workflow and job
+    deadline margin when it is a `github` one.
     """
     task = found.check.task
     if found.branch is not None:
@@ -223,14 +222,14 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         experiments=run_experiments(found, run_id),
         declared_experiments=[] if found.built_in else sorted(found.config.experiments),
         started_by=started_by,
-        runner_pool=project_pool(found.ref.name, found.config).name,
-        runner_workflow=runner_workflow,
+        runner_pool=pool.name,
+        runner_workflow=pool.runner_workflow,
+        job_deadline_margin=pool.job_deadline_margin,
         planning_paths=found.config.planning.direct_paths,
         classify=found.config.classify,
         proposal=proposal,
         resumed_session=resumed_session,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),
-        **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )
 
 

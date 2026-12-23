@@ -12,6 +12,7 @@ from fact.core.activity_contract import (
 from fact.core.enums import RunOutcome
 from fact.core.gates import SLOT_GRANTED
 from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
+from fact.core.slot_grants import GrantedPool
 from fact.core.types import RunResult
 from fact.sdk.slots import WAITING_FOR_SLOT
 from gate_harness import open_gate, until_status
@@ -48,7 +49,7 @@ async def test_a_restart_dispatches_its_job_only_once_it_has_a_slot() -> None:
     async with started(fakes, "run-github-restart", github_run(starts_without_slot=True)) as handle:
         await until_status(handle, lambda s: s.waiting == WAITING_FOR_SLOT, idle=True)
         assert fakes.of(DISPATCH_GITHUB_RUNNER) == []
-        await handle.signal(SLOT_GRANTED)
+        await handle.signal(SLOT_GRANTED, GrantedPool(pool="actions", runner_workflow="fact-runner.yaml"))
         result: RunResult = await handle.result()
 
     assert result.outcome == RunOutcome.SUCCEEDED

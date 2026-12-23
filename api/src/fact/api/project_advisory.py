@@ -1,11 +1,11 @@
 """
-The Postgres lock that serializes `start_next` per runner pool: a transaction-level advisory lock keyed by the pool.
+The Postgres lock that serializes `start_next` per project: a transaction-level advisory lock keyed by the project.
 
-The holder keeps one session open, its transaction holding `pg_try_advisory_xact_lock(<pool key>)`, from `acquire`
+The holder keeps one session open, its transaction holding `pg_try_advisory_xact_lock(<project key>)`, from `acquire`
 to `release`; committing (or the connection dropping, when its process dies) lets go, so the lock has no expiry to
 renew. The transaction only holds the lock: every read and write `start_next` does goes through its own sessions.
 
-`again` behaves as with the SQLite lease (`fact.api.pool_lock`): a call that finds the pool held records a
+`again` behaves as with the SQLite lease (`fact.api.project_lock`): a call that finds the project held records a
 `pool_requests` row and returns at once. The holder, before letting go, deletes the row: one there means a call came
 meanwhile, so it runs once more. After it commits it looks again, for a call whose request landed between that check
 and the commit (it found the lock still held): it takes the lock again if it is free and runs for it, else whoever
@@ -15,32 +15,32 @@ took it meanwhile started after the request and serves it. So no call is lost.
 import contextlib
 import hashlib
 
-from fact.core.scheduler_models import PoolRequest
+from fact.core.scheduler_models import ProjectRequest
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-_KEY_NAMESPACE = b"fact.start_next.pool:"
+_KEY_NAMESPACE = b"fact.start_next.project:"
 
 
-def pool_key(pool: str) -> int:
-    """Return the pool's advisory lock key: a signed 64-bit hash of its name (stable across processes)."""
-    digest = hashlib.blake2b(_KEY_NAMESPACE + pool.encode(), digest_size=8).digest()
+def project_key(project: str) -> int:
+    """Return the project's advisory lock key: a signed 64-bit hash of its name (stable across processes)."""
+    digest = hashlib.blake2b(_KEY_NAMESPACE + project.encode(), digest_size=8).digest()
     return int.from_bytes(digest, "big", signed=True)
 
 
 class AdvisoryLease:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], pool: str) -> None:
-        self._sessions, self.pool, self._key = sessions, pool, pool_key(pool)
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], project: str) -> None:
+        self._sessions, self.project, self._key = sessions, project, project_key(project)
         self._held: AsyncSession | None = None
 
     async def acquire(self) -> bool:
-        """Take the pool's lock; False when another call holds it (which then runs once more)."""
+        """Take the project's lock; False when another call holds it (which then runs once more)."""
         if await self._try_lock():
             await self._take_request()  # this run starts now: it serves every call before it
             return True
         async with self._sessions() as session:
-            await session.execute(insert(PoolRequest).values(pool=self.pool).on_conflict_do_nothing())
+            await session.execute(insert(ProjectRequest).values(project=self.project).on_conflict_do_nothing())
             await session.commit()
         if await self._try_lock():  # the holder let go before the request landed: no one would run for this call
             await self._take_request()
@@ -62,7 +62,7 @@ class AdvisoryLease:
         if await self._take_request():
             return False
         await self._let_go()
-        # False when a request landed just before the commit and the pool was free: it is ours again, run once more
+        # False when a request landed just before the commit and the project was free: it is ours again, run once more
         return not await self._take_request(only_if_free=True)
 
     async def drop(self) -> None:
@@ -91,9 +91,9 @@ class AdvisoryLease:
         return True
 
     async def _take_request(self, *, only_if_free: bool = False) -> bool:
-        """Delete the pool's request; True when there was one (with `only_if_free`: and the lock is ours again)."""
+        """Delete the project's request; True when there was one (with `only_if_free`: and the lock is ours again)."""
         async with self._sessions() as session:
-            found = await session.execute(delete(PoolRequest).where(PoolRequest.pool == self.pool))
+            found = await session.execute(delete(ProjectRequest).where(ProjectRequest.project == self.project))
             if found.rowcount != 1:  # type: ignore[attr-defined]
                 return False
             if only_if_free and not await self._try_lock():

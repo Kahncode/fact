@@ -23,7 +23,8 @@ from fact.api.auth.resolvers import By, by_artifact, by_gate, by_project, by_run
 from fact.core.enums import AccessRole
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION, FACTORY_PROJECT
 from fact.core.local_auth import auth_headers
-from fact.core.models import Organization, Project, Run
+from fact.core.models import Project, Run
+from fact.core.organization_models import Organization
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, FastAPI
