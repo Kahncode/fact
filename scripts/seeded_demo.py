@@ -27,7 +27,7 @@ from seeded_history import seed_history
 from seeded_live import seed_live
 from seeded_onboarding import seed_onboarding
 from seeded_runners import seed_demo_runners, seed_runners
-from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 PROJECT = "demo"
@@ -195,12 +195,12 @@ async def seed(settings: Settings) -> dict[str, str]:
         _client(app) as client,
     ):
         runs: dict[str, str] = {}
-        for create, update in SAMPLE_RUNS:
+        for create, changes in SAMPLE_RUNS:
             body = {"project": PROJECT, "workflow_type": "standard", **create}
             run = await _send(client, "POST", "/api/v1/run-records", body)
             runs[create["workflow_id"]] = run["id"]
-            if update is not None:
-                await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", update)
+            if changes is not None:
+                await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", changes)
         await seed_history(client, app.state.sessions, PROJECT)
         await _seed_loop(client)
         await seed_live(client, PROJECT)
@@ -212,7 +212,7 @@ async def seed(settings: Settings) -> dict[str, str]:
         await seed_demo_runners(app.state.sessions, PROJECT, runs["seed-running"])
         await seed_runners(app.state.sessions)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
-        await _open_to_the_public(app.state.sessions)
+        await keep_not_internal(app.state.sessions)
         await seeded_empty.grant_local_user(app.state.sessions, PROJECT)
         await seeded_empty.seed_empty(app.state.sessions)
         await _send(client, "PUT", f"/api/v1/projects/{PROJECT}/visibility", {"visibility": "public"})
@@ -221,19 +221,17 @@ async def seed(settings: Settings) -> dict[str, str]:
         return cookies
 
 
-async def _open_to_the_public(sessions: async_sessionmaker[AsyncSession]) -> None:
+async def keep_not_internal(sessions: async_sessionmaker[AsyncSession]) -> None:
     """
-    Make `demo` a project that is not internal, as one registered outside a dev environment is.
+    Make `demo`, `vault` and `empty`, those seeded so far, not internal, as projects registered outside a dev environment.
 
-    The seeded API runs as `fact dev`, where every project is internal and never public; the public view's scenarios
-    need one that can be. No route changes it, so it is set in the database.
+    The seeded API runs as `fact dev`, where every API start makes every project internal, so never public and open to
+    any factory admin (`fact.api.projects.sync_projects`): the public view's and the roles' scenarios need projects that
+    are not. No route changes it, so it is set in the database, again after each start (`seeded_temporal.serving_app`).
     """
+    names = (PROJECT, seeded_roles.PROJECT, seeded_empty.PROJECT)
     async with sessions() as session:
-        project = await session.scalar(select(Project).where(Project.name == PROJECT))
-        if project is None:
-            msg = f"project {PROJECT} is not registered"
-            raise RuntimeError(msg)
-        project.internal = False
+        await session.execute(update(Project).where(Project.name.in_(names)).values(internal=False))
         await session.commit()
 
 
