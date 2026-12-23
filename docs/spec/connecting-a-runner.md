@@ -74,7 +74,7 @@ These commands operate one machine. Everything else is the UI.
 | `fact runner join --api <url> --pool <project>/<pool> --token <token>` | Adds the pool to the runner home, installs the service if missing and starts it. A runner already running takes it within seconds, and `join` waits until it is connected |
 | `fact runner configure [<project>/<pool>]` | Asks `join`'s questions again for a pool already joined, its current settings as the defaults. It needs no token, and takes the same options |
 | `fact runner leave <project>/<pool>` | Removes the pool and revokes its token |
-| `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, and its missing secrets with the file to add them to |
+| `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, and how each harness it runs signs in, with the command that fixes a missing one |
 | `fact runner` | Runs the runner in the foreground. While one already runs on the home, it shows its status and how to stop it instead |
 | `fact runner start`, `stop`, `service install`, `service uninstall` | Operate the service |
 | `fact runner update` | Brings the installed `fact` to the factory's version while runs go on: it replaces the launcher, never the workers. From a checkout it refuses: git updates that one |
@@ -106,8 +106,8 @@ When a runner already runs, `join` waits until it is connected for the pool, up 
 
 1. how this machine runs the pool, `docker` or `local`;
 2. how many runs the machine takes at once, its slots, unless they are set already;
-3. which harnesses it runs, Claude Code, Codex or Pi: those the project uses are ticked and stay so, and the person may add others;
-4. each secret those harnesses need that the runner lacks.
+3. which harnesses it runs, Claude Code, Codex or Pi, none ticked by default: the machine offers what its owner has, such as Codex alone;
+4. for each, a subscription or an API key, and its sign-in if the runner lacks it.
 
 It ends with the same check as `fact runner status`.
 
@@ -129,9 +129,17 @@ Quitting halfway keeps the secrets already given and joins no pool. The same com
 
 Every question has a default that Enter accepts, and an option already given is not asked. With `--yes`, or without a terminal, it asks nothing: scripts work as before, and slots never set are 1.
 
-A secret is typed or pasted hidden. For Claude Code, `join` first runs `claude setup-token`, which prints the token to paste. Only a secret's form is checked, such as a paste cut short: a call to the provider would need code for each one. It goes in the shared `.env` by default, or in the pool's own file when the person says it is for this project alone. A secret the shared file already has is named, and kept unless the person replaces it. No value leaves the machine ([ADR](../adr/2026-12-03-secrets-come-from-the-runner-fact-stores-none.md)).
+For each harness ticked, `join` asks whether it signs in with a subscription or an API key. It recommends a subscription on a person's own machine, a flat price of which the [usage reserve](runner-pools.md#the-usage-reserve) leaves them a share, and an API key on a server or a machine nobody watches, billed per call with no windows.
 
-The API tells a runner the names of the secrets its pool's project needs, and fact's stock ones while the project has no config yet.
+| Harness | Subscription | API key |
+| --- | --- | --- |
+| Claude Code | `join` runs `claude setup-token`, which prints the token to paste | `ANTHROPIC_API_KEY` |
+| Codex | `join` runs `codex login --device-auth` into the runner home | `CODEX_API_KEY` |
+| Pi | none | its provider's key |
+
+A secret is typed or pasted hidden. Only a secret's form is checked, such as a paste cut short: a call to the provider would need code for each one. It goes in the shared `.env` by default, or in the pool's own file when the person says it is for this project alone. A secret the shared file already has is named, and kept unless the person replaces it. No value leaves the machine ([ADR](../adr/2026-12-03-secrets-come-from-the-runner-fact-stores-none.md)).
+
+The API sends no list of the secrets a project needs: a workflow chooses its harness from what the machine has, so no such list exists. Each harness value says how it signs in, and `join` asks for that.
 
 The machine alone decides its slots. Settings shows them with the command that changes them, and cannot set them.
 
@@ -165,7 +173,9 @@ A runner may revoke only the token it sends, so `leave` and `uninstall` leave no
 
 A heartbeat carries the machine's slots and the free ones. Each pool in it carries the ids of its runs holding one on that machine, how the runner runs the pool and the runner's fact version. Settings shows each runner's runs from it.
 
-**The heartbeat says what is missing.** It names the secrets the project's harnesses reference that resolve in neither env file, by name and never by value. Settings shows them, such as "Missing `CODEX_API_KEY`".
+**The heartbeat says how each harness signs in.** For each harness the machine runs, the ones ticked in `join`, it says `subscription`, `api key` or `missing`, never a value. `fact runner status` and the runner's row in Settings show them, such as "Codex: missing".
+
+Why the machine's list and not the project's harnesses: a workflow chooses its harness at each call from what the machine has, so no list of the harnesses a project needs exists.
 
 ## How a runner connects
 

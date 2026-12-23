@@ -143,6 +143,8 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Connecting a runner**: joining a machine to a project's pool, with one command made for it.
 - **Paused**: said of a pool that starts no new task, until a time or until a person resumes it.
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
+- **Runner configuration error**: a machine of a pool not set up for the work it was given, such as a missing secret. A project error that pauses the pool until a person resumes it ([runner pools](runner-pools.md#a-runner-configuration-error-pauses-its-pool)).
+- **Pool priority**: the integer that orders a project's pools, the highest taking runs first ([runner pools](runner-pools.md#a-projects-pools-have-priorities)).
 - **Workspace**: the folder of one run, with a git clone per repository.
 - **Sandbox**: where a run's coding work happens. Nothing in it is trusted.
 - **Sandbox image**: the environment a sandbox starts from: the project's toolchain and the harness.
