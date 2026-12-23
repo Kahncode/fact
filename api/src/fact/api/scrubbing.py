@@ -73,6 +73,8 @@ def _pending(session: Session) -> list[tuple[object, str, Any]]:
             if f"{table}.{column.name}" not in SCRUBBED:
                 continue
             attr = state.mapper.get_property_by_column(column).key
+            if attr in state.unloaded:  # not set by this flush: reading a deferred one would load it, or raise
+                continue
             value = getattr(row, attr)
             if value is not None and (row in session.new or state.attrs[attr].history.has_changes()):
                 found.append((row, attr, value))
