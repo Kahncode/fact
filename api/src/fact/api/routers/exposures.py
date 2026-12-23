@@ -49,10 +49,12 @@ class ExposureOut(ExposureIn):
 async def record_exposure(
     run_id: str, experiment: Experiment, body: ExposureIn, request: Request, session: Session
 ) -> ExposureOut:
-    """Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent)."""
+    """Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent); 409 if built in."""
     if (run := await session.get(Run, run_id)) is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
     await require_run_pool(request, session, run)
+    if run.built_in:
+        raise HTTPException(HTTPStatus.CONFLICT, f"Run {run_id} runs a built-in workflow: never in an experiment")
     row = await _exposure(session, run_id, experiment)
     if row is None:
         session.add(RunExposure(run_id=run_id, experiment=experiment, variant=body.variant, stage=body.stage))
@@ -73,12 +75,12 @@ async def _exposure(session: AsyncSession, run_id: str, experiment: str) -> RunE
 
 @router.get("/runner/runs/{run_id}/experiment", dependencies=[RUNNER, runner(run=True)])
 async def read_experiment(run_id: str, request: Request, session: Session) -> ExperimentData:
-    """Return what the analysis run analyses: its task's experiment of the project it works for."""
+    """Return what the analysis run analyses: its task's experiment of its project."""
     run = await session.get(Run, run_id)
     if run is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
     await require_run_pool(request, session, run)
-    project = await session.get(Project, run.for_project_id) if run.for_project_id is not None else None
+    project = await session.get(Project, run.project_id) if run.built_in else None
     name = experiment_of(run.task_key, project.name) if project is not None else None
     if project is None or name is None or not is_analyze_task(run.task_key):
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Run {run_id} analyses no experiment")

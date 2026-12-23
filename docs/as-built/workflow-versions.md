@@ -62,7 +62,11 @@ The factory project `_factory` is loaded from `factory/.fact/` at the factory SH
 
 Its config version is the tree hash of `factory/.fact`, so its build id is the same wherever it is served. Its new version comes only with a new worker generation, and no config round watches it. A factory that does not know its SHA refuses it.
 
-A runner also builds fact's stock image for it, as its edits may run on any of the runner's `docker` pools. Without Docker the image is left out, with a log line.
+A runner that serves it, on the factory's own pools, also builds fact's stock image for it. Without Docker the image is left out, with a log line.
+
+### The built-in workflows
+
+fact's built-in workflows are loaded from `builtin/.fact/` at the factory SHA in the same way, stock image included, and served for each project in a deployment of its own, `builtin-<project>`. No config round of the project moves or stops them ([built-in workflows](builtin-workflows.md#serving)).
 
 ## Extending a base
 

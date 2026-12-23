@@ -938,7 +938,7 @@ export interface paths {
         put?: never;
         /**
          * Analyze Experiment
-         * @description Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs.
+         * @description Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs.
          */
         post: operations["analyze_experiment_api_v1_projects__project__experiments__name__analyze_post"];
         delete?: never;
@@ -1954,7 +1954,7 @@ export interface paths {
         };
         /**
          * Runner Projects
-         * @description List the projects the runner loads, by name: those of its pools (onboarding included), and the factory's, with their pushes.
+         * @description List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
@@ -2077,7 +2077,7 @@ export interface paths {
         };
         /**
          * Read Experiment
-         * @description Return what the analysis run analyses: its task's experiment of the project it works for.
+         * @description Return what the analysis run analyses: its task's experiment of its project.
          */
         get: operations["read_experiment_api_v1_runner_runs__run_id__experiment_get"];
         put?: never;
@@ -2420,7 +2420,7 @@ export interface paths {
         get?: never;
         /**
          * Record Exposure
-         * @description Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent).
+         * @description Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent); 409 if built in.
          */
         put: operations["record_exposure_api_v1_runs__run_id__exposures__experiment__put"];
         post?: never;
@@ -2485,7 +2485,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare Gate Chat
-         * @description Prepare the person's session of the gate's chat, kept under the project it works for; none once it closed.
+         * @description Prepare the person's session of the gate's chat, kept under its task's project; none once it closed.
          */
         post: operations["prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post"];
         delete?: never;
@@ -5350,10 +5350,17 @@ export interface components {
         /**
          * PinnedOut
          * @description A project version open runs are pinned to: its build id and the home SHA it was loaded at.
+         *
+         *     `built_in`: fact's built-in workflows served for the project (`builtin-<project>`), at the factory SHA.
          */
         PinnedOut: {
             /** Build Id */
             build_id: string;
+            /**
+             * Built In
+             * @default false
+             */
+            built_in: boolean;
             /** Config Version */
             config_version: string | null;
             /** Home Sha */
@@ -5875,6 +5882,11 @@ export interface components {
         };
         /** ProjectVersionOut */
         ProjectVersionOut: {
+            /**
+             * Built In
+             * @default false
+             */
+            built_in: boolean;
             /** Home Sha */
             home_sha: string;
             /** Open Runs */

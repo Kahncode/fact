@@ -61,7 +61,7 @@ A person's start ignores these. Run now removes `fact:needs-human` from a held t
 
 ## Choosing the workflow
 
-A task that names its workflow takes it: a scheduled task, planning, AI edit and a new project's setup. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
+A task that names its workflow takes it: a scheduled task, planning, a new project's setup, and AI edit, an analysis and a gate's chat, whose workflows are [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
 
 `route` is a pure function in the project's `.fact/hooks/route.py`. It takes a `TaskInfo` (`core/src/fact/core/hooks.py`) and answers a workflow class. A project that extends the stock uses the stock's hook unless it writes its own. Every project must have exactly one, and [the check](workflows.md) calls it over sample tasks.
 
@@ -100,11 +100,11 @@ A start that never reaches Temporal keeps its row as finished and `failed`, whic
 
 ## The workflow's input
 
-The workflow starts on `wf-<project>` with a `RunInput` (`core/src/fact/core/types.py`). It carries what workflow code cannot read for itself: the task, the repositories, the project's step defaults and classification rules, the stages of the workflow's file, the runner pool, the idle time of a session, the run's page link and the experiments' variants.
+The workflow starts on `wf-<project>` (`builtin-<project>` for a [built-in workflow](builtin-workflows.md)) with a `RunInput` (`core/src/fact/core/types.py`). It carries what workflow code cannot read for itself: the task, the repositories, the project's step defaults and classification rules, the stages of the workflow's file, the runner pool, the idle time of a session, the run's page link and the experiments' variants.
 
-The repositories come in merge order, each with the task's branch. They are only those the API admitted, never one a refused version adds on the default branch. A task with a [subject](internal-tasks.md#subject) gets the subject's.
+The repositories come in merge order, each with the task's branch. They are only those the API admitted, never one a refused version adds on the default branch. A task with a [workspace of its own](internal-tasks.md#a-workspace-of-its-own) gets that one.
 
-Each experiment the project declares assigns the run a variant, recorded on the row ([experiments](experiments-and-benchmarks.md)). A forced variant overrides its experiment's assignment and is recorded too: a benchmark run's point, Run on a task's pick, or, for a start with `restart_of`, the variant forced on that run while the project still declares it (`fact.api.forced_starts`). Any other start is assigned afresh.
+A built-in run is in no experiment. Otherwise each experiment the project declares assigns the run a variant, recorded on the row ([experiments](experiments-and-benchmarks.md)). A forced variant overrides its experiment's assignment and is recorded too: a benchmark run's point, Run on a task's pick, or, for a start with `restart_of`, the variant forced on that run while the project still declares it (`fact.api.forced_starts`). Any other start is assigned afresh.
 
 Plan on a task whose last planning session left an uncommitted draft passes that draft and its saved session, so the planning resumes.
 

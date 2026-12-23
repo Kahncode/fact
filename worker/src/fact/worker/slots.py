@@ -63,7 +63,7 @@ class Slots:
         on_hold: Callable[[], bool] = lambda: False,
     ) -> None:
         self.pool, self.machine, self._path = pool, machine, path
-        self._clients = tuple(clients)  # the namespaces its runs live in: its project's, then the factory's (AI edit)
+        self._clients = tuple(clients)  # the namespaces its runs live in: its project's
         self.on_hold = on_hold  # whether the runner holds the pool (Docker unavailable): it takes no new run
         self.held: dict[str, str] = self._read()  # run id -> workflow id
         self.gates: list[Gate] = []  # one per worker of its queue

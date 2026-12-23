@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.28.0"
+version = "0.28.1"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -94,6 +94,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
     "INP001",
 ] # project workflows are loaded by path, not imported as a package
 "factory/.fact/workflows/*.py" = ["INP001"] # the factory project's, likewise
+"builtin/.fact/workflows/*.py" = ["INP001"] # fact's built-in workflows, likewise
 ".fact/scorers/*.py" = ["INP001"] # project scorers, loaded by path like workflows
 "site/agents/examples/*/.fact/workflows/*.py" = ["INP001"] # the docs for agents' example projects', likewise
 "**/.fact/hooks/*.py" = [

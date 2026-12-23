@@ -1,15 +1,14 @@
 """
 Analyze: an agent analyses an experiment of a project and recommends continue, ship or stop.
 
-`docs/spec/experiments.md`, Experiments (Analysis is an agent). The run's subject is the project;
-its task is the experiment's analysis task of the factory project (`fact:_factory/analyze-<project>.<experiment>`),
-started by Analyze on the experiment's page or by its `analyze` cron. Like AI edit's, its run belongs to the factory
-but works for the subject: its runner pool and harness credentials, its cost (`runs.for_project_id`), in a light
-workspace of the subject's home, which the agent reads to see what the variant changes.
+`docs/spec/experiments.md`, Experiments (Analysis is an agent). A built-in workflow: its run is the project's own, of the
+experiment's analysis task `fact:<project>/analyze-<experiment>`, started by Analyze on the experiment's page or by its
+`analyze` cron, on the project's runner and pool, at its cost, in a light workspace of its home, which the agent reads
+to see what the variant changes.
 
 It reads the experiment (`analysed_experiment`: its description, its exposed live runs per arm with their built-in
 measures and scores, medians with bootstrap intervals, split by work type and complexity, and sampled transcripts of
-each arm), gives it to one read-only `Agent` session on the factory's prompt `analyze`, and records the agent's answer
+each arm), gives it to one read-only `Agent` session on fact's prompt `analyze`, and records the agent's answer
 (`ExperimentReport`: recommendation, confidence, summary and the report) as the run's `report` output, which the
 experiment's page shows. A person decides: Ship or Stop open AI edit seeded with the report.
 """

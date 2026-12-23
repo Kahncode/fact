@@ -62,6 +62,13 @@ def test_a_generation_supersedes_an_older_one_with_the_same_build_ids() -> None:
     assert not same_tree.supersedes(Generation("0-aaaaaaaaaaaa", "a" * 40))  # nothing recorded: nothing to leave
 
 
+def test_a_generation_serves_the_built_in_workflows_it_recorded_as_a_deployment_of_their_own(tmp_path: Path) -> None:
+    refused = Generation("1-aaaaaaaaaaaa", "a" * 40, builtins={"acme": "e" * 40})  # acme's own version never loaded
+    generations.write(tmp_path, refused)
+
+    assert generations.read(tmp_path, refused.id).versions() == [("builtin-acme", f"{'a' * 12}+{'e' * 40}")]
+
+
 def test_the_base_of_a_version_is_kept_while_the_generation_serves_it(tmp_path: Path) -> None:
     generation = Generation(
         f"1-{'f' * 12}",

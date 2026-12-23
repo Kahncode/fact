@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 async def find_to_start(settings: Settings, session: AsyncSession, body: RunStart, *, plan: bool = False) -> FoundTask:
     """Find the task to start; refuse (409) one no run of may start now, whoever starts it."""
     try:
-        if is_internal(body.task_key):  # its subject may be onboarding
+        if is_internal(body.task_key):  # the project an onboarding task sets up is onboarding
             projects = await registered(session, onboarding=True)
             found = await find_internal(settings, session, projects, body.task_key, body.project)
         else:
@@ -42,9 +42,10 @@ async def find_to_start(settings: Settings, session: AsyncSession, body: RunStar
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     found = await admitted_workspace(session, found)
     # the worker refuses the project's version (by the API's checkout, or as its newest generation reported): its run
-    # would never start
-    mismatch = incompatible(found.config)
-    if reason := str(mismatch) if mismatch else refused_incompatible(settings.data_dir, found.ref.name):
+    # would never start; a built-in workflow's runs on fact's own code, served whatever the project's `.fact/`
+    mismatch = None if found.built_in else incompatible(found.config)
+    refused = None if found.built_in else refused_incompatible(settings.data_dir, found.ref.name)
+    if reason := str(mismatch) if mismatch else refused:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{reason}: no run of it starts")
     if found.check.closed:  # every start, scheduled or manual: the mirror may predate the close
         raise HTTPException(status.HTTP_409_CONFLICT, f"{body.task_key} is closed: reopen it to run it again")

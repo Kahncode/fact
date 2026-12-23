@@ -96,13 +96,29 @@ async def test_a_runner_learns_which_of_its_projects_versions_need_a_worker(
             Status.WORKER_DEPLOYMENT_VERSION_STATUS_DRAINED,
             Drainage.VERSION_DRAINAGE_STATUS_DRAINED,
         ),
+        (own, "builtin-fact", "draining"): (  # fact's built-in workflows, a chat pinned to them
+            Status.WORKER_DEPLOYMENT_VERSION_STATUS_DRAINING,
+            Drainage.VERSION_DRAINAGE_STATUS_DRAINING,
+        ),
         (factory, "wf-_factory", "ramping"): (Status.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING, 0),
         ("fact-other", "wf-other", "current"): (Status.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT, 0),
     }
     temporal.open = {(own, "wf-fact:chat"): 1}  # a chat still open on a drained version
-    needed = [("wf-fact", "current"), ("wf-fact", "draining"), ("wf-fact", "chat"), ("wf-_factory", "ramping")]
+    needed = [
+        ("wf-fact", "current"),
+        ("wf-fact", "draining"),
+        ("wf-fact", "chat"),
+        ("builtin-fact", "draining"),
+        ("wf-_factory", "ramping"),
+    ]
     # another project's version, one that never existed, and one of no project: never named, never asked about
-    unanswered = [("wf-fact", "drained"), ("wf-other", "current"), ("wf-ghost", "current"), ("no-project", "x")]
+    unanswered = [
+        ("wf-fact", "drained"),
+        ("wf-other", "current"),
+        ("builtin-other", "current"),
+        ("wf-ghost", "current"),
+        ("no-project", "x"),
+    ]
 
     answer = await client.post(URL, json=_asked(*needed, *unanswered), headers=await _runner(app, "fact/docker"))
 

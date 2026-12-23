@@ -3,7 +3,7 @@ Write the docs for agents of this fact version, which the site serves (`docs/spe
 
 `uv run python scripts/agent_docs.py` writes `site/src/agents/<version>/`, for the fact version of the root
 `pyproject.toml`: `index.md` (from `site/agents/index.md`), `layout.md` (`site/agents/layout.md`), `authoring.md`
-(the authoring rules AI edit's prompt holds, `factory/.fact/prompts/shared/authoring.md`), `sdk.md` (the SDK
+(the authoring rules AI edit's prompt holds, `builtin/.fact/prompts/shared/authoring.md`), `sdk.md` (the SDK
 reference, `scripts/agent_docs_sdk.py`), `examples.md` (each `.fact/` of `site/agents/examples/`, whole) and
 `llms.txt`. Each example must pass `fact-check` at this version first, or nothing is written. Another version's folder
 is never touched: once the version moves, the docs of the one before stay as they were published.
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "site" / "agents"
 EXAMPLES = SOURCES / "examples"
 OUTPUT = ROOT / "site" / "src" / "agents"
-AUTHORING = ROOT / "factory" / ".fact" / "prompts" / "shared" / "authoring.md"
+AUTHORING = ROOT / "builtin" / ".fact" / "prompts" / "shared" / "authoring.md"
 COMMAND = "uv run python scripts/agent_docs.py"
 _FRONTMATTER = re.compile(r"^---\ntitle: (?P<title>.+)\n---\n+", re.MULTILINE)
 _FENCES = {

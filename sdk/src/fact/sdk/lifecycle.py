@@ -17,7 +17,7 @@ run, whatever happened:
 
 Every end writes the run's handoff note first (`StopSteps.write_note`, best effort: a note that fails to write never
 changes the end), so a run shown finished already has it and the task's next run gets it in its sessions' task block; then it records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
-state (but an editing session's open PR, AI edit's or a setup's, which its person reviews already: it reports
+state (but an AI edit's open PR, which its person reviews already: it reports
 nothing, and its merge or close is recorded by the API, `fact.api.webhooks.change_set_ends`, and the task sync, `fact.api.sync.pull_requests`), one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`, and `nothing_to_do`
 closes it too, with the run's reason), sends the run-end notification
 (`notify_run_end`: a scheduler run that ended well sends none), except a planning run's `stopped`, which reports and

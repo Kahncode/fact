@@ -1,4 +1,4 @@
-"""The factory's `edit` workflow (`factory/.fact/workflows/edit.py`, AI edit) on fake activities."""
+"""fact's built-in `edit` workflow (`builtin/.fact/workflows/edit.py`, AI edit) on fake activities."""
 
 import importlib
 import sys
@@ -16,7 +16,6 @@ from fact.core.activity_contract import (
 )
 from fact.core.conversation import AuthorType, RecordMessageInput
 from fact.core.enums import ChangeSetState, RunOutcome, StepOutcome
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.git_inputs import CheckpointResult
 from fact.core.run_output_keys import CHANGE_SET_KEY
@@ -34,7 +33,7 @@ from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 from temporalio.client import WorkflowHandle, WorkflowUpdateFailedError
 
-sys.path.insert(0, str(REPO_ROOT / "factory" / ".fact" / "workflows"))
+sys.path.insert(0, str(REPO_ROOT / "builtin" / ".fact" / "workflows"))
 Edit = importlib.import_module("edit").Edit
 
 PR_TEXT = {"title": "fix(fact): move the range to ~0.17", "body": "Moves `fact` in project.yaml."}
@@ -74,10 +73,8 @@ class Session:
 
 
 def _input() -> RunInput:
-    task = Task(key="fact:_factory/edit-1", id="edit-1", title="Edit .fact/ of widget", body="")
-    return run_input().model_copy(
-        update={"project": FACTORY_PROJECT, "subject": "widget", "task": task, "home_repo": REPO}
-    )
+    task = Task(key="fact:widget/edit-1", id="edit-1", title="Edit .fact/ of widget", body="")
+    return run_input().model_copy(update={"project": "widget", "built_in": True, "task": task, "home_repo": REPO})
 
 
 async def _waiting(handle: WorkflowHandle, turns: int) -> SessionStatus:

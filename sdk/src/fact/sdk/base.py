@@ -118,11 +118,11 @@ class FactWorkflow:
         return await self.fact_run.experiments.experiment(name)
 
     async def analysed_experiment(self) -> ExperimentData:
-        """Read the experiment the analysis task names (the factory's `analyze`): its exposed runs per arm, transcripts."""
+        """Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts."""
         return await self.fact_run.experiments.analysed()
 
     async def record_report(self, report: ExperimentReport) -> None:
-        """Record an experiment's report and recommendation as the run's `report` output (the factory's `analyze`)."""
+        """Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`)."""
         await self.fact_run.experiments.record_report(report)
 
     @property

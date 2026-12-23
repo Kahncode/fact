@@ -200,8 +200,9 @@ class RunInput(_Model):
     run_id: str
     project: str
     task: Task
-    # the project an internal task works on when not its own (`MirroredTask.subject`): `repos` are its repositories
-    subject: str | None = None
+    # its workflow is one of fact's built-in workflows (`edit`, `analyze`, `chat`), served apart from the project's own
+    # (`docs/spec/project-config.md`, Built-in workflows): its prompts are fact's, never the workspace's
+    built_in: bool = False
     repos: list[RepoCheckout] = Field(default_factory=list)
     complexity: Complexity = "standard"
     home_repo: str | None = None  # full name in `repos` holding `.fact/`; None: the first repository
@@ -220,7 +221,7 @@ class RunInput(_Model):
     # the experiments its project declares, the defaults included: only these record an exposure (`self.experiment`)
     declared_experiments: list[str] = Field(default_factory=list)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
-    # the key of the pool it runs on (`<project>/<pool>`, its project's `runner_pool`, or an AI edit's subject's): its
+    # the key of the pool it runs on (`<project>/<pool>`, its project's `runner_pool`): its
     # runners poll `runner-<project>.<pool>` for the workspace
     runner_pool: str = DEFAULT_POOL
     # a `github` pool's runner workflow (`.github/workflows/<file>`): the run dispatches it and its job alone polls
