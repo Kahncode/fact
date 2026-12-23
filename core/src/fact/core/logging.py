@@ -62,13 +62,18 @@ def configure_logging(
     (`message`, `severity`, `httpRequest`); `extra_processors` run just before the JSON renderer. Output goes to
     stdout, captured at call time: call this once at process start, after any stream redirection.
     """
-    console = AppEnv(env) in _CONSOLE_ENVS
+    env = AppEnv(env)
+    console = env in _CONSOLE_ENVS
     shared = _shared_processors()
     if console:
         renderer: Processor = structlog.dev.ConsoleRenderer(
             colors=sys.stdout.isatty(),
-            # no local variables, structlog's default: they hold tokens, and this output is kept in log files
-            exception_formatter=structlog.dev.RichTracebackFormatter(show_locals=False),
+            # Tests: Rich takes about 0.5 s of CPU for one traceback, and a workflow logging one in the API's process
+            # then passes Temporal's 2 s deadlock limit on a busy machine.
+            # Rich: no local variables, structlog's default: they hold tokens, and this output is kept in log files
+            exception_formatter=structlog.dev.plain_traceback
+            if env is AppEnv.TEST
+            else structlog.dev.RichTracebackFormatter(show_locals=False),
         )
     else:
         shared += [structlog.processors.format_exc_info, structlog.processors.UnicodeDecoder(), _CALLSITE]

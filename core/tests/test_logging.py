@@ -59,7 +59,7 @@ def test_bind_run_restores_outer_binding(capsys: pytest.CaptureFixture[str]) -> 
     assert "step_id" not in restored
 
 
-@pytest.mark.parametrize("env", ["local", "production"])
+@pytest.mark.parametrize("env", ["local", "test", "production"])
 def test_exception_traceback_rendered(env: str, capsys: pytest.CaptureFixture[str]) -> None:
     configure_logging(env)
     try:
@@ -147,7 +147,7 @@ def test_debug_shows_facts_lines_but_only_warnings_of_http_and_db_libraries(caps
     assert [line["event"] for line in _lines(capsys)] == ["ours", "kept"]
 
 
-@pytest.mark.parametrize("env", ["local", "production"])
+@pytest.mark.parametrize("env", ["local", "test", "production"])
 def test_a_traceback_never_shows_local_variables(env: str, capsys: pytest.CaptureFixture[str]) -> None:
     def fail(pool_token: str) -> None:
         raise RuntimeError(len(pool_token))
