@@ -108,7 +108,7 @@ export const Icons = {
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
   picker: ChevronDown, // a button opening a list to pick from (the composer's model picker)
   edit: Pencil,
-  ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Chat, Open draft, Continue)
+  ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Chat, Open chat, Continue)
   info: Info,
   search: Search,
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)

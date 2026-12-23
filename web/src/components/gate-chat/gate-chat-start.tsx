@@ -1,0 +1,102 @@
+import { useState, type ReactNode } from "react";
+
+import type { Schemas } from "@/api/client";
+import { useStartGateChat } from "@/api/gate-chat-queries";
+import { LIMITS } from "@/api/limits";
+import { usePrepareOnOpen } from "@/api/prepare-queries";
+import { Composer } from "@/components/plan/composer";
+import { FirstMessage } from "@/components/plan/session-view";
+import { Empty } from "@/components/states";
+import { useReadOnly } from "@/lib/access";
+
+// A gate's chat before its first message, and after its run ended while the gate still waits (docs/spec/ui-chats.md,
+// A chat on a task or a gate): Chat opened its page and started nothing. The session is prepared as the page opens, and
+// Send starts the chat's run with the message as its first turn's prompt (`POST /runs/{id}/gates/{gate}/chat`).
+
+type GateChatOut = Schemas["GateChat"];
+
+const PLACEHOLDER = "Message the agent…";
+
+/** Send's request, ready for a composer: the text is kept until the chat's run takes over the page. */
+function useStart(chat: GateChatOut) {
+  const start = useStartGateChat();
+  const [composing, setComposing] = useState("");
+  const readOnly = useReadOnly();
+  usePrepareOnOpen(
+    chat.project,
+    { chat: "gate", runId: chat.gate_run_id, gateId: chat.gate_id },
+    chat.gate_open && !readOnly,
+  );
+  const send = (text: string) => {
+    setComposing(text);
+    start.mutate({ runId: chat.gate_run_id, gateId: chat.gate_id, message: text });
+  };
+  return { start, composing, setComposing, send };
+}
+
+function Refused({ error }: { error: Error | null }) {
+  return (
+    error && (
+      <p role="alert" className="text-sm text-status-failed">
+        Could not start the chat: {error.message}
+      </p>
+    )
+  );
+}
+
+/** The gate's chat with no run yet: what the gate asks, and the composer whose Send starts it. */
+export function GateFirstMessage({
+  chat,
+  title,
+  crumbs,
+  panel,
+}: {
+  chat: GateChatOut;
+  title: string;
+  crumbs: ReactNode;
+  panel: ReactNode;
+}) {
+  const { start, composing, setComposing, send } = useStart(chat);
+  return (
+    <FirstMessage
+      project={chat.project}
+      title={title}
+      crumbs={crumbs}
+      value={composing}
+      max={LIMITS.GateChatIn.message}
+      onChange={setComposing}
+      onSend={send}
+      pending={start.isPending}
+      error={start.error}
+      discard={false}
+      empty={
+        <Empty title={`Gate ${chat.gate_id} asks`} sketch="cups" size="section">
+          {chat.question || "Talk it through before you answer."}
+        </Empty>
+      }
+      placeholder={PLACEHOLDER}
+      commit={null}
+      panel={panel}
+    />
+  );
+}
+
+/** Once the chat's run ended while its gate waits: a composer whose Send starts a new run; nothing once it closed. */
+export function GateEnded({ chat }: { chat: GateChatOut }) {
+  const { start, composing, setComposing, send } = useStart(chat);
+  if (!chat.gate_open) return null;
+  return (
+    <Composer
+      project={chat.project}
+      value={composing}
+      max={LIMITS.GateChatIn.message}
+      onChange={setComposing}
+      onSend={send}
+      canSend
+      sending={start.isPending}
+      sendPrimary
+      placeholder={PLACEHOLDER}
+      error={<Refused error={start.error} />}
+    />
+  );
+}

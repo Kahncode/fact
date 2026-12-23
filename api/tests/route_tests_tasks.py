@@ -91,6 +91,7 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_prepared_sessions.test_typing_prepares_one_session_with_no_task_or_run_and_the_first_message_takes_it",
         "test_prepared_sessions.test_a_drafts_preparation_restores_its_branch_and_session_and_its_message_takes_it",
         "test_prepared_sessions.test_with_no_free_runner_nothing_is_prepared_and_the_message_works_as_before",
+        "test_prepared_sessions.test_a_tasks_chat_is_prepared_as_its_page_opens_and_opening_another_chat_replaces_it",
     ],
     ("/api/v1/projects/{project}/edit/prepare", "POST"): [
         "test_route_matrix.test_every_route_answers_each_caller_as_its_table_row_says",

@@ -2,15 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { gateChatQuery, useOpenGateChat } from "@/api/gate-chat-queries";
+import { gateChatQuery } from "@/api/gate-chat-queries";
 import { useAnswerGate } from "@/api/run-actions";
 import { AnswerPanel, type AnswerGate } from "@/components/gate-chat/answer-panel";
-import { Icon } from "@/components/icons";
+import { GateEnded, GateFirstMessage } from "@/components/gate-chat/gate-chat-start";
 import { ActionRow } from "@/components/plan/action-row";
 import { SessionView } from "@/components/plan/session-view";
 import { useSession } from "@/components/plan/use-session";
 import { ErrorState, Loading } from "@/components/states";
-import { Button } from "@/components/ui/button";
 import { gateOfChatKey } from "@/lib/chats";
 import type { ActionStep } from "@/lib/session-action";
 import { proposalOf } from "@/lib/gate-answer";
@@ -21,8 +20,8 @@ import { cn } from "@/lib/utils";
 // A gate's chat (docs/spec/asking-a-person.md, Talking it through; docs/spec/ui-chats.md, Chats), opened beside the
 // Chats list: the session page's `gate` variant on the gate's chat run, read-only on the run's branch. Its panel is the
 // gate's question and the agent's proposed answer, which the person edits and sends to the gate as their own answer;
-// that ends the chat, and shows as a row of the conversation. With no session going, Chat opens it again while the
-// gate waits.
+// that ends the chat, and shows as a row of the conversation. Before its first message, and once its run ended while the
+// gate waits, the person's message starts its run (`gate-chat-start`).
 
 type GateChatOut = Schemas["GateChat"];
 
@@ -38,31 +37,6 @@ function Crumbs({ chat }: { chat: GateChatOut }) {
     >
       Gate {chat.gate_id} of its run
     </Link>
-  );
-}
-
-/** What takes the composer's place once no session goes: Chat, to open it again while the gate waits. */
-function Ended({ chat }: { chat: GateChatOut }) {
-  const open = useOpenGateChat();
-  if (!chat.gate_open) return null;
-  return (
-    <div className="flex flex-col items-end gap-2 border-t pt-3">
-      <Button
-        writes
-        pending={open.isPending}
-        onClick={() => {
-          open.mutate({ runId: chat.gate_run_id, gateId: chat.gate_id });
-        }}
-      >
-        <Icon name="ai" />
-        Chat
-      </Button>
-      {open.error && (
-        <p role="alert" className="text-sm text-status-failed">
-          Could not open the chat: {open.error.message}
-        </p>
-      )}
-    </div>
   );
 }
 
@@ -91,17 +65,47 @@ function AnswerRow({ answer }: { answer: AnswerGate }) {
 }
 
 function Talking({ project, chat }: { project: string; chat: GateChatOut }) {
+  const answer = useAnswerGate(chat.gate_run_id);
+  const title = `Talk through gate ${chat.gate_id}`;
+  if (chat.run_id == null) {
+    const panel = (
+      <AnswerPanel
+        answer={answer}
+        gateId={chat.gate_id}
+        question={chat.question}
+        open={chat.gate_open}
+        proposal={undefined}
+        live={undefined}
+      />
+    );
+    return (
+      <GateFirstMessage chat={chat} title={title} crumbs={<Crumbs chat={chat} />} panel={panel} />
+    );
+  }
+  return <Session project={project} chat={chat} answer={answer} title={title} />;
+}
+
+function Session({
+  project,
+  chat,
+  answer,
+  title,
+}: {
+  project: string;
+  chat: GateChatOut;
+  answer: AnswerGate;
+  title: string;
+}) {
   const model = useSession(
     chat.run_id ?? undefined,
     chat.running ? "running" : "finished",
     POLL_MS,
   );
-  const answer = useAnswerGate(chat.gate_run_id);
   const { live } = model;
   return (
     <SessionView
       project={project}
-      title={`Talk through gate ${chat.gate_id}`}
+      title={title}
       crumbs={<Crumbs chat={chat} />}
       model={model}
       placeholder="Message the agent…"
@@ -110,7 +114,7 @@ function Talking({ project, chat }: { project: string; chat: GateChatOut }) {
       discard={false}
       commit={null}
       tail={<AnswerRow answer={answer} />}
-      ended={<Ended chat={chat} />}
+      ended={<GateEnded chat={chat} />}
       panel={
         <AnswerPanel
           answer={answer}

@@ -9,8 +9,8 @@ session task's first message (its body), else `OPENING`. Notes fact has for the 
 before the next message, as on any harness, but before a command they go into that turn's instructions instead: a
 message must start with the command for it to run.
 
-On any other harness the opening turn's prompt is the context (then the message that resumed a draft), and each later
-one the notes then the message, as before.
+On any other harness the opening turn's prompt is the context, then the person's message that started the run (a
+draft's, or a gate's chat's first), and each later one the notes then the message, as before.
 """
 
 from collections.abc import Sequence
@@ -25,12 +25,12 @@ OPENING = "Start on this session's task, as your instructions say."  # a session
 NOTES = "## Since your last turn"  # the notes, in a command turn's instructions
 
 
-def opening_prompt(run_input: RunInput, context: str, *, takes: bool, restored: bool, planning: bool) -> str:
+def opening_prompt(run_input: RunInput, context: str, *, takes: bool, restored: bool) -> str:
     """
     Return the opening turn's prompt: `takes`, the harness takes the context as its instructions.
 
     `restored`: a planning draft's own session resumes, which never got the run's instructions (they are in a new
-    session's context, and in instructions); `planning`: a planning session, whose message follows a new one's context.
+    session's context, and in instructions). A new session's message follows its context.
     """
     message = run_input.resume_message
     if takes:
@@ -40,7 +40,7 @@ def opening_prompt(run_input: RunInput, context: str, *, takes: bool, restored: 
     if restored:
         opening = message.text if message is not None else RESUMED_SESSION
         return with_run_instructions(opening, run_input.instructions)
-    return with_message(context, message.text) if planning and message is not None else context
+    return with_message(context, message.text) if message is not None else context
 
 
 def _opening_message(run_input: RunInput) -> str:

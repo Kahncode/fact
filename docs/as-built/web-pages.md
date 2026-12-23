@@ -38,6 +38,8 @@ A held task offers Reschedule after a run's end, or Done when a person had to ac
 
 A filed task offers Plan and Drop while it is an idea or planned, so a person turns it into work or clears it without opening it.
 
+Plan and Chat, on every card, only open the chat's page: nothing starts before the person's first message there. A gate's Chat reads the gate's chat first (`GET /runs/{id}/gates/{gate}/chat`), to learn the project whose Chats hold it. The red default branch's Plan opens a new chat with the failed checks in its composer, handed over in the navigation's history state (`HistoryState.message`), editable.
+
 ### Refusals
 
 The card of a refused version says whose problem it is, by the refusal's class. The cause and its subject are read from the notification's key, so the error's text is never parsed.
@@ -64,7 +66,7 @@ A task's page shows fact's copy first, then the tracker's live text, and says wh
 
 Run now is off with its reason while the task cannot start. It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead.
 
-Plan becomes Open draft while the task holds a draft, and Chat once the task is past planned. Drop takes an optional note and asks no confirmation, because nothing is deleted.
+Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it holds a draft (`planLabel`, `lib/planning-draft.ts`). Each only opens the task's chat. Drop takes an optional note and asks no confirmation, because nothing is deleted.
 
 A task's run time is machine time, never wall time, and a cost fact does not know is marked, never counted as 0. Why: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
 
@@ -118,6 +120,8 @@ Opening a chat marks it read for that person, and so does a message arriving whi
 
 New chat and New task open an empty chat. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
 
+A task's chat with no planning run yet, or a tracker task's whose draft was discarded, is its empty chat too (`TaskFirstMessage`): the task's title, a composer, and on an idea or a planned task **Plan this task**, which sends that message in one click. Its first Send starts the task's planning run with the message (`POST .../tasks/{key}/plan`). A gate's chat with no run is the same (`GateFirstMessage`), the gate's question in its empty state, and its first Send starts the chat's run (`POST /runs/{id}/gates/{gate}/chat`). Either page asks to prepare its session once as it opens (`usePrepareOnOpen`); a new chat or a draft asks at its first keystroke, or as it opens when a message is prefilled.
+
 A session's page is the conversation beside what the session changes, with every action next to Send and nothing between the conversation and the composer: an error that stopped a message shows under the composer's bar. Planning shows the commit's subject, the spec's changes and the proposed tasks; AI edit shows the `.fact/` diff. The server side is in [interactive sessions](interactive-sessions.md) and [planning](planning.md).
 
 A message sent shows at once, with the turn as "Thinking…" and its seconds, before the API answers. The turn names only a real wait (a runner slot, the workspace, the draft: `lib/session-phase.ts`) and streams live in the place its recorded reply then takes. The planner's numbered questions can be answered with one click.
@@ -130,13 +134,13 @@ Commit plan is on only while the session may commit, no message was sent since i
 
 The model picker (`ModelPicker`) sits after Discard and Pause when the planning step offers choices, read from `GET /runs/{id}/chat/choices` (a new chat's from `GET /projects/{project}/chat-choices`). A pick is kept on the page and sent with each message from the next on, the first one included; a new chat starts on the default. AI edit and a gate's chat read no choices and show no picker.
 
-After the run ended, a draft keeps its composer, where Send resumes the session. A committed session keeps it too, "Ask for a follow-up…", with New chat: Send starts a new session from it and opens it.
+After the run ended, a draft keeps its composer, where Send resumes the session. A committed session keeps it too, "Ask for a follow-up…", with New chat: Send starts a new session from it and opens it. A discarded session task keeps it as well, and Send continues it. No ended chat starts without a message.
 
 A task created by a plan links the session that planned it.
 
 An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. At its key the page reads that task's edit (`GET /projects/{project}/edit?key=`), so it still shows once its PR merged or closed. Its run belongs to the factory, so the project's stream carries no hint of it: its page polls. Once its PR is open the conversation ends with the PR's card (`PrCard`), Review PR its main action, and the composer offers Send alone, which starts a new session on the PR's branch; once the PR merged or closed, New AI edit alone. Chats keeps it listed, In review, until then.
 
-A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its run belongs to the factory too, so its page polls. Once its session ended while the gate waits, Chat starts it again.
+A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its run belongs to the factory too, so its page polls. Once its session ended while the gate waits, its composer stays, and Send starts a new run with the message.
 
 ## Insights
 

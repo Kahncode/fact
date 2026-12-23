@@ -162,8 +162,7 @@ class InteractiveSteps(InteractiveActionSteps):
             restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
         takes = run.harness(session.harness).can(INSTRUCTIONS)
         session.instructions = context if takes else None
-        planning = session.commit is not None
-        return opening_prompt(run.input, context, takes=takes, restored=restored, planning=planning)
+        return opening_prompt(run.input, context, takes=takes, restored=restored)
 
     def status(self) -> SessionStatus | None:
         if self._session is None:

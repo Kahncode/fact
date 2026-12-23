@@ -18,7 +18,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import RunInput, WorkspaceHandle, WorkspaceSpec
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
     from fact.sdk.checks import shell_step
+    from fact.sdk.interactive_session import Interactive
     from fact.sdk.outcomes import needs_human
+    from fact.sdk.stages import declarations
 
 SETUP_STAGE = "setup"
 
@@ -33,6 +35,18 @@ def shares_sandbox(run: RunInput) -> bool:
     if run.dry:
         return False
     return not is_factory(pool_owner(run.runner_pool)) or is_factory(run.subject or run.project)
+
+
+def is_chat(cls: type[object]) -> bool:
+    """
+    Whether the workflow is a chat: a light workspace that plans or has an `Interactive` step.
+
+    Planning, AI edit, a new project's setup and a gate's chat are. Its session folder goes in its pool's shared light sandbox (`shares_sandbox`), where a session prepared before its
+    first message waits for it (`fact.core.prepared_sessions`).
+    """
+    if not getattr(cls, "light_workspace", False):
+        return False
+    return bool(getattr(cls, "planning", False)) or any(isinstance(s, Interactive) for s in declarations(cls))
 
 
 class RunWorkspace:
@@ -118,7 +132,7 @@ class RunWorkspace:
             sandbox_args=list(cls.sandbox_args),
             shallow=cls.shallow_clone,
             light=cls.light_workspace,
-            chat=cls.light_workspace and cls.planning and shares_sandbox(self.input),
+            chat=is_chat(cls) and shares_sandbox(self.input),
             dry=self.input.dry,  # each repository cut at its `base_sha`, no remote, no token (`fact.core.dry_run`)
         )
         await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue

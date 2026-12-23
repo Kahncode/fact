@@ -5,8 +5,8 @@ A gate has one chat, its *chat task*: an internal task of the factory project, `
 (`fact.core.tasks.gate_chat_name`), whose workflow is the factory's `chat` and whose subject is the project of the
 gated run (an onboarding run's, the project it onboards). Its runs work for that project (`Run.for_project_id`: its
 pool, its cost, its people), in a light workspace of its repositories on the gated run's branch
-(`fact.api.run_start_internal`), read-only. Chat opens it: a chat run still open is resumed as it is (its session waits
-for the person's next message), else a new run starts on the gate's context (`fact.api.gate_chat_context`).
+(`fact.api.run_start_internal`), read-only. Chat opens its page and starts nothing: the person's first message starts a
+new run on the gate's context (`fact.api.gate_chat_context`), and a chat run still open takes their next messages.
 
 It ends with its gate. Once the gate's step finishes (answered from the chat, the card or anywhere else) or its run
 ends, `close_chats` closes the chat task `completed`, which takes it out of the Chats list, and `end_chats` stops its

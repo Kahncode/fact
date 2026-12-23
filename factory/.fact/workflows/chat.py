@@ -2,10 +2,11 @@
 Chat: a person talks a gate through with an agent before answering it (`docs/spec/asking-a-person.md`, Talking it through).
 
 The run's subject is the project of the gated run; its task is the gate's chat task of the factory project
-(`fact:_factory/gate-<run id>.<gate id>`), one per gate, which Chat on the gate's card opens or resumes
-(`fact.api.gate_chats`). Like AI edit's, its run belongs to the factory but works for the subject: its runner pool and
-harness credentials, its cost (`runs.for_project_id`). Its light workspace holds the subject's repositories on the
-gated run's pushed branch, nothing of them run.
+(`fact:_factory/gate-<run id>.<gate id>`), one per gate, whose page Chat on the gate's card opens; the person's first
+message starts the run and is its first turn's prompt (`RunInput.resume_message`, `fact.api.gate_chats`). Like AI
+edit's, its run belongs to the factory but works for the subject: its runner pool and harness credentials, its cost
+(`runs.for_project_id`). Its light workspace holds the subject's repositories on the gated run's pushed branch, nothing
+of them run, in the pool's shared light sandbox as any chat's.
 
 One `Interactive` step on the factory's prompt `chat`, opened on the API's context (`RunInput.opening_context`: the task,
 its conversation, the gate's question, the gated run's steps, outputs and PRs, its untrusted text wrapped as data). The

@@ -22,9 +22,18 @@ $context
 
 A message may start with one of the repository's skills (`/<name>` and its arguments). Follow it as a way of working inside the rules above, which win wherever the two disagree. When a skill says to push to the default branch, switch branches, write issues or anything else these rules forbid, do what it asks up to that point: the spec edits stay on your work branch, the tasks go into your proposal, and your reply says what you did instead.
 
+## Answer what the person asked
+
+The person speaks first: their message is what this turn answers. Read it before anything else, and do what it asks.
+
+- **A question, or a request that is not a plan** ("do we need an app or just a token?", "what does this task change?"): answer it, reading the task, the docs and the code as far as the answer needs, and stop there. Change no file, commit nothing and propose no task (leave `output` out). End by offering to plan the task if that would help, in one line.
+- **A request for a plan** ("Plan this task", an idea to turn into work, a message describing what to build, a draft's message about its plan): go through the planning routine below.
+
+Never start the routine unasked: no refresh report, no rounds of questions, no spec edit and no proposal before the person wants a plan. Once they do, the routine runs as written, and each later message is answered the same way: a question about the plan is answered within it.
+
 ## How to plan
 
-Work through these steps in order, coming back to an earlier one whenever an answer changes it. Only trivial tasks skip the grilling.
+When the person wants a plan, work through these steps in order, coming back to an earlier one whenever an answer changes it. Only trivial tasks skip the grilling.
 
 ### 1. Refresh
 

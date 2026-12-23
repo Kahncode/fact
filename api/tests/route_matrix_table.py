@@ -125,6 +125,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/runs/{run_id}/gates/{gate_id}"): Rule.WRITE,
     ("GET", "/api/v1/runs/{run_id}/gates/{gate_id}/chat"): Rule.ANON_READ,
     ("POST", "/api/v1/runs/{run_id}/gates/{gate_id}/chat"): Rule.WRITE,
+    ("POST", "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare"): Rule.WRITE,
     ("PUT", "/api/v1/runs/{run_id}/github-dispatch"): Rule.SERVICE,
     ("POST", "/api/v1/runs/{run_id}/instructions"): Rule.WRITE,
     ("PUT", "/api/v1/runs/{run_id}/messages/{key}"): Rule.POOL_RUNNER,

@@ -18,7 +18,7 @@ test("a filed idea's item has Drop, whose form drops the task with no note", asy
   await expect.poll(() => dropped).toEqual([["gh:Kahncode/fact#30", { note: "" }]]);
 });
 
-test("a filed planned task's item has Plan, which starts its planning and opens the planning view", async () => {
+test("a filed planned task's item has Plan, which opens its chat and starts nothing", async () => {
   serveFiled({ state: "planned", labels: ["fact:planned"], queue: "not_ready" });
   const planned: string[] = [];
   server.use(
@@ -41,10 +41,10 @@ test("a filed planned task's item has Plan, which starts its planning and opens 
   fireEvent.click(await within(pane).findByRole("button", { name: "Plan" }));
   expect(within(pane).getByRole("button", { name: "Drop" })).toBeEnabled();
 
-  await expect.poll(() => planned).toEqual(["gh:Kahncode/fact#30"]);
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/projects/demo/chats/${encodeURIComponent("gh:Kahncode/fact#30")}`);
+  expect(planned).toEqual([]);
 });
 
 test("a reader sees a filed idea's Plan and Drop disabled", async () => {

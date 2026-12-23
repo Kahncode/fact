@@ -20,8 +20,8 @@ import { Button } from "@/components/ui/button";
 // once they did it; held by a run's end (failed, needs_human, out of fixes, the failure cap), it needs an instruction:
 // Reschedule, with the last run to open. Neither has Stop: no run is open. Both release the hold (`POST .../release`), with the
 // optional instructions for the task's next run written above their buttons (one card wherever it shows). Chat, the
-// card's last action, is for a person who would rather discuss the task than do what it asks: its start releases the
-// hold too, and the planning session decides what becomes of the task. A run that ended `needs_human` from one of the
+// card's last action, is for a person who would rather discuss the task than do what it asks: it opens the task's
+// chat, starting nothing, and the person's first message there starts its run. A run that ended `needs_human` from one of the
 // framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
 // says why with its notification's body (`fact.api.held_notifications`: an untrusted issue's says who and how to
 // release it), else to do what the task says. A human task's (`type:human`) is its own card (`HumanTaskCard`).
@@ -88,7 +88,7 @@ export function HeldCard({
   run?: EndedRun | undefined;
 }) {
   const release = useReleaseTask(project);
-  const { plan, start } = usePlan(project);
+  const open = usePlan(project);
   // the task as its page or the inbox's item already loads it, never fetched here: a human task's hold is its own card
   const task = useQuery({ ...taskQuery(project, taskKey), enabled: false });
   const [instructions, setInstructions] = useState("");
@@ -105,15 +105,14 @@ export function HeldCard({
     />
   );
   const blocked = overLimit(instructions, max);
-  const error = (release.error ?? plan.error)?.message;
+  const error = release.error?.message;
   const chatButton = (
     <Button
       writes
       size="sm"
       variant="secondary"
-      pending={plan.isPending}
       onClick={() => {
-        start(taskKey);
+        open(taskKey);
       }}
     >
       <Icon name="ai" />
@@ -127,7 +126,6 @@ export function HeldCard({
         taskKey={taskKey}
         reason={body?.trim() ? body : DO_THE_TASK}
         chatButton={chatButton}
-        error={plan.error?.message}
       />
     );
   }

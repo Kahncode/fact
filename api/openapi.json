@@ -2514,6 +2514,33 @@
         "title": "GateChat",
         "type": "object"
       },
+      "GateChatIn": {
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "message": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "GateChatIn",
+        "type": "object"
+      },
       "GateDecision": {
         "enum": [
           "approve",
@@ -20883,7 +20910,7 @@
         "summary": "Read Gate Chat"
       },
       "post": {
-        "description": "Open the gate's chat (module docstring): resume its open run, else start one; 409 once the gate is closed.",
+        "description": "Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open.",
         "operationId": "open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post",
         "parameters": [
           {
@@ -20905,6 +20932,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GateChatIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -20928,6 +20965,55 @@
           }
         },
         "summary": "Open Gate Chat"
+      }
+    },
+    "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare": {
+      "post": {
+        "description": "Prepare the person's session of the gate's chat, kept under the project it works for; none once it closed.",
+        "operationId": "prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "gate_id",
+            "required": true,
+            "schema": {
+              "title": "Gate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prepared"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare Gate Chat"
       }
     },
     "/api/v1/runs/{run_id}/github-dispatch": {

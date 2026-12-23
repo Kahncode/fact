@@ -17,14 +17,12 @@ export function HumanTaskCard({
   taskKey,
   reason,
   chatButton,
-  error,
 }: {
   project: string;
   taskKey: string;
   reason: string;
   /** The held card's Chat button. */
   chatButton: ReactNode;
-  error: string | undefined;
 }) {
   const release = useReleaseTask(project);
   const [dropping, setDropping] = useState(false);
@@ -45,7 +43,7 @@ export function HumanTaskCard({
           />
         )
       }
-      error={release.error?.message ?? error}
+      error={release.error?.message}
     >
       <Button
         writes

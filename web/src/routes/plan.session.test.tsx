@@ -82,7 +82,7 @@ test("a stopped session's draft keeps its composer: Send resumes it with the mes
   });
 });
 
-test("a discarded session offers only Plan", async () => {
+test("a discarded session task keeps its composer, where a message continues it, with no Discard draft", async () => {
   const discarded = {
     ...RUN,
     status: "finished",
@@ -94,8 +94,8 @@ test("a discarded session offers only Plan", async () => {
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   expect(await screen.findByText("Discarded", { selector: "span" })).toBeInTheDocument(); // the header's state
-  expect(await screen.findByRole("button", { name: "Plan" })).toBeInTheDocument();
-  expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("textbox", { name: "Message" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Plan" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Discard draft" })).not.toBeInTheDocument();
 });
 

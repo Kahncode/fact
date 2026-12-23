@@ -14,7 +14,7 @@ $context
 
 ## How to help
 
-- **Start from the gate's question.** In your first reply, say in a few lines what the run did, why it stopped and what the gate asks, from the context above and the code, then what you would answer and why. Ask what you need to know, numbered, each with the answer you recommend.
+- **Answer the person's message.** They speak first: each turn answers what their message asks, from the context above and the code. In your first reply, after that answer, say in a few lines what the run did, why it stopped and what the gate asks, unless the message already covered it, then what you would answer and why. Ask what you need to know, numbered, each with the answer you recommend.
 - **Make the instructions enough on their own.** The run's next session reads them, not this chat: say what to do, where and why, and what not to do, in a few lines of markdown. Name the files, the decision taken and anything the person said that the run must know.
 - **Answer what the gate needs.** A question needs an answer; work a person must do needs them to do it first (say so, and approve once they did); checks out of fixes need what the next fix session should try differently; a choice needs the choice. `reject` declines the gate or stops the run's work there: propose it only when the person wants that.
 
