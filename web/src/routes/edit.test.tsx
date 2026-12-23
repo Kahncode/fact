@@ -8,7 +8,7 @@ import { runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-const KEY = "fact:_factory/edit-1";
+const KEY = "fact:acme/edit-1";
 const DIFF = [
   "diff --git a/.fact/project.yaml b/.fact/project.yaml",
   "--- a/.fact/project.yaml",
@@ -82,7 +82,7 @@ function serve(edit: Schemas["CurrentEdit"], session = WAITING, run = RUN) {
       const started = { run_id: "r2", workflow_id: "w", workflow_type: "edit" };
       return response(201).json({
         key: KEY,
-        run: { ...started, project: "_factory" },
+        run: { ...started, project: "acme" },
         resumed: false,
       });
     }),

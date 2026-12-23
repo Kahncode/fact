@@ -1,7 +1,7 @@
 """
 A scorer's *waiting runs* (`docs/spec/experiments.md`, Scorers), read from state.
 
-An ended run of the scorer's project (a run that started; never a scoring run) waits for the scorer when something asks
+An ended run of the scorer's project (a run that started; never a scoring run nor a built-in one) waits for the scorer when something asks
 for it and the scorer's current version has not scored it (no score of that scorer and version names it):
 
 - its `sample` rate, by a hash of scorer and run (`fact.core.scorers.sampled`), for the runs that ended since the
@@ -113,6 +113,7 @@ async def waiting_runs(
             Run.ended_at.is_not(None),
             Run.started_at.is_not(None),
             Run.trigger != RunTrigger.SCORE,  # a scoring run is never scored
+            Run.built_in.is_(False),  # nor a run of a built-in workflow (`fact.core.builtin_workflows`)
             or_(in_range, exposed, asked, since),
             ~scored,
             Run.id.not_in(given_up),

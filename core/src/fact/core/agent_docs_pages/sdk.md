@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.28.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.28.1: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -306,7 +306,7 @@ Base class for scorers: `steps()` returns `Scores` per run id, reading `self.tar
 
 Members:
 
-- `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (the factory's `analyze`): its exposed runs per arm, transcripts.
+- `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
 - `apply_proposal`: `async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult`. Write a proposal through the project's task source (the `apply_proposal` control activity).
 - `checkout`: `async def (self, target: ScoreTarget) -> CheckedOut`. Put the workspace at `target`'s result, set up once for the batch; return each repository's head and base.
@@ -326,7 +326,7 @@ Members:
 - `open_gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate`. Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
-- `record_report`: `async def (self, report: ExperimentReport) -> None`. Record an experiment's report and recommendation as the run's `report` output (the factory's `analyze`).
+- `record_report`: `async def (self, report: ExperimentReport) -> None`. Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`).
 - `rework`: `async def (self, context: str) -> Review | None`. Rework the change as a review asked (`context`, from its `review_reply` session), before `ChangeSet` pushes it.
 - `sandbox`: `attribute: ClassVar[str | None]`
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
@@ -446,7 +446,7 @@ Base class for project workflows: the Temporal handlers, the run's state, gates,
 
 Members:
 
-- `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (the factory's `analyze`): its exposed runs per arm, transcripts.
+- `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
 - `apply_proposal`: `async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult`. Write a proposal through the project's task source (the `apply_proposal` control activity).
 - `commit_plan`: `async def (self, proposal: Proposal) -> ApplyResult`. Commit a planning session's plan: `await self.plan(commit=self.commit_plan)` (`fact.sdk.planning`).
@@ -465,7 +465,7 @@ Members:
 - `open_gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate`. Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
-- `record_report`: `async def (self, report: ExperimentReport) -> None`. Record an experiment's report and recommendation as the run's `report` output (the factory's `analyze`).
+- `record_report`: `async def (self, report: ExperimentReport) -> None`. Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`).
 - `rework`: `async def (self, context: str) -> Review | None`. Rework the change as a review asked (`context`, from its `review_reply` session), before `ChangeSet` pushes it.
 - `sandbox`: `attribute: ClassVar[str | None]`
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`

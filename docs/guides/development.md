@@ -108,6 +108,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `.github/workflows/` | CI (which deploys version bumps), the `Deploy` workflow (every hour the newest green commit of `main`, or a commit by hand), the `Railway plan` workflow, and the daily tare dashboard |
 | `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
 | `factory/.fact/` | The factory project's (`_factory`) config and workflows, loaded from the factory's pin |
+| `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's analysis, a gate's chat) and their prompts, which each project's runner serves |
 | `docs/` | The docs, indexed in [`docs/README.md`](../README.md) |
 | `.claude/` | Claude Code's settings and fact's own skills |
 

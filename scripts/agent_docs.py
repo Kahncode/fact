@@ -4,7 +4,7 @@ Write fact's docs for agents, which every factory and the site serve (`docs/spec
 `uv run python scripts/agent_docs.py` writes `core/src/fact/core/agent_docs_pages/`: the index and each page of
 `fact.core.agent_docs.AgentPage`, from its source of the same name in `scripts/agent_docs_sources/`. A source is written
 by hand; a `$name` in it is filled from what fact itself reads, so it cannot drift: the authoring rules AI edit's prompt
-holds (`factory/.fact/prompts/shared/authoring_*.md`), the schemas, the SDK (`scripts/agent_docs_sdk.py`), the API's
+holds (`builtin/.fact/prompts/shared/authoring_*.md`), the schemas, the SDK (`scripts/agent_docs_sdk.py`), the API's
 routes (`scripts/agent_docs_api.py`) and the examples (`scripts/agent_docs_sources/examples/`), each of which must pass
 `fact-check`.
 
@@ -32,7 +32,7 @@ from fact.core.version import VERSION
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "scripts" / "agent_docs_sources"
 EXAMPLES = SOURCES / "examples"
-RULES = ROOT / "factory" / ".fact" / "prompts" / "shared"
+RULES = ROOT / "builtin" / ".fact" / "prompts" / "shared"
 COMMAND = "uv run python scripts/agent_docs.py"
 _FRONTMATTER = re.compile(r"^---\ntitle: (?P<title>.+)\n---\n+", re.MULTILINE)
 _LINK = re.compile(r"\]\((?P<page>[\w./-]+\.md)\)")  # a relative link to a page

@@ -138,9 +138,9 @@ After the run ended, a draft keeps its composer, where Send resumes the session.
 
 A task created by a plan links the session that planned it.
 
-An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. At its key the page reads that task's edit (`GET /projects/{project}/edit?key=`), so it still shows once its PR merged or closed. Its run belongs to the factory, so the project's stream carries no hint of it: its page polls. Once its PR is open the conversation ends with the PR's card (`PrCard`), Review PR its main action, and the composer offers Send alone, which starts a new session on the PR's branch; once the PR merged or closed, New AI edit alone. Chats keeps it listed, In review, until then.
+An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. At its key the page reads that task's edit (`GET /projects/{project}/edit?key=`), so it still shows once its PR merged or closed. Its page polls the edit while its run is going. Once its PR is open the conversation ends with the PR's card (`PrCard`), Review PR its main action, and the composer offers Send alone, which starts a new session on the PR's branch; once the PR merged or closed, New AI edit alone. Chats keeps it listed, In review, until then.
 
-A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its run belongs to the factory too, so its page polls. Once its session ended while the gate waits, its composer stays, and Send starts a new run with the message.
+A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its page polls too while its run is going. Once its session ended while the gate waits, its composer stays, and Send starts a new run with the message.
 
 ## Insights
 

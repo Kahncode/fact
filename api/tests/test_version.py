@@ -6,11 +6,12 @@ from typing import Any
 import pytest
 from fact.api.factory_versions import record_current
 from fact.core.agent_docs import docs_url
+from fact.core.models import Run
 from fact.core.settings_sections import PostHogSettings, PublicTemporalSettings, SentrySettings, TemporalSettings
 from fact.core.version_models import FactoryVersion
 from fastapi import FastAPI
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 OLD, NEW = "a" * 40, "b" * 40
@@ -57,6 +58,18 @@ async def test_version_names_the_apis_and_every_version_with_open_runs_oldest_fi
         "check_command": f'uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@{NEW}'
         '#subdirectory=sdk" fact-check .fact',
     }
+
+
+async def test_a_version_says_which_of_its_open_runs_are_of_facts_built_in_workflows(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    await _run(client, "edit-1", f"{OLD[:12]}+{CONFIG}", "waiting")
+    async with app.state.sessions() as session, session.begin():
+        await session.execute(update(Run).values(built_in=True))
+
+    (old,) = (await client.get("/api/v1/version")).json()["open"]
+
+    assert [(p["config_version"], p["built_in"]) for p in old["pinned"]] == [(CONFIG, True)]
 
 
 async def test_two_instances_recording_the_same_new_version_at_once_both_start(

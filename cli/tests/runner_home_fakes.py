@@ -5,13 +5,14 @@ The API is a stand-in (`runner_home_pools.TRANSPORT`) that knows which pool each
 revocations; starting a runner, in the foreground or as the user service, is recorded, never done.
 """
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 
 import httpx
 import pytest
 import yaml
-from fact.cli import runner_home_commands, runner_home_pools
+from fact.cli import machine_size, runner_home_commands, runner_home_pools
 from fact.cli.main import app
 from fact.cli.runner_service import ServiceState
 from fact.core.runner_home import DATA_DIR_VAR
@@ -20,6 +21,16 @@ from typer.testing import CliRunner
 
 API = "https://app.example"
 TOKENS = {"tok-acme": "acme/docker", "tok-beta": "beta/box", "tok-factory": "_factory/docker"}  # each token's pool
+
+
+def docker_info(*security: str, os: str = "Debian GNU/Linux 13 (trixie)", **fields: bool) -> str:
+    """Return what `docker info` prints of a machine of 4 CPUs and 16 GB: a system daemon's, but for `security`."""
+    limits = {"CpuCfsQuota": True, "MemoryLimit": True, "PidsLimit": True} | fields
+    size = {"NCPU": 4, "MemTotal": 16 * machine_size.GIB}
+    return json.dumps({"OperatingSystem": os, "SecurityOptions": ["name=cgroupns", *security], **size, **limits})
+
+
+ROOTLESS = docker_info("name=rootless")
 
 
 class StandInApi:
@@ -56,6 +67,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     folder = tmp_path / "home"
     monkeypatch.setenv(DATA_DIR_VAR, str(folder))
     monkeypatch.delenv(CONFIG_VAR, raising=False)
+    monkeypatch.setattr(machine_size, "RUN", lambda _argv: ROOTLESS)  # never the Docker of the tests' own machine
     yield folder
     reset_settings()
 

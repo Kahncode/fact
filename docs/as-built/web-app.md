@@ -106,7 +106,7 @@ A shortcut that did not act lets the key keep its default, so Enter on a focused
 
 The app holds one stream on `/api/v1/stream`, which sends hints that a run, step, notification or project changed, never the change itself. The UI refetches what shows it ([artifacts and streams](artifacts-and-streams.md)).
 
-The stream names the page's topics and reopens when they change: the run on a run page, the project on a project's page, else `home`. Each also takes `notifications`, since the badge is about every project. A setup page adds the factory project's, whose run it follows. A visitor not signed in gets the project's topic alone.
+The stream names the page's topics and reopens when they change: the run on a run page, the project on a project's page, else `home`. Each also takes `notifications`, since the badge is about every project. A visitor not signed in gets the project's topic alone.
 
 Hints are coalesced and narrowed. A query refetches at most once a second, at the end of that second, so the last hint is never lost. A step hint refetches only its run's own reads and the chats list; a run hint also refetches the lists, Insights, and the open task if the run may be its.
 

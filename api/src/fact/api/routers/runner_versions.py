@@ -19,11 +19,10 @@ from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_pools
 from fact.api.deps import get_session
 from fact.api.temporal import TemporalConnection
-from fact.core.activity_contract import WORKFLOW_QUEUE_PREFIX
 from fact.core.factory_project import is_factory
 from fact.core.models import Project
 from fact.core.pools import pool_owner
-from fact.core.temporal_namespaces import deployment_namespace
+from fact.core.temporal_namespaces import deployment_namespace, deployment_project
 from fact.core.version_drainage import CANNOT_TELL, Version, versions_needing_worker
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -38,7 +37,7 @@ Name = Annotated[str, Field(min_length=1, max_length=300)]
 
 
 class WorkerVersion(BaseModel):
-    deployment: Name  # `wf-<project>`
+    deployment: Name  # `wf-<project>`, or `builtin-<project>` for fact's built-in workflows served for it
     build_id: Name
 
 
@@ -50,18 +49,14 @@ class VersionsInUseOut(BaseModel):
     in_use: list[WorkerVersion]  # those of the versions asked about that need a worker
 
 
-def _project(deployment: str) -> str | None:
-    return deployment.removeprefix(WORKFLOW_QUEUE_PREFIX) if deployment.startswith(WORKFLOW_QUEUE_PREFIX) else None
-
-
 async def _served(request: Request, session: AsyncSession, asked: list[Version]) -> list[Version]:
     """Return the versions of the projects the caller's pools serve that are registered, and the factory project's."""
     owners = {pool_owner(pool) for pool in caller_pools(request)}
-    named = {p for d, _ in asked if (p := _project(d)) is not None and p in owners and not is_factory(p)}
+    named = {p for d, _ in asked if (p := deployment_project(d)) is not None and p in owners and not is_factory(p)}
     registered = (
         set((await session.scalars(select(Project.name).where(Project.name.in_(named)))).all()) if named else set()
     )
-    return [v for v in asked if (p := _project(v[0])) is not None and (is_factory(p) or p in registered)]
+    return [v for v in asked if (p := deployment_project(v[0])) is not None and (is_factory(p) or p in registered)]
 
 
 @router.post("/runner/versions-in-use")

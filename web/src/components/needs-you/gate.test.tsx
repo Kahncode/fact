@@ -116,7 +116,7 @@ test("a choice's buttons have the names its workflow gave them", () => {
 // Every gate's card ends with Chat (docs/spec/ui-inbox.md, Answering a gate): it opens the gate's chat, which reads the
 // run's branch, in its project's Chats, and starts nothing. No card offers Discuss or Plan.
 
-const CHAT_KEY = "fact:_factory/gate-r1.needs_human-1";
+const CHAT_KEY = "fact:acme/gate-r1.needs_human-1";
 
 test.each([
   ["a blocked agent's question", "instruction", undefined],

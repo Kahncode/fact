@@ -27,6 +27,8 @@ The container starts with these arguments, in this order:
 
 fact itself adds no bind mount and no Docker socket.
 
+**A run's container, a cache container and a light container never run without their limits** (`docker_cli.docker_run`). Docker refuses `--cpus` when it lacks the controller, but starts the container without `--memory` or `--pids-limit`, with a warning. Both fail the step, the second after removing the container, and on Linux the error holds the `sudo` commands that give the runner's account the controllers.
+
 ### A workflow's arguments
 
 A workflow's `sandbox_args` come last, after fact's hardening and the runner's arguments, so each one overrides both. The runner refuses those that weaken the isolation (`core/src/fact/core/sandbox_args.py`): more rights, the host's files, the host's or another container's namespaces, published ports, a `--memory`, `--cpus` or `--pids-limit` above the pool entry's own or unlimited, and what fact sets itself (the name, labels, entrypoint and image). The rest passes, such as `--env`, `--shm-size`, `--tmpfs` and `--ulimit`.
@@ -71,7 +73,7 @@ The check before a push runs the pinned Linux betterleaks from `fact-tools-bette
 
 `fact-harness` at the factory SHA is installed in `fact-tools-harness-<sha>`, at `/opt/fact-runner/harness`, with the Python it runs on. It starts in any glibc image, without the network and without the image's own Python.
 
-`fact-sdk` at the same SHA is installed beside it, with `fact-check` and `fact-scaffold`, for the factory's AI edit sessions ([Factory project](factory-project.md)). The fill checks both start, so a volume holding only the harness is filled again.
+`fact-sdk` at the same SHA is installed beside it, with `fact-check` and `fact-scaffold`, for AI edit sessions ([built-in workflows](builtin-workflows.md)). The fill checks both start, so a volume holding only the harness is filled again.
 
 Why: containers are made fresh, so `uvx` would resolve and build `fact-harness` from git before each run's first turn. Measured: 7.4 s cold with `uvx`, 0.2 s from the volume. The fill takes about 12 s, once per runner and SHA.
 
@@ -161,7 +163,7 @@ git prunes an unreachable object only after two weeks, far longer than a light w
 
 A chat is a run of a light workflow that plans or has an `Interactive` step (`fact.sdk.run_workspace.is_chat`): planning, AI edit and a gate's chat. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
 
-A chat on the factory's pool keeps a container of its own (`fact.sdk.run_workspace.shares_sandbox`): that pool serves every project, and sessions sharing a container reach each other's files. These are an AI edit of a project whose config does not read, and a gate's chat on such a run.
+A chat on the factory's pool would keep a container of its own (`fact.sdk.run_workspace.shares_sandbox`): that pool is no project's, and sessions sharing a container reach each other's files.
 
 On `local` the session folder is the run's workspace folder, holding the marker `.fact-session`.
 

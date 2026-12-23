@@ -46,7 +46,8 @@ def _workers(generation: dict[str, Any]) -> list[str]:
 
 def _project_cells(version: dict[str, Any]) -> tuple[str, ...]:
     state = version["state"] or "unknown"
-    return (version["project"], version["home_sha"][:SHORT_SHA], state, str(version["open_runs"]))
+    project = f"{version['project']} (built-in)" if version["built_in"] else version["project"]
+    return (project, version["home_sha"][:SHORT_SHA], state, str(version["open_runs"]))
 
 
 def generation_rows(generations: list[dict[str, Any]]) -> list[tuple[str, ...]]:

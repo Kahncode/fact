@@ -90,7 +90,7 @@ project.
 | `POST /api/v1/projects/{project}/edit/prepare` | admin | Prepare the person's session of the project's AI edit, when its task exists (a draft, an open PR). |
 | `GET /api/v1/projects/{project}/experiments` | read | List the project's experiments, declared ones first in config order, then ended ones by name. |
 | `GET /api/v1/projects/{project}/experiments/{name}` | read | Read one experiment, with its exposed runs, its forced runs and every report. |
-| `POST /api/v1/projects/{project}/experiments/{name}/analyze` | write | Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs. |
+| `POST /api/v1/projects/{project}/experiments/{name}/analyze` | write | Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs. |
 | `POST /api/v1/projects/{project}/experiments/{name}/runs` | write | Start a live run of the variant on the task; the start's refusals are `POST /runs`'s. |
 | `POST /api/v1/projects/{project}/experiments/{name}/ship` | admin | Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report. |
 | `POST /api/v1/projects/{project}/experiments/{name}/stop` | admin | Start AI edit to remove the experiment's branch and declaration, seeded with its latest report. |
@@ -126,7 +126,7 @@ project.
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}` | write | Answer an open gate; 409 with the workflow's message when that gate is not open. |
 | `GET /api/v1/runs/{run_id}/gates/{gate_id}/chat` | read | Read the gate's chat: its task, project and last run (none before Chat opened it), and its gate. |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | write | Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open. |
-| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare` | write | Prepare the person's session of the gate's chat, kept under the project it works for; none once it closed. |
+| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare` | write | Prepare the person's session of the gate's chat, kept under its task's project; none once it closed. |
 | `POST /api/v1/runs/{run_id}/instructions` | write | Send instructions to the run: its running agent session takes them where it can, else its next one. |
 | `GET /api/v1/runs/{run_id}/outputs` | read | List Outputs |
 | `GET /api/v1/runs/{run_id}/outputs/{key}` | read | Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none. |

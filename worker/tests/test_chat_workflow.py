@@ -1,4 +1,4 @@
-"""The factory's `chat` workflow (`factory/.fact/workflows/chat.py`, a gate's chat) on fake activities."""
+"""fact's built-in `chat` workflow (`builtin/.fact/workflows/chat.py`, a gate's chat) on fake activities."""
 
 import importlib
 import sys
@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from fact.core.activity_contract import AGENT_STEP, NOTIFY, PREPARE_WORKSPACE, RECORD_MESSAGE, REPORT_STATUS
 from fact.core.conversation import RecordMessageInput, RunInstruction
 from fact.core.enums import RunOutcome, StepOutcome
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState
 from fact.core.settings import REPO_ROOT
 from fact.core.step_inputs import AgentStepInput
@@ -21,7 +20,7 @@ from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 from temporalio.client import WorkflowHandle
 
-sys.path.insert(0, str(REPO_ROOT / "factory" / ".fact" / "workflows"))
+sys.path.insert(0, str(REPO_ROOT / "builtin" / ".fact" / "workflows"))
 Chat = importlib.import_module("chat").Chat
 
 CONTEXT = "## The gate\n\nShould the export keep the old column names?"
@@ -48,9 +47,9 @@ class Session:
 
 
 def _input() -> RunInput:
-    task = Task(key="fact:_factory/gate-r1.needs_human-1", id="gate-r1.needs_human-1", title="Talk through", body="")
+    task = Task(key="fact:acme/gate-r1.needs_human-1", id="gate-r1.needs_human-1", title="Talk through", body="")
     said = RunInstruction(author="ada", at=datetime(2026, 1, 1, tzinfo=UTC), text=FIRST)
-    update = {"project": FACTORY_PROJECT, "subject": "acme", "task": task, "opening_context": CONTEXT}
+    update = {"project": "acme", "built_in": True, "task": task, "opening_context": CONTEXT}
     return run_input().model_copy(update={**update, "resume_message": said})
 
 

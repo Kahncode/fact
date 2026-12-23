@@ -37,6 +37,7 @@ classify:
   always_review_paths:
     - ".fact/workflows/**"
     - "factory/.fact/workflows/**"
+    - "builtin/.fact/workflows/**"
     - "worker/**"
     - "sdk/**"
     - "core/**"

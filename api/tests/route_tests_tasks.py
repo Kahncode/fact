@@ -81,7 +81,7 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_chat_choices.test_a_draft_keeps_its_pick_and_refuses_another_harness_s",
     ],
     ("/api/v1/projects/{project}/edit", "POST"): [
-        "test_ai_edit.test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_counts_for_it",
+        "test_ai_edit.test_an_edit_runs_the_builtin_edit_as_the_projects_own_run_on_its_pool",
         "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
     ],
     ("/api/v1/projects/{project}/edit", "GET"): [

@@ -159,12 +159,9 @@ class Run(Base):
     workflow_id: Mapped[str] = mapped_column(String(200), unique=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     task_key: Mapped[str] = mapped_column(String(200), index=True)
-    # the project the run works for when it is not its own (AI edit, a factory project's run on another project's
-    # `.fact/`): its runner pool, its cost (that project's Insights) and who may see and act on it are that project's
-    for_project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
-    # whether it runs on the factory's pool though it works for another project: an AI edit of a project whose config
-    # does not read, a gate's chat on an onboarding run. Kept at its start: the project may get a pool while it runs
-    factory_pool: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # its workflow is one of fact's built-in workflows (AI edit, an analysis, a gate's chat), not of the project's
+    # `.fact/`: never scored, in an experiment or benchmarked (`docs/spec/project-config.md`, Built-in workflows)
+    built_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     workflow_type: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(20), default=RunStatus.QUEUED, index=True)
     outcome: Mapped[str | None] = mapped_column(String(20))

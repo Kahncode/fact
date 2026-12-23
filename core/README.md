@@ -63,7 +63,7 @@ fact's docs for a person's own coding agent (`docs/spec/site.md`, Docs) are Mark
 
 - `fact.core.agent_docs.AgentPage` is the one list of the pages. To add one: a value there, its source of the same name in `scripts/agent_docs_sources/`, a link to it in `index.md` there, then the script, `scripts/openapi_snapshot.py` and `pnpm gen:api`, which give the UI's prompts its name.
 - A page is about a domain, never about a use: a prompt links the pages it needs, and only through `AgentPage`.
-- What code decides is filled in by the script (a `$name` in a source), never typed: the authoring rules (`factory/.fact/prompts/shared/authoring_*.md`, which AI edit's prompt holds too), the schemas, the SDK, the API's routes, the check's command. A literal `$` in a source is `$$`.
+- What code decides is filled in by the script (a `$name` in a source), never typed: the authoring rules (`builtin/.fact/prompts/shared/authoring_*.md`, which AI edit's prompt holds too), the schemas, the SDK, the API's routes, the check's command. A literal `$` in a source is `$$`.
 - An example is `scripts/agent_docs_sources/examples/<name>/`: an `example.md` with its `title`, and a whole `.fact/`, which must pass `fact-check`.
 - A link between pages is relative, so the same file works on a factory and on sofact.dev.
 

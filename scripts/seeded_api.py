@@ -27,7 +27,7 @@ issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-i
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
 and accepts a start, whose run stays queued (a planning run waits in its interactive step, whose actions `seeded_planning`
 takes as the `plan` workflow would, and an AI edit's run of `demo`, whose actions
-`seeded_edit` takes as the factory's `edit` workflow would).
+`seeded_edit` takes as the built-in `edit` workflow would).
 """
 
 import argparse

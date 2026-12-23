@@ -170,7 +170,7 @@ def _runner_pins(settings: Settings, served: Served) -> dict[str, Any]:
         if served.generation is None:
             return pinned
         record = generations.read(generations.generations_dir(settings.data_dir), served.generation)
-        return pinned | {*record.projects, *record.configs, *record.draining, *record.incompatible}
+        return pinned | {*record.projects, *record.configs, *record.draining, *record.incompatible, *record.builtins}
 
     return {"drop": drop, "kept": kept}
 

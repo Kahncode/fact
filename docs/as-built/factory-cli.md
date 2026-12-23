@@ -168,6 +168,10 @@ For Claude Code it runs `claude setup-token` in the same terminal, and the perso
 
 It writes the token, then the entry, then installs and starts the user service. A runner already running takes the pool within seconds, and nothing is installed: `join` waits up to 15 s for the pool to be connected, then shows the status, or says it is not connected yet and names the service log. With no runner running, it waits up to 180 s when asking, since a first start installs a version. `--no-service` runs the runner in the foreground.
 
+On Linux, `join`, and `configure` when it asks or is given `--type docker`, take a `docker` pool only on rootless Docker or Docker Desktop (`runner_docker.py`). On a system daemon, both print the steps that set rootless Docker up and refuse the pool: when asking, the person checks again, runs without a sandbox (not offered for the factory's pools) or stops there, which leaves the pool's entry as it was; without questions the command fails. Docker that does not answer is not refused: the pool may be joined, and no task runs until Docker is there. How Docker runs is read from one `docker info` (`fact.core.machine_docker`), and the steps are the text files of `core/src/fact/core/rootless_docker/`. The UI's Connect a runner does not read them: its own commands (`web/src/lib/runner-setup.ts`) put the account in the `docker` group, which `join` then refuses.
+
+When that Docker is rootless but cannot apply the CPU, memory or process limit, `join`, `configure` and `status` name the limit and print the `sudo` commands that give the account's own `user@<uid>.service` the controllers.
+
 `fact runner configure` asks the same questions of a pool joined, with what is set as the defaults. With an option it changes that alone and asks nothing, as does `join` for what its options give.
 
 `fact runner leave` refuses while the pool has runs going on, unless `--force`, because they reach the API with its token and would fail.
@@ -176,7 +180,7 @@ It removes the entry first, waits up to 150 s until no heartbeat lists the pool 
 
 `leave` keeps the pool's env file, which may hold secrets a person wrote.
 
-`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, and the secrets it lacks, with the file to add them to. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
+`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, the secrets it lacks, with the file to add them to, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 
 ### The user service
 

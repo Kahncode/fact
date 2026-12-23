@@ -144,9 +144,9 @@ export function serve(state: State) {
         run_id: "r-edit",
         workflow_id: "w",
         workflow_type: "edit",
-        project: "_factory",
+        project: "acme",
       };
-      return response(201).json({ key: "fact:_factory/edit-1", run, resumed: false });
+      return response(201).json({ key: "fact:acme/edit-1", run, resumed: false });
     }),
     http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(INSIGHTS)),
     http.get("/api/v1/projects/{project}/repository-setup", ({ response }) =>

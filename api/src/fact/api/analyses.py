@@ -1,11 +1,10 @@
 """
 An experiment's analyses (`docs/spec/experiments.md`, Experiments: Analysis is an agent).
 
-Each experiment of a project has an *analysis task*, an internal task of the factory project,
-`fact:_factory/analyze-<project>.<experiment>` (`fact.core.tasks.analyze_task_name`), made at its first analysis, its
-subject the project and its workflow the factory's `analyze`. Its runs work for the project as AI edit's do (its pool,
-its cost: `Run.for_project_id`), in a light workspace of its home; never ready for the scheduler, never in the Tasks
-list. A run of it reads the experiment (`GET /runner/runs/{id}/experiment`) and records its report as its `report`
+Each experiment of a project has an *analysis task*, an internal task of the project,
+`fact:<project>/analyze-<experiment>` (`fact.core.tasks.analyze_task_name`), made at its first analysis, its workflow
+fact's built-in `analyze`. Its runs are the project's own, as AI edit's are (`runs.built_in`: its pool, its cost), in a
+light workspace of its home; never ready for the scheduler, never in the Tasks list. A run of it reads the experiment (`GET /runner/runs/{id}/experiment`) and records its report as its `report`
 output (`fact.core.experiments.ExperimentReport`); an experiment's reports are those outputs, newest first.
 
 **Analyze** (`POST /projects/{project}/experiments/{name}/analyze`) starts one (`start_analysis`), and so does the
@@ -24,7 +23,8 @@ from fact.api.internal_tasks import InternalTaskExistsError, create_internal_tas
 from fact.api.mirror.store import find
 from fact.api.projects import ref_of
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
-from fact.core.experiments import ANALYZE_WORKFLOW, NAME_PATTERN, REPORT_KEY, ExperimentReport
+from fact.core.builtin_workflows import ANALYZE_WORKFLOW
+from fact.core.experiments import NAME_PATTERN, REPORT_KEY, ExperimentReport
 from fact.core.exposures import RunExposure
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
@@ -55,7 +55,7 @@ class Report:
 
 
 def analysis_key(project: str, experiment: str) -> str:
-    return internal_key(FACTORY_PROJECT, analyze_task_name(project, experiment))
+    return internal_key(project, analyze_task_name(experiment))
 
 
 def experiment_of(task_key: str, project: str) -> str | None:
@@ -64,7 +64,7 @@ def experiment_of(task_key: str, project: str) -> str | None:
     if not task_key.lower().startswith(prefix.lower()):
         return None
     name = task_key[len(prefix) :]
-    return name if _EXPERIMENT_NAME.fullmatch(name) else None  # `acme.web.tone` is `acme.web`'s, not `acme`'s
+    return name if _EXPERIMENT_NAME.fullmatch(name) else None
 
 
 async def analysis_task(session: AsyncSession, project: str, experiment: str) -> MirroredTask:
@@ -75,13 +75,12 @@ async def analysis_task(session: AsyncSession, project: str, experiment: str) ->
     try:
         return await create_internal_task(
             session,
-            FACTORY_PROJECT,
-            analyze_task_name(project, experiment),
+            project,
+            analyze_task_name(experiment),
             title=TITLE.format(experiment=experiment, project=project),
             body=BODY.format(experiment=experiment, project=project),
             work_type="chore",
             priority="low",
-            subject=project,
             workflow=ANALYZE_WORKFLOW,
         )
     except InternalTaskExistsError, IntegrityError:  # another start made it meanwhile
@@ -97,7 +96,7 @@ async def start_analysis(  # noqa: PLR0913 - the start and who asked for it
 ) -> RunStarted:
     """Start a run of the experiment's analysis task; refusals raise `HTTPException` (409 while one runs)."""
     task = await analysis_task(session, project, experiment)
-    body = RunStart(task_key=task.key, project=FACTORY_PROJECT, override_deps=True)
+    body = RunStart(task_key=task.key, project=project, override_deps=True)
     started = await start_task(state, body, session, user=user, author=author)
     log.info("experiment_analysis_started", project=project, experiment=experiment, run_id=started.run_id)
     return started
@@ -108,7 +107,7 @@ async def reports(session: AsyncSession, project: str, experiment: str) -> list[
     query = (
         select(RunOutputRow)
         .join(Run, Run.id == RunOutputRow.run_id)
-        .join(Project, Project.id == Run.for_project_id)  # only the runs that worked for this project
+        .join(Project, Project.id == Run.project_id)
         .where(
             func.lower(Run.task_key) == analysis_key(project, experiment).lower(),
             Project.name == project,
@@ -130,7 +129,7 @@ async def _anchor(session: AsyncSession, project: Project, experiment: str) -> d
     last = await session.scalar(
         select(func.max(Run.created_at)).where(
             func.lower(Run.task_key) == analysis_key(project.name, experiment).lower(),
-            Run.for_project_id == project.id,
+            Run.project_id == project.id,
         )
     )
     if last is not None:

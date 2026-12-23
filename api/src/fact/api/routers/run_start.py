@@ -3,9 +3,9 @@
 
 `start_task` with `plan` starts the project's planning workflow (`workflows.plan`) instead, the run's trigger `plan`:
 Plan, New task and Continue (`fact.api.routers.planning`). A planning session task runs nothing else, so `POST /runs`
-refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`). An AI edit's session
-task (the factory's, `fact:_factory/edit-<n>`) runs its own workflow, `edit`, as its planning, on the pool of the project
-it works for (`FoundTask.works_for`, recorded as `Run.for_project_id`).
+refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`). An AI edit's
+session task (`fact:<project>/edit-<n>`) runs its own workflow, the built-in `edit`, as its planning: a built-in
+workflow's run goes to the project's `builtin-<project>` queue (`fact.core.builtin_workflows`), recorded `built_in`.
 
 A scheduled task's start, by the scheduler or Run now, consumes its fire: the transaction that records the run clears
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
@@ -44,7 +44,7 @@ from fact.api.run_start import (
     run_number,
     workflow_type,
 )
-from fact.api.run_start_checks import _release, _works_for_pool, scheduler_refusal
+from fact.api.run_start_checks import _release, builtin_pool, scheduler_refusal
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.task_branches import start_handoff
@@ -53,6 +53,7 @@ from fact.api.upgrade_hold import refuse_if_held
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
 from fact.core.benchmarks import Forced
+from fact.core.builtin_workflows import builtin_queue
 from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
 from fact.core.hooks import RouteTrigger
@@ -205,10 +206,10 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     await refuse_if_held(session)  # the kill switch or a breaking upgrade: nothing starts, a person's start included
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
     found = await with_forced(session, found, forced=forced, benchmark=benchmark, restart_of=body.restart_of)
-    works_pool = await _works_for_pool(state, found)
+    builtin_pool(found)
     namespace = project_namespace(settings.temporal, found.ref.name)  # the run's project's (`_factory`: the factory's)
     client = await connect_temporal(state.temporal, namespace)  # after the checks: a refusal needs no Temporal
-    pool = works_pool or project_pool(found.ref.name, found.config)
+    pool = project_pool(found.ref.name, found.config)
     trigger = _route_trigger(scheduled=body.scheduled, plan=plan, restart=restart)
     found, pin = await _routed(settings, session, client, found, pool=pool, body=body, trigger=trigger)
     wf_type = workflow_type(found)
@@ -252,7 +253,6 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             job_deadline_margin=pool.job_deadline_margin,
             proposal=draft.proposal if draft else None,
             resumed_session=draft.saved if draft else None,
-            runner_pool=works_pool.name if works_pool else None,
             task_branch=task_branch,
         ).model_copy(
             update={
@@ -265,9 +265,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         )
         spec = dry_input(spec, bases, dry)
         try:
-            await client.start_workflow(
-                wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name), **pin
-            )
+            queue = builtin_queue(found.ref.name) if found.built_in else workflow_queue(found.ref.name)
+            await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=queue, **pin)
         except WorkflowAlreadyStartedError:
             await _mark_start_failed(
                 session, run, found

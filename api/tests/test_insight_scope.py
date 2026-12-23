@@ -1,4 +1,4 @@
-"""Insights at their edges: an empty window, refused projects and windows, and the project an AI edit counts toward."""
+"""Insights at their edges: an empty window, refused projects and windows, and the project a built-in run counts toward."""
 
 from decimal import Decimal
 from http import HTTPStatus
@@ -44,10 +44,9 @@ async def test_unknown_project_and_bad_window_are_refused(
 async def test_an_ai_edit_counts_toward_the_project_it_edits_and_not_the_factory(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    async with app.state.sessions() as session:
+    async with app.state.sessions() as session:  # a built-in workflow's run, the project's own
         fact = await session.scalar(select(Project.id).where(Project.name == "fact"))
-        factory = await session.scalar(select(Project.id).where(Project.name == "_factory"))
-        session.add(_run("e1", 2, "0.5", outcome="succeeded", project_id=factory, for_project_id=fact))
+        session.add(_run("e1", 2, "0.5", outcome="succeeded", project_id=fact, built_in=True))
         session.add(_step("e1", "edit", 60, "0.5", hour=24))
         await session.commit()
 

@@ -159,6 +159,8 @@ jobs:
       - run: uv run python -m fact.sdk.check .fact
       # the factory project's, which ships here and is loaded from the factory's pin
       - run: uv run python -m fact.sdk.check factory/.fact
+      # fact's built-in workflows (edit, analyze, chat), which ship here and every runner serves for its projects
+      - run: uv run python -m fact.sdk.check builtin/.fact
       # the docs for agents match the SDK, the API and the rules, and each example passes fact-check (core/README.md)
       - run: uv run python scripts/agent_docs.py --check
 

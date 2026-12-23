@@ -9,7 +9,7 @@ nothing left to serve. A server that just started, or one under load, answers so
 error never stands for "Temporal cannot tell".
 
 Each version is asked in its own project's namespace (`fact.core.temporal_namespaces`), its deployment named
-`wf-<project>`, within its own `TIMEOUT_S`, `CONCURRENCY` at once: many versions make the answer longer
+`wf-<project>` (`builtin-<project>` for fact's built-in workflows), within its own `TIMEOUT_S`, `CONCURRENCY` at once: many versions make the answer longer
 (`answer_time_s`), never "cannot tell". The CLI's supervisors ask Temporal by these rules (`fact.cli.drainage`), and
 the API answers a runner, whose Temporal JWT may not ask, by them too (`fact.api.routers.runner_versions`).
 
