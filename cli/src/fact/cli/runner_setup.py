@@ -9,11 +9,12 @@ quitting halfway keeps them; the pool itself is joined by the caller, from the `
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from fact.cli import harness_setup, machine_size
+from fact.cli import harness_setup, machine_size, runner_docker
 from fact.cli.harness_setup import CLAUDE, CLAUDE_TOKEN, CODEX, CODEX_KEY, HARNESSES, PI, PI_PROVIDERS, Harness
 from fact.cli.prompts import Option, Prompts
-from fact.cli.runner_home import Home
+from fact.cli.runner_home import Home, HomeError
 from fact.core.factory_project import is_factory
+from fact.core.machine_docker import MachineDocker
 from fact.core.pools import pool_owner
 from fact.core.runner_home import pool_env_file
 from fact.core.runner_settings import RunType
@@ -77,27 +78,46 @@ class RunnerSetup:
         return self._ready(given)
 
     def _ready(self, run_type: RunType) -> RunType:
-        """Return `run_type` once the machine has what it needs, or the person goes on without it."""
+        """
+        Return `run_type` once the machine has what it needs, or the person goes on without it.
+
+        `HomeError` when they stop at a Docker that is refused: its pool is not joined.
+        """
         while True:
+            refused = False
             if run_type == "docker":
-                if machine_size.docker_size() is not None:
-                    self.prompts.say("Docker is running.")
+                docker = machine_size.docker()
+                refused = runner_docker.refused(docker)
+                if docker is not None and not refused:
+                    self._say_docker(docker)
                     return run_type
                 problem = (
                     "Docker does not answer. Install it (https://docs.docker.com/get-started/get-docker/) or start it"
                 )
+                if refused:
+                    self.prompts.say(runner_docker.rootless_steps())
+                    problem = "Docker runs as a system daemon. Set rootless Docker up with the steps above"
             else:
                 if machine_size.has_git_lfs():
                     return run_type
                 problem = "git LFS is missing, which tasks without a sandbox need: https://git-lfs.com"
-            options = [Option(AGAIN, "Check again"), Option(ANYWAY, "Finish anyway", "no task runs until it is there")]
+            hint = f"{self.pool} is not set up" if refused else "no task runs until it is there"
+            options = [Option(AGAIN, "Check again"), Option(ANYWAY, "Finish anyway", hint)]
             if run_type == "docker" and not is_factory(self.project):
                 options.insert(1, Option(LOCAL, "Run without a sandbox", RUN_TYPES[1].hint))
             answer = self.prompts.select(f"{problem}. Then:", options, AGAIN)
+            if answer == ANYWAY and refused:
+                msg = f"{self.pool} is not set up. Run the same command again once rootless Docker runs."
+                raise HomeError(msg)
             if answer == ANYWAY:
                 return run_type
             if answer == LOCAL:
                 run_type = "local"
+
+    def _say_docker(self, docker: MachineDocker) -> None:
+        self.prompts.say(f"Docker is running: {runner_docker.described(docker)}.")
+        if notice := runner_docker.limits_notice(docker):
+            self.prompts.say(notice)
 
     def _slots(self, run_type: RunType, *, again: bool) -> int | None:
         data = self.home.read()
