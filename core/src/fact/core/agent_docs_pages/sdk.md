@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.28.1: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.29.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -49,7 +49,7 @@ Members:
 ## `ApplyResult`
 
 ```python
-class ApplyResult(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, superseded: str | None = None) -> None
+class ApplyResult(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, replaced: str | None = None) -> None
 ```
 
 What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited.
@@ -238,7 +238,7 @@ Members:
 ## `Proposal`
 
 ```python
-class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.proposal.SubjectFate | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>) -> None
+class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>) -> None
 ```
 
 The tasks to create and the edits to existing ones; every ref it names is one of its tasks, with no cycle.
