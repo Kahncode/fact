@@ -15,7 +15,7 @@ history. A release or a request the API refuses is logged and the run goes on, a
 matters more than the cap.
 
 A restart (`RunInput.starts_without_slot`) starts holding none: its start asked for one, which its first compute claims.
-A grant sent before it asks is on its row, so the request finds it.
+A grant sent before it asks, even before its first workflow task, is remembered: the row may not say so yet.
 
 `SlotSteps` uses the run's `input`, `activity`, `human` (its `waiting` note), `interactive` (a turn's phase) and
 `stop_requested`.
@@ -55,8 +55,7 @@ class SlotSteps(Component):
         super().__init__(run)
         self.holding = True  # a run starts holding the slot its start took
         self.unclaimed = False  # its start asked for one, which it has not claimed yet (a restart)
-        self._asking = False
-        self._granted = False
+        self._granted = False  # `slot_granted` came for the request the run waits on, or has yet to claim
 
     def start_without(self) -> None:
         """Start holding no slot: the run's start asked for one, granted or not by its first compute."""
@@ -82,7 +81,8 @@ class SlotSteps(Component):
         """
         if self.holding or self.run.stopping or self.run.stop_requested():
             return
-        self._asking, self._granted = True, False
+        if not self.unclaimed:  # an unclaimed slot's grant may have come already, and is not sent again
+            self._granted = False
         try:
             past_cap = type(self.run.workflow).light_workspace
             spec = RunSlotInput(run_id=self.run.input.run_id, ask=True, past_cap=past_cap)
@@ -100,10 +100,8 @@ class SlotSteps(Component):
             finally:
                 self.run.human.note_waiting(None)
                 self.run.interactive.note_slot_wait(since)
-        self._asking = False
         self.holding, self.unclaimed = True, False
 
     def granted(self) -> None:
-        """Take the `slot_granted` signal; a grant arriving when the run asks for none is ignored (a repeated one)."""
-        if self._asking:
-            self._granted = True
+        """Take the `slot_granted` signal; a repeated one, the run asking for none, is dropped by its next request."""
+        self._granted = True

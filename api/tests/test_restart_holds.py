@@ -20,7 +20,8 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.artifacts import handoff_key
 from fact.core.enums import StepStatus
-from fact.core.models import Step
+from fact.core.model_columns import utcnow
+from fact.core.models import Run, Step
 from fact.core.scheduler import Hold
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
@@ -38,6 +39,7 @@ from scheduler_env import (
     set_due,
     write_config,
 )
+from sqlalchemy import update
 
 FIRST, RESTART = "run-gh-acme-app-4-1", "run-gh-acme-app-4-2"
 BETA_RESTART = f"run-fact-{BETA}-a-2"
@@ -203,3 +205,27 @@ async def test_a_restart_waits_for_a_slot_under_the_cap_and_for_a_free_runner_be
     assert temporal.signals == [(RESTART, GRANTED)]
     await client.patch(f"/api/v1/runs/{mine[1]}", json=ended)
     assert (await start_next(app.state, POOL)).reason == f"the runners of pool {POOL} have no free slot"  # it took it
+
+
+@pytest.mark.usefixtures("clock")
+async def test_a_grant_whose_run_withdrew_and_asked_again_meanwhile_leaves_the_new_request_to_the_next_grant(
+    app: FastAPI, client: AsyncClient, temporal: Temporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _stop(app, client, POOL)
+    await connect_runner(app.state, free=0)  # the restart waits
+    await _restart(app)
+    run_id = (await _run(client, RESTART))["id"]
+    signal = Handle.signal
+
+    async def ask_again(handle: Handle, name: str) -> None:
+        await signal(handle, name)
+        monkeypatch.setattr(Handle, "signal", signal)
+        async with app.state.sessions() as session:  # as `POST /runs/{id}/slot`: given back, then asked for
+            await session.execute(update(Run).where(Run.id == run_id).values(wants_slot_at=utcnow()))
+            await session.commit()
+
+    monkeypatch.setattr(Handle, "signal", ask_again)
+    await connect_runner(app.state, free=2)  # one for the new task the first call may start instead
+    assert (await start_next(app.state, POOL)).granted == []
+    assert (await start_next(app.state, POOL)).granted == [run_id]
+    assert temporal.signals == [(RESTART, GRANTED)] * 2

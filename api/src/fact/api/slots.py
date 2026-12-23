@@ -17,7 +17,7 @@ from fact.core.model_columns import utcnow
 from fact.core.models import Run
 from fact.core.scheduler import SlotRequest
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 from temporalio.service import RPCError
@@ -37,7 +37,10 @@ async def grant(state: State, request: SlotRequest, pool: str) -> str:
 
     The signal goes first: a row marked for a workflow that never heard would hold the slot and leave the run waiting.
     A grant whose row write fails is sent again by the next `start_next`; the workflow ignores a grant it did not ask
-    for. A restart takes one of the free slots the runners of `pool` advertise, as a new task does.
+    for. The row is marked only while it holds the request the signal answered: a run that withdrew it meanwhile, and
+    maybe asked again (a held restart), would wait for a signal nobody sends.
+
+    A restart takes one of the free slots the runners of `pool` advertise, as a new task does.
     """
     async with state.sessions() as session:
         run = await session.get(Run, request.run_id)
@@ -50,8 +53,11 @@ async def grant(state: State, request: SlotRequest, pool: str) -> str:
             detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
             log.warning("slot_grant_failed", run_id=run.id, error=detail)
             return f"cannot signal its workflow: {detail}"
-        run.holds_slot, run.wants_slot_at = True, None
+        answered = update(Run).where(Run.id == run.id, Run.wants_slot_at == run.wants_slot_at)
+        marked = await session.execute(answered.values(holds_slot=True, wants_slot_at=None))
         await session.commit()
+        if marked.rowcount == 0:  # type: ignore[attr-defined]
+            return "withdrew its request for a slot"
         if request.restart:
             await capacity.take(session, pool, utcnow())
     log.info("slot_granted", run_id=request.run_id, project=request.project, task_key=request.task_key)

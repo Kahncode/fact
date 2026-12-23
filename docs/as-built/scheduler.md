@@ -103,7 +103,7 @@ A slot covers compute, not the whole run. A pool's `max_concurrent_runs` counts 
 
 The run asks at the first compute after a wait, not when the wait ends. An approval that only merges, or a rejected gate that ends the run, therefore never asks. Waiting for CI is not a long wait and keeps the slot. What happens to the workspace in a long wait is in [run lifecycle](run-lifecycle.md).
 
-The signal goes before the row. A lost row write only repeats a grant, which the workflow ignores when it is not asking; a lost signal would leave a slot held by a run still waiting.
+The signal goes before the row. A lost row write only repeats a grant, which the workflow ignores when it is not asking; a lost signal would leave a slot held by a run still waiting. The row is marked only if it still holds the request the signal answered: a run that withdrew it and asked again meanwhile keeps its new request, granted next.
 
 The request is on the run's row and the grant in the workflow's history, so a worker restart loses neither. Giving back and asking are idempotent.
 
@@ -111,7 +111,7 @@ Each sync pass frees the slot of an ended run that still holds or asks for one, 
 
 A restart (an upgrade's, a lost run's) is the factory's start, and is made whatever the pool's state. Its start therefore takes no slot: the row is written with `wants_slot_at` set, and `start_next` grants it under the cap, the capacity, the pause and the budget. The workflow is told so (`RunInput.starts_without_slot`) and waits for the grant at its first compute, before a GitHub runner's job is dispatched. Only the [halt](runner-pools.md#halting-the-factory) refuses the start.
 
-Why the start asks, and not the workflow: the pools fill right after an upgrade's restarts, and new tasks would take the slots before the workflows had asked. A grant that lands before the workflow asks is on the row, so its request finds it.
+Why the start asks, and not the workflow: the pools fill right after an upgrade's restarts, and new tasks would take the slots before the workflows had asked. A grant that lands before the workflow asks is remembered by the workflow, as its request may read the row before the grant is written there.
 
 A project version built on an older fact ignores the field: its run goes on without waiting for the grant, though a pause or the budget still holds it at its next runner step.
 
