@@ -8,7 +8,7 @@ The sync pass reads every active project's folder each pass (`fact.api.sync.run`
   changed files the payload cannot tell (`fact.api.webhooks.payloads.touches_fact`).
 
 `read_now` does what the pass does for that one project, in a session of its own: the files into the mirror
-(`fact.api.sync.schedules`), the mirror recomputed and committed, then Temporal's Schedules brought in step
+(`fact.api.sync.schedules`), what they can move in it recomputed and committed, then Temporal's Schedules brought in step
 (`fact.api.schedule_firing`). A failure (GitHub, Temporal, a write conflict with a sync pass doing the same) is logged and
 changes nothing else: the project stays live, the push stays recorded, and the next sync pass catches up.
 """
@@ -46,9 +46,9 @@ async def read_now(state: State, ref: ProjectRef) -> None:
     settings = state.settings
     async with state.sessions() as session:
         try:
-            await read_schedules_into_mirror(session, settings, ref, _app(settings, ref))
+            changed = await read_schedules_into_mirror(session, settings, ref, _app(settings, ref))
             await session.commit()
-            await committed(session, lambda: refresh(session))
+            await committed(session, lambda: refresh(session, changed))
             done = await sync_schedules(session, state.temporal)
         except (DBAPIError, GitHubError, httpx.HTTPError) as exc:
             await session.rollback()

@@ -6,8 +6,8 @@ Refresh what the mirror computes of its rows (`fact.api.mirror.compute`): every 
 - `refresh(session, changed, referenced)` reads only the rows a change to `changed` can move
   (`fact.api.mirror.affected`), recomputes them by the same rules, and drops the minimal rows among those the change
   touched that nothing references any more. Every write to the mirror outside the task sync's pass (a webhook, a
-  hydrate, an internal task, a forget, a project's deletion) runs it, so its cost follows the rows linked to the change,
-  never the size of the mirror, which keeps every closed task of every project.
+  hydrate, an internal task, one project's schedule files, a forget, a project's deletion) runs it, so its cost follows
+  the rows linked to the change, never the size of the mirror, which keeps every closed task of every project.
 
 Both write only the values that moved.
 """

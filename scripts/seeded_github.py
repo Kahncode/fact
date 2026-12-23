@@ -24,7 +24,7 @@ import seeded_roles
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.api.human_tasks import notify_due
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.derived import refresh
 from fact.core.github import GitHubApp
 from fact.core.github import app as github_app
 from fact.core.task_mirror_models import MirroredTask
