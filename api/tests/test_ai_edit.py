@@ -99,6 +99,20 @@ async def test_an_edit_runs_the_builtin_edit_as_the_projects_own_run_on_its_pool
     assert (await client.post(EDIT, json={})).status_code == HTTPStatus.CONFLICT  # one edit at a time
 
 
+async def test_an_edit_starts_on_a_project_whose_workflow_files_are_invalid(
+    client: AsyncClient, temporal: FakeTemporal, checkout: Path
+) -> None:
+    """Fixing them is what AI edit is for: its start reads the project's `project.yaml` alone."""
+    workflows = checkout / ".fact" / "workflows"
+    workflows.mkdir(exist_ok=True)
+    (workflows / "standard.yaml").write_text("unknown_key: 1\n", encoding="utf-8")
+
+    await _start(client, "Fix it")
+
+    workflow_type, spec = temporal.started[-1]
+    assert (workflow_type, spec.built_in) == ("edit", True)
+
+
 async def test_an_edit_of_a_project_whose_config_does_not_read_is_refused_with_its_reason(
     client: AsyncClient, temporal: FakeTemporal, checkout: Path
 ) -> None:

@@ -14,7 +14,7 @@ The newest generation is the one with the greatest number. Only it records proje
 
 Why a number: a home SHA is known only once the worker has started, and "newest" must not depend on clocks.
 
-Both processes record what they serve in the one record: the control worker the factory project's home SHA, the runner its projects', their swaps and the projects it refused. The worker records the home SHAs because only it has loaded them; every later start then loads the same ones.
+Both processes record what they serve in the one record: the control worker the factory project's home SHA, the runner its projects', their swaps, the projects it refused and those it serves fact's [built-in workflows](builtin-workflows.md#serving) for. The worker records the home SHAs because only it has loaded them; every later start then loads the same ones.
 
 A worker refuses to start from another factory checkout than its generation's. An older generation started again, after a reboot for example, serves the runs pinned to it and takes no new ones.
 
@@ -32,7 +32,7 @@ A newest generation whose worker exits before that has failed to start. It is de
 
 ### When a generation stops
 
-The newest generation always runs. An older one runs while one of its versions, its replaced config versions included, is current, ramping or draining in Temporal, or has an open workflow of any sort pinned to it (a run, a chat, a hook). Every supervisor asks every 15 s, by the rules of `fact.core.version_drainage`. Each version is asked within its own 10 s, eight at a time, so many generations make the check longer, never "cannot tell".
+The newest generation always runs. An older one runs while one of its versions, its replaced config versions and the built-in workflows' included, is current, ramping or draining in Temporal, or has an open workflow of any sort pinned to it (a run, a chat, a hook). Every supervisor asks every 15 s, by the rules of `fact.core.version_drainage`. Each version is asked within its own 10 s, eight at a time, so many generations make the check longer, never "cannot tell".
 
 `fact dev` and `fact control` ask Temporal themselves. A runner whose Temporal connection uses a JWT (`temporal.jwt`) asks the API, `POST /api/v1/runner/versions-in-use` ([Runner credentials](runner-access.md), What a pool token reaches), which asks Temporal for it. A version of a project its pools no longer serve, or of a deleted one, is never named, so it keeps no generation: the runner can no longer serve it.
 
@@ -159,7 +159,7 @@ When the API does not answer, or answers 404 from before these routes, nothing i
 
 `GET /api/v1/version` is public and read-only. It gives the API's fact version and factory SHA, where the UI and runners report errors, and the public address of Temporal.
 
-Its `open` lists every factory version with open runs, oldest first, with the project versions they are pinned to and when it stopped being current. A version this API never ran is named by the 12 characters of its build ids.
+Its `open` lists every factory version with open runs, oldest first, with the project versions they are pinned to (`built_in` for fact's built-in workflows served for the project) and when it stopped being current. A version this API never ran is named by the 12 characters of its build ids.
 
 The API records its SHA at each start, in the table `factory_versions`, and marks the one current until then as superseded. Two instances starting on the same SHA both succeed.
 

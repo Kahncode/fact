@@ -90,6 +90,24 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
         assert queues(keyed("acme", RunnerPoolSettings(name="other"))) == []  # a pool it does not serve
 
 
+async def test_the_built_ins_workspace_workers_run_apart_on_each_pool_and_never_twice_on_one_queue(
+    tmp_path: Path,
+) -> None:
+    settings, env = Settings(data_dir=tmp_path), await time_skipping_env()
+    machine = Machine("m1", {"beta/p": Slots("beta/p", MachineSlots(1), tmp_path / "slots.json")})
+    async with httpx.AsyncClient() as http:
+        workers = VersionWorkers(clients(env.client, settings), settings, http, LocalRunner(settings), None, machine)
+        pool, run = keyed("beta", RunnerPoolSettings(name="p")), RunnerPool(pool="beta/p", type="local")
+        builtin = ProjectWorkflows(
+            "beta", "beta/home", "b" * 40, Path("b"), VERSION, (), pool=pool, run=run, built_in=True
+        )
+
+        assert workers._workers(builtin) == []  # noqa: SLF001 - what `run` enters: no workspace worker
+        on_pool = sorted(w.task_queue for w in workers._pool_workers(builtin))  # noqa: SLF001 - what `run_pool` enters
+
+    assert on_pool == ["past-cap-beta.p", "runner-beta.p", "runner-beta.p-m1"]
+
+
 async def test_a_runner_serves_the_factory_project_on_the_factorys_own_pools_alone(tmp_path: Path) -> None:
     entries = [RunnerPool(pool="a/e", type="local"), RunnerPool(pool="_factory/f", type="local")]
     settings = Settings(data_dir=tmp_path)

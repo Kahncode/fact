@@ -6,7 +6,11 @@ fact's built-in workflows are the ones every project has, whatever its `.fact/` 
 
 `builtin/.fact/` is loaded once per worker generation, as the factory's `.fact/` is, from the worker's checkout or the factory's commit (`fact.worker.builtin_loader.load_builtin`): its config version is the git tree hash of `builtin/.fact`, its build id `<factory SHA, 12 characters>+<tree hash>`. `python -m fact.sdk.check builtin/.fact` checks it in CI; it has no route hook, since every task it runs names its workflow.
 
-Every runner serves it for each project it serves whose `.fact/project.yaml` reads (`fact.worker.builtin_versions.BuiltinVersions`), in that project's namespace (`fact-<project>`), as a worker deployment of its own: queue and deployment `builtin-<project>`, on the project's pool's activity queues. A refused version of the project's `.fact/` keeps a pool, so the built-ins stay served; they stop only when the project's config no longer reads at all (no pool to serve) or the project leaves the runner. A `.fact/` change never moves them: their version moves only with the worker's.
+Every runner serves it for each project it serves whose `.fact/project.yaml` reads (`fact.worker.builtin_versions.BuiltinVersions`), in that project's namespace (`fact-<project>`), as a worker deployment of its own: queue and deployment `builtin-<project>`. Once served they stay served until the project leaves the runner, whether a later version of its `.fact/` is refused or its `project.yaml` stops reading. A `.fact/` change never moves them: their version moves only with the worker's.
+
+Their workspace activities run on every pool of the project's that the runner serves, not only the one `project.yaml` names, each pool's workers apart. Why: a run stays on the pool it started on, so a change of `runner_pool` must leave its workers running.
+
+A worker generation records each project it serves them for (`Generation.builtins`), and `Generation.versions()` lists their versions beside the projects' own. An older generation therefore keeps running while an AI edit or a gate's chat is open on it, and a restart serves them again whatever became of the project's `.fact/` ([upgrades](upgrades.md#when-a-generation-stops)).
 
 Why their own deployment: a project's workflows and the built-ins change at different times, a pinned run of each finishes on its own build, and a refused `.fact/` must never stop AI edit, which is how a person fixes it.
 
@@ -22,7 +26,7 @@ A built-in run is never scored, in an experiment or benchmarked: a scorer's wait
 
 AI edit is an interactive session in which a project's admin changes the project's `.fact/` with an agent and gets a PR to review. The session works as planning's does ([interactive sessions](interactive-sessions.md), [planning](planning.md)).
 
-Its code and prompts are fact's, and its workspace is the project's registered home, whatever its `.fact/` says. A project whose `.fact/` fact refuses can therefore be edited, as its runner keeps serving the built-ins (above).
+Its code and prompts are fact's, and its workspace is the project's registered home, whatever its `.fact/` says. A project whose `.fact/` fact refuses can therefore be edited, as its runner keeps serving the built-ins (above) and the API reads nothing of its `.fact/` but `project.yaml` to start one (`fact.api.run_start_internal`).
 
 A project's edit is a session task of the project, `fact:<project>/edit-<n>` on the `edit` workflow, and a project has one at a time (an onboarding project's is its setup, a factory task: [factory project](factory-project.md)). `GET /api/v1/projects/{project}/edit` says where it is. `POST` on the same path, for admins, starts or continues it:
 
@@ -33,7 +37,7 @@ A project's edit is a session task of the project, `fact:<project>/edit-<n>` on 
 | `draft` | Resumes the saved session, the message as its next prompt. |
 | `open_pr` | Starts a new session on the same task, branch and PR. Its first context is the conversation, the PR's link and its review comments, read through the App; the message is the run's instruction. |
 
-`GET .../edit?key=<task>` reads that task's edit instead, for a chat's own page: the current one, or one that ended (`ended`), with the PR it opened and that PR's `state`, `open`, `merged` or `closed` ([Interactive sessions](interactive-sessions.md#chats)).
+`GET .../edit?key=<task>` reads that task's edit instead, for a chat's own page: the current one, or one that ended (`ended`), with the PR it opened and that PR's `state`, `open`, `merged` or `closed` ([Interactive sessions](interactive-sessions.md#chats)). A setup is read by its key too (`fact:_factory/edit-<n>`), also once its project is active.
 
 The message to an edit with an open PR takes the limit of a run's instructions (4,000 characters), not a first message's (16,000). The task's body stays the first message.
 

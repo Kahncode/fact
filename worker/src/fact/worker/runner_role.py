@@ -271,7 +271,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         projects = await _make_current(clients, served, http, settings, runner_who(machine_))
-        await builtins.sync(versions.current)  # each project's built-in workflows, whether its own load or not
+        await builtins.sync()  # each project's built-in workflows, whether its own load or not
         unserved.started(versions.workers.serves, advertiser.woken)
         _log_started(settings, generation, machine_, projects)
         watcher = asyncio.get_running_loop().create_task(versions.run(settings.worker.config_poll_seconds))

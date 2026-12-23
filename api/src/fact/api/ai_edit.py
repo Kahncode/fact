@@ -133,7 +133,8 @@ async def edit_of(session: AsyncSession, project: str, key: str) -> Edit | None:
     current = await current_edit(session, project)
     if current.task is not None and current.task.key.lower() == key.lower():
         return current
-    owner = await _owner(session, project)
+    # the key says whose task it is: a setup's stays the factory's once its project is active
+    owner = FACTORY_PROJECT if key.lower().startswith(internal_key(FACTORY_PROJECT, "")) else project
     query = select(MirroredTask).where(_edits_of(owner, project), func.lower(MirroredTask.key) == key.lower())
     task = await session.scalar(query)
     if task is None or not is_edit_task(task.key):

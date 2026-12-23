@@ -28,7 +28,7 @@ The scheduler runs in the API, not in a worker ([scheduler](scheduler.md)). Each
 
 ### The runner
 
-A runner (`worker/src/fact/worker/runner_role.py`) serves one or more pools, each keyed `<project>/<pool>`, and hosts the projects of those pools. For each project but `_factory` it runs the version's workflows on `wf-<project>`, fact's [built-in workflows](builtin-workflows.md) on `builtin-<project>` (a deployment of their own, while the project's `.fact/project.yaml` reads), and its control activities on `control`, in the project's namespace.
+A runner (`worker/src/fact/worker/runner_role.py`) serves one or more pools, each keyed `<project>/<pool>`, and hosts the projects of those pools. For each project but `_factory` it runs the version's workflows on `wf-<project>`, fact's [built-in workflows](builtin-workflows.md) on `builtin-<project>` (a deployment of their own, from the first time the project's `.fact/project.yaml` reads, on each of the project's pools it serves), and its control activities on `control`, in the project's namespace.
 
 A runner hosts a project whichever of the project's pools it serves, not only the pool the version names. A project whose runs go to a `github` pool is therefore hosted by its long-lived runner of another pool.
 

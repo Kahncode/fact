@@ -2,7 +2,8 @@
 Find an internal task to start (`fact.api.run_start`): its mirror row, its body, and its workspace's repositories.
 
 A task of a built-in workflow (`fact.core.builtin_workflows`: AI edit, an analysis, a gate's chat) runs it as a run of
-its own project (`FoundTask.built_in`): its workflow files are fact's (`builtin/.fact/workflows/`), never the project's.
+its own project (`FoundTask.built_in`): its workflow files are fact's (`builtin/.fact/workflows/`), never the project's,
+which are not even read: AI edit is how a person fixes an invalid one. Of its `.fact/`, only `project.yaml` is.
 AI edit's and an analysis's workspace is the project's home alone, from its registered row, so a `.fact/` it changes is
 never read for it. A gate's chat holds all the project's repositories, checked out on the gated run's branch
 (`gated_branch`). An onboarding project's setup is a factory project's task naming the project it sets up
@@ -14,7 +15,7 @@ from dataclasses import replace
 
 from fact.api.mirror.internal import task_of
 from fact.api.mirror.store import find
-from fact.api.project_home import HomeError
+from fact.api.project_home import HomeError, project_settings
 from fact.api.project_schedules import read_prompt
 from fact.api.run_start import FoundTask, StartError, run_number
 from fact.api.task_ref import TaskCheck, TaskReadError, project_files
@@ -30,7 +31,7 @@ from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import branch_name, gate_of_chat, is_analyze_task, is_edit_task, parse_key
-from fact.core.workflow_config import load_workflow_configs
+from fact.core.workflow_config import WorkflowConfig, load_workflow_configs
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,6 +51,14 @@ async def _internal_body(settings: Settings, ref: ProjectRef, row: MirroredTask)
         raise TaskReadError(str(exc)) from exc
 
 
+async def _builtin_files(settings: Settings, ref: ProjectRef) -> tuple[ProjectConfig, dict[str, WorkflowConfig]]:
+    """Read what a built-in workflow's run takes: the project's `project.yaml`, and fact's own workflow files."""
+    try:
+        return await project_settings(settings, ref), load_workflow_configs(builtin_root())
+    except HomeError as exc:
+        raise TaskReadError(str(exc)) from exc
+
+
 async def find_internal(
     settings: Settings, session: AsyncSession, registered: list[ProjectRef], task_key: str, project: str | None
 ) -> FoundTask:
@@ -63,15 +72,15 @@ async def find_internal(
     row = await find(session, task_key)
     if ref is None or (project is not None and project.lower() != owner) or row is None or row.minimal:
         raise StartError(404, f"Task {task_key} not found in {f'project {project}' if project else 'any project'}")
-    config, workflows = await project_files(settings, ref)
-    task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
     # a scheduled task names a workflow of its project's own `.fact/`, even one called as a built-in is
     built_in = not is_factory(ref.name) and row.cron is None and is_builtin_workflow(row.workflow)
+    config, workflows = await (_builtin_files if built_in else project_files)(settings, ref)
+    task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
     found = FoundTask(
         ref,
         config,
         TaskCheck(task=task, missing_deps=[], closed=row.state == "closed"),
-        load_workflow_configs(builtin_root()) if built_in else workflows,
+        workflows,
         workflow=row.workflow,
         due_since=row.due_since,
         scheduled=row.cron is not None,

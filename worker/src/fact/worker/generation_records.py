@@ -46,6 +46,17 @@ def record_replaced(
     generations.write(directory, updated.in_use())
 
 
+def record_builtin(settings: Settings, generation_id: str | None, version: ProjectWorkflows) -> None:
+    """Record that fact's built-in workflows are served for the project, so the generation runs while a run needs them."""
+    if generation_id is None:
+        return
+    directory = generations.generations_dir(settings.data_dir)
+    generation = generations.read(directory, generation_id)
+    if generation.builtins.get(version.project) != version.config_version:
+        builtins = {**generation.builtins, version.project: version.config_version}
+        generations.write(directory, replace(generation, builtins=builtins))
+
+
 def record_drained(settings: Settings, generation_id: str | None, version: ProjectWorkflows) -> None:
     """Forget a draining version once no run is pinned to it."""
     if generation_id is None:
@@ -61,7 +72,7 @@ def record_drained(settings: Settings, generation_id: str | None, version: Proje
 
 
 def record_dropped(settings: Settings, generation_id: str | None, project: str) -> None:
-    """Forget a project the registry no longer lists: its home SHA, config version, draining versions and refusal."""
+    """Forget a project the registry no longer lists: its home SHA, config version, draining and built-in versions, refusal."""
     if generation_id is None:
         return
     directory = generations.generations_dir(settings.data_dir)
@@ -72,6 +83,7 @@ def record_dropped(settings: Settings, generation_id: str | None, project: str) 
         configs={p: c for p, c in generation.configs.items() if p != project},
         draining={p: s for p, s in generation.draining.items() if p != project},
         incompatible={p: why for p, why in generation.incompatible.items() if p != project},
+        builtins={p: c for p, c in generation.builtins.items() if p != project},
     )
     if updated != generation:
         generations.write(directory, updated.in_use())

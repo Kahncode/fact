@@ -15,8 +15,8 @@ runner for the pool the version names, as its entry runs it (`local`: the proces
 the version's images) whose handles name the machine's queue `runner-<project>.<pool>-<machine id>`, every workspace
 activity on that queue and `prepare_workspace` on the pool's `runner-<project>.<pool>` too, polled while a slot is free
 (`activity_workers.py`). fact's built-in workflows served for a project (`ProjectWorkflows.built_in`,
-`builtin_versions.py`) are served as a version of that project: their workflow worker on `builtin-<project>`, their
-control and workspace activities as the project's own. The factory project's version is served on the factory's own
+`builtin_versions.py`) are served as a version of that project: their workflow worker on `builtin-<project>` and their
+control activities (`run`), and, apart, their workspace activities on every pool of the project's (`run_pool`). The factory project's version is served on the factory's own
 pools a runner serves alone (onboarding's workspaces); its workflows stay the control worker's. Every worker joins the
 version's deployment version (`deployments.py`), in the version's project's namespace (`namespaces.py`: the
 factory's for `_factory`), which the process registers before it serves the version when its Temporal access may
@@ -142,6 +142,8 @@ class VersionWorkers:
             return [*activity_workers(client, project, activities), workflow_worker(client, project)]
         if is_factory(project.project):  # onboarding runs on the factory's pools: its workflows are the control's
             return [w for p in self._pools(project) for w in self._pool_workers(p)]
+        if project.built_in:  # its pools' workers are apart, one stack per pool (`run_pool`)
+            return self._project_workers(project)
         return [*self._project_workers(project), *self._pool_workers(project)]
 
     def _project_workers(self, project: ProjectWorkflows) -> list[Worker]:
@@ -205,5 +207,13 @@ class VersionWorkers:
             await register_namespace(self.clients, self.settings.temporal, project.project)
         async with AsyncExitStack() as stack:
             for worker in self._workers(project):
+                await stack.enter_async_context(worker)
+            yield
+
+    @asynccontextmanager
+    async def run_pool(self, project: ProjectWorkflows) -> AsyncIterator[None]:
+        """Run the workers of the version's workspace activities on its pool alone until the context exits."""
+        async with AsyncExitStack() as stack:
+            for worker in self._pool_workers(project):
                 await stack.enter_async_context(worker)
             yield

@@ -37,6 +37,7 @@ from fact.cli.supervisor import Changes
 from fact.cli.use import PinError
 from fact.core import generations
 from fact.core.activity_contract import workflow_queue
+from fact.core.builtin_workflows import builtin_queue
 from fact.core.factory_sha import UNKNOWN
 from fact.core.generations import Generation
 from fact.core.settings import Settings
@@ -48,16 +49,22 @@ CHECK_ERRORS = (PinError, OSError)
 
 @dataclass(frozen=True)
 class Pinned:
-    """A project version open runs are pinned to."""
+    """A project version open runs are pinned to; `built_in`: fact's built-in workflows served for the project."""
 
     project: str
     build_id: str
     home_sha: str | None
     config_version: str | None
+    built_in: bool = False
 
     @property
     def version(self) -> Version:
-        return workflow_queue(self.project), self.build_id
+        return builtin_queue(self.project) if self.built_in else workflow_queue(self.project), self.build_id
+
+
+def _pinned(body: Any) -> Pinned:  # noqa: ANN401 - the API's JSON
+    built_in = bool(body.get("built_in", False))
+    return Pinned(body["project"], body["build_id"], body.get("home_sha"), body.get("config_version"), built_in)
 
 
 @dataclass(frozen=True)
@@ -84,7 +91,7 @@ def parse(body: Any) -> ApiVersion:  # noqa: ANN401 - the API's JSON
     found = tuple(
         OpenVersion(
             str(v["factory_sha"]),
-            tuple(Pinned(p["project"], p["build_id"], p.get("home_sha"), p.get("config_version")) for p in v["pinned"]),
+            tuple(_pinned(p) for p in v["pinned"]),
         )
         for v in body["open"]
     )
@@ -106,19 +113,23 @@ def with_pins(generation: Generation, pinned: Sequence[Pinned], *, newest: bool 
 
     An older generation serves only its recorded projects, so the first version of each goes in `projects`, others in
     `draining`. The newest loads each project at its head, then records it: its pinned versions all go in `draining`.
+    A built-in one goes in `builtins`: the generation's own code, never a SHA of the project's home.
     """
     projects, configs = dict(generation.projects), dict(generation.configs)
     draining = {project: dict(shas) for project, shas in generation.draining.items()}
+    builtins = dict(generation.builtins)
     served = set(generation.versions())
     for pin in pinned:
         if pin.home_sha is None or pin.config_version is None or pin.version in served:
             continue
         served.add(pin.version)
-        if newest or pin.project in projects:
+        if pin.built_in:
+            builtins[pin.project] = pin.config_version
+        elif newest or pin.project in projects:
             draining.setdefault(pin.project, {})[pin.home_sha] = pin.config_version
         else:
             projects[pin.project], configs[pin.project] = pin.home_sha, pin.config_version
-    return replace(generation, projects=projects, configs=configs, draining=draining)
+    return replace(generation, projects=projects, configs=configs, draining=draining, builtins=builtins)
 
 
 class ApiFollower:

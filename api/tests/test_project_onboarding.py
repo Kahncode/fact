@@ -218,6 +218,9 @@ async def test_a_push_to_the_homes_default_branch_makes_the_project_live_at_once
     await handle(app.state, "d-2", "push", {**push, "ref": "refs/heads/trunk"})
 
     assert (other, await _status(client)) == ("onboarding", "active")
+    setup = (await client.get(EDIT, params={"key": KEY})).json()  # its chat's own page, now that the project is live
+    assert setup["key"] == KEY
+    assert (await client.get(EDIT)).json()["state"] == "none"  # it is no edit of the project's own
 
 
 async def test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name(

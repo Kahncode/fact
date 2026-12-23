@@ -1,5 +1,6 @@
 """`fact dev --pinned` runs a control worker and a runner per generation that should run, and stops drained ones."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import psutil
@@ -10,7 +11,7 @@ from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.supervisor import Changes
 from fact.cli.use import factory_checkout
 from fact.core import generations
-from fact.core.generations import Generation
+from fact.core.generations import Generation, version_id
 from fact.core.process_records import ProcessRecord
 from fact.core.settings import Settings
 from follow_fakes import worker_specs
@@ -108,6 +109,24 @@ def test_fact_use_starts_a_new_generation_next_to_the_old_one_which_stops_once_d
     temporal.in_use = set()  # its PR merged and the run ended: DRAINED
     assert _tick(manager, clock) == Changes(stop=generations.worker_names(gen_a))  # both, as one generation
     assert _tick(manager, clock) is None
+
+
+def test_an_older_generation_keeps_its_workers_while_only_a_built_in_run_is_open_on_it(
+    settings: Settings, manager: Generations, temporal: Temporal, clock: Clock, tmp_path: Path
+) -> None:
+    manager.initial(_pin(settings, A), RunDir(tmp_path / "run"))
+    gen_a = replace(_record_home(settings, generations.newest(manager.directory)), builtins={"acme": HOME})
+    generations.write(manager.directory, gen_a)
+    _pin(settings, B)
+    temporal.in_use = {("builtin-acme", version_id(A, HOME))}  # an AI edit waits for its person; `wf-acme` drained
+
+    upgraded = _tick(manager, clock)
+
+    assert upgraded is not None
+    assert upgraded.stop == ()
+    assert _tick(manager, clock) is None
+    temporal.in_use = set()  # the edit ended
+    assert _tick(manager, clock) == Changes(stop=generations.worker_names(gen_a))
 
 
 def test_after_a_reboot_every_generation_with_runs_starts_from_its_own_pin(

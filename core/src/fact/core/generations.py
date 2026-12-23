@@ -8,7 +8,8 @@ project's home SHA and config version (the git tree hash of its `.fact/`) once i
 loads the same SHAs at every later start, and its build ids (`<factory SHA[:12]>+<config version>`) are known. It also
 records the projects it refused as incompatible, which the API holds (`refused_incompatible`). When a project's
 `.fact/` changes on its home's default branch, the worker loads the new config version and records it in place of the
-old one, which it keeps under `draining` (and serves at every later start) until no run is pinned to it. Ids are
+old one, which it keeps under `draining` (and serves at every later start) until no run is pinned to it. The runner
+also records each project it serves fact's built-in workflows for (`builtins`), a deployment of their own. Ids are
 `<n>-<factory SHA[:12]>`, `n` counting up, so the newest generation is the one with the greatest `n`: only it makes
 its versions current (`docs/spec/upgrades.md`, Upgrading while it runs). A new record comes with
 `<id>.starting`, which its control worker removes once through its start (its runner starts serving only then): a
@@ -22,6 +23,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from fact.core.activity_contract import workflow_queue
+from fact.core.builtin_workflows import builtin_queue
 
 GENERATIONS_SUBDIR = Path("run") / "generations"
 STARTING_SUFFIX = ".starting"  # `<id>.starting`: recorded, its worker not through its start yet
@@ -59,6 +61,9 @@ class Generation:
     # config version to the SHA of its base, for a version extending a repository at a ref (`extends`), so every
     # later start loads it on the same base whatever the ref says now; `stock` is the factory SHA, never recorded
     bases: dict[str, str] = field(default_factory=dict)
+    # project name to the config version (the tree hash of `builtin/.fact`) of fact's built-in workflows its runner
+    # serves for it, a refused project's included: their runs are pinned to `builtin-<project>` at this factory SHA
+    builtins: dict[str, str] = field(default_factory=dict)
 
     def in_use(self) -> Generation:
         """Return the record without the bases of config versions it no longer serves."""
@@ -85,10 +90,11 @@ class Generation:
         return bool(theirs) and set(theirs) <= set(self.versions())
 
     def versions(self) -> list[tuple[str, str]]:
-        """Return the (deployment, build id) of each recorded project's version, its draining ones included."""
+        """Return the (deployment, build id) of each version its workers serve: current, draining and built-in ones."""
         found = [(workflow_queue(p), build) for p in sorted(self.projects) if (build := self.build_id(p)) is not None]
         for project in sorted(self.draining):
             found += [(workflow_queue(project), version_id(self.factory, c)) for c in self.draining[project].values()]
+        found += [(builtin_queue(project), version_id(self.factory, c)) for project, c in sorted(self.builtins.items())]
         return found
 
     def home_pins(self) -> set[tuple[str, str]]:
@@ -156,6 +162,7 @@ def read(directory: Path, generation_id: str) -> Generation:
             incompatible=dict(data.get("incompatible", {})),
             draining={project: dict(shas) for project, shas in data.get("draining", {}).items()},
             bases=dict(data.get("bases", {})),
+            builtins=dict(data.get("builtins", {})),
         )
     except (OSError, ValueError, TypeError, KeyError) as exc:
         msg = f"cannot read generation {generation_id} at {path}: {exc}"

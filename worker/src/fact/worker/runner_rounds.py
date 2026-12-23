@@ -34,9 +34,9 @@ def config_rounds(  # noqa: PLR0913 - what its rounds act on
 
     async def before_round() -> None:
         await docker_watch.check()
-        served_now = [*versions.current.values(), *versions.draining.values(), *builtins.served.values()]
+        served_now = [*versions.current.values(), *versions.draining.values(), *builtins.on_pools.values()]
         await switch_pools(pools, served_now, machine_.images)
-        await builtins.sync(versions.current)
+        await builtins.sync()
 
     ops = version_ops(
         workers,

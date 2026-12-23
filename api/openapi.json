@@ -4639,11 +4639,16 @@
         "type": "object"
       },
       "PinnedOut": {
-        "description": "A project version open runs are pinned to: its build id and the home SHA it was loaded at.",
+        "description": "A project version open runs are pinned to: its build id and the home SHA it was loaded at.\n\n`built_in`: fact's built-in workflows served for the project (`builtin-<project>`), at the factory SHA.",
         "properties": {
           "build_id": {
             "title": "Build Id",
             "type": "string"
+          },
+          "built_in": {
+            "default": false,
+            "title": "Built In",
+            "type": "boolean"
           },
           "config_version": {
             "anyOf": [
@@ -6162,6 +6167,11 @@
       },
       "ProjectVersionOut": {
         "properties": {
+          "built_in": {
+            "default": false,
+            "title": "Built In",
+            "type": "boolean"
+          },
           "home_sha": {
             "title": "Home Sha",
             "type": "string"

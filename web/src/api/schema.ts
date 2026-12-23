@@ -5336,10 +5336,17 @@ export interface components {
         /**
          * PinnedOut
          * @description A project version open runs are pinned to: its build id and the home SHA it was loaded at.
+         *
+         *     `built_in`: fact's built-in workflows served for the project (`builtin-<project>`), at the factory SHA.
          */
         PinnedOut: {
             /** Build Id */
             build_id: string;
+            /**
+             * Built In
+             * @default false
+             */
+            built_in: boolean;
             /** Config Version */
             config_version: string | null;
             /** Home Sha */
@@ -5919,6 +5926,11 @@ export interface components {
         };
         /** ProjectVersionOut */
         ProjectVersionOut: {
+            /**
+             * Built In
+             * @default false
+             */
+            built_in: boolean;
             /** Home Sha */
             home_sha: string;
             /** Open Runs */
