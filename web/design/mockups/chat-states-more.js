@@ -93,7 +93,7 @@
   const onTask = (key, held) => {
     const t = DATA.tasks.find((each) => each.key === key);
     const why = held ? `<li>${callout("attention", "held", `<b>Held</b>: the checks failed 3 times on PR #415, <code>test_login</code> times out.`)}</li>` : "";
-    const plan = held ? "" : `<div class="row" style="justify-content:center">${split("Plan this task")}</div>`;
+    const plan = held ? "" : `<div class="row" style="justify-content:center">${btn("Plan this task", { icon: "ai" })}</div>`;
     return {
       head: { crumbs: M.taskCrumbs(key), title: t.title, state: ["queued", "Not started"] },
       rows: [why, `<li class="stack" style="align-items:center;gap:12px">${ASK}${plan}</li>`],
