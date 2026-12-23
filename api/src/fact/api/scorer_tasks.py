@@ -12,7 +12,7 @@ never in the Tasks list (`fact.api.task_filter`).
 from collections.abc import Sequence
 
 from fact.api.internal_tasks import create_internal_task
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import find
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -68,7 +68,7 @@ async def _open_task(session: AsyncSession, project: str, spec: ScorerSpec) -> N
         return
     if task.state != "open":
         task.state, task.close_reason, task.closed_at = "open", None, None
-        await refresh(session)
+        await refresh(session, [task.key])
         await session.commit()
 
 
@@ -76,4 +76,4 @@ async def _close_task(session: AsyncSession, key: str) -> None:
     task = await find(session, key)
     if task is not None and task.state == "open":
         task.state, task.close_reason, task.closed_at = "closed", DELETED, utcnow()
-        await refresh(session)
+        await refresh(session, [key])

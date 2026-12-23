@@ -5,7 +5,7 @@ A task released from its hold as it is written resolves its `task_held` (`fact.a
 seen held, or becoming held, gets a `task_held` unless it has one or a run in progress (`fact.api.held_notifications`).
 
 An issue is a full row when it carries a `fact:*` label and its repository is a project's task repository (`project`
-given), its body kept as GitHub has it; otherwise it is kept as a minimal row, without a body, while a full row references it (`compute.prune` drops it after). An
+given), its body kept as GitHub has it; otherwise it is kept as a minimal row, without a body, while a full row references it (`derived.refresh` drops it after). An
 upsert from a read without relations (a REST listing) keeps the row's relations and trust, and when the issue changed
 clears `relations_synced_at`, so the hydrate phase reads it first, and its trust, so it is not ready until then. Keys are matched case-insensitively.
 """

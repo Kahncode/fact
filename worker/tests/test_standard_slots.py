@@ -13,7 +13,7 @@ from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import run_input
-from standard_variants import Reviewed
+from standard_variants import OnlyReviewed
 from temporal_env import terminate_if_running, time_skipping_env
 
 COMMENT = Comment(
@@ -32,9 +32,9 @@ async def test_a_review_gives_the_slot_back_and_changes_requested_wait_for_a_gra
     fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[COMMENT], slot_free=False)
     fakes.review_reply = [REPLY]
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Reviewed, cached=False):
+    async with workers(env.client, fakes, OnlyReviewed, cached=False):
         handle = await env.client.start_workflow(
-            Reviewed.run, run_input(), id="run-slot", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            OnlyReviewed.run, run_input(), id="run-slot", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
         try:
             await until_status(handle, lambda s: s.waiting == WAITING_FOR_SLOT, idle=True)
@@ -50,9 +50,8 @@ async def test_a_review_gives_the_slot_back_and_changes_requested_wait_for_a_gra
         assert "review_reply" not in _prompts(fakes)  # its session waits for the grant
 
         await handle.signal(SLOT_GRANTED)  # no worker runs: the grant waits in the workflow's history
-        async with workers(
-            env.client, fakes, Reviewed, cached=False
-        ):  # a new worker replays the run, its request included
+        # a new worker, its cache empty, replays the run, its request included
+        async with workers(env.client, fakes, OnlyReviewed):
             result = await handle.result()
     finally:
         await terminate_if_running(handle)

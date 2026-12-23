@@ -1,0 +1,9 @@
+# This repository's commands, each an argv list, run in its clone in the run's workspace: the ones its CI runs.
+setup:
+  - [uv, sync, --locked]
+lint:
+  - [uv, run, ruff, check, .]
+  - [uv, run, ruff, format, --check, .]
+test:
+  - [uv, run, pytest]
+build: []

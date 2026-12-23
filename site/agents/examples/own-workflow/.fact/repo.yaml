@@ -1,0 +1,8 @@
+# This repository's commands, as its CI runs them.
+setup:
+  - [uv, sync, --locked]
+lint:
+  - [uv, run, ruff, check, .]
+test:
+  - [uv, run, pytest, -q]
+build: []

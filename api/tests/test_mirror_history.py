@@ -1,7 +1,7 @@
 """A task row a run references is history: the mirror's own clean-up never removes it, the database refuses to."""
 
 import pytest
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import delete, remove
 from fact.core.models import Project, Run
 from fact.core.task_mirror_models import MirroredTask

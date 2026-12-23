@@ -91,18 +91,18 @@ async def _remote_skipped(session: AsyncSession, settings: Settings, ref: Projec
 
 async def read_schedules_into_mirror(
     session: AsyncSession, settings: Settings, ref: ProjectRef, app: GitHubApp | None = None
-) -> int:
-    """Mirror the project's enabled scheduled tasks; return how many rows it wrote."""
+) -> set[str]:
+    """Mirror the project's enabled scheduled tasks; return the keys of the rows it wrote or removed."""
     if await _remote_skipped(session, settings, ref, app):
-        return 0
+        return set()
     try:
         files = await read_schedules(ref, app)
     except HomeError as exc:
         log.warning("task_sync_schedules_skipped", project=ref.name, error=str(exc))
-        return 0
+        return set()
     existing = await _scheduled_rows(session, ref.name)
     created = await _created_keys(session, ref.name)
-    now, written = datetime.now(UTC), 0
+    now, changed = datetime.now(UTC), set[str]()
     for file in files:
         key = internal_key(ref.name, file.name)
         if not _valid_key(key):
@@ -123,8 +123,9 @@ async def read_schedules_into_mirror(
             session.add(row)
         _fill(row, file, file.config, ref.name, now)
         await link_runs(session, row)
-        written += 1
+        changed.add(key)
     for gone in existing.values():  # deleted, renamed or disabled: its hold goes with it
+        changed.add(gone.key)
         await task_released(session, gone.key)
         await remove(session, gone)
-    return written
+    return changed

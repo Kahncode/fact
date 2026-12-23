@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from fact.api.benchmark_bases import first_run_results, task_bases
 from fact.api.internal_tasks import create_internal_task
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import find
 from fact.api.projects import registered
 from fact.api.run_start import StartError
@@ -148,5 +148,5 @@ async def delete_benchmark(session: AsyncSession, project: Project, key: str) ->
     bench, row = await benchmark_task(session, project, key)
     bench.deleted_at = utcnow()
     row.state, row.close_reason, row.closed_at = "closed", DELETED, utcnow()
-    await refresh(session)
+    await refresh(session, [key])
     await session.commit()

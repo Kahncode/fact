@@ -9,7 +9,7 @@ do, and the task sync never touches its row. There is no route for it yet.
 
 from datetime import UTC, datetime
 
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import find, link_runs
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import MirroredTask
@@ -73,7 +73,7 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
     )
     session.add(row)
     await link_runs(session, row)
-    await refresh(session)
+    await refresh(session, [key])
     await session.commit()
     log.info("internal_task_created", task_key=key, workflow=workflow)
     return row

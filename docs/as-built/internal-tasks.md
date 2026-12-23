@@ -44,7 +44,7 @@ A project's schedule folder is read from its checkout, else from its home's defa
 2. A project going live reads its own at once, whatever its task tracker: from New project, from a push, or from a sync pass (`api/src/fact/api/onboarding_activation.py`).
 3. A `push` to an active project's home default branch reads its own when a pushed commit adds, changes or removes a file under `.fact/`. When the payload cannot tell which files changed (a forced push, a new branch, no commit listed, a list at GitHub's limit of 2048, a commit without its file lists), it reads too. A project the same push made live is read once (`api/src/fact/api/webhooks/pushes.py`).
 
-The last two go through `api/src/fact/api/schedule_reads.py`: the files into the mirror, the mirror recomputed and committed, then Temporal's Schedules brought in step, as a pass does for that one project. A failure there (GitHub, Temporal, a write conflict with a pass doing the same) is logged and leaves the project live and the push recorded, for the next pass to catch up.
+The last two go through `api/src/fact/api/schedule_reads.py`: the files into the mirror, the rows they can move [recomputed](task-mirror.md#what-is-computed) and committed, then Temporal's Schedules brought in step, as a pass does for that one project. A failure there (GitHub, Temporal, a write conflict with a pass doing the same) is logged and leaves the project live and the push recorded, for the next pass to catch up.
 
 Each enabled file becomes one row. The file gives every field but the labels and `due_since`, which are fact's own and are kept.
 

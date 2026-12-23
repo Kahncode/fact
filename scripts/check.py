@@ -120,6 +120,8 @@ def lint_commands(paths: list[str]) -> list[Command]:
                 uv("python", "-m", "fact.sdk.check", ".fact"),
                 uv("python", "-m", "fact.sdk.check", "factory/.fact"),
                 uv("python", "-m", "fact.sdk.check", "builtin/.fact"),
+                # the site's docs for agents of this version follow the SDK and the authoring rules
+                uv("python", "scripts/agent_docs.py", "--check"),
             ]
     if any(is_web(path) for path in paths):
         commands += [pnpm("lint:fix"), pnpm("format"), pnpm("typecheck")]

@@ -12,6 +12,8 @@ the runs are pinned to, so a worker on an empty disk serves them again until the
 from datetime import datetime
 
 from fact.core.enums import RunStatus
+from fact.core.fact_check import FACT_REF, agent_docs_url, check_line
+from fact.core.factory_sha import UNKNOWN as UNKNOWN_SHA
 from fact.core.generations import SHORT_SHA
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
@@ -88,6 +90,18 @@ class DemoOut(BaseModel):
     now: datetime  # the snapshot's moment (`fact.core.clock`), the UI's now too (`web/src/lib/clock.ts`)
 
 
+class AgentsOut(BaseModel):
+    """What a prompt fact gives a person's coding agent names: fact's docs for agents and the check, at this factory."""
+
+    docs_url: str  # the docs for agents of the API's fact version, on sofact.dev
+    check_command: str  # `fact-check .fact` at the API's commit with only `uv`; at `main` when the commit is unknown
+
+
+def agents(factory_sha: str, fact_version: str) -> AgentsOut:
+    ref = FACT_REF if factory_sha == UNKNOWN_SHA else factory_sha
+    return AgentsOut(docs_url=agent_docs_url(fact_version), check_command=check_line(ref))
+
+
 class VersionOut(BaseModel):
     fact_version: str  # the API's `fact.core.version.VERSION`
     factory_sha: str  # the commit the API runs (`FACT_FACTORY_SHA`, else its checkout's HEAD), or `unknown`
@@ -95,6 +109,7 @@ class VersionOut(BaseModel):
     telemetry: TelemetryOut  # where the UI and the runners report their errors and analytics
     temporal: PublicTemporalOut | None = None  # None: a runner connects where its own settings say
     demo: DemoOut | None = None  # set only by the demo's server: a static snapshot, read only, its clock frozen
+    agents: AgentsOut  # the docs for agents and the check command a prompt for a person's coding agent names
 
 
 async def record_current(sessions: async_sessionmaker[AsyncSession], factory_sha: str, fact_version: str) -> None:
@@ -152,6 +167,7 @@ async def version(
         telemetry=telemetry(settings),
         temporal=None if public is None else PublicTemporalOut(**public.model_dump()),
         demo=demo,
+        agents=agents(factory_sha, fact_version),
     )
 
 

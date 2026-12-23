@@ -5,20 +5,22 @@ In fact's own repository (the home repository whose role is `factory`) it is the
 the SDK and the workflows that use it pass together. Any other project runs it with `uvx` from fact `main`, the
 version a change targets until 1.0 (there are no tags before then), as its CI does through `.github/actions/check`.
 
-Onboarding's prompt names the same command as one line for the person's agent to paste (`check_line`).
-
 The factory's own sessions (AI edit's `Script` steps) run `fact-check` and `fact-scaffold` by name
 instead (`FACT_TOOLS`): the run's worker resolves them to its own fact version's, installed on the runner ahead
 (`fact.worker.fact_tools`), never fetched during a turn.
-"""
 
-import shlex
+A person's own coding agent, in its own repository, runs it with nothing of fact installed: `check_line` is the one
+command, with only `uv` (which also fetches Python), at a commit of fact's public repository. Onboarding's prompt names
+it (`fact.api.routers.project_onboarding`), and `GET /api/v1/version` gives it at the factory's own commit, beside
+`agent_docs_url`, the docs for agents of the factory's fact version on sofact.dev (`docs/spec/site.md`, Docs).
+"""
 
 FACT_CHECK = "fact_check"  # the check's name among a `Checks` step's (`fact.core.step_inputs.Check`)
 FACTORY_ROLE = "factory"  # the role of fact's own repository in its `.fact/project.yaml`
 FACT_GIT = "https://github.com/Kahncode/fact"
 FACT_REF = "main"
 PYTHON = "3.15"
+AGENT_DOCS = "https://sofact.dev/docs/agents"  # the docs for agents, one folder per fact version (`site/README.md`)
 # fact's SDK commands a `Script` names alone (`run=["fact-check", ".fact"]`): run at the worker's own fact version
 FACT_TOOLS = frozenset({"fact-check", "fact-scaffold"})
 
@@ -37,8 +39,15 @@ def check_command(*, factory: bool, ref: str = FACT_REF, fact_dir: str = ".fact"
 
 def check_line(ref: str, fact_dir: str = ".fact") -> str:
     """
-    Return the command that checks `fact_dir` with fact at `ref`, as one line for a person's shell (onboarding's prompt).
+    Return `check_command` at `ref` as one line a person or an agent pastes into a shell.
 
-    Each argument is single-quoted where it needs it (`shlex.join`), which a POSIX shell and PowerShell both read as is.
+    Only the requirement holds spaces, so it alone is quoted, with double quotes, which bash, zsh, PowerShell and
+    cmd.exe all read as one argument; the other arguments are fact's own words.
     """
-    return shlex.join(check_command(factory=False, ref=ref, fact_dir=fact_dir))
+    argv = check_command(factory=False, ref=ref, fact_dir=fact_dir)
+    return " ".join(f'"{arg}"' if " " in arg else arg for arg in argv)
+
+
+def agent_docs_url(version: str) -> str:
+    """Return the docs for agents of fact `version`, a URL that stays once that version's docs are published."""
+    return f"{AGENT_DOCS}/{version}/"

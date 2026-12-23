@@ -3,7 +3,7 @@ Deleting a project (`docs/spec/ui-settings.md`, Deleting a project): everything 
 
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs, scores,
 upgrade restarts, lost-run records and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
-then `compute.refresh` recomputes what the others wait on), the task cursors of repositories no other project syncs,
+then `derived.refresh` recomputes what the others wait on of them), the task cursors of repositories no other project syncs,
 its people's roles (`project_access`), its audit log rows, its repositories and the project row. It refuses (`ProjectBusyError`) the factory project and a project with an open run; the project row
 is locked first, so a run start (whose insert references it) cannot slip in between the check and the delete.
 
@@ -17,7 +17,9 @@ import shutil
 from dataclasses import dataclass, field
 
 from fact.api.events import ChangeEvent, ChangeType, Publisher
-from fact.api.mirror import compute, store
+from fact.api.mirror import store
+from fact.api.mirror.affected import references
+from fact.api.mirror.derived import refresh
 from fact.api.run_counts import ACTIVE
 from fact.api.schedule_firing import wanted_schedules
 from fact.api.temporal import TemporalConnection, connect_temporal
@@ -102,9 +104,12 @@ async def _bulk(session: AsyncSession, statement: Delete) -> None:
 async def _delete_mirror(session: AsyncSession, name: str) -> None:
     """Delete the project's mirror rows and the task cursors of repositories only it syncs; recompute the rest."""
     mine = await _repos_of(session, name)
+    gone, named = set[str](), set[str]()
     for row in list(await session.scalars(select(MirroredTask).where(MirroredTask.project == name))):
+        gone.add(row.key)
+        named |= references(row)
         await store.delete(session, row)
-    await compute.refresh(session)
+    await refresh(session, gone, named)
     others = await _repos_of(session, None, besides=name)
     if gone := mine - others:
         await _bulk(session, delete(TaskCursor).where(func.lower(TaskCursor.repo).in_(gone)))
