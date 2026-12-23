@@ -569,6 +569,20 @@
         "title": "ArtifactWrite",
         "type": "object"
       },
+      "ArtifactWritten": {
+        "description": "Whether an output stream follows the step now: its runner uploads live output less often while none does.",
+        "properties": {
+          "followed": {
+            "title": "Followed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "followed"
+        ],
+        "title": "ArtifactWritten",
+        "type": "object"
+      },
       "AttemptRuns": {
         "description": "The runs that ran a stage once, twice, three times, and four times or more.",
         "properties": {
@@ -13968,7 +13982,7 @@
     },
     "/api/v1/artifact-writes": {
       "post": {
-        "description": "Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.\n\nSent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at\nstorage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).",
+        "description": "Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.\n\nSent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would find it\nonly at its slow fallback look. Stores nothing. Another pool's run is refused (403), any other file (400).\n\n`followed` tells whether a stream of this API process follows any of the step's live outputs.",
         "operationId": "artifact_written_api_v1_artifact_writes_post",
         "requestBody": {
           "content": {
@@ -13981,7 +13995,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactWritten"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {

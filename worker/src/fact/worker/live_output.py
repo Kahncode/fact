@@ -1,5 +1,5 @@
 """
-Live step output: while a step runs, its log and transcript reach the artifact store about once a second.
+Live step output: while a step runs, its log and transcript reach the artifact store, every second while followed.
 
 `LiveOutput.run` uploads each local file whole, through a presigned URL (`fact.worker.presigned`), each time it grew:
 its scrubbed copy (`fact.worker.scrubbed_output`), caught up first, never the raw file the agent writes. Like that:
@@ -9,9 +9,13 @@ the artifact. A larger file is sent less often (at most `LIVE_RATE` bytes a seco
 costs no more bandwidth than a short one. It is best effort: a failed scan or send is tried again on the next tick,
 and the upload at step end stays the final reconcile (`flush(final=True)`, the job log's).
 
-`push` sends one file now, between ticks, and tells the API it did (`POST /artifact-writes`), which wakes the output
-streams reading it at once: on S3 the API never sees the upload itself. An interactive turn pushes its transcript
-events each time it reads some (`fact.worker.harness_session`), so a person reads the reply as it is written.
+After each upload it tells the API (`POST /artifact-writes`), which wakes the output streams reading the file at once
+(on S3 the API never sees the upload itself) and answers whether anyone follows the step. While nobody does, each file
+goes only every `IDLE_TICKS` ticks, as every upload is a storage request; so it does when the API did not say.
+
+`push` sends one file now, between ticks. An interactive turn pushes its transcript events each time it reads some
+(`fact.worker.harness_session`), so a person reads the reply as it is written; from its first push on, the step's other
+outputs go at every tick too, whoever follows.
 """
 
 import asyncio
@@ -28,8 +32,9 @@ from fact.worker.scrubbed_output import ScrubbedCopy
 log = get_logger(__name__)
 
 LIVE_INTERVAL = 1.0  # seconds between looks
+IDLE_TICKS = 10  # looks between two uploads of a file while nobody follows the step
 LIVE_RATE = 512 * 1024  # bytes a second a file's uploads average at most
-WRITES_PATH = "/artifact-writes"  # where a push tells the API it uploaded
+WRITES_PATH = "/artifact-writes"  # where a live upload is told to the API
 URL_REUSE = 60.0  # seconds a presigned URL is used before asking for a new one (they live longer)
 
 
@@ -41,7 +46,7 @@ def _size(path: Path) -> int:
 
 
 class LiveOutput:
-    """Uploads each file's scrubbed copy (artifact key to copy) whole, each time it grew, every `interval` s at most."""
+    """Uploads each file's scrubbed copy (artifact key to copy) whole, each time it grew, every `interval` s or less often."""
 
     def __init__(  # noqa: PLR0913
         self,
@@ -52,11 +57,17 @@ class LiveOutput:
         *,
         rate: float = LIVE_RATE,
         clock: Callable[[], float] = time.monotonic,
+        followable: bool = True,
     ) -> None:
+        """`followable`: the files are a step's outputs, which streams follow; else the API is told nothing."""
         self._http, self._api, self._files, self._interval = http, api_base.rstrip("/"), files, interval
         self._rate, self._clock = rate, clock
         self._sent = dict.fromkeys(files, -1)  # bytes the artifact holds; -1 until the first upload emptied it
-        self._due = dict.fromkeys(files, 0.0)  # when the next upload of each file may go
+        self._due = dict.fromkeys(files, 0.0)  # when the next upload of each file may go, by its size
+        self._idle_due = dict.fromkeys(files, 0.0)  # and when it may while nobody follows the step
+        self._followable = followable
+        self._followed = False  # the API's last answer: a stream follows the step
+        self._pushed = False  # an interactive turn: a person is reading it
         self._urls: dict[str, tuple[str, float]] = {}  # key -> (presigned PUT, when it was issued)
         self._sending = asyncio.Lock()  # held by each live upload, so `retire` waits for the one in flight
         self._retired: set[str] = set()  # keys whose final upload went elsewhere: never sent again
@@ -74,22 +85,35 @@ class LiveOutput:
 
     async def push(self, key: str) -> bool:
         """
-        Upload `key`'s file now if it grew and its turn has come, then wake the API's streams reading it.
+        Upload `key`'s file now if it grew and its size lets it, then wake the API's streams reading it.
 
         Return whether it was uploaded. Best effort, as every live upload: what it did not send goes on the next tick.
         """
-        if not await self._send(key, final=False):
-            return False
+        self._pushed = True
+        return await self._send(key, final=False)
+
+    async def tell(self, key: str) -> None:
+        """Tell the API `key` was uploaded, which wakes its streams, and note whether the step is followed."""
+        self._followed = False  # unless it says so: a lost answer costs the slow pace, never needless uploads
         try:
             response = await self._http.post(self._api + WRITES_PATH, json={"key": key})
-        except httpx.HTTPError as exc:
+            response.raise_for_status()
+            self._followed = bool(response.json()["followed"])
+        except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
             log.debug("live_output_wake_failed", key=key, error=str(exc) or type(exc).__name__)
-        else:
-            if response.is_error:
-                log.debug("live_output_wake_failed", key=key, status=response.status_code)
-        return True
+
+    def _is_due(self, key: str) -> bool:
+        live = self._followed or self._pushed or not self._followable
+        return self._clock() >= (self._due[key] if live else max(self._due[key], self._idle_due[key]))
 
     async def _send(self, key: str, *, final: bool) -> bool:
+        if not await self._upload(key, final=final):
+            return False
+        if self._followable:
+            await self.tell(key)
+        return True
+
+    async def _upload(self, key: str, *, final: bool) -> bool:
         copy = self._files[key]
         try:
             await asyncio.to_thread(copy.catch_up, final=final)
@@ -97,13 +121,13 @@ class LiveOutput:
             log.warning("live_output_unscanned", key=key, error=str(exc))
         async with self._sending:  # sized under the lock: a push and a tick never send a shorter file last
             path, size = copy.path, _size(copy.path)
-            due = final or self._clock() >= self._due[key]
-            if size == self._sent[key] or not due or key in self._retired:
+            if size == self._sent[key] or not (final or self._is_due(key)) or key in self._retired:
                 return False
             if not await self._put(key, path, size):
                 return False
             self._sent[key] = size
-            self._due[key] = self._clock() + size / self._rate
+            now = self._clock()
+            self._due[key], self._idle_due[key] = now + size / self._rate, now + IDLE_TICKS * self._interval
             return True
 
     async def retire(self, key: str) -> None:

@@ -29,7 +29,7 @@ async def test_a_token_written_over_two_writes_of_one_line_is_stored_scrubbed(
     client: AsyncClient, run_id: str, tmp_path: Path
 ) -> None:
     key, local = f"runs/{run_id}/implement/1/output.log", tmp_path / "output.log"
-    live = LiveOutput(client, f"{BASE}/api/v1", {key: ScrubbedCopy(local, dict)}, interval=1)
+    live = LiveOutput(client, f"{BASE}/api/v1", {key: ScrubbedCopy(local, dict)}, interval=0)  # every flush may send
     local.write_text(f"cloning\nexport GITHUB_TOKEN={TOKEN[:12]}", encoding="utf-8", newline="\n")
     await live.flush()
     assert await _stored(client, key) == "cloning\n"  # the partial line waits for its newline

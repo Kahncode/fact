@@ -91,7 +91,7 @@ async def test_an_interactive_turn_sends_each_batch_to_the_api_before_the_next_p
     assert "first text delta reached the API" in log  # the delta's time from the harness to the API, measured
 
 
-async def test_a_background_step_keeps_the_slow_follow_and_its_events_wait_for_the_upload_tick(
+async def test_a_background_step_keeps_the_slow_follow_and_pushes_nothing(
     env: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     built: list[tuple[float, bool]] = []
@@ -107,7 +107,6 @@ async def test_a_background_step_keeps_the_slow_follow_and_its_events_wait_for_t
     await _run(env, None)
 
     assert built == [(FOLLOW_INTERVAL_S, False)]
-    assert followed.wakes == 0  # nothing pushed: the events go on the live upload's tick, then at the step's end
     stored = await env.artifact(followed.key)
     assert TOKEN not in stored
     assert INTERACTIVE_FOLLOW_INTERVAL_S < FOLLOW_INTERVAL_S

@@ -121,7 +121,10 @@ class StepContext:
         except SecretsError as exc:
             log.warning("report_failed", what="scrub step output", error=str(exc))
             return False
-        return await self._reporter.upload(key, copy.path, scrubbed=True)
+        stored = await self._reporter.upload(key, copy.path, scrubbed=True)
+        if stored and self.live_output is not None:  # a transcript's comes before the step ends: its streams see it now
+            await self.live_output.tell(key)
+        return stored
 
     async def push(self, name: str) -> bool:
         """Send the live output `name` now and wake its readers (`LiveOutput.push`); return whether it was sent."""
