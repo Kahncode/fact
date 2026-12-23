@@ -16,7 +16,7 @@ A runner also says how fact runs its own git, shell and betterleaks in its works
 
 Which runner serves a pool is the runner machine's choice, made by its `runner.pools` entry ([workers](workers.md), Pools and settings read again). A version on a `local` entry builds no sandbox image.
 
-An installed runner on Linux gets a `docker` pool only on rootless Docker or Docker Desktop: `fact runner join` and `configure` check it ([the CLI](factory-cli.md#joining-and-leaving-a-pool)). The runner itself takes any Docker, but never a container without its limits ([sandboxes](sandboxes.md#hardening)).
+An installed runner on Linux gets a `docker` pool only on rootless Docker or Docker Desktop: `fact runner join` and `configure` check it ([the CLI](factory-cli.md#joining-and-leaving-a-pool)). The runner itself takes any Docker, but never runs a task's container without its limits ([sandboxes](sandboxes.md#hardening)).
 
 ## The local runner
 

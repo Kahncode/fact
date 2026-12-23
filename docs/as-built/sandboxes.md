@@ -27,7 +27,7 @@ The container starts with these arguments, in this order:
 
 fact itself adds no bind mount and no Docker socket.
 
-**A container never runs without its limits** (`docker_cli.docker_run`). Docker refuses `--cpus` when it lacks the controller, but starts the container without `--memory` or `--pids-limit`, with a warning. Both fail the step, the second after removing the container, and on Linux the error holds the `sudo` commands that give the runner's account the controllers.
+**A run's container, a cache container and a light container never run without their limits** (`docker_cli.docker_run`). Docker refuses `--cpus` when it lacks the controller, but starts the container without `--memory` or `--pids-limit`, with a warning. Both fail the step, the second after removing the container, and on Linux the error holds the `sudo` commands that give the runner's account the controllers.
 
 ### A workflow's arguments
 
