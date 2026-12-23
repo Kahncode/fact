@@ -81,16 +81,18 @@ function Planning({ project, task }: { project: string; task: Task }) {
       model={model}
       opening={isSessionTaskKey(task.key) ? task.body : undefined}
       placeholder={placeholder(live, ready || failed)}
-      sendPrimary={!ready && !(answer.alone && answerWhy === undefined)}
+      sendPrimary={
+        (!ready || answer.commitWhy !== undefined) && !(answer.alone && answerWhy === undefined)
+      }
       discardKey={task.key}
       onPaused={() => {
         setTab("tasks");
       }}
       actions={{
         onRetry: () => {
-          commit.mutate();
+          if (answer.commitWhy === undefined) commit.mutate();
         },
-        retrying: commit.isPending,
+        retrying: commit.isPending || answer.storing,
         refused: commit.error?.message,
         detail: {
           tasks: <CreatedTasks project={project} proposal={proposal} written={written} />,
@@ -107,7 +109,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
           />
         ) : (
           <CommitButton
-            why={commitWhy(live, waiting, ready)}
+            why={commitWhy(live, waiting, ready) ?? answer.commitWhy}
             count={`${String(changes.length)} + ${String(taskCount)}`}
             label={onlyUpdates(proposal, task.key, changes.length) ? "Update task" : undefined}
             pending={commit.isPending}
@@ -137,6 +139,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
                 answer={proposal.answer}
                 instructions={answer.instructions}
                 editable={model.going && waiting && !stale && !answer.request.isSuccess}
+                error={answer.storeError}
                 onChange={answer.setInstructions}
                 onDone={answer.store}
               />

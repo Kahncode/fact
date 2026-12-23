@@ -8,7 +8,7 @@ the `read_started_tasks` control activity), never from the issue's status, which
 
 `started_refusal` says why a proposal may not be written: an edit of a started task, the session's own included, or a
 session task replaced or made to wait while one of its runs (not the committing run itself) is open and not waiting at
-a gate. A run waiting at a gate is ended by the commit (`fact.api.routers.plan_endings`), and a started task whose runs
+a gate, or dropped (`goes_on` with Drop) while one is open or left its change set open, as the card's Drop refuses. A run waiting at a gate is ended by the commit (`fact.api.routers.plan_endings`), and a started task whose runs
 all ended may be replaced or made to wait; a new task may name a started one as its parent or blocker. Commit plan checks it
 before the spec lands, and `apply_proposal` again before its first write, since a task may start in between.
 
@@ -19,7 +19,7 @@ after a write failed halfway, finishes the rest rather than refusing what it wro
 
 from datetime import datetime
 
-from fact.core.plan_subjects import SubjectFate
+from fact.core.plan_subjects import AnswerAction, SubjectFate
 from fact.core.proposal import Proposal
 from fact.core.tasks.base import is_internal
 from pydantic import BaseModel, ConfigDict, Field
@@ -32,7 +32,8 @@ class StartedRun(BaseModel):
     """
     A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.
 
-    `waiting`: it is open and waits at a gate for a person's answer.
+    `waiting`: it is open and waits at a gate for a person's answer; `in_review`: its change set is open, its PRs
+    neither merged nor closed.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -42,6 +43,7 @@ class StartedRun(BaseModel):
     url: str = ""
     open: bool
     waiting: bool = False
+    in_review: bool = False
     created_at: datetime
 
 
@@ -64,10 +66,10 @@ class StartedTasksInput(BaseModel):
 
 
 def checked_keys(proposal: Proposal, task_key: str | None) -> list[str]:
-    """Return the tasks committing `proposal` would edit, replace or make wait: what `started_refusal` needs the runs of."""
+    """Return the tasks committing `proposal` would edit, replace, make wait or drop: what `started_refusal` needs the runs of."""
     keys = [edit.key for edit in proposal.edit]
-    if _ends(proposal, task_key):
-        keys.append(task_key)  # type: ignore[arg-type] - `_ends` checked it
+    if _ends(proposal, task_key) or _drops(proposal, task_key):
+        keys.append(task_key)  # type: ignore[arg-type] - both checked it
     return list(dict.fromkeys(keys))
 
 
@@ -101,6 +103,8 @@ def started_refusal(
             f"{task_key} cannot be {_ENDED[proposal.subject]} while its run {_run_label(working)} is working: send the run "
             "an instruction, or stop it before committing again"
         )
+    if _drops(proposal, task_key) and (dropped := _drop_refusal(runs.get(task_key or "", []))) is not None:
+        problems.append(f"{task_key} cannot be dropped: {dropped}")
     return ". ".join(problems) + "." if problems else None
 
 
@@ -108,6 +112,22 @@ def _ends(proposal: Proposal, task_key: str | None) -> bool:
     """Whether the commit replaces the session's tracker task or makes it wait: a run on it may then be ended."""
     ending = proposal.subject in {SubjectFate.REPLACED, SubjectFate.WAITS}
     return task_key is not None and not is_internal(task_key) and ending
+
+
+def _drops(proposal: Proposal, task_key: str | None) -> bool:
+    """Whether the commit answers the session's tracker task with Drop."""
+    answer = proposal.answer if proposal.subject == SubjectFate.GOES_ON else None
+    dropped = answer is not None and answer.action == AnswerAction.DROP
+    return task_key is not None and not is_internal(task_key) and dropped
+
+
+def _drop_refusal(runs: list[StartedRun]) -> str | None:
+    """Say why a task with these runs may not be dropped, as its card's Drop does; None when it may."""
+    if (going := next((r for r in runs if r.open), None)) is not None:
+        return f"its run {_run_label(going)} is going: stop the run first"
+    if (review := next((r for r in runs if r.in_review), None)) is not None:
+        return f"the change set of its run {_run_label(review)} is open: close or merge its PR on GitHub"
+    return None
 
 
 def _named(key: str, runs: list[StartedRun]) -> str:

@@ -14,7 +14,7 @@ A planning session on a tracker task (its *subject*) says what becomes of it in 
 `docs/spec/planning-sessions.md`, A plan): it stays as it is, goes on with the proposal's `answer` given in the same
 click, waits for the tasks created (it depends on them, its hold released), is updated (an edit of its key marking it
 planned or ready) or is replaced (closed as not planned with a comment linking the tasks created).
-`subject_refusal` refuses a proposal whose subject does not fit, or that would leave an idea one; a session on an
+`fact.core.subject_refusal` refuses a proposal whose subject does not fit, or that would leave an idea one; a session on an
 internal task (a session task) needs none.
 
 `answer` (`TaskAnswer`) is the answer the chat proposes for its task (`docs/spec/planning-sessions.md`, An answer):
@@ -27,8 +27,8 @@ import graphlib
 from datetime import datetime
 from typing import Annotated
 
-from fact.core.plan_subjects import AnswerAction, SubjectFate, TaskAnswer
-from fact.core.tasks.base import is_internal, parse_key
+from fact.core.plan_subjects import SubjectFate, TaskAnswer
+from fact.core.tasks.base import parse_key
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, HUMAN_TYPE, WORK_TYPES, Priority
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -186,54 +186,6 @@ class Proposal(BaseModel):
         return ordered
 
 
-def subject_refusal(proposal: Proposal, task_key: str, *, idea: bool = False) -> str | None:
-    """
-    Say why committing `proposal` in a session on `task_key` does not fit what it says of that task; None when it fits.
-
-    An internal task (a session task) is not in the tracker and needs nothing. A tracker task needs `subject`; only
-    `updated` edits it, and must mark it planned or ready; `goes_on` needs the `answer`, `waits` and `replaced` a task
-    created; an `answer` goes with `goes_on`, or as a Reschedule's instructions with `waits`. An `idea` is never left
-    one: it is updated or replaced.
-    """
-    if is_internal(task_key):
-        return None
-    subject, answer = proposal.subject, proposal.answer
-    if subject is None:
-        return f"the proposal does not say what becomes of {task_key}: set subject"
-    edits = [edit for edit in proposal.edit if edit.key == task_key]
-    checks = [
-        (
-            idea and subject not in {SubjectFate.UPDATED, SubjectFate.REPLACED},
-            f"{task_key} is an idea and never stays one: set subject to updated or replaced",
-        ),
-        (
-            bool(edits) and subject != SubjectFate.UPDATED,
-            f"the proposal edits {task_key} but its subject is {subject}: only updated edits it",
-        ),
-        (
-            subject == SubjectFate.UPDATED and not any(edit.ready is not None for edit in edits),
-            f"the proposal updates {task_key} but leaves it an idea: its edit must mark it planned or ready",
-        ),
-        (
-            subject in {SubjectFate.WAITS, SubjectFate.REPLACED} and not proposal.create,
-            f"{task_key} {subject} with no task created: create the tasks it is for",
-        ),
-        (
-            subject == SubjectFate.GOES_ON and answer is None,
-            f"{task_key} goes on, but the proposal gives no answer: set answer",
-        ),
-        (
-            answer is not None and subject not in {SubjectFate.GOES_ON, SubjectFate.WAITS},
-            f"the proposal answers {task_key} but its subject is {subject}: an answer goes with goes_on",
-        ),
-        (
-            subject == SubjectFate.WAITS and answer is not None and answer.action != AnswerAction.RESCHEDULE,
-            f"{task_key} waits for the new tasks: its answer can only be reschedule, with its instructions",
-        ),
-    ]
-    return next((problem for failed, problem in checks if failed), None)
-
-
 def _check_reference(name: str, refs: list[str]) -> None:
     """Check a parent or dependency names a task of the proposal by its ref, or an existing task by its key."""
     if name in refs:
@@ -252,7 +204,7 @@ class ApplyProposalInput(BaseModel):
     `notify` sends a `task_filed` notification per task created, for a run nobody watches (`report`); a person's Apply
     (a planning Commit plan, an interactive Apply) sends none. The `follow_ups` step always sends them, on its own.
     `task_key` is the planning session's own task, which the proposal's `subject` says what becomes of (`idea`: it is
-    one, and must not stay one): replaced, it closes as not planned with a comment linking the tasks created; waits, it
+    one, and must not stay one; `human`: it is a person's, which no run follows): replaced, it closes as not planned with a comment linking the tasks created; waits, it
     is blocked by them; replaced, waits and goes_on then end it through the API (`fact.api.routers.plan_endings`).
     """
 
@@ -264,6 +216,7 @@ class ApplyProposalInput(BaseModel):
     notify: bool = False
     task_key: str | None = None
     idea: bool = False  # `task_key` is an idea (`fact:idea`)
+    human: bool = False  # `task_key` is a human task (`type:human`)
     # when the commit began writing tasks: a run created since is one its own writes may have started, never counted
     # by the started-task check (`fact.core.started_tasks`)
     writing_since: datetime | None = None

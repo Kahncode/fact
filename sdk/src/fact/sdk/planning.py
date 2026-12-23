@@ -11,7 +11,7 @@ proposal on the run (the `proposal` output). **Commit plan** is one operation, i
    link and the tasks (`fact.core.plan_message`).
 2. **Write the tasks** (`apply_proposal`, a control activity): parents first, idempotent by marker; then what the
    proposal's `subject` says of the session's own tracker task (it stays, goes on with the `answer`, waits for the
-   tasks created, is updated or is replaced: `fact.core.plan_subjects`). `fact.core.proposal.subject_refusal` refuses,
+   tasks created, is updated or is replaced: `fact.core.plan_subjects`). `fact.core.subject_refusal` refuses,
    before anything lands, a subject that does not fit, such as one leaving an idea an idea.
 3. The tasks become the run's `tasks` output, and the interactive step returns, so the run ends `succeeded`.
 
@@ -46,7 +46,7 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import APPLY_PROPOSAL, READ_STARTED_TASKS
     from fact.core.change_set_inputs import PRDescription
-    from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal, subject_refusal
+    from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal
     from fact.core.started_tasks import (
         STARTED_TASK_ERROR,
         StartedTasks,
@@ -54,7 +54,8 @@ with workflow.unsafe.imports_passed_through():
         checked_keys,
         started_refusal,
     )
-    from fact.core.tasks.github_fields import IDEA_LABEL
+    from fact.core.subject_refusal import subject_refusal
+    from fact.core.tasks.github_fields import IDEA_LABEL, is_human_task
     from fact.core.types import PRRef
     from fact.sdk.commit_error import CommitError
     from fact.sdk.component import Component
@@ -118,7 +119,7 @@ class PlanningSteps(Component):
     async def commit(self, proposal: Proposal) -> ApplyResult:
         """Land the spec, then write the tasks (module docstring); `CommitError` when either does not finish."""
         task_key = self.run.input.task.key
-        if (problem := subject_refusal(proposal, task_key, idea=self._idea())) is not None:
+        if (problem := subject_refusal(proposal, task_key, idea=self._idea(), human=self._human())) is not None:
             raise CommitError(problem)
         actions = self.run.actions
         await actions.start("Commit plan", COMMIT_STEPS)
@@ -184,6 +185,7 @@ class PlanningSteps(Component):
             notify=notify,
             task_key=task_key,
             idea=task_key is not None and self._idea(),
+            human=task_key is not None and self._human(),
             writing_since=self.writing_since,
         )
         try:
@@ -200,6 +202,10 @@ class PlanningSteps(Component):
     def _idea(self) -> bool:
         """Whether the session's task was an idea (`fact:idea`) when the run started: a commit never leaves it one."""
         return any(label.lower() == IDEA_LABEL for label in self.run.input.task.labels)
+
+    def _human(self) -> bool:
+        """Whether the session's task is a human task (`type:human`): no run follows an answer to it."""
+        return is_human_task(self.run.input.task.labels)
 
 
 def _written(result: ApplyResult) -> str:

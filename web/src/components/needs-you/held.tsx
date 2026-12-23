@@ -7,6 +7,7 @@ import { LIMITS } from "@/api/limits";
 import { isHuman, taskQuery, useReleaseTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
+import { DiscardPlan } from "@/components/needs-you/discard-plan";
 import { HumanTaskCard } from "@/components/needs-you/human-task";
 import { HandoffNoteText } from "@/components/run/run-history";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
@@ -15,7 +16,6 @@ import { overLimit } from "@/lib/limits";
 import { chatHoldsPlan, chatStarted } from "@/lib/planning-draft";
 import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 // A held task's card (it carries `fact:needs-human`), by its need (docs/spec/ui-inbox.md, Needs you
 // card): held with no run (a person's task, a hold set by hand, untrusted text), it needs a person's action and is Done
@@ -30,7 +30,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 // says why with its notification's body (`fact.api.held_notifications`: an untrusted issue's says who and how to
 // release it), else to do what the task says. A human task's (`type:human`) is its own card (`HumanTaskCard`). Done and
 // Reschedule settle the task's open chat (docs/spec/planning-sessions.md, An answer): while it holds a plan, which they
-// discard, they ask to confirm first.
+// discard, they ask to confirm first, as a human task's Done and Drop do.
 
 type RunEnd = Schemas["RunEnd"];
 type EndedRun = Pick<Schemas["RunDetail"], "end" | "manifest" | "steps">;
@@ -157,6 +157,7 @@ export function HeldCard({
         project={project}
         taskKey={taskKey}
         reason={body?.trim() ? body : DO_THE_TASK}
+        holdsPlan={holdsPlan}
         chatButton={chatButton}
       />
     );
@@ -218,30 +219,5 @@ export function HeldCard({
       {chatButton}
       {confirm}
     </NeedsYouCard>
-  );
-}
-
-/** The confirmation an answer on the card asks for while the task's chat holds a plan, which it discards. */
-function DiscardPlan({
-  action,
-  pending,
-  onConfirm,
-  onCancel,
-}: {
-  action: string;
-  pending: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <ConfirmDialog
-      question="Discard the chat's plan?"
-      deletes="The plan the task's chat holds is discarded, its spec changes with it, and the chat ends."
-      stays="The conversation stays, and the task's next run reads it."
-      action={action}
-      pending={pending}
-      onConfirm={onConfirm}
-      onCancel={onCancel}
-    />
   );
 }

@@ -7417,7 +7417,8 @@ export interface components {
          * StartedRun
          * @description A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.
          *
-         *     `waiting`: it is open and waits at a gate for a person's answer.
+         *     `waiting`: it is open and waits at a gate for a person's answer; `in_review`: its change set is open, its PRs
+         *     neither merged nor closed.
          */
         StartedRun: {
             /**
@@ -7425,6 +7426,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * In Review
+             * @default false
+             */
+            in_review: boolean;
             /** Open */
             open: boolean;
             /** Run Id */

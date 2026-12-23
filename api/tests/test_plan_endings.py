@@ -82,6 +82,7 @@ async def test_goes_on_gives_the_answer_and_only_the_committing_run_may_ask(
     drop = {"run_id": plan["id"], "subject": "goes_on", "answer": {"action": "drop"}}
 
     refused = await client.post(ENDING, json={**drop, "run_id": work["id"]})  # no planning run
+    await finish(client, work["id"], "failed")  # a task with a run going is never dropped
     dropped = await client.post(ENDING, json=drop)
     again = await client.post(ENDING, json=drop)  # the activity's retry
 
@@ -91,3 +92,36 @@ async def test_goes_on_gives_the_answer_and_only_the_committing_run_may_ask(
     issue = acme_github.issues[LATER]
     assert (issue.state, issue.reason) == ("closed", "not_planned")
     assert len([n for n, _ in acme_github.comments if n == LATER]) == 1  # dropped once
+
+
+async def test_a_human_task_that_waits_keeps_the_label_that_brings_it_to_the_inbox(
+    client: AsyncClient, acme_github: MirrorGitHub
+) -> None:
+    hold(acme_github)
+    acme_github.issues[LATER].labels.append("type:human")
+    plan = await add_run(client, "plan-1", "plan", "running")
+
+    ended = await client.post(ENDING, json={"run_id": plan["id"], "subject": "waits"})
+    answer = {"action": "reschedule"}
+    refused = await client.post(ENDING, json={"run_id": plan["id"], "subject": "goes_on", "answer": answer})
+
+    assert ended.status_code == HTTPStatus.OK, ended.text
+    assert refused.status_code == HTTPStatus.CONFLICT  # no run would follow
+    assert NEEDS_HUMAN in acme_github.issues[LATER].labels
+    assert acme_github.issues[LATER].state == "open"
+
+
+async def test_drop_with_a_plan_is_refused_while_the_change_set_is_open(
+    app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub
+) -> None:
+    hold(acme_github)
+    plan = await add_run(client, "plan-1", "plan", "running")
+    ended = await gated(app, client)
+    await finish(client, ended["id"], "failed")
+
+    drop = {"run_id": plan["id"], "subject": "goes_on", "answer": {"action": "drop"}}
+    refused = await client.post(ENDING, json=drop)
+
+    assert refused.status_code == HTTPStatus.CONFLICT
+    assert "change set is open" in refused.text
+    assert acme_github.issues[LATER].state == "open"

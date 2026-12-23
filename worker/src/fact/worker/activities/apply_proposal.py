@@ -120,7 +120,9 @@ class ApplyProposalActivities(TaskStatusActivities):
             api_url = (self._settings or get_settings()).api_url
             try:
                 async with notify_scrubbed(self._http, api_url, spec.run_id, "apply_proposal"):
-                    result = await apply(writer, spec.proposal, spec.run_id, spec.task_key, idea=spec.idea)
+                    result = await apply(
+                        writer, spec.proposal, spec.run_id, spec.task_key, idea=spec.idea, human=spec.human
+                    )
             except GitHubError as exc:
                 if permanent(exc):
                     raise ApplicationError(str(exc), non_retryable=True) from exc

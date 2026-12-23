@@ -4,6 +4,7 @@ import { ActionRow } from "@/components/plan/action-row";
 import { WhyOff } from "@/components/plan/session-actions";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Heading } from "@/components/ui/heading";
 import type { IconName } from "@/lib/icons";
 import { overLimit } from "@/lib/limits";
@@ -31,6 +32,7 @@ export function AnswerSection({
   answer,
   instructions,
   editable,
+  error,
   onChange,
   onDone,
 }: {
@@ -38,6 +40,8 @@ export function AnswerSection({
   /** The instructions as the person left them. */
   instructions: string;
   editable: boolean;
+  /** Why the edited instructions could not be stored in the plan. */
+  error?: Error | null;
   onChange: (instructions: string) => void;
   /** The field lost focus: an answer that goes with the plan stores them then. */
   onDone?: () => void;
@@ -55,6 +59,11 @@ export function AnswerSection({
         ) : (
           instructions && <p className="text-sm whitespace-pre-wrap">{instructions}</p>
         ))}
+      {error && (
+        <Callout tone="error" role="alert">
+          Could not store the edit: {error.message}
+        </Callout>
+      )}
     </section>
   );
 }

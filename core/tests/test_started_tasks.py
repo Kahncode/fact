@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 
 import pytest
-from fact.core.plan_subjects import SubjectFate
+from fact.core.plan_subjects import AnswerAction, SubjectFate, TaskAnswer
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit
 from fact.core.started_tasks import StartedRun, StartedTasks, checked_keys, started_refusal
 
@@ -13,14 +13,18 @@ NEW = ProposedTask(ref="new", title="feat: the follow-up", parent=OTHER, depends
 EDIT_SUBJECT = Proposal(create=[NEW], edit=[TaskEdit(key=SUBJECT, ready=True)], subject=SubjectFate.UPDATED)
 EDIT_OTHER = Proposal(create=[NEW], edit=[TaskEdit(key=OTHER, title="changed")], subject=SubjectFate.REPLACED)
 REPLACE = Proposal(create=[NEW], subject=SubjectFate.REPLACED)
+DROP = Proposal(create=[NEW], subject=SubjectFate.GOES_ON, answer=TaskAnswer(action=AnswerAction.DROP))
 WAIT = Proposal(create=[NEW], subject=SubjectFate.WAITS)
 
 
 T0 = datetime(2026, 12, 1, tzinfo=UTC)
 
 
-def _runs(*runs: tuple[str, str, bool], at: datetime = T0, waiting: bool = False) -> StartedTasks:
-    started = [StartedRun(task_key=k, run_id=r, open=o, waiting=o and waiting, created_at=at) for k, r, o in runs]
+def _runs(
+    *runs: tuple[str, str, bool], at: datetime = T0, waiting: bool = False, in_review: bool = False
+) -> StartedTasks:
+    facts = {"created_at": at, "in_review": in_review}
+    started = [StartedRun(task_key=k, run_id=r, open=o, waiting=o and waiting, **facts) for k, r, o in runs]
     return StartedTasks(runs=started)
 
 
@@ -38,6 +42,9 @@ def _runs(*runs: tuple[str, str, bool], at: datetime = T0, waiting: bool = False
         (EDIT_SUBJECT, _runs((SUBJECT, "r1", False)), [SUBJECT, "r1", "rather than update it"]),
         (REPLACE, _runs((SUBJECT, "r1", True)), [SUBJECT, "r1", "cannot be replaced while", "working"]),
         (WAIT, _runs((SUBJECT, "r1", True)), [SUBJECT, "r1", "cannot be made to wait while"]),
+        (DROP, _runs((SUBJECT, "r1", False)), None),
+        (DROP, _runs((SUBJECT, "r1", True), waiting=True), [SUBJECT, "r1", "cannot be dropped", "going"]),
+        (DROP, _runs((SUBJECT, "r1", False), in_review=True), [SUBJECT, "r1", "cannot be dropped", "change set"]),
     ],
 )
 def test_it_refuses_an_edit_of_a_started_task_and_ending_one_whose_run_works(
@@ -64,4 +71,5 @@ def test_a_run_created_once_the_commit_began_writing_never_counts(created_at: da
 def test_it_checks_the_edited_tasks_and_a_subject_it_ends_never_a_parent_or_blocker() -> None:
     assert checked_keys(EDIT_OTHER, SUBJECT) == [OTHER, SUBJECT]
     assert checked_keys(WAIT, SUBJECT) == [SUBJECT]
+    assert checked_keys(DROP, SUBJECT) == [SUBJECT]
     assert checked_keys(REPLACE, "fact:acme/session-1") == []  # a session task is never replaced in the tracker

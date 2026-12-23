@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fact.core.enums import RunStatus, RunTrigger
-from fact.core.models import Project, Run
+from fact.core.models import Project, Run, RunOutputRow
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -33,10 +33,16 @@ async def test_it_lists_the_runs_that_started_each_task_but_planning_runs(app: F
                 run("r-unasked", "gh:Kahncode/fact#3", 0),
             ]
         )
+        await session.flush()
+        session.add(RunOutputRow(run_id="r-failed", key="change_set", output_type="change_set", state="open", data={}))
+        session.add(
+            RunOutputRow(run_id="r-built-in", key="change_set", output_type="change_set", state="merged", data={})
+        )
 
     response = await client.get("/api/v1/projects/fact/started-tasks", params=[("key", EDITED), ("key", OTHER)])
 
     assert response.status_code == 200  # noqa: PLR2004
     runs = [(r["task_key"], r["run_id"], r["open"]) for r in response.json()["runs"]]
+    assert [r["run_id"] for r in response.json()["runs"] if r["in_review"]] == ["r-failed"]  # merged: no longer
     assert response.json()["runs"][0]["created_at"].startswith("2026-12-01T00:01")
     assert runs == [(EDITED, "r-failed", False), (EDITED, "r-open", True), (OTHER, "r-built-in", False)]

@@ -10214,12 +10214,17 @@
         "type": "string"
       },
       "StartedRun": {
-        "description": "A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.\n\n`waiting`: it is open and waits at a gate for a person's answer.",
+        "description": "A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.\n\n`waiting`: it is open and waits at a gate for a person's answer; `in_review`: its change set is open, its PRs\nneither merged nor closed.",
         "properties": {
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "in_review": {
+            "default": false,
+            "title": "In Review",
+            "type": "boolean"
           },
           "open": {
             "title": "Open",

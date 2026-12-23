@@ -1,8 +1,10 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
 
+import { LIMITS } from "@/api/limits";
 import { PlanningChat } from "@/routes/plan";
-import { COMPLETE, KEY, RUN, SESSION, serve } from "@/routes/plan.fixtures";
+import { COMPLETE, KEY, PROPOSAL, RUN, SESSION, serve } from "@/routes/plan.fixtures";
 import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -60,4 +62,46 @@ test("the planner's Drop drops the task from its chat", async () => {
   await vi.waitFor(() => {
     expect(dropped).toEqual([{ note: "", chat: true }]);
   });
+});
+
+const field = () => screen.findByRole("textbox", { name: /Instructions for the next run/ });
+
+test("an answer the planner proposes after an edit replaces the edit", async () => {
+  const propose = (instructions: string) => {
+    const answer = { action: "reschedule", instructions };
+    serve({ ...SESSION, output: { create: [], edit: [], answer } }, NO_SPEC);
+  };
+  propose("Retry.");
+  const { client } = renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+  fireEvent.change(await field(), { target: { value: "Retry twice." } });
+  expect(await field()).toHaveValue("Retry twice.");
+
+  propose("Retry with a longer timeout.");
+  await act(() => client.invalidateQueries({ queryKey: ["runs", "session"] }));
+
+  await expect.poll(async () => (await field()).textContent).toBe("Retry with a longer timeout.");
+});
+
+test("Commit plan waits while the edited instructions of its answer are not stored", async () => {
+  const answer = { action: "reschedule", instructions: "Retry." };
+  serve({ ...COMPLETE, output: { ...PROPOSAL, subject: "goes_on", answer } }, NO_SPEC);
+  server.use(
+    http.untyped.put("/api/v1/runs/:runId/session/output", () =>
+      HttpResponse.json({ detail: "the run is not waiting" }, { status: 409 }),
+    ),
+  );
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+  const commit = () => screen.getByRole("button", { name: /Commit plan/ });
+  const input = await field();
+  expect(commit()).toBeEnabled();
+
+  fireEvent.change(input, { target: { value: "x".repeat(LIMITS.ReleaseIn.instructions + 1) } });
+  expect(commit()).toBeDisabled(); // too long: never stored
+  fireEvent.change(input, { target: { value: "Retry twice." } });
+  fireEvent.blur(input);
+
+  expect(await screen.findByText(/Could not store the edit: the run is not waiting/)).toBeVisible();
+  expect(commit()).toBeDisabled();
+  fireEvent.change(input, { target: { value: "Retry." } }); // the plan's own again
+  expect(commit()).toBeEnabled();
 });

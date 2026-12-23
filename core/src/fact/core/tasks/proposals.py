@@ -23,7 +23,8 @@ from typing import Protocol, runtime_checkable
 
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.plan_subjects import SubjectFate
-from fact.core.proposal import ApplyResult, Proposal, ProposedTask, TaskEdit, subject_refusal
+from fact.core.proposal import ApplyResult, Proposal, ProposedTask, TaskEdit
+from fact.core.subject_refusal import subject_refusal
 from fact.core.tasks.base import TaskStatus, is_internal
 from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, PRIORITIES, WORK_TYPES, Priority
@@ -229,17 +230,23 @@ async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> lis
     return dropped
 
 
-async def apply(
-    writer: TaskWriter, proposal: Proposal, run_id: str, task_key: str | None = None, *, idea: bool = False
+async def apply(  # noqa: PLR0913 - the session's task and what it is
+    writer: TaskWriter,
+    proposal: Proposal,
+    run_id: str,
+    task_key: str | None = None,
+    *,
+    idea: bool = False,
+    human: bool = False,
 ) -> ApplyResult:
     """
     Write `proposal` through `writer`: the tasks to create in dependency order, then the edits, then its subject.
 
-    `task_key` is the planning session's own task (`idea`: it is one): a proposal whose subject does not fit it is
+    `task_key` is the planning session's own task (`idea`, `human`: it is one): a proposal whose subject does not fit it is
     refused (`ValueError`, `subject_refusal`) before anything is written; one that replaces it closes it last, one that
     makes it wait links it to each task created.
     """
-    if task_key is not None and (problem := subject_refusal(proposal, task_key, idea=idea)) is not None:
+    if task_key is not None and (problem := subject_refusal(proposal, task_key, idea=idea, human=human)) is not None:
         raise ValueError(problem)
     keys: dict[str, str] = {}
     dropped: dict[str, list[str]] = {}

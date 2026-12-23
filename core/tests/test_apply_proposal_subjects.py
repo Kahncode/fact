@@ -3,7 +3,8 @@
 import pytest
 from fact.core.github import GitHubError
 from fact.core.plan_subjects import AnswerAction, TaskAnswer
-from fact.core.proposal import Proposal, ProposedTask, TaskEdit, subject_refusal
+from fact.core.proposal import Proposal, ProposedTask, TaskEdit
+from fact.core.subject_refusal import subject_refusal
 from fact.core.tasks.proposals import apply
 from fake_github_tracker import REPO, FakeTracker, source
 
@@ -49,6 +50,24 @@ def test_a_proposal_says_what_becomes_of_its_sessions_tracker_task(
 
     assert (problem is None) if refused is None else (refused in (problem or ""))
     assert subject_refusal(proposal, "fact:acme/plan-1", idea=idea) is None  # a session task is not in the tracker
+
+
+@pytest.mark.parametrize(
+    ("subject", "answer", "refused"),
+    [
+        ("goes_on", TaskAnswer(action="reschedule"), "done or drop"),  # no run would follow
+        ("goes_on", TaskAnswer(action="done", instructions="Then retry."), "takes no instructions"),
+        ("goes_on", TaskAnswer(action="done"), None),
+        ("waits", RESCHEDULE, "takes no instructions"),
+        ("waits", None, None),
+    ],
+)
+def test_a_human_task_is_given_no_answer_for_a_next_run(
+    subject: str, answer: TaskAnswer | None, refused: str | None
+) -> None:
+    problem = subject_refusal(Proposal(subject=subject, create=[A], answer=answer), SUBJECT, human=True)
+
+    assert (problem is None) if refused is None else (refused in (problem or ""))
 
 
 async def test_an_idea_left_an_idea_is_refused_before_anything_is_written() -> None:
