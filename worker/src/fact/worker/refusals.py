@@ -45,7 +45,6 @@ MACHINE_PROBLEMS = {
     GIT: "git cannot reach a project's home",
     FILESYSTEM: "a disk or file-system error",
     LOAD: "a project version cannot be loaded",
-    SECRET: "a secret a harness needs is missing from its environment",  # pragma: allowlist secret
 }
 
 

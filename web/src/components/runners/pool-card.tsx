@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { LIMITS } from "@/api/limits";
 import { usePausePool, useResumePool } from "@/api/pool-queries";
+import { CodeSpans } from "@/components/home/banners";
 import { Icon } from "@/components/icons";
 import { OpenPanel, type Panel } from "@/components/runners/open-panel";
 import { RunnerTable, type OpenRunner } from "@/components/runners/runner-table";
@@ -197,7 +198,18 @@ export function PoolCard({ project, pool }: { project: string; pool: Pool }) {
       )}
       {pool.pause && (
         <p className="text-sm text-muted-foreground">
-          Paused: &ldquo;{pool.pause.reason}&rdquo; Runs already going carry on; no new run starts.
+          {pool.pause.set_by === "fact" ? (
+            <>
+              <CodeSpans text={pool.pause.reason} />{" "}
+              {pool.pause.file ? "Fix the workflow" : "Fix it on that machine"}, then resume the
+              pool.
+            </>
+          ) : (
+            <>
+              Paused: &ldquo;{pool.pause.reason}&rdquo; Runs already going carry on; no new run
+              starts.
+            </>
+          )}
         </p>
       )}
       {open && (

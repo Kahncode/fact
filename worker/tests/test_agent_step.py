@@ -18,7 +18,14 @@ from agent_env import (
     handle,  # noqa: F401 - fixture
     result,
 )
-from fact.core.harness_protocol import REQUEST_ENV, SESSION_END_OUTPUT, ProgressEvent, ToolDenial, event_line
+from fact.core.harness_protocol import (
+    MISSING_SECRETS_OUTPUT,
+    REQUEST_ENV,
+    SESSION_END_OUTPUT,
+    ProgressEvent,
+    ToolDenial,
+    event_line,
+)
 from fact.sdk import harness as harness_value
 from fact.sdk import secret
 from fact.worker.prompts import BASE_OUTPUT_SCHEMA, task_block
@@ -149,12 +156,12 @@ async def test_a_secret_value_stays_out_of_the_payloads_log_and_transcripts(env:
     assert "[scrubbed]" in stored[1]
 
 
-async def test_a_secret_missing_from_the_pool_fails_the_step_as_a_factory_error(env: Env) -> None:
+async def test_a_secret_missing_from_the_pool_is_a_credential_error_that_names_it(env: Env) -> None:
     env.pool_env = {}
     harness = FakeHarness()
     got = await env.run(harness)
     assert (got.outcome, got.outputs[SESSION_END_OUTPUT]) == ("failed_error", "credential_error")
-    assert "CLAUDE_CODE_OAUTH_TOKEN" in got.summary
+    assert got.outputs[MISSING_SECRETS_OUTPUT] == ["CLAUDE_CODE_OAUTH_TOKEN"]
     assert harness.records() == []  # nothing ran
 
 

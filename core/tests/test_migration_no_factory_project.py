@@ -8,7 +8,7 @@ from fact.core.db import database_url, render
 from fact.core.migrate import upgrade
 from fact.core.settings import Settings
 
-BEFORE = "a1c3e5b7d9f2"
+BEFORE = "d4b8e2f6a0c3"
 NO_FACTORY = "c5e7a9b1d3f4"
 NOW = datetime(2026, 12, 23, tzinfo=UTC)
 OF_RUNS = ("run_outputs", "notifications", "upgrade_restarts", "lost_runs")
@@ -37,6 +37,7 @@ def _seed(conn: sa.Connection) -> None:
         _insert(conn, "steps", id=f"s{id_}", run_id=f"r{id_}")
         for table in OF_RUNS:
             _insert(conn, table, run_id=f"r{id_}")
+        _insert(conn, "pool_audit_log", run_id=f"r{id_}", project_id=id_)
         _insert(conn, "repositories", project_id=id_, full_name=f"o/{name}")
 
 
@@ -60,7 +61,7 @@ def test_the_factory_project_goes_with_its_runs_and_every_other_project_keeps_it
             ).all()
             assert [tuple(row) for row in projects] == [("local", "default", 1), ("acme", "default", 0)]
             assert conn.execute(sa.text("SELECT name FROM organizations")).all() == [("default",)]
-            for table in ("steps", *OF_RUNS):
+            for table in ("steps", "pool_audit_log", *OF_RUNS):
                 left = conn.execute(sa.text(f"SELECT run_id FROM {table} ORDER BY run_id")).all()  # noqa: S608
                 assert left == [("r2",), ("r3",)], table
             assert conn.execute(sa.text("PRAGMA foreign_key_check")).all() == []

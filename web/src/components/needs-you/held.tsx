@@ -11,7 +11,7 @@ import { DiscardPlan } from "@/components/needs-you/discard-plan";
 import { HumanTaskCard } from "@/components/needs-you/human-task";
 import { HandoffNoteText } from "@/components/run/run-history";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
-import { usePlan } from "@/components/tasks/use-plan";
+import { OPEN_CHAT, TaskChatButton } from "@/components/tasks/task-chat-button";
 import { overLimit } from "@/lib/limits";
 import { chatHoldsPlan, chatStarted } from "@/lib/planning-draft";
 import { sentence } from "@/lib/format";
@@ -23,8 +23,8 @@ import { Button } from "@/components/ui/button";
 // Reschedule, with the last run to open. Neither has Stop: no run is open but a chat's. Both release the hold
 // (`POST .../release`), with the optional instructions for the task's next run written above their buttons (one card
 // wherever it shows). Chat, the card's last action, is for a person who would rather discuss the task than do what it
-// asks: it opens the task's chat, starting nothing, and the person's first message there starts its run. A chat never
-// releases the hold, so the card stays while it goes, its button reading Open chat once the chat started (its planning
+// asks: it opens the task's chat, starting nothing, and the person's first message there starts its run, or it gives the
+// prompt for their own agent (`TaskChatButton`). A chat never releases the hold, so the card stays while it goes, its button reading Open chat once the chat started (its planning
 // run open, or a draft), which opens it again. A run that ended `needs_human` from one of the
 // framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
 // says why with its notification's body (`fact.api.held_notifications`: an untrusted issue's says who and how to
@@ -47,6 +47,7 @@ function attempts(limit: number): string {
 function endedHow(end: RunEnd): string {
   if (end.cause === "timed_out") return "timed out.";
   if (end.cause === "not_passed") return "did not pass.";
+  if (end.cause === "code_error") return "met an error in the workflow's code.";
   return end.limit == null
     ? "ran out of attempts."
     : `still not passing after ${attempts(end.limit)}.`;
@@ -67,6 +68,16 @@ function stageEnd(run: EndedRun & { end: RunEnd }): {
     </>
   );
   return { reason, stepId: step?.id };
+}
+
+/** Why the task is held, in words, for its chat's prompt. */
+function heldWhy(
+  end: RunEnd | null | undefined,
+  body: string | undefined,
+  reason: string | undefined,
+) {
+  if (end) return `The run's stage ${end.stage} ${endedHow(end)}`;
+  return body?.trim() ? body : (reason ?? DO_THE_TASK);
 }
 
 export function HeldCard({
@@ -94,7 +105,6 @@ export function HeldCard({
   run?: EndedRun | undefined;
 }) {
   const release = useReleaseTask(project);
-  const open = usePlan(project);
   // the task as its page or the inbox's item already loads it, never fetched here: a human task's hold is its own card
   const task = useQuery({ ...taskQuery(project, taskKey), enabled: false });
   const [instructions, setInstructions] = useState("");
@@ -139,17 +149,13 @@ export function HeldCard({
   const error = release.error?.message;
   const started = task.data ? chatStarted(task.data) : false;
   const chatButton = (
-    <Button
-      writes
+    <TaskChatButton
+      project={project}
+      taskKey={taskKey}
+      label={started ? OPEN_CHAT : "Chat"}
       size="sm"
-      variant="secondary"
-      onClick={() => {
-        open(taskKey);
-      }}
-    >
-      <Icon name="ai" />
-      {started ? "Open chat" : "Chat"}
-    </Button>
+      held={heldWhy(run?.end, body, reason)}
+    />
   );
   if (!runId && task.data && isHuman(task.data)) {
     return (

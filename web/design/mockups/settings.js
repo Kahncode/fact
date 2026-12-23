@@ -7,7 +7,7 @@
 
   function general(n) {
     const tracker = `GitHub Issues on <code>acme/atlas</code>`;
-    const pairs = [["Name", mono(DATA.project)], ["Task tracker", tracker], ["fact versions", mono("~0.28.0")], ["Plan workflow", mono("plan")], ["Agent harnesses", "In each workflow's code"]];
+    const pairs = [["Name", mono(DATA.project)], ["Task tracker", tracker], ["fact versions", mono(">=0.28")], ["Plan workflow", mono("plan")], ["Agent harnesses", "In each workflow's code"]];
     return P.section("General", P.fields(pairs, n), P.pen());
   }
 
@@ -62,7 +62,7 @@
   /** The page's sections, in the app's order. */
   function sections(state, n) {
     if (state === "Config unreadable") {
-      const noPool = P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, btn("Fix with AI", { size: "sm", icon: "ai", to: ["chat"] }));
+      const noPool = P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"] }));
       return errorBox(`Could not read ${P.FILE}: line 14: mapping values are not allowed here`) + workflows("Workflows error", n) + P.runnersSection(noPool) + P.dangerZone({}, n);
     }
     const runners = P.runnersSection(P.poolCard("docker", { keys: ["mbp", "build"] }, n));

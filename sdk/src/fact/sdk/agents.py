@@ -2,7 +2,8 @@
 Agent sessions, a component of the run: run a session and resume it when that may help.
 
 When to resume is decided in `fact.sdk.sessions`. A session the account's usage limit refused is no failure: the run
-waits for the reset and resumes the same session (`fact.sdk.pool_holds`), as many times as it is refused. Before each
+waits for the reset and resumes the same session (`fact.sdk.pool_holds`), as many times as it is refused, and a
+session the machine could not sign in for waits until a person fixed it (`fact.sdk.runner_configuration`). Before each
 session, a paused pool holds the run (`PoolHoldSteps.before_step`).
 
 The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the library steps. `AgentSteps` uses the run's
@@ -10,9 +11,8 @@ The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the libra
 `activity` and `pull_requests.remember`.
 """
 
-from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
-from typing import Any
+from dataclasses import replace
+from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
@@ -26,8 +26,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
     from fact.sdk.asking import need_of, resume_context, stopped_by, superseded
     from fact.sdk.component import Component
-    from fact.sdk.pool_holds import LIMIT_RESUMED, limit_refused
     from fact.sdk.run_instructions import received, with_run_instructions
+    from fact.sdk.session_calls import Call, Options, Turn, waited
     from fact.sdk.sessions import (
         INTERRUPTED,
         MAX_ERROR_RETRIES,
@@ -44,26 +44,6 @@ with workflow.unsafe.imports_passed_through():
 
 
 NOTHING_TO_DO = "nothing_to_do"  # an answer's `status` when nothing in the repositories needs changing
-
-
-@dataclass(frozen=True)
-class Turn:
-    """An interactive step's turn: the answer schema its `reply` and `output` add, and whether it checkpoints."""
-
-    output_schema: dict[str, Any]
-    writes: bool = True
-    message_at: datetime | None = None  # when the person's message was taken: the turn is timed from it
-
-
-@dataclass(frozen=True)
-class _Options:
-    writes: bool = True
-    turn: Turn | None = None
-    message: bool = False  # `context` is the person's message to the resumed session
-    harness: Harness | None = None  # the step's own (`Agent(harness=...)`); None: its workflow's, else the SDK's
-    set_up: bool = True  # False: the checkout without the repositories' setup (`Run.checkout`)
-    hand_back: HandBack | None = None  # takes a blocked result back before it is resumed or asked (`fact.sdk.sessions`)
-    instructions: str | None = None  # an interactive turn's step context, as the harness's instructions on every turn
 
 
 class AgentSteps(Component):
@@ -112,7 +92,7 @@ class AgentSteps(Component):
         `hand_back` sees each blocked result first (`fact.sdk.sessions.HandBack`): one it takes back is returned at once,
         neither resumed nor asked about (a CI fix's temporary cause, `fact.sdk.ci_reruns`).
         """
-        options = _Options(writes=writes, harness=harness, set_up=set_up, hand_back=hand_back)
+        options = Options(writes=writes, harness=harness, set_up=set_up, hand_back=hand_back)
         result = await self._resumed(stage_id, prompt, context, None, options)
         acted = False  # a person did what the session asked (an action gate's Done)
         while ask and not handed_back(result) and (need := need_of(result)) is not None:
@@ -157,11 +137,11 @@ class AgentSteps(Component):
         session is (`_resumed`), but never asks a person: one is already there.
         """
         as_is = resume is not None or instructions is not None  # `message` is the prompt as it is
-        options = _Options(writes=turn.writes, turn=turn, message=as_is, harness=harness, instructions=instructions)
+        options = Options(writes=turn.writes, turn=turn, message=as_is, harness=harness, instructions=instructions)
         return await self._resumed(stage_id, prompt, message, resume, options)
 
     async def _resumed(
-        self, stage_id: str, prompt: str, context: str, resume: str | None, options: _Options
+        self, stage_id: str, prompt: str, context: str, resume: str | None, options: Options
     ) -> StepResult:
         """
         Run (or resume) a session, resuming it as `fact.sdk.sessions` says; return its last step's result.
@@ -182,12 +162,9 @@ class AgentSteps(Component):
                 workflow.logger.warning("%s: worker stopped during the session; resuming %s", stage_id, resume)
                 context, options = INTERRUPTED, replace(options, message=False)
                 continue
-            if limit_refused(result):  # no failure: it waits for the reset, then the same session goes on
-                resume = result.session_id if can_resume else None
-                await self.run.pool_holds.wait_for_reset(stage_id, result, resume)
-                again = resume is not None and options.message  # a person's message, maybe never read: sent again
-                context = context if again else LIMIT_RESUMED if resume else first_context
-                options = replace(options, message=again)
+            going = await waited(self.run, stage_id, result, first_context, Call(resume, context, options))
+            if going is not None:  # no failure: it goes on, counting no retry
+                resume, context, options = going.resume, going.context, going.options
                 continue
             retry = error_retry_context(result)
             if retry is not None and errors < MAX_ERROR_RETRIES:
@@ -212,7 +189,7 @@ class AgentSteps(Component):
             options = replace(options, message=False)
 
     async def _agent_session(
-        self, stage_id: str, prompt: str, context: str, resume: str | None, options: _Options
+        self, stage_id: str, prompt: str, context: str, resume: str | None, options: Options
     ) -> StepResult:
         run = self.run.input
         await self.run.pool_holds.before_step(stage_id, resume)  # a paused pool holds the run here

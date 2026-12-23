@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import type { Schemas } from "@/api/client";
 import { projectPoolsQuery } from "@/api/pool-queries";
 import { projectProblemsQuery } from "@/api/queries";
-import { FixWithAi } from "@/components/home/banners";
+import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import { PoolCard } from "@/components/runners/pool-card";
 import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
 import { Empty, ErrorState, Loading } from "@/components/states";
@@ -30,7 +30,9 @@ function NoPools({ project }: { project: string }) {
           fact cannot read <code>{PROJECT_FILE}</code>, which declares the pools. Once it is fixed,
           connect a runner here.
         </span>
-        {refused && <FixWithAi project={project} problem={refused} />}
+        {refused?.refusal && (
+          <FixWithAi project={project} fix={{ refusal: refused.refusal, error: refused.detail }} />
+        )}
       </div>
     </Empty>
   );

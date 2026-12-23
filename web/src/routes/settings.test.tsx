@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
+import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { SettingsPage } from "@/routes/settings";
 import { NO_DELETE, serve, type State } from "@/routes/settings.fixtures";
 import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";

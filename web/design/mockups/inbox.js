@@ -14,6 +14,7 @@ const INBOX = (() => {
     secret_scrubbed: { icon: "secret", tone: "waiting", label: "Secret scrubbed" },
     default_branch_red: { icon: "failed", tone: "waiting", label: "Default branch red" },
     runner_problem: { icon: "error", tone: "waiting", label: "Runner problem" },
+    pool_paused: { icon: "held", tone: "muted", label: "Pool paused" },
   };
 
   /** `NotificationTypeIcon`: 24 px in a row, 20 px (`sm`) in the pane and on the card. */
@@ -85,7 +86,7 @@ const INBOX = (() => {
     const stop = o.phone
       ? btn("", { variant: "ghost", size: "icon-sm", icon: "actions", aria: "More actions", disabled: o.readOnly })
       : btn(`Stop${o.keys ? ` ${kbd("x")}` : ""}`, { variant: "destructive", size: "sm", icon: "stop", disabled: o.readOnly || o.stopping });
-    const chat = btn("Chat", { size: "sm", icon: "ai", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
+    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
     const actions = o.phone ? primary + chat + stop : primary + stop + chat;
     const hint = o.readOnly && !o.phone ? `<span class="fx-tip" role="tooltip">${VIEWER_HINT}</span>` : "";
     return needsCard({ look: f.look, reason: f.reason, body, actions }).replace("</section>", `${hint}</section>`);
@@ -98,7 +99,7 @@ const INBOX = (() => {
     const off = o.readOnly || note.over;
     const approve = btn(`${o.approve ?? "Approve"}${o.keys ? ` ${kbd("a")}` : ""}`, { variant: "default", size: "sm", icon: "approve", disabled: off });
     const decline = btn(`${o.decline ?? "Decline"}${o.keys ? ` ${kbd("x")}` : ""}`, { size: "sm", icon: "decline", disabled: off });
-    const chat = btn("Chat", { size: "sm", icon: "ai", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
+    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
     return needsCard({ look: "instruction", reason: "Choose how the run goes on.", body, actions: approve + decline + chat });
   }
 

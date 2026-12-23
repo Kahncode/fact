@@ -14,7 +14,7 @@ test("an onboarding project opens on its checklist, with the prompt for the pers
   await expect(page).toHaveURL(/\/projects\/widgets\/onboarding$/);
 
   await expect(page.getByRole("heading", { name: "Set up widgets" })).toBeVisible();
-  const prompt = page.getByLabel("The prompt");
+  const prompt = page.getByLabel("The prompt", { exact: true });
   await expect(prompt).toContainText("the project `widgets`");
   await expect(prompt).toContainText("runner pool `default`");
   await expect(prompt).toContainText("fact-check .fact");
@@ -32,7 +32,7 @@ test("a home whose config does not read says what is wrong, with a prompt to fix
   await expect(page).toHaveURL(/\/projects\/broken\/onboarding$/);
 
   await expect(page.getByRole("alert")).toContainText("does not read");
-  await expect(page.getByLabel("The prompt")).toContainText("What fact says");
+  await expect(page.getByLabel("The prompt", { exact: true })).toContainText("What fact says");
 });
 
 test("a home that already reads opens on Connect a runner", async ({ page }) => {
@@ -43,7 +43,7 @@ test("a home that already reads opens on Connect a runner", async ({ page }) => 
   await expect(page).toHaveURL(/\/projects\/shop\/onboarding$/);
   await expect(page.getByRole("heading", { name: "shop is live" })).toBeVisible();
   await expect(page.getByRole("region", { name: /^Connect a runner to shop/ })).toBeVisible();
-  await expect(page.getByLabel("The prompt")).toHaveCount(0);
+  await expect(page.getByLabel("The prompt", { exact: true })).toHaveCount(0);
 });
 
 test("a live project's setup ends on Connect a runner, and Connect later opens its Home", async ({

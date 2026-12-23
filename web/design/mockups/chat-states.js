@@ -89,9 +89,9 @@
     opened: "c-12",
     head: head(["passed", "Committed"], "2 turns · $0.91"),
     rows: [...DONE, M.action("done", "Plan committed", [PUSHED, ["ok", `<a href="#">Merged #418</a>`], ["ok", "Created 2 tasks and edited 1", MADE]])],
-    composer: M.composer({ discard: false, pause: false, placeholder: "Ask for a follow-up…", sendPrimary: true, beside: btn("New chat", { icon: "ai", to: ["chat", "New chat"] }) }),
+    composer: M.composer({ discard: false, pause: false, placeholder: "Ask for a follow-up…", sendPrimary: true, beside: split("New chat", { to: ["chat", "New chat"] }) }),
     panel: M.plan({ tab: "Tasks", created: true }),
-    phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: "Ask for a follow-up…", more: false, model: false, commit: btn("New chat", { size: "sm", icon: "ai" }) }) },
+    phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: "Ask for a follow-up…", more: false, model: false, commit: split("New chat", { size: "sm" }) }) },
   });
 
   const DRAFT_ROWS = [

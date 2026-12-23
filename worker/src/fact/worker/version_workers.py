@@ -98,8 +98,8 @@ class Machine:
 
     `pools`: the entry of each pool it serves, by key: how it runs it (`fact.core.runner_settings.RunnerPool`).
     `on_usage`: what an agent step calls with the windows it saw (`fact.worker.capacity.Advertiser.after_step`).
-    `missing_secrets`: by pool, the secret names its project's harnesses reference that this runner lacks, from the
-    last load of its version (`fact.worker.secrets.check_secrets`), which its heartbeat carries; names only.
+    `harness_secrets`: by pool, the secret names its project's harnesses reference, from the last load of its version
+    (`fact.worker.secrets.harness_secrets`): its heartbeat names those it lacks.
     `images`: by project and build id, the sandbox images built since for a version loaded while its pool ran `local`.
     """
 
@@ -107,7 +107,7 @@ class Machine:
     slots: Mapping[str, Slots]
     on_usage: OnUsage | None = None
     pools: Mapping[str, RunnerPool] = field(default_factory=dict)
-    missing_secrets: dict[str, list[str]] = field(default_factory=dict)
+    harness_secrets: dict[str, list[str]] = field(default_factory=dict)
     images: dict[tuple[str, str], Mapping[str, str]] = field(default_factory=dict)
 
 

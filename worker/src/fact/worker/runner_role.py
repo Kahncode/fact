@@ -213,7 +213,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             usage,
             holds=ChainMap(holds, pools.switching, unserved),
             pools=pools.pools,
-            missing=machine_.missing_secrets,
+            harness_secrets=machine_.harness_secrets,
             record=heartbeat_path(settings.data_dir, generation),
             generations=MachineGenerations(settings.data_dir, generation),  # only the newest advertises the machine
         )

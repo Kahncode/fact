@@ -36,6 +36,7 @@ export const LIMITS = {
   RunStart: { instructions: 4000, restart_of: 32 },
   RunTokenIn: { project: 200, workflow_id: 200 },
   RunUpdate: { config_version: 64, fact_version: 32, home_sha: 64, worker_version: 64 },
+  RunnerConfigurationErrorIn: { file: 500, machine: 200, reason: 2000, stage_id: 100 },
   RunnerHeartbeatIn: { machine_id: 200 },
   RunnerRefusal: { dedupe_key: 300, title: 300 },
   RunnerResolve: { dedupe_key: 300 },

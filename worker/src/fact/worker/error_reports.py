@@ -4,28 +4,37 @@ The workers' errors to Sentry (`docs/spec/telemetry.md`, Errors, monitors and al
 `ErrorReportInterceptor`, beside `HeartbeatInterceptor` on every activity worker, makes each activity a span and
 reports an exception escaping it, tagged with its `run_id`, project, workflow and activity. An `ApplicationError` is
 never one: fact's code raised it on purpose, a failure the workflow expects and handles (a refusal, a step's typed
-outcome), not a bug. `WorkflowTaskFailures` reports a workflow task that failed (Temporal logs it at `warning`).
+outcome), not a bug. `WorkflowErrors` reports a workflow task that failed (Temporal logs it at `warning`) and an error
+of a workflow's code, which ended its run (`fact.sdk.workflow_errors` logs it).
 
-A runner reports to the factory it serves: unless its `sentry.report_errors` is false, `RunnerReports` reads `GET /api/v1/version`'s `telemetry` every
-`upgrade.poll_seconds` (60), as the version follow does, and starts, moves or stops its reports as the DSN answered
-does, so a failed read is tried again and a DSN set on the API reaches running runners within a minute. It reports only
-fact's own bugs: an exception whose innermost in-app frame is a `fact.*` module (`fact_bug`), never one of a project's
-code, its commands or its agents. The secrets it scrubs include those it was given while it runs (`given_held`: its
-runs' GitHub tokens, a step's harness secrets).
+A runner reports to the factory it serves: unless its `sentry.report_errors` is false, `RunnerReports` reads
+`GET /api/v1/version`'s `telemetry` every `upgrade.poll_seconds` (60), as the version follow does, and starts, moves or
+stops its reports as the DSN answered does, so a failed read is tried again and a DSN set on the API reaches running
+runners within a minute. It reports only
+fact's own bugs: an exception whose innermost in-app frame is a `fact.*` module or a file of `stock` or of the built-in
+workflows (`fact_bug`), never one of a project's code, its commands or its agents. The secrets it scrubs include those
+it was given while it runs (`given_held`: its runs' GitHub tokens, a step's harness secrets).
 """
 
 import asyncio
 import contextlib
 import logging
 import sys
+from pathlib import Path
 from typing import Any
 
 import httpx
 import sentry_sdk
+from fact.core.config_files import ConfigError
 from fact.core.error_reports import Event, Hint, close_error_reports, report_errors, reporting
 from fact.core.held_secrets import hold
 from fact.core.logging import get_logger
+from fact.core.project_extends import FACT_DIR, STOCK, read_extends
 from fact.core.settings import Settings
+from fact.sdk.workflow_errors import CODE_ERROR_LOG, fact_dir_path
+from fact.worker.base_store import TREES_DIR
+from fact.worker.bases import COMBINED_DIR
+from fact.worker.builtin_loader import BUILTIN_DIR
 from fact.worker.run_github import RunGitHub
 from sentry_sdk.transport import Transport
 from temporalio import activity
@@ -33,7 +42,8 @@ from temporalio.exceptions import ApplicationError
 from temporalio.worker import ActivityInboundInterceptor, ExecuteActivityInput, Interceptor
 
 VERSION_PATH = "/api/v1/version"
-TEMPORAL_LOGGER = "temporalio.worker"  # where Temporal logs a failed workflow task
+# where Temporal logs a failed workflow task, and where a workflow logs (`temporalio.workflow.logger`)
+WORKFLOW_LOGGERS = ("temporalio.worker", "temporalio.workflow")
 OUTCOMES = (ApplicationError, asyncio.CancelledError)  # raised on purpose, or a stop: never a bug report
 
 log = get_logger(__name__)
@@ -73,11 +83,12 @@ class ErrorReportInterceptor(Interceptor):
         return _Inbound(next, self._project)
 
 
-class WorkflowTaskFailures(logging.Handler):
-    """Report each workflow task failure Temporal logs (a bug in workflow code, nondeterminism), with its workflow."""
+class WorkflowErrors(logging.Handler):
+    """Report each workflow task failure Temporal logs (nondeterminism) and each workflow code error, with its workflow."""
 
     def emit(self, record: logging.LogRecord) -> None:
-        if getattr(record, "__temporal_error_identifier", None) != "WorkflowTaskFailure" or not record.exc_info:
+        failed_task = getattr(record, "__temporal_error_identifier", None) == "WorkflowTaskFailure"
+        if not (failed_task or getattr(record, CODE_ERROR_LOG, False)) or not record.exc_info:
             return
         details = getattr(record, "temporal_workflow", None) or {}
         with sentry_sdk.new_scope() as scope:
@@ -86,16 +97,39 @@ class WorkflowTaskFailures(logging.Handler):
             sentry_sdk.capture_exception(record.exc_info[1])
 
 
-def report_workflow_task_failures() -> None:
-    """Hand Temporal's failed workflow task records to `WorkflowTaskFailures` (once per process)."""
-    logger = logging.getLogger(TEMPORAL_LOGGER)
-    if not any(isinstance(h, WorkflowTaskFailures) for h in logger.handlers):
-        logger.addHandler(WorkflowTaskFailures(logging.WARNING))
+def report_workflow_errors() -> None:
+    """Hand the records of failed workflow tasks and workflow code errors to `WorkflowErrors` (once per process)."""
+    for name in WORKFLOW_LOGGERS:
+        logger = logging.getLogger(name)
+        if not any(isinstance(h, WorkflowErrors) for h in logger.handlers):
+            logger.addHandler(WorkflowErrors(logging.WARNING))
 
 
-def innermost_app_module(event: Event) -> str | None:
+def facts_own_file(filename: str) -> bool:
     """
-    Return the module of the raised exception's innermost in-app frame; None when it has none.
+    Whether a `.fact/` code file is fact's: a built-in workflow's, or `stock`'s in a project that has none at its path.
+
+    A project extending a base runs from `<clone>/.git/fact-extends/<version>/.fact/` (`fact.worker.bases`), the two
+    trees in one: a file is the base's when the clone's own `.fact/` lacks it.
+    """
+    inside = fact_dir_path(filename)
+    if inside is None:
+        return False
+    root = Path(filename).parents[inside.count("/")]
+    if root.name == BUILTIN_DIR or root.parent.name == TREES_DIR:  # shipped with fact, or fetched (`shipped_folder`)
+        return True
+    if root.parent.name != COMBINED_DIR:
+        return False
+    clone = root.parents[2]
+    try:
+        return not (clone / inside).exists() and read_extends(clone / FACT_DIR) == STOCK
+    except ConfigError:
+        return False
+
+
+def innermost_app_frame(event: Event) -> dict[str, Any] | None:
+    """
+    Return the raised exception's innermost in-app frame; None when it has none.
 
     In-app: a `fact.*` frame always; any other unless the standard library's or a library installed beside fact.
     """
@@ -104,10 +138,10 @@ def innermost_app_module(event: Event) -> str | None:
     for frame in reversed(frames):
         module = frame.get("module") or ""
         if module == "fact" or module.startswith("fact."):
-            return module
+            return frame
         if frame.get("in_app") is False or module.partition(".")[0] in sys.stdlib_module_names:
             continue
-        return module or None
+        return frame if module else None
     return None
 
 
@@ -116,8 +150,11 @@ def fact_bug(event: Event, hint: Hint) -> bool:
     exc_info = hint.get("exc_info")
     if exc_info and isinstance(exc_info[1], OUTCOMES):
         return False
-    module = innermost_app_module(event) or ""
-    return module == "fact" or module.startswith("fact.")
+    frame = innermost_app_frame(event)
+    if frame is None:
+        return False
+    module = frame["module"]
+    return module == "fact" or module.startswith("fact.") or facts_own_file(frame.get("abs_path") or "")
 
 
 class RunnerReports:
@@ -166,7 +203,7 @@ class RunnerReports:
             )
         if not report_errors(settings, dsn=dsn, keep=fact_bug, transport=self._transport):
             return False
-        report_workflow_task_failures()
+        report_workflow_errors()
         return True
 
     async def run(self) -> None:

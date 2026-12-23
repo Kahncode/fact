@@ -36,7 +36,6 @@ from fact.worker.config_heads import ConfigHeads, RecordedPushes
 from fact.worker.deployments import set_current_version, version_drained
 from fact.worker.generation import Refused, Served
 from fact.worker.generation_records import record_drained, record_dropped, record_replaced
-from fact.worker.load_errors import SECRET, WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
 from fact.worker.project_pins import pinned_projects, remove_project_pins
 from fact.worker.refusals import (
@@ -50,6 +49,7 @@ from fact.worker.refusals import (
 from fact.worker.registry import Registry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http, scoped_github
+from fact.worker.secrets import harness_secrets
 from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_ops import VersionOps
 from fact.worker.version_repositories import admit
@@ -200,22 +200,18 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
         return await config_tree(local.remote_url(current.home), current.home_clone, sha)
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
-        try:
-            version = await load_project(
-                project,
-                home,
-                local.remote_url,
-                settings.pinned_dir,
-                factory,
-                sha=sha,
-                settings=settings_now() if settings_now is not None else settings,
-                bases=bases,
-            )
-        except WorkflowLoadError as exc:
-            if exc.cause == SECRET and exc.pool:  # its heartbeat names them
-                workers.machine.missing_secrets[exc.pool] = sorted(exc.subject.split(","))
-            raise
-        workers.machine.missing_secrets.pop(version.pool.name, None)
+        version = await load_project(
+            project,
+            home,
+            local.remote_url,
+            settings.pinned_dir,
+            factory,
+            sha=sha,
+            settings=settings_now() if settings_now is not None else settings,
+            bases=bases,
+        )
+        # its heartbeat names those it lacks
+        workers.machine.harness_secrets[version.pool.name] = harness_secrets(version.workflows)
         # the version's repositories, recorded by the API: the one serving it decides
         await admit(workers.http, settings.api_url, version)
         return version

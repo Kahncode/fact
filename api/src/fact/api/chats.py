@@ -43,6 +43,7 @@ from fastapi import Request
 from pydantic import BaseModel
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 log = get_logger(__name__)
 
@@ -106,7 +107,8 @@ async def _tasks(session: AsyncSession, runs: list[Run]) -> dict[str, MirroredTa
     keys = {run.task_key.lower() for run in runs}
     if not keys:
         return {}
-    rows = await session.scalars(select(MirroredTask).where(func.lower(MirroredTask.key).in_(keys)))
+    query = select(MirroredTask).where(func.lower(MirroredTask.key).in_(keys))
+    rows = await session.scalars(query.options(undefer(MirroredTask.body)))
     return {row.key.lower(): row for row in rows}
 
 

@@ -255,6 +255,7 @@ async def revoke_pool_token(project: str, pool: str, token_id: int, request: Req
     key = pool_key(project, pool)
     if not await tokens.revoke(session, key, token_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Pool {key} has no token {token_id}")
+    request.app.state.auth.seen_pool_tokens.drop(token_id)
     await audit.record(session, request, "pool.token_revoke", key, detail={"token_id": token_id})
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

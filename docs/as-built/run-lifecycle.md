@@ -51,7 +51,21 @@ Recording the start, the end, the outputs and the gates are activities that make
 
 A Temporal failure that escapes `steps()` files the follow-ups, ends the run `failed` (`the run failed: <cause>`) and is raised again, so the workflow fails too. A project never catches `FailureError` or `ActivityError`.
 
-Any other exception is a bug in workflow code. It fails the workflow task, which Temporal retries until the code is fixed, so the run is not recorded as finished.
+### Workflow code errors
+
+Any other exception `steps()` raises is an error of the workflow's code, such as a call of `fact.sdk` with an argument it no longer has. Temporal would retry it for ever, so `run_steps` (`sdk/src/fact/sdk/workflow_errors.py`) ends the run instead:
+
+1. It locates the error: the innermost line of a `.fact/` file it passed through (`.fact/workflows/standard.py, line 41: TypeError: ...`), else the line that raised it.
+2. It pauses the run's pool as a [runner configuration error](runner-pools.md#runner-configuration-errors) does, through the same activity and route, with the file and line.
+3. The run ends `failed`, its `end` with the cause `code_error`. It sends no `run_failed`: the paused pool's problem is the one notification.
+
+Such a run says nothing of its task, so `run_history_hold` passes over it: it neither counts toward the failure cap nor stops the count. A new run takes the task once a person resumed the pool.
+
+A pause that cannot be written is tried again every 10 minutes, the run's slot given back, and the run ends only after it. Ended uncounted with its pool open, its task would start again at once, for ever.
+
+It is the project's error whatever file raised it: its own `.fact/`, a base or `stock`. One raised in a file of fact's own also goes to fact's [error reports](observability.md).
+
+Temporal's own exceptions (`TemporalError`: nondeterminism, a call the workflow sandbox refuses) still fail the workflow task, which Temporal retries. So does an error the framework itself raises around `steps()`, which is a bug of fact.
 
 The workspace goes only when the outcome is `succeeded` or `nothing_to_do` and every output is `pushed`. Any other end leaves it on disk for a person, with three exceptions:
 
@@ -69,7 +83,7 @@ Outcomes are the same for every workflow (`RunOutcome`). What a run produced is 
 | --- | --- |
 | `succeeded` | `steps()` returned and the run recorded an output |
 | `nothing_to_do` | `steps()` returned and no output was recorded, or an agent said there was nothing to do and the only output is `tasks` |
-| `failed` | a required step failed, or a Temporal failure escaped `steps()` |
+| `failed` | a required step failed, the workflow's code raised an error, or a Temporal failure escaped `steps()` |
 | `needs_human` | a required step needs a person, a loop ran out of attempts, or a person stopped the run instead of answering a question |
 | `stopped` | a person stopped the run, a planning session paused, idled out, was discarded or was settled by an answer on its task, or a plan's commit ended the run at its gate |
 
@@ -77,7 +91,7 @@ Outcomes are the same for every workflow (`RunOutcome`). What a run produced is 
 
 A `nothing_to_do` run takes the agent's reason as its summary: the `reason` of its answer, or the summary of a session resumed after a person did what it asked. Follow-ups filed by such a run do not make it `succeeded`.
 
-`RunResult.end` says which stage ended a `needs_human` run, at which attempt, under which limit, and why (`out_of_attempts`, `timed_out`, `not_passed`). The framework's loops fill it, the run row stores it, and the held task's card words its reason from it.
+`RunResult.end` says which stage ended a `needs_human` run, at which attempt, under which limit, and why (`out_of_attempts`, `timed_out`, `not_passed`). A run its workflow's code ended has one too (`code_error`). The framework's loops fill it, the run row stores it, and the held task's card words its reason from it.
 
 `RunResult` cuts its own summary to 2048 bytes, so a project never calls `limit_text`.
 
@@ -87,7 +101,7 @@ The end closes the task, holds it for a person, or says nothing; the table of ev
 
 - Closed: a merged change set, a run whose only output is the tasks it filed, and `nothing_to_do`.
 - Held: `needs_human`, `stopped`, and a change set left open or closed without merging.
-- Nothing: `failed`. The scheduler starts the task again, until the failure cap holds it.
+- Nothing: `failed`. The scheduler starts the task again, until the failure cap holds it. A [workflow code error](#workflow-code-errors) counts toward no cap, and the paused pool holds the next start.
 
 `nothing_to_do` closes the task because a ready task whose run finds nothing would otherwise start again at once.
 
@@ -95,7 +109,7 @@ A planning run's end never closes or holds the task it plans when it ends `stopp
 
 ## The run-end notification
 
-- `failed` and `needs_human` send `run_failed`.
+- `failed` and `needs_human` send `run_failed`, except a [workflow code error](#workflow-code-errors).
 - A change set left `open` sends `prs_ready`, except an editing session's PR, whose person reviews it already.
 - A change set fact merged itself sends nothing.
 - `nothing_to_do` sends `run_finished` as a warning.
@@ -173,9 +187,9 @@ The next step that needs a workspace asks for a slot, prepares a fresh workspace
 
 Sessions are saved even on a runner's own machine, where the files would survive, so a resume never depends on the machine. A restore that fails is logged, and the resume then fails as for an unknown session.
 
-A paused pool holds a run going on the same way ([what a pause holds](runner-pools.md#what-a-pause-holds)): before each step that needs the runner it enters this wait and asks for a slot again.
+A paused pool holds a run going on the same way ([what a pause holds](runner-pools.md#what-a-pause-holds)): before each step that needs the runner it enters this wait and asks for a slot again. So does a run whose machine is not set up for its work, which paused the pool itself ([runner configuration errors](runner-pools.md#runner-configuration-errors)).
 
-The run asks for a slot through its run row (`wants_slot`) and waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new task. The request is on the row and the grant in Temporal's history, so both survive a worker restart. A light workspace gets its slot at once, past the pool's cap, because a person is waiting on it.
+The run asks for a slot through its run row (`wants_slot`) and waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new task. The request is on the row and the grant in Temporal's history, so both survive a worker restart. A light workspace gets its slot at once, past the pool's cap, because a person is waiting on it, except after a runner configuration error.
 
 A slot release or request the API refuses is logged and the run goes on: its work matters more than the cap.
 

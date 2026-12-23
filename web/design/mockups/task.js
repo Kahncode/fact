@@ -6,7 +6,9 @@
   const B = (label, icon, variant = "secondary", extra = {}) => btn(label, { icon, variant, ...extra });
   const RUN_NOW = B("Run now", "start", "default");
   const RUN_NOW_OFF = B("Run now", "start", "default", { disabled: true });
-  const CHAT = B("Chat", "ai");
+  const CHAT = split("Chat", { to: ["chat"] });
+  /** Chat in a sheet of actions: a row per choice, as a menu has no room to open there. */
+  const CHAT_ROWS = [["ai", "Chat"], ["yourAgent", "Chat with your agent"]];
   const DROP = B("Drop", "drop", "destructive");
   const OPEN_RUN = B("Open the run", "runs", "default", { to: ["run"] });
   const desc = (...parts) => parts.map((p) => (p.startsWith("<") ? p : `<p>${p}</p>`)).join("");
@@ -16,20 +18,20 @@
   const TASKS = {
     ready: {
       key: "gh:acme/atlas#233", title: "Cache the repository list so the picker opens at once", tone: "passed", state: "Ready",
-      main: RUN_NOW, more: [CHAT, DROP], sheet: [["ai", "Chat"], ["drop", "Drop", true]],
+      main: RUN_NOW, more: [CHAT, DROP], sheet: [...CHAT_ROWS, ["drop", "Drop", true]],
       body: desc("Opening New project reads every repository from GitHub and takes seconds. Keep the list for a few minutes and refresh it in the background.", "<h3>Acceptance criteria</h3>", "<ul><li>The picker opens at once.</li><li>A new repository shows within five minutes.</li></ul>"),
       runs: [], place: `<span><b style="font-family:var(--font-mono)">#1</b> in the queue</span>`, ready: true, priority: "high", type: "feature", complexity: "standard",
       relations: { parent: ["#220"] },
     },
     planned: {
       key: "gh:acme/atlas#241", title: "A weekly digest of what merged", tone: "queued", state: "Planned",
-      main: B("Plan", "ai", "default"), more: [B("Mark ready", "ready"), DROP], sheet: [["ready", "Mark ready"], ["drop", "Drop", true]],
+      main: split("Plan", { variant: "default", to: ["chat"] }), more: [B("Mark ready", "ready"), DROP], sheet: [["ready", "Mark ready"], ["drop", "Drop", true]],
       body: desc("Every Monday, send each member a short digest of the PRs that merged in their projects last week, with their tasks' keys and the time each took."),
       runs: [], place: "Not marked ready", ready: false, priority: "low", type: "feature", complexity: "standard", plannedIn: "fact:atlas/plan-10",
     },
     idea: {
       key: "gh:acme/atlas#242", title: "Export runs to CSV", tone: "queued", state: "Idea",
-      main: B("Plan", "ai", "default"), more: [DROP], sheet: [["drop", "Drop", true]],
+      main: split("Plan", { variant: "default", to: ["chat"] }), more: [DROP], sheet: [["drop", "Drop", true]],
       body: desc("Filed by the weekly performance report: people copy the Runs table into a spreadsheet by hand to share costs. A CSV of the filtered runs would save it."),
       runs: [], place: "Not marked ready", ready: false, priority: "low", type: "feature", complexity: "standard", labels: ["fact:idea"],
     },
@@ -51,12 +53,12 @@
       labels: ["area:webhooks"], relations: { blocks: ["#236"] },
     },
     heldNoRun: {
-      key: "gh:acme/atlas#237", title: "Rotate the webhook signing secret", tone: "waiting", state: "Needs you", main: RUN_NOW_OFF, more: [CHAT], sheet: [["ai", "Chat"]], needs: "action",
+      key: "gh:acme/atlas#237", title: "Rotate the webhook signing secret", tone: "waiting", state: "Needs you", main: RUN_NOW_OFF, more: [CHAT], sheet: CHAT_ROWS, needs: "action",
       body: desc("The signing secret has not changed since the project started. Rotate it, and keep the old one valid for a day so no delivery is refused."),
       runs: [], place: "Held: Needs you", ready: true, priority: "high", type: "chore", complexity: "standard", labels: ["area:webhooks", "fact:needs-human"],
     },
     heldRun: {
-      key: "gh:acme/atlas#224", title: "Fix the flaky login test", tone: "waiting", state: "Needs you", main: RUN_NOW_OFF, more: [CHAT], sheet: [["ai", "Chat"]], needs: "reschedule",
+      key: "gh:acme/atlas#224", title: "Fix the flaky login test", tone: "waiting", state: "Needs you", main: RUN_NOW_OFF, more: [CHAT], sheet: CHAT_ROWS, needs: "reschedule",
       body: desc("`test_login_redirect` fails about one run in ten on CI, never locally. Find why and make it pass every time."),
       figures: ["51m", "$2.08"], runs: [["waiting", "Needs you", "standard", "2 hours ago", "51m", "$2.08", ""]], place: "Held: Needs you", ready: true, priority: "urgent", type: "bug", complexity: "trivial", labels: ["fact:needs-human"],
     },
@@ -66,13 +68,13 @@
       runs: [], place: "Held: Needs you", ready: true, priority: "medium", type: "human", complexity: "standard",
     },
     blocked: {
-      key: "gh:acme/atlas#236", title: "Import tasks from a CSV file", tone: "passed", state: "Ready", main: RUN_NOW_OFF, tip: "Waiting on #228", more: [CHAT, DROP], sheet: [["ai", "Chat"], ["drop", "Drop", true]],
+      key: "gh:acme/atlas#236", title: "Import tasks from a CSV file", tone: "passed", state: "Ready", main: RUN_NOW_OFF, tip: "Waiting on #228", more: [CHAT, DROP], sheet: [...CHAT_ROWS, ["drop", "Drop", true]],
       body: desc("Let a person import tasks from a CSV file with a title, a body and labels per row. It uses the retry of #228 for the tracker's rate limit."),
       runs: [], place: `<span>Held: Waiting on other tasks</span><span class="cap" style="font-size:14px">Would be ${mono("#2")} after ${taskRef("#228", ["task", "Waiting at a gate"])}</span>`, ready: true, priority: "low", type: "feature", complexity: "standard",
       relations: { waiting: ["#228"], depends: [["#228", "not done"]] },
     },
     scheduled: {
-      key: "fact:atlas/dependency-review", title: "Review dependencies", tone: "passed", state: "Ready", main: RUN_NOW, more: [CHAT], sheet: [["ai", "Chat"]],
+      key: "fact:atlas/dependency-review", title: "Review dependencies", tone: "passed", state: "Ready", main: RUN_NOW, more: [CHAT], sheet: CHAT_ROWS,
       body: desc("List the dependencies of every repository of the project that have a newer version, with what changed, and file one task per upgrade worth making."),
       figures: ["1h 44m", "$4.34"], runs: [["passed", "Succeeded", "explore", "22 days ago", "41m", "$2.10", ""], ["passed", "Succeeded", "explore", "2 months ago", "1h 3m", "$2.24", ""]],
       place: "Waiting for its next fire", schedule: true, priority: "medium", type: "chore", complexity: "standard", internal: true,

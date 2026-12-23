@@ -57,7 +57,9 @@ Its buttons are always on a line of their own, at its left, and the action it as
 | A red default branch | **Plan** (secondary, `ai`) |
 | A refused project version | **Fix with AI**, an `AgentSplitButton` (destructive); **Open** the file (secondary, `external`) |
 
-Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats.
+Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat**, in Chat's place once a held task's chat started, is a plain `Button`.
+
+Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats, or gives its prompt.
 
 When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
 
@@ -290,7 +292,7 @@ The table has a row per runner: its machine id over its token's name, version an
 
 `agent-prompt/`. A prompt for the person's own coding agent: one line saying where to paste it ("Paste this into your coding agent, in your checkout of `<repository>`."), then the prompt in a sunken `CopyBox` of at most 12 lines, scrolling past them, with **Copy prompt** (primary, small). It is the onboarding page's config step, and the dialog an `AgentSplitButton`'s With your agent opens.
 
-`agent-split-button`. Every button that starts a chat ([in fact or with your agent](../spec/ui-chats.md#in-fact-or-with-your-agent)): a `Button` of the caller's variant whose main part does the remembered choice and whose `picker` arrow, joined to it, opens an action menu of two rows, **In fact** (`ai`) and **With your agent** (`yourAgent`), each with a one-line description, the choice ticked. A row that cannot run is off, with its reason as its description. The main part's label is the caller's, with "with your agent" added when that is what it does.
+`agent-split-button`. Every button that starts a chat ([in fact or with your agent](../spec/ui-chats.md#in-fact-or-with-your-agent)): a `Button` of the caller's variant whose main part does the remembered choice and whose `picker` arrow, joined to it, opens an action menu of two rows, **In fact** (`ai`) and **With your agent** (`yourAgent`), each with a one-line description, the choice ticked. A row that cannot run is off, with its reason as its description. The main part's label is the caller's, with "with your agent" added when that is what it does; where it does not fit it is cut, never the arrow. The narrow layout opens the menu as a `Sheet`; inside a sheet of actions the button is a row per choice. The dialog is titled as the main part and ends with "fact runs nothing for this chat and records nothing of it.".
 
 ### ConnectRunner
 
@@ -350,7 +352,7 @@ A dashed `muted-foreground` mark, its label above, shows where the config, fact,
 
 ### ChoiceButton
 
-A secondary `Button` opening a `Menu` of choices: Compare's experiments, Score past runs' ranges, Ship's variants.
+A secondary `Button` opening a `Menu` of choices: Compare's experiments, Score past runs' ranges. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
 
 ### Recommendation
 

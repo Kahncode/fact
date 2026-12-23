@@ -19,6 +19,7 @@ from fact.worker.load_errors import WorkflowLoadError, git_error
 from fact.worker.runners.workspace_files import make_writable_and_retry
 
 BASES_SUBDIR = Path("repos") / "bases"  # under `data_dir`: the runner's repository cache
+TREES_DIR = "trees"  # in the store: each tree extracted once, by its hash
 
 
 async def factory_repo(store: Path, checkout: Path, repository: str, factory: str) -> Path:
@@ -34,7 +35,7 @@ async def factory_repo(store: Path, checkout: Path, repository: str, factory: st
 
 async def extracted(store: Path, repo: Path, tree: str) -> Path:
     """Return the tree's folder, extracted once (to a folder of its own, then renamed: never half of one)."""
-    dest = store / "trees" / tree
+    dest = store / TREES_DIR / tree
     if dest.is_dir():
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)

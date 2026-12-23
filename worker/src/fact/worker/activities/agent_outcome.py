@@ -6,7 +6,7 @@ An agent step's outcome from its harness's result: how the session ended, then i
 | `answered` | judged by the answer, validated against the step's schema: `done` passes; `nothing_to_do` passes with its `reason` as the summary (`failed_error` without one); else `needs_human` |
 | `command` | `passed`, its text the summary, marked `outputs.session_end`: an interactive turn in which the agent ran a command of its own (`/compact`), shown as a notice |
 | `no_answer` | `failed_error`; `stopped_by_monitor` at the turn limit (final, not tried again) |
-| `credential_error` | `failed_error`, marked `outputs.session_end` so the session is not tried again |
+| `credential_error` | `failed_error`, marked `outputs.session_end`: a runner configuration error, which pauses the pool until a person fixed the machine (`fact.sdk.runner_configuration`) |
 | `rate_limited` | `failed_error`, naming the limit and its reset when known, marked `outputs.session_end` (and `limit_resets_at`, when known): the run waits for the reset and resumes the session, counting no failure (`fact.sdk.pool_holds`) |
 | `interrupted` | not judged: the activity fails `AGENT_INTERRUPTED`, so the next attempt resumes the session |
 | `error` | `failed_error` |

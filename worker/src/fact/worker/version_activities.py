@@ -126,6 +126,7 @@ def _control_activities(c: _Control) -> list[Activity]:
         control.record_run_started,
         control.record_run_slot,
         control.read_pool_hold,
+        control.pause_misconfigured_pool,
         control.record_run_finished,
         control.record_output,
         control.record_message,

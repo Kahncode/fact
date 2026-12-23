@@ -8,10 +8,12 @@ A required step that does not pass raises it, so a project never checks every st
 from typing import TYPE_CHECKING
 
 from temporalio import workflow
+from temporalio.exceptions import FailureError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.enums import RunEndCause, RunOutcome, StepOutcome
     from fact.core.run_end import RunEnd
+    from fact.core.run_output_keys import TASKS_KEY
     from fact.core.types import RunResult, StepResult
 
 if TYPE_CHECKING:
@@ -45,3 +47,13 @@ def needs_human(summary: str, *, end: RunEnd | None = None) -> RunEnded:
 def stage_end(run: Run, stage_id: str, cause: RunEndCause, limit: int | None = None) -> RunEnd:
     """Return the `RunEnd` of `stage_id` ending the run with `cause`: at the attempt number of its last step."""
     return RunEnd(stage=stage_id, attempt=run.attempts(stage_id), limit=limit, cause=cause)
+
+
+def filed_tasks(result: RunResult) -> str:
+    """Name the tasks the run created and edited (its `tasks` output), for the comment closing its task; "" for none."""
+    tasks = next((o.data for o in result.outputs if o.key == TASKS_KEY), None) or {}
+    return ", ".join(dict.fromkeys([*tasks.get("created", {}).values(), *tasks.get("edited", [])]))
+
+
+def failure_summary(exc: FailureError) -> str:
+    return f"the run failed: {exc.cause or exc}"

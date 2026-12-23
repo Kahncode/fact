@@ -2,7 +2,7 @@
 A runner's fact's built-in workflows (`fact.worker.builtin_loader`): served for each project whose `project.yaml` reads.
 
 Each load of a project version tells `seen` that its `project.yaml` read (`watching`): a version that loads, or one
-refused after its `project.yaml` read (a failing check, a missing secret, an image that does not build). From then on
+refused after its `project.yaml` read (a failing check, an image that does not build). From then on
 the project's built-ins are served until the project is dropped, whatever becomes of its `.fact/`; a restart serves
 again those its generation recorded (`generation_records.record_builtin`), which also keeps an older generation running
 while a run is pinned to them. Their workflow and control-activity workers are one stack per project, their workspace workers

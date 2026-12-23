@@ -46,7 +46,7 @@ class PoolPause(Base):
     """
     A runner pool paused until a time (`PUT /api/v1/pools/{project}/{pool}/pause`): one row per pool, `fact.core.pool_pause`.
 
-    A runner only moves `paused_until` later; a person's pause has no end (`no_end`, with `paused_until` at `NO_END`,
+    A runner only moves `paused_until` later; a person's pause, and fact's for a runner configuration error, has no end (`no_end`, with `paused_until` at `NO_END`,
     `fact.core.pool_pause`) and lasts until a person clears it (`DELETE`). A row whose `paused_until` has passed holds
     nothing and stays until the next pause replaces it.
     """
@@ -56,12 +56,15 @@ class PoolPause(Base):
     pool: Mapped[str] = mapped_column(String(200), primary_key=True)
     paused_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     reason: Mapped[str] = mapped_column(Text)
-    set_by: Mapped[str] = mapped_column(String(300))  # `runner <machine id>`, or `person <who>`
+    set_by: Mapped[str] = mapped_column(String(300))  # `runner <machine id>`, `person <who>`, or `fact`
     set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     no_end: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # when the pool became paused: kept while a pause is moved later or replaced before it ends, so a run a person
     # started meanwhile stays one started while the pool was paused (`PoolPause.holds`)
     since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # fact's pause for an error of a workflow's code: its file and line; NULL for every other pause
+    file: Mapped[str | None] = mapped_column(String(500))
+    line: Mapped[int | None] = mapped_column(Integer)
 
 
 class GitHubDispatch(Base):

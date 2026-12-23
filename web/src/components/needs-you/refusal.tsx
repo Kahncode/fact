@@ -1,27 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { projectQuery, versionQuery } from "@/api/queries";
+import { projectQuery } from "@/api/queries";
 import { ToSettings } from "@/components/home/problem-actions";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
-import { fixMessage } from "@/components/needs-you/fix-message";
-import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
+import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useAllowed } from "@/lib/access";
-import { EDIT_CHAT } from "@/lib/chats";
 import { sentence } from "@/lib/format";
 import { homeBranch } from "@/lib/github";
 
 // A refused version's card (docs/spec/project-problems.md, Refusals): whose problem it is and how to fix it,
 // by its `refusal.class`. A project's problem leads to the file to fix at the refused SHA; access to the project's
-// Settings. A project's problem leads with Fix with AI: its AI edit, the first message prefilled from the refusal and
-// sent only by Send (an admin's, as Settings' AI edit). A `factory` problem says no change in a project fixes it and who does, and never
-// sends a project's maintainers into its `.fact/` for it, but for a harness the project could name another of. A
-// `machine` problem is a runner's of the project's pool: the fix is on that machine, and an admin opens its Runners.
+// Settings. A project's problem leads with Fix with AI (`FixWithAi`): its AI edit, or the prompt for the person's
+// agent, written from the refusal (an admin's, as Settings' AI edit). A `factory` problem says no change in a project
+// fixes it and who does, and never sends a project's maintainers into its `.fact/` for it, but for a harness the
+// project could name another of. A `machine` problem is a runner's of the project's pool: the fix is on that machine,
+// and an admin opens its Runners.
 
 type Refusal = Schemas["Refusal"];
 type Project = Schemas["ProjectOut"];
@@ -67,38 +65,6 @@ function refusalCause(key: string | undefined): { cause: string; subject: string
   return { cause: "", subject: "" };
 }
 
-/** Fix with AI: opens the project's AI edit with `message` prefilled; nothing starts before Send. An admin's.
- * Off while `message` is not ready (the factory's version not loaded yet): it never opens without that version. */
-function FixWithAi({ project, message }: { project: string; message: string | undefined }) {
-  const { admin } = useAllowed();
-  const navigate = useNavigate();
-  const button = (
-    <Button
-      size="sm"
-      variant="destructive"
-      disabled={!admin || message === undefined}
-      onClick={() => {
-        if (message === undefined) return;
-        void navigate({
-          to: "/projects/$project/chats/$key",
-          params: { project, key: EDIT_CHAT },
-          state: { message },
-        });
-      }}
-    >
-      <Icon name="ai" />
-      Fix with AI
-    </Button>
-  );
-  if (admin) return button;
-  // A disabled button shows no tooltip of its own: its focusable wrapper carries it.
-  return (
-    <Tooltip content={AI_EDIT_ADMINS}>
-      <TooltipTarget>{button}</TooltipTarget>
-    </Tooltip>
-  );
-}
-
 function ProjectRefusal({
   refusal,
   error,
@@ -109,22 +75,12 @@ function ProjectRefusal({
   project: string | undefined;
 }) {
   const known = useProject(project);
-  const factVersion = useQuery(versionQuery).data?.fact_version;
   const file = refusal.file ?? FACT_DIR;
   return (
     <NeedsYouCard
       reason={`Fix \`.fact/\` in ${known?.home_repo ?? project ?? "its home"}. This ends once a fixed version loads.`}
     >
-      {known && (
-        <FixWithAi
-          project={known.name}
-          message={
-            factVersion
-              ? fixMessage({ refusal, error, home: known.home_repo, factVersion })
-              : undefined
-          }
-        />
-      )}
+      {known && <FixWithAi project={known.name} fix={{ refusal, error }} />}
       {known && (
         <External href={githubUrl(known, refusal.home_sha, file, refusal.line)}>
           Open {file}

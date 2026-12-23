@@ -9,8 +9,8 @@ project's own runners), and `projects.internal`, unused until now, is set for th
 Breaking: the older generation's API and control worker register the factory project again.
 
 Revision ID: c5e7a9b1d3f4
-Revises: a1c3e5b7d9f2
-Create Date: 2026-12-23 18:00:00.000000
+Revises: d4b8e2f6a0c3
+Create Date: 2026-12-23 23:30:00.000000
 """
 
 from collections.abc import Sequence
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c5e7a9b1d3f4"
-down_revision: str | None = "a1c3e5b7d9f2"
+down_revision: str | None = "d4b8e2f6a0c3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 breaking = True
@@ -49,6 +49,7 @@ OF_RUNS = (
     ("lost_runs", "run_id"),
     ("lost_runs", "restart_run_id"),
     ("benchmark_runs", "run_id"),
+    ("pool_audit_log", "run_id"),
 )
 OF_PROJECT = (
     ("runs", "project_id"),

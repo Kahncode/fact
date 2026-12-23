@@ -62,7 +62,7 @@ Every API call carries the run token: step records, artifact URLs, GitHub tokens
 
 The harnesses' secrets are the project's own Actions secrets. The workflow passes them all in `FACT_SECRETS`, and the job takes that variable out of its environment at start, so no command it starts inherits them. Each is given only to the command whose harness references it.
 
-A version whose harnesses reference a secret the repository does not set is refused there, as a `machine` refusal.
+A session whose harness references a secret the repository does not set pauses the pool until a person resumes it ([runner pools](runner-pools.md#runner-configuration-errors)).
 
 ### The public log
 

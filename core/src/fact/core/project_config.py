@@ -81,7 +81,7 @@ def planning_path_allowed(path: str, globs: list[str]) -> bool:
 
 class ProjectConfig(_Model):
     name: str
-    fact: str  # the fact versions the project works with, a semver range such as "~0.1" (`fact.core.version`)
+    fact: str  # the fact versions the project works with, a semver range such as ">=0.1" (`fact.core.version`)
     repositories: list[RepositoryConfig] = Field(min_length=1)
     task_source: TaskSourceConfig | None = None  # None: the project has internal tasks only (`.fact/schedules/`)
     # the project's own runner pools, any number, each serving this project alone: a name and `max_concurrent_runs`

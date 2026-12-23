@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { runChoicesQuery } from "@/api/chat-choice-queries";
@@ -7,13 +7,11 @@ import type { Schemas } from "@/api/client";
 import { usePlanTask } from "@/api/planning-queries";
 import { usePrepareOnType } from "@/api/prepare-queries";
 import { LIMITS } from "@/api/limits";
+import { NewChatButton } from "@/components/chats/new-chat";
 import { TaskLink } from "@/components/links";
-import { Icon } from "@/components/icons";
 import { Composer } from "@/components/plan/composer";
 import { ModelPicker } from "@/components/plan/model-picker";
 import { DiscardButton } from "@/components/plan/session-actions";
-import { Button } from "@/components/ui/button";
-import { NEW_CHAT } from "@/lib/chats";
 import { hasDraft } from "@/lib/planning-draft";
 import type { Applied, Proposal } from "@/lib/proposal";
 
@@ -114,16 +112,7 @@ function EndedComposer({ project, task, run }: { project: string; task: Task; ru
           <ModelPicker choices={choices.data} picked={picked} onPick={setPicked} />
         </>
       }
-      beside={
-        committed && (
-          <Button variant="secondary" asChild>
-            <Link to="/projects/$project/chats/$key" params={{ project, key: NEW_CHAT }}>
-              <Icon name="ai" />
-              New chat
-            </Link>
-          </Button>
-        )
-      }
+      beside={committed && <NewChatButton project={project} size="default" />}
     />
   );
 }

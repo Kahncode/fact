@@ -24,6 +24,7 @@ from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, PLANNED_LABEL
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 router = APIRouter(prefix="/api/v1", dependencies=[RUNNER, runner(run=True)])
 
@@ -66,6 +67,7 @@ async def list_open_tasks(project: str, request: Request, session: Session) -> O
         .where(MirroredTask.project == project, MirroredTask.state == "open", MirroredTask.repo.is_not(None))
         .where(MirroredTask.minimal.is_(False))
         .order_by(MirroredTask.updated_at.desc().nulls_last(), MirroredTask.key)
+        .options(undefer(MirroredTask.body))
     )
     tasks = [_open_task(row, state) for row in await session.scalars(query) if (state := _state(row.labels or []))]
     return OpenTasks(tasks=tasks[:MAX_TASKS], omitted=max(0, len(tasks) - MAX_TASKS))

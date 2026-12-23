@@ -1,15 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { projectProblemsQuery, projectQuery, versionQuery } from "@/api/queries";
+import { projectProblemsQuery } from "@/api/queries";
 import { LiftBudget, Resume, ToSettings } from "@/components/home/problem-actions";
-import { Icon } from "@/components/icons";
-import { fixMessage } from "@/components/needs-you/fix-message";
-import { Button } from "@/components/ui/button";
+import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import { Callout, type CalloutTone } from "@/components/ui/callout";
 import { useAllowed } from "@/lib/access";
-import { EDIT_CHAT } from "@/lib/chats";
 import { apiDate, formatDateTime, formatExact } from "@/lib/format";
 import { LOGIN_PATH } from "@/lib/session";
 
@@ -37,48 +34,31 @@ export function CodeSpans({ text }: { text: string }) {
   );
 }
 
-/** Opens AI edit on a refused config, its first message prefilled; nothing for a problem with no refusal. */
-export function FixWithAi({ project, problem }: { project: string; problem: Problem }) {
-  const navigate = useNavigate();
-  const known = useQuery(projectQuery(project)).data;
-  const factVersion = useQuery(versionQuery).data?.fact_version;
-  const refusal = problem.refusal;
-  if (!refusal || !known) return null;
-  return (
-    <Button
-      size="sm"
-      variant="destructive"
-      disabled={!factVersion}
-      onClick={() => {
-        if (!factVersion) return;
-        const message = fixMessage({
-          refusal,
-          error: problem.detail,
-          home: known.home_repo,
-          factVersion,
-        });
-        void navigate({
-          to: "/projects/$project/chats/$key",
-          params: { project, key: EDIT_CHAT },
-          state: { message },
-        });
-      }}
-    >
-      <Icon name="ai" />
-      Fix with AI
-    </Button>
-  );
-}
-
 /** The problem's action, an admin's: none for a factory problem, which the factory's admins fix. */
 function ProblemAction({ project, problem }: { project: string; problem: Problem }) {
   switch (problem.case) {
     case "config_refused":
-      return <FixWithAi project={project} problem={problem} />;
+      return problem.refusal ? (
+        <FixWithAi project={project} fix={{ refusal: problem.refusal, error: problem.detail }} />
+      ) : null;
+    case "deprecated_config":
+      return <FixWithAi project={project} fix={{ refusal: undefined, error: problem.detail }} />;
     case "no_runner":
       return <ToSettings project={project}>Connect a runner</ToSettings>;
     case "runner_problem":
       return <ToSettings project={project}>Open Runners</ToSettings>;
+    case "pool_misconfigured":
+      return (
+        <>
+          {problem.refusal && (
+            <FixWithAi
+              project={project}
+              fix={{ refusal: problem.refusal, error: problem.detail, raised: true }}
+            />
+          )}
+          <Resume project={project} paused={problem.case} pool={problem.pool} />
+        </>
+      );
     case "pool_reserve":
     case "pool_paused":
     case "project_paused":

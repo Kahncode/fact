@@ -21,6 +21,7 @@ Each state has an address, `mockups.html#<screen>/<state>` (the state's name in 
 | `web/design/mockups.html` | The page. It loads the CSS and the scripts in order; a new file of `mockups/` gets its tag there. |
 | `web/design/mockups/shell.js` | The registry and the app's frame: the header and tabs from 1024 px, the narrow header and bottom bar at 390 px. Its first comment is the `screen({...})` contract. |
 | `web/design/mockups/kit.js` | The app's components as functions that return their HTML: `btn`, `chip`, `table`, `list`, `callout`, `empty`, `dialog`, `sheet`, ... |
+| `web/design/mockups/agent-split.js` | Every button that starts a chat (`split`), its menu and the prompt's dialog |
 | `web/design/mockups/data.js` | The one invented world (people, projects, tasks, runs, chats), so every screen tells the same story. |
 | `web/design/mockups/icons.js` | The app's icons, by the names of `web/src/lib/icons.ts`. |
 | `web/design/mockups/<area>.js` | The screens of one area (`inbox.js`, `run-step.js`). |

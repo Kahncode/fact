@@ -22,7 +22,7 @@ from fact.api.mirror.derived import refresh
 from fact.api.run_counts import ACTIVE
 from fact.core.access_models import ProjectAccess
 from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
-from fact.core.audit_models import AuditEntry
+from fact.core.audit_models import AuditEntry, PoolAuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.exposures import RunExposure
@@ -71,7 +71,16 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     about = (Notification.project_id == project.id) | Notification.run_id.in_(runs)
     deleted.notifications = list(await session.scalars(select(Notification.id).where(about)))
     await _bulk(session, delete(Notification).where(about))
-    for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage, GitHubDispatch, RunToken, RunExposure):
+    for model in (
+        UpgradeRestart,
+        RunOutputRow,
+        Step,
+        TaskMessage,
+        GitHubDispatch,
+        RunToken,
+        RunExposure,
+        PoolAuditEntry,
+    ):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
     await _bulk(session, delete(RunScore).where(RunScore.run_id.in_(runs) | RunScore.scoring_run_id.in_(runs)))
     await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))

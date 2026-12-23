@@ -111,6 +111,24 @@ async def test_an_edit_starts_on_a_project_whose_workflow_files_are_invalid(
     assert (workflow_type, spec.built_in) == ("edit", True)
 
 
+async def test_an_edit_starts_on_a_pool_paused_by_a_workflow_code_error(
+    client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    """Fix with AI: the pause holds the project's tasks, never the chat that fixes its cause."""
+    body = {"workflow_id": "wf-1", "project": PROJECT, "task_key": "gh:acme/app#4", "workflow_type": "standard"}
+    failed = (await client.post("/api/v1/run-records", json=body)).json()["id"]
+    error = {"reason": "TypeError: level", "file": ".fact/workflows/standard.py", "line": 41}
+    paused = await client.post(f"/api/v1/runs/{failed}/runner-configuration-error", json=error)
+    assert paused.json()["pool"] == POOL
+
+    started = await _start(client, "Fix it")
+
+    workflow_type, spec = temporal.started[-1]
+    assert (workflow_type, spec.runner_pool, spec.starts_without_slot) == ("edit", POOL, False)
+    hold = (await client.get(f"/api/v1/runs/{started['run']['run_id']}")).json()["pool_hold"]
+    assert hold is None
+
+
 async def test_an_edit_of_a_project_whose_config_does_not_read_is_refused_with_its_reason(
     client: AsyncClient, temporal: FakeTemporal, checkout: Path
 ) -> None:
