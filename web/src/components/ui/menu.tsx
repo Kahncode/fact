@@ -23,7 +23,7 @@ export function Menu({
   children,
 }: {
   label: string;
-  onTab?: () => void;
+  onTab?: (() => void) | undefined;
   className?: string;
   children: ReactNode;
 }) {

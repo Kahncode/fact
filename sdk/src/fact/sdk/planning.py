@@ -1,7 +1,7 @@
 """
 A planning session's commit (`docs/spec/planning-sessions.md`, Proposal and commit): the one time it writes anything.
 
-Until it, a planning run's spec work lives on its work branch (`fact/<safe key>`, pushed at checkpoints) and its
+Until it, a planning run's spec work lives on its work branch (`fact/plan/<...>`, its own, pushed at checkpoints) and its
 proposal on the run (the `proposal` output). **Commit plan** is one operation, in order:
 
 1. **Land** the spec through a PR per repository whose work adds something, like any change (`fact.sdk.plan_land`):

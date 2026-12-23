@@ -12,13 +12,15 @@ Every action named here is a `Button` with its icon and, when it changes the pro
 
 The Chats tab, after Inbox, carries the `ai` icon, as does Chats in Home's own three tabs (Overview, Inbox, Chats). The Your turn count is a [CountBadge](components.md#countbadge) beside its label, as on every tab that counts what waits on the person. Why one badge: both numbers say how many things wait on you, and two styles read as two meanings.
 
+A project's tabs and Home's are one list each, `PROJECT_TABS` and `HOME_TABS` (`shell/tabs.ts`), which the tab rows from `lg` and the narrow layout's bottom bar and More below it read alike.
+
 Home has no tabs before there is a project of your own.
 
 What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings shows only to an admin. The other tabs are every reader's, their actions disabled without write access. An anonymous visitor gets no project switcher and no notifications. The roles are in [access](../spec/access.md).
 
 ### User menu
 
-`shell/user-menu`. An action [menu](components.md#menu): who is signed in; a group of one's own, not in the demo: **API tokens** (icon `apiTokens`) for every signed-in person, then **Admin** (icon `admin`) for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Sign out.
+`shell/user-menu`. An action [menu](components.md#menu): who is signed in; a group of one's own, not in the demo: **API tokens** (icon `apiTokens`) for every signed-in person, then **Admin** (icon `admin`) for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Sign out. Below `lg` it opens in a [Sheet](components.md#sheet), without Keyboard shortcuts and with fact's version (`VersionLabel`) at its foot, in place of the version line that floats in the page's bottom-right corner from `lg`.
 
 ### Page banners
 

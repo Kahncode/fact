@@ -15,7 +15,7 @@ They are a person's start: they ignore the pool's cap, the task's dependencies a
 
 Plan and Chat in the UI call neither: they open the task's chat, and the person's first message there calls Plan with it ([web pages](web-pages.md#chats)). The planner's prompt (`.fact/prompts/plan.md`) answers that message first, and runs its planning routine (refresh, numbered rounds, proposal) only once the person asks for a plan.
 
-A planning run on a task with a draft gets the draft's proposal and saved session. After a discard, Plan starts afresh, without the discarded run's handoff note.
+A planning run on a task with a draft gets the draft's proposal and saved session. After a discard, Plan starts afresh. A planning run's handoff note is never given to the next one: its memory is the saved session, the conversation and the proposal.
 
 An issue labelled `fact:idea` is never ready, so the scheduler never starts it. Planning is how it becomes a task.
 
@@ -41,7 +41,15 @@ A project's list of closed tasks leaves session tasks out unless it asks for `st
 
 A planning run's workspace is light: its repositories are checked out, nothing is set up and nothing of them runs ([Sandboxes](sandboxes.md)).
 
-Each turn ends with a checkpoint that commits what the clones hold (`docs: planning checkpoint`) and pushes the session's work branch, `fact/<safe key>`, fast-forward only. Nothing reaches the default branch or the tracker before the commit. The work branch is never rewritten.
+A planning run works on a branch of its own, `fact/plan/<...>` (`fact.core.tasks.planning_branch`: `gh:owner/repo#12` plans on `fact/plan/gh-12`, beside the task's `fact/gh-12`). Each clone starts it from the default branch, or from the branch once a checkpoint pushed it, so a draft resumes on it. Every planning run of the task shares it; Commit plan merges and deletes it, and Discard deletes it. No planning run writes the task's branch. The API chooses it when it starts the project's planning workflow (`FoundTask.planning`, `fact.api.run_start.run_input`); an AI edit works on its own session task's branch and a gate's chat on the gated run's.
+
+Why its own: once a run worked on the task, its branch holds that run's code, and a plan committed from there carried the code with it, so the commit was refused for files outside the planning paths.
+
+Each turn ends with a checkpoint that commits what the clones hold (`docs: planning checkpoint`) and pushes the session's work branch, fast-forward only, once it holds a commit the default branch does not: a session that changed no file pushes nothing. Nothing reaches the default branch or the tracker before the commit. The work branch is never rewritten.
+
+### The task's code
+
+On a task with a started run that is not a planning run, the start reads the latest such run (`fact.api.task_branches.task_work`): its branch, `fact/<safe key>` (a scheduled task's run's own), becomes `RunInput.task_branch`, and the handoff note it left, if it ended and left one, `RunInput.handoff_ref`, which the task block shows. Every clone copies the remote's branches, so the branch is there as `origin/<branch>` without being checked out. The interactive step adds a section to the planner's context naming it (`fact.sdk.interactive_prompts.with_task_branch`): the planner reads it and never checks it out, merges, commits or pushes it, and a change the task's code needs goes into the instructions for its next run.
 
 The checkpoint records in `outputs.changes` each file the work branch changes against the default branch, from their merge base, with its diff (50 kB a file, 200 kB in all). It is read in the clone as the push happens; reading it back from GitHub would cost the App's token on every view.
 

@@ -1,5 +1,8 @@
 import {
   ArrowDown,
+  ArrowLeft,
+  Ellipsis,
+  Menu,
   Ban,
   CalendarClock,
   BotMessageSquare,
@@ -105,6 +108,9 @@ export const Icons = {
   done: CircleCheck, // finishes something (Done on a held task, Commit plan), and a finished run
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
+  back: ArrowLeft, // a detail page's Back to its list, in the narrow layout's header
+  menu: Menu, // the narrow layout's More: the project's other tabs, in a sheet
+  actions: Ellipsis, // `⋯`: a page's other actions, in a sheet (the narrow layout)
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
   picker: ChevronDown, // a button opening a list to pick from (the composer's model picker)
   edit: Pencil,

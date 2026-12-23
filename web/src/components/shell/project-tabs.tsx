@@ -1,57 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { chatsQuery } from "@/api/chat-queries";
-import { isYourTurn } from "@/components/chats/model";
-
 import { HandCircle } from "@/components/hand-drawn";
 import { Icon } from "@/components/icons";
-import { useAllowed, type Allowed } from "@/lib/access";
-import type { IconName } from "@/lib/icons";
+import { CountBadge } from "@/components/ui/count-badge";
+import { useProjectTabs, useYourTurnCount, type Tab } from "@/components/shell/tabs";
 import { cn } from "@/lib/utils";
-
-/** The tabs; `needs` what the viewer must be allowed to see one (`@/lib/access`): Settings, admin. Every other tab is
- *  every reader's, a public project's visitor included, its calls to action off for a `read` viewer. */
-interface Tab {
-  label: string;
-  to: string;
-  exact: boolean;
-  icon: IconName;
-  needs?: keyof Pick<Allowed, "admin">;
-}
-
-const TABS: readonly Tab[] = [
-  { label: "Home", to: "/projects/$project", exact: true, icon: "home" },
-  { label: "Inbox", to: "/projects/$project/inbox", exact: false, icon: "inbox" },
-  { label: "Chats", to: "/projects/$project/chats", exact: false, icon: "ai" },
-  { label: "Tasks", to: "/projects/$project/tasks", exact: false, icon: "tasks" },
-  { label: "Runs", to: "/projects/$project/runs", exact: false, icon: "runs" },
-  {
-    label: "Insights",
-    to: "/projects/$project/insights",
-    exact: false,
-    icon: "insights",
-  },
-  {
-    label: "Improve",
-    to: "/projects/$project/improve",
-    exact: false,
-    icon: "improve",
-  },
-  {
-    label: "Settings",
-    to: "/projects/$project/settings",
-    exact: false,
-    icon: "settings",
-    needs: "admin",
-  },
-];
 
 /** A project's tabs, like a GitHub repository's; Settings sits apart on the right. The active one is circled. */
 export function ProjectTabs({ project }: { project: string }) {
-  const allowed = useAllowed();
-  const tabs = TABS.filter((tab) => tab.needs === undefined || allowed[tab.needs]);
+  const tabs = useProjectTabs();
   return (
     <TabRow label="Project">
       {tabs.map((tab) => (
@@ -105,17 +63,19 @@ export function TabLink({
   );
 }
 
-/** How many chats wait on the person (Your turn), beside the Chats tab's label; nothing at none. */
-export function YourTurnCount({ project }: { project: string | undefined }) {
-  const chats = useQuery(chatsQuery(project));
-  const count = (chats.data ?? []).filter(isYourTurn).length;
+/** How many chats wait on the person (Your turn), in a count badge beside the Chats tab's label; nothing at none. */
+export function YourTurnCount({
+  project,
+  className,
+}: {
+  project: string | undefined;
+  className?: string;
+}) {
+  const count = useYourTurnCount(project);
   if (count === 0) return null;
   return (
-    <span
-      aria-label={`${String(count)} your turn`}
-      className="rounded-xs bg-sage-soft px-1.5 font-mono text-xs font-bold text-sage-ink"
-    >
-      {count}
+    <span aria-label={`${String(count)} your turn`} className={className}>
+      <CountBadge value={count} />
     </span>
   );
 }

@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 
+import { HeaderActions } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
 import { Heading } from "@/components/ui/heading";
 
 // The header a task's page and a run's page share (docs/spec/ui-tasks.md, Task detail): the task's
 // key above its title, then one row of what matters now (its status chip, time and cost as figures, its PRs), its
 // actions at the right as on every page, and what the page says under it (a note, an open form). A thin rule ends it.
+// Below `lg` the title takes the whole width, its main action and `⋯` (the others, `HeaderActions`) under it.
 
 /** A big number of the header, with its icon: a duration or a cost. */
 export function Figure({
@@ -30,6 +32,7 @@ export function DetailHeader({
   title,
   facts,
   actions,
+  more,
   below,
 }: {
   /** The line over the title: the task's key. */
@@ -37,19 +40,21 @@ export function DetailHeader({
   title: ReactNode;
   /** The row under the title: status chip, figures, PRs. */
   facts: ReactNode;
+  /** The main action; `more` the others, the destructive one last. */
   actions?: ReactNode;
+  more?: ReactNode;
   below?: ReactNode;
 }) {
   return (
     <header className="flex flex-col gap-3 border-b pb-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 max-lg:flex-col max-lg:items-stretch">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{above}</div>
           <Heading level="page" className="wrap-anywhere">
             {title}
           </Heading>
         </div>
-        {actions}
+        <HeaderActions actions={actions} more={more} />
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">{facts}</div>
       {below}

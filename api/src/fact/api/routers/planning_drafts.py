@@ -5,13 +5,15 @@ A draft is what an uncommitted planning session keeps between runs: the proposal
 and the agent's saved session (`fact.api.planning_sessions.latest_draft`). Discard deletes it: it cancels the planning
 run when one is open (reason `discarded`; that run pushes nothing more, `fact.sdk.checkpoints`) and waits for it to
 end, since a checkpoint push already under way finishes and would recreate the branch; then it deletes the work
-branch `fact/<safe key>` in each of the project's repositories where it exists, through the App
+branch in each of the project's repositories where it exists, through the App
 (`fact.api.draft_branches`), marks the run's `proposal` output `discarded` (after which `latest_draft` finds none and
 Plan starts afresh), closes a session task `dropped` and resolves a `draft_saved` sent before it was retired. The runs and the
 conversation stay, as history.
 
-Refused (409) unless the task's last run is an uncommitted planning run (open or ended, not discarded already), and
-while the work branch has an open PR: the work branch has the task branch's name, which the task's later runs reuse.
+The work branch is the draft's own (`fact.core.tasks.draft_branch`): a planning session's `fact/plan/<...>`, never
+the task's branch, which Discard never touches; an AI edit's, its own session task's branch. Refused (409) unless the
+task's last run is an uncommitted planning run (open or ended, not discarded already), and while the work branch has
+an open PR.
 """
 
 import asyncio
@@ -36,7 +38,7 @@ from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Repository, Run, RunOutputRow
 from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
-from fact.core.tasks import branch_name, is_session_task, parse_key
+from fact.core.tasks import draft_branch, is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
@@ -146,7 +148,7 @@ async def discard(
     has no draft or its work branch has an open PR; the caller audits and commits.
     """
     run = await _draft_run(session, project_id, key)
-    branch, app = branch_name(key), _app(request)
+    branch, app = draft_branch(key), _app(request)
     await _refuse_open_pr(app, repos, branch)  # before anything changes
     cancelled = run.status in ACTIVE_STATUSES
     if cancelled:  # and ended, before the branch goes, so no checkpoint pushes after it

@@ -72,7 +72,7 @@ async def _release(settings: Settings, session: AsyncSession, found: FoundTask) 
 
 def _planning(found: FoundTask) -> FoundTask:
     """
-    Return the task to run with the project's planning workflow; 422 when the project names none.
+    Return the task to run with the project's planning workflow, on a branch of its own; 422 when the project names none.
 
     A session task naming its own workflow (an AI edit's, the factory's `edit`) runs that one, as a gate's chat task
     runs the factory's `chat`.
@@ -84,7 +84,7 @@ def _planning(found: FoundTask) -> FoundTask:
     if workflow is None:
         detail = f"Project {found.ref.name} names no planning workflow: set `workflows.plan` in its .fact/project.yaml"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
-    return replace(found, workflow=workflow)
+    return replace(found, workflow=workflow, planning=True)
 
 
 async def _works_for_pool(state: State, found: FoundTask) -> RunnerPoolSettings | None:

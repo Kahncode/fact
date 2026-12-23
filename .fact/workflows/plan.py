@@ -3,7 +3,7 @@ Plan: a person and the planning agent turn an idea or a task into a plan and its
 
 One `Interactive` step on `.fact/prompts/plan.md`. The workspace is light: every repository checked out, no setup
 command, nothing of the repositories executed. Each turn ends with a planning checkpoint: the spec and backlog edits
-are pushed to the session's work branch (`fact/<safe key>`), never to the default branch. Every reply may carry the
+are pushed to the session's own work branch (`fact/plan/<...>`), never to the default branch or the task's branch. Every reply may carry the
 current proposal (the tasks to create, the edits to existing ones, what becomes of the session's own task), stored on
 the run as its `proposal` output, and says whether the plan is complete. Only then can the person commit: Commit plan
 lands the spec through a PR from the work branch, squash-merged once GitHub's rules allow it, only if every file GitHub lists

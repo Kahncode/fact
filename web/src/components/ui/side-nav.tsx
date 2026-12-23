@@ -1,11 +1,14 @@
 import { useLinkProps, type LinkOptions } from "@tanstack/react-router";
 
-import type { ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
+import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import type { IconName } from "@/lib/icons";
+import { SideNavInSheetContext } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 // The left sidebar a tab picks its view in (docs/spec/ui-insights.md, Insights navigation, drill-down and numbers: Left
@@ -14,6 +17,9 @@ import { cn } from "@/lib/utils";
 // title is in the Label style and its items sit below it, indented on a left rule, as do an item's sub-items. Insights
 // is the first tab to use it. A project's Inbox tab puts its controls there (Show, Sort by, Include), which live in the
 // page's state rather than its URL: an item can be a button instead, `aria-pressed` when current, or a switch row.
+// Below `lg` (docs/design/patterns.md, The narrow layout) a page's sidebar is one button under its title, naming the
+// current view with its icon and count, which opens the same items in a sheet (`SideNavInSheetContext`, set by
+// `WithSidebar`); picking a view closes it.
 
 interface SideNavItemBase {
   label: string;
@@ -56,6 +62,13 @@ const ITEM_CLASSES =
 const CURRENT_CLASSES =
   "aria-[current=page]:bg-sage-soft aria-[current=page]:font-medium aria-[current=page]:text-ink aria-pressed:bg-sage-soft aria-pressed:font-medium aria-pressed:text-ink";
 const SUB_CLASSES = "ml-3 w-[calc(100%-0.75rem)] rounded-l-none border-l pl-3";
+/** In a sheet, a row is a thumb's height. */
+const SHEET_CLASSES = "h-11 px-3";
+
+function useRowClasses(sub: boolean, ...classes: string[]) {
+  const inSheet = useContext(SideNavInSheetContext);
+  return cn(ITEM_CLASSES, ...classes, sub && SUB_CLASSES, inSheet && SHEET_CLASSES);
+}
 
 /** The item's icon, label and count. */
 function ItemBody({ item }: { item: SideNavItemBase }): ReactNode {
@@ -74,26 +87,23 @@ function ItemBody({ item }: { item: SideNavItemBase }): ReactNode {
 }
 
 function ItemButton({ item, sub }: { item: SideNavButton; sub: boolean }) {
+  const className = useRowClasses(sub, CURRENT_CLASSES, "cursor-pointer text-left");
   return (
-    <button
-      type="button"
-      aria-pressed={item.current}
-      onClick={item.onSelect}
-      className={cn(ITEM_CLASSES, CURRENT_CLASSES, "cursor-pointer text-left", sub && SUB_CLASSES)}
-    >
+    <button type="button" aria-pressed={item.current} onClick={item.onSelect} className={className}>
       <ItemBody item={item} />
     </button>
   );
 }
 
 function ItemSwitch({ item, sub }: { item: SideNavSwitch; sub: boolean }) {
+  const className = useRowClasses(sub);
   return (
     <Switch
       checked={item.checked}
       onChange={(event) => {
         item.onCheckedChange(event.target.checked);
       }}
-      className={cn(ITEM_CLASSES, sub && SUB_CLASSES)}
+      className={className}
     >
       <span className="flex min-w-0 items-center gap-2">
         {item.icon && <Icon name={item.icon} />}
@@ -107,12 +117,13 @@ function ItemLink({ item, sub }: { item: SideNavLink; sub: boolean }) {
   // the router marks a link active when its URL matches; the caller's `current` decides here (a view keeps its item
   // current while other search parameters change), so its active state is overridden
   const props = useLinkProps(item.link);
+  const className = useRowClasses(sub, CURRENT_CLASSES);
   return (
     <a
       {...props}
       data-status={undefined}
       aria-current={item.current ? "page" : undefined}
-      className={cn(ITEM_CLASSES, CURRENT_CLASSES, sub && SUB_CLASSES)}
+      className={className}
     >
       <ItemBody item={item} />
     </a>
@@ -140,6 +151,75 @@ function Items({ items, sub }: { items: readonly SideNavItem[]; sub: boolean }) 
   );
 }
 
+/** The groups, each under its title. */
+function Groups({ groups }: { groups: readonly SideNavGroup[] }) {
+  return groups.map((group, index) =>
+    group.title === undefined ? (
+      <Items key={index} items={group.items} sub={false} />
+    ) : (
+      <div key={group.title} role="group" aria-label={group.title}>
+        <Heading level="label" className="flex items-center gap-1 px-2 pt-3 pb-1">
+          <Icon name="navGroup" />
+          {group.title}
+        </Heading>
+        <Items items={group.items} sub />
+      </div>
+    ),
+  );
+}
+
+/** The view shown: the first current item, sub-items included; a switch is never one. */
+function currentItem(items: readonly SideNavItem[]): SideNavLink | SideNavButton | undefined {
+  for (const item of items) {
+    if ("current" in item && item.current) return item;
+    const sub = "link" in item && item.items ? currentItem(item.items) : undefined;
+    if (sub) return sub;
+  }
+  return undefined;
+}
+
+/** The narrow layout's sidebar: a button naming the current view, opening the groups in a sheet. */
+function SideNavSheet({ label, groups }: { label: string; groups: readonly SideNavGroup[] }) {
+  const [open, setOpen] = useState(false);
+  const current = currentItem(groups.flatMap((group) => group.items));
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <>
+      <Button
+        variant="secondary"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`${label}: ${current?.label ?? "pick a view"}`}
+        className="h-11 self-start"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {current?.icon && <Icon name={current.icon} />}
+        {current?.label ?? label}
+        {current?.count !== undefined && (
+          <span className="font-mono text-xs font-bold">{current.count}</span>
+        )}
+        <Icon name="picker" className="text-ink-muted" />
+      </Button>
+      <Sheet open={open} onClose={close} label={label}>
+        <nav
+          aria-label={label}
+          className="flex flex-col"
+          onClick={(event) => {
+            // a view picked closes it; a switch stays, as it changes the view in place
+            if ((event.target as HTMLElement).closest("a, button")) close();
+          }}
+        >
+          <Groups groups={groups} />
+        </nav>
+      </Sheet>
+    </>
+  );
+}
+
 /** A tab's left sidebar: its groups of links, the current view's highlighted. */
 export function SideNav({
   label,
@@ -151,6 +231,7 @@ export function SideNav({
   groups: readonly SideNavGroup[];
   className?: string | undefined;
 }) {
+  if (useContext(SideNavInSheetContext)) return <SideNavSheet label={label} groups={groups} />;
   return (
     <nav
       aria-label={label}
@@ -159,19 +240,7 @@ export function SideNav({
         className,
       )}
     >
-      {groups.map((group, index) =>
-        group.title === undefined ? (
-          <Items key={index} items={group.items} sub={false} />
-        ) : (
-          <div key={group.title} role="group" aria-label={group.title}>
-            <Heading level="label" className="flex items-center gap-1 px-2 pt-3 pb-1">
-              <Icon name="navGroup" />
-              {group.title}
-            </Heading>
-            <Items items={group.items} sub />
-          </div>
-        ),
-      )}
+      <Groups groups={groups} />
     </nav>
   );
 }

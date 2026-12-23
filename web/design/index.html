@@ -322,7 +322,6 @@ noscript { display: block; padding: 24px; }
 .fx-seg button:hover { color: var(--ink); }
 .fx-seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 500; box-shadow: var(--shadow-sm); }
 .fx-seg b { font: 700 12px/16px var(--font-mono); }
-.fx-count-mark { margin-left: 2px; padding: 0 6px; border-radius: var(--radius-mark); background: var(--sage-soft); color: var(--sage-ink); font: 700 12px/16px var(--font-mono); }
 .fx-chats { display: flex; flex-direction: column; gap: 2px; width: 300px; margin: 0; padding: 0; list-style: none; }
 .fx-chats li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: var(--radius); }
 .fx-chats li:hover { background: color-mix(in srgb, var(--paper-sunken) 60%, transparent); }
@@ -458,6 +457,26 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-msg-user { align-self: flex-end; max-width: 72ch; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--sage-soft); }
 .fx-note { font: 12px/16px var(--font-mono); color: var(--muted-foreground); } .fx-note b { color: var(--ink); }
 .fx-kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--card); font: 12px/18px var(--font-mono); text-align: center; }
+/* The narrow layout: the bottom sheet, the one-row header, the bottom bar (web/src/components/ui/sheet.tsx, shell/). */
+.fx-phone { position: relative; width: 340px; height: 420px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--paper); display: flex; flex-direction: column; }
+.fx-phone .scrim { position: absolute; inset: 0; background: rgb(47 46 43 / 0.3); display: flex; flex-direction: column; justify-content: flex-end; }
+.fx-sheet { background: var(--popover); color: var(--popover-foreground); border-top: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; box-shadow: var(--shadow-modal); padding: 8px 8px 16px; display: flex; flex-direction: column; gap: 2px; max-height: 85%; overflow-y: auto; font-size: 14px; }
+.fx-sheet h6 { margin: 0; padding: 12px 12px 4px; font: 500 12px/16px var(--font-sans); color: var(--ink-muted); }
+.fx-sheet .it { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: var(--radius); color: var(--ink); }
+.fx-sheet .it > span:first-of-type { flex: 1; } .fx-sheet .it .fx-icon { color: var(--ink-muted); }
+.fx-sheet .it[aria-current] { background: var(--sage-soft); font-weight: 500; } .fx-sheet .it:hover { background: var(--accent); }
+.fx-sheet .it .n { font: 700 12px/1 var(--font-mono); }
+.fx-sheet .it.danger { color: var(--status-failed); border-top: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); margin-top: 4px; } .fx-sheet .it.danger .fx-icon { color: inherit; }
+.fx-sheet .mono { padding: 8px 12px; font: 12px var(--font-mono); color: var(--ink-muted); }
+.fx-nbar { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 6px; background: var(--paper-raised); border-bottom: 1px solid var(--border); flex: none; }
+.fx-nbar .ib { width: 44px; height: 44px; display: grid; place-items: center; flex: none; color: var(--ink); }
+.fx-nbar .where { flex: 1; min-width: 0; padding: 0 6px; display: flex; flex-direction: column; }
+.fx-nbar .where b { font: 600 18px/1.2 var(--font-heading); } .fx-nbar .where span { font-size: 12px; color: var(--ink-muted); }
+.fx-nbar .logo { width: 32px; height: 32px; border-radius: var(--radius); background: var(--sage-soft); }
+.fx-bbar { display: flex; height: 60px; background: var(--paper-raised); border-top: 1px solid var(--border); margin-top: auto; flex: none; }
+.fx-bbar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--ink-muted); text-decoration: none; }
+.fx-bbar a[aria-current] { color: var(--sage-ink); font-weight: 600; } .fx-bbar .ic { position: relative; height: 24px; padding: 0 12px; display: grid; place-items: center; }
+.fx-bbar .ic .fx-icon { width: 20px; height: 20px; } .fx-bbar .fx-badge { position: absolute; top: -8px; left: 50%; margin-left: 4px; }
 .fx-badge { position: relative; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; font: 700 12px/1 var(--font-mono); color: var(--ink); white-space: nowrap; }
 .fx-badge .blob { fill: var(--badge-fill); }
 .fx-badge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -491,6 +510,9 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 12h16M4 6h16M4 18h16"/></symbol>
+  <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
   <symbol id="i-pr" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
@@ -748,18 +770,38 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
         <span class="fx-anchor"><div class="fx-popover fx-models" role="menu" aria-label="Model"><div class="grp">Claude Code</div><div class="opt sel hl" role="menuitemradio" aria-checked="true"><svg class="fx-mark claude" aria-hidden="true"><use href="#i-claude"/></svg>Opus<span class="desc">default</span><svg class="fx-icon"><use href="#i-tick"/></svg></div><div class="opt" role="menuitemradio" aria-checked="false"><svg class="fx-mark claude" aria-hidden="true"><use href="#i-claude"/></svg>Sonnet</div><div class="grp">Codex</div><div class="opt off" role="menuitemradio" aria-checked="false" aria-disabled="true"><svg class="fx-mark" aria-hidden="true"><use href="#i-openai"/></svg>GPT<span class="desc">CODEX_API_KEY is not set on the runner</span></div><div class="opt" role="menuitemradio" aria-checked="false"><svg class="fx-icon" aria-hidden="true"><use href="#i-ai"/></svg>Kimi<span class="desc">a harness without a mark: the generic one</span></div></div><button class="fx-btn secondary" aria-haspopup="menu" aria-expanded="true"><svg class="fx-mark claude" aria-hidden="true"><use href="#i-claude"/></svg>Opus<svg class="fx-icon"><use href="#i-chev"/></svg></button></span></div>
     </div>
   </div></div>
+  <h3 class="sub">Bottom sheet</h3>
+  <p class="lede"><code>Sheet</code> (<code>ui/sheet</code>): below <code>lg</code> a menu of the shell opens from the bottom edge in place of its popover. Modal over the dialog's backdrop, the popover fill with <code>shadow-modal</code>, 6 px radius on its top corners, rows of 44 px (<code>SheetItem</code>; a menu's rows grow to it too), the current one <code>sage-soft</code>, group titles in the Label style. Escape, a tap outside and Back close it; the focus stays inside and goes back to what opened it. Its foot clears the phone's safe area.</p>
+  <div class="pair"><div class="specimen">
+    <div class="row" style="align-items:flex-start;gap:20px;flex-wrap:wrap">
+      <div class="stack" style="gap:6px"><span class="fx-label">A menu: the project switcher (Go to)</span>
+        <div class="fx-phone"><div class="scrim"><div class="fx-sheet" role="dialog" aria-label="Go to"><h6>Go to</h6><div class="it"><svg class="fx-icon"><use href="#i-home"/></svg><span>Home</span><span class="n">7</span></div><div class="it" aria-current="page"><svg class="fx-icon"><use href="#i-flow"/></svg><span>atlas</span><span class="n">4</span></div><div class="it"><svg class="fx-icon"><use href="#i-flow"/></svg><span>ledger</span><span class="n">2</span></div><div class="it"><svg class="fx-icon"><use href="#i-more"/></svg><span>All projects</span></div></div></div></div></div>
+      <div class="stack" style="gap:6px"><span class="fx-label">More: the project's other tabs</span>
+        <div class="fx-phone"><div class="scrim"><div class="fx-sheet" role="dialog" aria-label="More"><div class="it" aria-current="page"><svg class="fx-icon"><use href="#i-runs"/></svg><span>Runs</span></div><div class="it"><svg class="fx-icon"><use href="#i-chart"/></svg><span>Insights</span></div><div class="it"><svg class="fx-icon"><use href="#i-flow"/></svg><span>Improve</span></div><div class="it"><svg class="fx-icon"><use href="#i-settings"/></svg><span>Settings</span></div></div></div></div></div>
+    </div>
+    <div class="row" style="align-items:flex-start;gap:20px;flex-wrap:wrap;margin-top:20px">
+      <div class="stack" style="gap:6px"><span class="fx-label">A sidebar's views: the button under the title, then its sheet</span>
+        <button class="fx-btn secondary" style="height:44px;align-self:flex-start"><svg class="fx-icon"><use href="#i-tasks"/></svg>Queue <b style="font:700 12px var(--font-mono)">3</b><svg class="fx-icon"><use href="#i-chev"/></svg></button>
+        <div class="fx-phone"><div class="scrim"><div class="fx-sheet" role="dialog" aria-label="Tasks"><div class="it" aria-current="page"><svg class="fx-icon"><use href="#i-tasks"/></svg><span>Queue</span><span class="n">3</span></div><div class="it"><svg class="fx-icon"><use href="#i-pause"/></svg><span>Scheduled</span></div><div class="it"><svg class="fx-icon"><use href="#i-tasks"/></svg><span>All tasks</span></div><h6>Finished</h6><div class="it"><svg class="fx-icon"><use href="#i-check"/></svg><span>Finished</span></div></div></div></div></div>
+      <div class="stack" style="gap:6px"><span class="fx-label">A page's other actions (<code>⋯</code>): the destructive one last and apart</span>
+        <div class="row"><button class="fx-btn default"><svg class="fx-icon"><use href="#i-runs"/></svg>Run now</button><button class="fx-btn secondary" style="width:44px;height:44px;padding:0" aria-label="More actions"><svg class="fx-icon"><use href="#i-ellipsis"/></svg></button></div>
+        <div class="fx-phone"><div class="scrim"><div class="fx-sheet" role="dialog" aria-label="More actions"><div class="it"><svg class="fx-icon"><use href="#i-ai"/></svg><span>Chat</span></div><div class="it"><svg class="fx-icon"><use href="#i-plus"/></svg><span>Mark ready</span></div><div class="it danger"><svg class="fx-icon"><use href="#i-ban"/></svg><span>Drop</span></div></div></div></div></div>
+      <div class="stack" style="gap:6px"><span class="fx-label">The avatar's menu, fact's version at its foot</span>
+        <div class="fx-phone"><div class="scrim"><div class="fx-sheet" role="dialog" aria-label="Account"><div class="it" style="background:none"><span class="fx-avatar">AL</span><span><b>Ada Lovelace</b><br><span class="cap">Signed in with GitHub</span></span></div><div class="it"><svg class="fx-icon"><use href="#i-settings"/></svg><span>API tokens</span></div><h6>Theme</h6><div class="it"><svg class="fx-icon"><use href="#i-sun"/></svg><span>Light</span></div><div class="it" aria-current="true"><svg class="fx-icon"><use href="#i-moon"/></svg><span>Dark</span><svg class="fx-icon"><use href="#i-tick"/></svg></div><div class="it"><svg class="fx-icon"><use href="#i-monitor"/></svg><span>System</span></div><div class="it"><svg class="fx-icon"><use href="#i-x"/></svg><span>Sign out</span></div><div class="mono">fact 0.27.6 · f231383</div></div></div></div></div>
+    </div>
+  </div></div>
 </section>
 
 <section id="nav">
   <header>
     <h2>Navigation</h2>
-    <p>A project's tabs, like a GitHub repository's; Settings sits apart. Chats, after Inbox, carries the <code>ai</code> icon and the Your turn count; Home has its own two tabs, Overview and Chats. The active tab is circled by hand: the one place the pencil touches navigation. Inside a tab, a left sidebar (<code>SideNav</code>) picks the view.</p>
+    <p>A project's tabs, like a GitHub repository's; Settings sits apart. Chats, after Inbox, carries the <code>ai</code> icon and the Your turn count, in the inbox icon's <code>CountBadge</code>; Home has its own two tabs, Overview and Chats. The active tab is circled by hand: the one place the pencil touches navigation. Inside a tab, a left sidebar (<code>SideNav</code>) picks the view.</p>
   </header>
   <div class="pair"><div class="specimen">
     <ul class="fx-tabs" style="padding-left:20px">
       <li><a href="#nav" aria-current="page"><svg class="fx-icon"><use href="#i-home"/></svg>Home<svg class="loop" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M44 3.2 C 72 2, 96.5 8, 97 19.5 C 97.5 31, 75 37.8, 50 37.5 C 25 37.2, 2.5 31.5, 3 20 C 3.4 9.5, 26 2.4, 57 4.6" stroke-width="1.7" vector-effect="non-scaling-stroke"/><path d="M30 5.5 C 50 3, 80 4.2, 93 12" stroke-width="1.1" opacity=".7" vector-effect="non-scaling-stroke"/></svg></a></li>
       <li><a href="#nav"><svg class="fx-icon"><use href="#i-inbox"/></svg>Inbox</a></li>
-      <li><a href="#nav"><svg class="fx-icon"><use href="#i-ai"/></svg>Chats<span class="fx-count-mark">1</span></a></li>
+      <li><a href="#nav"><svg class="fx-icon"><use href="#i-ai"/></svg>Chats<span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/></svg><span style="position:relative">1</span></span></a></li>
       <li><a href="#nav"><svg class="fx-icon"><use href="#i-tasks"/></svg>Tasks</a></li>
       <li><a href="#nav"><svg class="fx-icon"><use href="#i-runs"/></svg>Runs</a></li>
       <li><a href="#nav"><svg class="fx-icon"><use href="#i-chart"/></svg>Insights</a></li>
@@ -783,6 +825,16 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <p class="cap" style="font-size:12px"><kbd class="fx-kbd">j</kbd> <kbd class="fx-kbd">k</kbd> move · <kbd class="fx-kbd">c</kbd> new chat</p>
     </div>
     <p class="note"><code>ChatList</code> and <code>ChatRow</code> (<code>chats/</code>): every chat not settled yet, newest message first, in the page's resizable left sidebar, the opened chat taking the rest of the window. A row: its state's dot (Answering <code>running</code>, pulsing; Your turn <code>waiting</code>; Ready to commit and an AI edit's Ready for PR <code>passed</code>; In review, an AI edit whose PR is open, <code>waiting</code>, until the PR merges or closes; Draft <code>queued</code>), the title, semibold while unread, the state's word, the last message's first lines, its age and a <code>plan</code>, <code>AI edit</code> or <code>gate</code> tag (on Home the project's tag too). The opened row is <code>sage-soft</code>. New chat is secondary, so that the open chat keeps the page's one main action; on Home it asks which project first.</p>
+  </div></div>
+  <h3 class="sub">Narrow layout</h3>
+  <p class="lede">Below <code>lg</code> the header is one row of 56 px: the logo (Home), the project switcher with the page's name under it, search, the avatar. On a detail page Back takes the logo's place and the list it returns to the switcher's. The tabs are in the bottom bar, 60 px over the safe area, its counts the same <code>CountBadge</code> as the inbox icon's; More opens the project's other tabs in a sheet. No keyboard hints.</p>
+  <div class="pair"><div class="specimen">
+    <div class="row" style="align-items:flex-start;gap:20px;flex-wrap:wrap">
+      <div class="fx-phone" style="height:260px"><div class="fx-nbar"><span class="ib"><span class="logo"></span></span><span class="where"><b>atlas ▾</b><span>Tasks</span></span><span class="ib"><svg class="fx-icon"><use href="#i-search"/></svg></span><span class="ib"><span class="fx-avatar">AL</span></span></div>
+        <div class="fx-bbar"><a href="#nav"><span class="ic"><svg class="fx-icon"><use href="#i-home"/></svg></span>Home</a><a href="#nav"><span class="ic"><svg class="fx-icon"><use href="#i-inbox"/></svg><span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/></svg><span style="position:relative">4</span></span></span>Inbox</a><a href="#nav"><span class="ic"><svg class="fx-icon"><use href="#i-ai"/></svg><span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/></svg><span style="position:relative">1</span></span></span>Chats</a><a href="#nav" aria-current="page"><span class="ic"><svg class="fx-icon"><use href="#i-tasks"/></svg></span>Tasks</a><a href="#nav"><span class="ic"><svg class="fx-icon"><use href="#i-menu"/></svg></span>More</a></div></div>
+      <div class="fx-phone" style="height:260px"><div class="fx-nbar"><span class="ib"><svg class="fx-icon"><use href="#i-back"/></svg></span><span class="where"><b>Tasks</b><span>atlas</span></span><span class="ib"><svg class="fx-icon"><use href="#i-search"/></svg></span><span class="ib"><span class="fx-avatar">AL</span></span></div>
+        <div class="fx-bbar"><a href="#nav"><span class="ic"><svg class="fx-icon"><use href="#i-home"/></svg></span>Home</a><a href="#nav"><span class="ic"><svg class="fx-icon"><use href="#i-inbox"/></svg></span>Inbox</a><a href="#nav"><span class="ic"><svg class="fx-icon"><use href="#i-ai"/></svg></span>Chats</a><a href="#nav" aria-current="page"><span class="ic"><svg class="fx-icon"><use href="#i-tasks"/></svg></span>Tasks</a><a href="#nav"><span class="ic"><svg class="fx-icon"><use href="#i-menu"/></svg></span>More</a></div></div>
+    </div>
   </div></div>
   <h3 class="sub">Side navigation</h3>
   <p class="lede"><code>SideNav</code>: a tab's left sidebar, 13rem, not collapsible, navigation only. Items are links with an icon and an optional mono count; a group's title is in the Label style with its items indented on a left rule; the current item is <code>sage-soft</code>. Shown as on Insights, then a group with a count.</p>
@@ -1099,7 +1151,7 @@ uv run pytest core/tests</pre></div>
           <ul class="fx-tabs" style="padding:0 0 8px;margin-left:-8px">
             <li><a href="#pages"><svg class="fx-icon"><use href="#i-home"/></svg>Home</a></li>
             <li><a href="#pages"><svg class="fx-icon"><use href="#i-inbox"/></svg>Inbox</a></li>
-            <li><a href="#pages"><svg class="fx-icon"><use href="#i-ai"/></svg>Chats<span class="fx-count-mark">1</span></a></li>
+            <li><a href="#pages"><svg class="fx-icon"><use href="#i-ai"/></svg>Chats<span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/></svg><span style="position:relative">1</span></span></a></li>
             <li><a href="#pages" aria-current="page"><svg class="fx-icon"><use href="#i-tasks"/></svg>Tasks<svg class="loop" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M60 2.6 C 84 3.4, 97.4 11, 96 21.5 C 94.6 32, 72 38.4, 46 37 C 21 35.8, 3.2 29, 4 18.5 C 4.8 8.4, 30 1.8, 51 3.8 C 58 4.4, 64 5.6, 69 7.4" stroke-width="1.7" vector-effect="non-scaling-stroke"/><path d="M8 26 C 14 33, 30 36.6, 48 36.2" stroke-width="1.1" opacity=".7" vector-effect="non-scaling-stroke"/></svg></a></li>
             <li><a href="#pages"><svg class="fx-icon"><use href="#i-runs"/></svg>Runs</a></li>
             <li><a href="#pages"><svg class="fx-icon"><use href="#i-chart"/></svg>Insights</a></li>

@@ -77,7 +77,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_actions import InteractiveActionSteps
     from fact.sdk.interactive_choices import opening_choice
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
-    from fact.sdk.interactive_prompts import opening_prompt, turn_message
+    from fact.sdk.interactive_prompts import opening_prompt, turn_message, with_task_branch
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session
     from fact.sdk.turn_clock import TurnClock
 
@@ -158,6 +158,7 @@ class InteractiveSteps(InteractiveActionSteps):
         run = self.run
         restored = False
         if session.commit is not None:  # a continued planning session starts from its stored proposal
+            context = with_task_branch(run.input, context)  # the branch a run of its task worked on, to read
             session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
             restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
         takes = run.harness(session.harness).can(INSTRUCTIONS)
