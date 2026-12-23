@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 
 import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
@@ -7,7 +8,8 @@ import { cn } from "@/lib/utils";
 // The one dialog (docs/design/components.md, Components: Dialog): modal, on the modal layer (z 50) over a backdrop,
 // the popover surface with `shadow-modal` and the dialog padding (`p-6`). Its title is a section heading with the close
 // button at its right; Escape, the close button or a click beside it closes it. It focuses `initialFocus` (else the
-// close button) on opening and gives the focus back to what had it on closing.
+// close button) on opening and gives the focus back to what had it on closing. It is drawn at the document's end
+// (a portal), so it shows over the page whatever holds the button that opened it (a closed `Sheet`, kept mounted).
 
 export function Dialog({
   title,
@@ -47,7 +49,7 @@ export function Dialog({
     // the focus moves once, on opening
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-ink/30 px-4 pt-[10vh]"
       onClick={(event) => {
@@ -71,6 +73,7 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

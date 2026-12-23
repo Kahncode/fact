@@ -9,7 +9,7 @@ import { TaskNeedsYou } from "@/components/needs-you/task-needs";
 import { Loading } from "@/components/states";
 import { DropForm } from "@/components/tasks/drop-task";
 import { RunNowForm } from "@/components/tasks/run-now-form";
-import { TaskPageActions } from "@/components/tasks/task-actions";
+import { useTaskPageActions } from "@/components/tasks/use-task-page-actions";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
 import { useRunNow } from "@/components/tasks/use-run-now";
@@ -72,21 +72,21 @@ function Header({
   const closeDrop = () => {
     setDropping(false);
   };
+  const { actions, more } = useTaskPageActions({
+    project,
+    task,
+    runNow,
+    onDrop: () => {
+      runNow.close();
+      setDropping(true);
+    },
+  });
   return (
     <DetailHeader
       above={<TaskOriginKey taskKey={task.key} url={task.url} />}
       title={task.title || task.key}
-      actions={
-        <TaskPageActions
-          project={project}
-          task={task}
-          runNow={runNow}
-          onDrop={() => {
-            runNow.close();
-            setDropping(true);
-          }}
-        />
-      }
+      actions={actions}
+      more={more}
       below={
         <>
           <RunNowForm runNow={runNow} />

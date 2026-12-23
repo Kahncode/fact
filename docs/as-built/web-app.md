@@ -52,11 +52,22 @@ A field shows a counter from 90% of its limit, and past it an error, with its fo
 
 ## The shell
 
-The header holds the project switcher, the command box, the `?` button, the inbox badge with its unresolved count, and the user menu. Under them are a project's tabs, or Home's.
+From `lg` the header holds the project switcher, the command box, the `?` button, the inbox badge with its unresolved count, and the user menu. Under them are a project's tabs, or Home's.
 
 The two login pages have no frame around them. An onboarding project shows no tabs, since it has one page.
 
 The switcher keeps the tab you are on when you pick another project.
+
+### The narrow layout
+
+Below `lg` (1024 px) the shell takes the [narrow layout](../design/patterns.md#the-narrow-layout). `useNarrow` (`src/lib/narrow.ts`) follows the window through `matchMedia`, and the shell renders the narrow header (`shell/narrow-header.tsx`) and the bottom bar (`shell/bottom-bar.tsx`) in place of the wide header and the floating version line. A component never mounts twice with one copy hidden by CSS. jsdom has no `matchMedia`, so a component test renders the wide layout unless it stubs one.
+
+- **The header** is one row of 56 px: the logo, the project switcher with the page's name under it (`pageName`, `shell/tabs.ts`), the search icon, which opens the command box across the row, and the avatar. Keyboard hints (`Kbd`) are hidden.
+- **A detail page** declares itself with `useNarrowFrame({ back, line, bottomBar })`: Back takes the logo's place and the list's name the switcher's; `bottomBar: false` hides the bar. The task and run pages use it. Back takes the history's previous entry when it is that list, else the list's address with the search it was left with (`rememberLocation`, `backTarget`), a cache of the tab's own navigation that a reload only empties.
+- **The bottom bar** reads the tab lists of `shell/tabs.ts`, which the wide tab rows read too: a project's Home, Inbox, Chats and Tasks, then More with the others the viewer may see; Home's tabs outside a project. It sticks to the window's bottom at the end of the frame, so it takes its own room and never covers the end of a page.
+- **Menus** (the switcher, the avatar's, which ends with fact's version there) open in a `Sheet`. A sidebar is one button under the title (`SideNav` in `SideNavInSheetContext`, set by `WithSidebar`), and a header's other actions (`more` of `PageTitle` and `DetailHeader`) sit in a `⋯` sheet where each `Button` is a row (`SheetRowsContext`).
+
+The Your turn count of the Chats tabs is the inbox icon's `CountBadge`, at every width.
 
 While the kill switch holds, a banner tops every page for anyone signed in. So does one while a breaking upgrade holds the factory (`UpgradeBanner`, read from the session's `upgrade`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing new starts, and work resumes by itself. A project's most severe problem tops each of its pages ([project problems](project-problems.md)).
 
@@ -166,3 +177,5 @@ One server serves the built UI to every worker and forwards each request to the 
 Every worker signs in once as `fact dev` does, with a one-time code, and its scenarios start with that session, but for those of the public view, which start signed out.
 
 The theme scenarios render every page the others visit, light and dark; `pnpm e2e:screens` keeps their screenshots in the git-ignored `web/e2e/.screens/`.
+
+The scenarios run at the desktop's 1280 px; a spec file of the narrow layout puts its scenarios in a 390 px window that takes taps with `test.use(PHONE)` (`e2e/phone.ts`, with `sheet` and `openMore`). `e2e/narrow.spec.ts` covers the shell's frame there.

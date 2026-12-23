@@ -1,0 +1,65 @@
+import type { ReactNode } from "react";
+
+import type { Schemas } from "@/api/client";
+import { canDrop, canMarkReady, isHuman } from "@/api/task-queries";
+import { DropButton } from "@/components/tasks/drop-task";
+import {
+  ActionError,
+  GoingRun,
+  MarkReadyButton,
+  PlanButton,
+  RunNowButton,
+} from "@/components/tasks/task-actions";
+import type { useRunNow } from "@/components/tasks/use-run-now";
+
+type TaskDetail = Schemas["TaskDetail"];
+type RunNow = ReturnType<typeof useRunNow>;
+
+/**
+ * A task page's actions, for its header (`DetailHeader`): `actions` the main one, Run now (or where its run going is
+ * followed), else Plan; `more` the others, Plan, Mark ready (a scheduled task switched off too; Mark planned is the
+ * sidebar's Ready switch, as an issue's is) and Drop last (on an idea, a planned or a ready task, `canDrop`), or
+ * `null` when there is none. The key above its title opens it in its tracker. `runNow` is the page's (`useRunNow`):
+ * the header shows the form its button opens under itself (`RunNowForm`), as it does Drop's (`onDrop` opens it,
+ * `DropForm`). None (nor Plan, nor Drop) is in the header's command box: it offers nothing that starts work
+ * (`page-actions.ts`).
+ */
+export function useTaskPageActions({
+  project,
+  task,
+  runNow,
+  onDrop,
+}: {
+  project: string;
+  task: TaskDetail;
+  runNow: RunNow;
+  onDrop: () => void;
+}): { actions: ReactNode; more: ReactNode } {
+  const { going } = runNow;
+  // An idea or a planned task cannot run yet: planning it further is the action, so it is the only call to action. A
+  // human task never runs: no Run now, its Needs you card closes it, and Plan is its first action.
+  const planned = !going && (task.state === "planned" || task.state === "idea") && !task.schedule;
+  const plans = !going && task.state !== "closed";
+  const planFirst = plans && (planned || isHuman(task));
+  const plan = <PlanButton project={project} task={task} primary={planned} />;
+  const actions = (
+    <>
+      {going ? (
+        <GoingRun project={project} task={task} run={going} />
+      ) : (
+        !planned && !isHuman(task) && <RunNowButton runNow={runNow} />
+      )}
+      {planFirst && plan}
+      <ActionError error={runNow.start.error} />
+    </>
+  );
+  const others = [plans && !planFirst, canMarkReady(task), canDrop(task)];
+  const more = others.some(Boolean) ? (
+    <>
+      {plans && !planFirst && plan}
+      {canMarkReady(task) && <MarkReadyButton project={project} taskKey={task.key} />}
+      {canDrop(task) && <DropButton onClick={onDrop} />}
+    </>
+  ) : null;
+  return { actions, more };
+}

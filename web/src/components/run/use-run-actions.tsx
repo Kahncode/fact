@@ -9,10 +9,10 @@ import { usePageActions } from "@/lib/page-actions";
 type Run = Schemas["RunDetail"];
 
 /**
- * The run's actions, split for its header: the buttons (at the header's right, as every page's actions) and what they
- * open (the form, then the notice it leaves), under the header.
+ * The run's actions, split for its header: the main one (Add instruction), the others (Stop, `DetailHeader`'s `more`)
+ * and what they open (the form, then the notice it leaves), under the header.
  */
-export function useRunActions(run: Run): { buttons: ReactNode; panel: ReactNode } {
+export function useRunActions(run: Run): { actions: ReactNode; more: ReactNode; panel: ReactNode } {
   const [open, setOpen] = useState<"stop" | "instruction" | null>(null);
   const [notice, setNotice] = useState<string>();
   const active = run.status !== "finished";
@@ -39,17 +39,17 @@ export function useRunActions(run: Run): { buttons: ReactNode; panel: ReactNode 
         ]
       : [],
   );
-  const buttons = active && (
-    <div className="flex flex-wrap gap-2">
-      <Button writes variant="secondary" onClick={addInstruction}>
-        <Icon name="instruct" />
-        Add instruction
-      </Button>
-      <Button writes variant="destructive" onClick={stop}>
-        <Icon name="stop" />
-        Stop
-      </Button>
-    </div>
+  const actions = active && (
+    <Button writes variant="secondary" onClick={addInstruction}>
+      <Icon name="instruct" />
+      Add instruction
+    </Button>
+  );
+  const more = active && (
+    <Button writes variant="destructive" onClick={stop}>
+      <Icon name="stop" />
+      Stop
+    </Button>
   );
   const panel = (open !== null || notice) && (
     <div className="flex flex-col gap-3">
@@ -62,5 +62,5 @@ export function useRunActions(run: Run): { buttons: ReactNode; panel: ReactNode 
       )}
     </div>
   );
-  return { buttons, panel };
+  return { actions, more, panel };
 }

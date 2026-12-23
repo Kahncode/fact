@@ -1,0 +1,108 @@
+import { Link, useLocation, useParams, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+
+import { Icon } from "@/components/icons";
+import { PencilImage } from "@/components/pencil-image";
+import { CommandBox } from "@/components/shell/command-box";
+import { ProjectSwitcher } from "@/components/shell/project-switcher";
+import { pageName } from "@/components/shell/tabs";
+import { UserMenu } from "@/components/shell/user-menu";
+import { Button } from "@/components/ui/button";
+import { useAllowed } from "@/lib/access";
+import { backTarget, type BackTo, type NarrowFrame } from "@/lib/narrow";
+
+// The narrow layout's header (docs/design/patterns.md, The narrow layout): one row of 56 px. The logo (Home), the
+// project switcher with the page's name under it, the search and the avatar; on a detail page (`useNarrowFrame`'s
+// `back`) Back takes the logo's place and the list it goes back to the switcher's. The search icon opens the command
+// box across the whole row.
+
+const ICON_BUTTON = "size-11 text-ink";
+
+/** Back to the list as it was: the history's entry when it is the one before, else the list with its last search. */
+function BackButton({ back }: { back: BackTo }) {
+  const router = useRouter();
+  const goBack = () => {
+    const pathname = router.buildLocation({ to: back.to, params: back.params ?? {} }).pathname;
+    const target = backTarget(pathname);
+    if ("historyBack" in target) router.history.back();
+    else void router.navigate({ href: target.href });
+  };
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={`Back to ${back.label}`}
+      className={ICON_BUTTON}
+      onClick={goBack}
+    >
+      <Icon name="back" className="size-5" />
+    </Button>
+  );
+}
+
+function Where({ frame }: { frame: NarrowFrame | null }) {
+  const { project } = useParams({ strict: false });
+  const { pathname } = useLocation();
+  // an anonymous visitor has no project switcher: the project list is not public
+  const { signedIn } = useAllowed();
+  if (frame?.back)
+    return (
+      <span className="flex min-w-0 flex-1 flex-col px-1.5">
+        <span className="truncate font-heading text-lg leading-tight font-semibold">
+          {frame.back.label}
+        </span>
+        <span className="truncate text-xs text-ink-muted">{frame.line ?? project}</span>
+      </span>
+    );
+  if (!signedIn)
+    return (
+      <span className="min-w-0 flex-1 truncate px-1.5 font-heading text-lg font-semibold">
+        {project}
+      </span>
+    );
+  return <ProjectSwitcher current={project} page={pageName(pathname)} />;
+}
+
+export function NarrowHeader({ frame }: { frame: NarrowFrame | null }) {
+  const [searching, setSearching] = useState(false);
+  return (
+    <header className="flex h-14 shrink-0 items-center gap-1 border-b bg-paper-raised px-1.5">
+      {searching ? (
+        <div className="flex min-w-0 flex-1 px-1.5">
+          <CommandBox
+            onLeave={() => {
+              setSearching(false);
+            }}
+          />
+        </div>
+      ) : (
+        <>
+          {frame?.back ? (
+            <BackButton back={frame.back} />
+          ) : (
+            <Link
+              to="/"
+              aria-label="fact home"
+              className="grid size-11 shrink-0 place-items-center"
+            >
+              <PencilImage name="logomark" className="size-8" />
+            </Link>
+          )}
+          <Where frame={frame} />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Search"
+            className={ICON_BUTTON}
+            onClick={() => {
+              setSearching(true);
+            }}
+          >
+            <Icon name="search" className="size-5" />
+          </Button>
+          <UserMenu />
+        </>
+      )}
+    </header>
+  );
+}

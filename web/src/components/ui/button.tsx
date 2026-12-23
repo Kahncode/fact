@@ -1,10 +1,13 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { LoaderCircle } from "lucide-react";
+import { useContext } from "react";
 import type * as React from "react";
 
 import { ReadOnlyHint } from "@/components/read-only";
+import { SHEET_ROW } from "@/components/ui/sheet";
 import { useReadOnly } from "@/lib/access";
+import { SheetRowsContext } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -45,7 +48,8 @@ const buttonVariants = cva(
  * A button. `pending` is its action in flight: the button is disabled, busy, and shows a spinner before its label
  * until the action settles, so a click always answers at once. Every button that calls the API passes it. `writes`
  * marks a call to action that changes the project (or opens the form that does): a `read` viewer sees it disabled,
- * with the public view's tooltip (`@/lib/access`).
+ * with the public view's tooltip (`@/lib/access`). In a sheet of actions (`MoreActions`, `SheetRowsContext`) it is one
+ * of the sheet's rows, the destructive one in the failed colour and apart, under a rule.
  */
 function Button({
   className,
@@ -64,16 +68,20 @@ function Button({
     writes?: boolean;
   }) {
   const readOnly = useReadOnly() && writes;
+  const row = useContext(SheetRowsContext);
+  const classes = row
+    ? cn(SHEET_ROW, variant === "destructive" && "mt-1 rounded-t-none border-t text-status-failed")
+    : cn(buttonVariants({ variant, size, className }));
   if (asChild) {
     return (
-      <Slot className={cn(buttonVariants({ variant, size, className }))} {...props}>
+      <Slot className={classes} {...props}>
         {children}
       </Slot>
     );
   }
   const button = (
     <button
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={classes}
       disabled={disabled === true || pending || readOnly}
       aria-busy={pending || undefined}
       {...props}

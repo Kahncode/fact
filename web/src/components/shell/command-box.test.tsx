@@ -4,7 +4,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { useRunActions } from "@/components/run/use-run-actions";
 import { CommandBox } from "@/components/shell/command-box";
-import { TaskPageActions } from "@/components/tasks/task-actions";
+import { useTaskPageActions } from "@/components/tasks/use-task-page-actions";
 import { useRunNow } from "@/components/tasks/use-run-now";
 import { remember } from "@/lib/recent";
 import { runDetail } from "@/test/fixtures";
@@ -156,22 +156,28 @@ test("on a task's page the box offers neither Run now nor Mark ready", async () 
 
 /** A task page's actions, with the page's Run now. */
 function PageActions({ task }: { task: Schemas["TaskDetail"] }) {
+  const runNow = useRunNow("acme", task);
+  const { actions, more } = useTaskPageActions({
+    project: "acme",
+    task,
+    runNow,
+    onDrop: () => undefined,
+  });
   return (
-    <TaskPageActions
-      project="acme"
-      task={task}
-      runNow={useRunNow("acme", task)}
-      onDrop={() => undefined}
-    />
+    <>
+      {actions}
+      {more}
+    </>
   );
 }
 
 /** The run page's actions: its buttons over what they open. */
 function RunActions({ run }: { run: Parameters<typeof useRunActions>[0] }) {
-  const { buttons, panel } = useRunActions(run);
+  const { actions, more, panel } = useRunActions(run);
   return (
     <>
-      {buttons}
+      {actions}
+      {more}
       {panel}
     </>
   );
