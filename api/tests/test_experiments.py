@@ -12,7 +12,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api.analyses import analysis_key, experiment_of, reports
+from fact.api.analyses import analysis_key, experiment_of, reports, start_due_analyses
 from fact.api.scorer_tasks import keep_scorers
 from fact.api.scorer_waits import waiting_runs
 from fact.api.scoring_starts import listing
@@ -170,6 +170,20 @@ async def test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measure
     assert sorted(run["run_id"] for run in detail.json()["runs"]) == ["r-default", "r-on-1", "r-on-2"]
     assert [r["recommendation"] for r in detail.json()["reports"]] == ["ship"]
     assert (await client.get(f"{BASE}/never")).status_code == HTTPStatus.NOT_FOUND
+
+
+async def test_an_analysis_its_cron_starts_is_the_schedulers_start_not_a_persons(app: FastAPI, checkout: Path) -> None:
+    yaml = checkout / ".fact" / "project.yaml"
+    with_cron = "  always:\n    analyze: '0 6 * * *'\n"
+    yaml.write_text(yaml.read_text(encoding="utf-8").replace("  always:\n", with_cron, 1), encoding="utf-8")
+    await _runs(app)
+
+    (run_id,) = await start_due_analyses(app.state, datetime.now(UTC) + timedelta(days=2))
+
+    async with app.state.sessions() as session:
+        run = await session.get(Run, run_id)
+    assert run is not None
+    assert (run.workflow_type, run.started_by) == ("analyze", "scheduler")
 
 
 async def test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_reads_its_experiment(

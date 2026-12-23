@@ -184,7 +184,7 @@ async def _grant_first(
     for request in requests:
         if not await lease.renew():
             return NextStart(pool=pool, skipped=skipped, reason=LEASE_LOST)
-        if why := await grant(state, request):
+        if why := await grant(state, request, pool):
             skipped.append(Skipped(task_key=request.task_key, reason=f"run {request.run_id}: {why}"))
             continue
         return NextStart(pool=pool, granted=[request.run_id], skipped=skipped)

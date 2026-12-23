@@ -38,7 +38,7 @@ A heartbeat fills the pool only when its capacity comes back from none. One that
 
 A heartbeat between a start and the moment its workspace is prepared may offer that slot again. One run too many can then start; it waits in Temporal for the runner's slot.
 
-A run asking for its slot back answers to the cap alone, never to the advertised slots.
+A run asking for its slot back answers to the cap alone, never to the advertised slots. A [restart](scheduler.md#slots) is the exception: it asks for its first slot as a new task does, so it needs a free one advertised too, and takes it.
 
 A `github` pool has no runner waiting for work: each run dispatches its own job ([GitHub runners](github-runners.md)). Its cap holds it, and so does having no long-lived runner connected on any of the project's pools, since the project's workflows run on those.
 
@@ -52,7 +52,7 @@ A pause stops the scheduler from starting new tasks in one pool, and holds the r
 
 ### What a pause holds
 
-Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again. A check that fails is logged and the run goes on.
+Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again. A restart, which holds no slot yet, asks the same before its first workspace. A check that fails is logged and the run goes on.
 
 `start_next` grants no slot to a run the pause holds (`api/src/fact/api/run_holds.py`), so the run waits until the pause ends. The next scheduling pass then grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
 
@@ -60,6 +60,8 @@ The pause holds every run of its pool but two:
 
 - a run a person started at or after the pause's `since`;
 - a run with a light workspace (planning, AI edit, a gate's chat), which never asks, and gets its slot past the cap and the pause.
+
+A restart is held whenever it started: the run an upgrade, or the recovery of a lost run, starts in place of one it stopped is the factory's start (`started_by` `scheduler`, trigger `restart`), as no person chose to spend. Its start only [asks for its slot](scheduler.md#slots), so it prepares nothing until the pause ends, and then goes on from its branch with its PR and handoff note. Whoever restarts it looks up no pool: it sends `restart_of`, and the hold is read from the run's own project.
 
 A step that is running is never interrupted. Waiting for CI or a review and merging need no runner, so a held run still sees CI's result and merges an approved change set. The classify session before an auto-merge is an agent session, so it waits for the pause to end.
 
@@ -81,7 +83,7 @@ The budget is reached at the end of the step whose cost crossed it (`reached_at`
 - `GET /runs/{id}/pool-hold` answers a hold with `held_by: daily_budget`, until the next 00:00 UTC, so a run going holds at its next runner step as for a pause;
 - `start_next` grants no slot to a run the budget holds.
 
-It spares the same runs as a pause: one a person started at or after `reached_at`, and a run with a light workspace. Another project, even on the same machine, is not affected: each project has its own pools.
+It spares the same runs as a pause: one a person started at or after `reached_at`, and a run with a light workspace. It holds a restart, as a pause does. Another project, even on the same machine, is not affected: each project has its own pools.
 
 Nothing ticks at midnight: the next scheduling pass reads a new day, whose spend starts at 0, and grants the held runs first.
 

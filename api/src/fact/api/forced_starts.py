@@ -3,7 +3,7 @@ The variant a start forces on its run (`docs/spec/experiments.md`, Run on a task
 
 Three starts force one: a benchmark run, its point's (Compare); Run on a task, the variant a person picked
 (`fact.api.routers.experiment_runs`); and fact's own restart of a forced run (`RunStart.restart_of`: a lost run, a
-breaking upgrade, the cloud upgrade's drain), which forces the variant again, so the restart does not silently become
+breaking upgrade, the drain limit), which forces the variant again, so the restart does not silently become
 a run of the default. A restart whose project no longer declares that variant is assigned as any run, never refused.
 Every other start is assigned afresh by the probabilities, a task's next run after a forced one included.
 """

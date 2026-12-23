@@ -6,8 +6,8 @@ run still open in the database whose workflow Temporal answers *not found* for (
 workflow past retention) will never end by itself. `fact.api.sync.closed_runs` calls `record_lost` for it, once it is
 over `GRACE` old: the run is recorded `stopped` at the pass's time (its slot freed, its running steps closed), and a
 `LostRun` row says so. Its task is not held, and is started again as an upgrade restarts one (`fact.cli.restarts`): a
-manual start (`start_task`) with its dependencies overridden, so the failure cap counts nothing (a `stopped` run is no
-failure, and a person's start ends the count). Before the start, the lost run gets a handoff note naming it and saying
+restart (`start_task` with `restart_of`), the factory's start, held by a pause and the budget, with its dependencies
+overridden. The failure cap counts nothing (a `stopped` run is no failure, and ends the count). Before the start, the lost run gets a handoff note naming it and saying
 its work is on the task branch (the older stopped run's note, if any, below it): the new run's agent sessions read it
 in their task block (`latest_handoff`).
 
@@ -88,11 +88,11 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
 
 
 async def _restart(state: State, session: AsyncSession, run: Run) -> tuple[str | None, str | None]:
-    """Start the run's task again as a manual start; return the new run's id, or None and why the start refused it."""
+    """Restart the run's task; return the new run's id, or None and why the start refused it."""
     project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
     body = RunStart(task_key=run.task_key, project=project, override_deps=True, restart_of=run.id)
     try:
-        started = await start_task(state, body, session, restart=True)  # routed again, trigger `restart`
+        started = await start_task(state, body, session)  # routed again, trigger `restart`
     except HTTPException as exc:
         await session.rollback()
         detail = exc.detail.get("message", str(exc.detail)) if isinstance(exc.detail, dict) else str(exc.detail)

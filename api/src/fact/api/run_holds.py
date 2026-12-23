@@ -8,6 +8,9 @@ but one a person started once the budget was reached (`DaySpend.holds`, `fact.ap
 before such a step (`GET /runs/{id}/pool-hold`); `unheld_requests` keeps `start_next` from granting a slot to a run
 either holds, so it waits until the hold ends and is then served before any new task; `waiting_holds` tells the runs
 list (`with_holds`) and the run's page which runs wait on a hold, and until when.
+
+A restart (an upgrade's, a lost run's) is the factory's start, so both hold it whenever it was created. Its start only
+asks for its slot (`fact.api.run_start_rows`), which `unheld_requests` leaves out while the pool has no runner capacity.
 """
 
 from collections.abc import Collection, Sequence
@@ -15,7 +18,7 @@ from dataclasses import replace
 
 from fact.api.budgets import held_spends
 from fact.api.pool_pauses import effective_pauses, now, stored
-from fact.api.pools import Member, read_member
+from fact.api.pools import Member, no_capacity, read_member
 from fact.api.projects import ref_of
 from fact.api.run_counts import slot_requests
 from fact.api.run_schemas import RunRow
@@ -100,9 +103,12 @@ async def unheld(
 
 
 async def unheld_requests(session: AsyncSession, pool: RunnerPoolSettings, on: Sequence[Member]) -> list[SlotRequest]:
-    """Return the runs of the projects `on` the pool asking for a slot that no hold holds, oldest first."""
+    """Return the runs of the projects `on` the pool asking for a slot that may take one under its cap, oldest first."""
     requests = await slot_requests(session, [m.project for m in on])
-    return await unheld(session, (await effective_pauses([pool], session)).get(pool.name), on, requests)
+    free = await unheld(session, (await effective_pauses([pool], session)).get(pool.name), on, requests)
+    if any(r.restart for r in free) and await no_capacity(session, pool):
+        return [r for r in free if not r.restart]
+    return free
 
 
 async def with_holds(settings: Settings, session: AsyncSession, rows: list[RunRow]) -> list[RunRow]:

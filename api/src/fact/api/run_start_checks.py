@@ -14,7 +14,7 @@ from fact.core.config_files import ConfigError
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.logging import get_logger
 from fact.core.project_config import project_pool
-from fact.core.scheduler import run_history_hold
+from fact.core.run_history import run_history_hold
 from fact.core.settings import Settings
 from fact.core.tasks import is_gate_chat_task, is_session_task
 from fastapi import HTTPException, status

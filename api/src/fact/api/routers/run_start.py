@@ -84,8 +84,8 @@ class RunStart(BaseModel):
     task_key: str
     project: str | None = None
     override_deps: bool = False
-    # the scheduler's start (`started_by` `scheduler`; any other is a person's): 409 unless the scheduler may still start
-    # it (`scheduler_refusal`)
+    # the scheduler's start (`started_by` `scheduler`; any other but a restart is a person's): 409 unless the scheduler
+    # may still start it (`scheduler_refusal`)
     scheduled: bool = False
     # false: the new run gets no handoff note, as after a forced stop (its last run wrote none, and an older run's note
     # predates the work it pushed)
@@ -93,8 +93,8 @@ class RunStart(BaseModel):
     # a person's instructions for this run (Run now): stored pending just before the start, which takes them with any
     # a release left (`fact.api.run_instructions`)
     instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
-    # fact's own restart of this run of the task (a lost run, an upgrade's): it forces the variant that run had forced,
-    # while the project declares it (`fact.api.forced_starts`)
+    # fact's own restart of this run of the task (a lost run, an upgrade's), no person's start: a pause and the budget
+    # hold it, and it waits for a slot. It forces the variant that run had forced (`fact.api.forced_starts`)
     restart_of: str | None = Field(default=None, max_length=32)
 
 
@@ -172,7 +172,6 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     author: str = "",
     opening_context: str = "",
     workflow: str | None = None,
-    restart: bool = False,
     message: str = "",
     dry: DryStart | None = None,
     scores_runs: list[str] | None = None,
@@ -193,8 +192,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     A planning start leaves a hold as it is: `fact:needs-human` stays, and so does its `task_held` (`run_created`).
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
-    instead, an onboarding restart's), its trigger `restart` with `restart` (a lost run started again), and its run
-    started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
+    instead, an onboarding restart's), its trigger `restart` with `body.restart_of`, and its run started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
     releases no hold and gets no handoff note; `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
@@ -208,9 +206,10 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     await refuse_if_unserved(session, found.ref.name)
     found = await with_forced(session, found, forced=forced, benchmark=benchmark, restart_of=body.restart_of)
     builtin_pool(found)
-    namespace = project_namespace(found.ref.name)
-    client = await connect_temporal(state.temporal, namespace)  # after the checks: a refusal needs no Temporal
+    # after the checks: a refusal needs no Temporal
+    client = await connect_temporal(state.temporal, project_namespace(found.ref.name))
     pool = project_pool(found.ref.name, found.config)
+    restart = body.restart_of is not None
     trigger = _route_trigger(scheduled=body.scheduled, plan=plan, restart=restart)
     found, pin = await _routed(settings, session, client, found, pool=pool, body=body, trigger=trigger)
     wf_type = workflow_type(found)
@@ -229,6 +228,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             wf_type,
             scheduled=body.scheduled,
             plan=plan,
+            restart=restart,
             user=user,
             dry=dry,
             scores=scores_runs,
@@ -261,6 +261,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
                 "opening_context": opening_context,
                 "resume_message": RunInstruction(author=author, at=utcnow(), text=message) if message else None,
                 "scores_runs": list(scores_runs or []),
+                "starts_without_slot": restart,
                 **picked,
             }
         )

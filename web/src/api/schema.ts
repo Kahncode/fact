@@ -6499,7 +6499,7 @@ export interface components {
          * RunTrigger
          * @enum {string}
          */
-        RunTrigger: "manual" | "scheduler" | "plan" | "score" | "benchmark";
+        RunTrigger: "manual" | "scheduler" | "plan" | "score" | "restart" | "benchmark";
         /** RunUpdate */
         RunUpdate: {
             /** Config Version */
@@ -7139,7 +7139,7 @@ export interface components {
         };
         /**
          * SlotRequest
-         * @description A run whose long wait ended with work to do, asking for a slot: granted before any new task, oldest first.
+         * @description A run asking for a slot, its long wait over or a restart: granted before any new task, oldest first.
          */
         SlotRequest: {
             /**
@@ -7149,6 +7149,11 @@ export interface components {
             asked_at: string;
             /** Project */
             project: string;
+            /**
+             * Restart
+             * @default false
+             */
+            restart: boolean;
             /** Run Id */
             run_id: string;
             /** Task Key */

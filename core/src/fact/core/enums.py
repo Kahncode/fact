@@ -97,6 +97,7 @@ class RunTrigger(StrEnum):
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)
     PLAN = "plan"  # a planning run a person started (New task, Plan, Continue): the sync's sweep expires it
     SCORE = "score"  # a scoring run (`fact.core.scorers`): a dry run of a scorer over a batch of ended runs
+    RESTART = "restart"  # fact starting again the task of a run an upgrade stopped, or that was lost
     BENCHMARK = "benchmark"  # a benchmark run (`fact.core.benchmarks`): a dry run of a benchmark task, for a point
 
 
@@ -110,7 +111,7 @@ class StartedBy(StrEnum):
     """Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`)."""
 
     PERSON = "person"  # `POST /runs` from the UI, the API or the CLI
-    SCHEDULER = "scheduler"  # `start_next`
+    SCHEDULER = "scheduler"  # the factory itself: `start_next`, a restart, a background run
 
 
 class StepExecutor(StrEnum):

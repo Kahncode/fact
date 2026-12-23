@@ -121,6 +121,9 @@ class RunWorkspace:
             chat=is_chat(cls) and not self.input.dry,
             dry=self.input.dry,  # each repository cut at its `base_sha`, no remote, no token (`fact.core.dry_run`)
         )
+        if self.slots.unclaimed:  # a restart's first compute: a paused pool holds it here
+            await self.pool_holds.before_step()
+        await self.slots.acquire()  # before the job too: it is the run's compute
         await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue
         handle = await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
         self.interactive.note_container_start(handle.container_start_ms)  # a running turn's timings

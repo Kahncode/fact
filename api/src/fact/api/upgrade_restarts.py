@@ -8,9 +8,9 @@ project's runs alone:
 - a run still open on another version `upgrade.drain_limit` after that version stopped being current (recorded with the
   version, `FactoryVersion.superseded_at`) is asked to stop gracefully on it, reason `upgrade`;
 - a run asked to stop and still open `upgrade.stop_limit` later is terminated in Temporal, which needs no worker;
-- the task of a run that shows `stopped` starts again as a manual start (`override_deps`, with its handoff note unless
-  it was terminated); a run that ended another way is only recorded. So do the runs a breaking upgrade stopped (cause
-  `breaking`, `fact.api.breaking_upgrade`), once it ended.
+- the task of a run that shows `stopped` starts again as a restart (`restart_of`, held by a pool's pause and the
+  project's budget, with its handoff note unless it was terminated); a run that ended another way is only recorded. So
+  do the runs a breaking upgrade stopped (cause `breaking`, `fact.api.breaking_upgrade`), once it ended.
 
 Several runners of a project ask at once, and one may ask again while a call works: the database decides. The run's row
 (`UpgradeRestart`, its key) is inserted once, and who inserts it stops the run; who claims the row (`claimed_at`, an

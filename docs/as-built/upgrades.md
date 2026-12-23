@@ -95,7 +95,7 @@ The new pin is prepared but not made current. The upgrade then goes through thre
 
 1. **Stopping.** The scheduler is turned off, and each open run is stopped with the reason `breaking upgrade`. Once all have ended, the open runs are listed again, as a start under way may have added one.
 2. **Upgrading.** The pin is made current and its generation started, and the API migrates. Once its worker is through its start, the older generations are stopped and forgotten.
-3. **Restarting.** Each stopped run's task is started again as a manual start that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
+3. **Restarting.** Each stopped run's task is started again as a [restart](scheduler.md#slots) that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
 
 A run that ended another way meanwhile (merged, closed, needing a person) is not started again. A start the API refuses is logged and skipped.
 
@@ -125,7 +125,7 @@ A run on an older version goes on there, computing, waiting for CI or waiting on
 
 The stop is graceful, with the reason `upgrade`. A run not stopped after `upgrade.stop_limit` (10 min) is terminated in Temporal by the API, which needs no worker.
 
-Once the run shows `stopped`, its task starts again as a manual start, from the pushed branch and the PR. The new run gets the handoff note, except after a termination, which leaves none. A start the API refuses is recorded as a note and not repeated.
+Once the run shows `stopped`, its task starts again as a [restart](scheduler.md#slots), held by a pool's pause and the project's budget, from the pushed branch and the PR. The new run gets the handoff note, except after a termination, which leaves none. A start the API refuses is recorded as a note and not repeated.
 
 Several runners of a project all say it, and each restart still happens once. The run's row in `upgrade_restarts` is inserted once, before the run is asked to stop, and the call that inserted it stops the run. A terminate or a start is done by the call that claimed the row (`claimed_at`, one atomic update). A claim older than 10 minutes is of a call that died and is taken over, and a task it had already started is not started twice.
 
@@ -143,7 +143,7 @@ A hosted deploy puts the new API in place while the old workers still call it, s
 4. It deploys. When the apply or the deploy fails and the API does not run the commit, it withdraws the upgrade (`DELETE`). A step that fails once the API runs it (the Supabase emails) withdraws nothing, as a withdraw would start the tasks again on the old workers.
 5. An API that starts on the version an open upgrade puts in place carries it out (`carry_out`). Each project then stays held until a runner of its says it serves that version (`Project.served_at`), for an hour at most: until then its workflows would run on workers this API refuses.
 
-Once the upgrade has ended, the task of each recorded run that shows `stopped` starts again as a manual start with `override_deps`, with its handoff note unless the run was terminated; a run that ended another way is only recorded, with a note. They start when a runner of the project next says it serves the API's version ([Restarting the runs left behind](#restarting-the-runs-left-behind)): the new one, or the one still running after a withdraw. The upgrade's end is committed before any of these starts, so its own hold never refuses them. The pool then fills as after a halt's release.
+Once the upgrade has ended, the task of each recorded run that shows `stopped` starts again as a [restart](scheduler.md#slots) with `override_deps`, held by a pool's pause and the project's budget, with its handoff note unless the run was terminated; a run that ended another way is only recorded, with a note. They start when a runner of the project next says it serves the API's version ([Restarting the runs left behind](#restarting-the-runs-left-behind)): the new one, or the one still running after a withdraw. The upgrade's end is committed before any of these starts, so its own hold never refuses them. The pool then fills as after a halt's release.
 
 An upgrade neither carried out nor withdrawn an hour after it was prepared holds nothing more, whoever calls, and is recorded `expired` at the next call that moves it on. Its tasks then start again on the version still running.
 

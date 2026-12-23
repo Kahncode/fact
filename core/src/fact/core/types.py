@@ -221,6 +221,8 @@ class RunInput(_Model):
     # the experiments its project declares, the defaults included: only these record an exposure (`self.experiment`)
     declared_experiments: list[str] = Field(default_factory=list)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
+    # a restart: its start only asked for a slot, so its first compute waits for the grant (`fact.sdk.slots`)
+    starts_without_slot: bool = False
     # the key of the pool it runs on (`<project>/<pool>`, its project's `runner_pool`): its
     # runners poll `runner-<project>.<pool>` for the workspace
     runner_pool: str = DEFAULT_POOL
