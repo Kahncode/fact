@@ -80,4 +80,4 @@ A run waiting on a person holds no workspace on any pool, so it does not hold it
 
 ## Leaving GitHub runners
 
-A project moves to another pool by naming it as its `runner_pool`, should GitHub disable Actions on the repository. Its next run starts there and nothing else changes.
+A project moves to another pool by giving it a higher priority, should GitHub disable Actions on the repository. Its next run starts there and nothing else changes.

@@ -22,7 +22,9 @@ You are reviewing a change in a fact run workspace at `$workspace`. `$workspace/
 
 ## Checking a suspicion
 
-Never run the whole test suite or the linters: they already passed. To check a suspicion, read the code, or run one targeted test or command. Finish what you start: a command you ran in the background is killed when you answer, so wait for its result or stop it first.
+Never run the whole test suite or the linters: they already passed. To check a suspicion, read the code, or run one targeted test or command.
+
+$shared_waiting
 
 ## Severity
 

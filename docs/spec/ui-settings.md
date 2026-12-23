@@ -13,7 +13,7 @@ Only the project's admins see the tab.
 Three ways lead to a change, and each ends in git:
 
 - **Edit on GitHub**, in the header, opens the file's edit view.
-- **AI edit**, in the header, has an agent make the change and open a PR ([ui-chats.md](ui-chats.md)). While `.fact/project.yaml` does not read or no runner of the project is connected, it is **Copy prompt for your agent** instead.
+- **AI edit**, in the header, has an agent make the change and open a PR ([ui-chats.md](ui-chats.md)). It runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent), only with your agent while `.fact/project.yaml` does not read or no runner of the project is connected.
 - **A pencil on each section** opens the file on GitHub at that section's lines, or its edit view when the section is not in the file.
 
 fact never writes the default branch from here.
@@ -47,14 +47,16 @@ The Runners section has one card per pool the project declares. Only the project
 
 **A row per runner** (one connection and its token) shows:
 
-- its name and machine id;
+- its machine id, over its name, its fact version and when it was last seen;
 - how it runs the pool, Docker or Local, from its heartbeat;
-- its slots and those free, when it was last seen, its fact version;
+- its slots and those free;
 - its hold, such as "Docker is not running", or "Missing `CODEX_API_KEY`" for each secret its harnesses need and it lacks; a runner unseen for 2 minutes shows Disconnected;
 - the runs it holds, each a link;
-- **Remove**, which revokes its token; the runner drops the pool at its next call.
+- **Remove**, a bin icon, which revokes its token; the runner drops the pool at its next call.
 
-A connection made but never joined is a row "Waiting to connect", with **Cancel**.
+A connection made but never joined is a row "Waiting to connect", with **Cancel**, a close icon.
+
+Why icons: the row fits the card at the page's width, and a quiet action per row leaves the card's Pause as the one strong action.
 
 A row of a runner that is not connected is clickable anywhere and opens what connects it:
 
@@ -67,7 +69,7 @@ A token never expires: one that never joined stays listed until Cancel.
 
 A pool with no runner shows an empty state with Connect a runner.
 
-While fact cannot read `.fact/project.yaml` and knows no pool of the project, the section says so, with **Copy prompt for your agent**.
+While fact cannot read `.fact/project.yaml` and knows no pool of the project, the section says so, with **Fix with your agent** ([chats](ui-chats.md#in-fact-or-with-your-agent)).
 
 ## Connect a runner
 

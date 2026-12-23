@@ -113,9 +113,19 @@ One site, one design: the documentation is under `/docs/` on `sofact.dev`, not o
 - **Guides**, for people: written by hand around real workflow files pulled in at build time, so an example cannot drift. `fact-check` checks each example.
 - **Docs for agents**: plain Markdown under `/docs/agents/`, `/llms.txt`, and one `/llms-full.txt` bundling the reference, the authoring rules and the examples.
 
-The docs for agents are part of the product. A person's own coding agent writes a new project's first `.fact/` and fixes a config that does not read ([onboarding](onboarding.md)), from a prompt fact gives: onboarding's, and each **Copy prompt** in the UI. Every such prompt links these docs and names the one command that runs `fact-check` ([workflow versions](workflow-versions.md#checking-a-projects-workflows)).
+The docs for agents are part of the product. A person's own coding agent writes a new project's first `.fact/` and fixes a config that does not read ([onboarding](onboarding.md)), from a prompt fact gives: onboarding's, and every chat's **With your agent** ([chats](ui-chats.md#in-fact-or-with-your-agent)). They also tell an agent that needs fact's API to ask its person for an [API token](access.md#api-tokens) in `FACT_API_TOKEN`, and walk them through making one; no prompt holds a token. Every such prompt links these docs and names the one command that runs `fact-check` ([workflow versions](workflow-versions.md#checking-a-projects-workflows)).
 
-They are kept per fact version, under `/docs/agents/<version>/`, and a prompt links the factory's own version, so an agent never writes for an SDK the factory does not run. `/docs/agents/` and `/llms.txt` are the newest release's.
+They are organised by domain, not by use: what fact is and its terms, a project's `.fact/` (its layout, `project.yaml`, workflows, sandboxes and the check), the SDK reference, the API with its tokens, and planning (specs and tasks). Each prompt is written for its use and links the pages it needs. Their paths are one list in code, which the prompts link and the build checks, so a prompt never links a page that does not exist.
+
+Why by domain: one page per prompt would repeat the SDK and the `.fact/` rules in each, and drift apart.
+
+**Each factory serves its own.** The docs for agents ship with fact's code, never from `docs/`, and every factory serves those of the version it runs: plain Markdown, public, with no sign-in, at `/docs/agents/<version>/` on its own address (`app.sofact.dev` hosted, `localhost` on a local factory, which the person's agent reaches from the same machine). A prompt links its factory's address, so the docs always match the SDK the factory runs. No old version is kept: a factory serves only its own, and the version in the path changes with each deploy.
+
+sofact.dev publishes the newest release's copy, with `/llms.txt` and `/llms-full.txt`, so people and agents find fact.
+
+Why from the factory and not from sofact.dev: a local factory on another commit, or a self-hosted one on an older release, would send its agent docs for another SDK.
+
+**They are cached.** Since the path names the version, a page never changes: the factory answers it with `Cache-Control: public, max-age=31536000, immutable`, reading files and no database. Hosted, Cloudflare caches `/docs/agents/*` at the edge, so a repeat read never reaches the API.
 
 A scheduled task regenerates the reference when the SDK snapshot changes.
 

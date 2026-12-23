@@ -16,6 +16,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Base**: a `.fact/` tree that a project's own is laid over (`extends`).
 - **Stock**: fact's own `.fact/`, offered as a base.
 - **Factory settings**: what a deployment of fact decides (its machine, processes and scheduler policy), in `fact.yaml`.
+- **Your agent**: the coding agent a person runs in their own checkout. fact gives it prompts and docs, and never runs it. Not one of fact's agents, which run in a sandbox on a runner.
 - **Built-in workflow**: a workflow that ships with fact and runs on any project, on the project's runner and at its cost: `edit`, `analyze`, `chat` and `fire_schedule` ([project config](project-config.md#built-in-workflows)).
 - **Project hook**: project code the factory calls outside a run to ask the project a decision. The first is `route`.
 - **Organization**: the owner of projects. There is one, `default`, until organizations have config of their own.
@@ -143,6 +144,8 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Connecting a runner**: joining a machine to a project's pool, with one command made for it.
 - **Paused**: said of a pool that starts no new task, until a time or until a person resumes it.
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
+- **Runner configuration error**: a machine of a pool not set up for the work it was given, such as a missing secret. A project error that pauses the pool until a person resumes it ([runner pools](runner-pools.md#a-runner-configuration-error-pauses-its-pool)).
+- **Pool priority**: the integer that orders a project's pools, the highest taking runs first ([runner pools](runner-pools.md#a-projects-pools-have-priorities)).
 - **Workspace**: the folder of one run, with a git clone per repository.
 - **Sandbox**: where a run's coding work happens. Nothing in it is trusted.
 - **Sandbox image**: the environment a sandbox starts from: the project's toolchain and the harness.

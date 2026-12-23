@@ -40,6 +40,14 @@ The workflow has no plan gate: the label `fact:ready`, which planning or a perso
 
 Each agent role is a session of its own, in the same sandbox and on the same branches. Merging needs no agent.
 
+### Claude Code or Codex, whichever the machine has
+
+The standard workflow runs its sessions with Claude Code or Codex, both supported by default, choosing for each session from what the machine running it provides. A project whose pools hold different accounts, such as a friend's Codex beside its own Claude, so uses every pool with no workflow code of its own.
+
+Its chooser takes Claude Code when the machine holds a Claude Code secret, else Codex. A project changes the order in its own workflows.
+
+This is the workflow's default and not an [experiment](experiments.md): an experiment compares variants on purpose, while this choice only follows the machine.
+
 An agent step that does not pass ends the run, except `learn`.
 
 ## Learn changes only the docs
