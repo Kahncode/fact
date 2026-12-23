@@ -31,7 +31,8 @@ from fact.api.pools import Member, catalog, loads, members
 from fact.api.run_counts import active_by_project, held_by_project, run_histories, slot_requests
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.scheduler import Hold, ReadyTask, ReadyTasks, RunRecord, run_history_hold, start_order
+from fact.core.run_history import RunRecord, run_history_hold
+from fact.core.scheduler import Hold, ReadyTask, ReadyTasks, start_order
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_issue, parse_key

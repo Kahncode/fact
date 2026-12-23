@@ -14,6 +14,9 @@ Both the request and the grant survive a worker restart: the request is on the r
 history. A release or a request the API refuses is logged and the run goes on, as with any bookkeeping: the run's work
 matters more than the cap.
 
+A restart (`RunInput.starts_without_slot`) starts holding none: its start asked for one, which its first compute claims.
+A grant sent before it asks is on its row, so the request finds it.
+
 `SlotSteps` uses the run's `input`, `activity`, `human` (its `waiting` note), `interactive` (a turn's phase) and
 `stop_requested`.
 """
@@ -51,14 +54,20 @@ class SlotSteps(Component):
     def __init__(self, run: Run) -> None:
         super().__init__(run)
         self.holding = True  # a run starts holding the slot its start took
+        self.unclaimed = False  # its start asked for one, which it has not claimed yet (a restart)
         self._asking = False
         self._granted = False
 
+    def start_without(self) -> None:
+        """Start holding no slot: the run's start asked for one, granted or not by its first compute."""
+        self.holding, self.unclaimed = False, True
+
     async def release(self) -> None:
-        """Give the run's slot back before a long wait, so another task may start; nothing when it holds none."""
-        if not self.holding:
+        """Give the run's slot back before a long wait, so another task may start; nothing when it has none."""
+        if not self.holding and not self.unclaimed:
             return
-        self.holding = False  # asking again finds out if the API never took it back: it still holds it then
+        # asking again finds out if the API never took it back: it still holds it then
+        self.holding = self.unclaimed = False
         spec = RunSlotInput(run_id=self.run.input.run_id, ask=False)
         try:
             await self.run.activity(RECORD_RUN_SLOT, spec, bool)
@@ -92,7 +101,7 @@ class SlotSteps(Component):
                 self.run.human.note_waiting(None)
                 self.run.interactive.note_slot_wait(since)
         self._asking = False
-        self.holding = True
+        self.holding, self.unclaimed = True, False
 
     def granted(self) -> None:
         """Take the `slot_granted` signal; a grant arriving when the run asks for none is ignored (a repeated one)."""

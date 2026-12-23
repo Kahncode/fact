@@ -147,9 +147,10 @@ class HttpUpgradeApi:
 
     def start(self, task_key: str, project: str, *, handoff: bool = True, restart_of: str | None = None) -> str | None:
         """
-        Start the task as a person would (`POST /runs` with `override_deps`); return why it was refused (4xx), or None.
+        Start the task (`POST /runs` with `override_deps`); return why it was refused (4xx), or None.
 
-        `restart_of`: the run it starts again, whose forced variant the new run keeps (`RunStart.restart_of`).
+        `restart_of`: the run it starts again, which makes it the factory's start and not a person's: a pool's pause and
+        the project's budget hold it, and the new run keeps that run's forced variant (`RunStart.restart_of`).
 
         A refused start is not retried: the task already has a run (started before a crash), was closed meanwhile, or
         cannot start (its project's config is broken, its project is gone). A server error raises: tried again later.

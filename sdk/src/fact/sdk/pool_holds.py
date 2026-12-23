@@ -7,7 +7,8 @@ wait (`fact.sdk.long_waits`: its slot given back, its work pushed, the session i
 down) and asks for a slot again (`fact.sdk.slots`), which `start_next` grants once the pause ends, before any new task.
 The next step then prepares a fresh workspace and puts the session back, so the agent keeps its context. A step that
 is running is never interrupted, and work that needs no runner (waiting for CI, a review, a merge) never asks. A run
-that holds no slot (after a long wait) needs no check: its request is the API's to hold. A run with a light workspace
+that holds no slot (after a long wait) needs no check: its request is the API's to hold. A restart, which starts with
+none, checks before its first step so its status says what holds it. A run with a light workspace
 (planning, onboarding) has a person waiting on it and is never held, nor is a run a person started during the pause
 (the API's rule, `fact.api.run_holds`). A check that fails is logged and the run goes on.
 
@@ -58,7 +59,9 @@ class PoolHoldSteps(Component):
         `session`, run by `stage_id`, is the session the step resumes: it is saved for the wait.
         """
         run = self.run
-        if type(run.workflow).light_workspace or not run.slots.holding or run.stopping or run.stop_requested():
+        if type(run.workflow).light_workspace or run.stopping or run.stop_requested():
+            return
+        if not run.slots.holding and not run.slots.unclaimed:
             return
         try:
             answer = await run.activity(READ_POOL_HOLD, PoolHoldInput(run_id=run.input.run_id), PoolHoldAnswer)

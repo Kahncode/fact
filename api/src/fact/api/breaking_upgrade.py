@@ -10,8 +10,8 @@ routes in `fact.api.routers.breaking_upgrades`), since the old workers could not
 - `advance` moves it on, at each of the deploy's reads and each check of the control worker (`served`): while the
   upgrade is open it records and stops a run started meanwhile; a run not stopped `upgrade.stop_limit` after it was
   asked is terminated in Temporal, which needs no worker (`force_stop`); an upgrade open for `EXPIRY` ends `expired`;
-  once the upgrade ended, the task of each recorded run that shows `stopped` starts again as a manual start
-  (`override_deps`, with its handoff note unless it was terminated), and a run that ended another way is only
+  once the upgrade ended, the task of each recorded run that shows `stopped` starts again as a restart
+  (`restart_of`, with its handoff note unless it was terminated), held by a pause and the budget, and a run that ended another way is only
   recorded. A person's halt holds the restarts until it is released, and is never touched.
 - `served`: the control worker serves the API's version, so an open upgrade to it is carried out.
 - `withdraw`: the deploy failed; the tasks start again on the version still running.

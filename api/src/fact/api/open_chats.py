@@ -17,8 +17,8 @@ from collections.abc import Collection
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import RunOutcome, RunTrigger
 from fact.core.models import RunOutputRow
+from fact.core.run_history import RunRecord
 from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
-from fact.core.scheduler import RunRecord
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -18,7 +18,9 @@ async def _runs(app: FastAPI) -> list[str]:
         return list(await session.scalars(select(Run.id)))
 
 
-@pytest.mark.parametrize("field", [{"override_deps": True}, {"scheduled": True}, {"handoff": False}])
+@pytest.mark.parametrize(
+    "field", [{"override_deps": True}, {"scheduled": True}, {"handoff": False}, {"restart_of": "r1"}]
+)
 async def test_a_member_may_not_set_a_field_only_the_factory_sets(app: FastAPI, field: dict[str, Any]) -> None:
     async with await with_role(app, "ada", "member") as member:
         response = await member.post("/api/v1/runs", json={"task_key": "gh:acme/app#6", "project": PROJECT, **field})

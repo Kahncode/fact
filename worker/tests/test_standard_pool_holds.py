@@ -60,6 +60,21 @@ async def test_a_pause_during_a_session_holds_the_next_runner_step_without_slot_
     assert [s.run_id for s in fakes.of(PREPARE_WORKSPACE)] == ["run-1"] * 2  # a fresh workspace after the hold
 
 
+async def test_a_restart_during_a_pause_runs_no_runner_step_until_its_slot_is_granted() -> None:
+    fakes = FakeActivities(pool_holds=[HOLD], slot_free=False)
+    restart = run_input().model_copy(update={"starts_without_slot": True})
+    async with started_standard(fakes, "run-restart", restart) as (_, handle):
+        await until_status(handle, lambda s: s.waiting == f"held: {HOLD.detail}", idle=True)
+        waiting = {n for n, _ in fakes.calls}
+        await handle.signal(SLOT_GRANTED)
+        result = await handle.result()
+
+    assert not {PREPARE_WORKSPACE, AGENT_STEP, SHELL_STEP} & waiting
+    # it withdraws its start's request, granted or not, before it asks as a held run does
+    assert [s.ask for s in fakes.of(RECORD_RUN_SLOT)] == [False, True]
+    assert result.outcome == RunOutcome.SUCCEEDED
+
+
 async def test_a_held_run_still_sees_its_review_and_ci_and_merges() -> None:
     fakes = FakeActivities(review_script=["approved"], pool_held_from=(LABEL_CHANGE_SET, HOLD))  # paused at the review
     result, _ = await run_standard(fakes, "run-held-merges", workflow_cls=Reviewed)

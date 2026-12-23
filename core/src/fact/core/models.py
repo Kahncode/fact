@@ -167,7 +167,7 @@ class Run(Base):
     outcome: Mapped[str | None] = mapped_column(String(20))
     complexity: Mapped[str | None] = mapped_column(String(50))
     trigger: Mapped[str] = mapped_column(String(20), default=RunTrigger.MANUAL, server_default=RunTrigger.MANUAL.value)
-    # `person` or `scheduler` (`StartedBy`): only a person's run notifies `run_finished`
+    # `person` or `scheduler`, the factory itself (`StartedBy`): only a person's run notifies `run_finished`
     started_by: Mapped[str] = mapped_column(String(20), default=StartedBy.PERSON, server_default=StartedBy.PERSON.value)
     # the person who started it (`users.id`), when one did: Run now, Plan, New task, a new project's onboarding
     started_by_user: Mapped[int | None] = mapped_column(ForeignKey("users.id"))

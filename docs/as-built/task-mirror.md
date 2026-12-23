@@ -148,7 +148,7 @@ Each recorded end then does what any run's end does in the [scheduler](scheduler
 
 The database is the record and Temporal is derived from it. The two disagree after one of them was lost or restored from an older backup.
 
-A lost run's task is not held. It is started again once, as a person's start with dependencies overridden, and the new run gets a handoff note naming the lost one and saying its pushed work is on the branch.
+A lost run's task is not held. It is started again once, as a [restart](scheduler.md#slots) with dependencies overridden, which a pool's pause and the project's budget hold, and the new run gets a handoff note naming the lost one and saying its pushed work is on the branch.
 
 Three are not started again: a planning run, whose draft is kept in Chats; a task that was closed or dropped; and a run that was itself a lost run's restart, whose task is held so that nothing loops.
 

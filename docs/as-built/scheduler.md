@@ -47,7 +47,7 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 9. Read the candidates from the mirror.
 10. Re-read each in turn and start the first still valid.
 
-Runs already going come before new work, so step 4 comes before every switch and capacity check, and answers to the cap and the pool's pause alone. While the pool is paused it grants only a run a person started during the pause ([what a pause holds](runner-pools.md#what-a-pause-holds)), and while its project's daily budget holds it, only a run a person started once the budget was reached ([daily budget](runner-pools.md#daily-budget)). Once the hold ends, the runs it held are granted before any new task.
+Runs already going come before new work, so step 4 comes before every switch and capacity check, and answers to the cap, the pool's pause and the budget alone, but for a restart, which also needs a free slot its runners advertise. While the pool is paused it grants only a run a person started during the pause ([what a pause holds](runner-pools.md#what-a-pause-holds)), and while its project's daily budget holds it, only a run a person started once the budget was reached ([daily budget](runner-pools.md#daily-budget)). Once the hold ends, the runs it held are granted before any new task.
 
 With no candidate and no run asking for a slot, a background run takes the slot: a scoring run, else a benchmark run ([experiments and benchmarks](experiments-and-benchmarks.md)). Background runs therefore never delay real work.
 
@@ -95,7 +95,7 @@ A candidate that changed, or that the start refuses, is skipped and the next one
 
 A slot covers compute, not the whole run. A pool's `max_concurrent_runs` counts its project's runs that hold one (`runs.holds_slot`), on every machine of the pool. It is the only concurrency cap.
 
-1. A run holds a slot from its start.
+1. A run holds a slot from its start, but for a restart (below).
 2. Before a long wait (a gate, a question, a review) the run gives it back, and another task may start.
 3. Its next work that needs compute asks for one: `runs.wants_slot_at` is set.
 4. `start_next` grants it with the `slot_granted` signal.
@@ -109,9 +109,15 @@ The request is on the run's row and the grant in the workflow's history, so a wo
 
 Each sync pass frees the slot of an ended run that still holds or asks for one, and [records the runs Temporal already closed](task-mirror.md#runs-that-ended-without-saying-so).
 
+A restart (an upgrade's, a lost run's) is the factory's start, and is made whatever the pool's state. Its start therefore takes no slot: the row is written with `wants_slot_at` set, and `start_next` grants it under the cap, the capacity, the pause and the budget. The workflow is told so (`RunInput.starts_without_slot`) and waits for the grant at its first compute, before a GitHub runner's job is dispatched. Only the [halt](runner-pools.md#halting-the-factory) refuses the start.
+
+Why the start asks, and not the workflow: the pools fill right after an upgrade's restarts, and new tasks would take the slots before the workflows had asked. A grant that lands before the workflow asks is on the row, so its request finds it.
+
+A project version built on an older fact ignores the field: its run goes on without waiting for the grant, though a pause or the budget still holds it at its next runner step.
+
 ### Runs past the cap
 
-A person's start never waits for the cap, the pool's pause or its capacity. A run with a light workspace, such as planning and AI edit, has a person waiting on it: after a wait it gets a slot at once, past the cap and any pause, as its start did.
+A person's start never waits for the cap, the pool's pause or its capacity. A restart is not one. A run with a light workspace, such as planning and AI edit, has a person waiting on it: after a wait it gets a slot at once, past the cap and any pause, as its start did.
 
 Such a run still counts against the cap, so new tasks wait until the pool is back under it.
 

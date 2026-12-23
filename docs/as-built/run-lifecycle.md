@@ -99,7 +99,7 @@ A planning run's end never closes or holds the task it plans when it ends `stopp
 - A change set left `open` sends `prs_ready`, except an editing session's PR, whose person reviews it already.
 - A change set fact merged itself sends nothing.
 - `nothing_to_do` sends `run_finished` as a warning.
-- Any other end sends `run_finished` only for a run a person started. A scheduler's run that ended well is routine progress.
+- Any other end sends `run_finished` only for a run a person started. A scheduler's run, or a restart, that ended well is routine progress.
 - A planning run's `stopped` sends nothing: its draft waits in Chats.
 
 ## Outputs

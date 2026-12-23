@@ -13,17 +13,16 @@ deterministic. Each project's candidates are ordered on their own; the projects 
 active runs first (then by name), each offering its next task into its runner pool's free slots: a pool serves one project alone
 (`fact.core.pools`), and a new task starts only within its `max_concurrent_runs` and the free slots the pool's connected
 runners advertise (`fact.core.capacity`), and never while the pool is paused (POOL_PAUSED, `fact.core.pool_pause`).
-A run asking for a slot is listed by its pool's cap alone: which of them a paused pool holds is the API's to decide
-when it grants them (`fact.api.run_holds`).
+A run asking for a slot is listed by its pool's cap alone, a restart by the free slots advertised too: which of them a
+paused pool holds is the API's to decide when it grants them (`fact.api.run_holds`).
 """
 
 from collections import deque
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from datetime import datetime
 from enum import StrEnum
 
 from fact.core.capacity import RunnerSeen, capacity_hold, free_slots
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import GITHUB_POOL
@@ -106,12 +105,13 @@ class PoolLoad(_Model):
 
 
 class SlotRequest(_Model):
-    """A run whose long wait ended with work to do, asking for a slot: granted before any new task, oldest first."""
+    """A run asking for a slot, its long wait over or a restart: granted before any new task, oldest first."""
 
     run_id: str
     project: str
     task_key: str
     asked_at: datetime
+    restart: bool = False  # as a new task, it also needs a free slot its pool's runners advertise
 
 
 class ReadyTasks(_Model):
@@ -133,39 +133,6 @@ class PlannedRequest(_Model):
     request: SlotRequest
     hold: Hold | None = None  # None: `start_next` would grant it a slot; CAP: its pool has none free
     detail: str = ""
-
-
-class RunRecord(_Model):
-    """One counted run of a task, for `run_history_hold`."""
-
-    status: RunStatus
-    outcome: RunOutcome | None = None
-    trigger: RunTrigger = RunTrigger.MANUAL
-    run_id: str = ""
-
-
-UNATTENDED = (RunTrigger.SCHEDULER, RunTrigger.SCORE)  # the triggers no person starts: their failures add up
-
-
-def run_history_hold(newest_first: Sequence[RunRecord], max_failed: int) -> tuple[bool, int, Hold | None]:
-    """
-    `(offered, failed_runs, hold)` for a task with these runs.
-
-    Not offered: a run is in progress. A run end the scheduler does not retry holds the task by its `fact:needs-human`
-    label, which such run ends add, so the history holds nothing but the failure count. A task whose last runs failed
-    is offered again, held by FAILURE_CAP once `max_failed` failed in a row; the count stops at the newest run that did
-    not fail and at the newest run a person started, so Run now resets it (a scheduled or a scoring run is no one's).
-    """
-    if any(record.status != RunStatus.FINISHED for record in newest_first):
-        return False, 0, None
-    failed = 0
-    for record in newest_first:
-        if record.outcome != RunOutcome.FAILED:
-            break
-        failed += 1
-        if record.trigger not in UNATTENDED:  # a person started it
-            break
-    return True, failed, Hold.FAILURE_CAP if failed >= max_failed else None
 
 
 def start_order(task: ReadyTask) -> tuple[int, int, str]:
@@ -230,20 +197,30 @@ class _Slots:
         self.free[pool] -= 1
         return ""
 
+    def _no_runner(self, pool: str) -> str:
+        """Why the pool, under its cap, has no free slot on its connected runners; "" when it has one."""
+        if self.free.get(pool, 0) <= 0 or self.capacity.get(pool, 0) > 0:
+            return ""
+        runners = self.runners.get(pool, [])
+        return capacity_hold(pool, runners, taken=free_slots(runners))
+
     def grant(self, request: SlotRequest) -> PlannedRequest:
-        """Give a run asking for a slot the next free one under the cap: it keeps its workspace, so its runner slot."""
+        """Give a run asking for a slot the next free one under the cap, a restart's within its runners' free slots."""
+        pool = self.pool_of.get(request.project, "")
+        if request.restart and (busy := self._no_runner(pool)):
+            return PlannedRequest(request=request, hold=Hold.RUNNERS, detail=busy)
         if full := self._full(request.project):
             return PlannedRequest(request=request, hold=Hold.CAP, detail=full)
+        if request.restart:
+            self.capacity[pool] -= 1
         return PlannedRequest(request=request)
 
     def take(self, task: ReadyTask) -> PlannedTask:
         pool = self.pool_of.get(task.project, "")
         if (pause := self.pauses.get(pool)) is not None:
             return PlannedTask(task=task, hold=Hold.POOL_PAUSED, detail=pause.detail())
-        if self.free.get(pool, 0) > 0 and self.capacity.get(pool, 0) <= 0:
-            runners = self.runners.get(pool, [])
-            detail = capacity_hold(pool, runners, taken=free_slots(runners))
-            return PlannedTask(task=task, hold=Hold.RUNNERS, detail=detail)
+        if busy := self._no_runner(pool):
+            return PlannedTask(task=task, hold=Hold.RUNNERS, detail=busy)
         if full := self._full(task.project):
             return PlannedTask(task=task, hold=Hold.CAP, detail=full)
         self.capacity[pool] -= 1

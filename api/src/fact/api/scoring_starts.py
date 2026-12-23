@@ -31,7 +31,7 @@ from fact.core.dry_run import is_sha
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import Project
-from fact.core.scheduler import run_history_hold
+from fact.core.run_history import run_history_hold
 from fact.core.scorers import ScorerRow, ScoreTarget
 from fastapi import HTTPException
 from sqlalchemy import select

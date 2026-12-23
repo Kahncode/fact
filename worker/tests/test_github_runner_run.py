@@ -10,10 +10,12 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
 )
 from fact.core.enums import RunOutcome
+from fact.core.gates import SLOT_GRANTED
 from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.types import RunResult
-from gate_harness import open_gate
-from github_runner_harness import ACTIONS_RUN, QUEUE, GitHubPool, names, started
+from fact.sdk.slots import WAITING_FOR_SLOT
+from gate_harness import open_gate, until_status
+from github_runner_harness import ACTIONS_RUN, QUEUE, GitHubPool, github_run, names, started
 from standard_harness import finished
 from standard_inputs import REPO
 from standard_question_fakes import blocked
@@ -39,6 +41,18 @@ async def test_the_runs_job_is_dispatched_once_before_its_workspace_and_cancelle
     ]
     assert called.index(RECORD_RUN_FINISHED) < called.index(CANCEL_GITHUB_RUNNER)
     assert TEARDOWN_WORKSPACE not in called[called.index(RECORD_RUN_FINISHED) :]  # the job's VM goes with it
+
+
+async def test_a_restart_dispatches_its_job_only_once_it_has_a_slot() -> None:
+    fakes = GitHubPool(slot_free=False)
+    async with started(fakes, "run-github-restart", github_run(starts_without_slot=True)) as handle:
+        await until_status(handle, lambda s: s.waiting == WAITING_FOR_SLOT, idle=True)
+        assert fakes.of(DISPATCH_GITHUB_RUNNER) == []
+        await handle.signal(SLOT_GRANTED)
+        result: RunResult = await handle.result()
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert len(fakes.of(DISPATCH_GITHUB_RUNNER)) == 1
 
 
 async def test_a_stopped_run_cancels_its_job() -> None:
