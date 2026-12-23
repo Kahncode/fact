@@ -283,7 +283,6 @@
   "worker/tests/test_namespaces.py": 0.0,
   "worker/tests/test_onboard_activation.py": 0.7,
   "worker/tests/test_onboard_setup.py": 0.5,
-  "worker/tests/test_onboard_workflow.py": 7.7,
   "worker/tests/test_pinned_run.py": 6.0,
   "worker/tests/test_plan_land.py": 12.4,
   "worker/tests/test_plan_pr.py": 15.5,

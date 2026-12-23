@@ -8,7 +8,7 @@ exchanges a runner's pool tokens for a JWT valid for `temporal.jwt_lifetime`; 50
 
 The JWT reaches only the namespaces the caller's runs live in (`fact.core.temporal_namespaces`): each project whose
 pool its tokens serve, its built-in workflows' runs included (`fact.core.builtin_workflows`). Never another project's,
-and the factory's only for a token of the factory's own pools (onboarding's).
+and the factory's only for a token of the factory's own pools.
 
 Those namespaces are registered first when missing, as a runner cannot: a project older than its namespace, and an
 emptied Temporal, get theirs before a runner serves them.

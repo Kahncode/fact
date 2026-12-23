@@ -6,9 +6,7 @@ its own project (`FoundTask.built_in`): its workflow files are fact's (`builtin/
 which are not even read: AI edit is how a person fixes an invalid one. Of its `.fact/`, only `project.yaml` is.
 AI edit's and an analysis's workspace is the project's home alone, from its registered row, so a `.fact/` it changes is
 never read for it. A gate's chat holds all the project's repositories, checked out on the gated run's branch
-(`gated_branch`). An onboarding project's setup is a factory project's task naming the project it sets up
-(`fact.core.onboarding.onboarded_project`): its workspace is that project's registered rows, its home theirs, as
-nothing of its `.fact/` is read; it runs on the factory's pool and at its cost (`docs/spec/onboarding.md`).
+(`gated_branch`).
 """
 
 from dataclasses import replace
@@ -25,7 +23,6 @@ from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository, Run
-from fact.core.onboarding import onboarded_project
 from fact.core.project_config import ProjectConfig, RepositoryConfig
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
@@ -65,7 +62,7 @@ async def find_internal(
     """
     Find internal task `task_key` by its mirror row, in the project its key names; 404 when it has none.
 
-    A closed one is found closed (`TaskCheck.closed`). An onboarding task's project must be registered (404 otherwise).
+    A closed one is found closed (`TaskCheck.closed`).
     """
     owner = (parse_key(task_key).project or "").lower()
     ref = next((r for r in registered if r.name.lower() == owner), None)
@@ -85,25 +82,12 @@ async def find_internal(
         due_since=row.due_since,
         scheduled=row.cron is not None,
         built_in=built_in,
-        onboarding_choices=row.onboarding_choices,
     )
     if built_in and (chat := gate_of_chat(row.key)) is not None:
         return replace(found, branch=await gated_branch(session, chat[0]))
     if built_in and (is_edit_task(row.key) or is_analyze_task(row.key)):  # its home alone, from its registered row
         return replace(found, repositories=[await _home(session, ref, config)])
-    if (onboarded := onboarded_project(row.onboarding_choices)) is not None:
-        return await _onboarding(session, registered, found, onboarded)
     return found
-
-
-async def _onboarding(session: AsyncSession, registered: list[ProjectRef], found: FoundTask, name: str) -> FoundTask:
-    """Return an onboarding task with its workspace: the onboarded project's registered rows; 404 when it is gone."""
-    ref = next((r for r in registered if r.name.lower() == name.lower()), None)
-    project = await session.scalar(select(Project).where(Project.name == ref.name)) if ref is not None else None
-    if ref is None or project is None:
-        raise StartError(404, f"The project it sets up, {name}, is not registered")
-    rows = await session.scalars(select(Repository).where(Repository.project_id == project.id))
-    return replace(found, repositories=[_repository(r) for r in rows], workspace_of=ref)
 
 
 async def gated_branch(session: AsyncSession, run_id: str) -> str:

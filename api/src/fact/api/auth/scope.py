@@ -7,7 +7,7 @@ whose pools is the one the run's project uses (its `runner_pool`, `fact.api.pool
 calls `require_project_pool`: a pool token reaches its own pool's project. The runner's project list keeps only
 `pool_projects`, which, as every route about the pools a runner serves (`caller_pools`), only pool tokens reach: the
 factory's own credential serves no pool. Every run is its own project's, on that project's pool: fact's built-in
-workflows' runs (AI edit, an analysis, a gate's chat) too, and the factory project's (onboarding) on the factory's.
+workflows' runs (AI edit, an analysis, a gate's chat) too.
 A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
 other, `require_run_project` any other project than its run's, `require_project_run` (a run's scores) any run of
 another project, and `require_run_task` any task outside its run's

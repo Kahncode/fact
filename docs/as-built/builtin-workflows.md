@@ -1,6 +1,6 @@
 # Built-in workflows
 
-fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit), `analyze` (an experiment's analysis) and `chat` (a gate's chat). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat). Onboarding is not one: it is the [factory project](factory-project.md)'s.
+fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit), `analyze` (an experiment's analysis) and `chat` (a gate's chat). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat). Onboarding is not one: fact runs nothing for a project before it has a runner ([onboarding](onboarding.md)).
 
 ## Serving
 
@@ -28,7 +28,7 @@ AI edit is an interactive session in which a project's admin changes the project
 
 Its code and prompts are fact's, and its workspace is the project's registered home, whatever its `.fact/` says. A project whose `.fact/` fact refuses can therefore be edited, as its runner keeps serving the built-ins (above) and the API reads nothing of its `.fact/` but `project.yaml` to start one (`fact.api.run_start_internal`).
 
-A project's edit is a session task of the project, `fact:<project>/edit-<n>` on the `edit` workflow, and a project has one at a time (an onboarding project's is its setup, a factory task: [factory project](factory-project.md)). `GET /api/v1/projects/{project}/edit` says where it is. `POST` on the same path, for admins, starts or continues it:
+A project's edit is a session task of the project, `fact:<project>/edit-<n>` on the `edit` workflow, and a project has one at a time. `GET /api/v1/projects/{project}/edit` says where it is. `POST` on the same path, for admins, starts or continues it:
 
 | State | What a start does |
 | --- | --- |
@@ -37,23 +37,36 @@ A project's edit is a session task of the project, `fact:<project>/edit-<n>` on 
 | `draft` | Resumes the saved session, the message as its next prompt. |
 | `open_pr` | Starts a new session on the same task, branch and PR. Its first context is the conversation, the PR's link and its review comments, read through the App; the message is the run's instruction. |
 
-`GET .../edit?key=<task>` reads that task's edit instead, for a chat's own page: the current one, or one that ended (`ended`), with the PR it opened and that PR's `state`, `open`, `merged` or `closed` ([Interactive sessions](interactive-sessions.md#chats)). A setup is read by its key too (`fact:_factory/edit-<n>`), also once its project is active.
+`GET .../edit?key=<task>` reads that task's edit instead, for a chat's own page: the current one, or one that ended (`ended`), with the PR it opened and that PR's `state`, `open`, `merged` or `closed` ([Interactive sessions](interactive-sessions.md#chats)).
 
 The message to an edit with an open PR takes the limit of a run's instructions (4,000 characters), not a first message's (16,000). The task's body stays the first message.
 
 `POST .../edit/discard` discards the draft as planning's Discard does, deleting its work branch. Starts and discards are audited.
 
-A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pool cannot be read now, or no runner of its pool is connected. A project on a `github` pool has no AI edit (409), and neither has the factory project.
+A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pool cannot be read now, or no runner of its pool is connected. A project on a `github` pool has no AI edit (409), and neither has the factory project, nor one still [onboarding](onboarding.md), whose first `.fact/` the person's own agent writes.
 
 A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
 
 After each turn that changed a file, `fact-check .fact` runs in the sandbox, after the turn's checkpoint, both in the background once the reply is in ([Interactive sessions](interactive-sessions.md#the-save-after-a-turn)), and the session's status says whether it passed. A turn that changed nothing keeps the last result. **Open PR** is refused (409) while they run, saying so, and until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
 
-A failed check is the agent's to fix, never the person's: its output goes to the agent alone, as data (`untrusted_block`), and starts the agent's own turn on it, with no message of the person and no `fact` message in the conversation. It does so twice at most per message of the person; the second asks the agent's reply to say in plain words what is wrong and what it needs, since it is the last before the session waits for the person. A message the person sent before such a fix started goes first, the failure with it, and their fixes start over. The prompts (`builtin/.fact/prompts/edit.md`, `factory/.fact/prompts/onboard.md`) tell the agent so.
+A failed check is the agent's to fix, never the person's: its output goes to the agent alone, as data (`untrusted_block`), and starts the agent's own turn on it, with no message of the person and no `fact` message in the conversation. It does so twice at most per message of the person; the second asks the agent's reply to say in plain words what is wrong and what it needs, since it is the last before the session waits for the person. A message the person sent before such a fix started goes first, the failure with it, and their fixes start over. The prompt (`builtin/.fact/prompts/edit.md`) tells the agent so.
 
-fact never merges that PR and sends no `prs_ready` for it: the person who asked for the edit reviews it. The run's end holds nothing either: no `fact:needs-human`, no `task_held` (`LifecycleSteps._end_event` reports no event for a `planning` workflow's open change set). A setup's PR is the same.
+fact never merges that PR and sends no `prs_ready` for it: the person who asked for the edit reviews it. The run's end holds nothing either: no `fact:needs-human`, no `task_held` (`LifecycleSteps._end_event` reports no event for a `planning` workflow's open change set).
 
 The task stays open after that run. It closes `completed` once the PR merged, or `dropped` once it was closed unmerged: at once on GitHub's `pull_request` `closed` webhook, else at the task sync's next pass (`fact.api.sync.pull_requests.record_if_ended`, which both call). Discarding the draft also drops it.
+
+### fact's tools in the sandbox
+
+AI edit's sandbox runs `fact-check` (and `fact-scaffold`) of the worker's own fact version, which the runner installed ahead. Its `Script` steps name the command alone (`run=["fact-check", ".fact"]`). The `script_step` activity resolves a command of `fact.core.fact_check.FACT_TOOLS` to the copy the runner installed (`fact.worker.fact_tools`, `Runner.fact_tool`):
+
+- A `docker` runner keeps it beside `fact-harness` in the read-only harness volume of the factory SHA (`fact.worker.runners.sandbox_harness`), which installs `fact-sdk` there too.
+- A `local` runner takes it from the worker's own environment: the runner's version venv, or a checkout's.
+
+Nothing is fetched during a turn, and the check reports the worker's version, the one `$sdk_api` names. When the runner has no copy, the step fails at once and names how to install it.
+
+Why not `uvx` from fact's `main`: every turn would fetch `main` and the first would build it, measured at 7 to 20 s a turn, and the check would run against `main` rather than the factory's version.
+
+A prompt naming `$sdk_api` gets fact's SDK snapshot (`sdk/api-snapshot.json`): the public names and signatures of `fact.sdk`, the schemas of `.fact/project.yaml` and of a schedule file, the step and harness protocols, and the sandbox contract.
 
 ## Analysis
 
@@ -65,7 +78,7 @@ Its run gives one read-only session the experiment's numbers and sampled transcr
 
 A gate's chat is an interactive session in which a person talks a gate through with an agent before answering it ([asking a person](../spec/asking-a-person.md), Talking it through). It runs the built-in `chat` workflow (`builtin/.fact/workflows/chat.py`).
 
-A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<run id>.<gate id>`, whose key names the gate. A gate of a factory run (a setup's) has no chat (409). It is never ready, the scheduler never starts it, `POST /runs` refuses it, and the Tasks list hides it.
+A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<run id>.<gate id>`, whose key names the gate. A gate of a run of the factory project has no chat (409). It is never ready, the scheduler never starts it, `POST /runs` refuses it, and the Tasks list hides it.
 
 | Route | What it does |
 | --- | --- |

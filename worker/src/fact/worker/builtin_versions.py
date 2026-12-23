@@ -62,7 +62,7 @@ class BuiltinVersions:
 
     def seen(self, project: str, home: str) -> None:
         """Serve `project` from the next `sync` on: its `project.yaml` read, or a run may be pinned to its built-ins."""
-        if not is_factory(project):  # its runs are onboarding's, the control worker's: no built-in runs on its pools
+        if not is_factory(project):  # it has no `.fact/` to edit and no repositories: no built-in runs on its pools
             self._homes[project] = home
 
     def watching(self, ops: VersionOps) -> VersionOps:

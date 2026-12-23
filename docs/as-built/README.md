@@ -84,7 +84,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Web UI | `web/` | The React app; the API serves its build. |
 | Site | `site/` | The public website `sofact.dev`; see `site/README.md`. |
 | fact's project config | `.fact/` | fact's own workflows, prompts, hooks, schedules, scorers and sandbox, and the stock base projects extend. |
-| Factory project | `factory/.fact/` | The workflow the factory runs for itself: onboarding ([factory project](factory-project.md)). |
+| Factory project | `factory/.fact/` | The project of the factory's own work, with no workflow today ([factory project](factory-project.md)). |
 | Built-in workflows | `builtin/.fact/` | AI edit, experiment analysis and a gate's chat, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
 | Factory settings | `fact.yaml`, `fact.production.yaml` | The `fact dev` settings and the hosted factory's overlay. |
 | Scripts | `scripts/` | Development, snapshot, seeding, demo and deploy scripts, all Python. |
@@ -238,5 +238,5 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Web app](web-app.md): stack, routing, live updates, session, tests.
 - [Web pages](web-pages.md): what each page shows and reads.
 - [Demo and seeded data](demo-and-seeded-data.md): the public demo and the seeded API.
-- [Factory project](factory-project.md): `_factory` and its workflows.
+- [Factory project](factory-project.md): `_factory`, how it is registered and loaded.
 - [Built-in workflows](builtin-workflows.md): `edit`, `analyze` and `chat`, the project's own runs on its runner.

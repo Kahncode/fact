@@ -91,7 +91,7 @@ A dry run's token writes no task. `POST /api/v1/tasks/{key}/fire` takes the serv
 
 Each named repository must be listed by the project's config and [confirmed](projects.md#a-repository-is-confirmed-once), 403 otherwise. `control` and `merge` may also name the project's task repository, once confirmed. A project on a local checkout is not filtered.
 
-When a project's `.fact/project.yaml` is missing or invalid, its setup's run and its [built-in](builtin-workflows.md) runs get tokens for its home alone. A setup or an AI edit writes or repairs that file, so it cannot depend on it, and the home is already registered. The project's other runs get 503, and so does any run when GitHub cannot be read: the runner tries again.
+When a project's `.fact/project.yaml` is missing or invalid, its [built-in](builtin-workflows.md) runs get tokens for its home alone. An AI edit repairs that file, so it cannot depend on it, and the home is already registered. The project's other runs get 503, and so does any run when GitHub cannot be read: the runner tries again.
 
 The runner names the repositories so that a token is never wider than the command needs.
 
@@ -125,7 +125,7 @@ The API registers the namespace with the project, again at its activation, and w
 
 Registering is idempotent and uses the factory namespace's retention, so an emptied Temporal gets its namespaces back. The API's is best effort, since Temporal may be down while the API is up.
 
-Deleting or abandoning a project deletes its namespace.
+Deleting a project deletes its namespace.
 
 ### Temporal JWTs
 

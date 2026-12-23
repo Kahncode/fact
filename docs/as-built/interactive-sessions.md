@@ -166,7 +166,7 @@ A chat's first turn would wait for its workspace, its container and its agent's 
 
 The API (`api/src/fact/api/prepared_sessions.py`) creates no run. It reserves a run id, records it in `prepared_sessions` (one row per person and project; a gate's chat under the gated run's project, `workflow` `chat`) and starts the framework workflow `fact.prepare_session` on the run's workflow queue, as for a hook. Asking again for the same chat within 5 minutes keeps the row and its session; asking for another chat replaces it, and the replaced session's workflow removes its workspace once its time is up, as for one nobody took. It prepares nothing, and says so, when the project's pool is `github`, paused or full, when the chat has nothing to start (a new AI edit) or its run is open, or when the workflow cannot start; the first message then prepares its own, as before.
 
-`fact.prepare_session` (`worker/src/fact/worker/prepare_workflow.py`), served by each version's workflow worker, runs on the pool's runners with no slot and no step. It prepares only a chat (`fact.sdk.run_workspace.is_chat`: a light workspace that plans or has an `Interactive` step, planning, AI edit or a gate's chat) whose folder goes in the pool's shared sandbox: a setup, which gets a sandbox of its own on the factory's pool, is not prepared and starts as before.
+`fact.prepare_session` (`worker/src/fact/worker/prepare_workflow.py`), served by each version's workflow worker, runs on the pool's runners with no slot and no step. It prepares only a chat (`fact.sdk.run_workspace.is_chat`: a light workspace that plans or has an `Interactive` step, planning, AI edit or a gate's chat) whose folder goes in the pool's shared sandbox.
 
 1. `prepare_chat` prepares the workspace of the reserved run: the shared container and the run's folder, with its clones. A new chat's repositories are on the placeholder branch `fact-prepared`; a task's on the branch its run takes (a draft's work branch), and a gate's chat's on the gated run's branch.
 2. For a draft, `restore_session` puts its saved agent session back.
@@ -200,7 +200,7 @@ Unread is per person (`chat_reads`): the last message is not a person's and is n
 
 A project's AI edit is an interactive session with a commit, like a planning session, so its idle stop, pause, draft and chat work as above. Its states, its routes, its task and what a start does in each state are in [built-in workflows](builtin-workflows.md#ai-edit).
 
-The step sets `paths` to `.fact/**`, `check` to `fact-check .fact` (fact's own command at the worker's version, see [Factory project](factory-project.md)), and names its commit Open PR. The commit opens a PR instead of landing a plan:
+The step sets `paths` to `.fact/**`, `check` to `fact-check .fact` (fact's own command at the worker's version, see [built-in workflows](builtin-workflows.md#facts-tools-in-the-sandbox)), and names its commit Open PR. The commit opens a PR instead of landing a plan:
 
 - It checkpoints, pushes the work branch and opens its PR with the agent's title and summary, then ends the run `succeeded` with its change set open. A later session on the same branch replaces the open PR's body, not its title.
 - When the checkpoint pushed nothing because of a conflict or a path outside the limit, or GitHub refuses the push or the PR, the commit fails and the session stays open, as a failed Commit plan does.

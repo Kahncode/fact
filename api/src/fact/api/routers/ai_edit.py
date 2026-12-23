@@ -14,8 +14,8 @@ offered (`offered`): the project's `.fact/project.yaml` does not read, or no run
 running (its run); with `?key=`, its edit of that task, the current one or one that ended (its PR merged or closed). `POST /projects/{project}/edit/discard` discards its draft as planning's Discard does
 (`fact.api.routers.planning_drafts.discard`), the work branch deleted from the home. Each write is audited.
 
-An onboarding project's edit is its setup (`docs/spec/onboarding.md`): its page uses these same routes, and a new one
-starts the factory's `onboard` workflow with New project's choices, on the factory's pool.
+An onboarding project has no edit, 409: fact runs nothing for it before its `.fact/project.yaml` reads
+(`docs/spec/onboarding.md`).
 
 A start of an edit whose task exists takes the session prepared while the person typed (`POST
 /projects/{project}/edit/prepare`, `fact.api.routers.chat_prepare`), when there is one: its run id.
@@ -28,7 +28,6 @@ from fact.api.ai_edit import (
     Edit,
     EditState,
     continuation,
-    create_setup_task,
     create_task,
     current_edit,
     edit_of,
@@ -39,7 +38,6 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.authors import author_of
 from fact.api.deps import get_session
-from fact.api.onboarding import setup_choices
 from fact.api.planning_sessions import session_not_started
 from fact.api.projects import is_onboarding
 from fact.api.routers.planning_drafts import DraftDiscarded, discard
@@ -50,7 +48,6 @@ from fact.core.enums import ChangeSetState
 from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project
-from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -78,7 +75,7 @@ class CurrentEdit(BaseModel):
     """A project's current AI edit: its state, its session task, its last run and the PR it opened."""
 
     state: EditState
-    key: str | None = None  # its session task, `fact:_factory/edit-<n>`
+    key: str | None = None  # its session task, `fact:<project>/edit-<n>`
     run_id: str | None = None  # its last run: the running one, the draft's, the one that opened the PR
     pr: EditPR | None = None  # its open PR, once a run opened it
 
@@ -138,13 +135,6 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
     )
 
 
-async def _new_task(session: AsyncSession, row: Project, message: str) -> MirroredTask:
-    """Create the project's next edit task: its setup's while it is onboarding, with the choices it was created with."""
-    if is_onboarding(row):
-        return await create_setup_task(session, row.name, message, await setup_choices(session, row.name))
-    return await create_task(session, row.name, message)
-
-
 @router.post(
     "/projects/{project}/edit",
     dependencies=[project("admin", by_project())],
@@ -153,8 +143,10 @@ async def _new_task(session: AsyncSession, row: Project, message: str) -> Mirror
 async def start_edit(project: str, body: EditIn, request: Request, session: Session) -> EditStarted:
     """Start or continue the project's AI edit (module docstring); 409 while it runs."""
     row = await _project(session, project)
-    if not is_onboarding(row):  # a setup runs on the factory's pool: the project has no runner yet
-        await offered(request.app.state.settings, session, row)
+    if is_onboarding(row):
+        detail = f"{row.name} is onboarding: its first .fact/ is written by your own agent, from its onboarding page"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    await offered(request.app.state.settings, session, row)
     edit = await current_edit(session, row.name)
     if edit.state == "running" and edit.run is not None:
         detail = f"{row.name} has an AI edit running: run {edit.run.id} ({edit.task.key if edit.task else ''})"
@@ -172,17 +164,16 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
         )
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
     else:
-        task = edit.task or await _new_task(session, row, body.message)
+        task = edit.task or await create_task(session, row.name, body.message)
         if edit.task is not None:  # an open edit task that never ran: it takes this message
             task.body = body.message
             await session.commit()
-        key, setup = task.key, is_onboarding(row)  # read now: a refusal's rollback expires the row
+        key = task.key  # read now: a refusal's rollback expires the row
         try:
             run = await start_session(request, session, key, prepared=prepared)
         except Exception:  # a refusal, Temporal down or anything else: a new edit task got no run, so it goes
             await session.rollback()
-            if not setup:  # a setup's stays: it holds New project's choices, and starting reuses it
-                await session_not_started(session, key)
+            await session_not_started(session, key)
             raise
         started = EditStarted(key=key, run=run, resumed=False)
     detail = {"run_id": started.run.run_id, "resumed": started.resumed, "state": edit.state}
@@ -221,11 +212,7 @@ async def discard_edit(project: str, request: Request, session: Session) -> Draf
     edit = await current_edit(session, row.name)
     if edit.task is None or edit.state not in {"draft", "running"}:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{row.name} has no AI edit draft to discard")
-    owner = parse_key(edit.task.key).project  # the factory's, for a setup
-    owner_id = row.id if owner == row.name else await session.scalar(select(Project.id).where(Project.name == owner))
-    if owner_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {owner}")
-    discarded = await discard(request, session, owner_id, edit.task.key, [row.home_repo])
+    discarded = await discard(request, session, row.id, edit.task.key, [row.home_repo])
     detail = {"run_id": discarded.run_id, "deleted": discarded.deleted_branches}
     await audit.record(session, request, "edit.discard", edit.task.key, project=row, detail=detail)
     await session.commit()

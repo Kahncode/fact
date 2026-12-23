@@ -4,7 +4,7 @@ A runner pool is the named capacity a project's runs execute on. This page cover
 
 ## Pools and runners
 
-A pool is configuration, not a process: a name and its cap, `max_concurrent_runs`, in the project's `.fact/project.yaml`.
+A pool is configuration, not a process: a name and, if it has one, its [cap](scheduling.md#caps), `max_concurrent_runs`, in the project's `.fact/project.yaml`.
 
 A pool belongs to one project or one organization and serves no one else, since its owner pays for its compute and usage. Until organizations have config of their own, every pool is a project's.
 
@@ -14,7 +14,7 @@ A project declares any number of pools by name, for machines in two places or ac
 
 A pool is keyed `<project>/<pool>` everywhere: its pause, capacity, heartbeats, tokens and queues. A name is unique within its project.
 
-A pool takes any number of runners, one per machine, each with its own machine id. Adding a machine scales the pool, and the cap covers all of them together.
+A pool takes any number of runners, one per machine, each with its own machine id. Adding a machine scales the pool, and a cap covers all of them together.
 
 A runner is one process that serves one or more pools, each with its own token. One machine therefore runs one runner for every project it serves.
 
@@ -24,7 +24,7 @@ A runner has one number of slots, the runs its machine takes at once, each in a 
 
 - When several pools have work, the next free slot goes to the pool with the fewest runs on that machine, then to the one given a slot longest ago.
 - A run going on is never interrupted for another pool. A pool that gets work again waits for a run to end, or to give its slot back in a long wait.
-- Each pool's `max_concurrent_runs` still applies.
+- A pool's `max_concurrent_runs`, where set, still applies.
 - A pool with no work never delays another's.
 
 Why shared: slots say what the machine can hold, and a person's projects are rarely all busy at once. A number per pool left slots idle beside waiting work, and had to be divided again with each project added.
@@ -51,13 +51,13 @@ See [A project's runs use all its pools, by priority](../adr/2026-12-23-a-projec
 
 ### Strict priority
 
-A slot goes to the highest priority pool that can take the run: a long-lived runner connected, not paused, a free slot advertised, under its own `max_concurrent_runs`. A lower pool gets work only while every higher one cannot.
+A slot goes to the highest priority pool that can take the run: a long-lived runner connected, not paused, a free slot advertised, under its own `max_concurrent_runs` if it has one. A lower pool gets work only while every higher one cannot.
 
 Why strict and not weighted: the point is to spend one party's capacity before another's, and a ratio would spend both.
 
 Pools of equal priority form one tier. Its next run goes to the pool with the fewest of the project's runs holding a slot, then to the one given a slot longest ago, the rule a machine's slots follow, so work spreads over both.
 
-Each pool keeps its own cap. The project has no cap of its own: its runs at once are at most the sum of its pools' caps.
+Each pool keeps its own cap, or none. The project has no cap of its own.
 
 ### The pool is chosen at every grant
 
@@ -77,7 +77,7 @@ Why: interrupting a step loses its turn and pays for it twice, as with a pause.
 
 ### Runs past the cap follow the same order
 
-A person's start, and a run a person waits on (planning, onboarding, a chat), take the highest priority pool with a connected runner that is not paused. They still ignore its cap and its advertised slots. When every pool is paused, they take the highest with a connected runner, as a single paused pool does today.
+A person's start, and a run a person waits on (planning, AI edit, a gate's chat), take the highest priority pool with a connected runner that is not paused. They still ignore its cap and its advertised slots. When every pool is paused, they take the highest with a connected runner, as a single paused pool does today.
 
 Why skip a paused pool here: with several, the paused one is the account near its limit, and another account can serve the person at once.
 
@@ -98,7 +98,7 @@ A pool has no budget of its own. The project's daily budget covers all its pools
 
 ## A runner decides how it runs a pool
 
-A project's pool says only what the factory needs to schedule it: its name and its cap. A pool of [GitHub runners](github-runners.md), which no machine serves, also says so, with its runner workflow and its job deadline margin.
+A project's pool says only what the factory needs to schedule it: its name and any cap. A pool of [GitHub runners](github-runners.md), which no machine serves, also says so, with its runner workflow and its job deadline margin.
 
 Everything about running the pool on a machine is the runner's, in its own settings. `runner.slots` in the machine's `fact.yaml` is the machine's slots, 1 by default. `runner.pools` has one entry per pool it serves:
 

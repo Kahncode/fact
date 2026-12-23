@@ -121,12 +121,12 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_read_only_sessi
 
 async def test_a_gate_of_a_factory_run_has_no_chat(app: FastAPI, client: AsyncClient, temporal: FakeTemporal) -> None:
     run_id, _ = await _gated(app)
-    async with app.state.sessions() as session:  # the gated run is the factory's, as a setup's is
+    async with app.state.sessions() as session:
         task = await create_internal_task(
-            session, FACTORY_PROJECT, "onboard-acme", title="Onboard acme", body="", work_type="onboard"
+            session, FACTORY_PROJECT, "upkeep", title="Upkeep", body="", work_type="chore"
         )
-        run = await session.get(Run, run_id)
         factory = await session.scalar(select(Project.id).where(Project.name == FACTORY_PROJECT))
+        run = await session.get(Run, run_id)
         assert run is not None
         assert factory is not None
         run.project_id, run.task_key = factory, task.key

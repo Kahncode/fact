@@ -19,7 +19,6 @@ from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 
-from fact.core.factory_project import is_factory
 from fact.core.generations import SHORT_SHA
 from fact.core.project_config import FACT_DIR, ProjectConfig
 from fact.sdk import check
@@ -105,7 +104,7 @@ def load_hooks(
     modules = {file.stem: sys.modules[module_name(project, sha, file)] for file in check.workflow_files(fact_dir)}
     hooks, problems = import_hooks(fact_dir, package_name(project, sha), modules)
     names = [workflow_name(cls) for cls in workflows]
-    return hooks, problems or hook_problems(fact_dir, hooks, names, factory=is_factory(project))
+    return hooks, problems or hook_problems(fact_dir, hooks, names)
 
 
 def _refuse(project: str, problems: list[check.Problem]) -> None:
@@ -123,7 +122,7 @@ def checked_workflows(
     """
     Check the workflow and hook files, load them, then check what they declare (`fact.sdk.check`); refuse on a problem.
 
-    The workflows and the hooks by name. `route` False: no route hook is needed (fact's built-in workflows).
+    The workflows and the hooks by name. `route` False: no route hook is needed (the factory project, fact's built-in workflows).
     """
     fact_dir = checkout / FACT_DIR
     hook_files = hook_file_problems(fact_dir, route=route)

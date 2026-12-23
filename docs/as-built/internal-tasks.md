@@ -128,10 +128,9 @@ Four sorts are never offered to the scheduler as ready tasks, however open they 
 
 ### A workspace of its own
 
-Some internal tasks take their repositories from the project's registered rows rather than its `.fact/`, which may be refused or not written yet (`fact.api.run_start_internal`):
+Some internal tasks have a workspace of their own (`fact.api.run_start_internal`):
 
-- a setup (an onboarding project's edit, a factory task) gets the onboarded project's registered rows, named in its stored choices (`onboarding_choices["project"]`); its home is that project's. An unregistered project answers 404;
-- an AI edit's and an analysis's is the project's home alone, from its row. When the branch is unknown, it is `main`;
+- an AI edit's and an analysis's is the project's home alone, from its registered row, as its `.fact/` may be refused. When the branch is unknown, it is `main`;
 - a gate's chat gets the project's repositories on the gated run's branch.
 
 The workspace and the run's GitHub tokens hold only the repositories the API admitted. AI edit, an analysis and a gate's chat are [built-in workflows](builtin-workflows.md): the project's own runs on its pool, refused (409) on a `github` pool, since a GitHub job loads the project's own version alone.

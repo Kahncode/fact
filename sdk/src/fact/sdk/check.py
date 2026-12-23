@@ -18,7 +18,7 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - no workflow's `sandbox_args` weakens the sandbox's isolation (`fact.core.sandbox_args`), as a runner refuses unless
   its owner allows it;
 - the folder holds at least one workflow file, except the factory project's (`factory/.fact/`), which may hold none;
-  the built-in workflows' (`builtin/.fact/`) needs no route hook;
+  neither it nor the built-in workflows' (`builtin/.fact/`) needs a route hook;
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
   (or `*`) and names only prompts that exist;
 - each scorer file (`.fact/scorers/*.py`, `_`-prefixed files skipped) follows the workflow import rules, imports and
@@ -26,10 +26,10 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
   (`fact.sdk.check_scorers`);
 - each schedule file (`.fact/schedules/<name>.yaml`) loads (a valid 5-field cron, exactly one of `prompt` and
   `body`), names a defined workflow and, with `prompt`, a prompt that exists;
-- `.fact/hooks/route.py` exists (the factory project's too) with exactly one `@route` function; each hook file
+- `.fact/hooks/route.py` exists with exactly one `@route` function; each hook file
   (`.fact/hooks/*.py`, `_`-prefixed files skipped) follows the workflow import rules (only `fact.sdk` of fact and the
   project's own `.fact` modules), imports, names a hook fact knows and defines its hook alone; and `route`, called over
-  sample tasks (every work type and complexity, no labels, an idea, a child; the factory's are onboarding tasks),
+  sample tasks (every work type and complexity, no labels, an idea, a child),
   returns a workflow the version defines on each (`fact.sdk.check_hooks`).
 
 A `.fact/` whose `project.yaml` names a base (`extends`) is checked laid over it (`fact.sdk.extends.checked_tree`):
@@ -114,12 +114,7 @@ def is_factory_dir(fact_dir: Path) -> bool:
     The factory project's `factory/.fact/` and the built-in workflows' `builtin/.fact/`: their `project.yaml` names no
     repository, and they need no route hook.
     """
-    return is_builtin_dir(fact_dir) or fact_dir.resolve() == (factory_root() / FACT_DIR).resolve()
-
-
-def is_builtin_dir(fact_dir: Path) -> bool:
-    """Whether `fact_dir` is the built-in workflows' `builtin/.fact/` in this fact's own checkout: it routes nothing."""
-    return fact_dir.resolve() == (builtin_root() / FACT_DIR).resolve()
+    return fact_dir.resolve() in {(root / FACT_DIR).resolve() for root in (factory_root(), builtin_root())}
 
 
 def config_problems(fact_dir: Path, version: str = VERSION) -> tuple[ProjectConfig | None, list[Problem]]:
@@ -181,7 +176,7 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     problems += static_problems(fact_dir)
     if not workflow_files(fact_dir) and not is_factory_dir(fact_dir):
         problems.append(Problem(f"{FACT_DIR}/{WORKFLOWS}", "holds no workflow file"))
-    problems += hook_file_problems(fact_dir, route=not is_builtin_dir(fact_dir))
+    problems += hook_file_problems(fact_dir, route=not is_factory_dir(fact_dir))
     modules, failed = import_workflow_modules(fact_dir)
     workflows = [cls for module in modules.values() for cls in workflow_classes(module)]
     problems += failed + workflow_problems(workflows, fact_dir) + sandbox_args_problems(workflows)
@@ -196,7 +191,7 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     if not failed:
         hooks, broken = import_hooks(fact_dir, CHECK_PACKAGE, modules)
         names = [workflow_name(cls) for cls in workflows]
-        problems += broken or hook_problems(fact_dir, hooks, names, factory=is_factory_dir(fact_dir))
+        problems += broken or hook_problems(fact_dir, hooks, names)
     return problems
 
 

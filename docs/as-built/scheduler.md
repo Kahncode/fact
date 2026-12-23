@@ -111,7 +111,7 @@ Each sync pass frees the slot of an ended run that still holds or asks for one, 
 
 ### Runs past the cap
 
-A person's start never waits for the cap, the pool's pause or its capacity. A run with a light workspace, such as planning and onboarding, has a person waiting on it: after a wait it gets a slot at once, past the cap and any pause, as its start did.
+A person's start never waits for the cap, the pool's pause or its capacity. A run with a light workspace, such as planning and AI edit, has a person waiting on it: after a wait it gets a slot at once, past the cap and any pause, as its start did.
 
 Such a run still counts against the cap, so new tasks wait until the pool is back under it.
 

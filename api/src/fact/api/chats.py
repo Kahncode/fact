@@ -56,7 +56,7 @@ class ChatOut(BaseModel):
 
     key: str  # its task: a session task, an issue being planned, an AI edit's `fact:<project>/edit-<n>`
     title: str
-    project: str  # the project it is about: its task's (a setup's: the project set up)
+    project: str  # the project it is about: its task's
     workflow: ChatWorkflow  # `plan`, `edit` (an AI edit) or `gate` (a gate's chat)
     state: ChatState
     run_id: str  # its last run: the open one, or the draft's
@@ -77,7 +77,7 @@ async def _last_runs(session: AsyncSession, projects: frozenset[int] | None) -> 
     discarded = exists().where(
         RunOutputRow.run_id == Run.id, RunOutputRow.key == PROPOSAL_KEY, RunOutputRow.state == DISCARDED
     )
-    edits = Run.task_key.like(f"{INTERNAL_PREFIX}%/{EDIT_TASK_PREFIX}%")  # an AI edit's, or an onboarding's
+    edits = Run.task_key.like(f"{INTERNAL_PREFIX}%/{EDIT_TASK_PREFIX}%")  # an AI edit's
     unsettled = or_(Run.status.in_(ACTIVE_STATUSES), Run.outcome.is_(None), Run.outcome != RunOutcome.SUCCEEDED, edits)
     query = (
         select(Run)

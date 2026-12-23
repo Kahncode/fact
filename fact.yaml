@@ -51,7 +51,7 @@ task_sync:
 interactive:
   idle_stop: PT30M
 # The factory's own runner pool: where the factory project's runs (`_factory`, its .fact/ in factory/ here: the work
-# fact does for itself, such as onboarding a project) execute, and how many go at once: a name and
+# fact does for itself, such as an AI edit) execute, and how many go at once: a name and
 # `max_concurrent_runs`, nothing else (how a machine runs it is its runner's, `runner.pools` below). It serves
 # `_factory` alone: every other project declares its own pools in its .fact/project.yaml (fact's own `docker` pool is
 # there). Its runners poll the queue `runner-_factory.<name>`.

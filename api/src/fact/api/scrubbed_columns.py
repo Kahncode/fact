@@ -93,6 +93,7 @@ EXEMPT: dict[str, str] = {
     "reported_commands.full_name": _NAME,
     "reported_commands.harness": _NAME,
     "projects.choices_missing": "the names of secrets, never their values",
+    "projects.onboarding_choices": "New project's choices: enum values (`OnboardingChoices`)",
     "repositories.full_name": _NAME,
     "repositories.role": _NAME,
     "repositories.default_branch": _NAME,

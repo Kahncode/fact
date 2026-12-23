@@ -182,7 +182,7 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
 
 
 async def test_a_chat_whose_task_closed_leaves_the_list_once_its_run_ended(app: FastAPI, client: AsyncClient) -> None:
-    ended = await _edit(app, 1, outcome="stopped")  # its PR merged, or its setup was abandoned
+    ended = await _edit(app, 1, outcome="stopped")  # its PR merged
     running = await _edit(app, 2, outcome=None)
     draft = await _edit(app, 3, outcome="stopped")
     async with app.state.sessions() as session, session.begin():

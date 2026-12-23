@@ -83,7 +83,7 @@ async def test_a_factory_pool_token_gets_the_factorys_namespace_alone(
     issued = await client.post("/api/v1/runner/temporal-token", headers=runner)
 
     assert issued.status_code == HTTPStatus.OK, issued.text
-    assert _permissions(issued.json()) == ["default:worker"]  # a setup's runs are the factory's
+    assert _permissions(issued.json()) == ["default:worker"]
 
 
 async def test_without_a_key_no_jwt_is_issued(app: FastAPI, client: AsyncClient) -> None:

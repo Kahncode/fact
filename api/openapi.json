@@ -1,59 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AbandonIn": {
-        "properties": {
-          "close_pr": {
-            "default": false,
-            "title": "Close Pr",
-            "type": "boolean"
-          }
-        },
-        "title": "AbandonIn",
-        "type": "object"
-      },
-      "Abandoned": {
-        "properties": {
-          "closed_prs": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Closed Prs",
-            "type": "array"
-          },
-          "pr_errors": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Pr Errors",
-            "type": "array"
-          },
-          "stopped_run": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stopped Run"
-          },
-          "task_key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Task Key"
-          }
-        },
-        "title": "Abandoned",
-        "type": "object"
-      },
       "Access": {
         "enum": [
           "read",
@@ -4248,8 +4195,23 @@
         "type": "string"
       },
       "Onboarding": {
-        "description": "Where a project's setup stands, beside its edit (`GET /projects/{project}/edit`).",
+        "description": "Where a project's onboarding stands, and what the prompt for the person's agent is written from.",
         "properties": {
+          "access_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Problem"
+          },
+          "check_command": {
+            "title": "Check Command",
+            "type": "string"
+          },
           "config_problem": {
             "anyOf": [
               {
@@ -4261,25 +4223,72 @@
             ],
             "title": "Config Problem"
           },
+          "default_branch": {
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "docs_url": {
+            "title": "Docs Url",
+            "type": "string"
+          },
+          "fact_version": {
+            "title": "Fact Version",
+            "type": "string"
+          },
+          "home": {
+            "title": "Home",
+            "type": "string"
+          },
           "project": {
             "title": "Project",
             "type": "string"
           },
+          "runner_pool": {
+            "title": "Runner Pool",
+            "type": "string"
+          },
+          "starter_files": {
+            "items": {
+              "$ref": "#/components/schemas/StarterFile"
+            },
+            "title": "Starter Files",
+            "type": "array"
+          },
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "task_source": {
+            "enum": [
+              "github",
+              "internal"
+            ],
+            "title": "Task Source",
+            "type": "string"
+          },
+          "webhooks": {
+            "title": "Webhooks",
+            "type": "boolean"
           }
         },
         "required": [
           "project",
-          "status"
+          "status",
+          "home",
+          "default_branch",
+          "task_source",
+          "runner_pool",
+          "fact_version",
+          "docs_url",
+          "check_command",
+          "webhooks"
         ],
         "title": "Onboarding",
         "type": "object"
       },
       "OnboardingChoices": {
         "additionalProperties": false,
-        "description": "New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a task are read with `stored`.",
+        "description": "New project's options, which the starter `project.yaml` is written from where the home has none.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a project are read with `stored`.",
         "properties": {
           "task_source": {
             "default": "github",
@@ -5491,142 +5500,6 @@
           "home"
         ],
         "title": "ProjectCreate",
-        "type": "object"
-      },
-      "ProjectCreated": {
-        "description": "The project: `active` when its home had a valid `.fact/`, else `onboarding` with its setup task and run.",
-        "properties": {
-          "access": {
-            "default": "read",
-            "enum": [
-              "read",
-              "write",
-              "admin"
-            ],
-            "title": "Access",
-            "type": "string"
-          },
-          "config_pushes": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ConfigPushes"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "first_sync_requested": {
-            "default": false,
-            "title": "First Sync Requested",
-            "type": "boolean"
-          },
-          "held": {
-            "items": {
-              "$ref": "#/components/schemas/RunsHeld"
-            },
-            "title": "Held",
-            "type": "array"
-          },
-          "home_repo": {
-            "title": "Home Repo",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "open_runs": {
-            "default": 0,
-            "title": "Open Runs",
-            "type": "integer"
-          },
-          "path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Path"
-          },
-          "paused": {
-            "default": false,
-            "title": "Paused",
-            "type": "boolean"
-          },
-          "repositories": {
-            "items": {
-              "$ref": "#/components/schemas/RepositoryOut"
-            },
-            "title": "Repositories",
-            "type": "array"
-          },
-          "run_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Run Id"
-          },
-          "start_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start Error"
-          },
-          "status": {
-            "default": "active",
-            "enum": [
-              "onboarding",
-              "active"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "task_key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Task Key"
-          },
-          "visibility": {
-            "default": "private",
-            "enum": [
-              "private",
-              "public"
-            ],
-            "title": "Visibility",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "home_repo",
-          "repositories"
-        ],
-        "title": "ProjectCreated",
         "type": "object"
       },
       "ProjectDeletion": {
@@ -10304,6 +10177,24 @@
           }
         },
         "title": "StartedTasks",
+        "type": "object"
+      },
+      "StarterFile": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "StarterFile",
         "type": "object"
       },
       "SteeringDelivery": {
@@ -15254,7 +15145,7 @@
         "summary": "List Projects"
       },
       "post": {
-        "description": "Register the project; make it live if its home is set up already, else open its setup task and start it.",
+        "description": "Register the project `onboarding`, or `active` if its home is set up already; nothing runs for it.",
         "operationId": "create_project_api_v1_projects_post",
         "requestBody": {
           "content": {
@@ -15271,7 +15162,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectCreated"
+                  "$ref": "#/components/schemas/ProjectOut"
                 }
               }
             },
@@ -15369,56 +15260,6 @@
           }
         },
         "summary": "Get Project"
-      }
-    },
-    "/api/v1/projects/{project}/abandon": {
-      "post": {
-        "description": "Stop the setup's run if it goes, close its PRs (`close_pr`), close the task not planned, delete the project.",
-        "operationId": "abandon_api_v1_projects__project__abandon_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AbandonIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Abandoned"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Abandon"
       }
     },
     "/api/v1/projects/{project}/benchmarks": {
@@ -16872,7 +16713,7 @@
     },
     "/api/v1/projects/{project}/onboarding": {
       "get": {
-        "description": "Return whether the project is onboarding, and what is wrong with the `.fact/` its home has, if anything.",
+        "description": "Return whether the project is onboarding, what is wrong with its home's `.fact/`, and its prompt's facts.",
         "operationId": "get_onboarding_api_v1_projects__project__onboarding_get",
         "parameters": [
           {
@@ -16908,6 +16749,46 @@
           }
         },
         "summary": "Get Onboarding"
+      }
+    },
+    "/api/v1/projects/{project}/onboarding/check": {
+      "post": {
+        "description": "Read the home's `.fact/project.yaml` again and make the project live if it reads now (Check again).",
+        "operationId": "check_onboarding_api_v1_projects__project__onboarding_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Onboarding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Onboarding"
       }
     },
     "/api/v1/projects/{project}/open-tasks": {

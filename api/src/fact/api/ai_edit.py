@@ -21,29 +21,25 @@ run and the PR it opened, merged or closed (`pr_state`), if any.
 The task closes `completed` once its PR merges, `dropped` once it is closed unmerged (the task sync,
 `fact.api.planning_sessions.edit_change_set_ended`) or its draft is discarded.
 
-An onboarding project's edit is its setup (`docs/spec/onboarding.md`): a task of the factory project's on its `onboard`
-workflow, `fact:_factory/edit-<n>`, with New project's choices and the project's name (`create_setup_task`,
-`fact.core.onboarding.onboarded_project`), in the same states. Its runs are the factory's own: on its pool and at its
-cost, as the project has no runner and no budget yet.
+An onboarding project has no edit: fact runs nothing for a project before its `.fact/project.yaml` reads and a runner
+of it connects (`docs/spec/onboarding.md`).
 """
 
 from dataclasses import dataclass
 from typing import Literal
 
 import httpx
+from fact.api.edit_prs import OpenPR, open_prs
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
-from fact.api.onboarding import OpenPR, open_prs
 from fact.api.planning_sessions import Draft, latest_draft, next_session_name
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import EDIT_WORKFLOW
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import ChangeSetState, OutputType, ProjectStatus
-from fact.core.factory_project import FACTORY_PROJECT, ONBOARD_WORKFLOW
+from fact.core.enums import ChangeSetState, OutputType
 from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.onboarding import ONBOARDED_PROJECT, OnboardingChoices
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
@@ -59,7 +55,6 @@ EditState = Literal["none", "draft", "open_pr", "running", "ended"]
 CREATE_ATTEMPTS = 3
 COMMENTS_MAX = 100  # review comments read per list: a PR's latest ones
 EDIT_TITLE = "Edit .fact/ of {project}"
-SETUP_TITLE = "Set up {project}"
 
 
 @dataclass(frozen=True)
@@ -73,28 +68,16 @@ class Edit:
     pr_state: ChangeSetState = ChangeSetState.OPEN
 
 
-async def _owner(session: AsyncSession, project: str) -> str:
-    """Return the project whose tasks `project`'s edits are: its own, the factory's while it is onboarding."""
-    status = await session.scalar(select(Project.status).where(func.lower(Project.name) == project.lower()))
-    return FACTORY_PROJECT if status == ProjectStatus.ONBOARDING else project
-
-
-def _edits_of(owner: str, project: str) -> ColumnElement[bool]:
-    """Match the edit tasks of `project` among `owner`'s tasks: its own, or the factory's setting it up."""
-    mine = MirroredTask.key.startswith(internal_key(owner, EDIT_TASK_PREFIX), autoescape=True)
-    if owner != FACTORY_PROJECT:
-        return and_(MirroredTask.project == owner, mine)
-    onboarded = func.lower(MirroredTask.onboarding_choices[ONBOARDED_PROJECT].as_string())
-    return and_(MirroredTask.project == owner, mine, onboarded == project.lower())
+def _edits_of(project: str) -> ColumnElement[bool]:
+    """Match the project's edit tasks."""
+    mine = MirroredTask.key.startswith(internal_key(project, EDIT_TASK_PREFIX), autoescape=True)
+    return and_(MirroredTask.project == project, mine)
 
 
 async def current_task(session: AsyncSession, project: str) -> MirroredTask | None:
     """Return the project's newest open edit task, if any."""
-    owner = await _owner(session, project)
     query = (
-        select(MirroredTask)
-        .where(_edits_of(owner, project), MirroredTask.state == "open")
-        .order_by(MirroredTask.id.desc())
+        select(MirroredTask).where(_edits_of(project), MirroredTask.state == "open").order_by(MirroredTask.id.desc())
     )
     return next((row for row in await session.scalars(query) if is_edit_task(row.key)), None)
 
@@ -133,9 +116,7 @@ async def edit_of(session: AsyncSession, project: str, key: str) -> Edit | None:
     current = await current_edit(session, project)
     if current.task is not None and current.task.key.lower() == key.lower():
         return current
-    # the key says whose task it is: a setup's stays the factory's once its project is active
-    owner = FACTORY_PROJECT if key.lower().startswith(internal_key(FACTORY_PROJECT, "")) else project
-    query = select(MirroredTask).where(_edits_of(owner, project), func.lower(MirroredTask.key) == key.lower())
+    query = select(MirroredTask).where(_edits_of(project), func.lower(MirroredTask.key) == key.lower())
     task = await session.scalar(query)
     if task is None or not is_edit_task(task.key):
         return None
@@ -171,34 +152,16 @@ async def draft_of(session: AsyncSession, key: str) -> Draft | None:
 
 async def create_task(session: AsyncSession, project: str, message: str) -> MirroredTask:
     """Create `project`'s next edit task, its body `message` (empty: the agent speaks first); commit."""
-    return await _create(session, project, project, message, (EDIT_TITLE, EDIT_WORKFLOW))
+    return await _create(session, project, message, EDIT_TITLE, EDIT_WORKFLOW)
 
 
-async def create_setup_task(
-    session: AsyncSession, project: str, message: str, choices: OnboardingChoices
-) -> MirroredTask:
-    """
-    Create an onboarding project's setup task, a factory project's; commit.
-
-    New project's `choices` and the project's name are on it for every run of it to take (`onboarded_project`).
-    """
-    row = await _create(session, FACTORY_PROJECT, project, message, (SETUP_TITLE, ONBOARD_WORKFLOW))
-    row.onboarding_choices = {**choices.model_dump(mode="json"), ONBOARDED_PROJECT: project}
-    await session.commit()
-    return row
-
-
-async def _create(
-    session: AsyncSession, owner: str, project: str, message: str, named: tuple[str, str]
-) -> MirroredTask:
-    """Create `owner`'s next edit task about `project`, `named` (its title, its workflow)."""
-    title, workflow = named
+async def _create(session: AsyncSession, project: str, message: str, title: str, workflow: str) -> MirroredTask:
     for _ in range(CREATE_ATTEMPTS):
-        name = await next_session_name(session, owner, EDIT_TASK_PREFIX)
+        name = await next_session_name(session, project, EDIT_TASK_PREFIX)
         try:
             return await create_internal_task(
                 session,
-                owner,
+                project,
                 name,
                 title=title.format(project=project),
                 body=message,

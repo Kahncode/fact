@@ -29,8 +29,8 @@ def shares_sandbox(run: RunInput) -> bool:
     """
     Whether a chat's session folder goes in its pool's shared light sandbox, never a dry run's.
 
-    Only on a pool of the project it works on, as sessions sharing a sandbox reach each other's files. The factory's
-    pool serves every project being set up (onboarding): a sandbox each.
+    Only on a pool of the project it works on, as sessions sharing a sandbox reach each other's files: one on the
+    factory's pool, which is no project's, takes a sandbox of its own.
     """
     if run.dry:
         return False
@@ -41,7 +41,7 @@ def is_chat(cls: type[object]) -> bool:
     """
     Whether the workflow is a chat: a light workspace that plans or has an `Interactive` step.
 
-    Planning, AI edit, a new project's setup and a gate's chat are. Its session folder goes in its pool's shared light sandbox (`shares_sandbox`), where a session prepared before its
+    Planning, AI edit and a gate's chat are. Its session folder goes in its pool's shared light sandbox (`shares_sandbox`), where a session prepared before its
     first message waits for it (`fact.core.prepared_sessions`).
     """
     if not getattr(cls, "light_workspace", False):

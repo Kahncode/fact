@@ -111,7 +111,7 @@ def is_session_task(key: str) -> bool:
 
 
 def is_edit_task(key: str) -> bool:
-    """Whether `key` names an AI edit's session task (`fact:<project>/edit-<n>`), or an onboarding's (`_factory`'s)."""
+    """Whether `key` names an AI edit's session task (`fact:<project>/edit-<n>`)."""
     return _EDIT_TASK_RE.fullmatch(key) is not None
 
 

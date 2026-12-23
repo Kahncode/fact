@@ -8,7 +8,7 @@ What each number on the Insights pages counts, how a workflow's versions are num
 
 The numbers are computed in Python over the window's runs, steps and outputs. A window is a few hundred runs, so loading them is cheap, and each definition stays one readable function. Python also keeps SQLite and Postgres identical, without percentile functions of their own.
 
-A project's numbers count all its runs, those of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat) included, with their cost. A setup's runs are the factory's and count there. One workflow's numbers count that workflow's runs alone.
+A project's numbers count all its runs, those of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat) included, with their cost. One workflow's numbers count that workflow's runs alone.
 
 ## What a run counts as
 

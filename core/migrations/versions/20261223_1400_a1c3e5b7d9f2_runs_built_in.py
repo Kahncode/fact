@@ -8,7 +8,7 @@ project they work on, on its runner and in its namespace, so no run works for an
 Breaking (it drops columns): an older generation's worker and API read them.
 
 Revision ID: a1c3e5b7d9f2
-Revises: f2a4c6e8b0d1
+Revises: a7c9e1b3d5f6
 Create Date: 2026-12-23 14:00:00.000000
 """
 
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a1c3e5b7d9f2"
-down_revision: str | None = "f2a4c6e8b0d1"
+down_revision: str | None = "a7c9e1b3d5f6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 breaking = True

@@ -132,6 +132,8 @@ class Project(Base):
     first_sync_requested_at: Mapped[datetime | None] = _ts()
     first_sync_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     first_sync_retry_at: Mapped[datetime | None] = _ts()
+    # New project's choices (`OnboardingChoices`), which onboarding's starter `project.yaml` is written from
+    onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
 
 class Repository(Base):

@@ -282,7 +282,7 @@ The table has a row per runner: its machine id over its token's name, version an
 
 `onboarding/onboarding-steps`. A new project's setup page, at the narrow page width: its steps in order, each a row with a `StatusDot` (done `passed`, open `running`, to come `queued`) and its title, the open one unfolded under it. What each step shows is in [onboarding](../spec/onboarding.md#what-the-page-shows).
 
-- The config step unfolds to the `AgentPrompt`, then a pulsing `running` dot with "Waiting for `.fact/` on `<branch>`", with **Check again** (secondary, small, `sync`) where the factory has no webhooks. What is wrong with the last config pushed is an `error` `Callout` above the prompt, which then holds it.
+- The config step unfolds to the `AgentPrompt`, then a pulsing `running` dot with "Waiting for `.fact/` on `<branch>`", with **Check again** (secondary, small, `sync`) where the factory has no webhooks or fact could not read the home. What is wrong with the last config pushed is an `error` `Callout` above the prompt, which then holds it. A home fact could not read is an `error` `Callout` too, and the prompt stays the setup's.
 - The runner step unfolds to the `ConnectRunner` card.
 - **Abandon** (secondary, `delete`, with its `ConfirmDialog`) sits under the steps until the project is live.
 

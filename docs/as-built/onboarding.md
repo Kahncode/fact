@@ -1,6 +1,6 @@
 # Onboarding
 
-How a new project is set up and goes live: what New project sends, the one rule that activates a project, and how its setup reuses AI edit. The registry is in [projects](projects.md), the target in [the spec](../spec/onboarding.md).
+How a new project is set up and goes live: what New project sends, the one rule that activates a project, and the page with the prompt for the person's own agent. The registry is in [projects](projects.md), the target in [the spec](../spec/onboarding.md).
 
 ## New project
 
@@ -15,11 +15,10 @@ In one request, the route:
 1. checks on GitHub that the person is `admin` on the home ([Auth](auth.md)), 403 otherwise;
 2. refuses a name or a home another project has, 409;
 3. reads the home (`read_home`), 422 when the App does not reach it, lacks `contents: write` or `pull_requests: write` there, or it is archived;
-4. registers the project `onboarding`, with its home as its one repository, confirmed by the registrant;
-5. makes it `active` if its home is ready, and stops there;
-6. else opens its setup task with the choice stored on it, and starts it past the pool's cap.
+4. registers the project `onboarding`, with its home as its one repository, confirmed by the registrant, and the choice on the project (`projects.onboarding_choices`);
+5. makes it `active` if its home is ready.
 
-A start that fails is said in the answer's `start_error`. The project and its task stay, and the page starts it again.
+Nothing runs for it either way: fact runs nothing for a project before it has a runner of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
 
 ## Going live
 
@@ -37,46 +36,16 @@ Three callers ask:
 
 When its tasks are GitHub issues, the transaction that makes it live also asks for its [first sync](task-mirror.md#the-first-sync): the sync service reads its issues within seconds, then fills its pool. Once live, its `.fact/schedules/` is read at once, whatever its task tracker, so its scheduled tasks do not wait for a sync pass ([internal tasks](internal-tasks.md#reading-the-files)). A failure there only logs: the project stays live.
 
-There is no route to activate a project, and no run takes part in it.
+No run takes part in it.
 
-`GET /api/v1/projects/{project}/onboarding` returns the status and `config_problem`, why the `.fact/` the home has does not make it live. It reads GitHub, and the page asks it every 10 seconds while onboarding.
+## The page
 
-## The setup is an AI edit
+`GET /api/v1/projects/{project}/onboarding` returns what the page's checklist and its prompt need: the status, `config_problem` (why the `.fact/project.yaml` the home's default branch has does not make it live, read from GitHub), `access_problem` (why fact could not read the home: GitHub failed, or the App is not there), the home and its default branch, the task source chosen, the pool the starter names, this factory's fact version, the docs for agents at that version on the factory's own address (`<ui.url>/docs/agents/<version>/`, the API's address without `ui.url`), the `fact-check` command at the factory's commit (`fact.core.fact_check.check_line`, `main` when the commit is not known), whether webhooks are on, and the starter files (`fact.core.starter_config`, which `fact-scaffold` writes too).
 
-The setup task is an edit session task of the factory project, `fact:_factory/edit-<n>`, whose stored choices name the new project (`onboarding_choices["project"]`) and whose workflow is `onboard` (`fact.api.ai_edit.create_setup_task`). So `GET` and `POST /api/v1/projects/{project}/edit` and its Discard work on it as on any [AI edit](builtin-workflows.md#ai-edit), and it closes once its PR merged or closed, as an AI edit's does: at once on the `pull_request` `closed` webhook, else at the task sync's next pass. Its run, ended `succeeded` with that PR open, holds nothing.
+`POST /api/v1/projects/{project}/onboarding/check` is **Check again**: it asks the activation rule now and returns the same answer. It needs `write` on the project, and is not audited: it does what a push does by itself. The page shows it while webhooks are off, and when fact could not read the home.
 
-Two things differ while the project is onboarding:
-
-- **A new edit is a setup.** `POST .../edit` with none open creates a task on `onboard` with the choice of the project's newest setup task. A start that fails keeps that task, which holds the choice.
-- **The run is the factory's.** It runs on the factory's pool and its cost is the factory's. Access comes from the project its choices name.
-
-The factory's pool serves every project, so a setup's session never shares a container with another's ([sandboxes](sandboxes.md#chats-share-a-container)).
-
-The workflow's steps are in [the factory project](factory-project.md#onboarding).
+The web page (`web/src/routes/onboarding.tsx`) is the checklist: the App reaches the home, then the config step with the prompt (`components/onboarding/setup-prompt.ts`, the fix's when `config_problem` says something; an `access_problem` is shown and keeps the setup prompt, since nothing is known to be wrong in `.fact/`), then Connect a runner. Its query sits under the project's key, so the stream hint of a push recorded on the project (`home_pushed_sha`), or of the project going live, refetches it and the page moves on without a reload.
 
 ## Abandoning
 
-`POST /api/v1/projects/{project}/abandon` ends the onboarding and frees the name. It:
-
-1. terminates the setup's active run and records it `stopped`;
-2. with `close_pr`, closes the open PRs of the task's runs, and lists those it could not close;
-3. closes the task `not_planned` and resolves its notifications;
-4. deletes the project's rows, as [deleting a project](projects.md#deleting-a-project) does, and its Temporal namespace.
-
-The run is terminated rather than cancelled because the project goes in the same request: nothing of the run may act on it afterwards.
-
-It is 409 for a project that is not onboarding. Registering the name again opens a task of its own, on a branch of its own.
-
-## The agent's tools
-
-The agent must not run anything of a repository not yet trusted. Its session gets a fixed tool list and the mode that denies whatever the rules do not allow.
-
-An allow list alone would restrict nothing, because the container's default mode skips every permission check. `git` can itself run code through hooks and config; the sandbox bounds that.
-
-Its prompt comes from the factory's own version. The repository's prompts may lack the factory's, or hold others under the same names.
-
-`scaffold` and `check` run `fact-scaffold` and `fact-check` of the worker's own fact version, which the runner installed ahead ([Factory project](factory-project.md)). Both come from one version, the factory's, and nothing is fetched while the person waits.
-
-## `seed_home`
-
-The one activity of its own, on the control worker with the GitHub App (`worker/src/fact/worker/activities/onboarding.py`). It gives an empty home a first commit, a `README.md` on the default branch, so the work branch has a base for its PR. A home with a commit is left as it is.
+**Abandon** is Delete project (`DELETE /api/v1/projects/{project}`, [deleting a project](projects.md#deleting-a-project)): nothing ran, so nothing is left, and the name is free again.

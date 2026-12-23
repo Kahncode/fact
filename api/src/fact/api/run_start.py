@@ -12,8 +12,6 @@ A task of a built-in workflow (AI edit's `fact:<project>/edit-<n>`, an analysis'
 `builtin-<project>`, as a run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. AI edit's
 and an analysis's workspace is the project's home alone, from its registered row (`FoundTask.repositories`); a gate's
 chat's holds all its repositories on the gated run's branch (`FoundTask.branch`, `fact.api.run_start_internal`).
-A project's onboarding is a task of the factory project's (`fact:_factory/edit-<n>`), on the factory's pool, its
-workspace the onboarded project's registered rows.
 """
 
 import asyncio
@@ -60,13 +58,10 @@ class FoundTask:
     workflow: str | None = None
     due_since: datetime | None = None  # a scheduled task's fire no run consumed yet
     scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
-    # the repositories its workspace holds when not its project's config's: AI edit's and an analysis's home alone, an
-    # onboarding's the onboarded project's registered rows; None: its config's
+    # the repositories its workspace holds when not its project's config's: AI edit's and an analysis's home alone; None:
+    # its config's
     repositories: list[RepositoryConfig] | None = None
-    # the project they are of, when not its own (an onboarded project's): its home is the one holding `.fact/`
-    workspace_of: ProjectRef | None = None
     built_in: bool = False  # it runs one of fact's built-in workflows (`fact.core.builtin_workflows`)
-    onboarding_choices: dict[str, Any] | None = None  # an onboarding task's New project choices, as stored
     forced: Forced | None = (
         None  # the variant its start forces: Compare, Run on a task, a restart (`fact.api.forced_starts`)
     )
@@ -148,12 +143,12 @@ def temporal_link(settings: Settings, namespace: str, wf_id: str) -> str:
 
 
 async def admitted_workspace(session: AsyncSession, found: FoundTask) -> FoundTask:
-    """Keep in the run's workspace only the repositories the API admitted: its project's, or its own list's owner's."""
+    """Keep in the run's workspace only the repositories the API admitted."""
     repositories = await admitted(session, found.ref, found.config.repositories)
     config = found.config.model_copy(update={"repositories": repositories})
     own = found.repositories
     if own is not None:
-        own = await admitted(session, found.workspace_of or found.ref, own)
+        own = await admitted(session, found.ref, own)
     return replace(found, config=config, repositories=own)
 
 
@@ -194,8 +189,8 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     A planning session works on its own branch (`planning_branch`), and `task_branch` is the branch an earlier run of
     the task worked on, which it reads (`fact.api.task_branches`).
 
-    The repositories are `FoundTask.repositories` when set, else its project's, and the one holding `.fact/` the home
-    of `FoundTask.workspace_of`, else of its project. `runner_workflow`: the runner workflow of the
+    The repositories are `FoundTask.repositories` when set, else its project's, and the one holding `.fact/` its
+    project's home. `runner_workflow`: the runner workflow of the
     project's pool when it is a `github` one (`RunnerPoolSettings.runner_workflow`), and `job_deadline_margin` that
     pool's own.
     """
@@ -211,7 +206,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch, role=r.role)
         for r in sorted(workspace, key=lambda r: r.merge_order)
     ]
-    holding = (found.workspace_of or found.ref).home.lower()
+    holding = found.ref.home.lower()
     return RunInput(
         run_id=run_id,
         project=found.ref.name,
@@ -234,7 +229,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         classify=found.config.classify,
         proposal=proposal,
         resumed_session=resumed_session,
-        onboarding_choices=found.onboarding_choices,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),
         **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )

@@ -1,7 +1,7 @@
 """
 A `pull_request` `closed` delivery: record at once the end of the open change sets of finished runs holding that PR.
 
-No workflow is left to record a finished run's change set (an AI edit's or a setup's open PR, a run that ended with a
+No workflow is left to record a finished run's change set (an AI edit's open PR, a run that ended with a
 PR open), and `wake_runs` signals only open runs. So the change sets of finished runs holding the PR are recorded here,
 through the task sync's own code (`fact.api.sync.pull_requests.record_if_ended`): each of its PRs read from GitHub, its
 end recorded only once all merged or closed, how it merged, its `prs_ready` resolved, an AI edit's task closed. The

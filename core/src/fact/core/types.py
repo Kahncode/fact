@@ -251,9 +251,6 @@ class RunInput(_Model):
     # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI
     # edit continuing its open PR gets the conversation, the PR and its review comments (`fact.api.ai_edit.continuation`)
     opening_context: str = ""
-    # a project's onboarding run: New project's choices as stored on its task (`fact.core.onboarding.OnboardingChoices`,
-    # which the `onboard` workflow parses); None for any other run
-    onboarding_choices: dict[str, Any] | None = None
     # a dry run: it touches nothing outside the run and starts at each repository's `base_sha` (`fact.core.dry_run`)
     dry: bool = False
     scores_runs: list[str] = Field(default_factory=list)  # a scoring run's: the runs it scores (`fact.core.scorers`)

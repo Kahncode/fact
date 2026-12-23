@@ -21,7 +21,6 @@ FACTORY_PROJECT = f"{SYSTEM_PREFIX}factory"
 # the organizations (`fact.core.models.Organization`): the factory's own projects, internal, and every other project
 FACTORY_ORGANIZATION = f"{SYSTEM_PREFIX}factory"
 DEFAULT_ORGANIZATION = "default"
-ONBOARD_WORKFLOW = "onboard"  # sets up a new project (`docs/spec/onboarding.md`)
 FACTORY_DIR = "factory"  # the factory project's home inside the factory repository: it holds `.fact/`
 # a project's name: it names a Temporal queue (`wf-<name>`), a folder and a task key; a leading `_` is the system's
 PROJECT_NAME = r"^[A-Za-z0-9_][A-Za-z0-9._-]*$"

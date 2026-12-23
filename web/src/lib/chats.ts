@@ -15,8 +15,7 @@ export const EDIT_CHAT = "edit";
 export const ShowProjectContext = createContext(false);
 
 /**
- * Whether the task key is an AI edit's (`fact:<project>/edit-<n>`, or an onboarding's `fact:_factory/edit-<n>`): its
- * chat is the project's AI edit.
+ * Whether the task key is an AI edit's (`fact:<project>/edit-<n>`): its chat is the project's AI edit.
  */
 export function isEditKey(key: string): boolean {
   return /^fact:[^/]+\/edit-[1-9]\d*$/.test(key);

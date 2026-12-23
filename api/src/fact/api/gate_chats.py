@@ -4,8 +4,8 @@ A gate's chat (`docs/spec/asking-a-person.md`, Talking it through): a person tal
 A gate has one chat, its *chat task*: an internal task of the gated run's project,
 `fact:<project>/gate-<run id>.<gate id>` (`fact.core.tasks.gate_chat_name`), whose workflow is fact's built-in `chat`.
 Its runs are the project's own (`runs.built_in`: its pool, its cost, its people), in a light workspace of its
-repositories on the gated run's branch (`fact.api.run_start_internal`), read-only. A gate of the factory project's own
-runs (onboarding's) has no chat: the project they set up has no runner yet. Chat opens its page and starts nothing: the person's first message starts a
+repositories on the gated run's branch (`fact.api.run_start_internal`), read-only. A gate of a run of the factory
+project's has no chat: it has no repositories. Chat opens its page and starts nothing: the person's first message starts a
 new run on the gate's context (`fact.api.gate_chat_context`), and a chat run still open takes their next messages.
 
 It ends with its gate. Once the gate's step finishes (answered from the chat, the card or anywhere else) or its run
@@ -97,7 +97,7 @@ async def last_run(session: AsyncSession, key: str) -> Run | None:
 
 
 async def project_of(session: AsyncSession, run: Run) -> str:
-    """Return the gated run's project, whose task the chat is; 409 for the factory's own runs (onboarding's)."""
+    """Return the gated run's project, whose task the chat is; 409 for a run of the factory project's."""
     project = await session.get(Project, run.project_id)
     if project is None or is_factory(project.name):
         raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.id} is fact's own: its gates have no chat")

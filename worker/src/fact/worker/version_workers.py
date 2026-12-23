@@ -17,7 +17,7 @@ activity on that queue and `prepare_workspace` on the pool's `runner-<project>.<
 (`activity_workers.py`). fact's built-in workflows served for a project (`ProjectWorkflows.built_in`,
 `builtin_versions.py`) are served as a version of that project: their workflow worker on `builtin-<project>` and their
 control activities (`run`), and, apart, their workspace activities on every pool of the project's (`run_pool`). The factory project's version is served on the factory's own
-pools a runner serves alone (onboarding's workspaces); its workflows stay the control worker's. Every worker joins the
+pools a runner serves alone; its workflows stay the control worker's. Every worker joins the
 version's deployment version (`deployments.py`), in the version's project's namespace (`namespaces.py`: the
 factory's for `_factory`), which the process registers before it serves the version when its Temporal access may
 (the control worker, a runner connected without a JWT: `fact dev`'s).
@@ -140,7 +140,7 @@ class VersionWorkers:
             activities = factory_activities(self.settings, self.http, self.local, self.github, project)
             client = self.clients.of(project.project)
             return [*activity_workers(client, project, activities), workflow_worker(client, project)]
-        if is_factory(project.project):  # onboarding runs on the factory's pools: its workflows are the control's
+        if is_factory(project.project):  # its workspaces alone: its workflows are the control's
             return [w for p in self._pools(project) for w in self._pool_workers(p)]
         if project.built_in:  # its pools' workers are apart, one stack per pool (`run_pool`)
             return self._project_workers(project)

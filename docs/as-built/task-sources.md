@@ -113,7 +113,7 @@ A run tells its task what it does through `TaskStatusSteps.report` (`sdk/src/fac
 
 A `failed` end sends nothing: the scheduler retries it, up to the failure cap.
 
-A planning run's end closes nothing: its task is the one it plans. An editing session (AI edit, a setup) that ends `succeeded` with its PR open sends no `pr_opened`, so nothing holds its task: its person reviews the PR, whose merge or close closes the task. Waiting for a review sends no gate event, because nobody answers it as a gate.
+A planning run's end closes nothing: its task is the one it plans. An AI edit that ends `succeeded` with its PR open sends no `pr_opened`, so nothing holds its task: its person reviews the PR, whose merge or close closes the task. Waiting for a review sends no gate event, because nobody answers it as a gate.
 
 The run's end is reported after its row is finished, so the database stays the first record.
 

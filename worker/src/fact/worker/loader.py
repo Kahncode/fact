@@ -223,7 +223,9 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         run = settings.runner.entry(pool.name) if build_sandboxes else None  # a runner runs a pool as its entry says
         docker = build_sandboxes and pool.runner_workflow is None and (run is None or run.type == "docker")
         default_sandbox = config.default_sandbox if config is not None else None
-        workflows, hooks = checked_workflows(project, checkout, module_key or sha, config, route=not builtin)
+        workflows, hooks = checked_workflows(
+            project, checkout, module_key or sha, config, route=not (builtin or is_factory(project))
+        )
         choices_missing: tuple[str, ...] | None = None  # the control worker holds no runner's secrets
         if secrets is not None or build_sandboxes:
             held = runner_secrets(pool.name) if secrets is None else secrets

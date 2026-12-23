@@ -53,7 +53,7 @@ A policy (`api/src/fact/api/auth/policy.py`) is a dependency that carries its da
 
 A `user` route that names a project, run, task, gate, step or artifact declares `project(...)`: `read` or `admin` on a GET, `write` or `admin` otherwise.
 
-`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, onboarding's abandon, and starting an AI edit or a setup.
+`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, and starting an AI edit.
 
 `factory_admin()` guards the operator routes: the scheduler, versions, the list of all pools, insights across projects and the kill switch.
 
@@ -79,9 +79,7 @@ A resolver finds the project from the project's name, a run id, a task key, a ga
 
 An artifact key with an empty, `.` or `..` segment names no run. Why: the store would resolve `runs/a/../b/x` to run `b` while the prefix reads `a`, so the check would guard the wrong project.
 
-A setup's run, a factory run, takes its access from the project it onboards (its task's stored choices). A `write` on it needs `admin` on that project, so its admins answer its gates, stop it and use its session, and its members and viewers read it. An AI edit's run is the project's own, and a `write` on it needs `admin` there too, as it changes `.fact/`.
-
-Once that project is gone, as after an abandoned onboarding, the run is the factory project's.
+An AI edit's run is the project's own, but a `write` on it needs `admin` on the project, as it changes `.fact/`: its admins answer its gates, stop it and use its session, and its members and viewers read it.
 
 ## Roles
 
@@ -253,7 +251,7 @@ A factory admin acting on a project they have no role on is recorded with `via: 
 
 Any role row counts for `via`, a stale one included: `via` says how the person reached a project they are not listed on, and a stale row still lists it.
 
-Deleting or abandoning a project records the action with no project, since the project's own audit rows go with it.
+Deleting a project records the action with no project, since the project's own audit rows go with it.
 
 A run a person starts also keeps them in `runs.started_by_user`.
 

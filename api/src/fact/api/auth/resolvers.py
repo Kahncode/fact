@@ -8,11 +8,8 @@ project of its full mirror row). A start naming no project the mirror knows of r
 passes (`fact.api.auth.policy`): it searches every project's task source.
 
 An AI edit's run (a built-in `edit` run, `runs.built_in`) is its project's: only its admins act on it, as only they
-start it; its members and viewers read it. A project's onboarding is a factory run setting it up
-(`fact.core.onboarding.onboarded_project`, on its task): it takes its access from that project in the same way
-(`docs/spec/onboarding.md`, Onboarding a project, Who acts on it). Both resolve marked `admin_writes`, and the policy
-asks `admin` for every action that is not a read. A project deleted since (an abandoned onboarding) leaves the run
-the factory project's. When the path also names a project (`{project}`), a
+start it; its members and viewers read it. It resolves marked `admin_writes`, and the policy asks `admin` for every
+action that is not a read. When the path also names a project (`{project}`), a
 nested run, task, gate or artifact of another project answers 404 as well, never 403, so no probe learns which
 private names exist.
 """
@@ -22,10 +19,7 @@ from enum import StrEnum
 from http import HTTPStatus
 
 from fact.api.mirror import store as mirror_store
-from fact.core.factory_project import is_factory
 from fact.core.models import Project, Run, Step
-from fact.core.onboarding import onboarded_project
-from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_edit_task, is_internal, parse_key
 from fastapi import HTTPException, Request
 from sqlalchemy import select
@@ -52,7 +46,7 @@ class By(StrEnum):
 
 @dataclass(frozen=True)
 class Resolved:
-    """The project a request is about; `admin_writes`: a run on which only its admins act (AI edit, onboarding)."""
+    """The project a request is about; `admin_writes`: a run on which only its admins act (AI edit)."""
 
     project: Project
     admin_writes: bool = False
@@ -124,26 +118,12 @@ def _plain(project: Project | None) -> Resolved | None:
 
 
 async def _by_run(session: AsyncSession, run_id: str) -> Resolved | None:
-    """Return the project a run is about: the project a factory run sets up (`run_subject`), else its own."""
+    """Return the run's project."""
     run = await session.get(Run, run_id) if run_id else None
     if run is None:
         return None
-    if (onboarded := await run_subject(session, run)) is not None:
-        return Resolved(onboarded, admin_writes=True)
     project = await session.get(Project, run.project_id)
     return None if project is None else Resolved(project, admin_writes=run.built_in and is_edit_task(run.task_key))
-
-
-async def run_subject(session: AsyncSession, run: Run) -> Project | None:
-    """Return the project a factory run sets up (onboarding), from its task, while that project exists; else None."""
-    own = await session.get(Project, run.project_id)
-    if own is None or not is_factory(own.name):
-        return None
-    task = await session.get(MirroredTask, run.task_id) if run.task_id is not None else None
-    if task is None:
-        task = await mirror_store.find(session, run.task_key)
-    name = onboarded_project(task.onboarding_choices) if task is not None else None
-    return await _by_name(session, name) if name else None
 
 
 async def _by_step(session: AsyncSession, step_id: str) -> Resolved | None:
