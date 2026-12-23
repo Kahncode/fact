@@ -95,7 +95,16 @@ The person stays signed in as themselves: each command that needs admin rights h
 
 Every command of the panel can run again without harm: it skips or repeats what is already done. Why: people retry a setup that stopped halfway.
 
-On a Docker pool, **Prepare the server** sets up [rootless Docker](connecting-a-runner.md#docker-on-a-linux-server): the rootless packages, the controllers the sandbox limits need, and on Ubuntu 24.04 the AppArmor profile, all with `sudo`; then, in the runner's account, Docker's rootless setup tool before fact's install line. It never adds the account to the `docker` group and never touches a system Docker already there. The panel says what still is shared: everything on the server shares one kernel, memory, CPU and disk, which only a server or virtual machine of its own isolates.
+On a Docker pool, **Prepare the server** sets up [rootless Docker](connecting-a-runner.md#docker-on-a-linux-server): the rootless packages and, on Ubuntu 24.04 and later, the AppArmor profile, with `sudo`; then, in the runner's account, Docker's rootless setup tool before fact's install line.
+
+A person pastes these as root on their own server, so nothing in them may look unexplained:
+
+- the steps open with one plain sentence: two blocks, the first with sudo installs Docker's rootless parts and makes an account for the runner, the second, as that account, starts a Docker of its own, which cannot touch anything outside the account;
+- each group of lines has a one-line comment saying what it does and why, such as `# Lets the account map the user ids a container needs`;
+- the panel links Docker's own guide, [Rootless mode](https://docs.docker.com/engine/security/rootless/), as where the steps come from;
+- a block holds only what every machine needs: what only some need, `join` prints on that machine ([Docker on a Linux server](connecting-a-runner.md#docker-on-a-linux-server)).
+
+The account's block exports `XDG_RUNTIME_DIR`, with its reason in its comment: `sudo -iu` opens no login session, so Docker's setup tool would not find the account's runtime folder. Why not another way in: a real session needs `machinectl`, one more package, or a sign-in to the account over SSH, each one more thing to explain. It never adds the account to the `docker` group and never touches a system Docker already there. The panel says what still is shared: everything on the server shares one kernel, memory, CPU and disk, which only a server or virtual machine of its own isolates.
 
 Docker is the default in the terminal too, and the choice against it says what it exposes. Why: few projects need the machine's own tools (a game engine, Xcode, a GPU), but those cannot run in a container.
 

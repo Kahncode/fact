@@ -112,7 +112,7 @@
   function desktop(state) {
     const s = STEPS[state];
     const run = { title: title(s.run.key), ...s.run };
-    const left = page(K.header(run) + K.graph(run.nodes, { cols: 2, selected: s.node, loops: run.key === "#214" ? [[1, 0, true]] : [], to: ["run-step"] }) + `<div class="stack">${sectionHead("Steps")}${K.stepsTable(run.nodes, { selected: s.row, ago: run.ago })}</div>`);
+    const left = page(K.header(run) + K.graph({ ...run, loops: run.key === "#214" ? [[1, 0, true]] : [] }, { cols: 2, selected: s.node, to: ["run-step"] }) + `<div class="stack">${sectionHead("Steps")}${K.stepsTable(run.nodes, { selected: s.row, ago: run.ago })}</div>`);
     const before = state === "A gate waiting" ? K.needsCard(GATE_CARD) : "";
     const panel = K.stepPanel({ ...s, back: run.back, before, body: BODY[state]() });
     return `<div class="fx-rsplit"><div class="left">${left}</div>${panel}</div>`;

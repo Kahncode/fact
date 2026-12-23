@@ -67,6 +67,8 @@ A workflow version is the shape of a workflow type's stage graph: its stages' id
 
 Runs of one shape are one version whatever their prompts, settings, home commit or fact release, which are parameters of it. Splitting on every commit or release would leave no history to read.
 
+The run graph's edges ([ui-runs](ui-runs.md#run-graph)) are drawn from that shape, so they make no version of their own: the main path is the stages' order, and every other edge is a stage's loop or a library step's own shape. One change to a workflow's graph is one new version. The moves its runs' history adds are not part of the shape, and what the graph leaves out (the checkpoint stage, drawn inside the step it follows) stays in the manifest, so drawing it differently changes no version.
+
 A stage is the same stage in every version where its id is.
 
 ## Committed surfaces and deprecation

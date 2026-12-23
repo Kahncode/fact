@@ -71,7 +71,9 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 
 - **Workflow type**: a workflow a project defines, made of steps.
 - **Stage**: a named place in a workflow's graph. It is the same stage in every version where its id is.
-- **Stage manifest**: the list of a workflow's stages, derived from its code, which the UI draws.
+- **Stage manifest**: a workflow's stages and the edges between them, derived from its stage declarations, which the UI draws.
+- **Main path**: the stages a run goes through when every step passes the first time. The run graph draws it as its rows ([ui-runs](ui-runs.md#run-graph)).
+- **Alternative path**: stages a run takes only on a failure or a condition, such as addressing a review, fixing CI or replying to a reviewer. It leaves the main path at one stage and returns to it or ends the run.
 - **Step library**: the step types fact provides, in `fact.sdk`.
 - **Step type**: a reusable building block of a workflow, such as `Agent`, `Checks` or `ChangeSet`, from the step library or a project's own.
 - **Slot (of a step)**: a named part of a composite step that a project can replace.

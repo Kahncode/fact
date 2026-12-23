@@ -72,7 +72,7 @@ class Standard(Workflow):
 ```
 
 - **Lifecycle.** The framework owns the run method and runs its lifecycle steps around the project's `steps()`.
-- **Stages** are class attributes, and each one's id is the attribute's name. The stage manifest (ids, labels, executors, loops) is derived from them, so an id is never written twice. The UI draws the graph from it and lays the run's real steps over it, since Temporal has no static graph of a workflow in code.
+- **Stages** are class attributes, and each one's id is the attribute's name. The stage manifest (ids, labels, executors, and the edges between stages: the main path, alternative paths and failure loops) is derived from them, so an id is never written twice and a project writes no graph. The UI draws the graph from it ([ui-runs](ui-runs.md#run-graph)) and lays the run's real steps over it, since Temporal has no static graph of a workflow in code.
 - **State.** The run holds the framework's state, the default workspace and the change set, and steps find it themselves. The data a project decides with flows through its steps' return values.
 - **A step that does not pass** ends the run with the matching outcome, unless it is `required=False` or the project handles its result.
 
