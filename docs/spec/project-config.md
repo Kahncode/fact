@@ -8,7 +8,7 @@ Everything that configures a project is code in its `.fact/` folder. The UI show
 
 Config lives in git in two sets that never share a file:
 
-- **Factory settings** (`fact.yaml`, overridden per deployment) hold what a deployment of fact decides: its machine and processes, its scheduler policy, the factory project's runner pool.
+- **Factory settings** (`fact.yaml`, overridden per deployment) hold what a deployment of fact decides: its machine and processes, its scheduler policy.
 - **Project config** (`.fact/`) holds how a project's tasks run.
 
 A project owns its config in its own source control. fact is a project of itself, so its own project config is its `.fact/` and never `fact.yaml`.
@@ -100,19 +100,18 @@ Project workflow code runs on the project's own runner, never in a factory proce
 
 A project's workflows load only once it is active, its config merged on its home. Until then its `.fact/` is only ever checked in a sandbox.
 
-## The factory project
+## Built-in workflows
 
-The work the factory does for itself, not for a product, is a project too: `_factory`.
+Some workflows ship with fact and work on any project: `edit` ([AI edit](ui-chats.md#ai-edit)), `analyze` (an [experiment](experiments.md)'s report), `chat` (talking a gate through, [asking a person](asking-a-person.md)) and `fire_schedule` (a [scheduled task](scheduled-tasks.md)'s fire).
 
-- Its workflows are `edit` (AI edit, [chats](ui-chats.md)) and `onboard`, the same session for a new project's first `.fact/` ([onboarding](onboarding.md)). Creating a repository from scratch comes later.
-- Its `.fact/` ships with fact, in `factory/.fact/`, and loads from the factory's pin, so it changes only with an upgrade. It is versioned like any project's.
-- Its runner pool is a factory setting, since nobody edits a `project.yaml` for it.
-- Its tasks are internal tasks whose subject is the project each works on, and the subject's repositories make the run's workspace.
-- It pays for its runs. AI edit of a live project is the exception: it runs on its subject's pool, or on the factory's while the subject's config does not read ([chats](ui-chats.md#ai-edit)), and its cost counts toward that project.
+- They are fact's code, from the fact version the runner runs, never from the project's `.fact/`, so a project's refused workflows never stop them.
+- They run like the project's own: on its runner, in its namespace, on its pool, with credentials minted for the run, at its cost.
+- A runner loads them for every project it serves whose `project.yaml` reads, versioned apart from the project's own, so a `.fact/` change never moves them and only an upgrade of fact does.
+- `fire_schedule` only tells the API that a task is due, and has no run. The others' runs belong to the project, as internal tasks of it, and each run records that its workflow is built in. They are never scored, never in an experiment and never benchmarked, which measure the project's own workflows.
 
-Being a project rather than an exception keeps one path: its runs have tasks, stages, gates, costs and a run page like any other, and their costs land on the factory, where they are billed.
+There is no factory project: fact runs nothing for a project on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
 
-AI edit is a workflow of the factory project and not of the project it edits, because a project whose `.fact/` is refused must be fixable from fact. Editing by hand needs the SDK in your head; an agent with the SDK's reference does not.
+Why built in and not in the stock: a project that does not extend the stock, or whose workflows are refused, still needs AI edit to fix them.
 
 fact never merges an AI edit's PR. A person reviews it, and that review is the gate, so nothing checks its files on GitHub as a planning commit is checked, which merges by itself.
 

@@ -9,6 +9,7 @@ Three things carry a version:
 - **fact and its SDK** share one semver version. Before 1.0 a breaking change moves the minor version and a compatible one the patch.
 - **A project's config version** is the git tree hash of its `.fact/` (its base's included): workflows, prompts and config, nothing else. A commit outside `.fact/` keeps it.
 - **A run's version** is `<fact version>+<config version>`, and the run also records the home commit it loaded from. Benchmarks compare versions by it.
+- **A [built-in workflow](project-config.md#built-in-workflows)'s version** is fact's alone. Its runs are versioned apart from the project's own in the project's namespace, so a config version never moves them and a refused one never stops them.
 
 A change that affects projects moves fact's version: the public `fact.sdk` API, the step protocol, the schema of `.fact/project.yaml`, the sandbox contract (the build arguments fact gives a project's Dockerfile and what it requires of its image), prompt variables. A committed snapshot of them makes a forgotten bump fail a test.
 
@@ -47,8 +48,9 @@ A gate can stay open for weeks. Its only cost is that its run's version keeps it
 - every prompt and script they name exists;
 - the step declarations, workflow files and hooks are valid.
 
-It runs in three places:
+It runs in four places:
 
+- **On the person's machine**, as `fact-check`, run with nothing but `uv` in one command, at the factory's version, from fact's public repository at that commit (`uvx --from "fact-sdk @ git+<repository>@<sha>#subdirectory=sdk" fact-check .fact`). A new project's first `.fact/` is checked this way by the person's agent ([onboarding](onboarding.md)), and the prompts fact gives an agent name that command.
 - **In the project's CI**, through a reusable GitHub Action or the same `uvx` command, against fact's `main` until 1.0 and a release from then on.
 - **In a run whose change touches `.fact/`**, as one of its checks, against the fact version that change targets. In fact's own repository that is the workspace's own SDK, so one run can break the SDK and fix the workflows that use it.
 - **When a worker loads a config version.**

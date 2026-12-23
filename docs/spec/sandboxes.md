@@ -76,43 +76,7 @@ What fact decides from a change (the files it touches, the planning paths, class
 
 A project's containers use Docker's default bridge, with open egress: [security](security.md).
 
-### The inference proxy
-
-On the factory's own pools, an agent's sandbox never holds the harness's credential, and it reaches nothing but the inference proxy.
-
-Why: onboarding's agent reads a repository nobody has vouched for, with a credential the factory pays for. A steered agent must find no key to steal and no machine to attack.
-
-A runner always runs a `_factory` pool this way, as `docker`, and never any other pool. Nothing turns it on or off, so it cannot be left off by mistake. Every other project, fact's own included, brings its own compute and its own key, and its sandboxes stay as they are.
-
-The runner starts the proxy, a container that runs only fact's code. It alone gets the real credential, in its environment.
-
-**Network.** Each of these sandboxes is on a Docker network of its own, shared with the proxy alone. It has no route to the internet, the host, the local network or another sandbox. The network is `internal` with Docker's `isolated` gateway mode, because a plain `internal` network still reaches services on the host. That needs Docker 28. A runner with an older Docker refuses the pool and says so, as when Docker is down.
-
-**Inference.** The sandbox gets an *inference token* where the credential would be, and the proxy's address as the model's. The proxy replaces that token with the real credential and passes the request to the provider otherwise unchanged. It intercepts no TLS.
-
-An inference token is made for one run and works only on that runner, while the run is active there. It is worth nothing to anyone else, and it is scrubbed like any secret a run holds. It tells the proxy which run is asking, so that one run cannot use another's limit.
-
-**Everything else.** The proxy is also the sandbox's only way out. It opens connections to fact's own allowlist: GitHub and the package registries. It refuses every other host, and any name that resolves to a private, loopback or link-local address. A project cannot extend the list.
-
-fact's own commands that run no agent, such as filling the repository cache, use containers outside this network.
-
-Options that were rejected:
-
-- The proxy inside the sandbox: the agent could read its memory, environment and files.
-- The proxy inside the runner's process: the sandbox would need a route to the host.
-- One address with no token: every sandbox on the machine, ended runs included, would get inference.
-
-### The run token limit
-
-A run on a factory pool may use at most so many model tokens, the *run token limit*. It is one setting of the runner, `max_tokens_per_run`, 2,000,000 by default.
-
-The proxy counts input, output and cache-write tokens as the provider reports them, over all of a run's sessions. Cache reads are not counted, since they cost little and grow with every turn.
-
-At the limit the proxy refuses the run's next request. The step ends `stopped_by_monitor` and the run ends `stopped`, saying that it reached its token limit. Nothing is retried and no gate opens: nobody is there to fix it, and a person may start the task again with a fresh limit.
-
-A request already under way finishes, so a run can go over by what that request uses.
-
-This is not a project's [daily budget](runner-pools.md#budgets), which holds runs and never stops one. A budget protects an owner from their own spending. This limit protects the factory from a run it pays for and a stranger's repository steers.
+A sandbox that keeps the model's credential out, behind a proxy, and a limit on a run's model tokens come with [managed inference](backlog.md), where fact pays for a run's model.
 
 ## Sandbox images
 
@@ -120,15 +84,13 @@ A workflow class names its sandbox, else the project's `default_sandbox` applies
 
 A runner builds the images when it loads a project version, from the pinned home checkout its workflows load from. It builds one image per distinct folder, tags it with the folder's hash, labels it as fact's and reuses it while the hash is unchanged.
 
-The control worker never builds one, so it needs no Docker.
-
 A version whose image fails to build is refused, so it never becomes current.
 
 A run is given its image's tag and never builds or picks its own. A PR that edits a Dockerfile takes effect once it is merged and loaded.
 
 ### The stock image
 
-fact ships one image, the *stock image*. Every project's runs use it unless the project names a sandbox, and so do chats and onboarding. A new project therefore runs with no Dockerfile to write.
+fact ships one image, the *stock image*. Every project's runs use it unless the project names a sandbox, and so do chats. A new project therefore runs with no Dockerfile to write.
 
 It holds what fact needs in a sandbox, and what most repositories need to install their packages:
 
@@ -213,7 +175,7 @@ A runner that finds Docker unavailable, at start or later, does not exit. It sta
 
 ## The repository cache is read-only to sandboxes
 
-A light workspace (planning, onboarding, AI edit) clones each repository from the runner's repository cache, sharing its objects, so a session starts in seconds.
+A light workspace (planning, AI edit) clones each repository from the runner's repository cache, sharing its objects, so a session starts in seconds.
 
 The cache is one volume per pool and repository set. It is mounted read-only in every sandbox.
 

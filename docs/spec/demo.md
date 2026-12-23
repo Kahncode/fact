@@ -22,7 +22,7 @@ The project `fact` alone:
 - what its Improve tab reads: benchmark tasks, their runs and points, exposures, scores and scorers, each dropped with a run left out;
 - its runs' logs and transcripts.
 
-Users, sessions, tokens, the audit log, webhook deliveries, runner and pool rows and the factory project are left out.
+Users, sessions, tokens, the audit log, webhook deliveries, runner and pool rows are left out.
 
 A table is kept because it is listed, so a new table is left out until someone lists it.
 

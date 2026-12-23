@@ -47,7 +47,7 @@ Three runs are not restarted:
 - a run whose task was closed or dropped meanwhile
 - a run that was itself the restart of a lost run, so nothing loops
 
-**An open workflow with no run row** is terminated, except the factory's own `fire_schedule`. Its task, if still ready, is the scheduler's again.
+**An open workflow with no run row** is terminated, except a schedule's `fire_schedule`. Its task, if still ready, is the scheduler's again.
 
 ### A recovery
 
@@ -65,7 +65,7 @@ Halt stops anything new from starting, across the factory, in every environment.
 
 While halted, `start_next` starts no task and grants no slot, so a run that asks for one waits.
 
-Every start is refused, with an answer saying the factory is halted and since when: Run now, Plan, a new chat or a message that resumes a draft, AI edit, a new project's setup, a lost run's restart, an upgrade's restarts, scoring runs and benchmark runs.
+Every start is refused, with an answer saying the factory is halted and since when: Run now, Plan, a new chat or a message that resumes a draft, AI edit, a lost run's restart, an upgrade's restarts, scoring runs and benchmark runs.
 
 A scheduled task's fire is recorded and starts once the factory is released.
 
@@ -101,7 +101,7 @@ In the UI they are on Admin's **Danger zone** page.
 
 The hosted factory keeps everything forever: rows, logs, transcripts and artifacts ([observability](observability.md)).
 
-Runners and the control worker remove by themselves what drained versions and ended runs leave on their machine: [upgrades](upgrades.md#what-a-drained-version-leaves).
+Runners remove by themselves what drained versions and ended runs leave on their machine: [upgrades](upgrades.md#what-a-drained-version-leaves).
 
 A local factory is cleaned by a command, `fact cleanup`, safe to run at any time:
 

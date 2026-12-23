@@ -6,14 +6,14 @@ A project's Settings tab: its configuration read from git, its runners, and the 
 
 A project's configuration lives in git, in its `.fact/` folder, so Settings shows it and is read-only ([project-config.md](project-config.md)).
 
-Only the project's admins see the tab. The factory project's Settings are read-only for everyone, with no AI edit and no Danger zone rows that remove or publish it.
+Only the project's admins see the tab.
 
 ### Editing config
 
 Three ways lead to a change, and each ends in git:
 
 - **Edit on GitHub**, in the header, opens the file's edit view.
-- **AI edit**, in the header, has an agent make the change and open a PR ([ui-chats.md](ui-chats.md)).
+- **AI edit**, in the header, has an agent make the change and open a PR ([ui-chats.md](ui-chats.md)). While `.fact/project.yaml` does not read or no runner of the project is connected, it is **Copy prompt for your agent** instead.
 - **A pencil on each section** opens the file on GitHub at that section's lines, or its edit view when the section is not in the file.
 
 fact never writes the default branch from here.
@@ -67,9 +67,7 @@ A token never expires: one that never joined stays listed until Cancel.
 
 A pool with no runner shows an empty state with Connect a runner.
 
-While fact cannot read `.fact/project.yaml` and knows no pool of the project, the section says so, with **Fix with AI**.
-
-The factory project's pool is on Admin's Pools page, not in its Settings, which give a factory admin **Open Pools**.
+While fact cannot read `.fact/project.yaml` and knows no pool of the project, the section says so, with **Copy prompt for your agent**.
 
 ## Connect a runner
 
@@ -115,7 +113,7 @@ Pausing stops new runs of the project; runs already going continue. Every page o
 
 ### Make public
 
-A row of every active project, absent for the factory project. What a public project shows is in [access.md](access.md).
+A row of every active project. What a public project shows is in [access.md](access.md).
 
 **Make public** opens a dialog that lists what becomes readable by anyone:
 
@@ -138,7 +136,7 @@ A public project's row becomes **Make private**, with no name to type.
 
 ### Deleting a project
 
-The Danger zone's last row, absent for the factory project, which is never deleted.
+The Danger zone's last row.
 
 With no run open, **Delete project** opens a dialog that says what goes (the project's runs and tasks with their counts, its costs, its notifications) and that nothing on GitHub changes. Its button is enabled once the person types the project's name.
 
@@ -160,11 +158,11 @@ This is the only action that removes history. Why: [history is never unlinked or
 
 GitHub stays as it is: issues, `fact:*` labels, PRs, branches and the App's installation. Adding the repository again makes a new project with no history, which picks the issues up.
 
-The control worker then cleans up what it held for the project: it stops its workers, deletes its worker deployment versions in Temporal and removes its pins. Nothing drains, as no run is open.
+The API then deletes the project's Temporal namespace, with its worker deployment versions. Each runner of the project stops serving it and removes what it held, its pins included. Nothing drains, as no run is open.
 
 Once deleted, the UI goes Home. The project leaves the switcher and Home's cards, and its pages answer as any unknown project's do: not found.
 
-Onboarding's Abandon is the same delete, and also goes Home.
+Onboarding's Abandon is the same delete, with nothing to delete but the project, and also goes Home.
 
 ## API tokens
 
@@ -179,8 +177,6 @@ Revoke asks to confirm, since whatever uses the token stops at once. Removing an
 ## Admin
 
 **Admin** is in the user menu, for factory admins and in a local `fact dev`. It opens `/admin`: pages for operating the factory, picked in a left sidebar.
-
-**Pools** (`/admin/pools`) shows the factory's own pools in the Runners section's cards: pause, resume, runners, Connect a runner. A line says which settings file declares them.
 
 **Invite beta-tester** (`/admin/invite`), listed only where the factory can send [invitations](access.md#sign-in-is-github-by-invitation), is the invitation's form on the page itself: one email address and **Send invitation**. No dialog: it is a page of its own, like the others.
 

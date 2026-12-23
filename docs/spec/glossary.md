@@ -16,11 +16,10 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Base**: a `.fact/` tree that a project's own is laid over (`extends`).
 - **Stock**: fact's own `.fact/`, offered as a base.
 - **Factory settings**: what a deployment of fact decides (its machine, processes and scheduler policy), in `fact.yaml`.
+- **Built-in workflow**: a workflow that ships with fact and runs on any project, on the project's runner and at its cost: `edit`, `analyze`, `chat` and `fire_schedule` ([project config](project-config.md#built-in-workflows)).
 - **Project hook**: project code the factory calls outside a run to ask the project a decision. The first is `route`.
-- **Organization**: the owner of projects. There are two: `_factory` (the factory's own) and `default` (all others).
+- **Organization**: the owner of projects. There is one, `default`, until organizations have config of their own.
 - **Organization config**: what an organization would decide for all its projects. It is in the [backlog](backlog.md).
-- **Factory project**: the project `_factory`, the work the factory does for itself, such as onboarding a project.
-- **Internal project**: a project of the `_factory` organization. It is never public, and only factory admins see it.
 - **System name**: a name starting with `_`, which only the system gives.
 
 ### People and access
@@ -43,8 +42,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Task key**: a task's name across sources: `gh:<owner>/<repo>#<n>` or `fact:<project>/<name>`.
 - **Task source**: where a project's tasks come from: its one tracker, or a source its config declares, such as schedules.
 - **Tracker**: GitHub Issues or Linear, where people write tasks.
-- **Internal task**: a task whose source is fact itself, so fact's database is its truth: a scheduled task, or one fact created, such as a project's onboarding.
-- **Subject**: the project an internal task works on, when that is not the project it belongs to.
+- **Internal task**: a task whose source is fact itself, so fact's database is its truth: a scheduled task, or one fact created, such as an AI edit's.
 - **Scheduled task**: an internal task declared in project config with a schedule and a workflow. It never appears in the tracker and is never closed.
 - **Schedule**: the cron line of a scheduled task. It is not the scheduler.
 - **Due**: said of a scheduled task whose schedule has fired and whose run has not started. It is due or not, never due twice.
@@ -137,19 +135,16 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 
 ### Compute
 
-- **Control plane**: the factory itself: the API, the control worker, Temporal and the stores.
+- **Control plane**: the factory itself: the API, the task sync, Temporal and the stores. It hosts no worker: every run's compute is a project's ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
 - **Runner**: a worker process that gives runs their compute, for one or more pools. A *persistent* one lives on an enrolled machine; an *ephemeral* one serves one run.
 - **Runner home**: the folder of an installed runner: its settings, pool tokens and fact versions.
-- **Runner pool**: a named place runs execute, owned by one project or the factory.
+- **Runner pool**: a named place runs execute, owned by one project.
 - **Pool token**: the secret a runner joins a pool with, bound to one machine.
 - **Connecting a runner**: joining a machine to a project's pool, with one command made for it.
 - **Paused**: said of a pool that starts no new task, until a time or until a person resumes it.
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
 - **Workspace**: the folder of one run, with a git clone per repository.
 - **Sandbox**: where a run's coding work happens. Nothing in it is trusted.
-- **Inference proxy**: the container through which a factory pool's sandboxes reach the model. It holds the harness's credential, so they do not.
-- **Inference token**: what such a sandbox holds instead of the credential: good for one run, on one runner, while it is active.
-- **Run token limit**: the most model tokens a run on a factory pool may use. Not a limit on *run tokens*, the credentials a run calls the API with.
 - **Sandbox image**: the environment a sandbox starts from: the project's toolchain and the harness.
 - **Stock image**: the sandbox image fact ships. A project uses it as it is, or builds its own on it. Not a *base*, which is a `.fact/` tree.
 

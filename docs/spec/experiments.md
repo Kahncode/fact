@@ -187,11 +187,11 @@ A change to fact itself (the SDK, a harness adapter) is a task on fact, not an e
 
 ### Created with AI edit
 
-**New experiment** opens [AI edit](ui-chats.md) with an experiment's prompt. The agent writes the declaration and the branch in workflow code, and its PR is reviewed like any `.fact/` change.
+**New experiment** opens [AI edit](ui-chats.md) with an experiment's prompt. The agent writes the declaration and the branch in workflow code, and its PR is reviewed like any `.fact/` change. While AI edit cannot run, the button is **Copy prompt for your agent**, with the same prompt ([AI edit](ui-chats.md#ai-edit)).
 
 ### Analysis is an agent
 
-**Analyze** on an experiment's page, or its `analyze` cron, starts a run of the factory's `analyze` workflow for the project. Its cost is the project's.
+**Analyze** on an experiment's page, or its `analyze` cron, starts a run of the [built-in](project-config.md#built-in-workflows) `analyze` workflow, on the project's runner. Its cost is the project's.
 
 It reads the experiment's description and every exposed run's measures and scores per arm, and samples the transcripts of both arms to explain differences.
 
@@ -209,7 +209,7 @@ The report is the run's `report` output. The experiment's page shows the latest.
 
 **Stop** opens it to remove the branch and the experiment, and the override when nothing else in it differs from the base.
 
-Both end in a PR.
+Both end in a PR. While AI edit cannot run, each is **Copy prompt for your agent** instead.
 
 ## The Improve tab
 
@@ -227,7 +227,7 @@ An experiment's history stays in its runs.
 
 Why one tab: the three point at each other. They are not views of Insights, which stays passive: its charts split by variant and mark where a harness version or a served model changed.
 
-Every change Improve makes to code goes through AI edit and a PR: New experiment, Ship, Stop and New scorer. Only benchmark tasks, which are data, and Analyze write without one.
+Every change Improve makes to code goes through AI edit, or the person's agent, and a PR: New experiment, Ship, Stop and New scorer. Only benchmark tasks, which are data, and Analyze write without one.
 
 On a public project the tab is public and read only: a visitor reads its three views and their pages, every action disabled.
 

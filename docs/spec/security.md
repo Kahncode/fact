@@ -25,8 +25,6 @@ It must not reach:
 
 Accepted: it can read the harness credential its project's own runner gives it and the repository it works on, and write bad code to its branch. Classification and review catch that.
 
-On the factory's own pools it cannot read even that credential: the [inference proxy](sandboxes.md#the-inference-proxy) keeps it out of the sandbox.
-
 The `docker` runner is the boundary.
 
 ### Repository code runs in a sandbox
@@ -73,7 +71,7 @@ The layers keep secrets from reaching an agent. What one prints anyway is scrubb
 | fact's hidden markers (`<!-- fact:... -->`), which keep a retried post from posting twice | Anyone can type one | Counted only in what fact's own bot wrote |
 | CI logs and check output given to fixes | The PR's own workflows, which the agent can edit | Wrapped in the prompt as untrusted data, not instructions |
 | Check results that decide "CI is green" | Any GitHub App or status | Only the checks the repository requires count, or GitHub Actions alone where it requires none |
-| Repository and dependency files, tool output, web pages | Anyone upstream | Read by the agent itself, so fact cannot wrap them: layer 4, and on the factory's pools the inference proxy's allowlist |
+| Repository and dependency files, tool output, web pages | Anyone upstream | Read by the agent itself, so fact cannot wrap them: layer 4 |
 
 ### A trusted issue
 
@@ -115,11 +113,9 @@ Until 1.0 a steered agent's change to fact can become code the factory runs, and
 
 ## Known gaps
 
-**The host is reachable.** On Docker Desktop a container reaches the host through `host.docker.internal`, and a local Temporal server has no auth, so a compromised sandbox could signal or terminate a local factory's runs. The hosted API and Temporal authenticate. Sandboxes on the factory's own pools cannot: the [inference proxy](sandboxes.md#the-inference-proxy) is all they reach. It stays open on a project's own pool, on its owner's machine.
+**The host is reachable.** On Docker Desktop a container reaches the host through `host.docker.internal`, and a local Temporal server has no auth, so a compromised sandbox could signal or terminate a local factory's runs. The hosted API and Temporal authenticate. It stays open on a project's pool, on its owner's machine.
 
 **Open egress.** On a project's own pool a sandbox can send data anywhere, and agents keep web access and GitHub. The fix is an egress proxy with a default allowlist (Anthropic, GitHub, package registries) that each project extends in its `.fact/project.yaml`.
-
-**The allowlist is not a wall.** On the factory's own pools a sandbox still reaches GitHub, so a steered agent could send out what it read there. It holds no harness credential, and its GitHub token only reads the run's repositories.
 
 **The push runs in the sandbox.** The write token is handed to fact's push command inside the container. That command calls git by its absolute path with the user's config and hooks off, and sends only to the run's own repository by its URL, refusing a clone whose `origin` was repointed. The token is revoked when the push ends. What is left is a compromise that reads the token from the process during the push itself.
 

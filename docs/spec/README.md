@@ -32,7 +32,7 @@ Where a task and the spec disagree, follow the spec for the design and the task 
 | Page | Covers |
 | --- | --- |
 | [workflow-sdk](workflow-sdk.md) | How a project writes a workflow: stages, step types, slots, project steps and their protocol |
-| [project-config](project-config.md) | The `.fact/` folder, shared bases, factory settings, the factory project |
+| [project-config](project-config.md) | The `.fact/` folder, shared bases, factory settings, the built-in workflows |
 | [workflow-versions](workflow-versions.md) | What a version is, pinning, the check, committed surfaces |
 | [workflow-routing](workflow-routing.md) | How a task gets its workflow: the `route` hook |
 | [runs](runs.md) | A run's life: gates and signals, checkpoints, long waits, stop, outcomes, outputs |

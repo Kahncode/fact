@@ -24,7 +24,7 @@ fact's own deploy job presents its OIDC token too, for one thing: to prepare, fo
 
 Pool, service and API tokens are random, stored hashed, scoped and revocable.
 
-A project's admin makes and revokes its pools' tokens, a factory admin the factory's pools'. A runner revokes its own.
+A project's admin makes and revokes its pools' tokens. A runner revokes its own.
 
 The CLI has no token: its commands operate the local machine. Everything else is the UI, or a program calling the API with a person's [API token](#api-tokens).
 
@@ -81,7 +81,7 @@ Hints about no project go to factory admins.
 
 ### Local dev
 
-`fact dev` runs the same checks against a local provider: it generates a token and gives it to the control worker and the UI's sign-in URL.
+`fact dev` runs the same checks against a local provider: it generates a token and gives it to the UI's sign-in URL.
 
 That token is a factory admin, and nothing is resolved from GitHub.
 
@@ -182,11 +182,11 @@ Factory problems go to factory admins.
 
 ## Organizations are rows, not a UI
 
-There are two organizations: `_factory`, for the factory's own projects, and `default`, for every other.
+There is one organization, `default`, which owns every project.
 
 There is no organization page, switcher or invite, no teams and no organization config. A project's config stays in its `.fact/`.
 
-A project of `_factory` is internal: it can never be public, and every route answers 404 for anyone who is not a factory admin. In a local environment every project is also internal.
+In a local environment every project is internal: it can never be public, and every route answers 404 for anyone who is not a factory admin.
 
 Project names share one namespace across organizations, as GitHub's owner names do. A project's URL stays `/projects/<name>` for good, and several tenants change no URL. An organization's own pages go under `/orgs/<org>`.
 

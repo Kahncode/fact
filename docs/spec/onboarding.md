@@ -5,9 +5,10 @@ How a repository becomes a live project: what the person is asked, how fact's co
 It is the first thing anyone sees of fact, so it asks for one thing at a time and names nothing of fact's own insides: no run, stage, log or cost.
 
 1. **New project** picks the repository.
-2. **Set up**: an agent writes fact's config in a chat, and the person opens its PR.
-3. **Merge** that PR on GitHub. The project is live.
-4. **Connect a runner**, or later.
+2. **Set up**: the person's own coding agent writes fact's config, from a prompt the page gives, and the person merges it on GitHub. The project is live. A home whose config already reads skips this step.
+3. **Connect a runner**, or later.
+
+fact runs nothing for a project before it has a runner of its own, its setup included: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
 
 ## A project is live when its config can be read
 
@@ -17,19 +18,17 @@ That file is the whole rule. fact does not look at which PR brought it, who merg
 
 | What happens | Result |
 | --- | --- |
-| The setup's PR is merged | Live |
-| The home already had a valid `.fact/` | Live as soon as it is created, with no chat and no PR |
-| A person pushes a valid `.fact/` by hand | Live; a setup still open stays in Chats as an AI edit |
-| What was merged is not valid | Still onboarding: the page says what is wrong and offers a new setup |
-| The PR is closed without merging | Still onboarding: the page offers to set it up again |
+| The agent's PR is merged, or its commit pushed | Live |
+| The home already had a valid `.fact/` | Live as soon as it is created, with no prompt |
+| What reached the default branch is not valid | Still onboarding: the page says what is wrong, with a prompt to fix it |
 
-Why: the project needs a config fact can read and nothing else, so one rule covers every way to get there, and a project can never be stuck behind a run that ended.
+Why: the project needs a config fact can read and nothing else, so one rule covers every way to get there.
 
 Valid means that the file parses and its `fact` range includes this version. Workflows of its own that do not load are then a refused version, as in any project.
 
 While onboarding, a project is a name and a home. Nothing of its config is loaded, the scheduler and the task sync skip it, and every page under `/projects/<project>` opens its setup.
 
-fact asks at each push to the home's default branch, so the page moves on at once, and at each sync pass.
+fact reads the file again at each push to the home's default branch, so the page moves on at once, and at each sync pass. Without webhooks, as on a local factory, the page has **Check again**.
 
 Going live reads the project's schedule files. When its tasks are GitHub issues, it also asks for its [first sync](task-mirror.md#the-first-sync), which starts reading them within seconds and not at the next pass.
 
@@ -43,7 +42,7 @@ New project asks for:
 
 A project starts with one repository.
 
-The form offers no model, harness, merge policy or other knob, as a newcomer has no basis to choose them. They are the stock's, which the project extends, and AI edit changes them later. It does not mention runners, which come last.
+The form offers no model, harness, merge policy or other knob, as a newcomer has no basis to choose them. They are the stock's, which the project extends, and AI edit or the person's agent changes them later. It does not mention runners, which come last.
 
 Creating it is refused, before anything exists, when:
 
@@ -56,52 +55,40 @@ Why: each of these needs the person on GitHub, so the form says it while they ar
 
 Creating the project makes the person its admin, and the name is taken from then on.
 
-## The setup is an AI edit
+## The setup is the person's agent
 
-The setup is the project's [AI edit](ui-chats.md#ai-edit), on a repository that has no usable `.fact/` yet. The same session, draft, checks, PR and continuation, with its own workflow, `onboard`, and its own page.
+fact gives the prompt; the person's coding agent, in its own checkout of the home, does the work. fact runs nothing for it.
 
-Why: what a new project needs is a change to `.fact/`, made by talking to an agent and reviewed as a PR. AI edit does exactly that, so onboarding has no machinery of its own.
+Why: a run of fact needs a runner of the project, and a new project has none. The person's agent already reads their repository, runs its commands and is paid for, so fact neither hosts a session on an unknown repository nor pays for one.
 
-### The workflow
+### The prompt
 
-The run works in a light workspace of the home alone. Nothing of the repository is executed.
+The page shows one prompt, with **Copy**. It holds, written out so the agent needs nothing else to start:
 
-1. An empty home gets a first commit, so the PR has a base.
-2. A script writes fact's starter where `.fact/` lacks it: a `project.yaml` with `extends: stock` and the person's choice, and a `repo.yaml`. It writes no workflow, hook or prompt file, which the stock gives.
-3. The agent speaks first. It fills in the setup, lint, test and build commands, from the CI workflows first, as those are known to pass there, then the package manifests and the README. It shows the commands and where each came from, and asks at most two questions. When a command needs something the [stock image](sandboxes.md#the-stock-image) lacks, such as a database the CI starts, it adds a [sandbox of the project's own](sandboxes.md#a-projects-own-image) built on it, and says so in plain words: "Your tests need PostgreSQL, so I added it".
-4. The person asks for changes, or not. fact's check runs after each turn that changed `.fact/`, and the agent fixes what it finds ([chats](ui-chats.md#ai-edit)).
-5. **Open PR**, off until `.fact/` is valid, opens the PR and ends the run.
+- what fact is and what the agent is to do: write the home's `.fact/` so that fact can run its tasks;
+- the link to fact's [docs for agents](site.md#docs), at this factory's fact version;
+- the starter `project.yaml`, with `extends: stock`, the project's runner pool and the person's choice of tasks, and its `repo.yaml`;
+- what to fill in: the setup, lint, test and build commands, from the CI workflows first, as those are known to pass there, then the package manifests and the README; a [sandbox of the project's own](sandboxes.md#a-projects-own-image) built on the [stock image](sandboxes.md#the-stock-image) when a command needs what the stock lacks;
+- the check to pass before pushing, with the one command that runs it at the factory's version, with no fact installed (`fact-check`, [workflow versions](workflow-versions.md));
+- to change only `.fact/`, to open a PR, and to tell the person in plain words what it chose and why.
 
-The setup does as much of the project's configuration as it can, so that the first task runs. It cannot build an image, so a mistake in a Dockerfile shows when a runner loads the project, as a refused version that an AI edit fixes.
+The prompt is product copy, written by the voice rules and kept beside the page's code.
 
-Nothing waits for the merge, and fact never merges the PR. Why: a project's `.fact/` decides what fact runs, so a person reviews every change to it, the first one included.
+Why a prompt and not a hosted chat: everything a setup decides is in the files it writes, which the person reviews in the PR as before.
 
-The agent's tools read, search and edit files and run git, never the repository's own commands. It changes only `.fact/`.
+### What the page shows
 
-It reads a repository nobody has vouched for, so its sandbox holds no harness credential and reaches only the [inference proxy](sandboxes.md#the-inference-proxy), and no other project's session shares it. A run that reaches its [token limit](sandboxes.md#the-run-token-limit) is stopped.
+`/projects/<project>/onboarding` is a checklist that ticks itself, one step open at a time.
 
-### Who pays and who acts
+| Step | Done when | While open, the page shows |
+| --- | --- | --- |
+| The GitHub App reaches the home | At creation | Nothing: creating the project checked it |
+| `.fact/project.yaml` reads on the default branch | The rule above | The prompt, "Waiting for `.fact/` on `<branch>`", and what is wrong with the last one pushed, with a prompt to fix it |
+| A runner is connected | Its first heartbeat | **Connect a runner** |
 
-The task and its runs belong to the [factory project](project-config.md), on the factory's runner pool and at its cost, since the new project has no runner and no budget yet.
+A home that already reads opens on the runner step.
 
-Access comes from the new project: its admins talk to the setup, open its PR and abandon it. Its members and viewers read.
-
-The start goes past the pool's cap, since a person is waiting.
-
-## The page
-
-`/projects/<project>/onboarding` shows one thing at a time.
-
-| Where it stands | What the page shows |
-| --- | --- |
-| The agent works or waits | The chat, the message field and **Open PR**. The files it writes are folded under the chat. |
-| The PR is open | The PR, **Review PR**, "Waiting for the PR to be merged", and the message field, which changes the PR |
-| No setup is open | Why, and **Set it up** |
-| The project is live | **Connect a runner** |
-
-**Abandon** is there until the project is live. It stops the session, deletes the project as [Delete project](ui-settings.md) does, and offers to close the PR. Then the page opens the user's Home. The task and its runs stay, as the factory project's history.
-
-Leaving and coming back finds the chat where it was: an idle session keeps its draft, and a message resumes it.
+**Abandon** is there until the project is live. It deletes the project as [Delete project](ui-settings.md) does; nothing ran, so nothing is left. Then the page opens the user's Home.
 
 ## The runner comes last
 
@@ -111,4 +98,4 @@ Beside **Connect later**: "fact starts no task until a runner connects. You can 
 
 **Connect later** opens the project's Home, whose "No runner connected" banner offers the same panel until one connects. Once a runner is connected, the same place opens the project.
 
-Why last: a runner is needed to run tasks, and no task can run before the config is merged. Asking for both at once made the first page two unrelated jobs.
+Why last: the runner's token is for the pool the config names, so there is no pool to connect to before the config reads.
