@@ -15,7 +15,7 @@ A hold is the reason a ready task waits. It is shown, never hidden: the preview,
 | `needs_human` | it carries `fact:needs-human` | a person releases it, or a routing hold's cause is fixed |
 | `parent` | an ancestor is not marked ready | the ancestor is |
 | `dependency` | a dependency is not done | it is |
-| `chat_open` | a [chat is open on it](#a-chat-open-on-a-ready-task) | the chat is committed or discarded, or a person starts the task |
+| `chat_open` | a [chat is open on it](#a-chat-open-on-a-ready-task) | the chat is committed, answered or discarded, or a person starts the task |
 | `failure_cap` | its last runs failed | a person starts it, or releases it |
 | `pool_paused`, `runners`, `cap` | its [runner pool](runner-pools.md) takes no new run | the pool does again |
 | `halted` | the whole factory is [halted](runner-pools.md#halting-the-factory) | a factory admin releases it |
@@ -56,6 +56,8 @@ A [human task](#human-tasks) gets its run-less `task_held` only once it is due, 
 
 **Done** and **Reschedule** on the Needs you card both call `POST /projects/{project}/tasks/{key}/release`. It removes the label and, for an issue, hydrates it. Removing the label on GitHub does the same. On a [human task](#human-tasks), Done closes it instead.
 
+A release settles the task's open chat first, from the card or from the chat, which can propose Done or Reschedule itself ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)). A plan committed in the chat can release the hold too, when its task goes on or waits for the tasks created ([what becomes of the session's task](planning.md#what-becomes-of-the-sessions-task)).
+
 In the UI Run now is off while a task is held. Run now through the API, when a person makes it, removes the label first. A planning run's start (Plan, Chat, a message that resumes a draft) never does, nor does it resolve the task's `task_held` or `run_failed` (`fact.api.notification_resolve.run_created`): the held card stays in the Inbox while the chat goes, its Chat reading Open chat, and a paused or discarded chat leaves the task held.
 
 Why: talking about a task does not do what it asks. A hold the chat released left nothing in the Inbox once the person walked away, and let the scheduler start a task nobody had answered ([planning sessions](../spec/planning-sessions.md#starting)).
@@ -64,7 +66,7 @@ The task's state stays `Needs you`, never `Planning`, while that run goes (`web/
 
 ## A chat open on a ready task
 
-A ready task whose chat has a message and is not settled waits: hold `chat_open` (`fact.api.open_chats`). Its newest counted run is a planning run that did not succeed, a message of the conversation was said in it (`task_messages.run_id`), and its `proposal` was not discarded: its planning run is open, or it holds a draft, paused or not. A committed or discarded chat, a planning run with no message yet, or any later run holds nothing.
+A ready task whose chat has a message and is not settled waits: hold `chat_open` (`fact.api.open_chats`). Its newest counted run is a planning run that did not succeed, a message of the conversation was said in it (`task_messages.run_id`), and its `proposal` is not settled (`discarded`, or `answered` by an answer on the task): its planning run is open, or it holds a draft, paused or not. A committed, answered or discarded chat, a planning run with no message yet, or any later run holds nothing.
 
 The scheduler applies it after the run history (`fact.api.candidates`), when nothing else holds the task itself, and `scheduler_refusal` refuses a scheduled start with it. Run now is never refused by it. The task's detail line reads "a chat is open on it" and links the chat; the Queue groups it under Chat open.
 
@@ -160,12 +162,14 @@ It reads the task afresh and accepts only an open idea, planned or ready task. I
 
 | Task | Instead |
 | --- | --- |
-| with a run going, a planning run included | stop the run first |
-| held for a person, but a [human task](#human-tasks) | Done or Reschedule |
+| with a run going, a planning run included (but from its chat, below) | stop the run first |
+| held for a person, but a [human task](#human-tasks) or from its chat | Done or Reschedule |
 | whose change set is open | close or merge the PR on GitHub |
 | closed | nothing to do |
 | scheduled | switch it off |
 | of a planning session | discard the session |
+
+The task's chat can answer with Drop (`chat` in the body): the task's hold and the chat's planning run then refuse nothing. Dropping settles the task's open chat first, wherever it is asked ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)).
 
 An issue gets one comment, "Dropped by `<author>` from fact." and the note, then is closed as not planned. Its labels stay. It is closed in the mirror before the answer. A task fact created is closed as `dropped`, its note only logged.
 

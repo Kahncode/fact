@@ -157,7 +157,7 @@ An action a viewer may not take stays visible, disabled, with a tooltip saying w
 
 ### Destructive actions
 
-An action that deletes what cannot be got back (Discard a planning draft) asks to confirm through `ConfirmDialog` (`web/src/components/ui/confirm-dialog.tsx`). It holds:
+An action that deletes what cannot be got back (Discard a planning draft, an answer on a held task's card while its chat holds a plan) asks to confirm through `ConfirmDialog` (`web/src/components/ui/confirm-dialog.tsx`). It holds:
 
 - the question, as its title;
 - what it deletes, and what stays;

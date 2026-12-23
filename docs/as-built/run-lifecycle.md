@@ -71,7 +71,7 @@ Outcomes are the same for every workflow (`RunOutcome`). What a run produced is 
 | `nothing_to_do` | `steps()` returned and no output was recorded, or an agent said there was nothing to do and the only output is `tasks` |
 | `failed` | a required step failed, or a Temporal failure escaped `steps()` |
 | `needs_human` | a required step needs a person, a loop ran out of attempts, or a person stopped the run instead of answering a question |
-| `stopped` | a person stopped the run, or a planning session paused, idled out or was discarded |
+| `stopped` | a person stopped the run, a planning session paused, idled out, was discarded or was settled by an answer on its task, or a plan's commit ended the run at its gate |
 
 `steps()` returns None, or a `RunResult` to end another way. A required step that does not pass raises `RunEnded`, which the lifecycle turns into that end.
 
@@ -101,6 +101,7 @@ A planning run's end never closes or holds the task it plans when it ends `stopp
 - `nothing_to_do` sends `run_finished` as a warning.
 - Any other end sends `run_finished` only for a run a person started. A scheduler's run that ended well is routine progress.
 - A planning run's `stopped` sends nothing: its draft waits in Chats.
+- A run a plan's commit stopped at its gate sends nothing and does not hold its task ([Planning](planning.md#what-becomes-of-the-sessions-task)).
 
 ## Outputs
 
@@ -144,7 +145,7 @@ The note's key derives from the run's id. No column has to name it, and a retrie
 The next run gets the note of the task's latest finished run, whatever its outcome (`latest_handoff` in `api/src/fact/api/run_start.py`). It gets none in these cases:
 
 - That run left none: a forced stop, or a run whose end was recorded from Temporal.
-- It was a planning run whose draft was discarded.
+- It was a planning run whose draft was discarded, or settled by an answer on its task.
 - The task is a scheduled one: each of its runs is new work on a fresh branch.
 
 An older run's note is never used instead, because it describes an older state of the branch.
