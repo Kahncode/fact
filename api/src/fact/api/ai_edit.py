@@ -51,6 +51,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 log = get_logger(__name__)
 
@@ -84,6 +85,7 @@ async def current_task(session: AsyncSession, project: str) -> MirroredTask | No
         .where(func.lower(MirroredTask.subject) == project.lower())
         .where(MirroredTask.key.startswith(internal_key(FACTORY_PROJECT, EDIT_TASK_PREFIX), autoescape=True))
         .order_by(MirroredTask.id.desc())
+        .options(undefer(MirroredTask.body))
     )
     return next((row for row in await session.scalars(query) if is_edit_task(row.key)), None)
 
@@ -126,6 +128,7 @@ async def edit_of(session: AsyncSession, project: str, key: str) -> Edit | None:
         select(MirroredTask)
         .where(MirroredTask.project == FACTORY_PROJECT, func.lower(MirroredTask.key) == key.lower())
         .where(func.lower(MirroredTask.subject) == project.lower())
+        .options(undefer(MirroredTask.body))
     )
     task = await session.scalar(query)
     if task is None or not is_edit_task(task.key):

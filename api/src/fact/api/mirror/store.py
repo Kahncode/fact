@@ -22,10 +22,13 @@ from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import priority, work_type
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 
 async def find(session: AsyncSession, key: str) -> MirroredTask | None:
-    return await session.scalar(select(MirroredTask).where(func.lower(MirroredTask.key) == key.lower()))
+    """Read one task's row, its body with it."""
+    query = select(MirroredTask).where(func.lower(MirroredTask.key) == key.lower())
+    return await session.scalar(query.options(undefer(MirroredTask.body)))
 
 
 async def find_many(session: AsyncSession, keys: Iterable[str]) -> dict[str, MirroredTask]:
@@ -95,6 +98,7 @@ def _new(key: str) -> MirroredTask:
         blockers=[],
         depends_on=[],
         waiting_on=[],
+        body=None,  # set, so a new row's is never read back from the database
     )
 
 

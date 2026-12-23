@@ -70,7 +70,8 @@ class MirroredTask(Base):
     route_held_for: Mapped[str | None] = mapped_column(Text)
     route_held_build: Mapped[str | None] = mapped_column(String(200))
     # an internal task's (`fact:<project>/<name>`), whose row is its truth: a scheduled task's file, as last read
-    body: Mapped[str | None] = mapped_column(Text)  # the task body inline
+    # the task body inline; most of a row's bytes, so a query that uses it asks (`undefer`) and any other read raises
+    body: Mapped[str | None] = mapped_column(Text, deferred=True, deferred_raiseload=True)
     prompt: Mapped[str | None] = mapped_column(String(200))  # else its body's prompt, `.fact/prompts/<prompt>.md`
     complexity: Mapped[str | None] = mapped_column(String(20))
     cron: Mapped[str | None] = mapped_column(String(100))  # 5 fields, UTC

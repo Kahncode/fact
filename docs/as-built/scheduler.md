@@ -71,6 +71,10 @@ The preview and the Tasks page still read every ready task of their projects (`r
 
 Why: reading every row of the mirror and every run, on each `start_next`, each preview and each Tasks page view, grew with every closed task of every project. On the hosted factory it was most of the database's egress.
 
+A row's `body` is most of its bytes and is deferred on the model: a query that uses it asks for it (`undefer`; `store.find` does), and any other read of it raises. The recompute after a change (`compute.refresh`) still reads every row, without bodies.
+
+Why: with bodies loaded, those recomputes were most of the hosted database's egress.
+
 A task is offered when it is ready and has no run in progress. Ready means one of these:
 
 - an open `fact:ready` issue, not an idea, whose text is [trusted](task-holds.md#only-trusted-text-runs);

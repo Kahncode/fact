@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fact.api import organizations
 from fact.api.mirror import store as mirror_store
-from fact.api.mirror.compute import load
+from fact.api.mirror.store import find
 from fact.api.routers.project_tasks import VIEW_HYDRATE_AFTER
 from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Notification, Project, Run
@@ -84,7 +84,7 @@ async def test_a_mirrored_tasks_page_shows_its_body_from_the_mirror_then_hydrate
     assert detail["body"] == BODY  # answered from the mirror
     assert github.paths("GET", "/repos/acme/app/issues/1") == []  # the task source never read it
     async with app.state.sessions() as session:  # the hydrate after the response brought the edit in
-        assert (await load(session))["gh:acme/app#1"].body == "Edited on GitHub."
+        assert (await find(session, "gh:acme/app#1")).body == "Edited on GitHub."
 
 
 async def _stale(app: FastAPI, key: str) -> None:
@@ -127,7 +127,7 @@ async def test_a_reader_without_a_member_s_role_reads_the_mirror_only(
     assert unmirrored.status_code == 404  # noqa: PLR2004
     assert github.requests == []  # neither read the tracker nor hydrated the stale row
     async with app.state.sessions() as session:
-        assert (await load(session))["gh:acme/app#1"].body == BODY
+        assert (await find(session, "gh:acme/app#1")).body == BODY
 
 
 async def test_a_member_s_read_of_a_stale_task_page_hydrates_it(app: FastAPI, github: MirrorGitHub) -> None:
@@ -140,4 +140,4 @@ async def test_a_member_s_read_of_a_stale_task_page_hydrates_it(app: FastAPI, gi
 
     assert detail["body"] == BODY  # answered from the mirror
     async with app.state.sessions() as session:  # the hydrate after the response brought the edit in
-        assert (await load(session))["gh:acme/app#1"].body == "Edited on GitHub."
+        assert (await find(session, "gh:acme/app#1")).body == "Edited on GitHub."
