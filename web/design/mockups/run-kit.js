@@ -1,5 +1,5 @@
 // The run page's parts (web/src/components/run/), shared by the Runs area's files through one name, RUNS_KIT: the
-// header, the graph, the steps table and list, and the Needs you card. A run is described as `{ key, title, status,
+// header, the graph's shape, the steps table and list, and the Needs you card. A run is described as `{ key, title, status,
 // state, nodes, ... }`; a node as [label, executor, status, seconds, attempts, cost], status one of the graph's.
 const RUNS_KIT = (() => {
   addIcons({
@@ -7,17 +7,7 @@ const RUNS_KIT = (() => {
     locate: '<line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/>',
   });
 
-  /** formatDuration (lib/format.ts): 45s, 6m 02s, 1h 10m. */
-  const dur = (s) => {
-    if (s === null || s === undefined) return "—";
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60);
-    if (h) return `${h}h ${String(m).padStart(2, "0")}m`;
-    return m ? `${m}m ${String(x).padStart(2, "0")}s` : `${x}s`;
-  };
-  const DOT = { not_started: "queued", running: "running", passed: "passed", failed: "failed", skipped: "queued", waiting: "waiting" };
-  const WORD = { not_started: "Not started", running: "Running", passed: "Passed", failed: "Failed", skipped: "Skipped", waiting: "Waiting for you" };
-  const EXEC = { agent: "agent", checks: "checks", gate: "gate", github: "pr", script: "script" };
-  const ran = (status) => status !== "not_started" && status !== "skipped";
+  const { dur, DOT, WORD, EXEC, ran } = RUN_GRAPH;
 
   /** The standard workflow's stages, every one not started: a run's own nodes replace the first of them. */
   const STAGES = [["Implement", "agent"], ["Checks", "checks"], ["Review", "agent"], ["Open PR", "github"], ["Wait for CI", "github"], ["Wait for review", "github"], ["Merge", "github"]];
@@ -47,43 +37,25 @@ const RUNS_KIT = (() => {
     return `<header class="fx-rhead"><div class="top">${head}<div class="row" style="gap:8px">${actions(run, off)}</div></div><div class="facts">${facts}</div>${below}</header>`;
   }
 
-  // ---- the graph (run-graph.tsx, graph-parts.tsx): nodes placed in rows that wrap, edges in one SVG under them ----
-  const W = 176, H = 64, GX = 40, GY = 48, PAD = 24, TOP = 40;
-  const place = (i, cols) => ({ x: PAD + (i % cols) * (W + GX), y: TOP + Math.floor(i / cols) * (H + GY) });
-  const arrowRight = (x, y) => `M${x} ${y} l-8 -4.5 v9 z`;
-  const arrowDown = (x, y) => `M${x} ${y} l-4.5 -8 h9 z`;
-  function edgePath(a, b) {
-    const y1 = a.y + H / 2, y2 = b.y + H / 2;
-    if (a.y === b.y) return [`M${a.x + W} ${y1} H${b.x - 2}`, arrowRight(b.x, y2)];
-    const gutter = a.y + H + GY / 2;
-    return [`M${a.x + W} ${y1} h12 V${gutter} H${b.x - 14} V${y2} H${b.x - 2}`, arrowRight(b.x, y2)];
+  // ---- the graph (run-graph.js): the standard workflow's alternative paths and its box for asking a person ----
+  /** `run.alts`: each alternative's [status, seconds, attempts] by label, and which edges it took; `run.asked`: the
+   * main index of the stage that asked, with the box's nodes' statuses. Untouched ones are not started, or not needed
+   * once the run ended. */
+  function shapeOf(run) {
+    const idle = run.ended ? "not_needed" : "not_started";
+    const alt = (from, label, executor, more) => {
+      const [status = idle, seconds = null, attempts = 1, taken = []] = run.alts?.[label] ?? [];
+      return { from, node: [label, executor, status, seconds, attempts], taken, ...more };
+    };
+    const asked = run.asked;
+    return {
+      alts: [alt(2, "Address review", "agent", { back: 1 }), alt(4, "Fix CI", "agent", { back: 4 }), alt(5, "Reply to review", "agent", { note: "↺ back to Implement" })],
+      aside: { nodes: [["Needs human", "gate", asked?.[1] ?? idle, asked?.[3] ?? null, 1], ["Read the answer", "agent", asked?.[2] ?? idle, null, 1]], from: asked?.[0], taken: Boolean(asked) },
+    };
   }
-  function loopPath(from, to) {
-    const sx = from.x + W * 0.65, ex = to.x + W * 0.35, rise = 30;
-    return [`M${sx} ${from.y} C${sx} ${from.y - rise} ${ex} ${to.y - rise} ${ex} ${to.y - 2}`, arrowDown(ex, to.y)];
-  }
-  const stroke = (taken) => (taken ? "stroke:var(--graph-taken);stroke-width:2.4" : "stroke:var(--graph-untaken);stroke-width:1.25;stroke-dasharray:5 4");
-  const fill = (taken) => `fill:var(${taken ? "--graph-taken" : "--graph-untaken"});stroke:none`;
-  const edgeSvg = ([line, head], taken) => `<path d="${line}" style="${stroke(taken)}"/><path d="${head}" style="${fill(taken)}"/>`;
-
-  function nodeHtml([label, executor, status, seconds, attempts = 1], at, { selected, to } = {}) {
-    const cls = { not_started: "todo", skipped: "skipped" }[status] ?? status;
-    const badge = attempts > 1 ? `<span class="x" aria-hidden="true">×${attempts}</span>` : "";
-    const meta = ran(status) ? `<span class="m"><span>${WORD[status]}</span><span>${seconds === null ? "" : dur(seconds)}</span></span>` : "";
-    const link = to ? go(...to) : "";
-    return `<button class="fx-node ${cls} ${selected ? "selected" : ""}" style="left:${at.x}px;top:${at.y}px"${link} aria-pressed="${Boolean(selected)}"><span class="n">${ran(status) ? dot(DOT[status]) : ""}${icon(EXEC[executor])}<span class="l">${label}</span>${badge}</span>${meta}</button>`;
-  }
-  /** `loops`: [from, to, taken] by node index; `selected`: a node's index; `to`: the screen a node opens. */
-  function graph(nodes, { cols = 4, loops = [], selected, to } = {}) {
-    const at = nodes.map((_, i) => place(i, cols));
-    const edges = nodes.slice(1).map((n, i) => edgeSvg(edgePath(at[i], at[i + 1]), ran(nodes[i][2]) && ran(n[2])));
-    const backs = loops.map(([from, target, taken]) => edgeSvg(loopPath(at[from], at[target]), taken));
-    const rows = Math.ceil(nodes.length / cols);
-    const height = TOP + rows * H + (rows - 1) * GY + PAD;
-    const ctl = `<div class="fx-gctl"><button aria-label="Zoom in">${icon("add")}</button><button aria-label="Zoom out">${icon("minus")}</button><button aria-label="Follow the run" aria-pressed="true">${icon("locate")}</button></div>`;
-    const body = nodes.map((n, i) => nodeHtml(n, at[i], { selected: i === selected, to })).join("");
-    return `<div class="fx-rgraph" style="--h:${height}px" role="group" aria-label="Run graph"><svg class="edges" aria-hidden="true">${edges.join("")}${backs.join("")}</svg>${body}${ctl}</div>`;
-  }
+  /** The run's nodes, then the alternatives and the box's stages it ran, for its steps. */
+  const ranNodes = (run) => { const { alts, aside } = shapeOf(run); return [...run.nodes, ...alts.map((a) => a.node), ...aside.nodes].filter((n, i) => i < run.nodes.length || ran(n[2])); };
+  const graph = (run, opts = {}) => RUN_GRAPH.graph(run.nodes, { loops: run.loops ?? [], ...shapeOf(run), ...opts });
   /** The narrow layout's Graph: the nodes one under the other. */
   function vgraph(nodes, to) {
     const one = ([label, executor, status, seconds, attempts = 1]) =>
@@ -139,5 +111,5 @@ const RUNS_KIT = (() => {
     return `<section aria-label="Needs you"><div class="fx-callout attention"><div class="stack" style="gap:8px;width:100%"><p class="row" style="gap:8px;flex-wrap:nowrap"><svg class="fx-icon lg" style="color:var(--status-waiting)" aria-hidden="true"><use href="#i-${need.icon}"/></svg><span><b>${need.lead}</b> ${need.reason}</span></p>${asked}${note}<div class="row" style="gap:8px">${buttons}${chat}</div></div></div></section>`;
   }
 
-  return { dur, nodesOf, header, graph, vgraph, stepsOf, stepsTable, stepsList, switcher, needsCard, prList, fig };
+  return { dur, nodesOf, header, graph, ranNodes, vgraph, stepsOf, stepsTable, stepsList, switcher, needsCard, prList, fig };
 })();
