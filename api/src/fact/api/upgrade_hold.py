@@ -7,8 +7,8 @@ is open, every start the halt refuses is refused too (`refuse_if_held`, which `s
 `prepared_at` until it ends (carried out, withdrawn), and for `EXPIRY` at most: a deploy that died never leaves the
 factory held, whatever calls the API meanwhile. The halt's row is never read for it nor written.
 
-One carried out goes on holding each project (`project_hold`) until a runner of its says it serves the new version
-(`Project.served_at`), and for that same hour at most: until then its workflows run on the old version, whose workers
+One carried out goes on holding each project (`project_hold`) until a runner of its serves the new version, current for
+the project (`Project.served_at`), and for that same hour at most: until then its workflows run on the old version, whose workers
 this API refuses.
 """
 

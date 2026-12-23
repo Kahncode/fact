@@ -43,7 +43,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 async def temporal(app: FastAPI, acme_app: FakeApp) -> Temporal:
     """Acme's issues synced, a runner with free slots, and the API upgraded from OLD to NEW a moment ago."""
     await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
-    app.state.temporal = Temporal()
+    app.state.temporal = Temporal(NEW)
     await connect_runner(app.state)
     await record_current(app.state.sessions, OLD, "0.1.0")
     await record_current(app.state.sessions, NEW, "0.1.1")
@@ -125,6 +125,27 @@ async def test_a_run_of_the_current_version_or_of_a_project_the_runner_does_not_
     await served(client, NEW, await runner_headers(app, "remote/docker"))
 
     assert (temporal.cancelled, await _restart(app, run.id)) == ([], None)
+
+
+async def test_the_runs_of_a_project_the_new_version_refused_go_on_but_its_built_in_ones_move_on(
+    client: AsyncClient, app: FastAPI, temporal: Temporal
+) -> None:
+    run = await _running(app, OLD)
+    built_in = {"workflow_id": "run-edit-1", "project": "acme", "task_key": "fact:acme/edit-1", "workflow_type": "edit"}
+    edit_id = (await client.post("/api/v1/run-records", json=built_in)).json()["id"]
+    values = {"status": "running", "worker_version": f"{OLD[:12]}+{CONFIG}", "built_in": True}
+    await _set(app, update(Run).where(Run.id == edit_id).values(**values))
+    await _past_the_drain_limit(app)
+    temporal.workflow_service.refused["wf-acme"] = OLD
+    runner = await runner_headers(app, POOL)
+
+    await served(client, NEW, runner)
+    assert temporal.cancelled == [("run-edit-1", "upgrade")]
+    assert await _restart(app, run.id) is None
+
+    temporal.workflow_service.refused.clear()  # a version of its loads
+    await served(client, NEW, runner)
+    assert temporal.cancelled[1:] == [(run.workflow_id, "upgrade")]
 
 
 async def test_a_run_not_stopped_within_the_stop_limit_is_terminated_and_its_task_starts_again(

@@ -144,6 +144,12 @@ async def test_every_run_stops_nothing_starts_and_the_tasks_start_again_once_the
     refused = await client.post("/api/v1/runs", json={"task_key": stops_run.task_key})
     assert "no runner of acme runs that version yet" in refused.json()["detail"]
     assert temporal.started == before
+    temporal.workflow_service.refused["wf-acme"] = OLD  # the new version refused acme: the old one is current still
+    temporal.workflow_service.sha = NEW
+    await served(client, NEW, runner)
+    assert (await start_next(app.state, POOL)).hold == Hold.UPGRADING
+    assert temporal.started == before
+    temporal.workflow_service.refused.clear()
     await served(client, NEW, runner)
 
     restarted = [_task_of(workflow) for workflow in temporal.started if workflow not in before]
@@ -196,6 +202,7 @@ async def test_a_persons_halt_stays_and_holds_the_restarts_until_released(
     await end(client, run_id, "stopped")
     app.state.factory_version = (NEW, "0.0.1")
     await carry_out(app.state)
+    temporal.workflow_service.sha = NEW
     before, runner = len(temporal.started), await runner_headers(app, POOL)
 
     await served(client, NEW, runner)

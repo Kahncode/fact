@@ -2,10 +2,11 @@
 A runner tells the API it serves the API's version, so its projects' upgrade moves on (`docs/spec/upgrades.md`).
 
 `UpgradeServed`, a restarter polled by `fact runner`'s supervisor after its `ApiFollower`, checks every
-`upgrade.poll_seconds` whether the API's version is the newest generation's, through its start (its workers made their
-versions current in the projects' namespaces). It is: it says so with the runner's pool tokens
-(`POST /api/v1/runner/upgrade/served`), and the API does the rest for those projects (`fact.api.upgrade_restarts`): it
-stops each run past the drain limit and starts its task again, once however many runners say it.
+`upgrade.poll_seconds` whether the API's version is the newest generation's, through its start. It is: it says so with
+the runner's pool tokens (`POST /api/v1/runner/upgrade/served`), and the API does the rest for those projects
+(`fact.api.upgrade_restarts`): it stops each run past the drain limit and starts its task again, once however many
+runners say it. A project that version refused is served without it, so the API asks Temporal which of them have it
+current, and moves on those alone.
 
 `fact dev` never does this: a local factory lets every run end on its own version. A call that fails is logged and made
 again at the next check.

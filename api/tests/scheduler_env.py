@@ -123,6 +123,11 @@ class FakeTemporal(FakeRoute):
         self.namespaces.append(namespace)
         return self
 
+    @property
+    def namespace(self) -> str | None:
+        """The namespace of the client asked for last."""
+        return self.namespaces[-1]
+
     async def start_workflow(
         self,
         wf_type: str,

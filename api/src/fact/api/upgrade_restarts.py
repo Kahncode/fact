@@ -1,9 +1,12 @@
 """
 The runs an upgrade stops to start their tasks again on the current version (`docs/spec/upgrades.md`, Upgrades, 4 and 5).
 
-A project's own runner asks for it: once it serves the API's version, current in the project's namespace, it says so
-every `upgrade.poll_seconds` (`fact.cli.upgrade_served`, `POST /runner/upgrade/served`), and `serve` then moves on that
-project's runs alone:
+A project's own runner asks for it: once it serves the API's version it says so every `upgrade.poll_seconds`
+(`fact.cli.upgrade_served`, `POST /runner/upgrade/served`), and `serve` then moves on that project's runs alone. A
+runner serves a version some project refused (its `.fact/` or an image fails) without it, so Temporal is asked which
+version is current in the project's namespace (`_current`): a run is asked to stop, and its task starts again, only once
+the deployment it runs on, the project's workflows or fact's built-in ones, has the API's version current. Sooner, the
+restart would land on the old version again.
 
 - a run still open on another version `upgrade.drain_limit` after that version stopped being current (recorded with the
   version, `FactoryVersion.superseded_at`) is asked to stop gracefully on it, reason `upgrade`;
@@ -27,13 +30,17 @@ from fact.api import factory_halt
 from fact.api.routers.human import force_stop
 from fact.api.routers.run_start import RunStart, start_task
 from fact.api.scheduler import start_project_pool
-from fact.api.temporal import run_client
-from fact.api.upgrade_hold import aware, is_open, latest
+from fact.api.temporal import connect_temporal, run_client
+from fact.api.upgrade_hold import aware, is_open, latest, project_hold
+from fact.api.versions import current_build
+from fact.core.activity_contract import workflow_queue
+from fact.core.builtin_workflows import builtin_queue
 from fact.core.enums import RunOutcome, RunStatus
 from fact.core.generations import SHORT_SHA
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
+from fact.core.temporal_namespaces import project_namespace
 from fact.core.version_models import BreakingUpgrade, FactoryVersion, UpgradeRestart
 from fastapi import HTTPException
 from sqlalchemy import or_, select, update
@@ -48,11 +55,12 @@ OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 DRAIN_LIMIT, BREAKING = "drain_limit", "breaking"  # `UpgradeRestart.cause`
 # the stop's reason by cause, which the run's handoff note carries
 REASONS = {DRAIN_LIMIT: "upgrade", BREAKING: "breaking upgrade"}
+OWN, BUILT_IN = False, True  # a deployment of the project, by the `runs.built_in` of its runs
 CLAIM_LEASE = timedelta(minutes=10)  # longer than any start takes: an older claim is of a call that died
 
 
 async def serve(state: State, projects: list[str]) -> None:
-    """Move on the upgrade of each of `projects`, which a runner of its serves on the API's version from now on."""
+    """Move on the upgrade of each of `projects`, whose runner serves the API's version: what is current on it alone."""
     for name in projects:
         async with state.sessions() as session:
             upgrade = await latest(session)
@@ -62,24 +70,48 @@ async def serve(state: State, projects: list[str]) -> None:
             if project is None:
                 continue
             project_id = project.id  # a stop another call recorded first rolls back, which expires every row
-            fill = await _record_served(session, project, upgrade)
-            await _stop_drained(state, session, project_id)
+            unserved = _unserved(project, upgrade)
+            drained = await _drained(state, session, project_id)
+            if not (unserved or drained or await pending(session, project_id)):
+                continue  # nothing to move on: Temporal is not asked
+            current = await _current(state, name)
+            if fill := unserved and OWN in current:
+                project.served_at = utcnow()
+                await session.commit()
+            for run_id, built_in in drained:
+                if built_in in current:
+                    await ask_to_stop(state, session, run_id, DRAIN_LIMIT)
             stopped = await pending(session, project_id)
-        for run_id in stopped:
-            fill = await move_on(state, run_id, restarts=True) or fill
+            held = await project_hold(session, name) is not None  # a start would be refused, and recorded as such
+        for run_id, built_in in stopped:
+            fill = await move_on(state, run_id, restarts=built_in in current and not held) or fill
         if fill:
             await start_project_pool(state, name)  # its pool fills again, as after a halt's release
 
 
-async def _record_served(session: AsyncSession, project: Project, upgrade: BreakingUpgrade | None) -> bool:
-    """Record that the project is served since the last breaking upgrade ended (`upgrade_hold`); True the first time."""
+def _unserved(project: Project, upgrade: BreakingUpgrade | None) -> bool:
+    """Whether the project is not recorded as served since the last breaking upgrade ended (`upgrade_hold`)."""
     if upgrade is None or upgrade.ended_at is None:
         return False
-    if project.served_at is not None and aware(project.served_at) >= aware(upgrade.ended_at):
-        return False
-    project.served_at = utcnow()
-    await session.commit()
-    return True
+    return project.served_at is None or aware(project.served_at) < aware(upgrade.ended_at)
+
+
+async def _current(state: State, project: str) -> set[bool]:
+    """
+    Return which of the project's deployments have the API's version current: `OWN` workflows, `BUILT_IN` ones.
+
+    Neither while Temporal cannot be asked: the next call asks again.
+    """
+    prefix, found = f"{state.factory_version[0][:SHORT_SHA]}+", set()
+    try:
+        client = await connect_temporal(state.temporal, project_namespace(project))
+        for built_in, deployment in ((OWN, workflow_queue(project)), (BUILT_IN, builtin_queue(project))):
+            if (await current_build(client, deployment) or "").startswith(prefix):
+                found.add(built_in)
+    except (RPCError, HTTPException) as exc:
+        log.warning("upgrade_current_unknown", project=project, error=str(exc))
+        return set()
+    return found
 
 
 async def _superseded(session: AsyncSession) -> dict[str, datetime | None]:
@@ -91,11 +123,11 @@ async def _superseded(session: AsyncSession) -> dict[str, datetime | None]:
     return found
 
 
-async def _stop_drained(state: State, session: AsyncSession, project_id: int) -> None:
-    """Ask each open run of the project past the drain limit on an older version to stop, once."""
+async def _drained(state: State, session: AsyncSession, project_id: int) -> list[tuple[str, bool]]:
+    """Return the project's open runs past the drain limit on an older version, not asked to stop yet: id, built in."""
     current, _ = state.factory_version
     query = (
-        select(Run.id, Run.worker_version)
+        select(Run.id, Run.built_in, Run.worker_version)
         .outerjoin(UpgradeRestart, UpgradeRestart.run_id == Run.id)
         .where(
             Run.project_id == project_id,
@@ -108,12 +140,13 @@ async def _stop_drained(state: State, session: AsyncSession, project_id: int) ->
     )
     older = (await session.execute(query)).all()
     if not older:
-        return
-    superseded, now = await _superseded(session), utcnow()
-    for run_id, version in older:
+        return []
+    superseded, now, found = await _superseded(session), utcnow(), []
+    for run_id, built_in, version in older:
         since = superseded.get(version.partition("+")[0], superseded[""])
         if since is not None and now - since >= state.settings.upgrade.drain_limit:
-            await ask_to_stop(state, session, run_id, DRAIN_LIMIT)
+            found.append((run_id, built_in))
+    return found
 
 
 async def ask_to_stop(state: State, session: AsyncSession, run_id: str, cause: str) -> None:
@@ -141,17 +174,21 @@ async def cancel(state: State, session: AsyncSession, run_id: str, reason: str) 
     log.info("run_stopped", run_id=run_id, reason=reason)
 
 
-async def pending(session: AsyncSession, project_id: int | None = None) -> list[str]:
-    """Return the runs an upgrade stopped whose task has not started again yet, oldest first: a project's, or every."""
+async def pending(session: AsyncSession, project_id: int | None = None) -> list[tuple[str, bool]]:
+    """
+    Return the runs an upgrade stopped whose task has not started again yet, oldest first: a project's, or every.
+
+    Each with whether it is of a built-in workflow (`runs.built_in`).
+    """
     query = (
-        select(Run.id)
+        select(Run.id, Run.built_in)
         .join(UpgradeRestart, UpgradeRestart.run_id == Run.id)
         .where(UpgradeRestart.done_at.is_(None))
         .order_by(Run.created_at, Run.id)
     )
     if project_id is not None:
         query = query.where(Run.project_id == project_id)
-    return list(await session.scalars(query))
+    return [(run_id, built_in) for run_id, built_in in await session.execute(query)]
 
 
 async def move_on(state: State, run_id: str, *, restarts: bool) -> bool:

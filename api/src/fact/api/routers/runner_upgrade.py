@@ -1,11 +1,11 @@
 """
 `POST /api/v1/runner/upgrade/served`: a runner serves the API's version, so its projects' upgrade moves on.
 
-A runner says it every `upgrade.poll_seconds` with its pool tokens, once that version is current in its projects'
-namespaces (`fact.cli.upgrade_served`), naming the factory SHA it serves; one that is not the API's changes nothing.
+A runner says it every `upgrade.poll_seconds` with its pool tokens, once its newest worker is through its start
+(`fact.cli.upgrade_served`), naming the factory SHA it serves; one that is not the API's changes nothing.
 After the response, the breaking upgrade in progress moves on (`fact.api.breaking_upgrade.advance`), then the projects
-of its pools: their runs past the drain limit stop and the stopped ones' tasks start again
-(`fact.api.upgrade_restarts.serve`), each once however many runners call.
+of its pools whose current version, asked of Temporal, is the API's: their runs past the drain limit stop and the
+stopped ones' tasks start again (`fact.api.upgrade_restarts.serve`), each once however many runners call.
 """
 
 from fact.api import breaking_upgrade, upgrade_restarts

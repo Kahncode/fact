@@ -40,6 +40,7 @@ from scheduler_env import (
     write_config,
 )
 from sqlalchemy import update
+from upgrade_env import Deployments
 
 FIRST, RESTART = "run-gh-acme-app-4-1", "run-gh-acme-app-4-2"
 BETA_RESTART = f"run-fact-{BETA}-a-2"
@@ -61,6 +62,10 @@ class Handle(FakeHandle):
 
 
 class Temporal(FakeTemporal):
+    def __init__(self, sha: str) -> None:
+        super().__init__()
+        self.workflow_service = Deployments(sha)  # each project's runner made the API's version current
+
     def get_workflow_handle(self, workflow_id: str) -> Handle:
         return Handle(self, workflow_id)
 
@@ -87,7 +92,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> Temporal:
     await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
-    app.state.temporal = Temporal()
+    app.state.temporal = Temporal(app.state.factory_version[0])
     await connect_runner(app.state)
     await connect_runner(app.state, BETA_POOL, machine="m2")
     return app.state.temporal

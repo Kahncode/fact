@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.api.deployment.v1 import WorkerDeploymentVersion
 from temporalio.api.enums.v1 import VersionDrainageStatus, WorkerDeploymentVersionStatus
 from temporalio.api.workflowservice.v1 import (
+    DescribeWorkerDeploymentRequest,
     DescribeWorkerDeploymentVersionRequest,
     DescribeWorkerDeploymentVersionResponse,
 )
@@ -113,6 +114,18 @@ async def _describe(client: Client, version: Version) -> VersionState:
             return VersionState.NOT_FOUND
         raise
     return state_of(response)
+
+
+async def current_build(client: Client, deployment: str) -> str | None:
+    """Return the build id new runs of `deployment` start on, in the client's namespace; None while it has none."""
+    request = DescribeWorkerDeploymentRequest(namespace=client.namespace, deployment_name=deployment)
+    try:
+        response = await client.workflow_service.describe_worker_deployment(request)
+    except RPCError as exc:
+        if exc.status == RPCStatusCode.NOT_FOUND:  # never polled
+            return None
+        raise
+    return response.worker_deployment_info.routing_config.current_deployment_version.build_id or None
 
 
 def temporal_drainage(connection: Callable[[], TemporalConnection]) -> DrainageLookup:

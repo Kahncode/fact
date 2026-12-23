@@ -154,5 +154,5 @@ async def advance(state: State) -> None:
             return
         await _stop_open(state, session)
         stopped = await pending(session)
-    for run_id in stopped:
+    for run_id, _ in stopped:
         await move_on(state, run_id, restarts=False)

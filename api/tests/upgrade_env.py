@@ -1,4 +1,8 @@
-"""Shared by the upgrade tests: a Temporal fake recording each cancel and termination, and a runner saying it serves."""
+"""
+Shared by the upgrade tests: a Temporal fake recording each cancel and termination, and a runner saying it serves.
+
+The fake's `deployments` say which version is current, as Temporal does once a runner made its own so.
+"""
 
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -7,8 +11,29 @@ from fact.core.models import Run
 from fastapi import FastAPI
 from httpx import AsyncClient
 from scheduler_env import FakeHandle, FakeTemporal
+from temporalio.api.deployment.v1 import RoutingConfig, WorkerDeploymentInfo, WorkerDeploymentVersion
+from temporalio.api.workflowservice.v1 import DescribeWorkerDeploymentRequest, DescribeWorkerDeploymentResponse
 
 OLD, NEW = "a" * 40, "b" * 40
+
+
+class Deployments:
+    """Temporal's workflow service: every deployment has `sha`'s version current, but those `refused` keep theirs."""
+
+    def __init__(self, sha: str) -> None:
+        self.sha = sha
+        self.refused: dict[str, str] = {}  # deployment -> the factory SHA of the version still current
+
+    async def describe_worker_deployment(
+        self, request: DescribeWorkerDeploymentRequest
+    ) -> DescribeWorkerDeploymentResponse:
+        name = request.deployment_name
+        assert request.namespace == f"fact-{name.partition('-')[2]}"  # a deployment lives in its project's namespace
+        version = WorkerDeploymentVersion(
+            deployment_name=name, build_id=f"{self.refused.get(name, self.sha)[:12]}+config"
+        )
+        routing = RoutingConfig(current_deployment_version=version)
+        return DescribeWorkerDeploymentResponse(worker_deployment_info=WorkerDeploymentInfo(routing_config=routing))
 
 
 class Handle(FakeHandle):
@@ -20,8 +45,9 @@ class Handle(FakeHandle):
 
 
 class Temporal(FakeTemporal):
-    def __init__(self) -> None:
+    def __init__(self, sha: str = OLD) -> None:
         super().__init__()
+        self.workflow_service = Deployments(sha)
         self.cancelled: list[tuple[str, str]] = []
         self.terminated: list[tuple[str, str]] = []
 
