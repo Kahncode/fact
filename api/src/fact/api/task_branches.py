@@ -6,7 +6,7 @@ handoff note that run left.
 
 A planning session works on a branch of its own (`fact.core.tasks.planning_branch`), never the task's, so it never
 writes that run's code. Its workspace still has the task's branch, fetched as `origin/<branch>` (every clone copies the
-remote's branches), and the planner's context names it (`fact.sdk.interactive_turns.with_task_branch`): it reads the
+remote's branches), and the planner's context names it (`fact.sdk.interactive_prompts.with_task_branch`): it reads the
 code there, and a change the code needs goes into the instructions. The note is the one that run left, now that no
 planning run writes the task's branch after it: it describes the branch as the planner finds it. A planning run's own
 note is never given, the draft's memory being its saved session, conversation and proposal.
