@@ -5,7 +5,8 @@ import { expect, test } from "./fixtures";
 // The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `plan` as its planning workflow, and
 // `seeded_planning` stands in for its interactive step: an opening reply with numbered questions, then a reply carrying a
 // proposal (a parent and one sub-issue) that says the plan is complete, with a spec file changed; Commit plan says what
-// it created, Pause ends the run keeping its draft, a message to the draft starts it again and Discard deletes the draft.
+// it created, Pause ends the run keeping its draft, a message to the draft starts it again and Discard deletes the draft,
+// leaving the composer, whose Send continues the session.
 // The session is a chat: it opens in the Chats tab beside the list.
 
 /** New task's empty chat; the first Send creates the session task and opens its chat. */
@@ -78,5 +79,8 @@ test("Pause keeps the draft, a message resumes it; Discard asks first and delete
     .getByRole("button", { name: "Discard draft" })
     .click();
   await expect(page.getByRole("status").getByText("Discarded")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Plan", exact: true })).toBeEnabled();
+  // Nothing starts without a message: the discarded session keeps its composer, and Send continues it.
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeEditable();
+  await expect(page.getByRole("button", { name: "Discard draft" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Plan", exact: true })).toHaveCount(0);
 });
