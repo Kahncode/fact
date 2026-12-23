@@ -2,7 +2,7 @@
 A project goes live once its home's default branch holds a valid `.fact/project.yaml` (`docs/spec/onboarding.md`).
 
 That file is the whole rule: not which PR brought it, nor who merged it. A home that had one when New project registered
-it, the setup's PR merged and a file pushed by hand all make the project `active` the same way. Three callers ask:
+it, the PR the person's agent opened merged and a file pushed by hand all make the project `active` the same way. Three callers ask:
 
 - New project, right after registering it (`activate_if_ready`);
 - a webhook `push` to the home's default branch (`fact.api.webhooks.dispatch`), so the page moves on at once;
@@ -24,7 +24,6 @@ from datetime import UTC, datetime
 
 import httpx
 from fact.api import analytics_tasks
-from fact.api.onboarding import setup_choices
 from fact.api.project_home import HomeConfigError, HomeError, HomeNoConfigError, project_settings
 from fact.api.projects import is_onboarding, ref_of, set_repositories
 from fact.api.schedule_reads import read_now
@@ -35,6 +34,7 @@ from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, syn
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
+from fact.core.onboarding import OnboardingChoices
 from fact.core.project_config import ProjectConfig, incompatible
 from fact.core.settings import Settings
 from sqlalchemy import delete, select
@@ -71,7 +71,7 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
         delete(Repository).where(Repository.project_id == project.id, Repository.full_name.not_in(names))
     )
     await set_repositories(session, project, config.repositories)
-    choices = await setup_choices(session, project.name)
+    choices = OnboardingChoices.stored(project.onboarding_choices)
     await analytics_tasks.project_activated(session, project, choices.model_dump(mode="json"))
     project.status = ProjectStatus.ACTIVE
     first_sync.request(project, config, datetime.now(UTC))  # its issues, read by the sync service within seconds

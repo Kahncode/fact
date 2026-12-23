@@ -106,7 +106,7 @@ def test_a_deleted_test_file_is_not_run() -> None:
         (["worker/src/fact/worker/slots.py"], LINT + LENGTHS),
         (["sdk/src/fact/sdk/checks.py"], LINT + FACT_CHECK + LENGTHS),
         ([".fact/prompts/implement.md"], LINT + FACT_CHECK + LENGTHS),
-        (["factory/.fact/workflows/onboard.py"], LINT + FACT_CHECK + LENGTHS),
+        (["factory/.fact/workflows/edit.py"], LINT + FACT_CHECK + LENGTHS),
         (["web/src/app.tsx"], LENGTHS_AND_WEB_LINT),
         (["web/design/tokens.json"], LENGTHS_AND_WEB_LINT),
         (["api/openapi.json"], LINT + WEB_LINT + LENGTHS),

@@ -72,7 +72,6 @@ class FoundTask:
     scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
     subject: Subject | None = None  # an internal task's subject project, when not its own
     works_for: ProjectRef | None = None  # an AI edit's subject: its pool runs it and its Insights count it
-    onboarding_choices: dict[str, Any] | None = None  # an onboarding task's New project choices, as stored
     forced: Forced | None = (
         None  # the variant its start forces: Compare, Run on a task, a restart (`fact.api.forced_starts`)
     )
@@ -241,7 +240,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         classify=found.config.classify,
         proposal=proposal,
         resumed_session=resumed_session,
-        onboarding_choices=found.onboarding_choices,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),
         **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )

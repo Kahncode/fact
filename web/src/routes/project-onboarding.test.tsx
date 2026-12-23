@@ -31,13 +31,32 @@ const NO_RUNNER: Schemas["ProjectProblem"] = {
   reason: "",
 };
 
+const ONBOARDING: Schemas["Onboarding"] = {
+  project: "widgets",
+  status: "onboarding",
+  home: "example/widgets",
+  default_branch: "main",
+  task_source: "github",
+  runner_pool: "default",
+  fact_version: "0.28.0",
+  docs_url: "https://sofact.dev/docs/agents/0.28.0/",
+  check_command: "uvx fact-check .fact",
+  webhooks: true,
+  starter_files: [],
+};
+
 /** Serve `widgets` with its `status`; once abandoned, it is gone. */
-function serve(status: "onboarding" | "active") {
-  const state = { abandoned: false };
+function serve(initial: "onboarding" | "active") {
+  const state = {
+    abandoned: false,
+    status: initial,
+    connected: false,
+    hint: undefined as ((change: object) => void) | undefined,
+  };
   const detail = () =>
     state.abandoned
       ? new HttpResponse(null, { status: 404 })
-      : HttpResponse.json({ ...PROJECT, status });
+      : HttpResponse.json({ ...PROJECT, status: state.status });
   server.use(
     http.untyped.get("/api/v1/auth/session", () =>
       HttpResponse.json({ auth_class: "user", name: "Ada" }),
@@ -46,29 +65,32 @@ function serve(status: "onboarding" | "active") {
       // another project keeps the home a home: without one, it opens New project
       HttpResponse.json([
         { ...PROJECT, id: 5, name: "shop", status: "active" },
-        ...(state.abandoned ? [] : [{ ...PROJECT, status }]),
+        ...(state.abandoned ? [] : [{ ...PROJECT, status: state.status }]),
       ]),
     ),
     http.untyped.get("/api/v1/projects/widgets", detail),
     http.get("/api/v1/projects/{project}/onboarding", ({ response }) =>
-      response(200).json({ project: "widgets", status }),
-    ),
-    http.get("/api/v1/projects/{project}/edit", ({ response }) =>
-      response(200).json({ state: "none" }),
+      response(200).json({ ...ONBOARDING, status: state.status }),
     ),
     http.get("/api/v1/projects/{project}/problems", ({ response }) =>
       response(200).json([NO_RUNNER]),
     ),
     http.get("/api/v1/pools/{project}", ({ response }) => response(200).json([])),
-    http.post("/api/v1/projects/{project}/abandon", ({ response }) => {
+    http.delete("/api/v1/projects/{project}", ({ response }) => {
       state.abandoned = true;
-      return response(200).json({ task_key: "k", closed_prs: [], pr_errors: [] });
+      return response(204).empty();
     }),
-    sse(`${window.location.origin}/api/v1/stream`, ({ client }) => {
+    sse(`${window.location.origin}/api/v1/stream`, ({ client, request }) => {
       client.send({ retry: 10_000 });
+      // the signed-in page's stream, its project's and the notifications' (the first, before the session, is public)
+      state.connected = new URL(request.url).searchParams.getAll("topic").includes("notifications");
+      state.hint = (change) => {
+        client.send({ data: JSON.stringify(change) });
+      };
     }),
     http.untyped.get("/api/v1/*", () => new HttpResponse(null, { status: 404 })),
   );
+  return state;
 }
 
 function open(path: string) {
@@ -108,3 +130,17 @@ test("a live project's setup page, Connect a runner, has no problem banner; its 
   await router.navigate({ to: "/projects/$project", params: { project: "widgets" } });
   expect(await screen.findByText(NO_RUNNER.title)).toBeInTheDocument();
 });
+
+test("a push that makes the config read moves the open page on to Connect a runner, with no reload", async () => {
+  const state = serve("onboarding");
+  open("/projects/widgets/onboarding");
+  expect(await screen.findByRole("heading", { name: "Set up widgets" })).toBeInTheDocument();
+  await expect.poll(() => state.connected).toBe(true);
+
+  state.status = "active"; // the push recorded itself on the project and made it live: the stream says the project changed
+  state.hint?.({ type: "project", id: "4", project: "widgets" });
+
+  expect(
+    await screen.findByRole("heading", { name: "widgets is live" }, { timeout: 3000 }),
+  ).toBeInTheDocument();
+}, 10_000);

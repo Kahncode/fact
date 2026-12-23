@@ -5,8 +5,7 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
     ("/api/v1/project-activity", "GET"): ["test_project_activity.test_activity_counts_each_project"],
     ("/api/v1/projects", "POST"): [
-        "test_project_onboarding.test_a_new_project_is_set_up_by_a_session_of_the_factorys_own",
-        "test_project_onboarding.test_a_start_that_fails_keeps_the_setup_task_which_the_page_starts_again",
+        "test_project_onboarding.test_a_new_project_starts_no_run_and_its_page_gives_what_the_prompt_is_written_from",
         "test_projects.test_creating_a_project_whose_home_the_app_cannot_reach_registers_nothing",
     ],
     ("/api/v1/projects/{project}", "GET"): [
@@ -62,7 +61,7 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_onboarding.test_a_person_who_does_not_admin_the_repository_is_not_told",
     ],
     ("/api/v1/projects/{project}/onboarding", "GET"): [
-        "test_project_onboarding.test_a_new_project_is_set_up_by_a_session_of_the_factorys_own",
+        "test_project_onboarding.test_a_new_project_starts_no_run_and_its_page_gives_what_the_prompt_is_written_from",
         "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_its_home_holds_a_valid_config",
     ],
     ("/api/v1/projects/{project}/route-holds/release", "POST"): [
@@ -104,8 +103,8 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/repositories/{owner}/{name}/confirm", "POST"): [
         "test_repository_confirmations.test_only_a_project_admin_who_is_admin_on_the_repository_confirms_it",
     ],
-    ("/api/v1/projects/{project}/abandon", "POST"): [
-        "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",
+    ("/api/v1/projects/{project}/onboarding/check", "POST"): [
+        "test_project_onboarding.test_check_again_reads_the_home_and_says_what_is_wrong_until_its_file_reads",
     ],
     ("/api/v1/insights", "GET"): ["test_insights.test_insights_across_projects_count_every_projects_runs"],
     ("/api/v1/projects/{project}/insights", "GET"): [

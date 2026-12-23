@@ -21,6 +21,7 @@ from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
 from fact.core.models import Organization, Project, Run
+from fact.core.onboarding import OnboardingChoices
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -249,7 +250,7 @@ async def test_outside_a_dev_environment_a_project_is_default_s_and_the_factory_
 ) -> None:
     production = settings.model_copy(update={"env": AppEnv.PRODUCTION})
     async with app.state.sessions() as session:
-        await register(session, production, PROJECT, HOME, "main")
+        await register(session, production, PROJECT, HOME, "main", choices=OnboardingChoices())
         session.add(Project(name="older", home_repo="acme/older"))  # registered before organizations
         await session.commit()
 

@@ -43,12 +43,12 @@ async def test_the_registrant_reads_lists_and_abandons_their_private_onboarding_
         read = await ada.get(f"/api/v1/projects/{NAME}")
         onboarding = await ada.get(f"/api/v1/projects/{NAME}/onboarding")
         listed = await ada.get("/api/v1/projects")
-        abandoned = await ada.post(f"/api/v1/projects/{NAME}/abandon", json={})
+        abandoned = await ada.request("DELETE", f"/api/v1/projects/{NAME}", json={"name": NAME})
     assert created.json()["access"] == "admin"
     assert read.status_code == HTTPStatus.OK, read.text
     assert onboarding.status_code == HTTPStatus.OK, onboarding.text
     assert NAME in [p["name"] for p in listed.json()]
-    assert abandoned.status_code == HTTPStatus.OK, abandoned.text
+    assert abandoned.status_code == HTTPStatus.NO_CONTENT, abandoned.text
 
 
 @pytest.mark.usefixtures("temporal")

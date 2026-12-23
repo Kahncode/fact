@@ -1,78 +1,65 @@
 """
-Setting up a new project: its setup task and run, going live once its home holds a valid `.fact/`, abandoning it.
+A new project: nothing runs for it, its page's prompt facts, going live once its home holds a valid `.fact/`, abandoning.
 
-The setup is the project's AI edit on the factory's `onboard` workflow (`test_ai_edit.py` covers an edit's own states).
+Its setup is the person's own agent, from the prompt its page gives (`docs/spec/onboarding.md`).
 """
 
 # ruff: noqa: F811 - fixtures imported from onboarding_env by name
 from http import HTTPStatus
 
 import pytest
+import yaml
 from fact.api.auth import pool_tokens
-from fact.api.mirror.store import find
 from fact.api.onboarding_activation import activate_waiting
 from fact.api.pools import members
 from fact.api.projects import registry
 from fact.api.webhooks.dispatch import handle
-from fact.core.activity_contract import workflow_queue
-from fact.core.enums import ChangeSetState, OutputType
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.models import Project, Run, RunOutputRow
-from fact.core.run_output_keys import CHANGE_SET_KEY
+from fact.core.models import Project
 from fact.core.settings import Settings
+from fact.core.version import VERSION
 from fastapi import FastAPI
 from httpx import AsyncClient
-from onboarding_env import HOME, KEY, NAME, FakeHome, FakeTemporal, github, temporal  # noqa: F401 - fixtures
-from run_start_env import Connection
+from onboarding_env import HOME, NAME, FakeHome, FakeTemporal, github, temporal  # noqa: F401 - fixtures
 from sqlalchemy import select
 from task_repo import PROJECT_YAML, TASK_REPO
 
-EDIT = f"/api/v1/projects/{NAME}/edit"
-PR = {"repo": HOME, "number": 3, "url": f"https://github.com/{HOME}/pull/3"}
+ONBOARDING = f"/api/v1/projects/{NAME}/onboarding"
+SHA = "c" * 40
 
 
-async def _create(client: AsyncClient) -> dict:
-    created = await client.post("/api/v1/projects", json={"name": NAME, "home": HOME})
+async def _create(client: AsyncClient, choices: dict | None = None) -> dict:
+    body = {"name": NAME, "home": HOME, **({"choices": choices} if choices is not None else {})}
+    created = await client.post("/api/v1/projects", json=body)
     assert created.status_code == HTTPStatus.CREATED, created.text
     return created.json()
 
 
 async def _status(client: AsyncClient) -> str:
-    return (await client.get(f"/api/v1/projects/{NAME}/onboarding")).json()["status"]
-
-
-async def _open_pr(app: FastAPI, run_id: str) -> None:
-    async with app.state.sessions() as session:
-        state, change_set = ChangeSetState.OPEN, OutputType.CHANGE_SET
-        session.add(
-            RunOutputRow(run_id=run_id, key=CHANGE_SET_KEY, output_type=change_set, state=state, data={"prs": [PR]})
-        )
-        await session.commit()
+    return (await client.get(ONBOARDING)).json()["status"]
 
 
 @pytest.mark.usefixtures("github")
-async def test_a_new_project_is_set_up_by_a_session_of_the_factorys_own(
+async def test_a_new_project_starts_no_run_and_its_page_gives_what_the_prompt_is_written_from(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
-    created = await _create(client)
+    app.state.factory_version = (SHA, VERSION)
 
-    assert (created["status"], created["task_key"], created["start_error"]) == ("onboarding", KEY, None)
-    assert [(r["full_name"], r["default_branch"]) for r in created["repositories"]] == [(HOME, "trunk")]
-    ((queue, spec),) = temporal.started
-    assert temporal.types == ["onboard"]
-    assert (queue, spec.project, spec.subject) == (workflow_queue(FACTORY_PROJECT), FACTORY_PROJECT, NAME)
-    assert spec.runner_pool.startswith(f"{FACTORY_PROJECT}/")  # the project has no runner yet
-    assert [(r.full_name, r.default_branch) for r in spec.repos] == [(HOME, "trunk")]
-    async with app.state.sessions() as session:
-        run = await session.get(Run, created["run_id"])
-        factory = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
-        assert run is not None
-        assert factory is not None
-        assert (run.project_id, run.for_project_id) == (factory.id, None)  # its cost counts on the factory
-    edit = (await client.get(EDIT)).json()  # what its page shows
-    assert (edit["state"], edit["key"], edit["run_id"]) == ("running", KEY, created["run_id"])
-    onboarding = (await client.get(f"/api/v1/projects/{NAME}/onboarding")).json()
-    assert onboarding == {"project": NAME, "status": "onboarding", "config_problem": None}
+    created = await _create(client, {"task_source": "internal"})
+    onboarding = (await client.get(ONBOARDING)).json()
+
+    assert created["status"] == "onboarding"
+    assert temporal.started == []
+    assert (onboarding["home"], onboarding["default_branch"], onboarding["config_problem"]) == (HOME, "trunk", None)
+    assert (onboarding["fact_version"], onboarding["runner_pool"]) == (VERSION, "default")
+    assert onboarding["docs_url"].endswith(f"/docs/agents/{VERSION}/")
+    assert f"fact@{SHA}#subdirectory=sdk" in onboarding["check_command"]
+    files = {f["path"]: f["content"] for f in onboarding["starter_files"]}
+    assert set(files) == {".fact/project.yaml", ".fact/repo.yaml"}
+    starter = yaml.safe_load(files[".fact/project.yaml"])
+    assert (starter["name"], starter["extends"], starter["runner_pool"]) == (NAME, "stock", "default")
+    assert starter["repositories"][0]["default_branch"] == "trunk"
+    assert "task_source" not in starter  # fact's own tasks, as New project chose
     detail = (await client.get(f"/api/v1/projects/{NAME}")).json()
     assert (detail["settings"], detail["settings_error"]) == (None, None)  # nothing of its `.fact/` is read
 
@@ -88,7 +75,7 @@ async def test_a_home_set_up_already_makes_the_project_live_with_no_session(
 
     created = await _create(client)
 
-    assert (created["status"], created["task_key"], created["run_id"]) == ("active", None, None)
+    assert created["status"] == "active"
     assert temporal.started == []
     # its GitHub issues are asked for in the transaction that made it live; fact's own tasks need no first sync
     assert (await client.get(f"/api/v1/projects/{NAME}")).json()["first_sync_requested"] is first_sync
@@ -144,34 +131,6 @@ async def test_a_home_another_project_has_is_refused(client: AsyncClient) -> Non
     assert f"Project {NAME} has" in again.json()["detail"]
 
 
-@pytest.mark.usefixtures("github")
-async def test_a_start_that_fails_keeps_the_setup_task_which_the_page_starts_again(
-    app: FastAPI, client: AsyncClient
-) -> None:
-    created = await _create(client)  # no Temporal in tests
-    failed = await client.post(EDIT, json={})
-
-    assert created["run_id"] is None
-    assert "Temporal" in created["start_error"]
-    assert failed.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
-    fake = FakeTemporal()
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
-    started = await client.post(EDIT, json={})
-    assert started.status_code == HTTPStatus.CREATED, started.text
-    assert started.json()["key"] == KEY
-    assert fake.types == ["onboard"]
-
-
-@pytest.mark.usefixtures("github", "temporal")
-async def test_while_the_factory_is_halted_a_setup_does_not_start(client: AsyncClient) -> None:
-    assert (await client.put("/api/v1/admin/halt", json={"reason": "an incident"})).status_code == HTTPStatus.OK
-
-    created = await _create(client)
-
-    assert (created["run_id"], created["status"]) == (None, "onboarding")  # the project stays, to start later
-    assert "the factory is halted since" in created["start_error"]
-
-
 @pytest.mark.usefixtures("temporal")
 async def test_nothing_reads_an_onboarding_project_until_its_home_holds_a_valid_config(
     app: FastAPI, client: AsyncClient, settings: Settings, github: FakeHome
@@ -219,32 +178,28 @@ async def test_a_push_to_the_homes_default_branch_makes_the_project_live_at_once
     assert (other, await _status(client)) == ("onboarding", "active")
 
 
-async def test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name(
-    app: FastAPI, client: AsyncClient, github: FakeHome, temporal: FakeTemporal
+@pytest.mark.usefixtures("temporal")
+async def test_check_again_reads_the_home_and_says_what_is_wrong_until_its_file_reads(
+    client: AsyncClient, github: FakeHome
 ) -> None:
-    created = await _create(client)
-    await _open_pr(app, created["run_id"])
+    await _create(client)
+    github.project_yaml = "name: [broken\n"
 
-    abandoned = await client.post(f"/api/v1/projects/{NAME}/abandon", json={"close_pr": True})
+    broken = (await client.post(f"{ONBOARDING}/check")).json()
+    github.project_yaml = PROJECT_YAML
+    fixed = (await client.post(f"{ONBOARDING}/check")).json()
 
-    assert abandoned.status_code == HTTPStatus.OK, abandoned.text
-    assert abandoned.json() == {
-        "task_key": KEY,
-        "stopped_run": created["run_id"],
-        "closed_prs": [PR["url"]],
-        "pr_errors": [],
-    }
-    assert (temporal.terminated, github.closed) == (["run-fact-_factory-edit-1-1"], ["3"])
+    assert (broken["status"], bool(broken["config_problem"])) == ("onboarding", True)
+    assert (fixed["status"], fixed["config_problem"]) == ("active", None)
+
+
+@pytest.mark.usefixtures("github", "temporal")
+async def test_abandon_deletes_the_onboarding_project_and_frees_its_name(app: FastAPI, client: AsyncClient) -> None:
+    await _create(client)
+
+    deleted = await client.request("DELETE", f"/api/v1/projects/{NAME}", json={"name": NAME})
+
+    assert deleted.status_code == HTTPStatus.NO_CONTENT, deleted.text
     async with app.state.sessions() as session:
-        run = await session.get(Run, created["run_id"])
-        assert run is not None
-        assert (run.status, run.outcome) == ("finished", "stopped")
         assert await session.scalar(select(Project).where(Project.name == NAME)) is None
-        task = await find(session, KEY)
-        assert task is not None
-        assert (task.state, task.close_reason) == ("closed", "not_planned")
-
-    again = await _create(client)
-
-    assert again["run_id"] is not None
-    assert again["task_key"] != KEY  # a setup of its own, on a branch of its own
+    assert (await _create(client))["status"] == "onboarding"

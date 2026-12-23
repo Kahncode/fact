@@ -2,104 +2,44 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import { setupPrompt } from "@/components/onboarding/setup-prompt";
 import { OnboardingPage } from "@/routes/onboarding";
 import { asSignedIn } from "@/test/read-only";
-import { NO_TELEMETRY, runDetail, step } from "@/test/fixtures";
+import { NO_TELEMETRY } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// A new project's setup (docs/spec/onboarding.md, The page): its chat up to its PR's merge, then Connect a runner.
+// A new project's onboarding (docs/spec/onboarding.md, What the page shows): a checklist that ticks itself, the prompt
+// for the person's agent while its `.fact/project.yaml` does not read, then Connect a runner.
 
-const KEY = "fact:_factory/edit-1";
-const PR = {
-  repo: "example/widgets",
-  number: 3,
-  url: "https://github.com/example/widgets/pull/3",
-  state: "open" as const,
-};
-const RUN = runDetail({
-  task_key: KEY,
-  workflow_type: "onboard",
-  trigger: "plan",
-  status: "running",
-  cost_usd: "1.25",
-  steps: [
-    step({
-      stage_id: "checkpoint",
-      executor: "shell",
-      status: "finished",
-      outputs: {
-        pushed: {},
-        changes: [
-          { repo: PR.repo, path: ".fact/repo.yaml", status: "A", diff: "@@ -0,0 +1 @@\n+test: []" },
-        ],
-      },
-    }),
-  ],
-});
-const REPLY = "From your CI: **Test** is `npm test`.";
-const READY: Schemas["SessionStatus"] = {
-  stage_id: "talk",
-  state: "waiting",
-  turns: 1,
-  reply: "",
-  can_apply: false,
-  plan_complete: false,
-  can_commit: true,
-  saving: false,
-  check_passed: true,
+const HOME = "example/widgets";
+const ONBOARDING: Schemas["Onboarding"] = {
+  project: "widgets",
+  status: "onboarding",
+  home: HOME,
+  default_branch: "main",
+  task_source: "github",
+  runner_pool: "default",
+  fact_version: "0.28.0",
+  docs_url: "https://sofact.dev/docs/agents/0.28.0/",
+  check_command:
+    "uvx --python 3.15 --from 'fact-sdk @ git+https://github.com/Kahncode/fact@abc#subdirectory=sdk' fact-check .fact",
+  webhooks: true,
+  starter_files: [{ path: ".fact/project.yaml", content: "name: widgets\n" }],
 };
 
-interface Served {
-  edit?: Schemas["CurrentEdit"];
-  session?: Schemas["SessionStatus"];
-  onboarding?: Partial<Schemas["Onboarding"]>;
-}
-
-/** Serve the setup; record what the page posts. */
-function serve({
-  edit = { state: "running", key: KEY, run_id: "r1" },
-  session = READY,
-  onboarding = {},
-}: Served) {
+/** Serve the onboarding, `checked` once Check again read the home; record the checks the page asks. */
+function serve(
+  onboarding: Partial<Schemas["Onboarding"]> = {},
+  checked: Partial<Schemas["Onboarding"]> = {},
+) {
   const calls: string[] = [];
-  const run = edit.state === "running" ? RUN : { ...RUN, status: "finished" as const };
+  const now = () => ({ ...ONBOARDING, ...onboarding, ...(calls.length > 0 ? checked : {}) });
   server.use(
-    http.get("/api/v1/projects/{project}/onboarding", ({ response }) =>
-      response(200).json({ project: "widgets", status: "onboarding", ...onboarding }),
-    ),
-    http.get("/api/v1/projects/{project}/edit", ({ response }) => response(200).json(edit)),
-    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(run)),
-    http.get("/api/v1/runs/{run_id}/session", ({ response }) => response(200).json(session)),
-    http.get("/api/v1/runs/{run_id}/conversation", ({ response }) =>
-      response(200).json([
-        {
-          id: 1,
-          run_id: "r1",
-          stage_id: "talk",
-          author_type: "agent",
-          author: "agent",
-          source: "session",
-          body: REPLY,
-          at: "2026-12-17T10:00:00Z",
-        },
-      ]),
-    ),
-    http.post("/api/v1/runs/{run_id}/session/commit", ({ response }) => {
-      calls.push("open pr");
-      return response(200).json({ run_id: "r1", human_touches: 1 });
-    }),
-    http.post("/api/v1/runs/{run_id}/session/messages", async ({ request, response }) => {
-      calls.push(`say "${(await request.json()).text}"`);
-      return response(200).json({ run_id: "r1", human_touches: 1, queued: false, replaced: false });
-    }),
-    http.post("/api/v1/projects/{project}/edit", async ({ request, response }) => {
-      calls.push(`start "${(await request.json()).message}"`);
-      return response(201).json({
-        key: KEY,
-        run: { run_id: "r2", workflow_id: "w", workflow_type: "onboard", project: "_factory" },
-        resumed: false,
-      });
+    http.get("/api/v1/projects/{project}/onboarding", ({ response }) => response(200).json(now())),
+    http.post("/api/v1/projects/{project}/onboarding/check", ({ response }) => {
+      calls.push("check");
+      return response(200).json(now());
     }),
   );
   return calls;
@@ -111,85 +51,69 @@ function open() {
   );
 }
 
-test("the setup is a chat that names no stage, run or cost, and opens the PR", async () => {
-  const calls = serve({});
+test("the page gives the prompt for the person's agent, and Copy prompt copies it whole", async () => {
+  const writeText = vi.fn(() => Promise.resolve());
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  serve();
   open();
 
-  expect(await screen.findByText(/From your CI/)).toBeInTheDocument();
-  expect(screen.getByText("Show the files fact writes")).toBeInTheDocument();
-  expect(document.body.textContent).not.toMatch(/_factory|\$1\.25|checkpoint|transcript/i);
-  expect(screen.queryByRole("region", { name: /Connect a runner/ })).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Copy prompt" }));
 
-  fireEvent.click(await screen.findByRole("button", { name: "Open PR" }));
-  await expect.poll(() => calls).toEqual(["open pr"]);
-});
-
-test("a config that does not pass its checks holds the PR, and nothing asks the person to fix it", async () => {
-  serve({ session: { ...READY, can_commit: false, check_passed: false } });
-  open();
-
-  expect(await screen.findByRole("button", { name: "Open PR" })).toBeDisabled();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument(); // the agent fixes it on its own
-});
-
-test("the open PR is linked to merge on GitHub, and a message changes it", async () => {
-  const calls = serve({ edit: { state: "open_pr", key: KEY, run_id: "r1", pr: PR } });
-  open();
-
-  expect(await screen.findByRole("link", { name: "Review PR" })).toHaveAttribute("href", PR.url);
-  expect(screen.getByText("Waiting for the PR to be merged")).toBeInTheDocument();
-  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
-    target: { value: "Drop the lint step" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await expect.poll(() => calls).toEqual(['start "Drop the lint step"']);
-});
-
-test.each([
-  ["its PR was closed", null, /is not set up/],
-  ["the merged config is invalid", "unknown key: pool.", /unknown key: pool\./],
-])("with no setup open since %s, it can be started again", async (_why, problem, says) => {
-  const calls = serve({ edit: { state: "none" }, onboarding: { config_problem: problem } });
-  open();
-
-  expect(await screen.findByText(says)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Set it up" }));
-  await expect.poll(() => calls).toEqual(['start ""']);
-});
-
-test("Abandon offers to close the PR, then leaves the page", async () => {
-  serve({ edit: { state: "open_pr", key: KEY, run_id: "r1", pr: PR } });
-  const closed: boolean[] = [];
-  server.use(
-    http.post("/api/v1/projects/{project}/abandon", async ({ request, response }) => {
-      closed.push((await request.json()).close_pr);
-      return response(200).json({ task_key: KEY, closed_prs: [], pr_errors: [] });
-    }),
+  expect(writeText).toHaveBeenCalledWith(setupPrompt(ONBOARDING));
+  expect(screen.getByLabelText("The prompt")).toHaveTextContent("fact-check .fact");
+  expect(screen.getByText(/Waiting for/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Check again" })).not.toBeInTheDocument(); // a push tells the page
+  const page = document.body.textContent.replace(
+    screen.getByLabelText("The prompt").textContent,
+    "",
   );
-  const left = vi.fn(() => Promise.resolve());
-  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={left} />);
+  expect(page).not.toMatch(/_factory|\bruns?\b|stage|cost/i); // nothing of fact's insides
+});
 
-  await screen.findByRole("link", { name: "Review PR" });
-  fireEvent.click(screen.getByRole("button", { name: "Abandon" }));
-  expect(screen.getByRole("checkbox", { name: "Also close the PR on GitHub" })).toBeChecked();
-  fireEvent.click(screen.getByRole("button", { name: "Abandon widgets" }));
+test("a pushed config that does not read says what is wrong, and the prompt fixes it", async () => {
+  serve({ config_problem: "unknown key: pool." });
+  open();
 
-  await vi.waitFor(() => {
-    expect(left).toHaveBeenCalled();
-  });
-  expect(closed).toEqual([true]);
+  expect(await screen.findByRole("alert")).toHaveTextContent("unknown key: pool.");
+  expect(screen.getByLabelText("The prompt")).toHaveTextContent(
+    /What fact says: ```text unknown key: pool\. ```/,
+  );
+});
+
+test("without webhooks, Check again reads the home and moves the page on once it reads", async () => {
+  const calls = serve({ webhooks: false }, { status: "active" });
+  server.use(
+    http.get("/api/v1/projects/{project}", ({ response }) =>
+      response(200).json({
+        id: 4,
+        name: "widgets",
+        home_repo: HOME,
+        status: "active",
+        paused: false,
+        repositories: [],
+        settings: null,
+      } as unknown as Schemas["ProjectDetail"]),
+    ),
+    http.get("/api/v1/pools/{project}", ({ response }) => response(200).json([])),
+  );
+  open();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Check again" }));
+
+  expect(await screen.findByRole("heading", { name: "widgets is live" })).toBeInTheDocument();
+  expect(calls).toEqual(["check"]);
 });
 
 /** Serve the project live, its pool without a runner; record the pool tokens made. */
 function serveLive() {
-  serve({ onboarding: { status: "active" } });
+  serve({ status: "active" });
   const made: string[] = [];
   server.use(
     http.get("/api/v1/projects/{project}", ({ response }) =>
       response(200).json({
         id: 4,
         name: "widgets",
-        home_repo: PR.repo,
+        home_repo: HOME,
         status: "active",
         paused: false,
         repositories: [],
@@ -199,7 +123,7 @@ function serveLive() {
     http.get("/api/v1/pools/{project}", ({ response }) => response(200).json([])),
     http.get("/api/v1/version", ({ response }) =>
       response(200).json({
-        fact_version: "0.27.0",
+        fact_version: "0.28.0",
         factory_sha: "3e1f9c2",
         open: [],
         telemetry: NO_TELEMETRY,
@@ -226,6 +150,8 @@ test("once live, the page offers Connect a runner, and Connect later opens the p
   open();
 
   expect(await screen.findByRole("heading", { name: "widgets is live" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Copy prompt" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Abandon" })).not.toBeInTheDocument();
   const panel = await screen.findByRole("region", {
     name: "Connect a runner to widgets / default",
   });

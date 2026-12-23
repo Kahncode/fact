@@ -16,7 +16,7 @@ user, which the runner's clones commit as: no run's data, so a run token gets it
 token but a pool token's `read`, which refreshes the runner's repository cache (`refuse_dry`). A chat prepared while
 its person types has no run yet: its reserved run id gets `read` alone, from a pool token of its project's pool, while
 it may still be taken (`fact.core.prepared_sessions`), for its clones.
-A factory run whose subject's `.fact/project.yaml` is missing or invalid (onboarding writes it, AI edit repairs it) gets
+A factory run whose subject's `.fact/project.yaml` is missing or invalid (AI edit repairs it) gets
 the subject's home alone, so it can fix the file. 503 while the API has no GitHub App or cannot read the config otherwise.
 """
 

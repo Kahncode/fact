@@ -63,14 +63,13 @@ def temporal(app: FastAPI) -> NamespacedTemporal:
 
 
 @pytest.mark.usefixtures("github")
-async def test_registering_a_project_registers_its_namespace_once_and_its_onboarding_stays_the_factorys(
+async def test_registering_a_project_registers_its_namespace_once(
     app: FastAPI, client: AsyncClient, temporal: NamespacedTemporal
 ) -> None:
     created = await client.post("/api/v1/projects", json={"name": NAME, "home": HOME})
 
     assert created.status_code == HTTPStatus.CREATED, created.text
     assert temporal.registered == [f"fact-{NAME}"]
-    assert app.state.temporal.namespaces[-1] == "default"  # onboarding is a `_factory` run: the factory's namespace
     assert not await register_namespace(app.state.temporal, app.state.settings, NAME)  # it exists: nothing more
     assert temporal.registered == [f"fact-{NAME}"]
 
@@ -79,9 +78,9 @@ async def test_registering_a_project_registers_its_namespace_once_and_its_onboar
 async def test_abandoning_a_project_removes_its_namespace(client: AsyncClient, temporal: NamespacedTemporal) -> None:
     assert (await client.post("/api/v1/projects", json={"name": NAME, "home": HOME})).status_code == HTTPStatus.CREATED
 
-    abandoned = await client.post(f"/api/v1/projects/{NAME}/abandon", json={"close_pr": False})
+    abandoned = await client.request("DELETE", f"/api/v1/projects/{NAME}", json={"name": NAME})
 
-    assert abandoned.status_code == HTTPStatus.OK, abandoned.text
+    assert abandoned.status_code == HTTPStatus.NO_CONTENT, abandoned.text
     assert temporal.deleted == [f"fact-{NAME}"]
 
 

@@ -6,7 +6,6 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.types import RunInput
@@ -17,7 +16,6 @@ from temporalio.client import Schedule, ScheduleUpdate
 from temporalio.service import RPCError, RPCStatusCode
 
 NAME, HOME = "acme", "acme/home"  # PROJECT_YAML names acme/home, role `backend`
-KEY = f"fact:{FACTORY_PROJECT}/edit-1"  # its setup is the first edit of the factory's
 NEEDED = {"contents": "write", "pull_requests": "write"}
 
 
@@ -40,7 +38,6 @@ class FakeHome:
     """
 
     project_yaml: str | None = None
-    closed: list[str] = field(default_factory=list)
     granted: dict[str, str] = field(default_factory=lambda: dict(NEEDED))  # the App's permissions on the home
     archived: bool = False
     permissions: dict[str, str] = field(default_factory=dict)  # login -> its permission on the home
@@ -77,9 +74,6 @@ class FakeHome:
         prefix = f"/repos/{HOME}/collaborators/"
         if path.startswith(prefix) and (login := path.removeprefix(prefix).split("/")[0]) in self.permissions:
             return httpx.Response(200, json={"permission": self.permissions[login]})
-        if request.method == "PATCH" and path.startswith(f"/repos/{HOME}/pulls/"):
-            self.closed.append(path.rsplit("/", 1)[1])
-            return httpx.Response(200, json={"state": "closed"})
         return httpx.Response(404, json={"message": "Not Found"})
 
     def _contents(self, path: str) -> httpx.Response:
@@ -161,38 +155,14 @@ class FakeSchedules:
 
 
 class FakeTemporal(FakeSchedules, FakeRoute):
-    """Start and terminate workflows, recording both."""
+    """Record each workflow started: none, as creating a project starts no run."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.started: list[tuple[str, RunInput]] = []
-        self.types: list[str] = []
-        self.terminated: list[str] = []
+        self.started: list[RunInput] = []
 
-    async def start_workflow(
-        self,
-        workflow_type: str,
-        arg: RunInput,
-        *,
-        id: str,  # noqa: A002, ARG002
-        task_queue: str,
-        **_kwargs: object,
-    ) -> None:
-        self.types.append(workflow_type)
-        self.started.append((task_queue, arg))
-
-    def get_workflow_handle(self, workflow_id: str) -> FakeTemporal.Handle:
-        return FakeTemporal.Handle(self, workflow_id)
-
-    @dataclass
-    class Handle:
-        """A workflow's handle: terminating it is recorded."""
-
-        temporal: FakeTemporal
-        workflow_id: str
-
-        async def terminate(self, reason: str) -> None:  # noqa: ARG002
-            self.temporal.terminated.append(self.workflow_id)
+    async def start_workflow(self, _type: str, arg: RunInput, **_kwargs: object) -> None:
+        self.started.append(arg)
 
 
 @pytest.fixture

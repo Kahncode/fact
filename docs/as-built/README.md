@@ -84,7 +84,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Web UI | `web/` | The React app; the API serves its build. |
 | Site | `site/` | The public website `sofact.dev`; see `site/README.md`. |
 | fact's project config | `.fact/` | fact's own workflows, prompts, hooks, schedules, scorers and sandbox, and the stock base projects extend. |
-| Factory project | `factory/.fact/` | The workflows the factory runs for itself: onboarding, AI edit, experiment analysis ([factory project](factory-project.md)). |
+| Factory project | `factory/.fact/` | The workflows the factory runs for itself: AI edit, experiment analysis, a gate's chat ([factory project](factory-project.md)). |
 | Factory settings | `fact.yaml`, `fact.production.yaml` | The `fact dev` settings and the hosted factory's overlay. |
 | Scripts | `scripts/` | Development, snapshot, seeding, demo and deploy scripts, all Python. |
 | Test helpers | `testing/`, `conftest.py` | Shards, the shared test Temporal server and stand-ins every package's tests share. |

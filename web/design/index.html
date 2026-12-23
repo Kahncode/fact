@@ -113,7 +113,7 @@ noscript { display: block; padding: 24px; }
   <h1>fact web app · design system</h1>
   <nav aria-label="Sections">
     <a href="#principles">Principles</a><a href="#color">Colour</a><a href="#type">Type</a><a href="#shape">Shape &amp; space</a><a href="#layout">Layout</a>
-    <a href="#actions">Actions</a><a href="#status">Status &amp; labels</a><a href="#setup-checklist">Setup checklist</a><a href="#forms">Forms</a><a href="#insets">Fields on surfaces</a><a href="#menus">Menus</a><a href="#nav">Navigation</a><a href="#data">Tables</a>
+    <a href="#actions">Actions</a><a href="#status">Status &amp; labels</a><a href="#setup-checklist">Setup checklist</a><a href="#onboarding-steps">Onboarding steps</a><a href="#forms">Forms</a><a href="#insets">Fields on surfaces</a><a href="#menus">Menus</a><a href="#nav">Navigation</a><a href="#data">Tables</a>
     <a href="#surfaces">Surfaces</a><a href="#tips">Tooltips</a><a href="#feedback">Feedback</a><a href="#refs">Links</a><a href="#patterns">Patterns</a><a href="#charts">Charts</a><a href="mockups.html">Master mockup →</a>
   </nav>
   <div class="view" role="group" aria-label="Themes shown">
@@ -249,6 +249,27 @@ noscript { display: block; padding: 24px; }
       <li><span class="fx-chip sm"><i class="fx-dot waiting"></i>Advice</span><div class="body"><b style="font-size:14px">fact's labels</b><span class="msg">Of fact's 18 labels, 3 missing (fact:idea, fact:auto-merge, fact:needs-review): Sync labels fixes it.</span><a href="#setup-checklist">Open on GitHub ↗</a></div><button class="fx-btn secondary sm">Sync labels</button></li>
       <li><span class="fx-chip sm"><i class="fx-dot queued"></i>Unknown</span><div class="body"><b style="font-size:14px">Default branch rules</b><span class="msg">main has branch protection, whose required reviews the App cannot read: check fact[bot] may merge.</span><a href="#setup-checklist">Open on GitHub ↗</a></div></li>
     </ul></div>
+  </div></div>
+</section>
+
+<section id="onboarding-steps">
+  <header>
+    <h2>Onboarding steps and agent prompt</h2>
+    <p><code>OnboardingSteps</code> (<code>onboarding/onboarding-steps</code>): a new project's setup, its steps in order, each a row with a <code>StatusDot</code> (done <code>passed</code>, open <code>running</code>, to come <code>queued</code>) and its title, the open one unfolded under it. <code>AgentPrompt</code> (<code>agent-prompt/</code>): where to paste the prompt and <b>Copy prompt</b> (primary, small), then the prompt in a sunken box of at most 12 lines, which scrolls past them.</p>
+  </header>
+  <div class="pair"><div class="specimen">
+    <ol class="fx-steps">
+      <li><div class="h"><i class="fx-dot passed"></i><span>fact reaches <span style="font-family:var(--font-mono)">acme/widgets</span></span></div></li>
+      <li aria-current="step"><div class="h"><i class="fx-dot running"></i><span><span style="font-family:var(--font-mono)">.fact/project.yaml</span> reads on <span style="font-family:var(--font-mono)">main</span></span></div>
+        <div class="body">
+          <div class="fx-agentprompt"><div class="top"><span>Paste this into your coding agent, in your checkout of <span style="font-family:var(--font-mono)">acme/widgets</span>.</span><button class="fx-btn sm">Copy prompt</button></div><pre>You are setting up fact on `acme/widgets`, in this checkout. fact is a software factory: it turns a repository's tasks into reviewed pull requests, running coding agents through the workflows its `.fact/` folder names. Your job is to write that folder so fact can run this project's tasks.
+
+fact's docs for agents, at the version this factory runs (fact 0.28.0): https://sofact.dev/docs/agents/0.28.0/</pre></div>
+          <div class="fx-waiting" role="status"><span><i class="fx-dot running pulse"></i>Waiting for <span style="font-family:var(--font-mono)">.fact/</span> on <span style="font-family:var(--font-mono)">main</span></span><button class="fx-btn secondary sm">Check again</button></div>
+        </div>
+      </li>
+      <li><div class="h"><i class="fx-dot queued"></i><span>Connect a runner</span></div></li>
+    </ol>
   </div></div>
 </section>
 
