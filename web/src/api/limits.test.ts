@@ -74,6 +74,9 @@ const NOT_TYPED = new Set([
   "RunUpdate.fact_version",
   "RunUpdate.home_sha",
   "RunUpdate.worker_version",
+  "RunnerConfigurationErrorIn.machine", // a runner's
+  "RunnerConfigurationErrorIn.reason",
+  "RunnerConfigurationErrorIn.stage_id",
   "RunnerHeartbeatIn.machine_id", // a runner's
   "RunnerRefusal.dedupe_key", // a runner's
   "RunnerRefusal.title",
