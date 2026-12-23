@@ -1,5 +1,5 @@
 """
-Live step output: while a step runs, its log and transcript reach the artifact store, every second while followed.
+Live step output: while a step runs, its log and transcript reach the artifact store, every minute while followed.
 
 `LiveOutput.run` uploads each local file whole, through a presigned URL (`fact.worker.presigned`), each time it grew:
 its scrubbed copy (`fact.worker.scrubbed_output`), caught up first, never the raw file the agent writes. Like that:
@@ -31,8 +31,8 @@ from fact.worker.scrubbed_output import ScrubbedCopy
 
 log = get_logger(__name__)
 
-LIVE_INTERVAL = 1.0  # seconds between looks
-IDLE_TICKS = 10  # looks between two uploads of a file while nobody follows the step
+LIVE_INTERVAL = 60.0  # seconds between looks
+IDLE_TICKS = 5  # looks between two uploads of a file while nobody follows the step
 LIVE_RATE = 512 * 1024  # bytes a second a file's uploads average at most
 WRITES_PATH = "/artifact-writes"  # where a live upload is told to the API
 URL_REUSE = 60.0  # seconds a presigned URL is used before asking for a new one (they live longer)
