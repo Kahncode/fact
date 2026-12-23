@@ -42,6 +42,9 @@ class Hold(StrEnum):
     NEEDS_HUMAN = "needs_human"  # an issue carrying `fact:needs-human`: a person removes it or starts it with Run now
     DEPENDENCY = "dependency"  # a dependency is not done
     PARENT = "parent"  # an ancestor (parent issue) is not marked ready: its label gates the task
+    # a chat on it has a message and is not settled (its planning run open, or it holds a draft): a person settles or
+    # discards it, or starts the task with Run now (`fact.api.open_chats`)
+    CHAT_OPEN = "chat_open"
     FAILURE_CAP = "failure_cap"  # its last `concurrency.max_failed_runs` runs failed: a person restarts it
     CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`
     RUNNERS = "runners"  # no runner of its pool is connected with a free slot
@@ -183,6 +186,9 @@ _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
     Hold.NEEDS_HUMAN: lambda _: f"carries `{NEEDS_HUMAN}`: {RELEASE_HINT}",
     Hold.PARENT: lambda t: f"waits for its ancestor {t.gated_by} to be marked ready",
     Hold.DEPENDENCY: lambda t: "waits on " + ", ".join(t.waiting_on),
+    Hold.CHAT_OPEN: lambda _: (
+        "a chat is open on it: settle or discard the chat, or start it with Run now on its Tasks page"
+    ),
     Hold.FAILURE_CAP: lambda t: f"{t.failed_runs} failed runs in a row: start it with Run now on its Tasks page",
 }
 

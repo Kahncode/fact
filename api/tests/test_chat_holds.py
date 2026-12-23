@@ -1,0 +1,168 @@
+"""A chat never releases a hold, and a ready task waits while its chat is open (`planning_env`; `chat_open` too)."""
+
+from collections.abc import AsyncIterator, Iterator
+from datetime import datetime, timedelta
+from http import HTTPStatus
+from pathlib import Path
+
+import pytest
+from fact.api.candidates import ready_tasks
+from fact.api.chat_open_notifications import notify_open_chats, resolve_settled
+from fact.api.sync.budget import Deadline
+from fact.api.sync.run import sync_pass
+from fact.core.enums import NotificationType
+from fact.core.models import Notification
+from fact.core.scheduler import Hold
+from fact.core.settings import Settings, reset_settings
+from fact.core.task_mirror_models import MirroredTask
+from fastapi import FastAPI
+from httpx import AsyncClient
+from mirror_github import FakeApp, MirrorGitHub
+from planning_env import ISSUE, FakeGitHub, FakeTemporal, discard, fake_github, plan, planner_settings, planning_app
+from run_start_env import finish, start
+from sqlalchemy import select
+from task_repo import TASK_REPO
+
+HELD = f"gh:{TASK_REPO}#10"
+SAID = datetime.fromisoformat("2026-12-01T12:00:00+00:00")  # when the chat's message was said
+
+
+@pytest.fixture
+def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    yield planner_settings(tmp_path, checkout, monkeypatch)
+    reset_settings()
+
+
+@pytest.fixture
+def temporal() -> FakeTemporal:
+    return FakeTemporal()
+
+
+@pytest.fixture
+async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastAPI]:
+    async with planning_app(settings, temporal) as application:
+        yield application
+
+
+async def _mirror(app: FastAPI, acme_app: FakeApp) -> None:
+    """Mirror acme's issues, as the task sync does."""
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+
+
+@pytest.fixture(autouse=True)
+async def mirrored(app: FastAPI, acme_app: FakeApp) -> None:
+    await _mirror(app, acme_app)
+
+
+async def _chat(client: AsyncClient, key: str) -> str:
+    """Start the task's chat and say its first message in it; return its planning run."""
+    started = await plan(client, key, "Should this wait for the new API?")
+    assert started.status_code == HTTPStatus.CREATED, started.text
+    run_id = started.json()["run"]["run_id"]
+    said = {"author_type": "person", "author": "Ada", "source": "session", "body": "Should it?", "at": SAID.isoformat()}
+    assert (await client.put(f"/api/v1/runs/{run_id}/messages/m1", json=said)).status_code == HTTPStatus.OK
+    return run_id
+
+
+async def _unresolved(app: FastAPI, notification_type: str, key: str) -> list[str]:
+    async with app.state.sessions() as session:
+        query = select(Notification.dedupe_key).where(
+            Notification.notification_type == notification_type,
+            Notification.task_key == key,
+            Notification.resolved_at.is_(None),
+        )
+        return list(await session.scalars(query))
+
+
+async def _hold(app: FastAPI, settings: Settings, key: str) -> Hold | None:
+    async with app.state.sessions() as session:
+        ready = await ready_tasks(settings, session)
+    return next(t.task_hold for t in ready.tasks if t.task_key == key)
+
+
+async def test_a_chat_leaves_the_hold_and_its_task_held_until_run_now_releases_it(
+    app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub, acme_app: FakeApp
+) -> None:
+    acme_github.add(10, "fact:ready", "fact:needs-human", "type:feature", body="Do it.")
+    await _mirror(app, acme_app)
+    held = await _unresolved(app, NotificationType.TASK_HELD, HELD)
+    assert len(held) == 1  # the hold's item in the Inbox
+
+    run_id = await _chat(client, HELD)
+    await finish(client, run_id, "stopped")  # paused: the chat holds a draft
+
+    assert "fact:needs-human" in acme_github.issues[10].labels
+    assert await _unresolved(app, NotificationType.TASK_HELD, HELD) == held
+    started = await start(client, task_key=HELD)  # Run now releases it
+    assert started.status_code == HTTPStatus.CREATED, started.text
+    assert "fact:needs-human" not in acme_github.issues[10].labels
+    assert await _unresolved(app, NotificationType.TASK_HELD, HELD) == []
+
+
+async def test_a_ready_task_holding_a_draft_waits_for_its_chat_until_discarded(
+    app: FastAPI, client: AsyncClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_id = await _chat(client, ISSUE)
+    await finish(client, run_id, "stopped")
+
+    assert await _hold(app, settings, ISSUE) == Hold.CHAT_OPEN
+    refused = await start(client, task_key=ISSUE, scheduled=True)
+    assert refused.status_code == HTTPStatus.CONFLICT
+    assert "chat open" in refused.json()["detail"]
+    github: FakeGitHub = fake_github(monkeypatch)  # the App that deletes the work branch
+    assert (await discard(client, ISSUE)).status_code == HTTPStatus.OK
+    assert github.deleted
+    assert await _hold(app, settings, ISSUE) is None
+
+
+async def test_run_now_starts_a_ready_task_whose_chat_is_open(client: AsyncClient) -> None:
+    await finish(client, await _chat(client, ISSUE), "stopped")
+
+    started = await start(client, task_key=ISSUE)
+
+    assert started.status_code == HTTPStatus.CREATED, started.text
+
+
+async def test_chat_open_is_sent_once_a_day_after_the_last_message_and_resolves_on_a_new_one(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    run_id = await _chat(client, ISSUE)
+    await finish(client, run_id, "stopped")
+
+    async with app.state.sessions() as session:
+        assert await notify_open_chats(session, SAID + timedelta(hours=23)) == []
+        assert await notify_open_chats(session, SAID + timedelta(hours=24)) == [ISSUE]
+        assert await notify_open_chats(session, SAID + timedelta(hours=48)) == []  # once per last message
+        await session.commit()
+    assert len(await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE)) == 1
+
+    resumed = await plan(client, ISSUE, "Yes: wait for it.")  # a message resumes the draft
+
+    assert resumed.status_code == HTTPStatus.CREATED, resumed.text
+    assert await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE) == []
+
+
+@pytest.mark.parametrize("settle", ["committed", "not_ready", "run_now"])
+async def test_chat_open_resolves_once_the_chat_is_settled_or_the_task_starts_or_is_not_ready(
+    app: FastAPI, client: AsyncClient, settle: str
+) -> None:
+    run_id = await _chat(client, ISSUE)
+    if settle != "committed":
+        await finish(client, run_id, "stopped")
+    async with app.state.sessions() as session:
+        assert await notify_open_chats(session, SAID + timedelta(days=1)) == [ISSUE]
+        await session.commit()
+
+    if settle == "committed":
+        await finish(client, run_id, "succeeded")
+    elif settle == "run_now":
+        assert (await start(client, task_key=ISSUE)).status_code == HTTPStatus.CREATED
+    else:
+        async with app.state.sessions() as session:
+            row = await session.scalar(select(MirroredTask).where(MirroredTask.key == ISSUE))
+            assert row is not None
+            row.labels = ["type:feature"]  # `fact:ready` removed
+            assert await resolve_settled(session) == 1
+            await session.commit()
+
+    assert await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE) == []

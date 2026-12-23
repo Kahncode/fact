@@ -151,6 +151,8 @@ class NotificationType(StrEnum):
     RUN_FAILED = "run_failed"  # a run ended badly: failed, or gave up and needs a person
     RUN_FINISHED = "run_finished"  # a run ended any other way worth telling a person about
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
+    # a chat nobody wrote in for 24 hours keeps a ready task from starting (`fact.api.chat_open_notifications`)
+    CHAT_OPEN = "chat_open"
     TASK_FILED = "task_filed"  # a run created a task on its own (a `report`, a follow-up): news, not a request
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
     DRAFT_SAVED = "draft_saved"  # retired (13 Dec 2026): nothing sends it, a draft waits in Chats; kept for older rows
@@ -197,6 +199,7 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.RUN_FAILED: NotificationSeverity.ERROR,
     NotificationType.RUN_FINISHED: NotificationSeverity.INFO,
     NotificationType.TASK_HELD: NotificationSeverity.WARNING,
+    NotificationType.CHAT_OPEN: NotificationSeverity.WARNING,
     NotificationType.TASK_FILED: NotificationSeverity.INFO,
     NotificationType.STEP_NOTICE: NotificationSeverity.INFO,
     NotificationType.DRAFT_SAVED: NotificationSeverity.INFO,

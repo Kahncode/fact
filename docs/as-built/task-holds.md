@@ -15,6 +15,7 @@ A hold is the reason a ready task waits. It is shown, never hidden: the preview,
 | `needs_human` | it carries `fact:needs-human` | a person releases it, or a routing hold's cause is fixed |
 | `parent` | an ancestor is not marked ready | the ancestor is |
 | `dependency` | a dependency is not done | it is |
+| `chat_open` | a [chat is open on it](#a-chat-open-on-a-ready-task) | the chat is committed or discarded, or a person starts the task |
 | `failure_cap` | its last runs failed | a person starts it, or releases it |
 | `pool_paused`, `runners`, `cap` | its [runner pool](runner-pools.md) takes no new run | the pool does again |
 | `halted` | the whole factory is [halted](runner-pools.md#halting-the-factory) | a factory admin releases it |
@@ -47,7 +48,7 @@ A hold by a run's end sends one `task_held`, keyed by the run. A `stopped` run s
 
 A task held without a run gets one run-less `task_held` when the mirror first sees it held, and each sync pass adds a missing one. A task with an open `task_held`, a run in progress, or a latest run that a person stopped gets none.
 
-It is resolved when the label goes, the issue closes or a new run starts. See [gates and notifications](gates-and-notifications.md).
+It is resolved when the label goes, the issue closes or a new run starts, but a planning run: a chat never releases a hold. A chat's open planning run counts as no run in progress, and a stopped one as no stop. See [gates and notifications](gates-and-notifications.md).
 
 A [human task](#human-tasks) gets its run-less `task_held` only once it is due, never when the mirror first sees it.
 
@@ -55,7 +56,19 @@ A [human task](#human-tasks) gets its run-less `task_held` only once it is due, 
 
 **Done** and **Reschedule** on the Needs you card both call `POST /projects/{project}/tasks/{key}/release`. It removes the label and, for an issue, hydrates it. Removing the label on GitHub does the same. On a [human task](#human-tasks), Done closes it instead.
 
-In the UI Run now is off while a task is held. The API's start, when a person makes it, removes the label first.
+In the UI Run now is off while a task is held. The API's start, when a person makes it, removes the label first. A planning run's start (Plan, Chat, a message that resumes a draft) never does, nor does it resolve the task's `task_held` or `run_failed` (`fact.api.notification_resolve.run_created`): the held card stays in the Inbox while the chat goes, its Chat reading Open chat, and a paused or discarded chat leaves the task held.
+
+Why: talking about a task does not do what it asks. A hold the chat released left nothing in the Inbox once the person walked away, and let the scheduler start a task nobody had answered ([planning sessions](../spec/planning-sessions.md#starting)).
+
+The task's state stays `Needs you`, never `Planning`, while that run goes (`web/src/lib/task-status.ts`).
+
+## A chat open on a ready task
+
+A ready task whose chat has a message and is not settled waits: hold `chat_open` (`fact.api.open_chats`). Its newest counted run is a planning run that did not succeed, a message of the conversation was said in it (`task_messages.run_id`), and its `proposal` was not discarded: its planning run is open, or it holds a draft, paused or not. A committed or discarded chat, a planning run with no message yet, or any later run holds nothing.
+
+The scheduler applies it after the run history (`fact.api.candidates`), when nothing else holds the task itself, and `scheduler_refusal` refuses a scheduled start with it. Run now is never refused by it. The task's detail line reads "a chat is open on it" and links the chat; the Queue groups it under Chat open.
+
+A draft never expires, so a forgotten chat would hold its task for good. 24 hours after the task's last message, the sync's sweep sends one `chat_open` (`fact.api.chat_open_notifications`), whose card has Open chat and Discard chat ([gates and notifications](gates-and-notifications.md#chat_open)).
 
 No run end removes a hold but `merged`, `completed` and `nothing_to_do`, which close the task.
 

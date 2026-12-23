@@ -1,5 +1,4 @@
 import type { Schemas } from "@/api/client";
-import { shortKey, taskRepo } from "@/lib/task-key";
 import type { Status } from "@/lib/status";
 import { STATUS_LABELS, STATUS_TONES, type TaskStatusName } from "@/lib/task-states";
 
@@ -23,7 +22,9 @@ export type StatusDetail =
   /** The tasks it waits on, each shown with its own status. */
   | { lineType: "keys"; keys: readonly string[] }
   /** A planned task's contention: the open tasks that wait on it. */
-  | { lineType: "blocks"; keys: readonly string[] };
+  | { lineType: "blocks"; keys: readonly string[] }
+  /** A chat open on the task holds it from the scheduler: the line links to the chat. */
+  | { lineType: "chat"; taskKey: string };
 
 export interface TaskStatus {
   state: TaskStatusName;
@@ -91,10 +92,14 @@ function goingStatus(run: TaskRun): TaskStatus {
   return status("running", words === "Running" ? undefined : text(words.toLowerCase()), runId);
 }
 
-/** Why a task held for a person is: its last run's end, its failures in a row, or a task for a person. */
+/**
+ * Why a task held for a person is: its last run's end, its failures in a row, or a task for a person. A chat's run
+ * (`plan`) never released the hold, so it says only that a chat is open on it.
+ */
 function needsYouDetail(task: Task): StatusDetail {
   const run = task.last_run;
-  if (!run) return text("a task for you");
+  if (!run || (run.trigger === "plan" && isHumanTask(task))) return text("a task for you");
+  if (run.trigger === "plan") return text("a chat is open on it");
   if (run.outcome === "failed" && task.failed_runs > 1) {
     return text(`failed ${String(task.failed_runs)} times in a row`);
   }
@@ -142,6 +147,8 @@ function heldStatus(task: Task): TaskStatus {
       const keys = task.gated_by ? [task.gated_by] : task.blocked_by.slice(0, 1);
       return status("ready", { lineType: "keys", keys });
     }
+    case "chat_open":
+      return status("ready", { lineType: "chat", taskKey: task.key });
     default:
       break;
   }
@@ -220,7 +227,16 @@ export function taskStatus(
 ): TaskStatus {
   if (task.state === "closed") return closedStatus(task);
   const run = task.last_run;
-  if (run && run.status !== "finished") return goingStatus(run);
+  // a chat never releases a hold: a held task's open planning run leaves it Needs you, with its held card
+  const heldForChat = run?.trigger === "plan" && task.state === "needs_human";
+  if (run && run.status !== "finished" && !heldForChat) return goingStatus(run);
+  if (heldForChat) {
+    return status(
+      "needs_you",
+      needsYouDetail(task),
+      run.status === "finished" ? undefined : run.id,
+    );
+  }
   if (task.queue === "running") return status("running", text("starting"));
   if (task.state === "idea") return status("idea");
   if (after) return status("ready", { lineType: "after", keys: after });
@@ -244,6 +260,7 @@ export const HELD_GROUPS = [
   "Waiting on other tasks",
   "Parents with open sub-issues",
   "Parent not ready",
+  "Chat open",
   "Paused",
   "Incompatible fact version",
   "Held by a factory problem",
@@ -262,6 +279,8 @@ export function heldGroup(task: Task): (typeof HELD_GROUPS)[number] {
         : "Waiting on other tasks";
     case "parent":
       return "Parent not ready";
+    case "chat_open":
+      return "Chat open";
     case "paused":
     case "budget":
       return "Paused";
@@ -272,19 +291,4 @@ export function heldGroup(task: Task): (typeof HELD_GROUPS)[number] {
     default:
       return "Not started yet";
   }
-}
-
-/** A task it waits on, as short as it reads: `#12` in the same repository, `docs-site#12` in another. */
-export function waitKeyLabel(key: string, own: string): string {
-  const repo = taskRepo(key);
-  if (!repo || repo.toLowerCase() === taskRepo(own)?.toLowerCase()) return shortKey(key);
-  return `${repo.split("/").pop() ?? repo}${shortKey(key)}`;
-}
-
-/** The open tasks of the list that wait on `task` through a blocked-by link or a `Depends on` line. */
-export function blockedByTask(task: Task, all: Iterable<Task>): string[] {
-  const own = task.key.toLowerCase();
-  const waits = (other: Task) =>
-    [...other.blocked_by, ...other.depends_on].some((key) => key.toLowerCase() === own);
-  return [...all].filter(waits).map((other) => other.key);
 }

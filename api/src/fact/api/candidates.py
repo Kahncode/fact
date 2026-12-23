@@ -9,7 +9,8 @@ range only allows newer versions), INCOMPATIBLE (its
 record), NEEDS_HUMAN (the label), PARENT (an
 ancestor not ready), DEPENDENCY (the stored `waiting_on`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
 with a run in progress and holds a failure-capped one
-(`run_history_hold`), unless a person released it (`failure_cap.released`).
+(`run_history_hold`), unless a person released it (`failure_cap.released`), and holds one a chat is open on
+(CHAT_OPEN, `fact.api.open_chats`) when nothing else holds the task itself.
 
 `candidates` is, for each project of the pool, the one with the fewest active runs first, its first `CANDIDATES` tasks
 nothing holds, in start order (`fact.core.scheduler.start_order`: effective priority, then id). It reads them a page
@@ -24,6 +25,7 @@ from fact.api.capacity import connected
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, not_ready_ancestor
 from fact.api.mirror.reads import candidate_rows, ready_rows, with_ancestors
+from fact.api.open_chats import chat_runs, may_hold_chat
 from fact.api.pool_pauses import effective_pauses
 from fact.api.pools import Member, catalog, loads, members
 from fact.api.run_counts import active_by_project, held_by_project, run_histories, slot_requests
@@ -110,7 +112,22 @@ async def _with_holds(
     histories = await run_histories(session, keys={t.task_key for t in tasks})
     max_failed = settings.concurrency.max_failed_runs
     kept = (apply_history(t, histories.get((t.project, t.task_key), []), max_failed) for t in tasks)
-    return await released(session, [t for t in kept if t is not None])
+    found = await released(session, [t for t in kept if t is not None])
+    return await _with_chats(session, found, histories)
+
+
+async def _with_chats(
+    session: AsyncSession, tasks: list[ReadyTask], histories: dict[tuple[str, str], list[RunRecord]]
+) -> list[ReadyTask]:
+    """Hold CHAT_OPEN each task an unsettled chat is open on, when nothing holds the task itself."""
+    newest = {(t.project, t.task_key): h[0] for t in tasks if (h := histories.get((t.project, t.task_key)))}
+    chats = await chat_runs(session, [r.run_id for r in newest.values() if may_hold_chat(r)])
+    held = {key for key, record in newest.items() if record.run_id in chats}
+    return [_chat_held(t) if (t.project, t.task_key) in held and t.task_hold is None else t for t in tasks]
+
+
+def _chat_held(task: ReadyTask) -> ReadyTask:
+    return task.model_copy(update={"hold": task.hold or Hold.CHAT_OPEN, "task_hold": Hold.CHAT_OPEN})
 
 
 async def _ready(settings: Settings, session: AsyncSession, found: list[Member], key: str | None = None) -> Ready:

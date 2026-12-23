@@ -9,7 +9,8 @@ phase reads again from GitHub every `project_access` row older than `access.ttl`
 box and skipping homes whose installation is under `task_sync.rate_floor` (`fact.api.project_access`), so a lost
 collaborator or team delivery is corrected. The pass
 ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
-adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`; a human task once due, `fact.api.human_tasks.notify_due`), reads again the
+adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`; a human task once due, `fact.api.human_tasks.notify_due`)
+and the `chat_open` of each forgotten chat holding a ready task (`fact.api.chat_open_notifications`), reads again the
 default branch checks of every repository whose record is older than its head or than a few minutes
 (`fact.api.branch_checks.read_stale`, with the App), keeps each project's Inbox items of its problems
 (`fact.api.project_problem_inbox.keep_all`: no runner, a pool or the project paused, a default branch red),
@@ -45,6 +46,7 @@ import httpx
 from fact.api.analyses import start_due_analyses
 from fact.api.benchmark_triggers import drift_due
 from fact.api.branch_checks import read_stale
+from fact.api.chat_open_notifications import notify_open_chats
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.human_tasks import notify_due
 from fact.api.mirror.compute import Rows, refresh
@@ -91,6 +93,7 @@ class SyncReport:
     pull_requests: PullRequests | None = None
     resolved: int = 0  # notifications the sweep resolved
     held_notified: list[str] = field(default_factory=list)  # tasks held without a notification that got one
+    chats_notified: list[str] = field(default_factory=list)  # tasks whose forgotten chat got its `chat_open`
     freed: list[str] = field(default_factory=list)  # ended runs whose slot the pass freed
     pruned_deliveries: int = 0  # webhook deliveries older than their retention, deleted
     schedules: ScheduleSync | None = None  # what the pass changed in Temporal's Schedules; None: not reached
@@ -234,6 +237,7 @@ async def _sweep(session: AsyncSession, report: SyncReport) -> None:
         report.resolved = await resolve_stale(session)
         now = datetime.now(UTC)
         report.held_notified = [*await notify_held_tasks(session, now), *await notify_due(session, now)]
+        report.chats_notified = await notify_open_chats(session, now)
         report.pruned_deliveries = await prune_deliveries(session, now)
         await session.commit()
     except DBAPIError as exc:  # a write conflict with a hydrate (the same notification, a deadlock): the next pass

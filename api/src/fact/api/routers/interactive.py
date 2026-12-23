@@ -20,6 +20,7 @@ from fact.api.auth.scope import require_run_pool
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
+from fact.api.notification_resolve import message_recorded
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
 from fact.api.session_phase import with_agent_phase
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
@@ -238,6 +239,7 @@ async def record_message(
         row = TaskMessage(project_id=run.project_id, task_key=run.task_key, run_id=run_id, key=key, **body.model_dump())
         session.add(row)
         changed(session, ChangeType.RUN, [run_id], run.project_id)  # the page showing its conversation reads it again
+        await message_recorded(session, run.task_key)  # someone wrote in the chat: its `chat_open` no longer applies
         try:
             await session.commit()
         except IntegrityError:  # the same message recorded at the same moment: the first one stands

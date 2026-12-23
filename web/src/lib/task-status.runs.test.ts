@@ -34,6 +34,12 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     undefined,
   ],
   [
+    "planning run on a held task: a chat never releases the hold",
+    task({ state: "needs_human", queue: "running", last_run: run({ trigger: "plan" }) }),
+    "Needs you",
+    { lineType: "text", text: "a chat is open on it" },
+  ],
+  [
     "at a gate",
     task({ queue: "running", last_run: run({ status: "waiting", waiting_for: "gate" }) }),
     "Needs you",

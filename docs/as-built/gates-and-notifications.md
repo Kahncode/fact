@@ -97,6 +97,7 @@ A notification belongs to its run's project, else to the `project` named, else t
 | `run_failed` | error | a run ends `failed` or `needs_human` |
 | `run_finished` | info | a run a person started ends another way; `nothing_to_do` always sends it, as a warning |
 | `task_held` | warning | a task is held for a person (below) |
+| `chat_open` | warning | a chat nobody wrote in for 24 hours keeps a ready task from starting |
 | `task_filed` | info | a run filed a task on its own ([Planning](planning.md)) |
 | `step_notice` | info | a `Script` step's `notify` event |
 | `secret_scrubbed` | warning | a secret was scrubbed from a post, or betterleaks found one in pushed commits; `error` when fact holds the secret |
@@ -114,6 +115,12 @@ The wait for a review is not a gate, so it sends `prs_ready` and no `gate_waitin
 A run end that holds its task sends one `task_held`, keyed `<run id>:held`. A stopped run holds the task and sends nothing: the person who stopped it knows. A task held with no run gets one too ([Task holds](task-holds.md)).
 
 Its `human_need` is `instruction` when a run's end or the failure cap held the task, and `action` when it has no run.
+
+### `chat_open`
+
+A ready task whose chat is open waits for it ([Task holds](task-holds.md#a-chat-open-on-a-ready-task)). Each sync pass's sweep sends one `chat_open` for such a chat once the task's last message is 24 hours old (`fact.api.chat_open_notifications.notify_open_chats`), keyed `chat_open:<task key>:<message id>`: once per message, so again 24 hours after a later one. It reads only the open chats on open tasks: the planning runs newest of their task, joined to the task's mirror row, never every run or message.
+
+Its card (`web/src/components/needs-you/chat-open.tsx`) has Open chat and Discard chat, which asks to confirm, then discards the draft (`POST .../draft/discard`), so the task can start.
 
 ## The inbox
 
@@ -139,8 +146,9 @@ Each rule fires on the change of state, not on a state recorded again, and stamp
 | --- | --- |
 | `gate_waiting` | its gate step finishes, or its run ends |
 | `prs_ready` | its review round ends on an approval, a change request, a merge or a close (a Comment review leaves it open), or the change set is recorded `merged` or `closed` |
-| `run_failed` | read, its run ends `stopped`, or a later run of the task is created |
-| `task_held` | the task loses `fact:needs-human` or closes, or a later run of it is created; one without a run also once a run of the task sends its own |
+| `run_failed` | read, its run ends `stopped`, or a later run of the task is created (not a planning run) |
+| `task_held` | the task loses `fact:needs-human` or closes, or a later run of it is created (a planning run's start resolves none); one without a run also once a run of the task sends its own |
+| `chat_open` | a message is recorded in a run of the task, a run of it is created, its planning run succeeds, its draft is discarded, or the sweep finds the chat settled or the task no longer ready |
 | `task_filed` | read, its task turns `fact:ready` or closes, or a run of it is created |
 | `run_finished`, `step_notice`, `secret_scrubbed`, `budget_warning` | read |
 | `error` | the worker that sent it sees its cause pass, or a newer refusal of the same project arrives |
@@ -150,7 +158,7 @@ Reading resolves the types that only inform (`INFORMATIONAL_NOTIFICATION_TYPES`)
 
 A run that ended with its change set open records nothing more. A `pull_request` `closed` webhook for one of its PRs records the end at once, and the task sync's pass is the backstop; both read its PRs through the same code and record the end once none is open, which resolves its `prs_ready` ([Change sets](change-sets.md)).
 
-Each task sync pass also sweeps from state alone, for what an event missed: held tasks released, failures of closed tasks, answered or ended reviews, and triaged tasks. It never touches a `gate_waiting`.
+Each task sync pass also sweeps from state alone, for what an event missed: held tasks released, failures of closed tasks, answered or ended reviews, triaged tasks, and chats settled or whose task is no longer ready. It never touches a `gate_waiting`.
 
 ### Refusals
 

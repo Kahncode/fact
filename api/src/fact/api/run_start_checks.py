@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from fact.api.failure_cap import held_runs
+from fact.api.open_chats import open_chat
 from fact.api.pools import pool_load, read_member
 from fact.api.projects import is_paused
 from fact.api.run_counts import run_histories
@@ -28,8 +29,8 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     """
     Why the scheduler may no longer start this task; "" if it may.
 
-    Its project paused, a scheduled task not due, a task carrying `fact:needs-human`, a run in progress, the failure
-    cap, or the runner pool it names at its `max_concurrent_runs` (the active runs of every
+    Its project paused, a scheduled task not due, a task carrying `fact:needs-human`, a run in progress, a chat open on
+    it (`fact.api.open_chats`), the failure cap, or the runner pool it names at its `max_concurrent_runs` (the active runs of every
     project on it), or a pool the factory settings do not define: the API stays the authority even when the mirror is
     stale.
     """
@@ -40,13 +41,20 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
         return f"{key} is not due: it starts at its next fire, or with Run now on its Tasks page"
     if found.check.task.needs_human:
         return f"{key} carries `{NEEDS_HUMAN}`: {RELEASE_HINT}"
+    return await _history_refusal(session, settings, key, found) or await _pool_full(session, settings, found)
+
+
+async def _history_refusal(session: AsyncSession, settings: Settings, key: str, found: FoundTask) -> str:
+    """Why the task's runs keep the scheduler from starting it: one in progress, a chat open, the failure cap."""
     history = (await run_histories(session, found.ref.name, key)).get((found.ref.name, key), [])
     offered, failed, hold = run_history_hold(history, settings.concurrency.max_failed_runs)
     if not offered:
         return f"{key} already has a run"
+    if await open_chat(session, history):
+        return f"{key} has a chat open on it: settle or discard the chat, or start it with Run now on its Tasks page"
     if hold and history[0].run_id not in await held_runs(session, [history[0].run_id]):
         return f"{key} failed {failed} runs in a row: start it with Run now on its Tasks page"  # unless a person removed its label
-    return await _pool_full(session, settings, found)
+    return ""
 
 
 async def _pool_full(session: AsyncSession, settings: Settings, found: FoundTask) -> str:

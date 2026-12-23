@@ -189,6 +189,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR), and `message`, said by
     `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt), and
     `choice`, the chat's pick among its step's choices (`fact.api.chat_choices.start_pick`, which refuses a bad one).
+    A planning start leaves a hold as it is: `fact:needs-human` stays, and so does its `task_held` (`run_created`).
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
     instead, an onboarding restart's), its trigger `restart` with `restart` (a lost run started again), and its run
@@ -213,7 +214,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     wf_type = workflow_type(found)
     picked = await start_pick(session, found.ref.name, wf_type, found.check.task.key, choice)
     bases = dry_bases(found, dry)
-    if not body.scheduled and found.check.task.needs_human and dry is None:
+    # a person's start (Run now) releases the hold; a chat never does (`docs/spec/planning-sessions.md`, Starting)
+    if not body.scheduled and not plan and found.check.task.needs_human and dry is None:
         await _release(settings, session, found)
     # pending until a start takes them: this one, or the next if it fails
     await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)

@@ -10,15 +10,18 @@ The task sync's notification sweep, once per pass: what an event missed, read fr
   `wait_for_review` step of its run finished on a review that answered it (`answers_review`: not a Comment review's
   reply-only round; a later round sends its own);
 - the `task_filed` of a task whose mirror row is `fact:ready`, running or closed, or that has a run
-  (`fact.api.filed_notifications.resolve_triaged`).
+  (`fact.api.filed_notifications.resolve_triaged`);
+- the `chat_open` of a chat settled, or whose task is no longer ready (`fact.api.chat_open_notifications.resolve_settled`).
 
 It never touches a `gate_waiting`: its gate step or its run's end resolves it. A task the mirror has no row for is
 left as it is. `notify_held_tasks` (`fact.api.held_notifications`) is its other half:
-the `task_held` of every held task without one.
+the `task_held` of every held task without one, with `notify_open_chats` (`fact.api.chat_open_notifications`), the
+`chat_open` of each forgotten chat.
 """
 
 from datetime import datetime
 
+from fact.api.chat_open_notifications import resolve_settled
 from fact.api.filed_notifications import resolve_triaged
 from fact.api.held_notifications import is_held
 from fact.api.notification_resolve import ENDED_CHANGE_SET, answers_review, resolve
@@ -47,6 +50,7 @@ async def resolve_stale(session: AsyncSession) -> int:
     )
     count += await _answered_reviews(session)
     count += await resolve_triaged(session)
+    count += await resolve_settled(session)
     return count
 
 
