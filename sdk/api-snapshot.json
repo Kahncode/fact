@@ -1831,7 +1831,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')])]] = <factory>) -> None"
+      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None) -> None"
     },
     "ProposedAnswer": {
       "entry_type": "class",
@@ -2392,5 +2392,5 @@
       "passed": 0
     }
   },
-  "version": "0.29.1"
+  "version": "0.29.2"
 }

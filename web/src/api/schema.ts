@@ -4597,6 +4597,11 @@ export interface components {
             gate_project: string;
             /** Gate Run Id */
             gate_run_id: string;
+            /**
+             * Holds Plan
+             * @default false
+             */
+            holds_plan: boolean;
             /** Human Need */
             human_need?: string | null;
             /** Key */
@@ -4612,6 +4617,8 @@ export interface components {
              * @default false
              */
             running: boolean;
+            /** Task Key */
+            task_key: string;
         };
         /** GateChatIn */
         GateChatIn: {
@@ -5433,10 +5440,11 @@ export interface components {
          * PlanEnding
          * @description What the API does with a committed plan's task beyond the tracker writes (`fact.api.routers.plan_endings`).
          *
-         *     `run_id` is the committing planning run; `subject` and `answer` are its proposal's.
+         *     `run_id` is the committing planning run; `subject`, `answer` and `gate_answer` (a gate's chat's) are its proposal's.
          */
         PlanEnding: {
             answer?: components["schemas"]["TaskAnswer"] | null;
+            gate_answer?: components["schemas"]["ProposedAnswer"] | null;
             /** Run Id */
             run_id: string;
             subject: components["schemas"]["SubjectFate"];
@@ -5990,6 +5998,23 @@ export interface components {
              * @default []
              */
             workflows: components["schemas"]["WorkflowOut"][];
+        };
+        /**
+         * ProposedAnswer
+         * @description The answer a gate's chat proposes: its decision and the instructions for the run.
+         *
+         *     The person edits it and sends it as their own answer, its instructions the answer's note (`GateAnswer.note`), or
+         *     commits it with the plan it goes with (`Proposal.gate_answer`).
+         */
+        ProposedAnswer: {
+            /** @description `approve` resumes the run with the instructions; `reject` declines */
+            decision: components["schemas"]["GateDecision"];
+            /**
+             * Instructions
+             * @description What the run's next session should do, agreed with the person: the gate's answer, whole
+             * @default
+             */
+            instructions: string;
         };
         /**
          * PublicTemporalOut

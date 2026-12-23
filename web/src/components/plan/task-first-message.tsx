@@ -11,12 +11,13 @@ import { Icon } from "@/components/icons";
 import { ModelPicker } from "@/components/plan/model-picker";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import type { PlanTab } from "@/components/plan/plan-panel";
-import { NOT_COMPLETE, Plan } from "@/components/plan/planning-panel";
+import { Plan } from "@/components/plan/planning-panel";
 import { CommitButton } from "@/components/plan/session-actions";
 import { FirstMessage } from "@/components/plan/session-view";
 import { Empty } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useReadOnly } from "@/lib/access";
+import { notComplete } from "@/lib/commit-why";
 import { taskStatus } from "@/lib/task-status";
 
 // A task's chat before its first message (docs/spec/ui-chats.md, A chat on a task or a gate): Plan or Chat opened it,
@@ -91,7 +92,9 @@ export function TaskFirstMessage({ project, task }: { project: string; task: Tas
         </div>
       }
       placeholder="Message the planner…"
-      commit={<CommitButton why={NOT_COMPLETE} count={undefined} onCommit={() => undefined} />}
+      commit={
+        <CommitButton why={notComplete("planner")} count={undefined} onCommit={() => undefined} />
+      }
       panel={
         <Plan
           project={project}

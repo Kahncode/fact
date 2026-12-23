@@ -11,7 +11,7 @@ import { useTask } from "@/api/task-queries";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import type { PlanTab } from "@/components/plan/plan-panel";
 import { CreatedTasks, PlanEnded } from "@/components/plan/planning-parts";
-import { NOT_COMPLETE, Plan } from "@/components/plan/planning-panel";
+import { Plan } from "@/components/plan/planning-panel";
 import { CommitButton } from "@/components/plan/session-actions";
 import { AnswerButton, AnswerRow, AnswerSection } from "@/components/plan/task-answer";
 import { useAnswer } from "@/components/plan/use-answer";
@@ -21,11 +21,12 @@ import { TaskFirstMessage } from "@/components/plan/task-first-message";
 import { useSession } from "@/components/plan/use-session";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { useReadOnly } from "@/lib/access";
+import { commitWhy, notComplete } from "@/lib/commit-why";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges } from "@/lib/plan-changes";
 import { isDiscarded } from "@/lib/planning-draft";
 import { asApplied, asProposal, onlyUpdates } from "@/lib/proposal";
-import { SAVING, outputData } from "@/lib/session-outputs";
+import { outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
@@ -109,7 +110,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
           />
         ) : (
           <CommitButton
-            why={commitWhy(live, waiting, ready) ?? answer.commitWhy}
+            why={commitWhy(live, { ready, agent: "planner" }) ?? answer.commitWhy}
             count={`${String(changes.length)} + ${String(taskCount)}`}
             label={onlyUpdates(proposal, task.key, changes.length) ? "Update task" : undefined}
             pending={commit.isPending}
@@ -155,21 +156,6 @@ function Planning({ project, task }: { project: string; task: Task }) {
 function placeholder(live: Session | undefined, complete: boolean): string {
   if (live?.state === "committing") return "Ask for a follow-up…";
   return complete ? "Ask for a change to the plan…" : "Message the planner…";
-}
-
-/** Why Commit plan is off, or undefined when the plan may be committed. */
-function commitWhy(
-  live: Session | undefined,
-  waiting: boolean,
-  ready: boolean,
-): string | undefined {
-  if (!live) return NOT_COMPLETE;
-  if (live.state === "committing") return "The plan is being committed";
-  if (!waiting) return "The planner is working: wait for its answer";
-  if (ready) return undefined;
-  if (live.commit_error != null)
-    return "The commit failed: Try again, or ask the planner for a change";
-  return live.saving ? SAVING : NOT_COMPLETE;
 }
 
 /** A planning chat (`/projects/<project>/chats/<key>`): the task's latest planning session, or its empty chat. */
@@ -237,7 +223,9 @@ export function NewPlanningChat({ project }: { project: string }) {
           </Empty>
         }
         placeholder="Message the planner…"
-        commit={<CommitButton why={NOT_COMPLETE} count={undefined} onCommit={() => undefined} />}
+        commit={
+          <CommitButton why={notComplete("planner")} count={undefined} onCommit={() => undefined} />
+        }
         panel={
           <Plan
             project={project}

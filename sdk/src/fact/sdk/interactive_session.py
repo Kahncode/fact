@@ -138,18 +138,19 @@ class Session:
         """The harness of its turns: the picked choice's, else the step's own (None: the workflow's)."""
         return self.step.choices.get(self.choice or "", self.step.harness)
 
-    def refusal(self, task_key: str) -> str | None:
-        """Say why the commit cannot run now; None when it can."""
+    def refusal(self, run: RunInput) -> str | None:
+        """Say why the commit cannot run now; None when it can. `run`: the run's input, whose task the plan is about."""
         check = self.step.check
         return commit_refusal(
             self.output,
             plan_complete=self.plan_complete,
-            task_key=task_key,
+            task_key=run.plan_task or run.task.key,
             check=None if check is None else (check.label, self.check_passed, self.check_summary or ""),
             spec_changed=self.spec_changed,
+            gate=run.plan_task is not None,
         )
 
-    def status(self, task_key: str) -> SessionStatus:
+    def status(self, run: RunInput) -> SessionStatus:
         return SessionStatus(
             stage_id=self.step.id,
             state=self.state,
@@ -160,7 +161,7 @@ class Session:
             can_apply=self.apply is not None and self.output is not None,
             applied=self.applied,
             plan_complete=self.plan_complete,
-            can_commit=self.commit is not None and not self.saving and self.refusal(task_key) is None,
+            can_commit=self.commit is not None and not self.saving and self.refusal(run) is None,
             commit_error=self.commit_error,
             check_passed=self.check_passed,
             check_summary=self.check_summary,
@@ -190,7 +191,7 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
         return None  # queued behind the turn
     if session.state != SessionState.WAITING:
         return f"the step is {session.state}: wait for it to finish"
-    return _waiting_refusal(session, action, run.task.key)
+    return _waiting_refusal(session, action, run)
 
 
 # what waits for the last turn's save (`fact.sdk.interactive_saves`): a message, an edit and Cancel do not
@@ -204,7 +205,7 @@ def _saving_refusal(session: Session, action: SessionActionType) -> str:
     return f"the last turn's changes are being saved{checked}: {what} waits until then"
 
 
-def _waiting_refusal(session: Session, action: SessionAction, task_key: str) -> str | None:  # noqa: PLR0911
+def _waiting_refusal(session: Session, action: SessionAction, run: RunInput) -> str | None:  # noqa: PLR0911
     """Say why the step, waiting for the person, cannot take `action`; None when it can."""
     if session.saving and action.action in _AFTER_SAVE:
         return _saving_refusal(session, action.action)
@@ -214,7 +215,7 @@ def _waiting_refusal(session: Session, action: SessionAction, task_key: str) -> 
         case SessionActionType.COMMIT if session.commit is None:
             return f"{session.step.id} has nothing to commit"
         case SessionActionType.COMMIT:
-            return session.refusal(task_key)
+            return session.refusal(run)
         case SessionActionType.APPLY | SessionActionType.FINISH if session.commit is not None:
             return f"a planning session ends with {session.step.commit_label}: it takes no Apply or Finish"
         case SessionActionType.APPLY if session.apply is None:

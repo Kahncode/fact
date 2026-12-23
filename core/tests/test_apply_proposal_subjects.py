@@ -1,6 +1,7 @@
 """What a planning commit does with its session's own tracker task, through the GitHub Issues source (`subject`)."""
 
 import pytest
+from fact.core.gates import ProposedAnswer
 from fact.core.github import GitHubError
 from fact.core.plan_subjects import AnswerAction, TaskAnswer
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit
@@ -66,6 +67,35 @@ def test_a_human_task_is_given_no_answer_for_a_next_run(
     subject: str, answer: TaskAnswer | None, refused: str | None
 ) -> None:
     problem = subject_refusal(Proposal(subject=subject, create=[A], answer=answer), SUBJECT, human=True)
+
+    assert (problem is None) if refused is None else (refused in (problem or ""))
+
+
+SCHEDULED = "fact:acme/nightly"  # a scheduled task, whose run waits at a gate as any other
+APPROVE = ProposedAnswer(decision="approve", instructions="Keep the old names.")
+
+
+@pytest.mark.parametrize(
+    ("key", "proposal", "refused"),
+    [
+        (SUBJECT, Proposal(gate_answer=APPROVE), "does not say what becomes of"),  # no plan: the person sends it
+        (SUBJECT, Proposal(subject="stays", create=[A]), None),
+        (SUBJECT, Proposal(subject="goes_on", create=[A]), "gives its gate no answer"),
+        (SUBJECT, Proposal(subject="goes_on", create=[A], gate_answer=APPROVE), None),
+        (SUBJECT, Proposal(subject="stays", create=[A], gate_answer=APPROVE), "goes with goes_on"),
+        (SUBJECT, Proposal(subject="goes_on", gate_answer=APPROVE, answer=RESCHEDULE), "answered with gate_answer"),
+        (SUBJECT, Proposal(subject="waits", create=[A], answer=RESCHEDULE), None),
+        (SUBJECT, Proposal(subject="replaced"), "with no task created"),
+        (SUBJECT, Proposal(subject="replaced", create=[A]), None),
+        (SUBJECT, Proposal(subject="updated", edit=[TaskEdit(key=SUBJECT, ready=True)]), "is started"),
+        (SCHEDULED, Proposal(subject="goes_on", create=[A], gate_answer=APPROVE), None),
+        (SCHEDULED, Proposal(subject="replaced", create=[A]), "not in the tracker"),
+    ],
+)
+def test_a_gates_chats_plan_says_what_becomes_of_the_gated_runs_task(
+    key: str, proposal: Proposal, refused: str | None
+) -> None:
+    problem = subject_refusal(proposal, key, gate=True)
 
     assert (problem is None) if refused is None else (refused in (problem or ""))
 

@@ -10,6 +10,7 @@ import { Asked, NoteField, type GateControls } from "@/components/needs-you/gate
 import { GateChatButton } from "@/components/needs-you/gate-chat-button";
 import { StopButton } from "@/components/needs-you/gate-stop";
 import { useGateStop } from "@/components/needs-you/use-gate-stop";
+import { usePlanConfirm } from "@/components/needs-you/use-plan-confirm";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
 import { noteTooLong } from "@/lib/gate-note";
@@ -126,7 +127,12 @@ export function GateCard({
   gateId: string | null | undefined;
   controls: GateControls;
 }) {
-  const chat = runId && gateId ? <GateChatButton runId={runId} gateId={gateId} /> : null;
+  const chat = (
+    <>
+      {runId && gateId && <GateChatButton runId={runId} gateId={gateId} />}
+      {controls.confirm}
+    </>
+  );
   if (need) {
     return (
       <NeedCard
@@ -156,14 +162,18 @@ export function OwnGate({
   details?: ChoiceLabels | undefined;
 }) {
   const answer = useAnswerGate(runId);
+  const { ask, asking, confirm } = usePlanConfirm();
   const [note, setNote] = useState("");
   const controls: GateControls = {
     note,
     onNote: setNote,
     onDecide: (decision) => {
-      answer.mutate({ gateId, decision, note: note.trim() });
+      ask({ runId, gateId }, decision, () => {
+        answer.mutate({ gateId, decision, note: note.trim() });
+      });
     },
-    answering: answer.isPending || answer.isSuccess ? answer.variables.decision : undefined,
+    answering: answer.isPending || answer.isSuccess ? answer.variables.decision : asking,
+    confirm,
     error: answer.error?.message,
   };
   return (

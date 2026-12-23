@@ -55,18 +55,25 @@ def with_task_branch(run_input: RunInput, context: str) -> str:
     """
     Return a planning session's context naming the branch a run of its task worked on (`RunInput.task_branch`).
 
-    The session works on its own branch and only reads that one; the run's handoff note is in the task block.
+    The session works on its own branch and only reads that one; the run's handoff note is in the task block. In a
+    gate's chat (`RunInput.plan_task`) it is the gated run's, and what its code needs goes to the gate's answer.
     """
     branch = run_input.task_branch
     if branch is None:
         return context
+    if run_input.plan_task is not None:
+        whose, note = "The run waiting at the gate works on this task.", ""
+        where = "the instructions of the gate's answer."
+    else:
+        whose = "A run already worked on this task."
+        note = "; the handoff note it left, if any, is in the task block"
+        where = "the instructions for its next run: say it in your reply, for the person to send to the task in fact."
     section = (
-        f"{TASK_CODE}\n\nA run already worked on this task. Its code is on the branch `{branch}`, fetched in each "
-        f"repository it pushed to as `origin/{branch}` (`git log`, `git diff` and `git show` against it); the handoff "
-        "note it left, if any, is in the task block. You only read that branch: never check it out, merge it, commit "
+        f"{TASK_CODE}\n\n{whose} Its code is on the branch `{branch}`, fetched in each "
+        f"repository it pushed to as `origin/{branch}` (`git log`, `git diff` and `git show` against it){note}. "
+        "You only read that branch: never check it out, merge it, commit "
         "to it or push it. You work on the session's own branch, started from the default branch. A change the task's "
-        "code needs (a fix, or a spec change its run must make with the code) goes into the instructions for its next "
-        "run: say it in your reply, for the person to send to the task in fact."
+        f"code needs (a fix, or a spec change its run must make with the code) goes into {where}"
     )
     return f"{context}\n\n{section}".strip()
 

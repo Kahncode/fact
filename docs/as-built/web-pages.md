@@ -30,7 +30,7 @@ Across projects, each item offers what its own project's role allows.
 
 The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel.
 
-A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats.
+A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
 
 The gate to answer is read from the notification's key, `<run id>:gate:<gate id>`. That key is fact's own contract, already used to resolve the notification, so the API needs no field for it.
 
@@ -140,7 +140,9 @@ A task created by a plan links the session that planned it.
 
 An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. At its key the page reads that task's edit (`GET /projects/{project}/edit?key=`), so it still shows once its PR merged or closed. Its page polls the edit while its run is going. Once its PR is open the conversation ends with the PR's card (`PrCard`), Review PR its main action, and the composer offers Send alone, which starts a new session on the PR's branch; once the PR merged or closed, New AI edit alone. Chats keeps it listed, In review, until then.
 
-A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its page polls too while its run is going. Once its session ended while the gate waits, its composer stays, and Send starts a new run with the message.
+A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit, until the agent drafts a plan. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its page polls too while its run is going. Once its session ended while the gate waits, its composer stays, and Send starts a new run with the message.
+
+Once its proposal has a task or its work branch a spec change, the page is planning's (`gate-plan.tsx`, the `gate_plan` variant): the Spec and Tasks panel, Discard, and Commit plan. What the commit does names the gated run's task. When the task goes on, the gate's answer is above the tabs; when it waits, its next run's instructions are. An edit of either is stored in the proposal, and Commit plan waits for it (`use-stored-answer.ts`, which planning's answer uses too).
 
 ## Insights
 

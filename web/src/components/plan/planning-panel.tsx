@@ -10,9 +10,6 @@ import type { asApplied, Proposal } from "@/lib/proposal";
 // when there is one, above the plan in its Spec and Tasks tabs, shared by a session's page and a chat's before its first
 // message.
 
-/** Why Commit plan is off until the planner says its plan is complete. */
-export const NOT_COMPLETE = "The planner has not finished its plan";
-
 /** Planning's panel: the plan in its Spec and Tasks tabs. */
 export function Plan({
   project,

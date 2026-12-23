@@ -96,6 +96,8 @@ const EMPTY_GATE: Schemas["GateChat"] = {
   gate_project: "acme",
   gate_id: "needs_human-1",
   gate_open: true,
+  task_key: "gh:acme/home#7",
+  holds_plan: false,
   question: "Should the export keep the old column names?",
   human_need: "instruction",
 };
