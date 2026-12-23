@@ -4,7 +4,7 @@ What happens between a start and the first step: finding the task, the refusals,
 
 ## Who starts a run
 
-The scheduler, Run now (`POST /runs`), Plan, a chat, AI edit, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler calls it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
+The scheduler, Run now (`POST /runs`), Run on a task ([experiments](experiments-and-benchmarks.md#run-on-a-task)), Plan, a chat, AI edit, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler calls it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
 
 `POST /runs` is open to the task's project's `member` and `admin`, a factory admin and the service. It takes `task_key`, and optionally:
 
@@ -12,10 +12,11 @@ The scheduler, Run now (`POST /runs`), Plan, a chat, AI edit, a restart, and the
 - `override_deps`, to ignore an ancestor not ready and unfinished dependencies;
 - `handoff: false`, for a start without the last run's note, as after a forced stop;
 - `instructions`, for this run ([instructions](task-holds.md#instructions-for-the-next-run)).
+- `restart_of`, a run of the task that fact itself starts again (a lost run, an upgrade's), whose forced variant the new run keeps.
 
 Its policy is `project(write, by_start(project, task_key))`: the project is the body's `project`, else the task's (an internal key's own project, an issue's full mirror row). A `viewer` gets 403, a person who cannot read that project 404. The task is then looked for in that project alone, so a task of another project is 404.
 
-A body naming no project the mirror knows of searches every project, which only a factory admin or the service may do: anyone else gets 404. `override_deps`, `scheduled: true` and `handoff: false` are the factory's own (the upgrade's restarts, the scheduler) and Run now never sends them: for anyone else they are 403 (`FACTORY_FIELDS`).
+A body naming no project the mirror knows of searches every project, which only a factory admin or the service may do: anyone else gets 404. `override_deps`, `scheduled: true`, `handoff: false` and `restart_of` are the factory's own (the upgrade's restarts, the scheduler) and Run now never sends them: for anyone else they are 403 (`FACTORY_FIELDS`).
 
 A run records what started it: its trigger (`manual`, `scheduler`, `plan`, `score` or `benchmark`) and `started_by`, a person or the scheduler.
 
@@ -98,7 +99,7 @@ The workflow starts on `wf-<project>` with a `RunInput` (`core/src/fact/core/typ
 
 The repositories come in merge order, each with the task's branch. They are only those the API admitted, never one a refused version adds on the default branch. A task with a [subject](internal-tasks.md#subject) gets the subject's.
 
-Each experiment the project declares assigns the run a variant, recorded on the row ([experiments](experiments-and-benchmarks.md)).
+Each experiment the project declares assigns the run a variant, recorded on the row ([experiments](experiments-and-benchmarks.md)). A forced variant overrides its experiment's assignment and is recorded too: a benchmark run's point, Run on a task's pick, or, for a start with `restart_of`, the variant forced on that run while the project still declares it (`fact.api.forced_starts`). Any other start is assigned afresh.
 
 Plan on a task whose last planning session left an uncommitted draft passes that draft and its saved session, so the planning resumes.
 

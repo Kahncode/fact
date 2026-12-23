@@ -161,6 +161,22 @@ export function useAnalyzeExperiment(project: string, name: string) {
   });
 }
 
+/** Run on a task: a live run of the experiment's `variant` on the task a person picked. */
+export function useRunExperiment(project: string, name: string) {
+  const refetch = useRefetchImprove(project);
+  return useMutation({
+    mutationFn: async (body: { task_key: string; variant: string }) => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/experiments/{name}/runs",
+        { params: { path: { project, name } }, body },
+      );
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: refetch,
+  });
+}
+
 /**
  * Ship (keeping `variant`) or Stop: start the project's AI edit seeded with the experiment's latest report.
  */

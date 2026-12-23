@@ -67,6 +67,13 @@ class Forced(BaseModel):
     experiment: str = Field(min_length=1, max_length=100)
     variant: str = Field(min_length=1, max_length=100)
 
+    @classmethod
+    def of(cls, experiment: str | None, variant: str | None) -> Forced | None:
+        """Return the variant stored as these two columns (a run's, a point's); None when none was forced."""
+        if experiment is None or variant is None:
+            return None
+        return cls(experiment=experiment, variant=variant)
+
 
 class BenchmarkTask(Base):
     """What a benchmark task holds beside its mirror row: where each repository starts, and what it was copied from."""
@@ -104,9 +111,7 @@ class BenchmarkPoint(Base):
 
     @property
     def forced(self) -> Forced | None:
-        if self.experiment is None or self.variant is None:
-            return None
-        return Forced(experiment=self.experiment, variant=self.variant)
+        return Forced.of(self.experiment, self.variant)
 
 
 class BenchmarkRun(Base):

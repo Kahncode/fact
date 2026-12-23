@@ -4,7 +4,7 @@ A project's experiments, read from state (`docs/spec/experiments.md`, Experiment
 An experiment is *declared* while the project's `.fact/project.yaml` has it (`declared`, read as every config the API
 reads, `fact.api.pools.project_config`); one that ended keeps its history in its runs' exposures (`run_exposures`), so
 a project's experiments are both. What an analysis or the Experiments view reads of one (`experiment_data`): its
-exposed runs, the live ones that ended (never a dry or a scoring run), each with its arm, the stage it was exposed at,
+exposed runs, the live ones that ended (never a dry, a scoring or a forced run), each with its arm, the stage it was exposed at,
 its task's work type and complexity, its built-in measures and the latest value of each of its scores
 (`fact.core.experiment_stats.ArmRun`), and the arms' estimates; with `transcripts`, the end of the last agent step's
 transcript of a few runs of each arm, picked by a hash of the run (the same every time), cut with a notice.
@@ -64,6 +64,7 @@ def _exposed(project: Project, name: str) -> list:
         Run.ended_at.is_not(None),
         Run.dry.is_(False),
         Run.trigger != RunTrigger.SCORE,
+        Run.forced_experiment.is_(None),  # a person picked its task (Run on a task): it would bias the arms
     ]
 
 
@@ -79,7 +80,7 @@ async def exposed_runs(session: AsyncSession, project: Project, name: str) -> li
     rows = (await session.execute(query)).all()
     ids = [run.id for run, _, _ in rows]
     steps = await _step_counts(session, ids)
-    scores = await _scores(session, ids)
+    scores = await latest_scores(session, ids)
     return [
         ArmRun(
             run_id=run.id,
@@ -121,7 +122,7 @@ async def _step_counts(session: AsyncSession, run_ids: Sequence[str]) -> dict[st
     return {run_id: (int(turns), int(count)) for run_id, turns, count in await session.execute(query)}
 
 
-async def _scores(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, dict[str, float]]:
+async def latest_scores(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, dict[str, float]]:
     """Each run's scores by name, the latest recorded of each."""
     query = select(RunScore).where(RunScore.run_id.in_(run_ids)).order_by(RunScore.recorded_at, RunScore.id)
     found: dict[str, dict[str, float]] = {}

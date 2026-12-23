@@ -23,7 +23,7 @@ const VIEWS: [string, ReactElement, string[]][] = [
   [
     "an experiment",
     <ExperimentView project={PROJECT} name="verify_tool" />,
-    ["Analyze", "Ship", "Stop"],
+    ["Run on a task", "Analyze", "Ship", "Stop"],
   ],
   ["Scorers", <ScorersView project={PROJECT} />, ["New scorer", "Score past runs"]],
 ];

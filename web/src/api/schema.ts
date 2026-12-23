@@ -936,7 +936,7 @@ export interface paths {
         };
         /**
          * Read Experiment
-         * @description Read one experiment, with its exposed runs and every report.
+         * @description Read one experiment, with its exposed runs, its forced runs and every report.
          */
         get: operations["read_experiment_api_v1_projects__project__experiments__name__get"];
         put?: never;
@@ -961,6 +961,26 @@ export interface paths {
          * @description Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs.
          */
         post: operations["analyze_experiment_api_v1_projects__project__experiments__name__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/experiments/{name}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run On Task
+         * @description Start a live run of the variant on the task; the start's refusals are `POST /runs`'s.
+         */
+        post: operations["run_on_task_api_v1_projects__project__experiments__name__runs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4318,6 +4338,11 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * Forced Runs
+             * @default []
+             */
+            forced_runs: components["schemas"]["ForcedRun"][];
             latest_report?: components["schemas"]["ReportOut"] | null;
             /** Name */
             name: string;
@@ -4375,6 +4400,13 @@ export interface components {
             variants: {
                 [key: string]: number;
             };
+        };
+        /** ExperimentRunIn */
+        ExperimentRunIn: {
+            /** Task Key */
+            task_key: string;
+            /** Variant */
+            variant: string;
         };
         /** ExposureIn */
         ExposureIn: {
@@ -4449,6 +4481,35 @@ export interface components {
             ignored: boolean;
             /** Key */
             key: string;
+        };
+        /** ForcedRun */
+        ForcedRun: {
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            outcome: components["schemas"]["RunOutcome"] | null;
+            /** Reached */
+            reached: boolean;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Scores
+             * @default {}
+             */
+            scores: {
+                [key: string]: number;
+            };
+            status: components["schemas"]["RunStatus"];
+            /** Task Key */
+            task_key: string;
+            /** Task Title */
+            task_title?: string | null;
+            /** Variant */
+            variant: string;
         };
         /** GateAnswerIn */
         GateAnswerIn: {
@@ -6516,6 +6577,8 @@ export interface components {
             override_deps: boolean;
             /** Project */
             project?: string | null;
+            /** Restart Of */
+            restart_of?: string | null;
             /**
              * Scheduled
              * @default false
@@ -10297,6 +10360,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_on_task_api_v1_projects__project__experiments__name__runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentRunIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {

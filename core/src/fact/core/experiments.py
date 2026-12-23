@@ -113,7 +113,7 @@ def assign(
     Return the run's experiments: each one that gave it a variant; `{}` when it got only defaults.
 
     `forced` (experiment, variant) overrides the hash for that experiment: the run gets that variant, or the default
-    for `DEFAULT_VARIANT` (a benchmark's Compare, the only place a variant is forced). ValueError when the project
+    for `DEFAULT_VARIANT` (a benchmark's Compare, Run on a task, a restart of a forced run). ValueError when the project
     declares no such experiment or variant.
     """
     found = {name: a for name, config in experiments.items() if (a := assign_one(name, config, run_id)) is not None}

@@ -190,6 +190,9 @@ class Run(Base):
     human_touches: Mapped[int] = mapped_column(Integer, default=0)
     # the variants the run got at its start (`fact.core.experiments.dump`); `{}` when it got only defaults
     experiments: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    # the variant forced on it (`fact.core.benchmarks.Forced`: Compare, Run on a task); None: every one assigned
+    forced_experiment: Mapped[str | None] = mapped_column(String(100))
+    forced_variant: Mapped[str | None] = mapped_column(String(100))
     # the workflow's stage manifest at its start (`Workflow.manifest()`): the graph the UI draws; None before that
     manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     # why a `needs_human` run ended, when a framework loop said (`fact.core.run_end.RunEnd`): the held card's reason

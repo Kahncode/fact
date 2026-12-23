@@ -1,0 +1,60 @@
+"""
+The variant a start forces on its run (`docs/spec/experiments.md`, Run on a task; `fact.core.benchmarks.Forced`).
+
+Three starts force one: a benchmark run, its point's (Compare); Run on a task, the variant a person picked
+(`fact.api.routers.experiment_runs`); and fact's own restart of a forced run (`RunStart.restart_of`: a lost run, a
+breaking upgrade, the cloud upgrade's drain), which forces the variant again, so the restart does not silently become
+a run of the default. A restart whose project no longer declares that variant is assigned as any run, never refused.
+Every other start is assigned afresh by the probabilities, a task's next run after a forced one included.
+"""
+
+from dataclasses import replace
+
+from fact.api.dry_start import BenchmarkStart, forcing
+from fact.api.run_start import FoundTask
+from fact.core.benchmarks import Forced
+from fact.core.experiments import DEFAULT_VARIANT
+from fact.core.models import Project, Run
+from fact.core.project_config import ProjectConfig
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+async def with_forced(
+    session: AsyncSession,
+    found: FoundTask,
+    *,
+    forced: Forced | None,
+    benchmark: BenchmarkStart | None,
+    restart_of: str | None,
+) -> FoundTask:
+    """Return the task with the variant its start forces, if any; 409 when a forced one is not declared."""
+    if benchmark is not None:
+        return forcing(found, benchmark.forced)
+    if forced is not None:
+        return forcing(found, forced)
+    if restart_of is None:
+        return found
+    again = await _forced_on(session, found, restart_of)
+    return replace(found, forced=again) if again is not None and declares(found.config, again) else found
+
+
+async def _forced_on(session: AsyncSession, found: FoundTask, run_id: str) -> Forced | None:
+    """Return the variant forced on the run a restart starts again; 422 for a run of another task."""
+    query = (
+        select(Run.task_key, Run.forced_experiment, Run.forced_variant)
+        .join(Project, Project.id == Run.project_id)
+        .where(Run.id == run_id, Project.name == found.ref.name)
+    )
+    row = (await session.execute(query)).first()
+    if row is None or row.task_key != found.check.task.key:
+        detail = f"{run_id} is not a run of {found.check.task.key} in {found.ref.name}: it cannot be started again"
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
+    return Forced.of(row.forced_experiment, row.forced_variant)
+
+
+def declares(config: ProjectConfig, forced: Forced) -> bool:
+    """Whether the project's config declares the forced variant (the default of an experiment it declares too)."""
+    experiment = config.experiments.get(forced.experiment)
+    return experiment is not None and (forced.variant == DEFAULT_VARIANT or forced.variant in experiment.variants)

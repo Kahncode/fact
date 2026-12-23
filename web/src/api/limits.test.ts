@@ -14,6 +14,7 @@ const TYPED: Record<string, string[]> = {
   "BenchmarkAdd.title": ["/src/components/improve/add-benchmark.tsx"],
   "DropIn.note": ["/src/components/tasks/drop-task.tsx"],
   "EditIn.message": ["/src/components/plan/edit-parts.tsx"],
+  "ExperimentRunIn.task_key": ["/src/components/improve/run-on-task.tsx"],
   "GateAnswerIn.note": ["/src/lib/gate-note.ts"],
   "InstructionIn.text": ["/src/components/run/run-actions.tsx"],
   "InvitationIn.email": ["/src/components/admin/admin-invite.tsx"],
@@ -43,6 +44,7 @@ const NOT_TYPED = new Set([
   "Closing.reason", // the worker's
   "CommandsReport.harness", // the worker's
   "CommandsReport.repository",
+  "ExperimentRunIn.variant", // picked from the experiment's variants
   "ExposureIn.stage", // the worker's
   "ExposureIn.variant",
   "GitHubDispatchIn.repository", // the worker's
@@ -61,6 +63,7 @@ const NOT_TYPED = new Set([
   "RefusalResolve.dedupe_key", // the worker's
   "RouteHoldsRelease.build_id", // the control worker's
   "RouteHoldsRelease.fact_version",
+  "RunStart.restart_of", // fact's own restarts
   "RunTokenIn.project", // a runner's
   "RunTokenIn.workflow_id",
   "RunUpdate.config_version", // the worker's

@@ -131,7 +131,7 @@ An assignment says what a run could have done; an exposure says its code reached
 
 ### Analysis
 
-The factory's `analyze` workflow analyses an experiment ([factory project](factory-project.md)). It reads the exposed live runs of each arm that ended. Dry and scoring runs are left out, though a dry run records its exposures too.
+The factory's `analyze` workflow analyses an experiment ([factory project](factory-project.md)). It reads the exposed live runs of each arm that ended. Dry, scoring and [forced](#run-on-a-task) runs are left out, though a dry run records its exposures too. The arms of the experiment's page, its exposed runs and the sampled transcripts read the same runs (`fact.api.experiments`).
 
 Arms compare by medians, each with a 90% bootstrap interval, whole and split by work type and by complexity. Volumes are small, so a mean would follow one outlier, and a variant may help one sort of task and hurt another. The bootstrap is seeded: the same runs give the same intervals.
 
@@ -146,6 +146,16 @@ Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confide
 Both answer 409 while the project has an edit going, rather than queueing a second. Ship needs the variant named only when there are several.
 
 An experiment that left the config keeps its history in its runs' exposures and shows as ended.
+
+### Run on a task
+
+**Run on a task**, on an experiment's page, is `POST /projects/<project>/experiments/<name>/runs` (`fact.api.routers.experiment_runs`): a member's, audited `experiment.run`. It takes a task's key and one of the experiment's variants, and starts a live run through `start_task` as Run now does, with that variant forced. The project's other experiments are assigned as usual.
+
+It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a run going, an unfinished dependency, an ancestor not ready, text not trusted, a task for a person, a closed task. An experiment the project does not declare is 404, a variant it does not have 422. The UI's form shows the refusal; once started, the run opens.
+
+The run records the forced variant (`runs.forced_experiment`, `runs.forced_variant`), as Compare's runs do. Only fact's own restarts force it again (`RunStart.restart_of`, `fact.api.forced_starts`): a lost run, a breaking upgrade and the cloud upgrade's drain. A restart whose project no longer declares the variant is assigned as usual, never refused. Every other start of the task, the scheduler's after a failure included, is assigned afresh.
+
+Forced runs count in no arm and no analysis, but the experiment's scorers still score them. The experiment's page lists its newest 50 live forced runs apart from the arms, running ones included (`fact.api.forced_runs`): task, variant, status and outcome, cost, scores and whether the run reached the experiment's code (an exposure to it).
 
 ## Benchmarks
 
@@ -179,7 +189,7 @@ A changed key asks for a fill while `on_change` is on. The `drift` cron, read at
 
 **Run** fills one task or all of them. **Compare** fills one point per variant of an experiment, its default included. Both answer 409 when no version was made current yet.
 
-Compare is the only place a variant is forced on a run. The project's other experiments are assigned as usual.
+Compare forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run. The project's other experiments are assigned as usual.
 
 ## Who reads and writes them
 

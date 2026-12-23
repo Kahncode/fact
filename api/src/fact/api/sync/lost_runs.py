@@ -90,7 +90,7 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
 async def _restart(state: State, session: AsyncSession, run: Run) -> tuple[str | None, str | None]:
     """Start the run's task again as a manual start; return the new run's id, or None and why the start refused it."""
     project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
-    body = RunStart(task_key=run.task_key, project=project, override_deps=True)
+    body = RunStart(task_key=run.task_key, project=project, override_deps=True, restart_of=run.id)
     try:
         started = await start_task(state, body, session, restart=True)  # routed again, trigger `restart`
     except HTTPException as exc:

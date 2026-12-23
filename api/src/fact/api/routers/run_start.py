@@ -31,7 +31,8 @@ from fact.api.auth.resolvers import by_start
 from fact.api.authors import author_of
 from fact.api.chat_choices import start_pick
 from fact.api.deps import get_session
-from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input, forcing
+from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input
+from fact.api.forced_starts import with_forced
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
 from fact.api.route_start import route_start
@@ -51,6 +52,7 @@ from fact.api.temporal import connect_temporal
 from fact.api.upgrade_hold import refuse_if_held
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
+from fact.core.benchmarks import Forced
 from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
 from fact.core.hooks import RouteTrigger
@@ -90,10 +92,13 @@ class RunStart(BaseModel):
     # a person's instructions for this run (Run now): stored pending just before the start, which takes them with any
     # a release left (`fact.api.run_instructions`)
     instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
+    # fact's own restart of this run of the task (a lost run, an upgrade's): it forces the variant that run had forced,
+    # while the project declares it (`fact.api.forced_starts`)
+    restart_of: str | None = Field(default=None, max_length=32)
 
 
 # each field only the factory's own processes set, with the value a person's start has (the UI's Run now sends it)
-FACTORY_FIELDS: dict[str, object] = {"override_deps": False, "scheduled": False, "handoff": True}
+FACTORY_FIELDS: dict[str, object] = {"override_deps": False, "scheduled": False, "handoff": True, "restart_of": None}
 
 
 def factory_fields(body: RunStart) -> list[str]:
@@ -173,6 +178,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     benchmark: BenchmarkStart | None = None,
     choice: str | None = None,
     run_id: str | None = None,
+    forced: Forced | None = None,
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -191,14 +197,13 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
     gets the variant its point forces. `run_id`: the id of the session prepared while its person typed, which the run
-    takes (`fact.api.prepared_sessions`).
+    takes (`fact.api.prepared_sessions`). `forced`: the variant Run on a task forces (`fact.api.forced_starts`).
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
     await refuse_if_held(session)  # the kill switch or a breaking upgrade: nothing starts, a person's start included
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
-    if benchmark is not None:
-        found = forcing(found, benchmark)
+    found = await with_forced(session, found, forced=forced, benchmark=benchmark, restart_of=body.restart_of)
     works_pool = await _works_for_pool(state, found)
     namespace = project_namespace(settings.temporal, found.ref.name)  # the run's project's (`_factory`: the factory's)
     client = await connect_temporal(state.temporal, namespace)  # after the checks: a refusal needs no Temporal

@@ -95,6 +95,10 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/experiments/{name}/analyze", "POST"): [
         "test_experiments.test_analyze_starts_the_factorys_analyze_for_the_project_which_reads_its_experiment",
     ],
+    ("/api/v1/projects/{project}/experiments/{name}/runs", "POST"): [
+        "test_experiment_runs.test_a_forced_run_keeps_its_variant_through_a_restart_and_the_next_start_is_assigned_afresh",
+        "test_experiment_runs.test_run_on_a_task_refuses_an_unknown_experiment_or_variant_and_keeps_the_starts_refusals",
+    ],
     ("/api/v1/projects/{project}/experiments/{name}/ship", "POST"): [
         "test_experiments.test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report",
     ],

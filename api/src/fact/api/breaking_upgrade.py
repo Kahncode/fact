@@ -216,7 +216,8 @@ async def _start_again(state: State, session: AsyncSession, restart: UpgradeRest
         note = f"ended {run.outcome or 'with no outcome'}"
     else:
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
-        body = RunStart(task_key=run.task_key, project=project, override_deps=True, handoff=restart.forced_at is None)
+        handoff = restart.forced_at is None
+        body = RunStart(task_key=run.task_key, project=project, override_deps=True, handoff=handoff, restart_of=run.id)
         try:
             await start_task(state, body, session)
         except HTTPException as exc:
