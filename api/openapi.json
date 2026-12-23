@@ -4197,6 +4197,17 @@
       "Onboarding": {
         "description": "Where a project's onboarding stands, and what the prompt for the person's agent is written from.",
         "properties": {
+          "access_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Problem"
+          },
           "check_command": {
             "title": "Check Command",
             "type": "string"

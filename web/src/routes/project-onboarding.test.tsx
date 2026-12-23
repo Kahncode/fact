@@ -39,7 +39,7 @@ const ONBOARDING: Schemas["Onboarding"] = {
   task_source: "github",
   runner_pool: "default",
   fact_version: "0.28.0",
-  docs_url: "https://sofact.dev/docs/agents/0.28.0/",
+  docs_url: "https://app.sofact.dev/docs/agents/0.28.0/",
   check_command: "uvx fact-check .fact",
   webhooks: true,
   starter_files: [],

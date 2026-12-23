@@ -5141,6 +5141,8 @@ export interface components {
          * @description Where a project's onboarding stands, and what the prompt for the person's agent is written from.
          */
         Onboarding: {
+            /** Access Problem */
+            access_problem?: string | null;
             /** Check Command */
             check_command: string;
             /** Config Problem */

@@ -44,6 +44,8 @@ async def test_a_new_project_starts_no_run_and_its_page_gives_what_the_prompt_is
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     app.state.factory_version = (SHA, VERSION)
+    ui = app.state.settings.ui.model_copy(update={"url": "https://factory.test/"})
+    app.state.settings = app.state.settings.model_copy(update={"ui": ui})
 
     created = await _create(client, {"task_source": "internal"})
     onboarding = (await client.get(ONBOARDING)).json()
@@ -52,7 +54,7 @@ async def test_a_new_project_starts_no_run_and_its_page_gives_what_the_prompt_is
     assert temporal.started == []
     assert (onboarding["home"], onboarding["default_branch"], onboarding["config_problem"]) == (HOME, "trunk", None)
     assert (onboarding["fact_version"], onboarding["runner_pool"]) == (VERSION, "default")
-    assert onboarding["docs_url"].endswith(f"/docs/agents/{VERSION}/")
+    assert onboarding["docs_url"] == f"https://factory.test/docs/agents/{VERSION}/"  # the factory's own copy
     assert f"fact@{SHA}#subdirectory=sdk" in onboarding["check_command"]
     files = {f["path"]: f["content"] for f in onboarding["starter_files"]}
     assert set(files) == {".fact/project.yaml", ".fact/repo.yaml"}
@@ -191,6 +193,17 @@ async def test_check_again_reads_the_home_and_says_what_is_wrong_until_its_file_
 
     assert (broken["status"], bool(broken["config_problem"])) == ("onboarding", True)
     assert (fixed["status"], fixed["config_problem"]) == ("active", None)
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_a_home_github_fails_to_give_is_no_problem_of_its_config(client: AsyncClient, github: FakeHome) -> None:
+    await _create(client)
+    github.project_yaml_down = True
+
+    onboarding = (await client.get(ONBOARDING)).json()
+
+    assert (onboarding["status"], onboarding["config_problem"]) == ("onboarding", None)
+    assert HOME in onboarding["access_problem"]
 
 
 @pytest.mark.usefixtures("github", "temporal")

@@ -53,7 +53,7 @@ A policy (`api/src/fact/api/auth/policy.py`) is a dependency that carries its da
 
 A `user` route that names a project, run, task, gate, step or artifact declares `project(...)`: `read` or `admin` on a GET, `write` or `admin` otherwise.
 
-`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, onboarding's abandon, and starting an AI edit or a setup.
+`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, onboarding's abandon, and starting an AI edit.
 
 `factory_admin()` guards the operator routes: the scheduler, versions, the list of all pools, insights across projects and the kill switch.
 
@@ -79,9 +79,9 @@ A resolver finds the project from the project's name, a run id, a task key, a ga
 
 An artifact key with an empty, `.` or `..` segment names no run. Why: the store would resolve `runs/a/../b/x` to run `b` while the prefix reads `a`, so the check would guard the wrong project.
 
-A factory run that works for a project takes its access from that project: an onboarding from the project it onboards, an AI edit from the project it edits. A `write` on such a run needs `admin` on that project, so its admins answer its gates, stop it and use its session, and its members and viewers read it.
+A factory run that works for a project takes its access from that project: an AI edit from the project it edits. A `write` on such a run needs `admin` on that project, so its admins answer its gates, stop it and use its session, and its members and viewers read it.
 
-Once that project is gone, as after an abandoned onboarding, the run is the factory project's.
+Once that project is gone, the run is the factory project's.
 
 ## Roles
 

@@ -14,7 +14,7 @@ const FACTS = {
   task_source: "github" as const,
   runner_pool: "default",
   fact_version: "0.28.0",
-  docs_url: "https://sofact.dev/docs/agents/0.28.0/",
+  docs_url: "https://app.sofact.dev/docs/agents/0.28.0/",
   check_command: CHECK,
   starter_files: [
     { path: ".fact/project.yaml", content: "name: widgets\nrunner_pool: default\n" },

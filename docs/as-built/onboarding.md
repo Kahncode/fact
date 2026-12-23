@@ -40,11 +40,11 @@ No run takes part in it.
 
 ## The page
 
-`GET /api/v1/projects/{project}/onboarding` returns what the page's checklist and its prompt need: the status, `config_problem` (why the `.fact/project.yaml` the home's default branch has does not make it live, read from GitHub), the home and its default branch, the task source chosen, the pool the starter names, this factory's fact version, the docs for agents at that version (`https://sofact.dev/docs/agents/<version>/`), the `fact-check` command at the factory's commit (`fact.core.fact_check.check_line`, `main` when the commit is not known), whether webhooks are on, and the starter files (`fact.core.starter_config`, which `fact-scaffold` writes too).
+`GET /api/v1/projects/{project}/onboarding` returns what the page's checklist and its prompt need: the status, `config_problem` (why the `.fact/project.yaml` the home's default branch has does not make it live, read from GitHub), `access_problem` (why fact could not read the home: GitHub failed, or the App is not there), the home and its default branch, the task source chosen, the pool the starter names, this factory's fact version, the docs for agents at that version on the factory's own address (`<ui.url>/docs/agents/<version>/`, the API's address without `ui.url`), the `fact-check` command at the factory's commit (`fact.core.fact_check.check_line`, `main` when the commit is not known), whether webhooks are on, and the starter files (`fact.core.starter_config`, which `fact-scaffold` writes too).
 
-`POST /api/v1/projects/{project}/onboarding/check` is **Check again**: it asks the activation rule now and returns the same answer. The page shows it only while webhooks are off.
+`POST /api/v1/projects/{project}/onboarding/check` is **Check again**: it asks the activation rule now and returns the same answer. The page shows it while webhooks are off, and when fact could not read the home.
 
-The web page (`web/src/routes/onboarding.tsx`) is the checklist: the App reaches the home, then the config step with the prompt (`components/onboarding/setup-prompt.ts`, the fix's when `config_problem` says something), then Connect a runner. Its query sits under the project's key, so the stream hint of a push recorded on the project (`home_pushed_sha`), or of the project going live, refetches it and the page moves on without a reload.
+The web page (`web/src/routes/onboarding.tsx`) is the checklist: the App reaches the home, then the config step with the prompt (`components/onboarding/setup-prompt.ts`, the fix's when `config_problem` says something; an `access_problem` is shown and keeps the setup prompt, since nothing is known to be wrong in `.fact/`), then Connect a runner. Its query sits under the project's key, so the stream hint of a push recorded on the project (`home_pushed_sha`), or of the project going live, refetches it and the page moves on without a reload.
 
 ## Abandoning
 

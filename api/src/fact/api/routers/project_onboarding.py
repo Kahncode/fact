@@ -8,7 +8,8 @@ makes it `active` at once (`fact.api.onboarding_activation`). Nothing runs eithe
 before it has a runner of its own, its setup included.
 
 `GET /projects/{project}/onboarding` is what the page's checklist and its prompt need: whether the project is still
-onboarding, what is wrong with the `.fact/project.yaml` its home's default branch has (`config_problem`), and the facts
+onboarding, what is wrong with the `.fact/project.yaml` its home's default branch has (`config_problem`) or why
+fact could not read the home (`access_problem`: GitHub failed, the App is not there), and the facts
 the prompt for the person's agent is written from (the home, its pool, this factory's fact version and the ref its
 `fact-check` runs at, the docs for agents at that version, the starter files). `POST /projects/{project}/onboarding/check`
 reads the home again and makes the project live if its file reads now: the page's Check again, where no webhook tells it
@@ -26,7 +27,7 @@ from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.home_admin import grant_registrant, require_home_admin
 from fact.api.onboarding import read_home, register
-from fact.api.onboarding_activation import activate_if_ready, config_problem
+from fact.api.onboarding_activation import HomeProblem, activate_if_ready, home_problem
 from fact.api.project_home import HomeError
 from fact.api.projects import is_onboarding, projects_by_home
 from fact.api.routers.projects import find_project, project_out
@@ -51,8 +52,8 @@ router = APIRouter(prefix="/api/v1")  # each route declares its class
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 PROJECT_NAME_MAX_CHARS = 200
-# fact's docs for agents, one folder per fact version (`docs/spec/site.md`, Docs)
-AGENT_DOCS_URL = "https://sofact.dev/docs/agents/{version}/"
+# fact's docs for agents, which each factory serves on its own address for the version it runs (`docs/spec/site.md`, Docs)
+AGENT_DOCS_PATH = "/docs/agents/{version}/"
 
 
 class ProjectCreate(BaseModel):
@@ -85,12 +86,13 @@ class Onboarding(BaseModel):
     status: str  # `onboarding`, or `active` once its home holds a valid `.fact/`
     # why the `.fact/project.yaml` its home's default branch has does not make it live; None: none yet, or it is live
     config_problem: str | None = None
+    access_problem: str | None = None  # why fact could not read the home just now, which says nothing of its file
     home: str
     default_branch: str
     task_source: TaskSourceChoice  # New project's choice: the home's issues, or fact's own tasks
     runner_pool: str  # the pool the starter `project.yaml` declares, which Connect a runner joins
     fact_version: str  # this factory's
-    docs_url: str  # fact's docs for agents at that version
+    docs_url: str  # fact's docs for agents at that version, on this factory's address
     check_command: str  # `fact-check` at the factory's commit, one line for the person's shell
     webhooks: bool  # a push tells the page by itself; off, the page has Check again
     starter_files: list[StarterFile] = Field(default_factory=list)
@@ -144,7 +146,7 @@ async def check_onboarding(project: str, request: Request, session: Session) -> 
 
 async def _onboarding(request: Request, session: AsyncSession, row: Project) -> Onboarding:
     settings = request.app.state.settings
-    problem = await config_problem(settings, row) if is_onboarding(row) else None
+    problem = await home_problem(settings, row) if is_onboarding(row) else HomeProblem()
     branch = await _default_branch(session, row)
     choices = OnboardingChoices.stored(row.onboarding_choices)
     sha, version = getattr(request.app.state, "factory_version", (None, VERSION))
@@ -152,13 +154,14 @@ async def _onboarding(request: Request, session: AsyncSession, row: Project) -> 
     return Onboarding(
         project=row.name,
         status=row.status,
-        config_problem=problem,
+        config_problem=problem.config,
+        access_problem=problem.access,
         home=row.home_repo,
         default_branch=branch,
         task_source=choices.task_source,
         runner_pool=SCAFFOLD_POOL,
         fact_version=version,
-        docs_url=AGENT_DOCS_URL.format(version=version),
+        docs_url=(settings.ui.url or settings.api_url).rstrip("/") + AGENT_DOCS_PATH.format(version=version),
         check_command=check_line(sha or FACT_REF),
         webhooks=settings.github_webhooks,
         starter_files=[StarterFile(path=f"{FACT_DIR}/{p}", content=c) for p, c in starter_files(spec).items()],

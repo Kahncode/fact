@@ -21,6 +21,7 @@ service reads its issues within seconds, then fills its pool.
 """
 
 from datetime import UTC, datetime
+from typing import NamedTuple
 
 import httpx
 from fact.api import analytics_tasks
@@ -52,15 +53,24 @@ async def _valid_config(settings: Settings, project: Project) -> ProjectConfig:
     return config
 
 
-async def config_problem(settings: Settings, project: Project) -> str | None:
-    """Return why the home's `.fact/project.yaml` does not make the project live; None when there is none yet."""
+class HomeProblem(NamedTuple):
+    """What keeps an onboarding project from going live, told apart by who can fix it; both None: no file yet."""
+
+    config: str | None = None  # the `.fact/project.yaml` pushed is wrong: the project's to fix
+    access: str | None = None  # fact could not read the home (GitHub failed, the App is not there): says nothing of it
+
+
+async def home_problem(settings: Settings, project: Project) -> HomeProblem:
+    """Read the home and return what is wrong with its `.fact/project.yaml`, or why it could not be read."""
     try:
         await _valid_config(settings, project)
     except HomeNoConfigError:
-        return None
+        return HomeProblem()
+    except HomeConfigError as exc:
+        return HomeProblem(config=str(exc))
     except HomeError as exc:
-        return str(exc)
-    return None
+        return HomeProblem(access=str(exc))
+    return HomeProblem()
 
 
 async def activate(settings: Settings, session: AsyncSession, project: Project) -> None:

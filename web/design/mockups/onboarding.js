@@ -14,10 +14,12 @@
     (fix
       ? `fact cannot read the \`.fact/\` on \`main\` of \`${REPO}\`, in this checkout, so the project \`${NAME}\` is not live yet. fact is a software factory: it turns a repository's tasks into reviewed pull requests, running coding agents through the workflows \`.fact/\` names. Your job is to fix \`.fact/\` so fact can read it.\n\nWhat fact says:\n\n\`\`\`text\n${PROBLEM}\n\`\`\`\n\n`
       : `You are setting up fact on \`${REPO}\`, in this checkout. fact is a software factory: it turns a repository's tasks into reviewed pull requests, running coding agents through the workflows its \`.fact/\` folder names. Your job is to write that folder so fact can run this project's tasks.\n\n`) +
-    `fact's docs for agents, at the version this factory runs (fact 0.28.0): https://sofact.dev/docs/agents/0.28.0/\n\nRead them before you write anything, and write for that version only.\n\nStart from these files, written for the project \`${NAME}\`. Its tasks are the GitHub issues of \`${REPO}\`. Its runs go to the runner pool \`default\`; keep it.\n\n\`.fact/project.yaml\`:\n\n\`\`\`yaml\nname: ${NAME}\nfact: ~0.28\nextends: stock\n…\n\`\`\`\n\nBefore you push, run fact's check at this factory's version. It needs only \`uv\`, nothing of fact installed:\n\n\`\`\`sh\nuvx --python 3.15 --from 'fact-sdk @ git+https://github.com/Kahncode/fact@3e1f9c2…#subdirectory=sdk' fact-check .fact\n\`\`\``;
+    `fact's docs for agents, at the version this factory runs (fact 0.28.0): https://app.sofact.dev/docs/agents/0.28.0/\n\nRead them before you write anything, and write for that version only.\n\nStart from these files, written for the project \`${NAME}\`. Its tasks are the GitHub issues of \`${REPO}\`. Its runs go to the runner pool \`default\`; keep it.\n\n\`.fact/project.yaml\`:\n\n\`\`\`yaml\nname: ${NAME}\nfact: ~0.28\nextends: stock\n…\n\`\`\`\n\nBefore you push, run fact's check at this factory's version. It needs only \`uv\`, nothing of fact installed:\n\n\`\`\`sh\nuvx --python 3.15 --from 'fact-sdk @ git+https://github.com/Kahncode/fact@3e1f9c2…#subdirectory=sdk' fact-check .fact\n\`\`\``;
   const agentPrompt = (fix) => `<div class="fx-agentprompt"><div class="top"><span>Paste this into your coding agent, in your checkout of ${mono(REPO)}.</span>${btn("Copy prompt", { variant: "default", size: "sm", icon: "copy" })}</div><pre aria-label="The prompt">${prompt(fix).replaceAll("<", "&lt;")}</pre></div>`;
   const waiting = (webhooks) => `<div class="fx-waiting" role="status"><span>${dot("running", "pulse")}Waiting for ${mono(".fact/")} on ${mono("main")}</span>${webhooks ? "" : btn("Check again", { size: "sm", icon: "sync" })}</div>`;
   const problem = note("error", "failed", `<b>The ${mono(".fact/project.yaml")} on ${mono("main")} does not read.</b> ${PROBLEM}. Give your agent this prompt to fix it.`);
+
+  const unread = note("error", "failed", `<b>fact could not read ${mono(REPO)} on GitHub.</b> cannot read .fact/project.yaml of ${REPO}: GitHub answered 502`);
 
   /** The checklist: each step a dot and its title, the open one unfolded under it. */
   const step = (state, title, body = "") => {
@@ -26,7 +28,7 @@
     return `<li${state === "open" ? ' aria-current="step"' : ""}><div class="h">${dot(status)}<span>${title}</span></div>${open && body ? `<div class="body">${body}</div>` : ""}</li>`;
   };
   const steps = (config, runner) => `<ol class="fx-steps">${step("done", `fact reaches ${mono(REPO)}`)}${config}${runner}</ol>`;
-  const configOpen = ({ fix = false, webhooks = true } = {}) => step("open", `${mono(".fact/project.yaml")} reads on ${mono("main")}`, `${fix ? problem : ""}${agentPrompt(fix)}${waiting(webhooks)}`);
+  const configOpen = ({ fix = false, down = false, webhooks = true } = {}) => step("open", `${mono(".fact/project.yaml")} reads on ${mono("main")}`, `${down ? unread : ""}${fix ? problem : ""}${agentPrompt(fix)}${waiting(webhooks && !down)}`);
   const configDone = step("done", `${mono(".fact/project.yaml")} reads on ${mono("main")}`);
   const ABANDON = `<div>${btn("Abandon", { icon: "delete" })}</div>`;
   const abandonDialog = dialog(
@@ -50,6 +52,7 @@
     "Waiting for .fact/": () => steps(configOpen(), step("todo", "Connect a runner")) + ABANDON,
     "No webhooks: Check again": () => steps(configOpen({ webhooks: false }), step("todo", "Connect a runner")) + ABANDON,
     "The config pushed does not read": () => steps(configOpen({ fix: true }), step("todo", "Connect a runner")) + ABANDON,
+    "The home cannot be read": () => steps(configOpen({ down: true }), step("todo", "Connect a runner")) + ABANDON,
     "A member reads": () => steps(configOpen(), step("todo", "Connect a runner")),
     "Abandon asks first": () => steps(configOpen(), step("todo", "Connect a runner")) + ABANDON + abandonDialog,
   };

@@ -9,7 +9,8 @@ import { StatusDot } from "@/components/ui/status-dot";
 
 // The config step, open until the home's `.fact/project.yaml` reads (docs/spec/onboarding.md, What the page shows):
 // what is wrong with the last one pushed, if anything; the prompt for the person's agent (the fix's when one is wrong);
-// then that fact waits for it, with Check again where no webhook tells the page of a push.
+// then that fact waits for it, with Check again where no webhook tells the page of a push. A home fact could not read
+// (GitHub failed, the App is not there) says so and keeps the setup prompt: nothing is known to be wrong in `.fact/`.
 
 export function ConfigStep({ onboarding }: { onboarding: Onboarding }) {
   const check = useCheckAgain(onboarding.project);
@@ -17,6 +18,14 @@ export function ConfigStep({ onboarding }: { onboarding: Onboarding }) {
   const prompt = problem ? fixPrompt(onboarding, problem) : setupPrompt(onboarding);
   return (
     <>
+      {onboarding.access_problem && (
+        <Callout tone="error" role="alert">
+          <span className="font-semibold">
+            fact could not read <span className="font-mono">{onboarding.home}</span> on GitHub.
+          </span>{" "}
+          {onboarding.access_problem}
+        </Callout>
+      )}
       {problem && (
         <Callout tone="error" role="alert">
           <span className="font-semibold">
@@ -35,7 +44,7 @@ export function ConfigStep({ onboarding }: { onboarding: Onboarding }) {
             <span className="font-mono">{onboarding.default_branch}</span>
           </span>
         </span>
-        {!onboarding.webhooks && (
+        {(!onboarding.webhooks || onboarding.access_problem) && (
           <Button
             writes
             type="button"

@@ -21,7 +21,7 @@ const ONBOARDING: Schemas["Onboarding"] = {
   task_source: "github",
   runner_pool: "default",
   fact_version: "0.28.0",
-  docs_url: "https://sofact.dev/docs/agents/0.28.0/",
+  docs_url: "https://app.sofact.dev/docs/agents/0.28.0/",
   check_command:
     "uvx --python 3.15 --from 'fact-sdk @ git+https://github.com/Kahncode/fact@abc#subdirectory=sdk' fact-check .fact",
   webhooks: true,
@@ -78,6 +78,15 @@ test("a pushed config that does not read says what is wrong, and the prompt fixe
   expect(screen.getByLabelText("The prompt")).toHaveTextContent(
     /What fact says: ```text unknown key: pool\. ```/,
   );
+});
+
+test("a home fact could not read says so, keeps the setup prompt and offers Check again", async () => {
+  serve({ access_problem: "cannot read .fact/project.yaml of example/widgets: 502" });
+  open();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("example/widgets: 502");
+  expect(screen.getByLabelText("The prompt")).toHaveTextContent("You are setting up fact");
+  expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
 });
 
 test("without webhooks, Check again reads the home and moves the page on once it reads", async () => {

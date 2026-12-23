@@ -38,6 +38,7 @@ class FakeHome:
     """
 
     project_yaml: str | None = None
+    project_yaml_down: bool = False  # reading `.fact/project.yaml` fails
     granted: dict[str, str] = field(default_factory=lambda: dict(NEEDED))  # the App's permissions on the home
     archived: bool = False
     permissions: dict[str, str] = field(default_factory=dict)  # login -> its permission on the home
@@ -77,6 +78,8 @@ class FakeHome:
         return httpx.Response(404, json={"message": "Not Found"})
 
     def _contents(self, path: str) -> httpx.Response:
+        if path == ".fact/project.yaml" and self.project_yaml_down:
+            return httpx.Response(502, json={"message": "Bad Gateway"})
         if path == ".fact/project.yaml" and self.project_yaml is not None:
             return httpx.Response(200, text=self.project_yaml)
         if path.startswith(".fact/schedules"):
