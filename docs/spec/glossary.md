@@ -65,6 +65,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Dropped**: said of a task closed without being done: not planned, or a duplicate.
 - **Task mirror**: fact's copy of its projects' tasks as last read from the tracker. It is a cache, never the truth.
 - **Task sync**: what keeps the mirror current.
+- **Starved (project)**: an active, unpaused project with no run going but those waiting on a person, no task next up, and no project problem that holds its runs: it has nothing to start. Home's Inbox shows it as **Nothing is running** ([ui-home.md](ui-home.md#homes-inbox)).
 
 ### Workflows and versions
 
