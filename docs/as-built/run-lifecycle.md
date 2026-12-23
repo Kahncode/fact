@@ -16,7 +16,7 @@ Workflow code is replayed, so reading settings would let a configuration change 
 
 ## The default workspace
 
-The run's workspace is prepared the first time a step needs it. A project never passes a workspace to a step.
+The run's workspace is prepared the first time a step needs it. A project never passes a workspace to a step. A [restart](scheduler.md#slots) holds no slot yet, so it waits for one before the workspace is prepared.
 
 1. `prepare_workspace` gives the checkout. Agent sessions saved before a long wait are put back in it.
 2. Each repository's `setup` runs, before anything else touches the workspace. One that does not pass ends the run `needs_human` (`setup ended <outcome>: <summary>`).
@@ -99,7 +99,7 @@ A planning run's end never closes or holds the task it plans when it ends `stopp
 - A change set left `open` sends `prs_ready`, except an editing session's PR, whose person reviews it already.
 - A change set fact merged itself sends nothing.
 - `nothing_to_do` sends `run_finished` as a warning.
-- Any other end sends `run_finished` only for a run a person started. A scheduler's run that ended well is routine progress.
+- Any other end sends `run_finished` only for a run a person started. A scheduler's run, or a restart, that ended well is routine progress.
 - A planning run's `stopped` sends nothing: its draft waits in Chats.
 - A run a plan's commit stopped at its gate sends nothing and does not hold its task ([Planning](planning.md#what-becomes-of-the-sessions-task)).
 

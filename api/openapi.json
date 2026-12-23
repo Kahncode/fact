@@ -8255,6 +8255,7 @@
           "scheduler",
           "plan",
           "score",
+          "restart",
           "benchmark"
         ],
         "title": "RunTrigger",
@@ -10008,7 +10009,7 @@
         "type": "object"
       },
       "SlotRequest": {
-        "description": "A run whose long wait ended with work to do, asking for a slot: granted before any new task, oldest first.",
+        "description": "A run asking for a slot, its long wait over or a restart: granted before any new task, oldest first.",
         "properties": {
           "asked_at": {
             "format": "date-time",
@@ -10018,6 +10019,11 @@
           "project": {
             "title": "Project",
             "type": "string"
+          },
+          "restart": {
+            "default": false,
+            "title": "Restart",
+            "type": "boolean"
           },
           "run_id": {
             "title": "Run Id",

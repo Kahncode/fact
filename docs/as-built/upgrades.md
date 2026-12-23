@@ -95,7 +95,7 @@ The new pin is prepared but not made current. The upgrade then goes through thre
 
 1. **Stopping.** The scheduler is turned off, and each open run is stopped with the reason `breaking upgrade`. Once all have ended, the open runs are listed again, as a start under way may have added one.
 2. **Upgrading.** The pin is made current and its generation started, and the API migrates. Once its worker is through its start, the older generations are stopped and forgotten.
-3. **Restarting.** Each stopped run's task is started again as a manual start that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
+3. **Restarting.** Each stopped run's task is started again as a [restart](scheduler.md#slots) that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
 
 A run that ended another way meanwhile (merged, closed, needing a person) is not started again. A start the API refuses is logged and skipped.
 
@@ -125,7 +125,7 @@ A run on an older version goes on there, computing, waiting for CI or waiting on
 
 The stop is graceful, with the reason `upgrade`. A run not stopped after `upgrade.stop_limit` (10 min) is terminated.
 
-Once the run shows `stopped`, its task starts again as a manual start, from the pushed branch and the PR. The new run gets the handoff note, except after a termination, which leaves none. A start the API refuses is recorded as a note and not repeated.
+Once the run shows `stopped`, its task starts again as a [restart](scheduler.md#slots), held by a pool's pause and the project's budget, from the pushed branch and the PR. The new run gets the handoff note, except after a termination, which leaves none. A start the API refuses is recorded as a note and not repeated.
 
 Each run is recorded through the API before it is asked to stop (`upgrade_restarts`). A control worker restarted part way then finds it, terminates it on time and starts its task.
 
@@ -141,7 +141,7 @@ A hosted deploy puts the new API in place while the old workers still call it, s
 4. It deploys. When the apply or the deploy fails and the API does not run the commit, it withdraws the upgrade (`DELETE`). A step that fails once the API runs it (the Supabase emails) withdraws nothing: the new version's control worker carries the upgrade out, as a withdraw would start the tasks again on the old workers.
 5. The control worker's cloud upgrade says at each check which version it serves, once the API's version is current there (`POST /api/v1/upgrade/breaking/served`). An open upgrade to that version, the API's own, is then carried out.
 
-Once the upgrade has ended, the task of each recorded run that shows `stopped` starts again as a manual start with `override_deps`, with its handoff note unless the run was terminated; a run that ended another way is only recorded, with a note. The upgrade's end is committed before any of these starts, so its own hold never refuses them. The pools then fill as after a halt's release.
+Once the upgrade has ended, the task of each recorded run that shows `stopped` starts again as a [restart](scheduler.md#slots) with `override_deps`, held by a pool's pause and the project's budget, with its handoff note unless the run was terminated; a run that ended another way is only recorded, with a note. The upgrade's end is committed before any of these starts, so its own hold never refuses them. The pools then fill as after a halt's release.
 
 The restarts run on the API's next call that moves the upgrade on: the deploy's withdraw, a read, or the control worker's next check.
 

@@ -9,7 +9,7 @@ output (`fact.core.experiments.ExperimentReport`); an experiment's reports are t
 
 **Analyze** (`POST /projects/{project}/experiments/{name}/analyze`) starts one (`start_analysis`), and so does the
 experiment's `analyze` cron (UTC): each task sync pass starts the analyses whose cron fired since the experiment's last
-analysis, or since its first exposure when it has none (`start_due_analyses`). A task keeps one run at a time: an
+analysis, or since its first exposure when it has none (`start_due_analyses`). The cron's is the scheduler's start. A task keeps one run at a time: an
 analysis going makes another start 409, which the pass skips.
 """
 
@@ -92,11 +92,18 @@ async def analysis_task(session: AsyncSession, project: str, experiment: str) ->
 
 
 async def start_analysis(  # noqa: PLR0913 - the start and who asked for it
-    state: State, session: AsyncSession, project: str, experiment: str, *, user: int | None = None, author: str = ""
+    state: State,
+    session: AsyncSession,
+    project: str,
+    experiment: str,
+    *,
+    user: int | None = None,
+    author: str = "",
+    by_cron: bool = False,
 ) -> RunStarted:
-    """Start a run of the experiment's analysis task; refusals raise `HTTPException` (409 while one runs)."""
+    """Start a run of the experiment's analysis task, a person's start unless `by_cron`; refusals raise `HTTPException`."""
     task = await analysis_task(session, project, experiment)
-    body = RunStart(task_key=task.key, project=project, override_deps=True)
+    body = RunStart(task_key=task.key, project=project, override_deps=True, scheduled=by_cron)
     started = await start_task(state, body, session, user=user, author=author)
     log.info("experiment_analysis_started", project=project, experiment=experiment, run_id=started.run_id)
     return started
@@ -159,8 +166,10 @@ async def start_due_analyses(state: State, now: datetime | None = None) -> list[
                 if anchor is None or _utc(fired) <= _utc(anchor):
                     continue
                 try:
-                    run = await start_analysis(state, session, project.name, name)
-                except HTTPException as exc:  # one going, its project refused: the next pass tries again
+                    run = await start_analysis(state, session, project.name, name, by_cron=True)
+                except (
+                    HTTPException
+                ) as exc:  # one going, its project refused or its pool full: the next pass tries again
                     log.info("experiment_analysis_skipped", project=project.name, experiment=name, detail=exc.detail)
                     continue
                 started.append(run.run_id)

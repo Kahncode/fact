@@ -16,7 +16,7 @@ supervisor, then moves it on every `CHECK_INTERVAL_S`, each phase recorded in `<
    worker is through its start, stop the older generations. A pin made current after that (`fact use`, such as the
    VS Code task's before a restarted `fact dev`) replaces the upgrade's: the runs are already stopped, so the upgrade
    goes on to that pin instead of setting its own back;
-3. `restarting`: start each recorded task again as a manual start (which releases its hold; the new run gets the
+3. `restarting`: restart each recorded task (`RunStart.restart_of`, which releases its hold; the new run gets the
    stopped run's handoff), restore the scheduler's state, delete the file.
 
 An API that cannot be reached (it restarts) is retried at the next check. A run that will not stop keeps the upgrade

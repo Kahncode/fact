@@ -227,23 +227,26 @@ async def project_pool_load(settings: Settings, session: AsyncSession, pool: str
 
 
 async def pool_held(session: AsyncSession, pool: RunnerPoolSettings) -> tuple[str, Hold | None] | None:
+    """Why the pool takes no new task, whatever its candidates: its pause (`pool_paused`), or no runner capacity."""
+    pause = (await effective_pauses([pool], session)).get(pool.name)
+    if pause is not None:
+        return pause.detail(), Hold.POOL_PAUSED
+    reason = await no_capacity(session, pool)
+    return (reason, None) if reason else None
+
+
+async def no_capacity(session: AsyncSession, pool: RunnerPoolSettings) -> str:
     """
-    Why the pool takes no new task, whatever its candidates: its pause (`pool_paused`), or no runner capacity.
+    Why the pool's runners take no new run, its cap and pause aside; "" when they do.
 
     A `github` pool has no runners waiting for work: each run dispatches its own job, so its cap holds it, and no
     long-lived runner of its project's pools connected: the project's workflows run on those runners
     (`docs/spec/project-isolation.md`, Project isolation; the factory's run in the control worker).
     """
-    pause = (await effective_pauses([pool], session)).get(pool.name)
-    if pause is not None:
-        return pause.detail(), Hold.POOL_PAUSED
     found = await connected(session, datetime.now(UTC))
     if pool.runner_workflow is not None:
         owner = pool_owner(pool.name)
         if is_factory(owner) or any(pool_owner(key) == owner and seen for key, seen in found.items()):
-            return None
-        return f"no long-lived runner of project {owner}'s pools is connected to run its workflows", None
-    runners = found.get(pool.name, [])
-    if hold := capacity_hold(pool.name, runners):
-        return hold, None
-    return None
+            return ""
+        return f"no long-lived runner of project {owner}'s pools is connected to run its workflows"
+    return capacity_hold(pool.name, found.get(pool.name, []))

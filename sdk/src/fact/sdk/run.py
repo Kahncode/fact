@@ -167,6 +167,8 @@ class Run(RunWorkspace):
 
     def start(self, run_input: RunInput) -> None:
         self._input = run_input
+        if run_input.starts_without_slot:
+            self.slots.start_without()
 
     @property
     def input(self) -> RunInput:
