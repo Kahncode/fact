@@ -2,13 +2,13 @@ import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-// AI edit's chat against the seeded API (`scripts/seeded_api.py`): Settings' AI edit starts `demo`'s edit, the factory's
+// AI edit's chat against the seeded API (`scripts/seeded_api.py`): Settings' AI edit starts `demo`'s edit, the built-in
 // `edit` workflow, for which `seeded_edit` stands in: the agent speaks first, `fact-check` has not run before a
 // message, a message gets a reply, a `.fact/project.yaml` change and a passing `fact-check`; Open PR records a made-up
 // PR and ends the run, Pause ends it keeping its draft.
 
 /** The edit's own chat, beside the Chats list. */
-const EDIT_URL = /\/projects\/demo\/chats\/fact(:|%3A)_factory(\/|%2F)edit-\d+$/;
+const EDIT_URL = /\/projects\/demo\/chats\/fact(:|%3A)demo(\/|%2F)edit-\d+$/;
 
 /** Settings' AI edit: the edit starts and its chat opens on the agent's first message. */
 async function startEdit(page: Page) {

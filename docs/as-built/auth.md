@@ -79,9 +79,7 @@ A resolver finds the project from the project's name, a run id, a task key, a ga
 
 An artifact key with an empty, `.` or `..` segment names no run. Why: the store would resolve `runs/a/../b/x` to run `b` while the prefix reads `a`, so the check would guard the wrong project.
 
-A factory run that works for a project takes its access from that project: an AI edit from the project it edits. A `write` on such a run needs `admin` on that project, so its admins answer its gates, stop it and use its session, and its members and viewers read it.
-
-Once that project is gone, the run is the factory project's.
+An AI edit's run is the project's own, but a `write` on it needs `admin` on the project, as it changes `.fact/`: its admins answer its gates, stop it and use its session, and its members and viewers read it.
 
 ## Roles
 

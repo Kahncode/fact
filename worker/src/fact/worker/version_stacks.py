@@ -26,6 +26,11 @@ def stack_key(version: ProjectWorkflows) -> tuple[str, str]:
     return version.project, version.version
 
 
+def pool_stack_key(version: ProjectWorkflows) -> tuple[str, str]:
+    """Return the key of a version's workers on its pool alone: one stack per pool (`builtin_versions.py`)."""
+    return version.project, f"{version.version}@{version.pool.name}"
+
+
 class _OwnTask:
     """A version's workers, entered and exited in one task of their own: what a fatal error of theirs cancels."""
 
@@ -69,15 +74,19 @@ class _OwnTask:
 
 
 class WorkerStacks:
-    """The running workers of each version, keyed by (project, build id)."""
+    """The running workers of each version, keyed by (project, build id) unless `key` says otherwise."""
 
-    def __init__(self, start: Callable[[ProjectWorkflows], AbstractAsyncContextManager[object]]) -> None:
-        self._start = start
+    def __init__(
+        self,
+        start: Callable[[ProjectWorkflows], AbstractAsyncContextManager[object]],
+        key: Callable[[ProjectWorkflows], tuple[str, str]] = stack_key,
+    ) -> None:
+        self._start, self._key = start, key
         self._stacks: dict[tuple[str, str], AsyncExitStack | _OwnTask] = {}
 
     def running(self, version: ProjectWorkflows) -> bool:
         """Return whether this project's version has its workers: started, and not ended by a fatal error since."""
-        stack = self._stacks.get(stack_key(version))
+        stack = self._stacks.get(self._key(version))
         return stack.running() if isinstance(stack, _OwnTask) else stack is not None
 
     def serves(self, project: str) -> bool:
@@ -92,15 +101,15 @@ class WorkerStacks:
         if not is_factory(version.project):
             own = _OwnTask(self._start(version), version)
             await own.started()
-            self._stacks[stack_key(version)] = own
+            self._stacks[self._key(version)] = own
             return
         async with AsyncExitStack() as stack:
             await stack.enter_async_context(self._start(version))
-            self._stacks[stack_key(version)] = stack.pop_all()
+            self._stacks[self._key(version)] = stack.pop_all()
 
     async def stop(self, version: ProjectWorkflows) -> None:
         """Stop this project's version's workers, and only those."""
-        stack = self._stacks.pop(stack_key(version), None)
+        stack = self._stacks.pop(self._key(version), None)
         if stack is not None:
             await stack.aclose()
 

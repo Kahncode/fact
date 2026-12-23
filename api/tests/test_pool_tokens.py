@@ -155,10 +155,8 @@ async def test_a_token_of_one_projects_pool_is_refused_for_another_projects_pool
     assert (await client.put("/api/v1/runner/heartbeat", json=beat, headers=acme)).status_code == 403  # noqa: PLR2004
     pause = {"until": "2099-01-01T00:00:00Z", "reason": "five_hour at 91%"}
     assert (await client.put("/api/v1/pools/fact/docker/pause", json=pause, headers=acme)).status_code == 403  # noqa: PLR2004
-    assert {p["name"] for p in (await client.get("/api/v1/runner/projects", headers=acme)).json()} == {
-        "acme",
-        "_factory",  # the factory project is on every pool: its AI edit runs on its subject's
-    }
+    projects = (await client.get("/api/v1/runner/projects", headers=acme)).json()
+    assert {p["name"] for p in projects} == {"acme"}  # never the factory's: AI edit is the project's own run
     own = {"machine_id": "machine-1", "pools": [{"pool": ACME_POOL, "slots": 1, "free": 1}]}
     assert (await client.put("/api/v1/runner/heartbeat", json=own, headers=acme)).status_code == HTTPStatus.OK
 
@@ -174,11 +172,7 @@ async def test_one_runner_with_the_tokens_of_two_pools_reaches_the_runs_of_both(
     pools = [{"pool": FACT_POOL, "slots": 1, "free": 0}, {"pool": ACME_POOL, "slots": 2, "free": 2}]
     beat = await client.put("/api/v1/runner/heartbeat", json={"machine_id": "machine-1", "pools": pools}, headers=both)
     assert beat.status_code == HTTPStatus.OK
-    assert {p["name"] for p in (await client.get("/api/v1/runner/projects", headers=both)).json()} == {
-        "_factory",
-        "acme",
-        "fact",
-    }
+    assert {p["name"] for p in (await client.get("/api/v1/runner/projects", headers=both)).json()} == {"acme", "fact"}
     revoked = both | {"X-Fact-Pool-Tokens": "fact_pool_unknown"}  # any token not valid refuses the request
     assert (await client.get("/api/v1/runner/projects", headers=revoked)).status_code == HTTPStatus.UNAUTHORIZED
 

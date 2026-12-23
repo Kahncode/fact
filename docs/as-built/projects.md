@@ -30,7 +30,7 @@ Each start also refreshes the repositories of the active projects that have a lo
 
 ## The factory project
 
-`_factory` is the project for the factory's own work: AI edit, analysis and a gate's chat. The API registers it at each start, and it is internal, never public and never deleted. Everything else about it is in [the factory project](factory-project.md).
+`_factory` is the project for the factory's own work, which has no workflow today. The API registers it at each start, and it is internal, never public and never deleted. Everything else about it is in [the factory project](factory-project.md).
 
 Its config needs no repositories and no default workflow.
 
@@ -114,7 +114,7 @@ It refuses an open run instead of stopping it, so the deletion stays one transac
 
 The transaction removes its notifications, runs with all their records, instructions, scores, benchmarks, task mirror rows, roles, audit rows, repositories and the project. It also removes the sync cursors of repositories no other project syncs.
 
-Only this explicit deletion, which onboarding's Abandon is too, removes history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md). The factory's own runs that worked for the project stay, and stop naming it.
+Only this explicit deletion, which onboarding's Abandon is too, removes history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
 
 A new table keyed to a project or its runs must be added to `delete_rows` (`api/src/fact/api/project_delete.py`).
 

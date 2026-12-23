@@ -131,7 +131,7 @@ An assignment says what a run could have done; an exposure says its code reached
 
 ### Analysis
 
-The factory's `analyze` workflow analyses an experiment ([factory project](factory-project.md)). It reads the exposed live runs of each arm that ended. Dry, scoring and [forced](#run-on-a-task) runs are left out, though a dry run records its exposures too. The arms of the experiment's page, its exposed runs and the sampled transcripts read the same runs (`fact.api.experiments`).
+fact's built-in `analyze` workflow analyses an experiment ([built-in workflows](builtin-workflows.md)). It reads the exposed live runs of each arm that ended. Dry, scoring and [forced](#run-on-a-task) runs are left out, though a dry run records its exposures too. The arms of the experiment's page, its exposed runs and the sampled transcripts read the same runs (`fact.api.experiments`).
 
 Arms compare by medians, each with a 90% bootstrap interval, whole and split by work type and by complexity. Volumes are small, so a mean would follow one outlier, and a variant may help one sort of task and hurt another. The bootstrap is seeded: the same runs give the same intervals.
 

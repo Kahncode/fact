@@ -20,7 +20,7 @@ from fact.core.models import Project, Run
 from fact.core.run_links import run_link
 from fact.core.started_tasks import StartedRun, StartedTasks
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[RUNNER, runner(run=True)])
@@ -43,7 +43,7 @@ async def list_started_tasks(
         select(Run, Project.name)
         .join(Project, Project.id == Run.project_id)
         .where(Run.task_key.in_(key), Run.trigger != RunTrigger.PLAN)
-        .where(or_(Run.project_id == project_id, Run.for_project_id == project_id))
+        .where(Run.project_id == project_id)
         .order_by(Run.created_at, Run.id)
     )
     settings = request.app.state.settings

@@ -28,12 +28,17 @@ OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 
 
 class PinnedOut(BaseModel):
-    """A project version open runs are pinned to: its build id and the home SHA it was loaded at."""
+    """
+    A project version open runs are pinned to: its build id and the home SHA it was loaded at.
+
+    `built_in`: fact's built-in workflows served for the project (`builtin-<project>`), at the factory SHA.
+    """
 
     project: str
     build_id: str  # `<factory SHA[:12]>+<config version>`, the runs' `worker_version`
     home_sha: str | None
     config_version: str | None
+    built_in: bool = False
 
 
 class OpenVersionOut(BaseModel):
@@ -133,17 +138,23 @@ async def version(
     """Return the API's version and every version with open runs, with the project versions they are pinned to."""
     rows = (
         await session.execute(
-            select(Project.name, Run.worker_version, Run.home_sha, Run.config_version)
+            select(Project.name, Run.worker_version, Run.home_sha, Run.config_version, Run.built_in)
             .join(Project, Project.id == Run.project_id)
             .where(Run.status.in_(OPEN), Run.worker_version.is_not(None))
         )
     ).all()
     known = {v.factory_sha[:SHORT_SHA]: v for v in (await session.scalars(select(FactoryVersion))).all()}
     grouped: dict[str, tuple[int, dict[tuple[str, str], PinnedOut]]] = {}
-    for project, build_id, home_sha, config_version in rows:
+    for project, build_id, home_sha, config_version, built_in in rows:
         short = build_id.partition("+")[0]
         count, pinned = grouped.get(short, (0, {}))
-        pin = PinnedOut(project=project, build_id=build_id, home_sha=home_sha, config_version=config_version)
+        pin = PinnedOut(
+            project=project,
+            build_id=build_id,
+            home_sha=home_sha,
+            config_version=config_version,
+            built_in=built_in,
+        )
         pinned.setdefault((project, build_id), pin)
         grouped[short] = (count + 1, pinned)
     found = [_open(short, known.get(short), count, list(pinned.values())) for short, (count, pinned) in grouped.items()]

@@ -1,7 +1,8 @@
 """
-AI edit's routes (`fact.api.routers.ai_edit`): a project's edit runs the factory's `edit` for it, on its pool, one at a time.
+AI edit's routes (`fact.api.routers.ai_edit`): a project's edit runs fact's built-in `edit`, its own run on its pool.
 
-The world is planning's (`planning_env`): `acme` on pool `local`, a fake Temporal and a fake GitHub App.
+The world is planning's (`planning_env`): `acme` on pool `local` with a runner connected, a fake Temporal and a fake
+GitHub App. One at a time, and offered only while its `project.yaml` reads and a runner of its pool is connected.
 """
 
 from collections.abc import AsyncIterator, Iterator
@@ -10,23 +11,25 @@ from pathlib import Path
 
 import pytest
 from fact.api import organizations
-from fact.api.auth import pool_tokens
 from fact.api.planning_sessions import edit_change_set_ended
 from fact.core.enums import ChangeSetState, OutputType
-from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
+from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import CHANGE_SET_KEY
+from fact.core.runner_models import RunnerHeartbeat
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
 from planning_env import FakeGitHub, FakeTemporal, fake_github, planner_settings, planning_app, task_row
 from run_start_env import finish
-from sqlalchemy import select
+from scheduler_env import connect_runner
+from sqlalchemy import delete, select
 from task_repo import PROJECT
 
 EDIT = f"/api/v1/projects/{PROJECT}/edit"
-KEY = f"fact:{FACTORY_PROJECT}/edit-1"
+KEY = f"fact:{PROJECT}/edit-1"
+POOL = f"{PROJECT}/local"
 PR = {"repo": "acme/home", "number": 12, "url": "https://github.test/acme/home/pull/12", "head_sha": "abc"}
 REVIEW = {"user": {"login": "bea"}, "state": "CHANGES_REQUESTED", "body": "Keep the old stage name", "path": "x"}
 
@@ -50,6 +53,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
 @pytest.fixture
 async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastAPI]:
     async with planning_app(settings, temporal) as application:
+        await connect_runner(application.state, POOL)
         yield application
 
 
@@ -74,7 +78,7 @@ async def _open_pr(app: FastAPI, run_id: str) -> None:
         await session.commit()
 
 
-async def test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_counts_for_it(
+async def test_an_edit_runs_the_builtin_edit_as_the_projects_own_run_on_its_pool(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     started = await _start(client)
@@ -82,45 +86,58 @@ async def test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_co
     assert (started["key"], started["resumed"]) == (KEY, False)
     workflow_type, spec = temporal.started[-1]
     assert temporal.routed == []  # it names its workflow, `edit`: never routed
-    assert (workflow_type, spec.project, spec.subject, spec.runner_pool) == (
-        "edit",
-        FACTORY_PROJECT,
-        PROJECT,
-        f"{PROJECT}/local",
-    )
+    assert (workflow_type, spec.project, spec.built_in, spec.runner_pool) == ("edit", PROJECT, True, POOL)
     assert [r.full_name for r in spec.repos] == ["acme/home"]  # the home alone
     assert spec.task.body == ""  # no first message: the agent speaks first
     async with app.state.sessions() as session:
         run = await session.get(Run, started["run"]["run_id"])
         acme = await session.scalar(select(Project.id).where(Project.name == PROJECT))
         assert run is not None
-        assert run.for_project_id == acme  # its pool, its Insights, its people
+        assert (run.project_id, run.built_in) == (acme, True)  # its pool, its Insights, its people
     current = (await client.get(EDIT)).json()
     assert (current["state"], current["key"], current["run_id"]) == ("running", KEY, started["run"]["run_id"])
     assert (await client.post(EDIT, json={})).status_code == HTTPStatus.CONFLICT  # one edit at a time
 
 
-async def test_an_edit_of_a_project_whose_config_does_not_read_runs_on_the_factorys_pool(
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, checkout: Path
+async def test_an_edit_starts_on_a_project_whose_workflow_files_are_invalid(
+    client: AsyncClient, temporal: FakeTemporal, checkout: Path
 ) -> None:
-    """No pool of it is known, so no runner could join it: the factory's runs the edit that fixes it, and reaches it."""
+    """Fixing them is what AI edit is for: its start reads the project's `project.yaml` alone."""
+    workflows = checkout / ".fact" / "workflows"
+    workflows.mkdir(exist_ok=True)
+    (workflows / "standard.yaml").write_text("unknown_key: 1\n", encoding="utf-8")
+
+    await _start(client, "Fix it")
+
+    workflow_type, spec = temporal.started[-1]
+    assert (workflow_type, spec.built_in) == ("edit", True)
+
+
+async def test_an_edit_of_a_project_whose_config_does_not_read_is_refused_with_its_reason(
+    client: AsyncClient, temporal: FakeTemporal, checkout: Path
+) -> None:
+    """No runner serves the built-ins of a project whose `project.yaml` does not read: no run would ever start."""
     config = checkout / ".fact" / "project.yaml"
-    valid = config.read_text(encoding="utf-8")
-    config.write_text(valid + "unknown_key: 1\n", encoding="utf-8")
+    config.write_text(config.read_text(encoding="utf-8") + "unknown_key: 1\n", encoding="utf-8")
 
-    run_id = (await _start(client, "Fix it"))["run"]["run_id"]
+    refused = await client.post(EDIT, json={"message": "Fix it"})
 
-    _, spec = temporal.started[-1]
-    assert (spec.subject, spec.runner_pool) == (PROJECT, f"{FACTORY_PROJECT}/local")
-    config.write_text(valid, encoding="utf-8")  # fixed while it runs: the run stays where it started
-    step = {"stage_id": "edit", "executor": "agent", "attempt": 1, "queued_at": "2026-01-01T00:00:00Z"}
-    for pool, status in ((f"{FACTORY_PROJECT}/local", HTTPStatus.CREATED), (f"{PROJECT}/local", HTTPStatus.FORBIDDEN)):
-        async with app.state.sessions() as session:
-            token = (await pool_tokens.create(session, pool, "pc")).token
-            await session.commit()
-        headers = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": pool}
-        answer = await client.post(f"/api/v1/runs/{run_id}/steps", json=step, headers=headers)
-        assert answer.status_code == status, answer.text
+    assert refused.status_code == HTTPStatus.CONFLICT
+    assert "project.yaml to read" in refused.json()["detail"]
+    assert temporal.started == []
+
+
+async def test_an_edit_with_no_runner_of_its_pool_connected_is_refused_with_its_reason(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    async with app.state.sessions() as session, session.begin():  # its one runner left
+        await session.execute(delete(RunnerHeartbeat))
+
+    refused = await client.post(EDIT, json={})
+
+    assert refused.status_code == HTTPStatus.CONFLICT
+    assert f"no runner of its pool {POOL} is connected" in refused.json()["detail"]
+    assert temporal.started == []
 
 
 async def test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews(
@@ -171,7 +188,7 @@ async def test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task(
     discarded = await client.post(f"{EDIT}/discard")
 
     assert discarded.status_code == HTTPStatus.OK, discarded.text
-    assert github.deleted == [f"/repos/acme/home/git/refs/heads/fact/fact-{FACTORY_PROJECT}-edit-1"]
+    assert github.deleted == [f"/repos/acme/home/git/refs/heads/fact/fact-{PROJECT}-edit-1"]
     assert (await task_row(app, KEY))[:2] == ("closed", "dropped")
     assert (await client.get(EDIT)).json()["state"] == "none"
 
@@ -183,7 +200,7 @@ async def test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task(
 async def test_an_edit_sessions_routes_are_its_projects_admins(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, role: str | None, status: HTTPStatus
 ) -> None:
-    """The run is the factory's, but its access is its subject's: its admins act, its members only read it."""
+    """The run is the project's, and it changes `.fact/`: its admins act on it, its members only read it."""
     run_id = (await _start(client))["run"]["run_id"]
     async with app.state.sessions() as session:  # a project's roles count outside the factory's own organization
         acme = await session.scalar(select(Project).where(Project.name == PROJECT))
@@ -218,7 +235,7 @@ async def test_an_edit_read_by_its_task_keeps_its_pr_once_it_merged(app: FastAPI
 
     assert (ended["state"], ended["run_id"], ended["pr"]["state"]) == ("ended", started["run"]["run_id"], "merged")
     assert (await client.get(EDIT)).json()["state"] == "none"
-    unknown = await client.get(EDIT, params={"key": f"fact:{FACTORY_PROJECT}/edit-9"})
+    unknown = await client.get(EDIT, params={"key": f"fact:{PROJECT}/edit-9"})
     assert unknown.status_code == HTTPStatus.NOT_FOUND
 
 

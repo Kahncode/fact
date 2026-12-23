@@ -58,11 +58,11 @@ async def prepare_edit(project: str, request: Request, session: Session) -> Prep
 
 @router.post("/runs/{run_id}/gates/{gate_id}/chat/prepare", dependencies=[project("write", by_gate())])
 async def prepare_gate_chat(run_id: str, gate_id: str, request: Request, session: Session) -> Prepared:
-    """Prepare the person's session of the gate's chat, kept under the project it works for; none once it closed."""
+    """Prepare the person's session of the gate's chat, kept under its task's project; none once it closed."""
     gate = await find_gate(session, run_id, gate_id)
     if not gate.is_open:
         return Prepared(prepared=False)
     task = await chat_task(session, gate)
     user = prepared_sessions.person(request.state.viewer.user_id)
-    chat = prepared_sessions.Chat(project=task.subject or "", user=user, workflow="chat", key=task.key)
+    chat = prepared_sessions.Chat(project=task.project or "", user=user, workflow="chat", key=task.key)
     return Prepared(prepared=await prepared_sessions.prepare(request.app.state, session, chat))

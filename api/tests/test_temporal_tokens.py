@@ -1,7 +1,8 @@
 """
 Temporal JWTs: a pool token gets a short-lived `<namespace>:worker` JWT that the published JWKS verifies.
 
-It reaches the namespaces of its pools' projects and the factory's (AI edit runs on any pool), never another project's.
+It reaches the namespaces of its pools' projects alone: never another project's, nor the factory's (a built-in workflow,
+AI edit included, runs in its project's own namespace).
 """
 
 from datetime import UTC, datetime, timedelta
@@ -45,7 +46,7 @@ async def test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies(app: FastAPI, cl
     claims = jwt.decode(issued.json()["token"], jwt.PyJWK(key).key, algorithms=["RS256"], options={"verify_exp": False})
     assert claims == {
         "sub": "pool:fact/docker",
-        "permissions": ["default:worker", "fact-fact:worker"],
+        "permissions": ["fact-fact:worker"],  # never the factory's `default`
         "iat": int(T0.timestamp()),
         "exp": int((T0 + timedelta(minutes=10)).timestamp()),
     }
@@ -55,7 +56,7 @@ def _permissions(issued: dict[str, str]) -> list[str]:
     return jwt.decode(issued["token"], options={"verify_signature": False})["permissions"]
 
 
-async def test_one_projects_pool_token_gets_no_jwt_for_another_projects_namespace(
+async def test_one_projects_pool_token_gets_no_jwt_for_another_projects_namespace_nor_the_factorys(
     app: FastAPI, client: AsyncClient, pem: str
 ) -> None:
     app.state.temporal_jwt = TemporalJwtSigner(pem, timedelta(minutes=10))
@@ -67,8 +68,22 @@ async def test_one_projects_pool_token_gets_no_jwt_for_another_projects_namespac
     for_factory = await client.post("/api/v1/runner/temporal-token")  # the factory's own credential serves no pool
 
     assert for_remote.status_code == HTTPStatus.OK, for_remote.text
-    assert _permissions(for_remote.json()) == ["default:worker", "fact-remote:worker"]  # never `fact-fact`
+    assert _permissions(for_remote.json()) == ["fact-remote:worker"]  # never `fact-fact`, nor the factory's `default`
     assert for_factory.status_code == HTTPStatus.FORBIDDEN
+
+
+async def test_a_factory_pool_token_gets_the_factorys_namespace_alone(
+    app: FastAPI, client: AsyncClient, pem: str
+) -> None:
+    app.state.temporal_jwt = TemporalJwtSigner(pem, timedelta(minutes=10))
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, "_factory/local", "pc")).token
+    runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
+
+    issued = await client.post("/api/v1/runner/temporal-token", headers=runner)
+
+    assert issued.status_code == HTTPStatus.OK, issued.text
+    assert _permissions(issued.json()) == ["default:worker"]
 
 
 async def test_without_a_key_no_jwt_is_issued(app: FastAPI, client: AsyncClient) -> None:

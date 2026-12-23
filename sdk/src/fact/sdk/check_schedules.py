@@ -2,7 +2,9 @@
 Check a project's schedule files, `.fact/schedules/<name>.yaml` (`fact.core.schedule_config`).
 
 Each must load (its cron 5 valid fields, exactly one of `prompt` and `body`), name a workflow the project's code defines
-(`@workflow(name)`) and, with `prompt`, name a prompt that exists under `.fact/prompts/`.
+(`@workflow(name)`) and, with `prompt`, name a prompt that exists under `.fact/prompts/`. Its `<name>` is its task's, so
+it is none fact gives its own tasks of the project (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`,
+`gate-<run id>.<gate id>`): fact would take it for one of those and never start it.
 """
 
 from collections.abc import Sequence
@@ -10,10 +12,17 @@ from pathlib import Path
 
 from fact.core.config_files import ConfigError, load_config_file
 from fact.core.project_config import FACT_DIR
-from fact.core.schedule_config import SCHEDULES_DIR, ScheduleConfig, schedule_files
+from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, ScheduleConfig, schedule_files
+from fact.core.tasks import internal_key, is_analyze_task, is_gate_chat_task, is_session_task
 from fact.sdk.base import FactWorkflow
 from fact.sdk.check_source import Problem
 from fact.sdk.check_workflows import PROMPTS, workflow_name
+
+
+def _is_facts_own(name: str) -> bool:
+    """Whether a task of this name reads as one fact creates in the project: a session's, an analysis's, a gate's chat's."""
+    key = internal_key("project", name)
+    return is_session_task(key) or is_analyze_task(key) or is_gate_chat_task(key)
 
 
 def schedule_problems(fact_dir: Path, workflows: Sequence[type[FactWorkflow]] | None) -> list[Problem]:
@@ -22,6 +31,9 @@ def schedule_problems(fact_dir: Path, workflows: Sequence[type[FactWorkflow]] | 
     problems: list[Problem] = []
     for path in schedule_files(fact_dir):
         where = f"{FACT_DIR}/{SCHEDULES_DIR}/{path.name}"
+        name = path.name.removesuffix(SCHEDULE_SUFFIX)
+        if _is_facts_own(name):
+            problems.append(Problem(where, f"{name!r} is a name fact gives its own tasks: rename the file"))
         try:
             config = load_config_file(path, ScheduleConfig)
         except ConfigError as exc:

@@ -64,6 +64,8 @@ async def copy_task(  # noqa: PLR0913 - where the task is read from, each a keyw
             found = await find_task(settings, projects, key, project.name, trust=False)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
+    if found.built_in:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} runs a built-in workflow: never benchmarked")
     task = found.check.task
     results = await first_run_results(session, project.id, task.key)
     return TaskCopy(

@@ -159,6 +159,8 @@ jobs:
       - run: uv run python -m fact.sdk.check .fact
       # the factory project's, which ships here and is loaded from the factory's pin
       - run: uv run python -m fact.sdk.check factory/.fact
+      # fact's built-in workflows (edit, analyze, chat), which ship here and every runner serves for its projects
+      - run: uv run python -m fact.sdk.check builtin/.fact
       # the site's docs for agents of this version match the SDK, and each example passes fact-check (site/README.md)
       - run: uv run python scripts/agent_docs.py --check
 
@@ -388,7 +390,7 @@ jobs:
               - "scripts/site_facts.py"
               - "scripts/agent_docs.py"
               - "scripts/agent_docs_sdk.py"
-              - "factory/.fact/prompts/shared/authoring.md"
+              - "builtin/.fact/prompts/shared/authoring.md"
 
   site:
     # The site's checks: lint, types, the signup's tests, its token CSS against tokens.json, the build. Deploying is Cloudflare's own

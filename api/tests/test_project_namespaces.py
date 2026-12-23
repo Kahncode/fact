@@ -1,7 +1,5 @@
 """
 A project's Temporal namespace: registered with the project and before its runner connects, and removed with it.
-
-The project's onboarding run is the factory project's, so it starts in the factory's own namespace.
 """
 
 from datetime import timedelta

@@ -166,11 +166,10 @@ class RunnerPools:
         log.info("runner_pool_type_changed", pool=key, type=entry.type)
 
     def namespaces(self, key: str) -> list[Client]:
-        """Where the runs of pool `key` live: its project's namespace, then the factory's (AI edit on that pool)."""
+        """Where the runs of pool `key` live: its project's namespace alone (its built-in workflows' runs too)."""
         if self._clients is None:
             return []
-        found = [self._clients.of(pool_owner(key)), self._clients.factory]
-        return found[:1] if found[0] is found[1] else found
+        return [self._clients.of(pool_owner(key))]
 
     def _hold(self, key: str) -> Callable[[], bool]:
         return lambda: key in self.switching or self._on_hold(key)

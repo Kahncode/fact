@@ -25,14 +25,14 @@ KEPT: dict[str, frozenset[str]] = {
         "created_at", "labels", "priority", "work_type", "parent", "sub_issues", "blockers", "depends_on",
         "effective_priority", "depth", "waiting_on", "updated_at", "synced_at", "relations_synced_at", "held_for",
         "trust", "untrusted_by", "untrusted_how", "trust_held_for", "route_held_for", "route_held_build", "body",
-        "prompt", "complexity", "cron", "workflow", "source_path", "due_since", "subject", "onboarding_choices",
+        "prompt", "complexity", "cron", "workflow", "source_path", "due_since", "onboarding_choices",
     }),
     "runs": frozenset({
-        "id", "workflow_id", "project_id", "task_key", "for_project_id", "workflow_type", "status", "outcome",
+        "id", "workflow_id", "project_id", "task_key", "workflow_type", "status", "outcome",
         "complexity", "trigger", "started_by", "worker_version", "home_sha", "fact_version", "config_version",
         "created_at", "started_at", "ended_at", "machine_seconds", "human_wait_seconds", "tokens_in", "tokens_out",
         "cache_read_tokens", "cache_write_tokens", "cost_usd", "cost_unknown_steps", "human_touches", "experiments",
-        "manifest", "end", "task_id", "holds_slot", "wants_slot_at", "dry", "scores_runs", "factory_pool",
+        "manifest", "end", "task_id", "holds_slot", "wants_slot_at", "dry", "scores_runs", "built_in",
     }),
     "steps": frozenset({
         "id", "run_id", "stage_id", "name", "executor", "attempt", "status", "outcome", "harness", "model",

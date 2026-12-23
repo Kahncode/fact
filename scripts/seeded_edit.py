@@ -1,7 +1,7 @@
 """
 The seeded API's AI edit runs, for the Playwright scenarios of the AI edit page.
 
-There is no worker: an AI edit start (`POST /projects/demo/edit`, the factory's `edit` workflow) is recorded running at
+There is no worker: an AI edit start (`POST /projects/demo/edit`, the built-in `edit` workflow) is recorded running at
 its `edit` step with the agent's opening message (it speaks first: what is out of date), and its interactive step is
 kept here, in memory, as the `edit` workflow would keep it. Until a message, `fact-check` has not run, so Open PR is
 refused. A message gets a reply, the PR's title and summary as the step's output, a planning checkpoint that changed

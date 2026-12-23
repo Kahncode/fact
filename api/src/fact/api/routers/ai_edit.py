@@ -5,10 +5,10 @@ A project's AI edit (`docs/spec/ui-chats.md`, AI edit; `fact.api.ai_edit`): star
 has: a draft resumes (its run gets the message, if any, as its first prompt, `RunInput.resume_message`); an edit
 whose PR is open starts a new session on the same task and work branch, its first context the conversation, the PR's
 link and its review comments (`RunInput.opening_context`; the task's body stays the person's first message) and the
-message as an instruction; otherwise a new edit task of the factory project with the project as its subject
-and the message as its body (empty: the agent speaks first). The run is a person's start (`start_task` with `plan`):
-`_factory`'s `edit` workflow, on the project's runner pool (the factory's while the project's `.fact/project.yaml` does
-not parse or validate), its cost the project's. 409 while an edit runs.
+message as an instruction; otherwise a new edit task of the project, `fact:<project>/edit-<n>`, the message its body
+(empty: the agent speaks first). The run is a person's start (`start_task` with `plan`): fact's built-in `edit`
+workflow, a run of the project on its runner pool, at its cost. 409 while an edit runs, and while AI edit is not
+offered (`offered`): the project's `.fact/project.yaml` does not read, or no runner of its pool is connected.
 
 `GET /projects/{project}/edit` reads the project's current edit: none, a draft, an open PR (its number and URL), or
 running (its run); with `?key=`, its edit of that task, the current one or one that ended (its PR merged or closed). `POST /projects/{project}/edit/discard` discards its draft as planning's Discard does
@@ -31,8 +31,8 @@ from fact.api.ai_edit import (
     create_task,
     current_edit,
     edit_of,
-    factory_id,
 )
+from fact.api.ai_edit_offer import offered
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
@@ -45,9 +45,10 @@ from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_instructions import INSTRUCTIONS_MAX_CHARS
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import ChangeSetState
-from fact.core.factory_project import FACTORY_PROJECT, is_factory
+from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project
+from fact.core.tasks import parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -74,7 +75,7 @@ class CurrentEdit(BaseModel):
     """A project's current AI edit: its state, its session task, its last run and the PR it opened."""
 
     state: EditState
-    key: str | None = None  # its session task, `fact:_factory/edit-<n>`
+    key: str | None = None  # its session task, `fact:<project>/edit-<n>`
     run_id: str | None = None  # its last run: the running one, the draft's, the one that opened the PR
     pr: EditPR | None = None  # its open PR, once a run opened it
 
@@ -119,7 +120,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
     if len(instructions) > INSTRUCTIONS_MAX_CHARS:  # a message continuing an edit is the run's instruction
         detail = f"A message continuing an edit is at most {INSTRUCTIONS_MAX_CHARS} characters"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
-    body = RunStart(task_key=key, project=FACTORY_PROJECT, override_deps=True, instructions=instructions)
+    body = RunStart(task_key=key, project=parse_key(key).project, override_deps=True, instructions=instructions)
     author = await author_of(request, session)
     return await start_task(
         request.app.state,
@@ -145,6 +146,7 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
     if is_onboarding(row):
         detail = f"{row.name} is onboarding: its first .fact/ is written by your own agent, from its onboarding page"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    await offered(request.app.state.settings, session, row)
     edit = await current_edit(session, row.name)
     if edit.state == "running" and edit.run is not None:
         detail = f"{row.name} has an AI edit running: run {edit.run.id} ({edit.task.key if edit.task else ''})"
@@ -208,10 +210,9 @@ async def discard_edit(project: str, request: Request, session: Session) -> Draf
     """
     row = await _project(session, project)
     edit = await current_edit(session, row.name)
-    owner = await factory_id(session)
-    if edit.task is None or edit.state not in {"draft", "running"} or owner is None:
+    if edit.task is None or edit.state not in {"draft", "running"}:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{row.name} has no AI edit draft to discard")
-    discarded = await discard(request, session, owner, edit.task.key, [row.home_repo])
+    discarded = await discard(request, session, row.id, edit.task.key, [row.home_repo])
     detail = {"run_id": discarded.run_id, "deleted": discarded.deleted_branches}
     await audit.record(session, request, "edit.discard", edit.task.key, project=row, detail=detail)
     await session.commit()
