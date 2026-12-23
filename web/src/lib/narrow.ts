@@ -28,6 +28,12 @@ export function useNarrow(): boolean {
 /** Inside a sheet of actions (`MoreActions`): every `Button` is one of its rows. */
 export const SheetRowsContext = createContext(false);
 
+/**
+ * Where an action of a sheet of actions shows its error (`OutsideSheet`): beside the `⋯` button, in the header, since
+ * the sheet closes on the pick and stays mounted hidden.
+ */
+export const SheetErrorsContext = createContext<HTMLElement | null>(null);
+
 /** Inside a page's sidebar on a narrow window: a `SideNav` is one button opening its items in a sheet. */
 export const SideNavInSheetContext = createContext(false);
 

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
+import { OutsideSheet } from "@/components/header-actions";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { usePlan } from "@/components/tasks/use-plan";
 import type { useRunNow } from "@/components/tasks/use-run-now";
@@ -67,9 +68,11 @@ export function PlanButton({
       </Button>
       {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
       {plan.error && (
-        <p role="alert" className="basis-full text-sm text-status-failed">
-          {plan.error.message}
-        </p>
+        <OutsideSheet>
+          <p role="alert" className="basis-full text-sm text-status-failed">
+            {plan.error.message}
+          </p>
+        </OutsideSheet>
       )}
     </>
   );
@@ -108,13 +111,15 @@ export function GoingRun({
   );
 }
 
-/** An action's error, on a line of its own under the buttons. */
+/** An action's error, on a line of its own under the buttons (outside the `⋯` sheet, `OutsideSheet`). */
 export function ActionError({ error }: { error: Error | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="basis-full text-sm text-status-failed lg:text-right">
-      {error.message}
-    </p>
+    <OutsideSheet>
+      <p role="alert" className="basis-full text-sm text-status-failed lg:text-right">
+        {error.message}
+      </p>
+    </OutsideSheet>
   );
 }
 

@@ -1,19 +1,30 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { SheetRowsContext, useNarrow } from "@/lib/narrow";
+import { SheetErrorsContext, SheetRowsContext, useNarrow } from "@/lib/narrow";
 
 // A page's actions in its header (`PageTitle`, `DetailHeader`; docs/design/patterns.md, The narrow layout): `actions`
 // is the main one, `more` the others, the destructive one last. From `lg` they sit in one row at the header's right,
 // as they always did. Below it the main one sits under the title, then `⋯`, whose sheet holds the others as its rows:
 // each `Button` becomes a row there (`SheetRowsContext`), and picking one closes the sheet. A form an action opens
-// shows under the header, as on a wide window.
+// shows under the header, as on a wide window, and an action's error (`OutsideSheet`) in the header beside `⋯`.
+
+/**
+ * What an action shows after its pick (its error): in the header when the action sits in the `⋯` sheet, which closes
+ * on the pick; in place anywhere else.
+ */
+export function OutsideSheet({ children }: { children: ReactNode }) {
+  const slot = useContext(SheetErrorsContext);
+  return slot ? createPortal(children, slot) : children;
+}
 
 /** The `⋯` button and its sheet of the page's other actions. */
 export function MoreActions({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [errors, setErrors] = useState<HTMLElement | null>(null);
   const close = () => {
     setOpen(false);
   };
@@ -40,9 +51,13 @@ export function MoreActions({ children }: { children: ReactNode }) {
             if ((event.target as HTMLElement).closest("button, a")) close();
           }}
         >
-          <SheetRowsContext value>{children}</SheetRowsContext>
+          <SheetErrorsContext value={errors}>
+            <SheetRowsContext value>{children}</SheetRowsContext>
+          </SheetErrorsContext>
         </div>
       </Sheet>
+      {/* the errors of the sheet's actions, in the header's row (each takes a line of its own, `basis-full`) */}
+      <div ref={setErrors} className="contents" />
     </>
   );
 }

@@ -185,7 +185,7 @@ One list is not a `Popover`: a combobox's results (the command box), whose focus
 - A row (`SheetItem`, or a link with `SHEET_ROW`) is 44 px: its icon, its label, a mono count or a control at its right. The current one is `sage-soft` with `font-medium` and `aria-current`; a group's title (`SheetTitle`) is in the Label style. A menu's own rows (`MenuItem`) grow to 44 px inside it.
 - Picking a row closes it.
 
-Four variants: a menu (Go to, the account's), a list of tabs (More), a sidebar's views ([SideNav](#sidenav)), a page's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet stays mounted while closed, so an action's confirmation outlives the pick.
+Four variants: a menu (Go to, the account's), a list of tabs (More), a sidebar's views ([SideNav](#sidenav)), a page's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet stays mounted while closed, so an action's confirmation outlives the pick; that confirmation keeps a dialog's buttons, and an action's error shows in the header beside `⋯`, never in the closed sheet.
 
 ### Tooltip
 

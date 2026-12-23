@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 
 import { useDiscardEdit } from "@/api/edit-queries";
 import { useDiscardDraft } from "@/api/planning-queries";
+import { OutsideSheet } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -96,9 +97,11 @@ export function DiscardButton({
         />
       )}
       {discard.error && (
-        <p role="alert" className="basis-full text-sm text-status-failed">
-          Could not discard: {discard.error.message}
-        </p>
+        <OutsideSheet>
+          <p role="alert" className="basis-full text-sm text-status-failed">
+            Could not discard: {discard.error.message}
+          </p>
+        </OutsideSheet>
       )}
     </>
   );
