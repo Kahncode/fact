@@ -16,7 +16,7 @@ Nothing stays connected between runs, so a project on such a pool also needs a l
 
 ## The pool
 
-A pool is of this shape when its entry in `.fact/project.yaml` says `type: github`. The entry also names the runner workflow (`workflow`, `fact-runner.yaml` by default), its cap (`max_concurrent_runs`) and its `job_deadline_margin`.
+A pool is of this shape when its entry in `.fact/project.yaml` says `type: github`. The entry also names the runner workflow (`workflow`, `fact-runner.yaml` by default), its cap (`max_concurrent_runs`, [required](scheduling.md#caps)) and its `job_deadline_margin`.
 
 The pool has no runners of its own, so the scheduler waits only for its cap, never for a runner's free slot.
 
