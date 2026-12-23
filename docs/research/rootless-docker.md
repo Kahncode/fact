@@ -16,7 +16,7 @@ Docker's setup tool, `dockerd-rootless-setuptool.sh install`, run as the account
 | rootlesskit and the setup tool | `docker-ce-rootless-extras` | Installed with `docker-ce` by `get.docker.com` |
 | Sub-ids for the account | `/etc/subuid`, `/etc/subgid` | `useradd` adds a range when those files exist (Debian, Ubuntu) |
 | cgroup v2 | the kernel and systemd | Debian 11 and Ubuntu 21.10 on |
-| The `cpu`, `memory` and `pids` controllers in the user's session | a drop-in for `user@.service`: `Delegate=cpu memory pids` | Without `cpu`, `docker run --cpus` is refused. systemd 257 (Debian 13) already delegates the three |
+| The `cpu`, `memory` and `pids` controllers in the user's session | a drop-in for the account's own `user@<uid>.service`: `Delegate=cpu memory pids` | Without `cpu`, `docker run --cpus` is refused. systemd 257 (Debian 13) already delegates the three, so only `join`'s check prints it, where it is missing |
 | User namespaces allowed to rootlesskit | an AppArmor profile for `/usr/bin/rootlesskit` | Only where `kernel.apparmor_restrict_unprivileged_userns` is `1`, Ubuntu 24.04 on |
 | A user session from boot | `loginctl enable-linger <account>` | Already in Prepare the server |
 
@@ -48,11 +48,6 @@ sudo apt-get install -y curl git git-lfs uidmap dbus-user-session &&
 { command -v docker >/dev/null || curl -fsSL https://get.docker.com | sudo sh; } &&
 sudo apt-get install -y docker-ce-rootless-extras &&
 
-# The sandbox limits: CPU, memory and processes in user sessions
-sudo mkdir -p /etc/systemd/system/user@.service.d &&
-printf '[Service]\nDelegate=cpu memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf >/dev/null &&
-sudo systemctl daemon-reload &&
-
 # Ubuntu 24.04 on: let rootless Docker make user namespaces
 { [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" != 1 ] ||
   printf 'abi <abi/4.0>,\ninclude <tunables/global>\n"/usr/bin/rootlesskit" flags=(unconfined) {\n  userns,\n  include if exists <local/usr.bin.rootlesskit>\n}\n' |
@@ -76,14 +71,14 @@ dockerd-rootless-setuptool.sh install &&
 docker info --format '{{.SecurityOptions}}' | grep -q rootless
 ```
 
-`sudo -iu` starts no login session, so `XDG_RUNTIME_DIR` is not set and `systemctl --user` would not find the account's systemd: the export gives it. Then the install and `join` lines, as today.
+`sudo -iu` and `su` start no login session, so `XDG_RUNTIME_DIR` is not set: the setup tool refuses to go on without it, and `systemctl --user` would not find the account's systemd. The export gives it. A sign-in to the account over SSH, or `machinectl shell <account>@` (package `systemd-container`), opens a real session that sets it. Then the install and `join` lines, as today.
 
 ## The first setup: liquid, moved in place
 
 The first setup on a real server is liquid's own move, made by the person by hand with the drafts above, on today's fact: the runner only runs `docker`, so it needs no change to use a rootless daemon. `factor` stays the runner's account, and its runner home keeps its pools and tokens, so nothing is joined again:
 
 1. As `factor`, once `fact runner status` shows no runs: `fact runner stop`.
-2. As the person: Prepare the server for `factor` (its `useradd` is skipped), then `sudo gpasswd -d factor docker`.
+2. As the person: `uidmap` and `dbus-user-session` (the rest is there), the sub-id check, then `sudo gpasswd -d factor docker`. The controllers are delegated already on Debian 13.
 3. Reboot: leaving the group applies to new sessions only, and the reboot tests the start from boot.
 4. As `factor` (`sudo -iu factor`): the account's block, `docker context ls` showing `rootless` current, then `fact runner start`.
 5. Run a task. The first run waits for the images: the new daemon has none.
