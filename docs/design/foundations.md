@@ -157,6 +157,7 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `delete` | Trash | Every discard or delete. |
 | `drop` | Ban | Drop: a task closed as not planned. |
 | `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Analyze, New experiment, New scorer; and Chats (its tabs, New chat). |
+| `yourAgent` | ClipboardCopy | With your agent: a chat's prompt, to copy into the person's own coding agent. |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
 | `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice. |
 | `confirm` | UserCheck | Confirms a repository a project names. |

@@ -82,3 +82,8 @@
 .fx-search { display: flex; align-items: center; gap: 8px; width: 260px; }
 .fx-search .fx-field { flex: 1; }
 .fx-prose { max-width: 72ch; }
+
+/* `AgentPrompt`: where to paste it and Copy prompt, then the prompt in a sunken box of at most 12 lines */
+.fx-agentprompt { display: flex; flex-direction: column; gap: 8px; }
+.fx-agentprompt .paste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.fx-agentprompt pre { max-height: 240px; overflow-y: auto; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper-sunken); font: 12px/20px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }

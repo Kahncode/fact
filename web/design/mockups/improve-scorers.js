@@ -28,7 +28,7 @@
     return started + (phone ? listRows() : rows(who));
   }
   const ranges = menu([{ group: "Score the runs that ended in" }, { row: ["", "The last 7 days"] }, { row: ["", "The last 30 days"], active: true }, { row: ["", "The last 90 days"] }], 256);
-  const action = (who) => I.act("New scorer", who, { variant: "default", icon: "ai", admin: true });
+  const action = (who) => I.chatAct("New scorer", who, { variant: "default", admin: true });
 
   screen({
     id: "improve-scorers",

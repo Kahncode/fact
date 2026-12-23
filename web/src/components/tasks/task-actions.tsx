@@ -5,7 +5,7 @@ import { useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { OutsideSheet } from "@/components/header-actions";
 import { DiscardButton } from "@/components/plan/session-actions";
-import { usePlan } from "@/components/tasks/use-plan";
+import { TaskChatButton } from "@/components/tasks/task-chat-button";
 import type { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
@@ -51,20 +51,15 @@ export function PlanButton({
   task: TaskDetail;
   primary: boolean;
 }) {
-  const open = usePlan(project);
   const draft = hasDraft(task);
   return (
     <>
-      <Button
-        writes
+      <TaskChatButton
+        project={project}
+        taskKey={task.key}
+        label={planLabel(task)}
         variant={primary || draft ? "default" : "secondary"}
-        onClick={() => {
-          open(task.key);
-        }}
-      >
-        <Icon name="ai" />
-        {planLabel(task)}
-      </Button>
+      />
       {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
     </>
   );

@@ -8,6 +8,7 @@ import {
   BotMessageSquare,
   ChartNoAxesCombined,
   CirclePlay,
+  ClipboardCopy,
   CircleCheck,
   CircleX,
   Coins,
@@ -115,6 +116,7 @@ export const Icons = {
   picker: ChevronDown, // a button opening a list to pick from (the composer's model picker)
   edit: Pencil,
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Chat, Open chat, Continue)
+  yourAgent: ClipboardCopy, // With your agent: a chat's prompt, to copy into the person's own coding agent
   info: Info,
   search: Search,
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)

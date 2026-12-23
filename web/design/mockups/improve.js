@@ -20,6 +20,8 @@ const IMPROVE = (() => {
   const banner = (who) => (who === "reader" || who === "public" ? C.banner(who) : "");
   /** A call to action: disabled for whoever cannot act (`writes`); `admin` ones (AI edit) also for a member. */
   const act = (label, who, opts = {}) => btn(label, { ...opts, disabled: opts.disabled || who === "reader" || who === "public" || (opts.admin && who === "member") });
+  /** The same for an action that starts a chat: a split button. */
+  const chatAct = (label, who, opts = {}) => split(label, { ...opts, disabled: opts.disabled || who === "reader" || who === "public" || (opts.admin && who === "member") });
   /** A note of why the buttons are off, as their tooltip says it. */
   const why = (who, admin = false) => {
     const text = { reader: "You can view this project, not change it: that needs write access to its repository on GitHub.", public: "This is a public view: it cannot be modified.", member: admin ? "AI edit is for the project's admins: it changes .fact/, which runs on the factory." : "" }[who];
@@ -38,7 +40,7 @@ const IMPROVE = (() => {
     const rows = [{ title: "Improve" }, ...VIEWS.map(([label, name, count]) => ({ row: [name, label, count], current: label === view }))];
     return `${banner(who)}${C.phoneTitle(title)}${picker}${actions ? `<div class="row" style="gap:8px">${actions}</div>` : ""}${body}${sheetOpen ? sheet(rows, "Improve") : ""}`;
   }
-  return { viewer, act, why, desktop, phone };
+  return { viewer, act, chatAct, why, desktop, phone };
 })();
 
 (() => {

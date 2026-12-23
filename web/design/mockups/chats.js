@@ -8,6 +8,15 @@ const MK_CHATS = { STATES: {} };
   const listOnly = (inner) => `<div class="fx-chatsview"><aside class="fx-chatlist" aria-label="Chats">${inner}</aside></div>`;
   const ERROR = "Could not load the chats: the API did not answer.";
 
+  // New chat's own states, on the list: its menu, its main part giving the prompt, and its menu while no runner is there.
+  const STARTS = {
+    "New chat: where it runs": { menu: {} },
+    "New chat: with your agent remembered": { agent: true, menu: { agent: true } },
+    "New chat: no runner connected": { agent: true, menu: { off: NO_RUNNER } },
+    "New chat: the prompt": { agent: true },
+  };
+  const PROMPT = "New chat: the prompt";
+
   /** The desktop page of each state: the list, and the chat the tab opened by itself beside it. */
   function desktop(state, home) {
     if (state === "Loading") return listOnly(loading("Loading the chats…"));
@@ -16,7 +25,8 @@ const MK_CHATS = { STATES: {} };
     if (state === "Your turn") return M.view(M.chatList({ home, filter: "Your turn", opened: "c-8" }), M.open("Gate's chat", home));
     if (state === "Nobody waiting") return M.view(M.chatList({ home, filter: "Your turn", nobody: true, opened: "c-11" }), M.open("Draft", home));
     const picking = state === "New chat: which project";
-    return M.view(M.chatList({ home, opened: "c-12", picking }), M.open("Your turn with a question", home));
+    const listed = M.chatList({ home, opened: "c-12", picking, start: STARTS[state] });
+    return M.view(listed, M.open("Your turn with a question", home)) + (state === PROMPT ? agentDialog("New chat") : "");
   }
 
   const PICK = sheet([{ title: "Which project?" }, { html: '<div class="it"><span>atlas</span></div>' }, { html: '<div class="it"><span>ledger</span></div>' }], "Which project?");
@@ -27,7 +37,9 @@ const MK_CHATS = { STATES: {} };
     if (state === "No chat yet") return M.phoneList({ home, none: true });
     if (state === "Your turn") return M.phoneList({ home, filter: "Your turn" });
     if (state === "Nobody waiting") return M.phoneList({ home, filter: "Your turn", nobody: true });
-    return M.phoneList({ home }) + (state === "New chat: which project" ? PICK : "");
+    const { agent, menu: places } = STARTS[state] ?? {};
+    const over = state === "New chat: which project" ? PICK : state === PROMPT ? agentDialog("New chat") : places ? placesSheet(places) : "";
+    return M.phoneList({ home, start: { agent } }) + over;
   }
 
   screen({
@@ -35,8 +47,8 @@ const MK_CHATS = { STATES: {} };
     area: "Chats",
     name: "Chats",
     tab: "Chats",
-    note: "Every chat of the project not settled yet, newest message first, the open one beside the list. Following and settling them all happens here.",
-    states: ["All", "Your turn", "Nobody waiting", "No chat yet", "Loading", "Error"],
+    note: "Every chat of the project not settled yet, newest message first, the open one beside the list. Following and settling them all happens here. New chat runs in fact or gives a prompt for your own agent, as you chose last.",
+    states: ["All", ...Object.keys(STARTS), "Your turn", "Nobody waiting", "No chat yet", "Loading", "Error"],
     desktop: (state) => desktop(state, undefined),
     phone: (state) => phone(state, undefined),
   });

@@ -8,7 +8,7 @@ import { ExperimentView } from "@/components/improve/experiment-page";
 import { ExperimentsView } from "@/components/improve/experiments-view";
 import { BENCH, PROJECT, serveImprove } from "@/components/improve/improve.fixtures";
 import { ScorersView } from "@/components/improve/scorers-view";
-import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
+import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { READ_ONLY_HINT, VIEWER_HINT } from "@/lib/access";
 import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";

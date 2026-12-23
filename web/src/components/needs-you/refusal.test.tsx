@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
-import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
+import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { notification, AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";

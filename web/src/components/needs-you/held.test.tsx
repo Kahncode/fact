@@ -93,9 +93,9 @@ test("A held card names the stage that ended the run and its limit of attempts, 
     "href",
     "/projects/fact/runs/r1?step=ci3",
   );
-  // held by a run's end: Reschedule first, the last run to open, Chat; the run ended, so no Stop
+  // held by a run's end: Reschedule first, the last run to open, Chat and its arrow; the run ended, so no Stop
   const actions = [...card.querySelectorAll("a, button")].map((each) => each.textContent);
-  expect(actions).toEqual(["Reschedule", "Open the last run", "Open the step", "Chat"]);
+  expect(actions).toEqual(["Reschedule", "Open the last run", "Open the step", "Chat", ""]);
   expect(within(card).queryByRole("button", { name: /Done|Stop/ })).toBeNull();
 });
 

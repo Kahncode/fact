@@ -55,8 +55,10 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   await expect(route.getByRole("link", { name: "gh:example/demo#101", exact: true })).toBeVisible();
   await expect(conversation.getByText(/Created gh:example\/demo#100/)).toBeVisible();
   await expect(
-    page.getByRole("form", { name: "Message the planner" }).getByRole("link", { name: "New chat" }),
-  ).toHaveAttribute("href", "/projects/demo/chats/new");
+    page
+      .getByRole("form", { name: "Message the planner" })
+      .getByRole("button", { name: "New chat" }),
+  ).toBeVisible();
 });
 
 test("Pause keeps the draft, a message resumes it; Discard asks first and deletes it", async ({

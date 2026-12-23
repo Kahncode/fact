@@ -111,6 +111,7 @@ export function GateCard({
   question,
   need,
   details,
+  project,
   runId,
   gateId,
   controls,
@@ -120,13 +121,18 @@ export function GateCard({
   need: HumanNeed | null | undefined;
   /** A choice's own button names. */
   details?: ChoiceLabels | undefined;
+  /** The gate's project, whose chat Chat opens; none until it is known: no Chat. */
+  project: string | undefined;
   /** The gate's run, which Stop stops. */
   runId: string | null | undefined;
   /** The gate, which Chat talks through; none: no Chat. */
   gateId: string | null | undefined;
   controls: GateControls;
 }) {
-  const chat = runId && gateId ? <GateChatButton runId={runId} gateId={gateId} /> : null;
+  const chat =
+    project && runId && gateId ? (
+      <GateChatButton project={project} gate={{ runId, gateId, question, labels: details }} />
+    ) : null;
   if (need) {
     return (
       <NeedCard
@@ -143,12 +149,14 @@ export function GateCard({
 
 /** A gate answered from where it shows: the run's page, its step's panel, its task's page. */
 export function OwnGate({
+  project,
   runId,
   gateId,
   question,
   need,
   details,
 }: {
+  project: string | undefined;
   runId: string;
   gateId: string;
   question: string;
@@ -171,6 +179,7 @@ export function OwnGate({
       question={question}
       need={need}
       details={details}
+      project={project}
       runId={runId}
       gateId={gateId}
       controls={controls}

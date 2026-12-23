@@ -99,7 +99,7 @@ function reasonsList(body: string): ReactNode {
   );
 }
 
-function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
+function Gate({ need, project, gate }: Pick<NeedsYouProps, "need" | "project" | "gate">) {
   const question = need.body.trim();
   if (gate)
     return (
@@ -107,6 +107,7 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
         question={question}
         need={need.human_need}
         details={need}
+        project={project}
         runId={need.run_id}
         gateId={need.gate_id}
         controls={gate}
@@ -114,6 +115,7 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
     );
   return need.run_id && need.gate_id ? (
     <OwnGate
+      project={project}
       runId={need.run_id}
       gateId={need.gate_id}
       question={question}
@@ -173,7 +175,8 @@ function NeedCard(props: NeedsYouProps) {
       <ErrorFix need={need} project={project} />
     );
   }
-  if (need.notification_type === "gate_waiting") return <Gate need={need} gate={gate} />;
+  if (need.notification_type === "gate_waiting")
+    return <Gate need={need} project={project} gate={gate} />;
   if (!project) return null;
   if (PROBLEM_TYPES.has(need.notification_type))
     return <ProblemCard need={need} project={project} />;
