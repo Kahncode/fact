@@ -1,0 +1,75 @@
+/* The Inbox's own components (web/src/components/inbox/, needs-you/), translated from their Tailwind classes. */
+
+/* NotificationTypeIcon: an item's need or notification type icon on its tinted square (`lookOf`'s tones). */
+.fx-ntype { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--radius); }
+.fx-ntype .fx-icon { width: 14px; height: 14px; }
+.fx-ntype.sm { width: 20px; height: 20px; }
+.fx-ntype.waiting { background: color-mix(in oklab, var(--status-waiting) 15%, transparent); color: var(--status-waiting); }
+.fx-ntype.pr { background: color-mix(in oklab, var(--pr-open) 15%, transparent); color: var(--pr-open); }
+.fx-ntype.failed { background: color-mix(in oklab, var(--status-failed) 10%, transparent); color: var(--status-failed); }
+.fx-ntype.passed { background: color-mix(in oklab, var(--status-passed) 10%, transparent); color: var(--status-passed); }
+.fx-ntype.sage { background: var(--sage-soft); color: var(--sage-ink); }
+.fx-ntype.muted { background: var(--paper-sunken); color: var(--ink-muted); }
+
+/* The inbox's layout from lg: the sidebar beside the title, the list and the pane (`Inbox`'s grid). */
+.fx-inbox { display: grid; width: 100%; grid-template-columns: 13rem clamp(16rem, 30%, 23.75rem) minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 24px; }
+.fx-inbox > .side { grid-column: 1; grid-row: 1 / span 2; }
+.fx-inbox > .head { grid-column: 2 / -1; }
+.fx-inbox > .whole { grid-column: 2 / -1; }
+.fx-inbox > .items { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fx-inbox > .pane { min-width: 0; }
+.fx-inbox .fx-side { width: auto; }
+
+/* InboxRowView: a quiet row, no border; hover a light fill, the opened row a soft sage one. */
+.fx-irows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.fx-irow { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-width: 0; padding: 8px 12px; border-radius: var(--radius); cursor: pointer; transition: background-color .15s; }
+.fx-irow:hover { background: color-mix(in oklab, var(--paper-sunken) 60%, transparent); }
+.fx-irow[aria-current] { background: var(--sage-soft); }
+.fx-irow.resolved { opacity: .6; }
+.fx-irow .x { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.fx-irow .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; color: var(--ink); }
+.fx-irow .t.unread { font-weight: 600; } .fx-irow .t.quiet { color: var(--ink-muted); }
+.fx-irow .a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-irow .a b { font-weight: 600; }
+.fx-irow .x > .fx-tag { align-self: flex-start; margin-top: 4px; }
+.fx-irow .end { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); white-space: nowrap; }
+.fx-irow .end .p { font-family: var(--font-mono); } .fx-irow .end .p.high { font-weight: 600; color: var(--status-failed); }
+.fx-irow .idle { margin-top: 2px; width: 20px; height: 20px; flex: none; color: var(--status-waiting); }
+.fx-igroup { padding: 0 12px; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); margin: 0; }
+
+/* ItemPane: one framed card, what is asked first, then the task. */
+.fx-ipane { display: flex; flex-direction: column; gap: 24px; min-width: 0; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); overflow-wrap: anywhere; }
+.fx-ipane.page { padding: 0; border: 0; background: none; }
+.fx-iasked { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fx-imeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-imeta .who { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--ink); }
+.fx-ititle { margin: 0; font: 600 18px/28px var(--font-heading); color: var(--ink); }
+.fx-ilinks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fx-ilinks li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; line-height: 20px; }
+.fx-ilinks li a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; }
+.fx-ilinks li a:hover { text-decoration: underline; } .fx-ilinks .m { color: var(--ink-muted); }
+.fx-ilinks.sm li { padding: 2px 6px; font-size: 13px; line-height: 18px; }
+.fx-reading { margin: 0; max-width: 70ch; white-space: pre-wrap; font-size: 14px; line-height: 22px; }
+.fx-reading code, .fx-nline code { font-family: var(--font-mono); font-size: 13px; }
+.fx-idone { margin: 0; font-size: 14px; color: var(--muted-foreground); }
+
+/* NeedsYouCard: the attention Callout, its line, message, body, actions and error stacked. */
+.fx-callout.fx-ncard { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
+.fx-ncard > .row { gap: 8px; }
+.fx-nline { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.fx-nline b { font-weight: 600; }
+.fx-nerr { margin: 0; font-size: 14px; color: var(--status-failed); }
+.fx-ncard ul { margin: 0; padding-left: 20px; }
+.fx-ncard .fx-surface { display: flex; flex-direction: column; gap: 8px; }
+.fx-ncard textarea.fx-field { width: 100%; }
+
+/* TaskContext: the task under what is asked, a rule above it. */
+.fx-itask { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-top: 24px; border-top: 1px solid var(--border); }
+.fx-itask h3 { margin: 0; font: 600 16px/24px var(--font-heading); }
+.fx-itask h4 { display: flex; align-items: center; gap: 8px; margin: 0; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.fx-itask .cols { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: 24px; }
+.fx-itask .cols.one { grid-template-columns: minmax(0, 1fr); }
+/* Kbd's own text colour (`text-ink-muted`), which product.css's .fx-kbd leaves out: inside a filled button it inherits white. */
+.fx-ncard .fx-kbd { color: var(--ink-muted); }
+/* The page keeps its whole width while its list or pane is empty (the mockup's page shrinks to its content otherwise). */
+.fx-iwhole { width: 100%; }

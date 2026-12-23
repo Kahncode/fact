@@ -1,0 +1,74 @@
+/* Home and Projects: the pieces of web/src/components/home/ and projects/ the shared CSS lacks, translated from their
+   Tailwind classes, tokens only. */
+
+/* a project page's banner (`Callout banner`): full width, square, a bottom border only */
+.fx-hp code { font: 12px var(--font-mono); padding: 0 4px; border-radius: 4px; background: var(--paper-sunken); }
+
+/* a Home section's heading that links to its page, with its count and an arrow (`HomeSection`) */
+.fx-hsec { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fx-hsec > h2 { display: inline-flex; align-items: baseline; gap: 4px; margin: 0; font: 600 18px/28px var(--font-heading); }
+.fx-hsec > h2 b { font: 700 16px var(--font-mono); } .fx-hsec > h2 .fx-icon { align-self: center; color: var(--ink-muted); }
+.fx-hsec > h2[data-go]:hover { color: var(--sage-ink); }
+.fx-hsec > .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.fx-hsec > .head h2 { margin: 0; font: 600 18px/28px var(--font-heading); }
+.fx-hsec > .head a { font-size: 14px; font-weight: 500; color: var(--sage-ink); text-decoration: none; }
+
+/* Needs you's rows (`needs-you.tsx`): the notification type's tinted square, the title over its line, priority and age */
+.fx-nlist { display: flex; flex-direction: column; flex-grow: 1; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-nrow { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: var(--radius); }
+.fx-nrow:hover { background: color-mix(in oklab, var(--paper-sunken) 50%, transparent); }
+.fx-nrow .x { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.fx-nrow .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; font-weight: 500; } .fx-nrow .t.unread { font-weight: 600; }
+.fx-nrow .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-nrow .l b { font-weight: 600; }
+.fx-nrow .k { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; line-height: 16px; } .fx-nrow .k .key { font-family: var(--font-mono); color: var(--sage-ink); }
+.fx-nrow .r { display: flex; flex-shrink: 0; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-nrow .r .p { font-family: var(--font-mono); } .fx-nrow .r .p.hi { font-weight: 600; color: var(--status-failed); }
+.fx-ntile { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--radius); }
+.fx-ntile .fx-icon { width: 14px; height: 14px; }
+.fx-ntile.waiting { background: color-mix(in oklab, var(--status-waiting) 15%, transparent); color: var(--status-waiting); }
+.fx-ntile.pr { background: color-mix(in oklab, var(--pr-open) 15%, transparent); color: var(--pr-open); }
+.fx-ntile.failed { background: color-mix(in oklab, var(--status-failed) 10%, transparent); color: var(--status-failed); }
+.fx-ntile.sage { background: var(--sage-soft); color: var(--sage-ink); }
+.fx-more { padding: 4px 12px 6px; font-size: 12px; line-height: 16px; color: var(--sage-ink); text-decoration: none; } .fx-more:hover { text-decoration: underline; }
+.fx-pchip { padding: 0 6px; border-radius: var(--radius); background: var(--paper-sunken); font: 12px/16px var(--font-mono); color: var(--muted-foreground); }
+
+/* a project's card on Home, and its row in the switcher (`project-summary.tsx`) */
+.fx-projs { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 12px; }
+.fx-proj { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--card-foreground); transition: border-color 0.15s; }
+.fx-proj:hover { border-color: var(--sage); } .fx-proj:hover .arrow { color: var(--sage-ink); transform: translateX(2px); }
+.fx-proj .name, .fx-prow .name { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; } .fx-proj .name b { font: 600 18px/28px var(--font-heading); } .fx-prow .name b { font: 600 14px/20px var(--font-heading); }
+.fx-proj .top { display: flex; align-items: center; gap: 8px; } .fx-proj .arrow { color: var(--ink-muted); transition: transform 0.15s; }
+.fx-load { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); } .fx-load b { font: 700 14px var(--font-mono); } .fx-load .on { color: var(--ink); }
+.fx-merged-l { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.fx-mline { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; } .fx-mline i { display: block; width: 4px; background: var(--sage); } .fx-mline i.z { height: 2px; background: var(--line); }
+.fx-paused { padding: 0 6px; border: 1px solid color-mix(in oklab, var(--status-waiting) 50%, transparent); border-radius: var(--radius); font-size: 12px; line-height: 16px; color: var(--status-waiting); }
+.fx-prow { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 8px; border-radius: var(--radius); font-size: 14px; } .fx-prow:hover { background: var(--accent); } .fx-prow[aria-current] { background: var(--sage-soft); }
+.fx-prow .fx-load { font-size: 14px; }
+.fx-ncount { padding: 0 6px; border-radius: var(--radius); background: var(--sage); font: 700 12px/18px var(--font-mono); color: var(--primary-foreground); }
+.fx-switch-menu { width: 320px; } .fx-switch-menu .home { display: flex; align-items: center; gap: 8px; } .fx-switch-menu .home > .what { flex: 1; display: flex; flex-direction: column; } .fx-switch-menu .home .sub { font-size: 12px; line-height: 16px; color: var(--ink-muted); } .fx-switch-menu .home b { font: 600 14px/20px var(--font-heading); }
+.fx-switch-menu .foot { margin: 2px -4px -4px; padding: 4px; border-top: 1px solid var(--border); } .fx-switch-menu .foot .item { font-weight: 500; color: var(--sage-ink); }
+
+/* a project Home's Queue card: its parts, rows and held chips (`queue.tsx`, `home-row.tsx`) */
+.fx-queue { display: flex; flex-direction: column; flex-grow: 1; padding: 4px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-qpart + .fx-qpart { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+.fx-qpart h3 { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 12px 2px; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); } .fx-qpart h3 b { font: 700 12px var(--font-mono); }
+.fx-qpart .none { margin: 0; padding: 6px 12px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+.fx-hrow { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 6px 12px; font-size: 14px; line-height: 20px; cursor: pointer; }
+.fx-hrow:hover { background: color-mix(in oklab, var(--paper-sunken) 50%, transparent); } .fx-hrow > .m { text-align: center; } .fx-hrow > .m .fx-dot { display: block; margin: 6px auto 0; }
+.fx-hrow > .m.pos { font: 700 14px var(--font-mono); } .fx-hrow > .m.pos.after { font-weight: 400; color: var(--muted-foreground); }
+.fx-hrow .x { display: flex; min-width: 0; flex-direction: column; } .fx-hrow .x > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-hrow .s { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-hrow .s .key { font-family: var(--font-mono); color: var(--sage-ink); } .fx-hrow .s .w { color: var(--status-waiting); }
+.fx-hrow > .r { white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-hrow > .r.mono { font-family: var(--font-mono); }
+.fx-held { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: auto 0 0; padding: 8px 12px 6px; border-top: 1px solid var(--border); font-size: 12px; line-height: 16px; }
+.fx-held > span { color: var(--muted-foreground); } .fx-held a { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: var(--radius); background: var(--paper-sunken); color: var(--ink); text-decoration: none; } .fx-held a:hover { color: var(--sage-ink); } .fx-held .fx-dot { width: 8px; height: 8px; }
+
+/* New project: the first steps, the repository picker, the task source cards */
+.fx-repos { display: flex; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-repos > label, .fx-repos > p { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 16px; font-size: 14px; } .fx-repos > * + * { border-top: 1px solid var(--border); }
+.fx-repos > label:hover { background: var(--accent); } .fx-repos > label.off { cursor: default; color: var(--muted-foreground); background: none; } .fx-repos code { padding: 0; background: none; font: 14px var(--font-mono); } .fx-repos a { color: var(--sage-ink); text-decoration: none; } .fx-repos > p { color: var(--muted-foreground); }
+.fx-hp { display: flex; flex-direction: column; gap: 32px; } .fx-hp section { display: flex; flex-direction: column; gap: 12px; } .fx-hp h2 { margin: 0; font: 600 18px/28px var(--font-heading); }
+.fx-hp .lead, .fx-hp .note { margin: 0; color: var(--muted-foreground); } .fx-hp .note { font-size: 14px; line-height: 20px; } .fx-hp a.l { color: var(--sage-ink); text-decoration: none; }
+.fx-switch-menu.fx-in-sheet { width: auto; padding: 0; }
+/* a project Home's per-day charts: each day a column of its buckets, stacked; the first and last day under them */
+.fx-bars.fx-days { height: 120px; gap: 8px; } .fx-days .col { display: flex; flex: 1; flex-direction: column-reverse; gap: 1px; height: 100%; } .fx-days .col i { flex: none; border-radius: 2px 2px 0 0; }
+.fx-daymarks { display: flex; justify-content: space-between; padding: 0 8px; font: 12px var(--font-mono); color: var(--muted-foreground); }

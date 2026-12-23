@@ -96,7 +96,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `sdk/` | `fact.sdk`: the step library and workflow base class project workflows import |
 | `harness/` | `fact.harness`: the `fact-harness <name>` command run in the sandbox (`claude-code`, `codex`, `pi`) |
 | `cli/` | `fact.cli`: the `fact` command |
-| `web/` | The React UI; `web/design/` holds the design tokens and their rendered page |
+| `web/` | The React UI; `web/design/` holds the design tokens, their rendered page and the master mockup |
 | `site/` | The public website `sofact.dev` |
 | `brand/pencil/` | Sources of the generated pencil images, in LFS and never shipped; `scripts/pencil_masks.py` makes the masks the UI and the site show |
 | `scripts/` | Development, CI and deploy scripts, all Python, with their tests in `scripts/tests/` |

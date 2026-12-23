@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fact web app: master mockup</title>
+<!-- The master mockup (docs/design/mockups.md): every screen of the web app in every state, at desktop and phone width,
+     light and dark. Static: open it from the disk. Each area's screens are a file of mockups/; a new file gets its
+     script tag below, before start.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,400..700&family=JetBrains+Mono:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/product.css">
+<link rel="stylesheet" href="mockups/page.css">
+<!-- css:begin: an area's own components (css/<area>.css), after the shared ones -->
+<link rel="stylesheet" href="css/account.css">
+<link rel="stylesheet" href="css/runs.css">
+<link rel="stylesheet" href="css/tasks.css">
+<link rel="stylesheet" href="css/insights.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/inbox.css">
+<link rel="stylesheet" href="css/settings.css">
+<link rel="stylesheet" href="css/chats.css">
+<!-- css:end -->
+</head>
+<body>
+<noscript>This page draws every screen with a script; enable JavaScript to see them.</noscript>
+<div class="mk-page">
+  <nav class="mk-menu" aria-label="Screens">
+    <a class="brand" href="#home">fact · master mockup</a>
+    <div id="mk-menu" style="display:contents"></div>
+  </nav>
+  <main class="mk-main">
+    <div class="mk-tools">
+      <div class="fx-seg" id="mk-states" role="group" aria-label="State"></div>
+      <span style="flex:1"></span>
+      <div class="fx-seg" id="mk-layout" role="group" aria-label="Width"><button value="both">Both</button><button value="desktop">Desktop</button><button value="phone">Phone</button></div>
+      <div class="fx-seg" id="mk-theme" role="group" aria-label="Theme"><button value="light">Light</button><button value="dark">Dark</button></div>
+    </div>
+    <div class="mk-about"><h1 id="mk-name"></h1><p id="mk-note"></p></div>
+    <div id="mk-stage"></div>
+  </main>
+</div>
+<!-- mockups:begin: the scripts, in order; a test loads the same list (web/src/mockups.test.ts) -->
+<script src="mockups/icons.js"></script>
+<script src="mockups/kit.js"></script>
+<script src="mockups/data.js"></script>
+<script src="mockups/shell.js"></script>
+<script src="mockups/home-parts.js"></script>
+<script src="mockups/home.js"></script>
+<script src="mockups/home-project.js"></script>
+<script src="mockups/home-project-phone.js"></script>
+<script src="mockups/projects.js"></script>
+<script src="mockups/projects-new.js"></script>
+<script src="mockups/inbox.js"></script>
+<script src="mockups/inbox-cards.js"></script>
+<script src="mockups/inbox-items.js"></script>
+<script src="mockups/inbox-pane.js"></script>
+<script src="mockups/inbox-screen.js"></script>
+<script src="mockups/inbox-home.js"></script>
+<script src="mockups/chats.js"></script>
+<script src="mockups/chat-parts.js"></script>
+<script src="mockups/chat-composer.js"></script>
+<script src="mockups/chat-plan.js"></script>
+<script src="mockups/chat-page.js"></script>
+<script src="mockups/chat-states.js"></script>
+<script src="mockups/chat-states-more.js"></script>
+<script src="mockups/chat.js"></script>
+<script src="mockups/tasks.js"></script>
+<script src="mockups/tasks-all.js"></script>
+<script src="mockups/task-parts.js"></script>
+<script src="mockups/task.js"></script>
+<script src="mockups/runs.js"></script>
+<script src="mockups/run-kit.js"></script>
+<script src="mockups/run.js"></script>
+<script src="mockups/run-output.js"></script>
+<script src="mockups/run-step.js"></script>
+<script src="mockups/insights-charts.js"></script>
+<script src="mockups/insights.js"></script>
+<script src="mockups/insights-workflow.js"></script>
+<script src="mockups/improve.js"></script>
+<script src="mockups/improve-benchmark.js"></script>
+<script src="mockups/improve-experiments.js"></script>
+<script src="mockups/improve-experiment.js"></script>
+<script src="mockups/improve-scorers.js"></script>
+<script src="mockups/settings-parts.js"></script>
+<script src="mockups/settings.js"></script>
+<script src="mockups/settings-repositories.js"></script>
+<script src="mockups/settings-runners.js"></script>
+<script src="mockups/settings-connect.js"></script>
+<script src="mockups/settings-danger.js"></script>
+<script src="mockups/account.js"></script>
+<script src="mockups/account-menu.js"></script>
+<script src="mockups/admin.js"></script>
+<script src="mockups/signin.js"></script>
+<script src="mockups/signin-banners.js"></script>
+<script src="mockups/onboarding.js"></script>
+<script src="mockups/start.js"></script>
+<!-- mockups:end -->
+</body>
+</html>

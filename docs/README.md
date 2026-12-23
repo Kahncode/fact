@@ -8,7 +8,7 @@ What is where. Read the part your task needs, not all of it. Everything here is 
 | [as-built/](as-built/README.md) | How the code works today: the components and one page per part | [as-built/README.md](as-built/README.md) |
 | `adr/` | Decisions that are hard to reverse, one short file each (below) | this page |
 | [guides/](guides/development.md) | How to work on fact, run it and deploy it (below) | this page |
-| [design/](design/README.md) | How the web app looks: tokens, components, patterns | [design/README.md](design/README.md) |
+| [design/](design/README.md) | How the web app looks: tokens, components, patterns, the master mockup of every screen | [design/README.md](design/README.md) |
 | [brand/](brand/README.md) | Who fact is and how it talks; [voice.md](brand/voice.md) before writing text people read | [brand/README.md](brand/README.md) |
 | `research/` | Dated findings, not kept current (below) | this page |
 

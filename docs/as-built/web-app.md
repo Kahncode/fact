@@ -144,7 +144,7 @@ An admin page shows "not found" to anyone who is not a factory admin, and the AP
 
 The user menu chooses Light (the default), Dark or System, saved in the browser, so it needs no account. An inline script in `index.html` applies the choice before the first paint: from the bundle, every load would flash the other theme.
 
-`scripts/design_system.py` generates the tokens of both themes from `web/design/tokens.json` into the app's CSS and the design preview. One source keeps the two from drifting, and CI fails while either is stale.
+`scripts/design_system.py` generates the tokens of both themes from `web/design/tokens.json` into the app's CSS and `web/design/css/tokens.css`, which the design preview and the master mockup load. One source keeps them from drifting, and CI fails while one is stale.
 
 The terminal colours and the run graph take their colours from CSS variables too, so a theme switch renders nothing again.
 
