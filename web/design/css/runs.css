@@ -19,6 +19,10 @@
 .fx-rgraph .fx-node { position: absolute; width: 176px; height: 64px; gap: 4px; padding: 0 10px; }
 .fx-rgraph .fx-node.selected { outline: 2px solid var(--ink); outline-offset: 0; }
 .fx-rgraph .fx-node.skipped { border-style: dashed; opacity: .6; }
+.fx-rgraph .fx-node.stat { border-color: var(--border); }
+.fx-gaside { position: absolute; border: 1px dashed var(--graph-untaken); border-radius: var(--radius); } .fx-gaside span { position: absolute; left: 12px; top: 6px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-gnote { position: absolute; font-size: 12px; line-height: 16px; color: var(--muted-foreground); white-space: nowrap; }
+.fx-rgraph svg text.share { font: 600 12px var(--font-mono); fill: var(--ink); stroke: var(--paper-raised); stroke-width: 4px; paint-order: stroke; text-anchor: middle; }
 .fx-node .n .fx-icon { width: 14px; height: 14px; color: var(--ink-muted); } .fx-node .n .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-node .x { margin-left: auto; padding: 0 4px; border-radius: 2px; background: var(--paper-sunken); font: 700 12px/16px var(--font-mono); }
 .fx-node .m { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-sans); color: var(--muted-foreground); } .fx-node .m span + span { font-family: var(--font-mono); }

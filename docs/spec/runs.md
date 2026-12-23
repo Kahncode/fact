@@ -37,7 +37,7 @@ Every step ends with a typed outcome, and workflows branch on it, never on an ag
 | `failed_checks` | A check it ran is red |
 | `failed_error` | It errored, or was cancelled by anything but a person's Stop (a shutdown, a timeout, a pause, a reset); its log names the cause |
 | `needs_human` | It needs a person |
-| `stopped_by_monitor` | fact ended it at a limit, such as its turns |
+| `stopped_by_monitor` | fact ended it at a limit: a shell step past its time, or an agent session the [guard](observability.md#the-guard-on-resuming) stopped resuming |
 | `stopped` | A person's Stop ended it, and its log says so |
 
 A step the harness's account refuses for its usage limit is recorded `failed_error`, but it is no failure: the run waits for the reset and resumes the same session ([runner pools](runner-pools.md#a-refused-session-waits-and-resumes)).

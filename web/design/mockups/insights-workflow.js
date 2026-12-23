@@ -18,6 +18,7 @@
     ["Checks", 91, "95%", "1.4", [62, 20, 6, 3], "6m 40s", [6, 6, 7, 6, 7, 7], "+5%", "$0.38", [0.35, 0.36, 0.38, 0.37, 0.39, 0.38], "+4%", "6 (7%)"],
     ["Review", 85, "89%", "1.3", [64, 17, 4, 0], "4m 12s", [5, 4, 4, 5, 4, 4], "−3%", "$0.31", [0.32, 0.31, 0.31, 0.3, 0.31, 0.31], "−1%", "1 (1%)"],
     ["Wait for CI", 84, "88%", "1.1", [76, 7, 1, 0], "9m 30s", [9, 10, 9, 9, 10, 9], "+2%", "$0.00", [], "0%", "2 (2%)"],
+    ["Fix CI", 10, "10%", "1.1", [9, 1, 0, 0], "5m 40s", [5, 6, 5], "—", "$0.44", [0.4, 0.45, 0.44], "—", "1 (1%)"],
     ["Merge", 82, "85%", "1.0", [82, 0, 0, 0], "40s", [1, 1, 1, 1, 1, 1], "0%", "$0.00", [], "0%", "0"],
   ];
   const OLDER = [["Lint", 22, "23%", "1.1", [20, 2, 0, 0], "1m 50s", [2, 2, 2], "—", "$0.06", [0.06, 0.06], "—", "0"]];
@@ -37,10 +38,22 @@
   const STAGE_COLS = ["Stage", [hint("Runs"), "num"], hint("Attempts per run"), [hint("Time per run"), "num"], [hint("Cost per run"), "num"], [hint("Failed here"), "num"]];
   const stageTable = (rows, picked) => table(STAGE_COLS, rows.map((s) => stageRow(s, picked)));
 
-  /** The stage graph, each node its time and attempts per run (`RunGraph` with annotations). */
+  /** The stage graph (`RunGraph` with annotations): the run graph's shape, each node its time and attempts per run,
+   * each edge out of a stage the share of the runs that reached it and took that edge. */
+  const EXEC_OF = { Plan: "agent", Implement: "agent", Verify: "script", Checks: "checks", Review: "agent", "Wait for CI": "github", Merge: "github", "Fix CI": "agent" };
+  const statLines = (s) => [`${s[5]} per run`, `${s[3]} ${s[3] === "1.0" ? "attempt" : "attempts"} per run`];
   function graph(picked) {
-    const node = (s) => `<div class="fx-node passed${picked === s[0] ? " hl" : ""}"><span class="n">${icon(s[0] === "Review" ? "gate" : s[0] === "Wait for CI" || s[0] === "Merge" ? "script" : "agent")}${s[0]}</span>${s[12] ? `<span class="new">new in v${s[12]}</span>` : ""}<span class="m">${s[5]} per run</span><span class="m">${s[3]} ${s[3] === "1.0" ? "attempt" : "attempts"} per run</span></div>`;
-    return `<div class="fx-graph">${STAGES.map(node).join('<span class="fx-edge"></span>')}</div>`;
+    const main = STAGES.filter((s) => s[0] !== "Fix CI");
+    const fix = STAGES.find((s) => s[0] === "Fix CI");
+    const node = (s) => [s[0], EXEC_OF[s[0]], "passed", null, 1];
+    return RUN_GRAPH.graph(main.map(node), {
+      lines: (i) => statLines(main[i]),
+      selected: main.findIndex((s) => s[0] === picked),
+      shares: { 1: "97%", 2: "98%", 3: "70%", 4: "99%", 5: "88%" },
+      loops: [[3, 1, false, "30%"]],
+      alts: [{ from: 5, back: 5, node: node(fix), lines: statLines(fix), share: "12%" }],
+      aside: { nodes: [["Needs human", "gate", "passed", null, 1], ["Read the answer", "agent", "passed", null, 1]], lines: [["Asked in 6% of runs", "12m 30s waiting"], ["6 runs", "1m 05s per run"]] },
+    });
   }
 
   function versionsTable(picked, phone) {

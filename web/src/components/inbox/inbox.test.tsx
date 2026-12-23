@@ -1,11 +1,19 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
+import { Inbox } from "@/components/inbox/inbox";
 import { OpenInbox, reads, serve, unresolvedList } from "@/components/inbox/inbox.fixtures";
 import { notification } from "@/test/fixtures";
 import { asReader, expectReadOnly } from "@/test/read-only";
-import { renderWithRouter } from "@/test/render";
+import { renderWithQuery, renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 test("Enter on a focused button is the button's, not the inbox's", async () => {
@@ -167,4 +175,29 @@ test("a public view's visitor reads a project's Inbox: every answer off, nothing
   expect(posted).toEqual([]);
   expect(reads).toEqual([]);
   expect(across).toEqual([]);
+});
+
+test("the first item never opens while the person is leaving: it would pull them back", async () => {
+  serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  const opened: (number | undefined)[] = [];
+  const inbox = <Inbox project="demo" selected={undefined} onSelect={(id) => opened.push(id)} />;
+  let arrive: (() => void) | undefined;
+  const root = createRootRoute();
+  const routeTree = root.addChildren([
+    createRoute({ getParentRoute: () => root, path: "/", component: () => inbox }),
+    createRoute({
+      getParentRoute: () => root,
+      path: "/tasks",
+      loader: () => new Promise<void>((resolve) => (arrive = resolve)), // a slow page: the navigation stays pending
+    }),
+  ]);
+  const router = createRouter({ routeTree, history: createMemoryHistory() });
+  await router.load();
+  renderWithQuery(<RouterProvider router={router} />);
+
+  router.history.push("/tasks"); // the person clicks another tab
+  await unresolvedList(); // the list loaded during the navigation
+
+  expect(opened).toEqual([]);
+  arrive?.();
 });

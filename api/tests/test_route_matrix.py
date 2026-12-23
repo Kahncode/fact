@@ -4,8 +4,8 @@ The route matrix: every route allows exactly what its policy says to every calle
 Each route of `route_matrix_table.TABLE` is sent by every principal (people of each role and a factory admin
 among them) about a public, a private and an internal
 project and must answer what the table says; a route with no row, or a row with no route, fails, and so does a route
-made looser than its row (a policy changed in place, `can` letting anyone in). One seeded API serves each method's
-routes to each half of the callers: an allowed write is sent `{}` and refused (422) when it takes a body, and none
+made looser than its row (a policy changed in place, `can` letting anyone in). One seeded API serves each group of a
+method's routes to each half of the callers: an allowed write is sent `{}` and refused (422) when it takes a body, and none
 that passes removes what a later request is decided on (a project, a run, a pool token in use).
 """
 
@@ -49,13 +49,30 @@ CALLERS = {
     "others": [who for who in Who if who not in TOKENS],
 }
 
+# Each method's routes in groups of at most this many, each on a world of its own, so a test stays a few seconds even
+# on a slow machine: one test of every POST route took 45 s alone on a runner's sandbox, against a 60 s limit.
+GROUP_SIZE = 12
+
+
+def _groups() -> dict[str, tuple[str, list[str]]]:
+    """Each method's paths in order, a revoking route after the others, cut into groups: `<method>-<n>` to each."""
+    groups: dict[str, tuple[str, list[str]]] = {}
+    for method in sorted({method for method, _ in TABLE}):
+        paths = sorted((p for of, p in TABLE if of == method), key=lambda path: ((method, path) in REVOKES, path))
+        for start in range(0, len(paths), GROUP_SIZE):
+            groups[f"{method}-{start // GROUP_SIZE + 1}"] = (method, paths[start : start + GROUP_SIZE])
+    return groups
+
+
+GROUPS = _groups()
+
 
 @pytest.mark.parametrize("callers", CALLERS.values(), ids=CALLERS.keys())
-@pytest.mark.parametrize("method", sorted({method for method, _ in TABLE}))
+@pytest.mark.parametrize("group", GROUPS.values(), ids=GROUPS.keys())
 async def test_every_route_answers_each_caller_as_its_table_row_says(
-    seeded: Seeded, method: str, callers: list[Who]
+    seeded: Seeded, group: tuple[str, list[str]], callers: list[Who]
 ) -> None:
-    paths = sorted((path for of, path in TABLE if of == method), key=lambda path: ((method, path) in REVOKES, path))
+    method, paths = group
     found = [cell for path in paths for cell in await mismatches(seeded, method, path, callers)]
     assert found == []
 

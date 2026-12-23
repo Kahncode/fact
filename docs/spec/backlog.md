@@ -121,9 +121,18 @@ None of these has an issue.
 
 - A harness's CLI checked before its project version is taken. Parked until a project ships its own harness command.
 - Orphan control: an agent or a shell process that outlives a killed worker can start a second session in the same clone. The worker does not close its processes with it.
-- `fact cleanup` leaves Docker's build cache, which carries no label of fact's. A builder of fact's own would let `cleanup` prune it and `reset` remove it.
+- `fact cleanup` on a local factory leaves Docker's build cache, which carries no label of fact's, as does a runner on Docker Desktop. A builder of fact's own would let them prune it and `reset` remove it. A rootless runner prunes its own ([operations](operations.md#what-is-kept-and-what-is-cleaned-up)).
 - Recovery of a lost workspace, with work in progress pushed to `refs/fact/<run>/wip`, and several named workspaces in one run.
 - `gh event listen` to wake runs and the mirror in local development without webhooks. Unknown: the resources it covers, its token type, the API behind it, its rate cost.
+
+### Docker in a run
+
+A project whose tests start containers (Testcontainers, a Compose file, a database for the test run) needs Docker inside its sandbox, which has no Docker socket today ([sandboxes](sandboxes.md)).
+
+- Never the runner's own daemon: its socket gives a run everything the runner's account holds, the pool tokens and harness secrets among them.
+- A daemon of the run's own, inside its container (rootless Docker-in-Docker, or Podman), needs that container loosened: user namespaces, `/dev/fuse`, a looser seccomp profile, or `--privileged`. On a [rootless](connecting-a-runner.md#docker-on-a-linux-server) runner, `--privileged` grants only what the runner's account has, so an escape still lands in that unprivileged account: rootless is what makes this tolerable.
+- A run's daemon would be torn down with the run, its images cached per pool as the repository cache is.
+- Design it, and test it on a rootless runner, before planning it.
 
 ### The local factory in Docker
 

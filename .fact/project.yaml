@@ -64,4 +64,8 @@ experiments:
       pi: {probability: 0}
 # Each agent step's harness and model are in its workflow's code (`harness = claude_code(...)`, fact.sdk).
 # Step limits (timeout_minutes, max_turns, permission_mode per step executor) keep the SDK's defaults
-# (fact.sdk.step_defaults); set `step_defaults.<executor>.<field>` here to override one.
+# (fact.sdk.step_defaults) but one: a shell step gets 30 min, as the whole suite, which a change to
+# `pyproject.toml`, `.fact/` or `.github/` runs, takes about 20 min on a sandbox of 4 CPUs.
+step_defaults:
+  shell:
+    timeout_minutes: 30

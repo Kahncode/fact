@@ -11,7 +11,7 @@ flowchart LR
     R -- clean --> U[learn]
     C2 --> U
     U --> P[open PRs] --> CI{CI}
-    CI -- failed, max 2 fixes --> FC[fix CI] --> CI
+    CI -- failed, max 2 fixes --> FC[fix CI] -- push --> P
     CI -- green --> CL[classify]
     CL -- auto_merge --> MG[merge]
     CL -- human_review --> W[wait for review]
