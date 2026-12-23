@@ -247,7 +247,7 @@ Every `user` route that writes records who did it, in its own transaction: one `
 
 A write made with an API token also names the token, by id and name, in `detail.api_token`.
 
-A factory admin acting on a project they have no role on is recorded with `via: factory_admin`. The service and runners record nothing.
+A factory admin acting on a project they have no role on is recorded with `via: factory_admin`. The service and runners record nothing there. A pause fact sets on a runner pool is the pool's, in `pool_audit_log` ([database](database.md#pool-audit-entry)).
 
 Any role row counts for `via`, a stale one included: `via` says how the person reached a project they are not listed on, and a stale row still lists it.
 

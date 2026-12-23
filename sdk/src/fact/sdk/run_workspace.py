@@ -52,6 +52,11 @@ def is_chat(cls: type[object]) -> bool:
 class RunWorkspace:
     """The default workspace of a run: the part of `Run` that prepares, sets up and tears it down."""
 
+    @property
+    def chat(self) -> bool:
+        """Whether the run is a chat (`is_chat`): a person is there, so nothing holds it."""
+        return is_chat(type(self.workflow))
+
     async def workspace(self) -> WorkspaceHandle:
         """
         Return the run's default workspace, preparing it and running each repository's `setup` the first time.

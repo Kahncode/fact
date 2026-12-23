@@ -43,6 +43,7 @@
     Quiet: () => body({ rows: [], q: "quiet", w: "quiet", done: H.projectHome.FINISHED.slice(0, 1) }),
     Paused: () => flat(H.BANNERS.paused) + body({ rows: H.projectHome.mine.slice(0, 2), q: "paused" }),
     "No runner connected": () => flat(H.BANNERS.noRunner) + body({ rows: [], q: "noRunner", w: "quiet", done: H.projectHome.FINISHED.slice(0, 1) }),
+    "Machine not set up": () => flat(H.BANNERS.misconfigured) + body({ rows: H.projectHome.mine.slice(0, 2), q: "paused" }),
     "Daily budget reached": () => flat(H.BANNERS.budget) + body(),
     "Just set up": () => body({ rows: [], q: "empty", w: "empty", done: [] }),
     "Read viewer": () => flat(H.BANNERS.viewer) + body(),

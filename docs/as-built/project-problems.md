@@ -13,7 +13,8 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `config_refused` | a worker refused the project's `.fact/`, or the API cannot parse it | error, or warning while a previous version runs |
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
 | `no_runner` | no runner of its pool is connected; a `github` pool never has this | error |
-| `runner_problem` | a runner holds its slots (Docker down, the project not running on it), lacks a secret or refused the project; one per machine | error, or warning while another runner of the pool can work |
+| `runner_problem` | a runner holds its slots (Docker down, the project not running on it) or refused the project; one per machine | error, or warning while another runner of the pool can work |
+| `pool_misconfigured` | fact paused the pool: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)) | error |
 | `pool_reserve` | a runner paused the pool for its usage | warning |
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
 | `project_paused` | a person paused the project | info |
@@ -41,7 +42,7 @@ The API keeps the items of the others itself, from the same computation. An item
 
 Why one computation: it decides both the banner and the Inbox, so they cannot disagree, and no table of problems has to be kept in step.
 
-`pool_reserve` and `pool_paused` share a notification type but not a key, so a reserve's pause ending and a person's starting are two items.
+`pool_misconfigured`, `pool_reserve` and `pool_paused` share a notification type but not a key, so a reserve's pause ending and a person's starting are two items.
 
 Every task sync pass brings every project's items up to date; a project that fails is logged and does not stop the others. Some events do it at once for their project: a project or pool paused or resumed, the first runner connecting to a pool, and a change in a default branch's checks.
 

@@ -56,8 +56,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import RunEnded
+    from fact.sdk.outcomes import RunEnded, failure_summary, filed_tasks
     from fact.sdk.run_workspace import is_chat
+    from fact.sdk.runner_configuration import RunnerConfigurationError
 
 BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
@@ -104,7 +105,7 @@ class LifecycleSteps(Component):
                 return await run.stops.stop()
             if isinstance(exc, FailureError):
                 await run.follow_up_steps.file()  # what the agents delivered is not lost with the failure
-                await self.end_run(self._result(RunResult(outcome=RunOutcome.FAILED, summary=_failure(exc))))
+                await self.end_run(self._result(RunResult(outcome=RunOutcome.FAILED, summary=failure_summary(exc))))
             raise
         result = self._result(ended)
         if run.stop_requested() and not self._done(result):
@@ -112,11 +113,20 @@ class LifecycleSteps(Component):
         return await self.end_run(result)
 
     async def _steps(self) -> RunResult | None:
-        """Run the project's `steps()`; a step that ends the run (`RunEnded`) gives its end."""
-        try:
-            return await self.run.workflow.fact_steps()
-        except RunEnded as end:
-            return end.result
+        """
+        Run the project's `steps()`; a step that ends the run (`RunEnded`) gives its end.
+
+        A runner configuration error it raises itself waits for a person's fix, then `steps()` runs again.
+        """
+        while True:
+            try:
+                return await self.run.workflow.fact_steps()
+            except RunEnded as end:
+                return end.result
+            except RunnerConfigurationError as exc:
+                stage, _ = self.run.human.position()
+                if not await self.run.pool_holds.wait_until_configured(exc, stage):
+                    return RunResult(outcome=RunOutcome.FAILED, summary=str(exc))
 
     async def end_run(self, result: RunResult, detail: str | None = None) -> RunResult:
         """Write the note, record the end, report it (`detail`, else the summary), notify, tear down."""
@@ -141,9 +151,9 @@ class LifecycleSteps(Component):
         """Report the run's end to its task (`detail`, else the summary), naming the tasks it filed when it closes it."""
         run = self.run
         if (event := self._end_event(result)) == "completed":
-            await run.tasks.report_end(event, _filed(result))
+            await run.tasks.report_end(event, filed_tasks(result))
         elif event == "nothing_to_do":
-            filed = f"\n\nIt filed {filed}." if (filed := _filed(result)) else ""
+            filed = f"\n\nIt filed {filed}." if (filed := filed_tasks(result)) else ""
             await run.tasks.report_end(event, f"{result.summary if detail is None else detail}{filed}")
         elif event is not None:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
@@ -286,13 +296,3 @@ class LifecycleSteps(Component):
         if TASKS_KEY in self.run.outputs and not type(self.run.workflow).planning:
             return "completed"
         return None
-
-
-def _filed(result: RunResult) -> str:
-    """Name the tasks the run created and edited (its `tasks` output), for the comment closing its task; "" for none."""
-    tasks = next((o.data for o in result.outputs if o.key == TASKS_KEY), None) or {}
-    return ", ".join(dict.fromkeys([*tasks.get("created", {}).values(), *tasks.get("edited", [])]))
-
-
-def _failure(exc: FailureError) -> str:
-    return f"the run failed: {exc.cause or exc}"

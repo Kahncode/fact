@@ -114,6 +114,15 @@ class PoolHoldInput(_Input):
     run_id: str
 
 
+class MisconfiguredPoolInput(_Input):
+    """A step raised a runner configuration error: pause the run's pool until a person resumes it."""
+
+    run_id: str
+    stage_id: str | None = None  # the step; None: raised before any
+    machine: str | None = None  # the machine that lacks something; None: not known (no workspace, a GitHub job)
+    reason: str  # what it lacks and how to fix it, never a value
+
+
 class GateOpenedInput(_Input):
     """A gate opened: its step (executor `gate`) starts waiting, and so does the run unless it goes on (`waits`)."""
 

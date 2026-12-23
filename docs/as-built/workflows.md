@@ -88,7 +88,7 @@ A call may name another harness, keyword only: `await self.implement(harness=cod
 
 Nothing of it is kept on the declaration, which every run of the workflow shares: the harness travels with the call (`ChangeSetFlow` holds a `ChangeSet` call's).
 
-Only declared harnesses are required for a version to load (`check_secrets`). One named only inside `steps()`, whose secret the runner lacks, ends its session `credential_error` when it starts, and the step fails as any other.
+No harness's secret is required for a version to load. A session whose secret the runner lacks pauses the pool when it starts ([runner pools](runner-pools.md#runner-configuration-errors)), whether its harness is declared or named by the call.
 
 A writing step checkpoints at its end, whatever its outcome, a stop included ([pushes.md](pushes.md)). Path limits are in [agent-sessions.md](agent-sessions.md).
 

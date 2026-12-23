@@ -109,6 +109,27 @@ A pause that ends is noticed by the next event that fills the pool, at the lates
 
 A pause without end is stored as a flag, `no_end`, beside a time in the year 9999, and shown as `paused_until: null`. Making the time nullable would be a breaking migration, and the far time keeps an older worker generation seeing the pool paused.
 
+### Runner configuration errors
+
+A step that finds its machine not set up for its work raises a `RunnerConfigurationError` (`sdk/src/fact/sdk/runner_configuration.py`). fact raises two of its own, from a session that ended `credential_error`: `MissingSecretError` for a secret the machine lacks, `RefusedCredentialError` for a credential the provider refused. A project's workflow raises the class, or a subclass of its own, for anything else.
+
+1. The run calls the `pause_misconfigured_pool` control activity, which sends `POST /runs/{id}/runner-configuration-error` with what the machine lacks, the machine and the step.
+2. The API pauses the run's pool with no end, `set_by` `fact`. The reason names the machine, what it lacks and the command that fixes it, never a value. The route takes no time and no pool: a runner can pause only its own run's pool, and cannot shorten or clear the pause.
+3. The run enters a long wait: its session saved, its slot and workspace given back. It asks for a slot again, which it gets once a person resumed the pool.
+4. What raised the error runs again: the session is resumed, or started again when none began; a step whose slot raised it runs again; an error raised in `steps()` itself runs `steps()` again from its start.
+
+The run does not fail, so it counts toward no failure cap and its task is not held.
+
+The pause replaces any other, a person's included, because its reason says what to fix. Its `since` is the time of the error, so it also holds a run a person started during an earlier pause, which would meet the same error. A run a person starts after it still goes, as past any pause.
+
+The same reason again, from another run on the machine or a retry of the activity, records and notifies nothing more.
+
+A chat is never held. The pool is paused, and its turn says the error to its person at once.
+
+A pause that cannot be written is tried again every 10 minutes, so a run never meets the same error in a tight loop.
+
+It is the project problem `pool_misconfigured`, whose Inbox item is its one notification ([project problems](project-problems.md)), and a row of [`pool_audit_log`](database.md#pool-audit-entry).
+
 ## Usage watch
 
 A runner pauses its own pools when its Claude account nears a limit, so part of the subscription is left to the person (`worker/src/fact/worker/usage_watch.py`).

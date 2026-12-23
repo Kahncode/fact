@@ -36,7 +36,10 @@ test("a project runner's problem says the fix is on its machine, with Open Runne
   expect(within(member).queryByRole("link")).not.toBeInTheDocument();
 });
 
-test("a paused pool's card resumes that pool", async () => {
+test.each([
+  ["pool_paused", "No new task starts until it is resumed."],
+  ["pool_misconfigured", "Fix the machine as the error says, then resume the pool."],
+])("a pool's card of case %s says what to do and resumes that pool", async (paused, said) => {
   const cleared: string[] = [];
   server.use(
     http.delete("/api/v1/pools/{project}/{pool}/pause", ({ params, response }) => {
@@ -49,11 +52,12 @@ test("a paused pool's card resumes that pool", async () => {
     run_id: null,
     task_key: null,
     title: 'Runner pool `docker` paused by sam: "Holding nightly runs"',
-    dedupe_key: "pool_paused:acme:acme/docker:pool_paused",
+    dedupe_key: `pool_paused:acme:acme/docker:${paused}`,
   });
   renderWithRouter(asSignedIn("admin", <NeedsYou need={needOf(item)} project="acme" />));
 
   const card = await screen.findByRole("region", { name: "Needs you" });
+  expect(card).toHaveTextContent(said);
   fireEvent.click(within(card).getByRole("button", { name: "Resume" }));
   await waitFor(() => {
     expect(cleared).toEqual(["acme/docker"]);

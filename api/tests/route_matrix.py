@@ -44,6 +44,7 @@ REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
     ("POST", "/api/v1/runner/runs/{run_id}/run-token"): ("", '{"project": "{project}", "workflow_id": "wf-{project}"}'),
     ("PATCH", "/api/v1/runs/{run_id}"): ("", '{"status": "running"}'),
     ("POST", "/api/v1/runs/{run_id}/slot"): ("", '{"ask": false}'),
+    ("POST", "/api/v1/runs/{run_id}/runner-configuration-error"): ("", '{"reason": "x"}'),
     ("PUT", "/api/v1/runs/{run_id}/outputs/{key}"): ("", '{"output_type": "change_set", "state": "open"}'),
     ("PUT", "/api/v1/runs/{run_id}/scores"): ("", '[{"name": "quality", "value": 0.5}]'),
     ("PUT", "/api/v1/runs/{run_id}/reported-commands"): ("", '{"repository": "o/{project}", "harness": "claude-code"}'),

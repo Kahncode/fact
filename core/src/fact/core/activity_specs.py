@@ -34,6 +34,7 @@ from fact.core.activity_contract import (
     NOTIFY,
     OPEN_CHANGE_SET,
     OPEN_PLAN_PR,
+    PAUSE_MISCONFIGURED_POOL,
     POST_COMMENT,
     POST_REPLIES,
     PREPARE_AGENT,
@@ -184,6 +185,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_RUN_FINISHED: _CONTROL,
     RECORD_RUN_SLOT: _CONTROL,
     READ_POOL_HOLD: _CONTROL,
+    PAUSE_MISCONFIGURED_POOL: _CONTROL,  # a dry run's too: the machine is what lacks something
     RECORD_GATE_OPENED: _CONTROL,
     RECORD_GATE_ANSWERED: _CONTROL,
     RECORD_OUTPUT: _CONTROL,

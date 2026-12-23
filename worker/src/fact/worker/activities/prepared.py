@@ -21,13 +21,14 @@ from fact.core.sandboxes import chosen_sandbox
 from fact.core.settings import Settings
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
+from fact.sdk.runner_configuration import MissingSecretError
 from fact.worker import harness_files
 from fact.worker.activities.agent import AgentActivities
 from fact.worker.agent_requests import harness_request
 from fact.worker.light_sessions import held_runs
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.runners.workspace_files import WORKSPACE_MD, workspace_md
-from fact.worker.secrets import MissingSecretError, fill
+from fact.worker.secrets import fill
 from fact.worker.step_protocol import root_path
 from fact.worker.workspace_git import WorkspaceGit
 from temporalio import activity

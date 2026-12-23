@@ -91,6 +91,11 @@
       pane: { title: "acme/atlas: main is red", card: INBOX.cards.redBranch },
     },
     {
+      state: "Machine not set up",
+      row: { look: "pool_paused", title: "Runner pool `docker` paused until its runner is set up", ask: "studio-mac needs CODEX_API_KEY", age: "5 min", unread: true },
+      pane: { title: "Runner pool `docker` paused until its runner is set up", card: INBOX.cards.misconfigured },
+    },
+    {
       state: "Error",
       row: { look: "error", title: "The worker refused the newest `.fact/` of atlas", ask: "runs use the previous version", age: "1 h", unread: true },
       pane: { title: "The worker refused the newest `.fact/` of atlas: runs use the previous version.", card: INBOX.cards.refusal },

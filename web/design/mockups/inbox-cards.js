@@ -60,6 +60,14 @@
         actions: btn("Plan", { size: "sm", icon: "ai", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] }),
       }),
 
+    /** `ProblemCard` of a pool fact paused for a machine not set up: what it lacks, and Resume (an admin's). */
+    misconfigured: (o) =>
+      needsCard({
+        look: "pool_paused",
+        reason: "Fix the machine as the error says, then resume the pool. Its runs wait and go on from there.",
+        message: "runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets",
+        actions: o.readOnly ? "" : btn("Resume", { size: "sm", icon: "start" }),
+      }),
     /** `RefusalCard` of a project's problem: the error as sent, Fix with AI (an admin's) and the file at the refused SHA. */
     refusal: (o) => {
       const fix = btn("Fix with AI", { variant: "destructive", size: "sm", icon: "ai", disabled: o.readOnly || o.admin === false, to: o.readOnly ? undefined : ["chat"] });

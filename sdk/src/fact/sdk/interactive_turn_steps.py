@@ -15,10 +15,10 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_protocol import SESSION_END_OUTPUT
     from fact.core.types import StepResult
     from fact.sdk import interactive_turns as turns
-    from fact.sdk.agents import Turn
     from fact.sdk.interactive_prompts import turn_message
     from fact.sdk.interactive_saves import FIXES, InteractiveSaveSteps
     from fact.sdk.interactive_session import Session
+    from fact.sdk.session_calls import Turn
     from fact.sdk.turn_clock import TurnClock
     from pydantic import ValidationError
 
