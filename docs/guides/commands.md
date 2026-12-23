@@ -89,7 +89,7 @@ CI fails on a stale generated file, the site's figures aside. Never edit one by 
 | `web/src/api/schema.ts`, `web/src/api/limits.ts` | `api/openapi.json` changed | `pnpm gen:api` in `web/` (`pnpm gen:api:check`) |
 | `api/route-policies.json` | A new route, or a changed class or policy | `uv run python scripts/route_policies_snapshot.py` |
 | `sdk/api-snapshot.json` | An intended change to `fact.sdk`, the project or schedule schema, the step or harness protocol, or the sandbox contract | `uv run python scripts/sdk_snapshot.py` |
-| Token blocks of `web/design/index.html` and `web/src/styles/index.css` | `web/design/tokens.json` changed | `uv run python scripts/design_system.py` (`--check`) |
+| `web/design/css/tokens.css` and the token block of `web/src/styles/index.css` | `web/design/tokens.json` changed | `uv run python scripts/design_system.py` (`--check`) |
 | `deploy/supabase/emails/` | The layout of fact's emails (`fact.api.invitations.emails`) changed | `uv run python scripts/supabase_emails.py`, then commit them: the next deploy sets them on Supabase ([Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)) |
 | `site/src/styles/tokens.css` | The same | `uv run python scripts/site_tokens.py` (`--check`) |
 | `site/src/data/facts.json`, the site's figures | When they are refreshed | `uv run python scripts/site_facts.py` |

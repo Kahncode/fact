@@ -1,0 +1,49 @@
+/* Insights and Improve: the charts (web/src/components/insights/, improve/), the version and range bar, the stage panel. */
+.fx-chart { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
+.fx-chart-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.fx-chart-top h4 { font-size: 18px; line-height: 28px; } .fx-chart-top h5 { font: 600 16px/24px var(--font-heading); margin: 0; }
+.fx-chart-top .cap { font-size: 12px; }
+.fx-lg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
+.fx-lg li { display: flex; align-items: center; gap: 6px; } .fx-lg b { font: 700 14px/20px var(--font-mono); }
+.fx-lg .sw { width: 12px; height: 12px; border-radius: 2px; background: var(--c); }
+.fx-lg .ar { width: 12px; height: 12px; border-radius: 2px; background: color-mix(in oklab, var(--c) 40%, transparent); }
+.fx-lg .ln { width: 16px; height: 0; border-top: 2px solid var(--c); }
+.fx-lg .ds { width: 16px; height: 0; border-top: 2px dashed var(--c); }
+.fx-lg .rg { width: 8px; height: 8px; border: 2px solid var(--c); border-radius: 50%; }
+.fx-lg a { display: flex; align-items: center; gap: 6px; margin: 0 -4px; padding: 0 4px; border-radius: 2px; color: inherit; text-decoration: none; cursor: pointer; }
+.fx-lg a:hover { background: color-mix(in oklab, var(--foreground) 6%, transparent); }
+.fx-figs { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.fx-figs div { display: flex; flex-direction: column; } .fx-figs dd { margin: 0; font: 700 18px/28px var(--font-mono); } .fx-figs dt { order: 1; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-figs dd small { margin-left: 6px; font: 400 12px var(--font-sans); color: var(--muted-foreground); }
+.fx-plot { display: flex; gap: 8px; }
+.fx-yaxis { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 20px; text-align: right; font: 12px/16px var(--font-mono); color: var(--muted-foreground); }
+.fx-plot-area { position: relative; flex: 1; min-width: 0; }
+.fx-plot-area > svg.stretch { display: block; width: 100%; height: 176px; overflow: visible; }
+.fx-plot-area > svg.fit, .fx-chart > svg.fit { display: block; width: 100%; height: auto; overflow: visible; }
+.fx-xaxis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-plot-area .fx-datatip .r { white-space: nowrap; }
+.fx-plot-area .fx-datatip { position: absolute; z-index: 5; top: 0; margin: 0 4px; }
+.fx-svgtext { font: 12px var(--font-mono); fill: var(--muted-foreground); }
+.fx-svgtext.ink { fill: var(--foreground); font-weight: 600; } .fx-svgtext.sans { font-family: var(--font-sans); }
+.fx-change { font: 12px/16px var(--font-mono); white-space: nowrap; } .fx-change.better { color: var(--status-passed); } .fx-change.worse { color: var(--status-failed); } .fx-change.few { font-family: var(--font-sans); color: var(--muted-foreground); }
+.fx-spark { display: block; width: 96px; height: 24px; }
+.fx-rangebar { flex: none; position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper); }
+.fx-rangebar.picked { border-color: var(--sage); background: var(--sage-soft); }
+.fx-rangebar .end { margin-left: auto; display: flex; gap: 4px; } .fx-rangebar label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted-foreground); }
+.fx-rangebar p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 14px; }
+.fx-stats6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; } .fx-stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .fx-stats2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fx-stat .v a { color: inherit; text-decoration: none; } .fx-stat.linked { cursor: pointer; } .fx-stat.linked:hover { border-color: var(--sage-ink); }
+.fx-stat .n b { font-family: var(--font-mono); font-weight: 600; color: var(--foreground); }
+.fx-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.fx-attempts { display: flex; width: 64px; height: 8px; gap: 1px; overflow: hidden; border-radius: 2px; background: var(--paper-sunken); }
+.fx-attempts i { display: block; height: 100%; background: var(--sage); }
+.fx-split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; flex: 1; align-items: stretch; }
+.fx-split > aside { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-left: 1px solid var(--border); background: var(--paper-raised); }
+.fx-split > aside .hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.fx-split > aside h5 { margin: 0; font: 600 16px/24px var(--font-heading); }
+.fx-graph .fx-node { flex: none; width: 128px; }
+.fx-graph .fx-node .new { font: 11px/14px var(--font-sans); color: var(--sage-ink); }
+.fx-graph .fx-node.hl { border-color: var(--sage-ink); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.fx-report { display: flex; flex-direction: column; gap: 8px; max-width: 72ch; }
+.fx-report p { margin: 0; } .fx-report ul { margin: 0; padding-left: 20px; }
+.fx-form { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }

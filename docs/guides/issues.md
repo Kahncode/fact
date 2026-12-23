@@ -41,17 +41,13 @@ So file an issue `fact:ready` only when its text is final. While it is still bei
 
 A design a person has looked at and approved is not described again in a task: the task gets the HTML. A description of it would be built differently.
 
-A mockup is one self-contained file, `docs/spec/mockups/<name>/index.html`, that opens from the disk; fonts from Google Fonts are its only outside load. It follows the design system it belongs to: [the web app's](../design/README.md) or [the site's](../spec/site.md). Figures in it are placeholders.
+**The web app's designs are drawn in the [master mockup](../design/mockups.md)**, `web/design/mockups.html`: a new screen, a new state or a screen changed in place, at desktop and phone width. The person approves it there, and it is committed with the spec before the issues are filed. Everything drawn in it is the approved design; what is not settled is not drawn.
 
-An approved element carries `data-approved="<what is approved>"`: `layout`, `copy` (or "copy not final") or `behaviour`. Nothing else in the file is binding; it is a sketch, and the task may choose.
+The issue gets an `## Approved mockup` section after `## Do`: each screen and state it builds, by its address (`web/design/mockups.html#run/waiting-at-a-gate`), and for each the HTML to build, copied from the drawn page (a fenced block, trimmed to what the task builds). The HTML goes into the issue because the mockup keeps changing after the issue is frozen.
 
-The issue gets an `## Approved mockup` section after `## Do`: the file, the elements by their `data-approved` attribute (or selector) and, for each, the literal HTML (a fenced block, trimmed to what the task builds) or the exact path and line range.
+The task reproduces the markup, classes, styles and approved copy, translated into the project's components. A difference needs a reason in the PR, and goes into the master mockup in the same PR, so the mockup and the app agree once it merges. **Nothing is deleted once built**: the mockup stays the reference.
 
-The task reproduces the markup, classes, styles and approved copy, translated into the project's components. A difference needs a reason in the PR.
-
-A revised mockup replaces the file; git keeps the old one.
-
-**A mockup is temporary.** It is committed with the spec so the tasks can carry its HTML, and the task that finishes building it deletes it, so it never goes stale beside the code. Write that deletion into the last task whenever you plan work from a mockup. From then on the built components and their design pages are the reference.
+**A page of the site** is drawn on its own: one self-contained file, `docs/spec/mockups/<name>/index.html`, that opens from the disk, following [the site's design](../spec/site.md); fonts from Google Fonts are its only outside load, and figures in it are placeholders. An approved element carries `data-approved="<what is approved>"` (`layout`, `copy` or "copy not final", `behaviour`); nothing else in the file is binding. The issue carries each approved element's literal HTML. A revised mockup replaces the file; git keeps the old one. It is temporary: the task that finishes building it deletes it, so write that deletion into the last task.
 
 ## Labels
 

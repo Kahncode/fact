@@ -1,0 +1,85 @@
+/* The Runs area's own components (web/src/components/runs, run, output), Tailwind classes written out; tokens only. */
+
+/* the header a run's page shares with a task's (DetailHeader): key, title, actions at the right, a row of facts, a rule */
+.fx-rhead { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.fx-rhead .top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.fx-rhead .top > .stack { flex: 1; min-width: 0; gap: 4px; }
+.fx-rhead .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.fx-fig { display: inline-flex; align-items: center; gap: 6px; } .fx-fig .fx-icon { color: var(--ink-muted); } .fx-fig b { font: 700 18px/28px var(--font-mono); }
+.fx-fig b s { text-decoration: none; color: var(--muted-foreground); }
+.fx-prs { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.fx-prs li.c { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-prs .fx-pr .repo { color: var(--ink-muted); }
+.fx-rhead .fx-callout { padding-top: 4px; padding-bottom: 4px; }
+.fx-rhead form, .fx-ractform { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+
+/* the run graph (run-graph.tsx): a pan and zoom canvas of dots, its nodes placed, its edges one SVG under them */
+.fx-rgraph { position: relative; height: var(--h); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper-raised); background-image: radial-gradient(var(--graph-dot) 1.25px, transparent 1.25px); background-size: 12px 12px; }
+.fx-rgraph svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; }
+.fx-rgraph .fx-node { position: absolute; width: 176px; height: 64px; gap: 4px; padding: 0 10px; }
+.fx-rgraph .fx-node.selected { outline: 2px solid var(--ink); outline-offset: 0; }
+.fx-rgraph .fx-node.skipped { border-style: dashed; opacity: .6; }
+.fx-node .n .fx-icon { width: 14px; height: 14px; color: var(--ink-muted); } .fx-node .n .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-node .x { margin-left: auto; padding: 0 4px; border-radius: 2px; background: var(--paper-sunken); font: 700 12px/16px var(--font-mono); }
+.fx-node .m { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-sans); color: var(--muted-foreground); } .fx-node .m span + span { font-family: var(--font-mono); }
+.fx-gctl { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; }
+.fx-gctl button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
+.fx-gctl button[aria-pressed="true"] { background: var(--sage-soft); border-color: var(--sage-ink); } .fx-gctl .fx-icon { width: 14px; height: 14px; }
+
+/* the narrow layout's graph: the nodes one under the other (docs/spec/mockups/phone) */
+.fx-vgraph { display: flex; flex-direction: column; align-items: stretch; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper-raised); background-image: radial-gradient(var(--graph-dot) 1.25px, transparent 1.25px); background-size: 12px 12px; }
+.fx-vgraph .fx-node { width: auto; } .fx-vgraph i.e { align-self: center; width: 0; height: 14px; border-left: 2px solid var(--graph-taken); } .fx-vgraph i.e.u { border-left: 2px dashed var(--graph-untaken); }
+
+/* the run's details (run-summary.tsx): a grid of terms, under the main column */
+.fx-rsum { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 12px 24px; margin: 0; }
+.fx-rsum dt { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-rsum dd { margin: 2px 0 0; font-size: 14px; } .fx-rsum dd small { display: block; font: 12px/16px var(--font-mono); color: var(--muted-foreground); }
+.fx-rsum code { font-size: 12px; }
+
+/* the step panel (step-panel.tsx, step-layout.tsx): beside the page from 1280 px, as tall as the window */
+.fx-rsplit { display: flex; align-items: stretch; width: 100%; height: 960px; }
+.fx-rsplit > .left { flex: 1; min-width: 0; overflow: hidden; } .fx-rsplit > .left .fx-page { padding-top: 24px; }
+.fx-rsplit > .panel { position: relative; flex: 0 0 50%; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-left: 1px solid var(--border); background: var(--card); }
+.fx-rsplit > .panel .grip { position: absolute; top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; }
+.fx-rsplit > .panel .hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; } .fx-rsplit > .panel .hd h2 { font-size: 18px; line-height: 28px; }
+.fx-sdet { flex: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; }
+.fx-sdet summary { display: flex; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer; list-style: none; } .fx-sdet summary .k { margin-left: auto; font-size: 12px; color: var(--muted-foreground); }
+.fx-sdet summary .mono { font-family: var(--font-mono); color: var(--muted-foreground); } .fx-sdet[open] summary .k { display: none; }
+.fx-sdet .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.fx-drows { margin: 0; } .fx-drows div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border-bottom: 1px dashed var(--border); } .fx-drows dt { color: var(--muted-foreground); } .fx-drows dd { margin: 0; text-align: right; }
+
+/* a step's output (output/): its toolbar, the log's numbered lines, a transcript's rows, the answer */
+.fx-otbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .fx-otbar .sp { flex: 1; }
+.fx-livebadge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); } .fx-livebadge .fx-dot { width: 8px; height: 8px; }
+.fx-ofill { position: relative; display: flex; flex: 1; min-height: 256px; align-items: flex-start; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in oklab, var(--paper-sunken) 60%, transparent); }
+.fx-ofill > .rows { flex: 1; min-width: 0; overflow: hidden; padding: 4px 0; }
+.fx-ofill > .fx-btn.copy { margin: 2px; flex: none; }
+.fx-lline { display: flex; width: max-content; min-width: 100%; font: 12px/20px var(--font-mono); white-space: pre; }
+.fx-lline .n { position: sticky; left: 0; flex: none; width: 56px; padding-right: 12px; text-align: right; color: var(--muted-foreground); background: var(--paper-sunken); }
+.fx-lline mark, .fx-trans mark { border-radius: 2px; background: color-mix(in oklab, var(--status-waiting) 40%, transparent); color: inherit; }
+.fx-trans { display: flex; flex-direction: column; flex: 1; min-height: 256px; overflow: hidden; padding: 4px 12px 4px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); position: relative; }
+.fx-trow .x { flex: 1; min-width: 0; } .fx-trow .n { font-variant-numeric: tabular-nums; }
+.fx-ttext { padding: 8px 0; font-size: 14px; line-height: 1.625; white-space: pre-wrap; overflow-wrap: break-word; max-width: 72ch; } .fx-ttext.user { padding-left: 12px; border-left: 2px solid var(--border); color: var(--muted-foreground); }
+.fx-work { margin: 4px 0; border: 1px solid transparent; border-radius: var(--radius); } .fx-work.open { border-color: var(--border); background: var(--card); }
+.fx-work > .l { display: flex; gap: 8px; padding: 4px 8px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); } .fx-work .bad { font-weight: 600; color: var(--status-failed); }
+.fx-work > .calls { display: flex; flex-direction: column; margin: 0 0 4px 24px; padding-left: 8px; border-left: 1px solid var(--border); }
+.fx-call { padding: 2px 0; } .fx-call > .s { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px/18px var(--font-mono); } .fx-call .q { color: var(--muted-foreground); }
+.fx-call > .b { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; } .fx-call .k { font-size: 12px; color: var(--muted-foreground); }
+.fx-call pre { margin: 0; padding: 8px; border-radius: var(--radius); background: var(--paper-sunken); font: 12px/18px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.fx-call.hl { margin: 0 -4px; padding: 2px 4px; border-radius: var(--radius); box-shadow: 0 0 0 2px color-mix(in oklab, var(--status-failed) 60%, transparent); background: color-mix(in oklab, var(--status-failed) 10%, transparent); }
+.fx-sub { display: flex; align-items: center; gap: 8px; width: 100%; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: none; font-size: 14px; text-align: left; color: var(--ink); }
+.fx-sub .fx-dot { width: 8px; height: 8px; } .fx-sub b { font-weight: 600; } .fx-sub .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fx-sub .q { font-size: 12px; color: var(--muted-foreground); } .fx-sub .bad { font: 600 12px var(--font-mono); color: var(--status-failed); }
+.fx-endfail { display: flex; align-items: baseline; gap: 8px; margin: 4px 0; padding: 2px 8px; border-radius: var(--radius); background: color-mix(in oklab, var(--status-failed) 10%, transparent); color: var(--status-failed); font: 12px/18px var(--font-mono); }
+.fx-answer { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; } .fx-answer.bad { border-color: color-mix(in oklab, var(--status-failed) 50%, transparent); }
+.fx-answer .h { display: flex; align-items: center; gap: 8px; } .fx-answer h3 { font-size: 16px; line-height: 24px; } .fx-answer .o { padding: 0 6px; border-radius: var(--radius); background: var(--paper-sunken); font: 12px/18px var(--font-mono); }
+.fx-answer .u, .fx-mono-muted { font: 12px/18px var(--font-mono); color: var(--muted-foreground); }
+.fx-rfields { display: flex; flex-direction: column; gap: 8px; margin: 0; } .fx-rfields dt { font-size: 12px; color: var(--muted-foreground); } .fx-rfields dd { margin: 0; }
+.fx-pre { margin: 0; padding: 8px; border-radius: var(--radius); background: var(--paper-sunken); font: 12px/18px var(--font-mono); white-space: pre-wrap; overflow-wrap: break-word; }
+
+/* the narrow layout's step page: its head, the output under it, the error stepper docked under the thumb */
+.fx-npage { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.fx-npage > .hd { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.fx-npage > .bd { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; }
+.fx-npage > .dock { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--border); background: var(--card); }
+.fx-npage > .dock .sp { flex: 1; } .fx-npage .bad { font-weight: 600; font-size: 12px; color: var(--status-failed); }
+.fx-rsplit .fx-ctabs, .fx-npage .fx-ctabs { flex: none; overflow-x: auto; } .fx-rsplit .fx-ctabs button { white-space: nowrap; }
+.fx-nw { white-space: nowrap; }

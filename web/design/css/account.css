@@ -1,0 +1,46 @@
+/* Sign in, onboarding, account and admin: the pieces of web/src/routes/login*.tsx, api-tokens.tsx, admin.tsx and
+   components/onboarding/, account/, admin/, runners/ the shared CSS lacks, translated from their Tailwind classes,
+   tokens only. */
+
+/* the page-level banner (`Callout banner`), the same rule as home.css's: full width, square, a bottom border only */
+
+/* `Callout`'s body (`.grow`: its icon in the tone's colour, then its text) */
+.fx-callout > .grow > span { flex: 1; min-width: 0; } .fx-callout > .grow > .fx-icon { color: var(--ink-muted); }
+.fx-callout.attention > .grow > .fx-icon { color: var(--ink); } .fx-callout.error > .grow > .fx-icon { color: var(--status-failed); } .fx-callout.success > .grow > .fx-icon { color: var(--status-passed); }
+
+/* `/login`: a column of 384 px centred on the window (`max-w-sm justify-center gap-6`), the logomark at 40 px */
+.fx-login { display: flex; flex-direction: column; justify-content: center; gap: 24px; width: 100%; max-width: 384px; flex: 1; margin: 0 auto; padding: 32px 16px; }
+.fx-login .brand { display: flex; align-items: center; gap: 12px; } .fx-login .brand .fx-pencil { width: 40px; height: 40px; }
+.fx-login code { font-family: var(--font-mono); }
+.fx-login > .fx-btn, .fx-login > .stack > .fx-btn { width: 100%; }
+.fx-ghmark { width: 16px; height: 16px; flex: none; fill: currentColor; }
+
+/* `RadioCards`: one card per option, the chosen one sage */
+
+/* the API token shown once, in its `CopyBox`: sunken, mono 12 px, Copy at its right */
+.fx-tokenbox { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper-sunken); }
+.fx-tokenbox code { flex: 1; min-width: 0; margin: 0; font: 12px/20px var(--font-mono); word-break: break-all; white-space: pre-wrap; }
+
+/* `DangerSection`: the red heading over one card with a red border, its rows split by a lighter red line */
+
+/* `ActionForm`: a card under its row, the reason's field, then the action and Cancel */
+.fx-actform { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-limit-row { display: flex; justify-content: space-between; gap: 8px; }
+
+/* the setup's chat: the conversation, the files folded under it, the composer docked at the bottom */
+.fx-setup-chat { display: flex; flex: 1; flex-direction: column; gap: 16px; min-height: 0; }
+.fx-setup-chat .conv { display: flex; flex: 1; flex-direction: column; gap: 16px; }
+.fx-setup-chat .fx-turn { display: flex; max-width: 72ch; flex-direction: column; gap: 4px; font-size: 14px; line-height: 20px; }
+.fx-setup-chat .fx-turn .who { display: flex; align-items: baseline; gap: 8px; } .fx-setup-chat .fx-turn .who b { font-weight: 500; } .fx-setup-chat .fx-turn .who span { font-size: 12px; color: var(--muted-foreground); }
+.fx-setup-chat .fx-turn ul { margin: 0; padding-left: 20px; } .fx-setup-chat .fx-turn code { font: 12px var(--font-mono); }
+.fx-folded summary { cursor: pointer; font-size: 14px; color: var(--sage-ink); } .fx-folded > div { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.fx-mergewait { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted-foreground); }
+
+/* the keyboard shortcuts' sheet: each scope's keys and what they do */
+.fx-keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font-size: 14px; line-height: 20px; }
+.fx-keys dt { display: flex; gap: 4px; } .fx-keys dd { margin: 0; }
+.fx-menu .who { display: flex; align-items: center; gap: 8px; padding: 8px; } .fx-menu .who .fx-avatar, .fx-sheet .who .fx-avatar { width: 36px; height: 36px; }
+.fx-sheet .who { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.fx-menu .who b, .fx-sheet .who b { display: block; font-weight: 600; } .fx-menu .who .cap, .fx-sheet .who .cap { display: block; }
+.fx-avatar.local { background: var(--paper-sunken); color: var(--ink); } .fx-avatar.local .fx-icon { width: 50%; height: 50%; }
+.fx-menu .item .fx-switch, .fx-sheet .it .fx-switch { width: auto; margin-left: auto; } .fx-menu .item .tick, .fx-sheet .it .tick { margin-left: auto; color: var(--sage-ink); }

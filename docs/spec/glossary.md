@@ -191,4 +191,5 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Demo**: `demo.sofact.dev`, fact's UI, read only, on a demo snapshot.
 - **Demo snapshot**: a static copy of the project `fact` at one moment.
 - **Illustration**: a generated pencil image in the brand style, committed to the repository.
-- **Mockup**: an HTML page of a design. An *approved* element of it goes to the task that builds it.
+- **Master mockup**: `web/design/mockups.html`, every screen of the web app in every state, at desktop and phone width. A change to the UI is drawn there first, and the change that builds it keeps it current.
+- **Mockup**: an HTML page of a design: the master mockup for the web app, a page of its own for the site. What the person approved in it goes to the task that builds it.

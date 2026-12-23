@@ -1,0 +1,143 @@
+// Chats: the states of a planning chat, "Rename the queue states" (#245) and its draft neighbour, as `chat` and
+// `chats` draw them: each gives the open chat's header, rows, composer and panel, and the phone's own composer.
+// web/src/routes/plan.tsx, components/plan/; docs/spec/ui-chats.md, Planning view.
+(() => {
+  const M = MK_CHATS;
+  const me = DATA.me.name;
+  const H1 = M.user("Blocked and Waiting mean the same thing to me. Can we keep one?", { who: me });
+  const EDITED = M.edited([["docs/spec/ui-tasks.md", "+6 −4"]]);
+  const T1 = M.turn(
+    [
+      "Blocked is used for a task that waits on another task, and Waiting for a run that waits on you. In the queue they read the same.",
+      '<b>1.1</b> Should Blocked become Waiting? Recommended: yes, with what it waits for beside it: "Waiting on #228".',
+      "<b>1.2</b> Should the glossary keep Blocked for the tracker's own dependency? Recommended: no, one word is enough.",
+    ],
+    { work: M.fold("Worked 41s · ran 3 commands · read 2 files", { failed: 1 }) },
+  );
+  const ASKED = [H1, EDITED, T1];
+  const H2 = M.user("1.1 yes, 1.2 yes", { who: me });
+  const T2 = M.turn(["The plan is complete: two spec files and three tasks, the first one ready.", "The glossary keeps one word, Waiting: I edited its entry rather than adding one."], {
+    work: M.fold("Worked 1m 02s · ran 5 commands · edited 2 files"),
+    age: "12 min ago",
+  });
+  const DONE = [...ASKED, H2, M.edited([["docs/spec/glossary.md", "+2 −1"]]), T2];
+
+  const crumbs = M.taskCrumbs("#245");
+  const head = (state, facts = "1 turn · $0.38") => ({ crumbs, title: "Rename the queue states", facts, state });
+  const WAITING = ["waiting", "Waiting for you"];
+  const TABS = [["Chat"], ["Plan", 5]];
+  const phoneCommit = (ready, count) => (ready ? btn(`Commit plan ${mono(count)}`, { size: "sm", variant: "default", icon: "done" }) : undefined);
+
+  /** A planning chat waiting for the person: its composer, normal, or with what the options change. */
+  const waiting = (rows, o = {}) => ({
+    opened: "c-12",
+    head: head(o.state ?? WAITING, o.facts),
+    rows,
+    composer: M.composer({ model: o.model ?? "closed", sendPrimary: !o.ready, placeholder: o.placeholder, value: o.value, menu: o.menu, readOnly: o.readOnly, after: M.commit({ ready: o.ready, count: "2 + 3" }) }),
+    panel: M.plan({ tab: o.tab ?? "Spec", live: "done", editable: !o.readOnly, open: o.open }),
+    phone: { tabs: TABS, tab: o.phoneTab, plan: M.phonePlan(), composer: M.phoneComposer({ placeholder: o.placeholder, value: o.value, menu: o.menu, readOnly: o.readOnly, commit: phoneCommit(o.ready, "2 + 3"), sendPrimary: !o.ready }) },
+  });
+
+  const NEW_EMPTY = `<li>${empty("cups", `What should ${DATA.project} do?`, "Tell me what's on your mind.")}</li>`;
+  /** A new chat before its first message: nothing exists yet; no panel until there is a plan. */
+  const newChat = (pickerOpen = false) => ({
+    head: { crumbs: M.taskCrumbs(), title: "New chat", state: ["queued", "Not started"] },
+    rows: [NEW_EMPTY],
+    composer: M.composer({ discardOff: true, pauseOff: true, model: pickerOpen ? "open" : "closed", sendPrimary: true, sendOff: true, after: M.commit() }),
+    panel: "",
+    phone: { composer: M.phoneComposer({}), overlay: pickerOpen ? M.modelSheet() : "" },
+  });
+
+  const working = (rows, o = {}) => ({
+    opened: "c-12",
+    head: head(["running", "Thinking", true]),
+    rows,
+    composer: M.composer({ pauseOff: true, model: "closed", sendPrimary: true, after: M.commit(), line: o.line }),
+    panel: M.plan({ tab: "Spec", live: "live" }),
+    phone: { tabs: TABS, composer: M.phoneComposer({ line: o.line }) },
+  });
+
+  const BACKGROUND = M.live("Waiting for 1 agent and 1 command", "1m 12s", {
+    work:
+      M.fold("Worked 1m 12s · ran 4 commands · ran 1 agent") +
+      M.background([
+        ["running", "agent", "Map where the queue says Blocked", "1m 04s"],
+        ["running", "command", "uv run pytest api/tests/test_queue.py", "38s"],
+        ["passed", "command", "git fetch origin", "done 4s"],
+        ["failed", "command", "pnpm exec vitest run src/routes/tasks", "failed 1m 50s"],
+      ]),
+  });
+  const REPLACED = `<p class="msg" role="status">It replaced the message queued: only the last one runs.</p>`;
+
+  /** Commit plan running, failed or done: a row of the conversation; the composer off while it runs. */
+  const PUSHED = ["ok", "Pushed 2 spec files"];
+  const OPENED = ["ok", `<a href="#">Opened #418</a>`];
+  const committing = () => ({
+    opened: "c-12",
+    head: head(["running", "Committing the plan", true], "2 turns · $0.86"),
+    rows: [...DONE, M.action("running", "Committing the plan", [PUSHED, OPENED, ["now", "Merge once GitHub's rules allow it", "18s"], ["next", "Write the tasks"]])],
+    composer: M.composer({ off: true, placeholder: "Ask for a follow-up…", after: M.commit() }),
+    panel: M.plan({ tab: "Tasks", live: "done" }),
+    phone: { tabs: TABS, composer: M.phoneComposer({ off: true, placeholder: "Ask for a follow-up…" }) },
+  });
+  const failed = () => ({
+    ...waiting([...DONE, M.action("failed", "The plan was not committed", [PUSHED, OPENED, ["bad", "The check docs failed on PR #418, so GitHub does not let it merge."], ["next", "Write the tasks"]])], { tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }),
+    opened: "c-12",
+  });
+  const MADE = M.made([["#250", "Rename Blocked to Waiting in the queue"], ["#251", "Show what a waiting task waits for"]]);
+  const committed = () => ({
+    opened: "c-12",
+    head: head(["passed", "Committed"], "2 turns · $0.91"),
+    rows: [...DONE, M.action("done", "Plan committed", [PUSHED, ["ok", `<a href="#">Merged #418</a>`], ["ok", "Created 2 tasks and edited 1", MADE]])],
+    composer: M.composer({ discard: false, pause: false, placeholder: "Ask for a follow-up…", sendPrimary: true, beside: btn("New chat", { icon: "ai", to: ["chat", "New chat"] }) }),
+    panel: M.plan({ tab: "Tasks", created: true }),
+    phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: "Ask for a follow-up…", more: false, model: false, commit: btn("New chat", { size: "sm", icon: "ai" }) }) },
+  });
+
+  const DRAFT_ROWS = [
+    M.user("Group the Runs tab by workflow, with each group's count.", { who: me }),
+    M.turn(["Two views could do it: a group per workflow in the table, or a filter per workflow in the sidebar.", "Which view first?"], {
+      age: "5 h ago",
+      work: M.fold("Worked 18s · ran 2 commands · read 3 files", { open: ["Read web/src/routes/runs.tsx", "Read docs/spec/ui-runs.md", { say: "The runs table has no grouping yet." }, "Bash: git grep -n workflow web/src/components/runs · done", "Read web/src/components/runs/runs-table.tsx", "Bash: git log -5 --oneline -- web/src/routes/runs.tsx · done"] }),
+    }),
+  ];
+  /** A draft: its run ended and kept; a message resumes it, Discard draft beside Send. No plan yet, so no panel. */
+  const draft = () => ({
+    opened: "c-11",
+    head: { crumbs: M.taskCrumbs("#246"), title: "Group runs by workflow", facts: "1 turn · $0.12", state: ["queued", "Draft saved"] },
+    rows: DRAFT_ROWS,
+    composer: M.composer({ discard: "Discard draft", pause: false, sendPrimary: true }),
+    panel: "",
+    phone: { composer: M.phoneComposer({}) },
+  });
+
+  const DISCARD = dialog(
+    "Discard this draft?",
+    `<div class="stack" style="gap:8px;font-size:14px"><p>The session's work branch and its proposal are deleted, and the planning run ends if it is open. This cannot be undone.</p><p class="cap" style="font-size:14px">The conversation and the runs stay, as history. You can start a new session on the task afresh.</p></div>`,
+    btn("Cancel") + btn("Discard draft", { variant: "destructive", icon: "delete" }),
+  );
+
+  Object.assign(M.STATES, {
+    "New chat": () => newChat(),
+    "New chat: model picker open": () => newChat(true),
+    "First message sent": () => ({
+      ...newChat(),
+      head: { crumbs: M.taskCrumbs(), title: "New chat", state: ["running", "Starting", true] },
+      rows: [M.user("Archive runs older than 90 days, but keep their costs on Insights.", { note: "Sending" }), M.live("Preparing the workspace", "3s")],
+      composer: M.composer({ discardOff: true, pauseOff: true, model: "closed", sendPrimary: true, sendOff: true, after: M.commit() }),
+    }),
+    Answering: () => working([...ASKED, M.user("/compact", { who: me }), M.notice("Context compacted · 182K → 2.7K tokens"), H2, M.live("Thinking", "12s")]),
+    "Background work": () => working([...ASKED, H2, BACKGROUND, M.queued("Also say it on the Inbox's cards.")], { line: REPLACED }),
+    "Your turn with a question": () => waiting([...ASKED, M.choices(["1.1", "1.2"])]),
+    "Command menu": () => waiting([...ASKED, M.user("/compact", { who: me }), M.notice("Context compacted · 182K → 2.7K tokens")], { value: "/", menu: true }),
+    "Ready to commit": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12" }),
+    "Plan: a task opened": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", open: true, facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…", phoneTab: "Plan" }), opened: "c-12" }),
+    Committing: committing,
+    "Commit failed": failed,
+    "Plan committed": committed,
+    Draft: draft,
+    "Turn failed": () => waiting([...ASKED, H2, M.failedTurn("timed out · no answer in 10 minutes")]),
+    "Discard confirm": () => ({ ...waiting([...ASKED, M.choices(["1.1", "1.2"])]), overlay: DISCARD, phoneOverlay: DISCARD }),
+    Viewer: () => waiting([...ASKED, M.choices(["1.1", "1.2"], true)], { readOnly: true }),
+  });
+})();

@@ -1,0 +1,109 @@
+// Settings: the Runners section, a project admin's (web/src/components/runners/runners-section.tsx, pool-card.tsx,
+// runner-table.tsx, reconnect-runner.tsx): one card per pool, its status line, Pause or Resume, Connect a runner, and a
+// row per runner and per token waiting to connect.
+(() => {
+  const P = SETTINGS_PARTS;
+  const SINCE = "Dec 23, 2026, 10:42:05 AM";
+  const run = (id, title) => `<li><a class="fx-link-mono" href="#"${go("run")}>${id.slice(0, 8)}</a> ${title}</li>`;
+  /** atlas's runners: [machine, name, runs as, slots, free, shared, runs, last seen, version, state, status]. */
+  const RUNNERS = {
+    mbp: ["ada-mbp", "Runner 1", "Docker", 2, 1, false, [run("run_01JF3Q8Z", "Wire the settings form to the API")], "12 s ago", "0.28.3", "Connected", "passed"],
+    build: ["build-01", "Runner 2", "Docker", 4, 3, true, [run("run_01JF3K7P", "Show merged PRs per day on Insights")], "8 s ago", "0.28.3", "Connected", "passed"],
+    studio: ["studio-mac", "Runner 3", "Local", 2, 2, false, [], "30 s ago", "0.28.1", "Missing CODEX_API_KEY", "waiting"],
+    ci: ["ci-box", "Runner 4", "Docker", 2, 2, false, [], "5 s ago", "0.28.3", "Docker is not running", "waiting"],
+    old: ["old-laptop", "Runner 5", "Docker", 2, 0, false, [], "3 days ago", "0.27.4", "Disconnected", "queued"],
+  };
+  const TOKEN = "Runner 6";
+
+  function tableRow(key, o) {
+    const [machine, name, as, slots, free, shared, runs, seen, version, state, status] = RUNNERS[key];
+    const off = state === "Disconnected";
+    const who = off ? `<button class="fx-btn link" style="height:auto;padding:0;font-family:var(--font-mono)">${machine}</button>` : mono(machine);
+    const slotText = (off ? String(slots) : `${slots} · ${free} free`) + (shared ? `<div class="fx-help">shared with other projects</div>` : "");
+    const held = runs.length ? `<ul class="fx-held-runs">${runs.join("")}</ul>` : P.unset;
+    const remove = btn("Remove", { variant: "destructive", size: "sm", icon: "delete", pending: o.removing === key });
+    const action = `<div class="stack" style="gap:4px;align-items:flex-end">${remove}${o.removeError === key ? errorBox("Could not do it: the API did not answer.") : ""}</div>`;
+    return { cells: [`<div class="fx-runner">${who}<small>${name}</small></div>`, as, slotText, held, seen, mono(version), chip(status, state), action], to: off ? ["settings-runners", "Reconnect a runner"] : undefined };
+  }
+  const tokenRow = { cells: [`<button class="fx-btn link" style="height:auto;padding:0">${TOKEN}</button>`, P.unset, P.unset, P.unset, P.unset, P.unset, chip("queued", "Waiting to connect"), `<div style="text-align:right">${btn("Cancel", { size: "sm", icon: "close" })}</div>`], to: ["settings-connect", "Replacing a token"] };
+
+  function listRow(key) {
+    const [machine, name, as, slots, free, , runs, seen, version, state, status] = RUNNERS[key];
+    const end = state === "Disconnected" ? icon("more") : btn("", { variant: "ghost", size: "icon-xs", icon: "delete", aria: "Remove" });
+    const to = state === "Disconnected" ? ["settings-runners", "Reconnect a runner"] : undefined;
+    return { title: `${mono(machine)} <span class="cap">${name}</span>`, facts: [dot(status), state, `${as} · ${slots} slots, ${free} free`, `${runs.length} ${runs.length === 1 ? "run" : "runs"}`, seen, version], end, to };
+  }
+  const tokenItem = { title: `<span class="cap" style="font-size:inherit">${TOKEN}</span>`, facts: [dot("queued"), "Waiting to connect"], to: ["settings-connect", "Replacing a token"] };
+
+  /** Runners and tokens of a card: a `DataTable` wide, a list on a phone, then what Remove does. */
+  function runners(keys, token, o, n) {
+    const shown = n
+      ? list([...keys.map(listRow), ...(token ? [tokenItem] : [])])
+      : table(["Runner", "Runs as", "Slots", "Runs", "Last seen", "Version", "State", ""], [...keys.map((k) => tableRow(k, o)), ...(token ? [tokenRow] : [])]);
+    return shown + `<p class="fx-help">Remove disconnects that machine from this pool: its token stops working, and the runner drops the pool within seconds.</p>`;
+  }
+
+  function statusLine(keys, pause) {
+    const live = keys.filter((k) => RUNNERS[k][9] !== "Disconnected");
+    const slots = live.reduce((s, k) => s + RUNNERS[k][3], 0);
+    const free = live.reduce((s, k) => s + RUNNERS[k][4], 0);
+    const count = live.length ? chip("passed", `${live.length} ${live.length === 1 ? "runner" : "runners"} connected`) + chip(free ? "passed" : "queued", `${free} of ${slots} slots free`) : chip("failed", "No runner connected");
+    const paused = { person: `Paused by a person · ${DATA.me.login}, ${SINCE}`, reserve: "Paused by runner build-01's usage reserve until Dec 23, 2026, 3:00:00 PM" }[pause];
+    return count + (paused ? chip("waiting", paused) : "");
+  }
+
+  const pauseForm = (error) =>
+    `<div class="row" style="flex-wrap:wrap;align-items:flex-start">${field("Why pause it", { size: "sm", width: 280, value: "Upgrading Docker on build-01" })}${btn("Cancel", { size: "sm" })}${btn("Pause", { variant: "destructive", size: "sm", icon: "held" })}</div>${error ? errorBox("Could not pause it: the API did not answer.") : ""}`;
+
+  /** One pool's card. o: keys (its runners), token, pause (person, reserve), pausing, panel (html above the table). */
+  function poolCard(name, o = {}, n = false) {
+    const keys = o.keys ?? [];
+    const isEmpty = keys.length === 0 && !o.token;
+    const pauseBtn = o.pause ? btn("Resume", { size: "sm", icon: "start" }) : o.pausing ? "" : btn("Pause", { variant: "destructive", size: "sm", icon: "held" });
+    const connect = isEmpty || o.panel ? "" : btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] });
+    const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3>${statusLine(keys, o.pause)}<span style="flex:1"></span>${pauseBtn}${connect}</div>`;
+    const why = o.pause === "person" ? P.line("Paused: “Upgrading Docker on build-01” Runs already going carry on; no new run starts.") : o.pause === "reserve" ? P.line("Paused: “Usage reserve reached on build-01” Runs already going carry on; no new run starts.") : "";
+    const none = P.factoryEmpty("No runner yet", "Nothing runs until a machine joins.", btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] }));
+    const rest = isEmpty ? (o.panel ? "" : none) : runners(keys, o.token, o, n);
+    return `<div class="fx-surface stack fx-pool" style="gap:12px" role="region" aria-label="Pool ${name}">${top}${o.pausing ? pauseForm(o.pauseError) : ""}${why}${o.panel ?? ""}${rest}</div>`;
+  }
+  /** The Runners section: its heading and pencil, its line, then `body` (the cards, or loading, error, no pool). */
+  const runnersSection = (bodyHtml) =>
+    `<section class="fx-set-section" id="runners"><div class="fx-set-h"><h2>Runners</h2>${P.pen()}</div>${P.line(`The machines that run this project's tasks. Declared in <code>${P.FILE}</code>; connected from here.`)}${bodyHtml}</section>`;
+  Object.assign(P, { poolCard, runnersSection });
+
+  const reconnect = () =>
+    card(`<div class="stack" style="gap:12px"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><h2 style="font-size:18px;line-height:28px">Reconnect <span style="font-family:var(--font-mono);font-size:16px">old-laptop</span></h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close" })}</div><p style="font-size:14px">Last seen 3 days ago. Its token still works. Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:</p>${P.copyBox("fact runner start", "the start command")}<p style="font-size:14px">Still disconnected after a minute? <code>fact runner status</code> says what it misses.</p><div class="row" style="flex-wrap:wrap">${btn("Set it up again", { size: "sm", icon: "retry", to: ["settings-connect", "Replacing a token"] })}<span class="fx-help">For a machine that was reset or lost its token: makes a new token, and this one stops working.</span></div></div>`);
+
+  const ALL = ["mbp", "build", "studio", "ci", "old"];
+  const gpu = (n) => poolCard("gpu", {}, n);
+  const STATES = {
+    Connected: (n) => poolCard("docker", { keys: ["mbp", "build"] }, n) + gpu(n),
+    "Every runner state": (n) => poolCard("docker", { keys: ALL, token: true }, n),
+    "No runner connected": (n) => poolCard("docker", { keys: ["old"] }, n),
+    "No runner yet": (n) => poolCard("docker", {}, n),
+    Pausing: (n) => poolCard("docker", { keys: ["mbp", "build"], pausing: true }, n),
+    "Pause error": (n) => poolCard("docker", { keys: ["mbp", "build"], pausing: true, pauseError: true }, n),
+    "Paused by a person": (n) => poolCard("docker", { keys: ["mbp", "build"], pause: "person" }, n),
+    "Paused by a usage reserve": (n) => poolCard("docker", { keys: ["mbp", "build"], pause: "reserve" }, n),
+    Removing: (n) => poolCard("docker", { keys: ["mbp", "build", "studio"], removing: "studio" }, n),
+    "Remove error": (n) => poolCard("docker", { keys: ["mbp", "build", "studio"], removeError: "studio" }, n),
+    "Reconnect a runner": (n) => poolCard("docker", { keys: ["mbp", "old"], panel: reconnect() }, n),
+    "No pool: config unreadable": () => P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, btn("Fix with AI", { size: "sm", icon: "ai", to: ["chat"] })),
+    Loading: () => loading("Loading the runners…"),
+    Error: () => errorBox("Could not load the runners."),
+  };
+
+  const draw = (state, n) => P.wrap(P.head(P.headActions(), n) + runnersSection(STATES[state](n)), n);
+
+  screen({
+    id: "settings-runners",
+    area: "Settings",
+    name: "Settings: Runners",
+    tab: "Settings",
+    note: "The machines that run the project's tasks, one card per pool it declares: who is connected, what each runner holds, and what stops one. Only the project's admins see it.",
+    states: Object.keys(STATES),
+    desktop: (state) => draw(state, false),
+    phone: (state) => draw(state, true),
+  });
+})();
