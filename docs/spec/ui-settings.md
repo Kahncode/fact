@@ -13,7 +13,7 @@ Only the project's admins see the tab.
 Three ways lead to a change, and each ends in git:
 
 - **Edit on GitHub**, in the header, opens the file's edit view.
-- **AI edit**, in the header, has an agent make the change and open a PR ([ui-chats.md](ui-chats.md)). While `.fact/project.yaml` does not read or no runner of the project is connected, it is **Copy prompt for your agent** instead.
+- **AI edit**, in the header, has an agent make the change and open a PR ([ui-chats.md](ui-chats.md)). It runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent), only with your agent while `.fact/project.yaml` does not read or no runner of the project is connected.
 - **A pencil on each section** opens the file on GitHub at that section's lines, or its edit view when the section is not in the file.
 
 fact never writes the default branch from here.
@@ -69,7 +69,7 @@ A token never expires: one that never joined stays listed until Cancel.
 
 A pool with no runner shows an empty state with Connect a runner.
 
-While fact cannot read `.fact/project.yaml` and knows no pool of the project, the section says so, with **Copy prompt for your agent**.
+While fact cannot read `.fact/project.yaml` and knows no pool of the project, the section says so, with **Fix with your agent** ([chats](ui-chats.md#in-fact-or-with-your-agent)).
 
 ## Connect a runner
 

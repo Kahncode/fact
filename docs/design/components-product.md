@@ -28,7 +28,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 | Banner | Tone | Action |
 | --- | --- | --- |
-| `ProblemBanner`: the project's most severe problem, a paused project included | By severity: error `error`, warning `attention`, info `neutral` | The problem's own (Fix with AI or Copy prompt for your agent, Connect a runner, Open Runners, Resume), for an admin only |
+| `ProblemBanner`: the project's most severe problem, a paused project included | By severity: error `error`, warning `attention`, info `neutral` | The problem's own (Fix with AI, Connect a runner, Open Runners, Resume), for an admin only |
 | `HaltBanner`: the factory is halted; who, since when, why | `error`, icon `held` | **Release** (secondary, small, `start`) for a factory admin, its reason form opening under it |
 | `UpgradeBanner`, under the halt's: "fact is upgrading to a new version. Work resumes by itself once it is in place.", while a breaking upgrade holds the factory | `attention`, icon `sync` | None: nobody needs to act |
 | `NewVersionBanner`: "A new version of fact is available. Reload to use it.", once the API's commit differs from the first one the page load saw (built UI only) | `neutral` | **Reload** (secondary, small, icon `sync`), which reloads the page; never automatic |
@@ -55,7 +55,7 @@ Its buttons are always on a line of their own, at its left, and the action it as
 | A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
 | A task held by a run's end | **Reschedule** (primary, `retry`), **Open the last run** (secondary, `runs`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
 | A red default branch | **Plan** (secondary, `ai`) |
-| A refused project version | **Fix with AI** (destructive, `ai`), or **Copy prompt for your agent** while AI edit cannot run (destructive, opening the `AgentPrompt`); **Open** the file (secondary, `external`) |
+| A refused project version | **Fix with AI**, an `AgentSplitButton` (destructive); **Open** the file (secondary, `external`) |
 
 Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats.
 
@@ -288,7 +288,9 @@ The table has a row per runner: its machine id over its token's name, version an
 
 ### AgentPrompt
 
-`agent-prompt/`. A prompt for the person's own coding agent: one line saying where to paste it ("Paste this into your coding agent, in your checkout of `<repository>`."), then the prompt in a sunken `CopyBox` of at most 12 lines, scrolling past them, with **Copy prompt** (primary, small). It is the onboarding page's config step, and the dialog every **Copy prompt for your agent** opens while [AI edit](../spec/ui-chats.md#ai-edit) cannot run.
+`agent-prompt/`. A prompt for the person's own coding agent: one line saying where to paste it ("Paste this into your coding agent, in your checkout of `<repository>`."), then the prompt in a sunken `CopyBox` of at most 12 lines, scrolling past them, with **Copy prompt** (primary, small). It is the onboarding page's config step, and the dialog an `AgentSplitButton`'s With your agent opens.
+
+`agent-split-button`. Every button that starts a chat ([in fact or with your agent](../spec/ui-chats.md#in-fact-or-with-your-agent)): a `Button` of the caller's variant whose main part does the remembered choice and whose `picker` arrow, joined to it, opens an action menu of two rows, **In fact** (`ai`) and **With your agent** (`yourAgent`), each with a one-line description, the choice ticked. A row that cannot run is off, with its reason as its description. The main part's label is the caller's, with "with your agent" added when that is what it does.
 
 ### ConnectRunner
 

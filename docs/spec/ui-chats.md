@@ -57,6 +57,32 @@ Where the person may have nothing to add, on an idea or a planned task, the empt
 
 Where fact knows what the chat is about, such as a [red default branch](project-problems.md), the message is prefilled and editable.
 
+## In fact or with your agent
+
+Every button that starts a chat is one split button: New chat, a task's or a gate's Chat, AI edit and its entry points (Settings' header, Fix with AI, New experiment, Ship, updating deprecated uses) and Analyze. Its main part does the person's choice; its arrow opens a menu of two rows, **In fact** and **With your agent**, the choice ticked. Picking a row does it and remembers it, in the browser, for every chat, as the app's other remembered choices are. A browser that remembers nothing starts In fact.
+
+- **In fact** starts the chat as a run of the project, with the `ai` icon. The label is the button's own: "New chat", "Fix with AI".
+- **With your agent**, with the clipboard icon (Lucide `ClipboardCopy`, `yourAgent`), opens a dialog in place with a prompt to copy, for [your agent](glossary.md) in the person's own checkout. The label adds "with your agent". fact runs nothing and records nothing for it: no run, no transcript, no cost, only what it produced, a PR, a gate's answer or tasks. The dialog says so in one line.
+- **While fact cannot run the chat**, as when no runner of the project's pool is connected, the main part does With your agent, and In fact stays in the menu, off, with its reason. The remembered choice does not change, so the button goes back to In fact once fact can run it.
+
+Each prompt holds what the chat would have started from, written out, and the exact links the agent needs, since it works in another repository and knows nothing of fact:
+
+- the pages of fact's [docs for agents](site.md#docs) its chat needs, each by its full URL, for the factory's own fact version;
+- the page on API tokens, when the chat calls the API.
+
+The table says what each prompt holds besides:
+
+| Chat | The prompt also holds | What comes back to fact |
+| --- | --- | --- |
+| New chat (planning) | The project, its spec's place, its tasks' source, and fact's planning rules | The spec commit and the tasks, filed by the agent |
+| AI edit and its entry points | The whole error with its file and line, the commit with its link, the check to pass, and what fixed means | The PR, which the person reviews |
+| A gate's Chat | The gate, its run and its question, and how to send the answer through the API as the person | The gate's answer, recorded as the person's |
+| Analyze | The experiment and how to read its runs and scores through the API | Nothing: the report stays in the agent's session |
+
+**No prompt holds a token.** Where the agent must call fact's API, the docs for agents tell it to ask the person for an [API token](access.md#api-tokens) in `FACT_API_TOKEN` and walk them through making one: Read to read, Read and write to answer a gate.
+
+Why one split button: two buttons for each chat doubled the actions on every card, and a person mostly works one way. Why remembered in the browser: the app keeps no setting of a person's, and remembers its other choices there. Why no machinery for it: it is a prompt the person copies; fact's part is the prompt and the docs.
+
 ## What goes where
 
 Every chat (planning, AI edit, a gate's chat) has four parts, and each thing shows in one of them only.
@@ -178,7 +204,7 @@ Why: editing a workflow by hand needs the SDK in your head; an agent that has it
 
 It runs on the project's runner, at the project's cost, like any of its runs. It is offered only while the project's `.fact/project.yaml` reads and a runner of its pool is connected.
 
-**Otherwise every place that opens it offers Copy prompt for your agent instead**: Settings' header, Fix with AI, New experiment, Ship and updating deprecated uses. The prompt holds what the edit would have started from: the whole error with its file and line, the commit with its link, the factory's fact version, the link to fact's [docs for agents](site.md#docs), and what fixed means. The person gives it to their own coding agent, in their own checkout. Why: fact never computes for a project on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)), and without a readable `project.yaml` or a runner the project has none for it.
+It opens as every chat does, In fact or [with your agent](#in-fact-or-with-your-agent). While fact cannot run it, because `.fact/project.yaml` does not read or no runner of its pool is connected, only With your agent is offered. Why: fact never computes for a project on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)), and without a readable `project.yaml` or a runner the project has none for it.
 
 It opens in Chats, beside the list, at `chats/edit`. It is the same page as planning, a variant of it and never a copy, with these differences:
 
@@ -218,3 +244,4 @@ A new project's first `.fact/` is written by the person's own agent, from the pr
 fact never merges that PR, and does not answer its reviews itself. Why: a project's `.fact/` decides what fact runs, so a person reviews every change to it.
 
 The session's task closes as completed once its PR merges, and as dropped once the PR is closed unmerged or the draft is discarded.
+
