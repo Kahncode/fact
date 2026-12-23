@@ -4,7 +4,7 @@ What happens between a start and the first step: finding the task, the refusals,
 
 ## Who starts a run
 
-The scheduler, Run now (`POST /runs`), Run on a task ([experiments](experiments-and-benchmarks.md#run-on-a-task)), Plan, a chat, AI edit, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler calls it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
+The scheduler, Run now (`POST /runs`), Run on a task ([experiments](experiments-and-benchmarks.md#run-on-a-task)), Plan, a chat, AI edit, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler and an experiment's `analyze` cron call it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
 
 `POST /runs` is open to the task's project's `member` and `admin`, a factory admin and the service. It takes `task_key`, and optionally:
 

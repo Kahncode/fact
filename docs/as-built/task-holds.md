@@ -92,7 +92,7 @@ The Needs you card of a human task is `HumanTaskCard` (`web/src/components/needs
 
 A task whose runs fail is started again, until `concurrency.max_failed_runs` (3) failed in a row. Only `failed` is retried: it is often transient, such as an infrastructure error or a flaky check. Every other end needs a person, and a retry would repeat or undo their decision.
 
-The count goes back from the newest run. It stops at a run that did not fail, and at the newest run a person started, which is itself counted. Run now is therefore the reset. A start that never reached Temporal does not count.
+The count goes back from the newest run. It stops at a run that did not fail, and at the newest run a person started, which is itself counted. Run now is therefore the reset; a [restart](scheduler.md#slots) is the factory's start and resets nothing. A start that never reached Temporal does not count.
 
 The run that reaches the cap holds the task once: the label, a comment, the label on the mirror row, and a `task_held` on that run. The notification is the record that the streak was held, so nothing else needs to be stored.
 

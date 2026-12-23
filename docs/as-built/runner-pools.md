@@ -54,7 +54,7 @@ A pause stops the scheduler from starting new tasks in one pool, and holds the r
 
 ### What a pause holds
 
-Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again. A check that fails is logged and the run goes on.
+Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again. A restart, which holds no slot yet, asks the same before its first workspace. A check that fails is logged and the run goes on.
 
 `start_next` grants no slot to a run the pause holds (`api/src/fact/api/run_holds.py`), so the run waits until the pause ends. The next scheduling pass then grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
 

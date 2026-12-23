@@ -16,7 +16,7 @@ Workflow code is replayed, so reading settings would let a configuration change 
 
 ## The default workspace
 
-The run's workspace is prepared the first time a step needs it. A project never passes a workspace to a step.
+The run's workspace is prepared the first time a step needs it. A project never passes a workspace to a step. A [restart](scheduler.md#slots) holds no slot yet, so it waits for one before the workspace is prepared.
 
 1. `prepare_workspace` gives the checkout. Agent sessions saved before a long wait are put back in it.
 2. Each repository's `setup` runs, before anything else touches the workspace. One that does not pass ends the run `needs_human` (`setup ended <outcome>: <summary>`).
