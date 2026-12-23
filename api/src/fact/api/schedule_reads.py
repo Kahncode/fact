@@ -14,8 +14,8 @@ changes nothing else: the project stays live, the push stays recorded, and the n
 """
 
 import httpx
-from fact.api.mirror.compute import refresh
 from fact.api.mirror.conflicts import committed
+from fact.api.mirror.derived import refresh
 from fact.api.projects import lookup
 from fact.api.schedule_firing import sync_schedules
 from fact.api.sync.schedules import read_schedules_into_mirror

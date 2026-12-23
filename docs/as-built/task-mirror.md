@@ -25,7 +25,14 @@ Nothing ever sets `runs.task_id` to NULL. Why: [History is never unlinked or del
 
 ## What is computed
 
-Every change recomputes `waiting_on` and `effective_priority` of every row, and drops minimal rows that nothing references (`compute.refresh`). With hundreds of tasks, a full recompute is cheaper than getting incremental invalidation right, and it keeps one set of rules. The reads are not: the scheduler and the Tasks page read only the rows they need ([scheduler](scheduler.md#candidates)), and a lookup by key compares `lower(key)`, which the index `ix_tasks_key_lower` serves.
+A change to some tasks recomputes `waiting_on` and `effective_priority` of only the rows it can move, and drops the minimal rows it touched that nothing references any more (`fact.api.mirror.derived.refresh`, given the keys that changed and what they named before and after). The task sync's pass recomputes every row instead, once after each phase: the net for anything a narrow refresh missed.
+
+The mirror keeps every closed task of every project, so a full recompute after each webhook delivery, hydrate or internal task change read the whole table, bodies included, and was most of the hosted database's egress. The narrow refresh applies the same rules (`fact.api.mirror.compute`) to the rows `fact.api.mirror.affected` reads a generation at a time:
+
+- `waiting_on`: the changed rows and their descendants (a task inherits its ancestors' blockers and `Depends on`), the rows listing a changed or named row as a blocker or in `Depends on` with their descendants, and those listing it as a sub-issue; with their ancestors and what they reference, whose states the rules read.
+- `effective_priority`: every row reachable along `waiting_on` from those, before and after the change, computed over them and every row of their project waiting on them, directly or not. It never crosses projects.
+
+A reverse lookup ("who lists X as a blocker") filters a list column's JSON text for the quoted key, a superset the rows read then confirm in Python; a descendant is a filter on `lower(parent)`. The scheduler and the Tasks page read only the rows they need too ([scheduler](scheduler.md#candidates)), and a lookup by key compares `lower(key)`, which the index `ix_tasks_key_lower` serves.
 
 The rules are the [GitHub source's](task-sources.md): own blockers and `Depends on` lines, open sub-issues, and every ancestor's blockers and `Depends on` lines. A dependency the mirror lacks or has not read yet is not done.
 

@@ -29,7 +29,7 @@ Before each task repository it reads, the pass asks `claim` (the service's: not 
 reads, `fact.api.sync.first_sync_run`), and once the GitHub phases are done it clears the first sync request of each
 project it read whole (`fact.api.sync.first_sync.clear_read`).
 
-The mirror is recomputed (`compute.refresh`) after each phase. The time box is checked between pages and batches, so
+The mirror is recomputed whole (`derived.refresh`) after each phase: the net for anything a narrow refresh missed. The time box is checked between pages and batches, so
 a pass may overrun it by one request; what it did not reach, the next pass reads first (the saved cursor, the oldest
 rows). Each step's failure is logged and the pass goes on with the next one.
 
@@ -49,8 +49,9 @@ from fact.api.branch_checks import read_stale
 from fact.api.chat_open_notifications import notify_open_chats
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.human_tasks import notify_due
-from fact.api.mirror.compute import Rows, refresh
+from fact.api.mirror.compute import Rows
 from fact.api.mirror.conflicts import committed, is_conflict
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.onboarding_activation import activate_waiting

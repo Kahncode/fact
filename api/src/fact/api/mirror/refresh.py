@@ -9,8 +9,9 @@ state, labels, what it waits on, its priority, its trust).
 from dataclasses import dataclass
 
 from fact.api.mirror import store
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.affected import references
 from fact.api.mirror.conflicts import committed
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import SyncedRepos
 from fact.core.github.app import GitHubApp
@@ -52,8 +53,8 @@ async def forget(session: AsyncSession, key: str) -> str | None:
     row = await store.find(session, key)
     if row is None:
         return None
-    project = row.project
+    project, before = row.project, references(row)
     await store.remove(session, row, "transferred")
-    await refresh(session)
+    await refresh(session, [key], before)
     await session.commit()
     return project
