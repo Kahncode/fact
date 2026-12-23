@@ -3,7 +3,7 @@ The changes phase: what changed in one task repository since its cursor, read fr
 
 The listing (`state=all`, oldest update first, no label filter) is read page by page from the cursor's `since`. An
 issue carrying a `fact:*` label is upserted with the rows it references; a mirrored one without is kept only while
-another row references it (`compute.refresh` drops it otherwise). The cursor moves to the newest `updated_at` read after
+another row references it (`derived.refresh` drops it otherwise). The cursor moves to the newest `updated_at` read after
 each page, so a pass cut by its time box leaves the next one where it stopped. The first page is asked with the ETag
 of the last read of the same `since`: an unchanged repository costs one `304`, which costs no rate limit.
 """

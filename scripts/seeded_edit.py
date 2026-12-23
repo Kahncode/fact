@@ -1,5 +1,5 @@
 """
-The seeded API's AI edit runs, for the Playwright scenarios of the AI edit page and of a new project's setup.
+The seeded API's AI edit runs, for the Playwright scenarios of the AI edit page.
 
 There is no worker: an AI edit start (`POST /projects/demo/edit`, the factory's `edit` workflow) is recorded running at
 its `edit` step with the agent's opening message (it speaks first: what is out of date), and its interactive step is
@@ -8,9 +8,6 @@ refused. A message gets a reply, the PR's title and summary as the step's output
 `.fact/project.yaml` (`outputs.changes`) and a `fact-check` that passed; Open PR records the change set `open` with a
 made-up PR (nothing is written to the fake GitHub) and ends the run `succeeded`; Pause ends it `stopped`, keeping its
 draft. The status query answers the step's `SessionStatus`.
-
-A new project's setup (the factory's `onboard` workflow) is played the same way, but for its opening turn: it shows the
-config found (`seeded_onboarding.OPENING`) with its check passed, so Open PR is on at once.
 """
 
 from collections.abc import Callable
@@ -20,8 +17,6 @@ from http import HTTPStatus
 from typing import Any
 
 import httpx
-import seeded_onboarding
-from fact.core.factory_project import ONBOARD_WORKFLOW
 from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.types import RunInput
 from fastapi import HTTPException
@@ -77,31 +72,16 @@ SESSIONS: dict[str, _Session] = {}  # by workflow id
 def record_start(
     client: Callable[[], httpx.AsyncClient], workflow: str, workflow_id: str, start: RunInput, home: str
 ) -> None:
-    """For an AI edit's or a setup's start, record its run at its interactive step with the agent's opening message."""
-    if workflow == ONBOARD_WORKFLOW:
-        session = _Session(
-            run_id=start.run_id,
-            home=start.home_repo or home,
-            stage=seeded_onboarding.STAGE,
-            path=seeded_onboarding.PATH,
-            diff=seeded_onboarding.DIFF,
-            reply=seeded_onboarding.OPENING,
-            output={"title": "chore(fact): set up fact", "body": "The repository's commands."},
-            check_passed=True,
-        )
-        manifest = seeded_onboarding.MANIFEST
-    elif workflow == WORKFLOW:
-        session, manifest = _Session(run_id=start.run_id, home=home), MANIFEST
-    else:
+    """For an AI edit's start, record its run at its interactive step with the agent's opening message."""
+    if workflow != WORKFLOW:
         return
+    session = _Session(run_id=start.run_id, home=home)
     SESSIONS[workflow_id] = session
 
     async def opening(api: httpx.AsyncClient) -> None:
-        if workflow == ONBOARD_WORKFLOW:
-            await _checkpoint(api, session)
         await say(api, session, "agent", "Edit", session.reply, stage=session.stage)
 
-    keep(started(client, session.run_id, opening, manifest))
+    keep(started(client, session.run_id, opening, MANIFEST))
 
 
 def owns(workflow_id: str) -> bool:

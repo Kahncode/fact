@@ -145,9 +145,13 @@ A slot held by a run that ended, or that Temporal no longer shows running, is fr
 
 ### Caps
 
-A pool has one cap, `max_concurrent_runs` (default 2), declared with the pool in its project's `.fact/project.yaml`. It counts the runs holding a slot, on every machine of the pool. There is no factory-wide cap and no separate project cap.
+A pool may have a cap, `max_concurrent_runs`, declared with the pool in its project's `.fact/project.yaml`. It counts the runs holding a slot, on every machine of the pool. Left out, the pool has no cap, and its runners' free slots alone limit it. There is no factory-wide cap and no separate project cap.
 
-Grants also stay within the pool's live capacity: the free slots its connected runners advertise. Extra work shows as Queued.
+Why no default cap: a machine already says how many runs it takes, and a second number in the repository has to be raised with every machine added. A person who wants to spend less than their machines can do sets one.
+
+An elastic pool, whose compute is made for each run, such as [GitHub runners](github-runners.md), must state its cap: it advertises no slots, so nothing else would limit it.
+
+Every start and every slot asked back also stays within the pool's live capacity, capped or not: the free slots its connected runners advertise. Only what a person starts or waits on goes past it (below). Extra work shows as Queued.
 
 A runner's slots are [shared by its pools](runner-pools.md#a-machines-slots-are-shared-fairly), and grants are per pool, so two pools may be granted the same last slot. The second run then waits for the machine's next free one.
 
@@ -178,7 +182,7 @@ It shows, for each pool:
 - its slots held and its connected runners: machine id, slots, free slots, last seen, paused until;
 - why it takes no new run: none connected, or paused;
 - the runs asking for a slot, served first, oldest first;
-- the first 50 ready tasks of each project in start order, and why each one waits: a dependency, the cap, the failure cap, `needs_human`, or no runner capacity;
+- the first 50 ready tasks of each project in start order, and why each one waits: a dependency, the cap, the failure cap, `needs_human`, no runner capacity, or its route answer ([workflow routing](workflow-routing.md#when-routing-fails));
 - how many more ready tasks each project has.
 
 The preview reads those 50 with the ordered, limited query the pick uses, whatever the number of ready tasks ([Scale](overview.md#scale)).

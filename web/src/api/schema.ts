@@ -559,7 +559,7 @@ export interface paths {
         put?: never;
         /**
          * Create Project
-         * @description Register the project; make it live if its home is set up already, else open its setup task and start it.
+         * @description Register the project `onboarding`, or `active` if its home is set up already; nothing runs for it.
          */
         post: operations["create_project_api_v1_projects_post"];
         delete?: never;
@@ -584,26 +584,6 @@ export interface paths {
          * @description Delete the project and everything fact holds of it at once; its files and Schedules go after, best effort.
          */
         delete: operations["delete_project_api_v1_projects__project__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/abandon": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Abandon
-         * @description Stop the setup's run if it goes, close its PRs (`close_pr`), close the task not planned, delete the project.
-         */
-        post: operations["abandon_api_v1_projects__project__abandon_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1142,11 +1122,31 @@ export interface paths {
         };
         /**
          * Get Onboarding
-         * @description Return whether the project is onboarding, and what is wrong with the `.fact/` its home has, if anything.
+         * @description Return whether the project is onboarding, what is wrong with its home's `.fact/`, and its prompt's facts.
          */
         get: operations["get_onboarding_api_v1_projects__project__onboarding_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/onboarding/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Onboarding
+         * @description Read the home's `.fact/project.yaml` again and make the project live if it reads now (Check again).
+         */
+        post: operations["check_onboarding_api_v1_projects__project__onboarding_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3451,25 +3451,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AbandonIn */
-        AbandonIn: {
-            /**
-             * Close Pr
-             * @default false
-             */
-            close_pr: boolean;
-        };
-        /** Abandoned */
-        Abandoned: {
-            /** Closed Prs */
-            closed_prs?: string[];
-            /** Pr Errors */
-            pr_errors?: string[];
-            /** Stopped Run */
-            stopped_run?: string | null;
-            /** Task Key */
-            task_key?: string | null;
-        };
         /** @enum {string} */
         Access: "read" | "write" | "control" | "merge" | "rerun";
         /**
@@ -3546,6 +3527,16 @@ export interface components {
              * @enum {string}
              */
             origin: "skill" | "session";
+        };
+        /**
+         * AgentsOut
+         * @description What a prompt fact gives a person's coding agent names: fact's docs for agents and the check, at this factory.
+         */
+        AgentsOut: {
+            /** Check Command */
+            check_command: string;
+            /** Docs Url */
+            docs_url: string;
         };
         /**
          * AnswerAction
@@ -5189,22 +5180,45 @@ export interface components {
         NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
-         * @description Where a project's setup stands, beside its edit (`GET /projects/{project}/edit`).
+         * @description Where a project's onboarding stands, and what the prompt for the person's agent is written from.
          */
         Onboarding: {
+            /** Access Problem */
+            access_problem?: string | null;
+            /** Check Command */
+            check_command: string;
             /** Config Problem */
             config_problem?: string | null;
+            /** Default Branch */
+            default_branch: string;
+            /** Docs Url */
+            docs_url: string;
+            /** Fact Version */
+            fact_version: string;
+            /** Home */
+            home: string;
             /** Project */
             project: string;
+            /** Runner Pool */
+            runner_pool: string;
+            /** Starter Files */
+            starter_files?: components["schemas"]["StarterFile"][];
             /** Status */
             status: string;
+            /**
+             * Task Source
+             * @enum {string}
+             */
+            task_source: "github" | "internal";
+            /** Webhooks */
+            webhooks: boolean;
         };
         /**
          * OnboardingChoices
-         * @description New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.
+         * @description New project's options, which the starter `project.yaml` is written from where the home has none.
          *
          *     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's
-         *     request is refused a key it does not have; choices stored on a task are read with `stored`.
+         *     request is refused a key it does not have; choices stored on a project are read with `stored`.
          */
         OnboardingChoices: {
             /**
@@ -5704,64 +5718,6 @@ export interface components {
             home: string;
             /** Name */
             name: string;
-        };
-        /**
-         * ProjectCreated
-         * @description The project: `active` when its home had a valid `.fact/`, else `onboarding` with its setup task and run.
-         */
-        ProjectCreated: {
-            /**
-             * Access
-             * @default read
-             * @enum {string}
-             */
-            access: "read" | "write" | "admin";
-            config_pushes?: components["schemas"]["ConfigPushes"] | null;
-            /**
-             * First Sync Requested
-             * @default false
-             */
-            first_sync_requested: boolean;
-            /** Held */
-            held?: components["schemas"]["RunsHeld"][];
-            /** Home Repo */
-            home_repo: string;
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /**
-             * Open Runs
-             * @default 0
-             */
-            open_runs: number;
-            /** Path */
-            path?: string | null;
-            /**
-             * Paused
-             * @default false
-             */
-            paused: boolean;
-            /** Repositories */
-            repositories: components["schemas"]["RepositoryOut"][];
-            /** Run Id */
-            run_id?: string | null;
-            /** Start Error */
-            start_error?: string | null;
-            /**
-             * Status
-             * @default active
-             * @enum {string}
-             */
-            status: "onboarding" | "active";
-            /** Task Key */
-            task_key?: string | null;
-            /**
-             * Visibility
-             * @default private
-             * @enum {string}
-             */
-            visibility: "private" | "public";
         };
         /** ProjectDeletion */
         ProjectDeletion: {
@@ -7481,6 +7437,13 @@ export interface components {
             /** Runs */
             runs?: components["schemas"]["StartedRun"][];
         };
+        /** StarterFile */
+        StarterFile: {
+            /** Content */
+            content: string;
+            /** Path */
+            path: string;
+        };
         /**
          * SteeringDelivery
          * @enum {string}
@@ -8347,6 +8310,7 @@ export interface components {
         };
         /** VersionOut */
         VersionOut: {
+            agents: components["schemas"]["AgentsOut"];
             demo?: components["schemas"]["DemoOut"] | null;
             /** Fact Version */
             fact_version: string;
@@ -9731,7 +9695,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectCreated"];
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */
@@ -9797,41 +9761,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    abandon_api_v1_projects__project__abandon_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AbandonIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Abandoned"];
-                };
             };
             /** @description Validation Error */
             422: {
@@ -10766,6 +10695,37 @@ export interface operations {
         };
     };
     get_onboarding_api_v1_projects__project__onboarding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_onboarding_api_v1_projects__project__onboarding_check_post: {
         parameters: {
             query?: never;
             header?: never;

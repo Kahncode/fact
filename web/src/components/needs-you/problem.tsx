@@ -79,7 +79,7 @@ export function ProblemCard({ need, project }: { need: Need; project: string }) 
     case "pool_paused": {
       const { pool, paused } = pauseOf(key);
       return (
-        <NeedsYouCard reason="Its runner pool is paused: no new task starts in it until it is resumed.">
+        <NeedsYouCard reason="The runner pool is paused. No new task starts until it is resumed.">
           {admin && <Resume project={project} paused={paused} pool={pool} />}
         </NeedsYouCard>
       );

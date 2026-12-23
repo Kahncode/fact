@@ -30,13 +30,10 @@ ACTIVITIES = Path(__file__).parents[1] / "src" / "fact" / "worker" / "activities
 # what reaches the App key or the factory's own credential
 FORBIDDEN_NAMES = {"GitHubApp", "shared_app", "from_settings", "auth_headers", "service_token", "api_http"}
 FACTORY_ONLY = {
-    # the factory project's onboarding (`_factory`): registered for its version alone, the factory's own code
-    "onboarding.py": "onboarding is the factory's code, registered only for the factory project's version",
     # a `github` pool's dispatch through the App (`AppGitHubJobs`): the factory project's alone; a project's version
     # dispatches through the API with its run's token (`ApiGitHubJobs`)
     "github_runner.py": "the factory project's dispatch uses the App; a project's asks the API",
 }
-ONBOARDING = {"seed_home"}
 
 
 def _reaches_for_the_factory(tree: ast.AST) -> list[str]:
@@ -97,4 +94,3 @@ async def test_a_projects_control_activities_get_only_the_run_scoped_credentials
     }
     assert leaks == set()  # the dispatch included: it asks the API with the run's token
     assert {"dispatch_github_runner", "cancel_github_runner"} <= names
-    assert not names & ONBOARDING  # the factory's own code is never a project's

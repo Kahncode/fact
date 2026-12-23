@@ -1,0 +1,24 @@
+# fact
+
+> fact is a software factory: it turns a project's tracker issues into reviewed GitHub pull requests with coding
+> agents. A project configures it in `.fact/` at the root of its home repository. These docs are for the coding agent
+> that writes or fixes that folder, at fact 0.29.0.
+
+Check a `.fact/` with nothing of fact installed, with only `uv`, from the repository's root (`<commit>` is the commit
+of fact the factory runs, else `main`):
+
+```sh
+uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@<commit>#subdirectory=sdk" fact-check .fact
+```
+
+## Docs
+
+- [Start here](https://sofact.dev/docs/agents/0.29.0/): what to do, and the check
+- [The .fact/ layout](https://sofact.dev/docs/agents/0.29.0/layout.md): every file and folder
+- [The authoring rules](https://sofact.dev/docs/agents/0.29.0/authoring.md): what fact requires of a .fact/
+- [The SDK reference](https://sofact.dev/docs/agents/0.29.0/sdk.md): every public name of fact.sdk, and the schemas of the config files
+- [Examples](https://sofact.dev/docs/agents/0.29.0/examples.md): whole .fact/ folders that pass the check
+
+## Optional
+
+- [Everything in one file](https://sofact.dev/docs/agents/0.29.0/llms-full.txt)

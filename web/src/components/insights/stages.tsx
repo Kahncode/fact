@@ -58,7 +58,7 @@ function perRunColumns(context: StageContext): Column<StageInsight>[] {
     {
       id: "time",
       header: "Time per run",
-      hint: "Its average per run (the machine time of the stage's steps, every attempt added), its daily median over the window, and the change of its average against the previous window or version",
+      hint: "Average machine time per run, all attempts of the stage's steps added, then the daily median over the window and the change against the previous window or version",
       cell: (stage) => (
         <PerRunCell
           label="Time per run"
@@ -80,7 +80,7 @@ function perRunColumns(context: StageContext): Column<StageInsight>[] {
     {
       id: "cost",
       header: "Cost per run",
-      hint: "Its average per run (marked + when some of its steps reported no cost), its daily median over the window, and the change of its average against the previous window or version",
+      hint: "Average cost per run, marked + when some steps reported no cost, then the daily median over the window and the change against the previous window or version",
       cell: (stage) => (
         <PerRunCell
           label="Cost per run"
@@ -121,7 +121,7 @@ function columns(context: StageContext): Column<StageInsight>[] {
     {
       id: "attempts",
       header: "Attempts per run",
-      hint: "Its bar: the runs that needed the stage once (lightest green), twice, three times, or four or more (darkest)",
+      hint: "The runs that needed the stage once (lightest green), twice, three times, or four or more (darkest)",
       cell: (stage) => <AttemptsCell stage={stage} />,
       sort: (stage) => (stage.runs ? stage.attempts / stage.runs : null),
       ...NUMBER,

@@ -130,7 +130,7 @@ A session the usage limit refused is no failure (`sdk/src/fact/sdk/pool_holds.py
 
 The refusal takes no error retry and no resume, counts toward no failure cap and sends no notification. Every harness that reports `rate_limited` goes through it, so no workflow handles usage.
 
-The timer comes on top of the pause because a run the pause does not hold (planning, onboarding, a run a person started during the pause) would otherwise resume at once into the same refusal, as would any run whose runner could not write the pause.
+The timer comes on top of the pause because a run the pause does not hold (planning, AI edit, a run a person started during the pause) would otherwise resume at once into the same refusal, as would any run whose runner could not write the pause.
 
 ## Asking a person
 

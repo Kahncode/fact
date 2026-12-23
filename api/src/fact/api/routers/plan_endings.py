@@ -28,7 +28,7 @@ from fact.api.auth.resolvers import by_task
 from fact.api.auth.scope import caller_run, require_run_project, require_run_task
 from fact.api.authors import LOCAL_AUTHOR
 from fact.api.deps import get_session
-from fact.api.onboarding import close_prs, open_prs
+from fact.api.edit_prs import close_prs, open_prs
 from fact.api.routers.project_task_ready import _write_through
 from fact.api.routers.project_tasks import _check_key, _read, _source
 from fact.api.routers.tasks import RUN_WRITE

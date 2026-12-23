@@ -3,7 +3,7 @@ A gate's chat (`docs/spec/asking-a-person.md`, Talking it through): a person tal
 
 A gate has one chat, its *chat task*: an internal task of the factory project, `fact:_factory/gate-<run id>.<gate id>`
 (`fact.core.tasks.gate_chat_name`), whose workflow is the factory's `chat` and whose subject is the project of the
-gated run (an onboarding run's, the project it onboards). Its runs work for that project (`Run.for_project_id`: its
+gated run. Its runs work for that project (`Run.for_project_id`: its
 pool, its cost, its people), in a light workspace of its repositories on the gated run's branch
 (`fact.api.run_start_internal`), read-only. Chat opens its page and starts nothing: the person's first message starts a
 new run on the gate's context (`fact.api.gate_chat_context`), and a chat run still open takes their next messages.
@@ -99,7 +99,7 @@ async def subject_of(session: AsyncSession, run: Run) -> str:
     """
     Return the project whose repositories the gate's chat reads: the one the gated run works for, else its own.
 
-    A factory run (onboarding) works on its task's subject: that project. 409 when the run is about no project.
+    A factory run works on its task's subject: that project. 409 when the run is about no project.
     """
     project = await session.get(Project, run.for_project_id or run.project_id)
     name = project.name if project is not None else None

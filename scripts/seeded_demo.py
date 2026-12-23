@@ -210,7 +210,7 @@ async def seed(settings: Settings) -> dict[str, str]:
         await seed_filed(client, runs["seed-passed"])
         await seed_chats(client, app.state.sessions, PROJECT)
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
-        await seed_onboarding(client, app.state.sessions, app.state.settings)
+        await seed_onboarding(app.state.sessions, app.state.settings)
         await seed_demo_runners(app.state.sessions, PROJECT, runs["seed-running"])
         await seed_runners(app.state.sessions)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})

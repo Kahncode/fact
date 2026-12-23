@@ -4,11 +4,9 @@ Find an internal task to start (`fact.api.run_start`): its mirror row, its body,
 An onboarding subject's are its registered rows; an AI edit's subject, and an experiment's analysis's, is its home
 alone, from its registered row, nothing of its `.fact/` read (it may be refused). A gate's chat's subject is the gated
 run's project, with all its repositories, checked out on the gated run's branch (`gated_run`); it runs on its subject's
-pool, but a factory run's (onboarding's: its subject has no `.fact/project.yaml` nor a runner yet) runs on the
-factory's, where its gated run runs (`FoundTask.factory_pool`). So does an AI edit whose subject's config does not parse
-or validate: such a project has no pool to connect a runner to, so the edit that fixes it cannot wait for one. An
-onboarding project's edit is its setup, a plain factory run: it works for no project, so the factory's pool runs it and
-the factory pays for it (`docs/spec/onboarding.md`).
+pool, but on the factory's when its gated run started there (`FoundTask.factory_pool`). So does an AI edit whose
+subject's config does not parse or validate: such a project has no pool to connect a runner to, so the edit that fixes
+it cannot wait for one.
 """
 
 from fact.api.mirror.internal import task_of
@@ -20,7 +18,6 @@ from fact.api.run_start import FoundTask, StartError, Subject, run_number
 from fact.api.task_ref import TaskCheck, TaskReadError, project_files
 from fact.core.config_files import ConfigError
 from fact.core.enums import ProjectStatus
-from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -69,8 +66,7 @@ async def find_internal(
     chat = gate_of_chat(row.key)  # a gate's chat works for its subject too, on the gated run's branch
     subject = await _subject(settings, session, registered, row.subject, home_only=edit)
     branch, factory_pool = await gated_run(session, chat[0]) if chat is not None else (None, False)
-    setup = edit and await _is_onboarding(session, row.subject)  # a factory run, on its pool and at its cost
-    if subject is not None and is_edit_task(row.key) and not setup:
+    if subject is not None and is_edit_task(row.key):
         factory_pool = bool((await read_member(settings, subject.ref)).config_error)
     return FoundTask(
         ref,
@@ -81,34 +77,25 @@ async def find_internal(
         due_since=row.due_since,
         scheduled=row.cron is not None,
         subject=subject,
-        works_for=subject.ref if (edit or chat) and not setup and subject is not None else None,
-        onboarding_choices=row.onboarding_choices,
+        works_for=subject.ref if (edit or chat) and subject is not None else None,
         branch=branch,
         factory_pool=factory_pool,
     )
-
-
-async def _is_onboarding(session: AsyncSession, name: str | None) -> bool:
-    status = await session.scalar(select(Project.status).where(func.lower(Project.name) == (name or "").lower()))
-    return status == ProjectStatus.ONBOARDING
 
 
 async def gated_run(session: AsyncSession, run_id: str) -> tuple[str, bool]:
     """
     Return the branch the gated run `run_id` works on, and whether it runs on the factory's pool.
 
-    Its branch is its task's, or a scheduled task's own for that run. It runs on the factory's pool when it is a factory
-    run working for no project (onboarding), or one that started there (`Run.factory_pool`). 404 when it is unknown.
+    Its branch is its task's, or a scheduled task's own for that run. It runs on the factory's pool when it started there
+    (`Run.factory_pool`). 404 when it is unknown.
     """
     run = await session.get(Run, run_id)
     if run is None:
         raise StartError(404, f"The gate's run {run_id} is unknown")
     row = await find(session, run.task_key)
     scheduled = row is not None and row.cron is not None
-    project = await session.get(Project, run.project_id)
-    onboarding = run.for_project_id is None and project is not None and is_factory(project.name)
-    factory_pool = run.factory_pool or onboarding
-    return branch_name(run.task_key, run_number(run.workflow_id) if scheduled else None), factory_pool
+    return branch_name(run.task_key, run_number(run.workflow_id) if scheduled else None), bool(run.factory_pool)
 
 
 async def _subject(

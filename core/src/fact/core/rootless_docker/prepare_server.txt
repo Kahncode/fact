@@ -1,0 +1,21 @@
+# git, git LFS, and what Docker needs to run without root: user id mapping (uidmap) and a session bus for its service
+sudo apt-get update &&
+sudo apt-get install -y curl git git-lfs uidmap dbus-user-session &&
+
+# Docker, if missing, with its official installer, and its parts for running as an ordinary account
+{ command -v docker >/dev/null || curl -fsSL https://get.docker.com | sudo sh; } &&
+sudo apt-get install -y docker-ce-rootless-extras &&
+
+# Ubuntu 24.04 and later only: lets Docker isolate containers without root, which the system blocks by default
+{ [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" != 1 ] || {
+  printf 'abi <abi/4.0>,\ninclude <tunables/global>\n"/usr/bin/rootlesskit" flags=(unconfined) {\n  userns,\n  include if exists <local/usr.bin.rootlesskit>\n}\n' |
+  sudo tee /etc/apparmor.d/usr.bin.rootlesskit >/dev/null && sudo systemctl restart apparmor; }; } &&
+
+# The runner's account, if missing: no password, no admin rights
+{ id <account> >/dev/null 2>&1 || sudo useradd --create-home --shell /bin/bash <account>; } &&
+
+# Checks that the account can map the user ids a container needs: useradd gives it a range of them
+{ grep -q '^<account>:' /etc/subuid || { echo '<account> has no range of user ids in /etc/subuid' >&2; false; }; } &&
+
+# Keeps its services running from boot, with nobody signed in
+sudo loginctl enable-linger <account>

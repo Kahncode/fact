@@ -15,7 +15,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { Analytics } from "@/components/shell/analytics";
 import { resetAnalytics, startAnalytics } from "@/lib/analytics";
-import { NO_TELEMETRY } from "@/test/fixtures";
+import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // The UI's product analytics (docs/spec/telemetry.md, Product analytics): pageviews alone, by route template,
@@ -46,7 +46,13 @@ const PAGE = "/projects/secret-project/runs/run-1234";
 function serve(telemetry: Schemas["TelemetryOut"], userId: number | null) {
   server.use(
     http.get("/api/v1/version", ({ response }) =>
-      response(200).json({ fact_version: "0.23.0", factory_sha: "abc", open: [], telemetry }),
+      response(200).json({
+        fact_version: "0.23.0",
+        factory_sha: "abc",
+        open: [],
+        telemetry,
+        agents: AGENTS,
+      }),
     ),
     http.untyped.get("/api/v1/auth/session", () =>
       userId === null

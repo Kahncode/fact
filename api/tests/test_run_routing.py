@@ -109,7 +109,7 @@ async def test_a_route_too_slow_is_502_and_one_nothing_ran_says_what_its_runners
     loading = await start(client, task_key="gh:acme/app#4")
 
     assert slow.status_code == HTTPStatus.BAD_GATEWAY, slow.text
-    assert "`route` hook took longer than 10 s" in slow.json()["detail"]
+    assert "runner took longer than 10 s to answer its `route` hook" in slow.json()["detail"]
     assert {r.status_code for r in (alone, silent, loading)} == {HTTPStatus.CONFLICT}
     assert "no runner is connected to pool acme/local" in alone.json()["detail"]
     assert "Connected, but not running it: pc." in silent.json()["detail"]

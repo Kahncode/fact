@@ -10,7 +10,8 @@ before it starts an issue (`fact.api.scheduler`).
 from datetime import UTC, datetime
 
 from fact.api.human_tasks import notify_due
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.affected import references
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.graphql import read_one
 from fact.api.mirror.repos import SyncedRepos
 from fact.api.mirror.store import find, remove, upsert
@@ -41,14 +42,15 @@ async def hydrate(
         if issue is not None:
             issue = await judge(client, app, issue)
     now = now or datetime.now(UTC)
+    row = await find(session, key)
+    before = references(row)  # what it named before: a row it no longer names may lose its priority, or go
     if issue is None:
-        row = await find(session, key)
         kept = row is not None and not await remove(session, row)  # a task a run references stays, closed
         log.info("task_hydrated_gone", task_key=key, kept=kept)
-        await refresh(session)
+        await refresh(session, [key], before)
         return row if kept else None
-    await upsert(session, issue, synced.project_of(issue.repo), now)
-    rows = await refresh(session)
-    await notify_due(session, now, rows)  # a human task this issue held, or itself, may be due now
+    row = await upsert(session, issue, synced.project_of(issue.repo), now)
+    rows = await refresh(session, [key], before | references(row))
+    await notify_due(session, now, rows)  # a human task this issue held, or itself, may be due now: it is in `rows`
     log.info("task_hydrated", task_key=issue.key)
     return rows.get(issue.key.lower())

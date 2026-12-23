@@ -221,7 +221,7 @@ A session is resumed at most once, when fact's worker stopped or died during it,
 
 A step that ended `failed_error` is tried once more, counted apart, its session resumed when it has one.
 
-A session that hit its turn limit or timed out is a failure and is not retried.
+A session stopped at its step's time or turn limit is resumed by the step while it makes progress, a bounded number of times ([a limit pauses an agent session](observability.md#a-limit-pauses-an-agent-session)). The harness stops its agent on the worker's signal and writes its result, as for a worker shutting down.
 
 A harness whose agent has no turn limit of its own may stop it at the step's. Codex offers no way to, so a step's turn limit does not apply to it.
 

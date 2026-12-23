@@ -16,6 +16,8 @@ A runner also says how fact runs its own git, shell and betterleaks in its works
 
 Which runner serves a pool is the runner machine's choice, made by its `runner.pools` entry ([workers](workers.md), Pools and settings read again). A version on a `local` entry builds no sandbox image.
 
+An installed runner on Linux gets a `docker` pool only on rootless Docker or Docker Desktop: `fact runner join` and `configure` check it ([the CLI](factory-cli.md#joining-and-leaving-a-pool)). The runner itself takes any Docker, but never runs a task's container without its limits ([sandboxes](sandboxes.md#hardening)).
+
 ## The local runner
 
 The `local` runner clones each repository in full into `<workspaces_dir>/<run id>/<repository name>`, LFS files included. Repository names in one run must therefore be distinct. Run ids, repository names and branch names are validated.
@@ -70,7 +72,7 @@ A teardown ends a live agent session's process first, then deletes the folder in
 
 ## Light, shallow and dry workspaces
 
-A light workspace (a workflow's `light_workspace`: planning, onboarding, AI edit, a gate's chat) clones the runner's repository cache instead of GitHub, as a person waits for it ([sandboxes](sandboxes.md), The repository cache).
+A light workspace (a workflow's `light_workspace`: planning, AI edit, a gate's chat) clones the runner's repository cache instead of GitHub, as a person waits for it ([sandboxes](sandboxes.md), The repository cache).
 
 A shallow workspace (`shallow_clone`) holds the tip of every branch. Its files are fetched as they are read, and LFS files stay pointers. A resumed branch is still found, and a repository of any size clones in seconds.
 

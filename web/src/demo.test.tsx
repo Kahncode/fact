@@ -10,7 +10,7 @@ import { routeTree } from "@/router";
 import { now } from "@/lib/clock";
 import { forgetDemo, loadDemo } from "@/lib/demo";
 import { rangeStart } from "@/lib/insights";
-import { NO_TELEMETRY } from "@/test/fixtures";
+import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // The demo (docs/spec/demo.md, The demo): the API names it in `GET /version`, and the UI opens its project from `/`
@@ -40,6 +40,7 @@ function serve(demo: Schemas["DemoOut"] | null) {
         factory_sha: "abc",
         open: [],
         telemetry: NO_TELEMETRY,
+        agents: AGENTS,
         demo,
       }),
     ),

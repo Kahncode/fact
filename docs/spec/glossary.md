@@ -16,6 +16,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Base**: a `.fact/` tree that a project's own is laid over (`extends`).
 - **Stock**: fact's own `.fact/`, offered as a base.
 - **Factory settings**: what a deployment of fact decides (its machine, processes and scheduler policy), in `fact.yaml`.
+- **Your agent**: the coding agent a person runs in their own checkout. fact gives it prompts and docs, and never runs it. Not one of fact's agents, which run in a sandbox on a runner.
 - **Built-in workflow**: a workflow that ships with fact and runs on any project, on the project's runner and at its cost: `edit`, `analyze`, `chat` and `fire_schedule` ([project config](project-config.md#built-in-workflows)).
 - **Project hook**: project code the factory calls outside a run to ask the project a decision. The first is `route`.
 - **Organization**: the owner of projects. There is one, `default`, until organizations have config of their own.
@@ -64,12 +65,15 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Dropped**: said of a task closed without being done: not planned, or a duplicate.
 - **Task mirror**: fact's copy of its projects' tasks as last read from the tracker. It is a cache, never the truth.
 - **Task sync**: what keeps the mirror current.
+- **Starved (project)**: an active, unpaused project with no run going but those waiting on a person, no task next up, and no project problem that holds its runs: it has nothing to start. Home's Inbox shows it as **Nothing is running** ([ui-home.md](ui-home.md#homes-inbox)).
 
 ### Workflows and versions
 
 - **Workflow type**: a workflow a project defines, made of steps.
 - **Stage**: a named place in a workflow's graph. It is the same stage in every version where its id is.
-- **Stage manifest**: the list of a workflow's stages, derived from its code, which the UI draws.
+- **Stage manifest**: a workflow's stages and the edges between them, derived from its stage declarations, which the UI draws.
+- **Main path**: the stages a run goes through when every step passes the first time. The run graph draws it as its rows ([ui-runs](ui-runs.md#run-graph)).
+- **Alternative path**: stages a run takes only on a failure or a condition, such as addressing a review, fixing CI or replying to a reviewer. It leaves the main path at one stage and returns to it or ends the run.
 - **Step library**: the step types fact provides, in `fact.sdk`.
 - **Step type**: a reusable building block of a workflow, such as `Agent`, `Checks` or `ChangeSet`, from the step library or a project's own.
 - **Slot (of a step)**: a named part of a composite step that a project can replace.
@@ -139,6 +143,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Runner**: a worker process that gives runs their compute, for one or more pools. A *persistent* one lives on an enrolled machine; an *ephemeral* one serves one run.
 - **Runner home**: the folder of an installed runner: its settings, pool tokens and fact versions.
 - **Runner pool**: a named place runs execute, owned by one project.
+- **Rootless Docker**: a Docker daemon that runs as the runner's own account, not as root: how a runner on a Linux server runs its sandboxes ([connecting a runner](connecting-a-runner.md#docker-on-a-linux-server)).
 - **Pool token**: the secret a runner joins a pool with, bound to one machine.
 - **Connecting a runner**: joining a machine to a project's pool, with one command made for it.
 - **Paused**: said of a pool that starts no new task, until a time or until a person resumes it.

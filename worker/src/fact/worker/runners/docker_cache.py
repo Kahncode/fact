@@ -106,7 +106,7 @@ async def refresh(  # noqa: PLR0913 - the run's parts, then where its lock is
     container = docker_cli.cache_container(spec.run_id)
     async with lock(lock_dir, volume):
         await docker_cli.docker_ok(["rm", "--force", container])  # an earlier attempt's
-        await docker_cli.docker_ok(docker_cli.cache_run_args(spec.run_id, image, pool, volume))
+        await docker_cli.docker_run(docker_cli.cache_run_args(spec.run_id, image, pool, volume))
         try:
             host = ContainerCache(container, token_env)
             return volume, {checkout.repo.full_name: await refresh_cache(host, checkout) for checkout in checkouts}

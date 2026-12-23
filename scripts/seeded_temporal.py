@@ -2,8 +2,8 @@
 The seeded API's stand-in for Temporal (`scripts/seeded_api.py`): the seeded runs have no workflow to call.
 
 It answers a gate as the run's workflow and worker would, ending its step, which resolves its notification, answers the
-status query with an empty status, routes a task as the `route` hooks would, and accepts a start, whose run stays queued
-(`seeded_planning` and `seeded_edit` act on it as their workflows would).
+status query with an empty status, routes a task as the `route` hooks would, holds no Schedule, and accepts a start,
+whose run stays queued (`seeded_planning` and `seeded_edit` act on it as their workflows would).
 """
 
 import json
@@ -111,6 +111,15 @@ class _SeededClient:
         if isinstance(arg, RunInput):
             seeded_planning.record_start(lambda: _client(self._app), workflow, id, arg)
             seeded_edit.record_start(lambda: _client(self._app), workflow, id, arg, f"example/{PROJECT}")
+
+    async def list_schedules(self) -> AsyncIterator[object]:
+        """List no Schedule, as a project going live reads them: no seeded home has a `.fact/schedules/`."""
+
+        async def none() -> AsyncIterator[object]:
+            for schedule in ():
+                yield schedule
+
+        return none()
 
 
 class SeededTemporal:

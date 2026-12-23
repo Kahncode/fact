@@ -5,7 +5,7 @@ New project: the repositories the GitHub App reaches, to pick the new project's 
 on (`admin` on GitHub, read now, `fact.api.home_admin`; a factory admin sees every one), each with the project whose
 home it is, if one is registered. `GET /github/repositories/{owner}/{name}/config` says whether a repository's default
 branch has `.fact/project.yaml` (`fact.api.project_home.has_project_file`), so New project asks the template's options
-only for one that has none (422 when the App cannot read it, or for a person not `admin` on it, whom the list leaves out). Creating the project starts its onboarding (`POST /projects`,
+only for one that has none (422 when the App cannot read it, or for a person not `admin` on it, whom the list leaves out). Creating the project registers it and starts nothing (`POST /projects`,
 `fact.api.routers.project_onboarding`).
 """
 

@@ -89,6 +89,7 @@ Leave out what is not a lab result: multipliers with no source ("3x faster deliv
 - "fact" is always lowercase, including at the start of a sentence.
 - App messages are full sentences ending in a period: "Could not load the projects." "Nothing is running."
 - Buttons are verbs: Run now, Mark ready, Stop.
+- Name the subject with "the" or its name, never "its": "The queue is empty.", "The run was stopped.", "The pull request waits for your review.", never "Its queue is empty." The reader sees one thing at a time, so an "its" makes them guess what it points back to. This holds for every text a person reads in the app, the server's texts and help lines included; docs prose is not bound by it.
 - Clean language: the brand does not swear.
 
 ## Words

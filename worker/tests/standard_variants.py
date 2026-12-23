@@ -35,6 +35,21 @@ class Reviewed(Standard):
     ship = _ship(auto_merge=False, merge_method="rebase")
 
 
+@workflow("standard_only_reviewed")
+class OnlyReviewed(Standard):
+    """
+    `Reviewed` without the checks, review and learn steps before its PR.
+
+    For a test that replays the run at each workflow task, whose cost grows with the square of the steps.
+    """
+
+    ship = _ship(auto_merge=False, merge_method="rebase")
+
+    async def steps(self) -> None:
+        await self.implement()
+        await self.ship()
+
+
 @workflow("standard_reviews_ambiguous")
 class ReviewsAmbiguous(Standard):
     ship = _ship(classify=ClassifyRules(review_spec_ambiguous=True))

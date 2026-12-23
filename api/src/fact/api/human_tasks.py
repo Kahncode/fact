@@ -5,7 +5,8 @@ A human task (`type:human`, with `fact:needs-human`) is due once everything it d
 is ready (`fact.api.mirror.compute.human_waits_on`). One whose dependency closed without completing is due too, and its
 notification says so (`fact.api.held_notifications.held_body`). Before it is due it shows planned and sends nothing.
 
-`notify_due` is called over the mirror's rows once they are recomputed: after a hydrate (`fact.api.mirror.hydrate`),
+`notify_due` is called over the mirror's rows once they are recomputed: after a hydrate (`fact.api.mirror.hydrate`), over
+the rows its refresh read (every one the change can move, with what its rules read),
 so a write-through that closes its last blocker brings it in at once, and in each sync pass's sweep (`fact.api.sync.run`).
 `notify_held` keeps it to one per hold.
 """
