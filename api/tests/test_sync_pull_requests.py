@@ -16,7 +16,6 @@ from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.store import find
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import app as github_app
 from fact.core.models import Notification
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -194,12 +193,10 @@ async def test_a_run_that_ended_before_asking_for_review_has_its_change_set_end_
 async def test_an_ai_edits_session_task_closes_once_its_pr_merged_or_closed_without_a_sync_pass(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub, *, ended: str, reason: str
 ) -> None:
-    key = f"fact:{FACTORY_PROJECT}/edit-1"
+    key = "fact:issues/edit-1"
     async with app.state.sessions() as session:
-        await create_internal_task(
-            session, FACTORY_PROJECT, "edit-1", title="Edit", body="", work_type="chore", subject="issues"
-        )
-    edit = {"workflow_id": "wf-edit", "project": FACTORY_PROJECT, "task_key": key, "workflow_type": "edit"}
+        await create_internal_task(session, "issues", "edit-1", title="Edit", body="", work_type="chore")
+    edit = {"workflow_id": "wf-edit", "project": "issues", "task_key": key, "workflow_type": "edit"}
     run_id = await _ended_with_prs_open(client, 5, run=edit)
     await _sync(app, github)  # its PR open: the task stays open
 

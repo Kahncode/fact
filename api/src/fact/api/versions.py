@@ -3,8 +3,8 @@ The factory's versions, for `GET /versions` and `fact versions`: the worker gene
 
 A generation (`fact.core.generations`) is a factory pin with each project's home SHA; the newest is current. For each
 one this reads whether its worker process runs (its record `worker-<id>` in `<data_dir>/run/`, the pid alive with the
-same start time), each project version's state in Temporal (the `wf-<project>` worker deployment: current, ramping,
-`DRAINING`, `DRAINED`) and the runs still open on it (queued, running or waiting, by `Run.worker_version`). It also
+same start time), each project version's state in Temporal (the `wf-<project>` worker deployment, or
+`builtin-<project>` for fact's built-in workflows served for it: current, ramping, `DRAINING`, `DRAINED`) and the runs still open on it (queued, running or waiting, by `Run.worker_version`). It also
 lists the pins on disk no generation names and the SHA in `pinned/current`
 (`docs/spec/upgrades.md`, Upgrading while it runs).
 """
@@ -16,6 +16,7 @@ from enum import StrEnum
 from fact.api.temporal import TemporalConnection
 from fact.core import generations, pins, process_records
 from fact.core.activity_contract import workflow_queue
+from fact.core.builtin_workflows import builtin_queue
 from fact.core.enums import RunStatus
 from fact.core.generations import Generation, version_id, worker_names
 from fact.core.models import Project, Run
@@ -55,8 +56,9 @@ DrainageLookup = Callable[[Sequence[Version]], Awaitable[dict[Version, VersionSt
 
 class ProjectVersionOut(BaseModel):
     project: str
-    home_sha: str
-    version_id: str  # `<factory SHA[:12]>+<config version>`, the build id of its `wf-<project>` deployment; "": unknown
+    home_sha: str  # the factory SHA for a `built_in` one
+    version_id: str  # `<factory SHA[:12]>+<config version>`, the build id of its deployment; "": unknown
+    built_in: bool = False  # fact's built-in workflows served for the project (`builtin-<project>`), not its own
     state: VersionState | None  # None: Temporal could not be asked (`VersionsOut.temporal_error`)
     open_runs: int
 
@@ -176,11 +178,13 @@ def _workers(generation: Generation, live: dict[str, ProcessRecord]) -> list[Wor
     return out
 
 
-def _project_versions(generation: Generation) -> list[tuple[str, str, str]]:
-    """Return (project, home SHA, build id) of each version the generation serves: current ones, then draining ones."""
-    found = [(p, home, generation.build_id(p) or "") for p, home in sorted(generation.projects.items())]
+def _project_versions(generation: Generation) -> list[tuple[str, str, str, bool]]:
+    """Return (project, home SHA, build id, built in) of each version it serves: current, draining, then built-in ones."""
+    found = [(p, home, generation.build_id(p) or "", False) for p, home in sorted(generation.projects.items())]
     for project, shas in sorted(generation.draining.items()):
-        found += [(project, sha, version_id(generation.factory, config)) for sha, config in sorted(shas.items())]
+        found += [(project, sha, version_id(generation.factory, config), False) for sha, config in sorted(shas.items())]
+    factory = generation.factory
+    found += [(p, factory, version_id(factory, config), True) for p, config in sorted(generation.builtins.items())]
     return found
 
 
@@ -198,11 +202,14 @@ async def list_versions(settings: Settings, session: AsyncSession, drainage: Dra
     out: list[GenerationOut] = []
     for generation in reversed(found):
         projects = []
-        for project, home, build in _project_versions(generation):
-            state = None if states is None else states.get((workflow_queue(project), build))
+        for project, home, build, built_in in _project_versions(generation):
+            deployment = builtin_queue(project) if built_in else workflow_queue(project)
+            state = None if states is None else states.get((deployment, build))
             runs = open_runs.get((project, build), 0)
             projects.append(
-                ProjectVersionOut(project=project, home_sha=home, version_id=build, state=state, open_runs=runs)
+                ProjectVersionOut(
+                    project=project, home_sha=home, version_id=build, built_in=built_in, state=state, open_runs=runs
+                )
             )
         workers = _workers(generation, live)
         first = next((w for w in workers if w.running), None)

@@ -11,6 +11,7 @@ from http import HTTPStatus
 
 from fact.core.enums import RunOutcome, RunStatus
 from fact.core.experiments import variant_of
+from fact.core.exposures import RunExposure
 from fact.core.models import Project, Run
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -137,3 +138,21 @@ async def test_forced_runs_are_left_out_of_the_arms_and_listed_apart_running_one
         forced: ("finished", "failed", True, {"quality": 0.4}),
         going["run_id"]: ("queued", None, False, {}),  # not at the experiment's code yet
     }
+
+
+async def test_a_built_in_run_records_no_exposure(app: FastAPI, client: AsyncClient) -> None:
+    async with app.state.sessions() as session:  # an AI edit's run: a built-in workflow is in no experiment
+        project = await session.scalar(select(Project).where(Project.name == PROJECT))
+        assert project is not None
+        run = Run(workflow_id="wf-edit", project_id=project.id, task_key=f"fact:{PROJECT}/edit-1", workflow_type="edit")
+        run.built_in = True
+        session.add(run)
+        await session.commit()
+        run_id = run.id
+
+    exposure = {"variant": "on", "stage": "implement"}
+    recorded = await client.put(f"/api/v1/runs/{run_id}/exposures/always", json=exposure)
+
+    assert recorded.status_code == HTTPStatus.CONFLICT, recorded.text
+    async with app.state.sessions() as session:
+        assert await session.scalar(select(RunExposure).where(RunExposure.run_id == run_id)) is None

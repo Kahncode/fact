@@ -6,7 +6,7 @@ A hook file (`.fact/hooks/<hook>.py`, `_`-prefixed files skipped) is imported as
 imported (`<package>.workflows.<stem>` is the very module the worker registered), so a hook imports the project's
 workflows relatively: `from ..workflows.standard import Standard`, and gets the classes its version runs.
 
-The check requires `.fact/hooks/route.py` with exactly one `@route` function (the factory project's too), a hook
+The check requires `.fact/hooks/route.py` with exactly one `@route` function, a hook
 defined only in its own file, and calls `route` over sample tasks (`sample_tasks`): it must return a workflow the
 version defines on each.
 """
@@ -25,7 +25,7 @@ from fact.sdk.check_source import HOOKS_DIR, WORKFLOWS, Problem, hook_files, imp
 from fact.sdk.hooks import Hook, HookError, hooks_in, route_answer
 
 ROUTE_FILE = f"{HOOKS_DIR}/{ROUTE}.py"
-ONBOARD: TaskType = "onboard"  # the factory's own work type: a project's onboarding
+ONBOARD: TaskType = "onboard"  # no project's tasks have it: nothing routes it
 WORK_TYPES: tuple[TaskType, ...] = tuple(t for t in get_args(TaskType) if t != ONBOARD)
 
 
@@ -93,13 +93,8 @@ def import_hooks(
     return hooks, problems
 
 
-def sample_tasks(*, factory: bool = False) -> list[TaskInfo]:
-    """
-    Return the tasks the check routes: every work type and complexity, one with no labels, an idea and a child.
-
-    The factory project's are all onboarding tasks, the only ones it routes; a project's are of the work types.
-    """
-    types = (ONBOARD,) if factory else WORK_TYPES
+def sample_tasks() -> list[TaskInfo]:
+    """Return the tasks the check routes: every work type and complexity, one with no labels, an idea and a child."""
     tasks = [
         TaskInfo(
             key=f"gh:acme/app#{n}",
@@ -110,9 +105,9 @@ def sample_tasks(*, factory: bool = False) -> list[TaskInfo]:
             type=task_type,
             complexity=complexity,
         )
-        for n, (task_type, complexity) in enumerate(((t, c) for t in types for c in COMPLEXITIES), start=1)
+        for n, (task_type, complexity) in enumerate(((t, c) for t in WORK_TYPES for c in COMPLEXITIES), start=1)
     ]
-    first = types[0]
+    first = WORK_TYPES[0]
     return [
         *tasks,
         TaskInfo(key="fact:acme/no-labels", source="internal", title="No labels", type=first),
@@ -131,10 +126,10 @@ def sample_tasks(*, factory: bool = False) -> list[TaskInfo]:
     ]
 
 
-def route_problems(fn: Hook, workflows: Collection[str], *, factory: bool = False) -> list[Problem]:
+def route_problems(fn: Hook, workflows: Collection[str]) -> list[Problem]:
     """Call `route` over the sample tasks; a raise, or a result that is not a workflow of the version, is a problem."""
     problems: list[Problem] = []
-    for task in sample_tasks(factory=factory):
+    for task in sample_tasks():
         try:
             route_answer(fn, task, workflows)
         except HookError as exc:
@@ -142,26 +137,25 @@ def route_problems(fn: Hook, workflows: Collection[str], *, factory: bool = Fals
     return problems
 
 
-def hook_file_problems(fact_dir: Path) -> list[Problem]:
+def hook_file_problems(fact_dir: Path, *, route: bool = True) -> list[Problem]:
     """
     Check the hook files by name, before anything is imported: each names a hook fact knows, and `route.py` exists.
 
-    Every project routes its tasks, the factory project included.
+    Every project routes its tasks; the factory project and fact's built-in workflows (`route` False) route none: the
+    one has no workflow, and each task of the others names its own.
     """
     problems = [
         Problem(where_in(fact_dir, p), f"is no hook fact knows: one of {list(HOOKS)}, or `_`-prefixed for a helper")
         for p in hook_files(fact_dir)
         if p.stem not in HOOKS
     ]
-    if not (fact_dir / ROUTE_FILE).is_file():
+    if route and not (fact_dir / ROUTE_FILE).is_file():
         message = "is missing: every project routes its tasks with a `@route` function there"
         problems.append(Problem(f"{FACT_DIR}/{ROUTE_FILE}", message))
     return problems
 
 
-def hook_problems(
-    fact_dir: Path, hooks: Mapping[str, Hook], workflows: Collection[str], *, factory: bool = False
-) -> list[Problem]:
+def hook_problems(fact_dir: Path, hooks: Mapping[str, Hook], workflows: Collection[str]) -> list[Problem]:
     """
     Check the imported hooks: `route.py` defines `route`, which routes every sample task to a workflow of the version.
 
@@ -172,4 +166,4 @@ def hook_problems(
         if (fact_dir / ROUTE_FILE).is_file():
             return [Problem(f"{FACT_DIR}/{ROUTE_FILE}", "defines no `@route` function")]
         return []
-    return route_problems(fn, workflows, factory=factory)
+    return route_problems(fn, workflows)

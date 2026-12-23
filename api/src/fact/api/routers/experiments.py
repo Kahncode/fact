@@ -8,7 +8,7 @@ A project's experiments for the Experiments view (`docs/spec/experiments.md`, Ex
 - `GET /api/v1/projects/{project}/experiments/{name}`: the same of one, with its exposed runs and every report, newest
   first; 404 for an experiment neither declared nor exposed.
 - `POST .../experiments/{name}/analyze` (`project(write)`, audited `experiment.analyze`): starts its analysis, a run of
-  the factory's `analyze` for the project (`fact.api.analyses`); 409 while one runs.
+  fact's built-in `analyze` (`fact.api.analyses`); 409 while one runs.
 - `POST .../experiments/{name}/runs` (`project(write)`, audited `experiment.run`): Run on a task, a live run of one of
   its variants on a task a person picks (`fact.api.routers.experiment_runs`); the detail lists those runs apart.
 - `POST .../experiments/{name}/ship` (`{variant?}`) and `.../stop` (`project(admin)`, as AI edit; audited
@@ -149,7 +149,7 @@ async def read_experiment(project: str, name: Name, request: Request, session: S
     status_code=HTTPStatus.CREATED,
 )
 async def analyze_experiment(project: str, name: Name, request: Request, session: Session) -> RunStarted:
-    """Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs."""
+    """Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs."""
     row = await experiment_project(session, project)
     await _found(request, session, row, name)
     author = await author_of(request, session)

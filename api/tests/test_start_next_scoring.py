@@ -222,7 +222,7 @@ async def test_a_scoring_run_never_starts_while_a_ready_task_waits(app: FastAPI,
         assert await active_run_id(session, PROJECT, "gh:acme/app#4") != scoring[0].run_id
 
 
-async def test_sample_takes_every_run_or_none_and_never_a_scoring_run(app: FastAPI) -> None:
+async def test_sample_takes_every_run_or_none_and_never_a_scoring_nor_a_built_in_run(app: FastAPI) -> None:
     runs = await _ended_runs(app, 4)
     async with app.state.sessions() as session:
         project = await session.scalar(select(Project).where(Project.name == PROJECT))
@@ -230,13 +230,22 @@ async def test_sample_takes_every_run_or_none_and_never_a_scoring_run(app: FastA
         scoring = Run(id="scoring", workflow_id="wf-s", project_id=project.id, task_key=TASK, workflow_type="scorer")
         scoring.status, scoring.trigger, scoring.dry = RunStatus.FINISHED, RunTrigger.SCORE, True
         scoring.started_at, scoring.ended_at, scoring.holds_slot = FIRST, FIRST + timedelta(hours=1), False
-        session.add(scoring)
+        edit = Run(
+            id="edit", workflow_id="wf-e", project_id=project.id, task_key="fact:acme/edit-1", workflow_type="edit"
+        )
+        edit.status, edit.outcome, edit.built_in = RunStatus.FINISHED, RunOutcome.SUCCEEDED, True  # an AI edit's
+        edit.started_at, edit.ended_at, edit.holds_slot = FIRST, FIRST + timedelta(hours=1), False
+        session.add_all([scoring, edit])
         await session.commit()
-        base = {"project_id": project.id, "task_key": TASK, "version": VERSION, "ranges": []}
-        every = ScorerRow(name="every", sample=1.0, batch=100, created_at=FIRST - timedelta(days=1), **base)
-        none = ScorerRow(name="none", sample=0.0, batch=100, created_at=FIRST - timedelta(days=1), **base)
+        base = {"project_id": project.id, "task_key": TASK, "version": VERSION}
+        created = FIRST - timedelta(days=1)
+        every = ScorerRow(name="every", sample=1.0, batch=100, created_at=created, ranges=[], **base)
+        none = ScorerRow(name="none", sample=0.0, batch=100, created_at=created, ranges=[], **base)
+        past = [{"start": created.isoformat(), "end": (FIRST + timedelta(days=1)).isoformat()}]  # Score past runs
+        ranged = ScorerRow(name="ranged", sample=0.0, batch=100, created_at=created, ranges=past, **base)
         assert await waiting_runs(session, every) == runs
         assert await waiting_runs(session, none) == []
+        assert await waiting_runs(session, ranged) == runs  # asked for, a built-in run still never waits
 
 
 async def test_a_scorer_task_is_never_ready_nor_listed_and_closes_with_its_scorer(

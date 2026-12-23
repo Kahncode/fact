@@ -1,5 +1,5 @@
 # Settings of the `edit` workflow (edit.py): AI edit, an interactive session that changes a project's `.fact/` and
-# opens a PR its admins merge. Its session tasks (`fact:_factory/edit-<n>`) name it as their workflow, so they never
+# opens a PR its admins merge. Its session tasks (`fact:<project>/edit-<n>`) name it as their workflow, so they never
 # route. Its harness is in its code (edit.py).
 stages:
   edit:

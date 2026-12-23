@@ -15,7 +15,10 @@ from httpx import AsyncClient
 OLD, NEW, STRAY = "a" * 40, "b" * 40, "c" * 40
 HOME = "d" * 40
 CONFIG = "e" * 40  # the git tree hash of its `.fact/`: the build id part
-OLD_GEN = Generation(id=f"1-{OLD[:12]}", factory=OLD, projects={"fact": HOME}, configs={"fact": CONFIG})
+BUILTIN = "9" * 40  # the tree hash of `builtin/.fact`
+OLD_GEN = Generation(
+    id=f"1-{OLD[:12]}", factory=OLD, projects={"fact": HOME}, configs={"fact": CONFIG}, builtins={"fact": BUILTIN}
+)
 NEW_GEN = Generation(id=f"2-{NEW[:12]}", factory=NEW, projects={"fact": HOME}, configs={"fact": CONFIG})
 
 
@@ -50,13 +53,18 @@ async def test_versions_lists_generations_workers_drainage_open_runs_and_stray_p
 ) -> None:
     _setup_disk(settings)
     old_version, new_version = f"{OLD[:12]}+{CONFIG}", f"{NEW[:12]}+{CONFIG}"
+    old_builtin = f"{OLD[:12]}+{BUILTIN}"
     await _open_run(client, "run-1", old_version, "waiting")
     await _open_run(client, "run-2", old_version, "finished")
     asked: list[Version] = []
 
     async def drainage(versions: Sequence[Version]) -> dict[Version, VersionState]:
         asked.extend(versions)
-        return {("wf-fact", old_version): VersionState.DRAINING, ("wf-fact", new_version): VersionState.CURRENT}
+        return {
+            ("wf-fact", old_version): VersionState.DRAINING,
+            ("builtin-fact", old_builtin): VersionState.DRAINED,
+            ("wf-fact", new_version): VersionState.CURRENT,
+        }
 
     app.state.drainage = drainage
     body = (await client.get("/api/v1/versions")).json()
@@ -73,9 +81,11 @@ async def test_versions_lists_generations_workers_drainage_open_runs_and_stray_p
         for role in ("control", "runner")
     ]
     assert [w["running"] for w in new["workers"]] == [False, False]
-    assert old["projects"] == [
-        {"project": "fact", "home_sha": HOME, "version_id": old_version, "state": "draining", "open_runs": 1}
+    assert [(p["project"], p["home_sha"], p["version_id"], p["built_in"], p["state"]) for p in old["projects"]] == [
+        ("fact", HOME, old_version, False, "draining"),
+        ("fact", OLD, old_builtin, True, "drained"),  # fact's built-in workflows served for it, a deployment apart
     ]
+    assert [p["open_runs"] for p in old["projects"]] == [1, 0]
     assert body["unused_pins"] == [{"path": f"pinned/factory/{STRAY}", "sha": STRAY, "project": None}]
 
     async def down(_versions: Sequence[Version]) -> dict[Version, VersionState]:

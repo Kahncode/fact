@@ -86,7 +86,7 @@ test("a new chat opened with a message prefills it, editable, and prepares its s
   await expect.poll(() => prepared).toEqual([{ task_key: null }]);
 });
 
-const GATE_KEY = "fact:_factory/gate-r1.needs_human-1";
+const GATE_KEY = "fact:acme/gate-r1.needs_human-1";
 const EMPTY_GATE: Schemas["GateChat"] = {
   key: GATE_KEY,
   project: "acme",

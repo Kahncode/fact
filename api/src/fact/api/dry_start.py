@@ -9,7 +9,7 @@ start one (`fact.api.scoring_starts`), naming the scored runs' commits too (`Dry
 
 from dataclasses import dataclass, field, replace
 
-from fact.api.run_start import FoundTask, StartError, Subject, run_experiments
+from fact.api.run_start import FoundTask, StartError, run_experiments
 from fact.core.benchmarks import Forced
 from fact.core.dry_run import is_sha
 from fact.core.types import RunInput
@@ -54,8 +54,8 @@ def dry_bases(found: FoundTask, dry: DryStart | None) -> dict[str, str]:
     if dry is None:
         return {}
     given = {name.lower(): sha for name, sha in dry.base_sha.items()}
-    workspace = found.subject or Subject(found.ref, found.config.repositories)
-    names = [repo.full_name for repo in workspace.repositories]
+    workspace = found.repositories if found.repositories is not None else found.config.repositories
+    names = [repo.full_name for repo in workspace]
     if dry.results is not None:  # a scoring run: a base where a scored run gave one
         return {name: given[name.lower()] for name in names if is_sha(given.get(name.lower(), ""))}
     if missing := [name for name in names if not is_sha(given.get(name.lower(), ""))]:

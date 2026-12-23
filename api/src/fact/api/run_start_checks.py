@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from fact.api.failure_cap import held_runs
 from fact.api.open_chats import open_chat
-from fact.api.pools import pool_load, read_member
+from fact.api.pools import pool_load
 from fact.api.projects import is_paused
 from fact.api.run_counts import run_histories
 from fact.api.run_start import FoundTask
@@ -13,14 +13,12 @@ from fact.api.task_sources import key_source
 from fact.core.config_files import ConfigError
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.logging import get_logger
-from fact.core.pools import RunnerPoolSettings, find_pool
 from fact.core.project_config import project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
 from fact.core.tasks import is_gate_chat_task, is_session_task
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.datastructures import State
 
 log = get_logger(__name__)
 
@@ -82,8 +80,8 @@ def _planning(found: FoundTask) -> FoundTask:
     """
     Return the task to run with the project's planning workflow, on a branch of its own; 422 when the project names none.
 
-    A session task naming its own workflow (an AI edit's, the factory's `edit`) runs that one, as a gate's chat task
-    runs the factory's `chat`.
+    A session task naming its own workflow (an AI edit's, the built-in `edit`) runs that one, as a gate's chat task
+    runs the built-in `chat`.
     """
     key = found.check.task.key
     if found.workflow is not None and (is_session_task(key) or is_gate_chat_task(key)):
@@ -95,24 +93,15 @@ def _planning(found: FoundTask) -> FoundTask:
     return replace(found, workflow=workflow, planning=True)
 
 
-async def _works_for_pool(state: State, found: FoundTask) -> RunnerPoolSettings | None:
+def builtin_pool(found: FoundTask) -> None:
     """
-    Return the pool of the project an AI edit works for (`FoundTask.works_for`), None for any other run; 409 without one.
+    Refuse (409) a built-in workflow's start on a project whose pool cannot run it: a `github` one.
 
-    The pool its `.fact/project.yaml` names, or last named when GitHub does not answer now (`read_member`). A `github`
-    pool is refused: its job loads the project's own version, never the factory's. None for a run on the factory's pool
-    (`FoundTask.factory_pool`): an AI edit of a project whose config does not read, a gate's chat on a factory run.
+    A `github` pool's job loads the project's own version alone, never fact's built-in workflows.
     """
-    ref = found.works_for
-    if ref is None or found.factory_pool:
-        return None
-    settings: Settings = state.settings
-    member = await read_member(settings, ref)
-    pool = find_pool(member.pools, member.pool)
-    if pool is None:
-        detail = f"project {ref.name} names no runner pool fact knows ({member.pool or 'its .fact/project.yaml was never read'})"
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{detail}: AI edit runs on its pool")
+    if not found.built_in:
+        return
+    pool = project_pool(found.ref.name, found.config)
     if pool.runner_workflow is not None:
-        detail = f"project {ref.name} runs on the `{pool.type}` pool {pool.name}, where AI edit cannot run yet"
+        detail = f"project {found.ref.name} runs on the `{pool.type}` pool {pool.name}, where fact's built-in workflows cannot run yet"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    return pool
