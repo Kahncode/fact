@@ -24,6 +24,7 @@ pool's.
 from typing import Annotated
 
 from fact.api import run_instructions
+from fact.api.auth.resolvers import by_task
 from fact.api.auth.scope import caller_run, require_run_project, require_run_task
 from fact.api.authors import LOCAL_AUTHOR
 from fact.api.deps import get_session
@@ -48,9 +49,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.service import RPCError
 
 log = get_logger(__name__)
-router = APIRouter(prefix="/api/v1", dependencies=RUN_WRITE)  # the factory, or a run token: never a pool token
-
 Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def _task_of_path_project(request: Request, session: Session) -> None:
+    """Answer 404 for a task of another project than the path's, as the card's routes do, before the body is read."""
+    await by_task()(request, session)
+
+
+# the factory, or a run token: never a pool token
+router = APIRouter(prefix="/api/v1", dependencies=[*RUN_WRITE, Depends(_task_of_path_project)])
 
 
 class PlanEnded(BaseModel):

@@ -553,6 +553,12 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/plan-ending",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/planned",
     "class": "user",
     "policy": "project(write, by_task(key))"
