@@ -56,7 +56,7 @@ The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](tas
 
 Rows have no actions, so a run starts only where the task is in view.
 
-A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
+A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
 
 What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate and a task held for a person, the failure cap included, show as Needs you.
 

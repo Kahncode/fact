@@ -56,7 +56,7 @@ A [human task](#human-tasks) gets its run-less `task_held` only once it is due, 
 
 **Done** and **Reschedule** on the Needs you card both call `POST /projects/{project}/tasks/{key}/release`. It removes the label and, for an issue, hydrates it. Removing the label on GitHub does the same. On a [human task](#human-tasks), Done closes it instead.
 
-In the UI Run now is off while a task is held. The API's start, when a person makes it, removes the label first. A planning run's start (Plan, Chat, a message that resumes a draft) never does, nor does it resolve the task's `task_held` or `run_failed` (`fact.api.notification_resolve.run_created`): the held card stays in the Inbox while the chat goes, its Chat reading Open chat, and a paused or discarded chat leaves the task held.
+In the UI Run now is off while a task is held. Run now through the API, when a person makes it, removes the label first. A planning run's start (Plan, Chat, a message that resumes a draft) never does, nor does it resolve the task's `task_held` or `run_failed` (`fact.api.notification_resolve.run_created`): the held card stays in the Inbox while the chat goes, its Chat reading Open chat, and a paused or discarded chat leaves the task held.
 
 Why: talking about a task does not do what it asks. A hold the chat released left nothing in the Inbox once the person walked away, and let the scheduler start a task nobody had answered ([planning sessions](../spec/planning-sessions.md#starting)).
 
