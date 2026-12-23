@@ -88,7 +88,7 @@ const IMPROVE = (() => {
     const refused = state === "Add task refused";
     const fields = write
       ? `${field("", { label: "Title", value: "Add a health check endpoint" })}<div class="stack" style="gap:4px"><label class="fx-label">Body</label>${textarea("", { rows: 4, value: "GET /health answers 200 with the version once the database answers." })}</div>${field("", { label: "Base commit of acme/atlas", value: "85c997c2a41e0d6b9f3c8e71d2a5b40f6e9c1a37", mono: true, help: "The full SHA its runs start at." })}`
-      : field("gh:owner/repo#12", { label: "Task to copy", value: refused ? "gh:acme/atlas#999" : "gh:acme/atlas#214", mono: true, help: "Its key, as its page shows it. Its text, labels and base commits are copied; nothing else." });
+      : field("gh:owner/repo#12", { label: "Task to copy", value: refused ? "gh:acme/atlas#999" : "gh:acme/atlas#214", mono: true, help: "The task's key, as shown on the task's page. Only the text, labels and base commits are copied." });
     const error = refused ? `<p role="alert" style="margin:0;font-size:14px;color:var(--status-failed)">Could not add the task: no task gh:acme/atlas#999 in atlas.</p>` : "";
     return `<form class="fx-form" aria-label="Add task">${seg(["Copy a task", "Write one"], write ? "Write one" : "Copy a task")}${fields}${error}<div class="row" style="gap:8px">${btn("Add task", { variant: "default", size: "sm", icon: "add" })}${btn("Cancel", { size: "sm" })}</div></form>`;
   }

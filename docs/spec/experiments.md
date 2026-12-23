@@ -44,7 +44,9 @@ What runs behind a harness name can change with no commit: the harness CLI the s
 
 Every agent step records both as the harness reports them, beside the harness and model the code asked for. They are not part of any key.
 
-Insights and the benchmark timeline mark where they change, so a cost or a time that moved with a new harness release or model shows why.
+The benchmark timeline marks where they change, so a cost or a time that moved with a new harness release or model shows why. Insights has no such mark: its [Tokens table](ui-insights.md#insights) has a row per served model instead.
+
+Why no mark on Insights: each runner takes a new harness release on its own day, so a project's runs move to a new model over several days, with no one date to mark.
 
 ## Scorers
 
@@ -225,7 +227,7 @@ Benchmarks come first because a few repeated runs give a reading, where an exper
 
 An experiment's history stays in its runs.
 
-Why one tab: the three point at each other. They are not views of Insights, which stays passive: its charts split by variant and mark where a harness version or a served model changed.
+Why one tab: the three point at each other. They are not views of Insights, which stays passive: its charts split by variant.
 
 Every change Improve makes to code goes through AI edit, or the person's agent, and a PR: New experiment, Ship, Stop and New scorer. Only benchmark tasks, which are data, and Analyze write without one.
 

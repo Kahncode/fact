@@ -51,7 +51,7 @@ An interactive turn goes faster, since a person is reading: its events are pushe
 | Turns and peak context | Step attempt, run | Turns are model calls over the session. Peak context is the input of its largest turn, and a run shows its largest step |
 | Interactive turn timings | Interactive turn | How the agent started (`warm`, `cold_start`, `cold_resume`) and each phase from the person's message: slot wait, workspace, session restore, agent start, first token, model, checkpoint, total |
 | Attempts and loops | Step, run | For example, implementation ran 3 times before tests passed |
-| Runtime versions | Agent step | The harness CLI's version and the model the provider served, beside what the code asked for, marked on charts where they change |
+| Runtime versions | Agent step | The harness CLI's version and the model the provider served, beside what the code asked for, marked on the benchmark timeline where they change |
 | Scores | Run | Named numbers that scorers write about a finished run: [experiments](experiments.md) |
 | Human touches | Run | Gate answers, extra instructions, manual commits |
 | Outcome | Run | `succeeded`, `nothing_to_do`, `failed`, `needs_human` or `stopped`, whatever the workflow: [runs](runs.md) |

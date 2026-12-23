@@ -45,7 +45,7 @@
   const startAgain = (problem) => {
     const why = problem
       ? `<b>The config on the default branch does not work yet.</b> .fact/project.yaml: its fact range ~0.29 does not include this version, 0.28.3. fact can fix it in a new PR.`
-      : `<b>${NAME} is not set up.</b> No setup is open: it did not start, or its PR was closed without merging.`;
+      : `<b>${NAME} is not set up.</b> No setup is open: it did not start, or the setup PR was closed without merging.`;
     return `<div class="stack" style="gap:8px">${note("attention", "error", why, btn("Set it up", { variant: "default", icon: "ai" }))}<div>${ABANDON}</div></div>`;
   };
   const abandonDialog = (hasPr) =>

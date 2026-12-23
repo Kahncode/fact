@@ -147,7 +147,7 @@ export function HeldCard({
   const ended = run?.end ? stageEnd({ ...run, end: run.end }) : undefined;
   return (
     <NeedsYouCard
-      reason={ended?.reason ?? `${sentence(reason ?? "its last run ended and the task is held")}.`}
+      reason={ended?.reason ?? `${sentence(reason ?? "the last run ended and the task is held")}.`}
       body={
         <>
           {handoffRef && <HandoffNoteText noteRef={handoffRef} />}

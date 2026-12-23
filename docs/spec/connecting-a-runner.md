@@ -72,7 +72,7 @@ These commands operate one machine. Everything else is the UI.
 | Command | Does |
 | --- | --- |
 | `fact runner join --api <url> --pool <project>/<pool> --token <token>` | Adds the pool to the runner home, installs the service if missing and starts it. A runner already running takes it within seconds, and `join` waits until it is connected |
-| `fact runner configure [<project>/<pool>]` | Asks `join`'s questions again for a pool already joined, its current settings as the defaults. It needs no token, and takes the same options |
+| `fact runner configure [<project>/<pool>]` | Changes what `join` set: for all pools (the machine's slots, harnesses and shared sign-ins) or for one pool joined (how it runs, its own sign-ins), the current settings as the defaults. It needs no token, and takes the same options ([What `configure` asks](#what-configure-asks)) |
 | `fact runner leave <project>/<pool>` | Removes the pool and revokes its token |
 | `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, and how each harness it runs signs in, with the command that fixes a missing one |
 | `fact runner` | Runs the runner in the foreground. While one already runs on the home, it shows its status and how to stop it instead |
@@ -125,8 +125,6 @@ Docker missing or stopped is said with what to do about it, then Check again, Ru
 
 Quitting halfway keeps the secrets already given and joins no pool. The same command again asks only what is left.
 
-`configure` asks the same, so it is also how a person adds a harness later. Without a pool named, it takes the only one joined, or asks which. A harness unticked keeps its secrets.
-
 Every question has a default that Enter accepts, and an option already given is not asked. With `--yes`, or without a terminal, it asks nothing: scripts work as before, and slots never set are 1.
 
 For each harness ticked, `join` asks whether it signs in with a subscription or an API key. It recommends a subscription on a person's own machine, a flat price of which the [usage reserve](runner-pools.md#the-usage-reserve) leaves them a share, and an API key on a server or a machine nobody watches, billed per call with no windows.
@@ -145,6 +143,34 @@ The machine alone decides its slots. Settings shows them with the command that c
 
 `join` never asks for admin rights and creates no account: on a server, the UI gives those commands to copy.
 
+### What `configure` asks
+
+`configure` asks first what to change: **All pools**, the default, or one of the pools joined, listed by name. The menu shows even with one pool joined, as All pools is what a person mostly wants.
+
+```
+What to configure?
+> All pools        slots, harnesses, sign-ins shared by every pool
+  acme/default
+  acme/gpu
+```
+
+**All pools** is the machine's own settings, asked in this order:
+
+1. its slots, the current number as the default;
+2. which harnesses it runs, those signed in already ticked, and their installs as `join` offers them;
+3. for each harness ticked, a subscription or an API key and its sign-in, as `join` asks them, kept for every pool: a secret in the shared `.env`, a Codex login in the runner home. A sign-in the machine has already is named, and kept unless the person replaces it. It does not ask which projects a sign-in is for: one given here is for every pool.
+
+**A pool** is what belongs to that pool alone:
+
+1. how this machine runs it, `docker` or `local`, with the same Docker and git LFS checks as `join`; turning it `local` offers the installs of the harnesses the machine runs that it lacks;
+2. its own sign-ins, beside `pools/<project>.<pool>.env`. For each harness the machine runs, it says where the pool gets its sign-in now, shared, its own or none, and the person keeps that, gives one for this pool alone (a subscription or an API key, as `join` asks), or removes the pool's own one to use the shared one again.
+
+Why the split: slots, harnesses and most sign-ins are the machine's, shared by every pool, and a pool's own sign-in is the exception, such as another Claude account. Asking them per pool made a person pick a pool to change what is not the pool's, and ask each secret's scope every time. Why the menu and not two commands: a person sees at once both what is shared and each pool, and picks.
+
+`configure <project>/<pool>` goes straight to that pool, and `configure --slots <n>` alone to the machine's slots, asking nothing else. `--type` and `--env-file` need a pool: the one named, else the only one joined, else the person picks one, and without a terminal `configure` names the pools to choose from. A harness unticked keeps its secrets.
+
+`join` stays one flow: it asks for the pool and the machine together, as a first join must set both.
+
 ### A user service
 
 The runner starts at sign-in and restarts when it exits: a Scheduled Task at logon on Windows, a LaunchAgent on macOS, a `systemd --user` unit with lingering on Linux.
@@ -158,6 +184,32 @@ On Windows no console opens.
 The service finds `uv`, `git` and `docker` by the `PATH` of the shell that installed it.
 
 An install that fails leaves nothing behind, so the next `join` installs it. `join` with a runner already running on the home installs nothing.
+
+### Docker on a Linux server
+
+On a Linux server, Docker runs rootless: the runner's account has a Docker daemon of its own, which runs as that account. It builds the images and starts the runs, but reaches only what the account can read. Someone who escapes a run's container lands in that unprivileged account, not as root.
+
+Why not the `docker` group: it reaches the system daemon, which runs as root, so whoever takes over the runner's account owns the whole server. The runs' containers are hardened already ([sandboxes](sandboxes.md)); the runner around them was the gap.
+
+**An installed runner on Linux runs a `docker` pool only on rootless Docker** or Docker Desktop, a server and a person's own Linux computer alike. `join` and `configure` refuse a `docker` pool while the machine's Docker is a system daemon, and print the steps that set rootless up: the same two blocks as the panel, with the same comments, so one text guides a person wherever they meet it. `status` says the same. Why required and not a default: fact's sandbox needs nothing a root daemon gives, so supporting both would be a second setup to document, test and get wrong, for no gain. Docker Desktop's virtual machine is a boundary of its own, and belongs to the user.
+
+`fact dev`'s runner, the tests and [GitHub runners](github-runners.md) take any Docker: the first two run on a developer's own machine, the last on a virtual machine thrown away after the run.
+
+What rootless costs, none of which a run uses: a run's network goes through a user-space stack and is slower, and a container cannot get real root on the host (`--privileged`, mounts), which fact's sandbox never gives anyway.
+
+fact never touches a system Docker the server may already have: it does not stop it, and does not put the runner's account in the `docker` group. Another service of the server may use it. The two daemons see nothing of each other, so the runner's containers, images and volumes are seen only from the runner's account (`sudo -iu <account> docker ps`).
+
+The runner reaches its daemon as any `docker` command of the account does: Docker's setup tool makes the rootless daemon the account's current CLI context, so fact has no setting for the daemon's address.
+
+The person sets it up, with the commands of [Connect a runner](ui-settings.md#connect-a-runner), as they set up the account: `join` never installs Docker. **Prepare the server** adds, with `sudo`, Docker's rootless packages and, where the system restricts unprivileged user namespaces (Ubuntu 24.04 on), the AppArmor profile rootless Docker needs. The commands are for Debian 12 and Ubuntu 22.04 on.
+
+The panel holds only what every machine needs. A fix that only some machines need is printed by the check that finds it missing, on that machine: the CPU, memory and process controllers the sandbox limits need, which systemd hands to user sessions by itself on Debian 13 and Ubuntu 24.04, are given to the runner's account alone (`user@<uid>.service.d`), never to every user. The AppArmor profile is the exception, behind its check: Ubuntu 24.04 is the most common new server, and Docker's setup tool fails there without it. Why: a person runs as root what they are given, and every line that changes nothing on their machine, or changes it for everyone, is one more to wonder about. The account's own block runs Docker's rootless setup tool, before fact is installed.
+
+**The sandbox limits are checked at setup.** `join`, `configure` and `status` check that the machine's Docker can apply the CPU, memory and process limits, and when it cannot, print the `sudo` commands that give the runner's account the controllers, with what they do. A run never starts without its limits: a `docker run` refused for one names the same command.
+
+The check is on the machine alone: the heartbeat does not carry how Docker runs, and the runner itself refuses nothing. Why: `join` already refuses a system daemon, so a runner ends up on one only when its owner changes Docker afterwards, too rare for a field, a refusal and a row in Settings.
+
+fact has no command to move a runner from a system daemon to rootless. Its owner stops it, sets rootless up for the same account with the panel's commands, takes the account out of the `docker` group and starts it again: the runner home keeps its pools and tokens, and the images are built again in the new daemon.
 
 ### A token is one runner
 
@@ -206,3 +258,7 @@ The authority's private key and the token signing key never leave the factory.
 It and the API share SQLite, the local artifact folder, the Temporal dev server and the local auth provider.
 
 Nothing in the split is exercised only in the cloud.
+
+## Still open
+
+- The rootless setup commands are drafts until the first setup on a real server confirms them: [rootless Docker for a runner](../research/rootless-docker.md), To confirm on the first setup.

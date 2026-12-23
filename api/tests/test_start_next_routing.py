@@ -1,7 +1,7 @@
 """
 `start_next` routes each task with its project's `route` hook: a raise holds the task, once per error, with no run.
 
-A new config version made current releases the hold; a scheduled task never routes.
+An answer too late holds nothing, and the task starts on a later pass. A new config version made current releases the hold; a scheduled task never routes.
 """
 
 from collections.abc import Iterator
@@ -113,6 +113,24 @@ async def test_a_scheduled_start_nothing_runs_the_project_for_holds_no_task_and_
     await start_next(app.state, POOL)
 
     assert temporal.started == ["run-gh-acme-app-1-1"]
+
+
+async def test_a_scheduled_start_whose_route_answers_late_holds_no_task_and_starts_it_on_the_next_pass(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal
+) -> None:
+    temporal.route = lambda task: TimeoutError() if task.key == "gh:acme/app#1" else "standard"  # a worker took it
+
+    result = await start_next(app.state, POOL)
+
+    assert "runner took longer than 10 s" in result.skipped[0].reason
+    assert temporal.started == ["run-gh-acme-app-2-1"]  # the next candidate
+    assert NEEDS_HUMAN not in github.issues[1].labels
+    assert (github.comments, await _held(client)) == ([], [])
+
+    temporal.route = lambda _task: "standard"  # the runner answers in time again
+    await start_next(app.state, POOL)
+
+    assert temporal.started == ["run-gh-acme-app-2-1", "run-gh-acme-app-1-1"]
 
 
 async def test_a_new_config_version_made_current_releases_the_routing_hold(

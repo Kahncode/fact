@@ -25,7 +25,7 @@ function CopyFields({ taskKey, onChange }: { taskKey: string; onChange: (key: st
   return (
     <Field
       label="Task to copy"
-      help="Its key, as its page shows it. Its text, labels and base commits are copied; nothing else."
+      help="The task's key, as shown on the task's page. Only the text, labels and base commits are copied."
       limit={{ value: taskKey, max: LIMITS.BenchmarkAdd.task_key }}
     >
       <Input

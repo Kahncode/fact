@@ -54,7 +54,7 @@ const HELD_NEED = {
   ...heldNeed(KEY),
   notification_id: 7,
   run_id: "r1",
-  title: `${KEY} is held: its run needs you`,
+  title: `${KEY} is held: the run needs you`,
   human_need: "instruction" as const,
 };
 const MANIFEST = [
@@ -115,7 +115,7 @@ test("A held card whose run recorded no end reads as its notification says", asy
   renderWithRouter(<NeedsYou need={HELD_NEED} project="fact" run={heldRun(null)} />);
   const card = await screen.findByRole("region", { name: "Needs you" });
 
-  expect(card).toHaveTextContent("Needs instruction. Its run needs you.");
+  expect(card).toHaveTextContent("Needs instruction. The run needs you.");
   expect(within(card).queryByRole("link", { name: "Open the step" })).not.toBeInTheDocument();
   expect(within(card).getByRole("link", { name: "Open the last run" })).toBeInTheDocument();
 });

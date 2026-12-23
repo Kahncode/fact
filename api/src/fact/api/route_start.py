@@ -7,9 +7,11 @@ returns None for it. Any other start calls `route` with the task's `TaskInfo` an
 - nothing took the call (`RoutingError.unserved`) is no error of the project's: 409 holding nothing, saying that no
   runner of the run's pool is connected, or that those connected do not run the project's workflows. A scheduled start
   is usually held by its pool before it gets here: none connected, or the runner's own hold;
-- a scheduled start holds the task (`fact.api.routing_holds`, once per error) and is refused (409), so `start_next`
-  takes its next candidate;
-- a person's start answers the error, 409, or 502 for a timeout, holding nothing;
+- a worker took the call and did not answer in time (`RoutingError.timeout`) is the runner's load, not the project's
+  code: a scheduled start is refused (409) holding nothing, so `start_next` takes its next candidate and tries this
+  one again on its next pass; a person's start answers 502, holding nothing;
+- any other error holds a scheduled task (`fact.api.routing_holds`, once per error) and refuses it (409), so
+  `start_next` takes its next candidate; a person's start answers the error, 409, holding nothing;
 - Temporal refusing the call is 502, holding nothing.
 """
 
@@ -67,18 +69,22 @@ async def _refusal(  # noqa: PLR0913 - the start's facts
     *,
     scheduled: bool,
 ) -> HTTPException:
-    """Hold a scheduled task for its routing error; the answer to give the start."""
+    """Hold a scheduled task for its routing error, unless the runner was only slow; the answer to give the start."""
     key = found.check.task.key
     if error.unserved:
         detail = await _unserved(session, found, pool)
         log.warning("project_not_served", task_key=key, project=found.ref.name, pool=pool.name, detail=detail)
         return HTTPException(status.HTTP_409_CONFLICT, detail)
+    if error.timeout:  # a worker took it: the runner's load, as the check already saw the hook answer
+        log.warning("route_slow", task_key=key, project=found.ref.name, error=error.message, scheduled=scheduled)
+        detail = f"{key} did not start: {error.message}"
+        return HTTPException(status.HTTP_409_CONFLICT if scheduled else status.HTTP_502_BAD_GATEWAY, detail)
     log.warning("routing_failed", task_key=key, project=found.ref.name, error=error.message, scheduled=scheduled)
     detail = f"routing failed: {error.message}"
     if scheduled:
         await hold_routing_failed(settings, session, found.ref, key, error)
         return HTTPException(status.HTTP_409_CONFLICT, f"{key} is held: {detail}")
-    return HTTPException(status.HTTP_502_BAD_GATEWAY if error.timeout else status.HTTP_409_CONFLICT, detail)
+    return HTTPException(status.HTTP_409_CONFLICT, detail)
 
 
 async def _unserved(session: AsyncSession, found: FoundTask, pool: RunnerPoolSettings) -> str:
