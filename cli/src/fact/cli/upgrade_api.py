@@ -68,7 +68,9 @@ class UpgradeApi(Protocol):
     def open_runs(self) -> list[OpenRun]: ...
     def stop(self, run_id: str, reason: str, *, force: bool = False) -> None: ...
     def outcome(self, run_id: str) -> str | None: ...
-    def start(self, task_key: str, project: str, *, handoff: bool = True) -> str | None: ...
+    def start(
+        self, task_key: str, project: str, *, handoff: bool = True, restart_of: str | None = None
+    ) -> str | None: ...
 
 
 class CloudUpgradeApi(UpgradeApi, Protocol):
@@ -143,15 +145,23 @@ class HttpUpgradeApi:
         run = self._json("GET", f"/runs/{quote(run_id, safe='')}")
         return (run["outcome"] or "") if run["status"] == RunStatus.FINISHED else None
 
-    def start(self, task_key: str, project: str, *, handoff: bool = True) -> str | None:
+    def start(self, task_key: str, project: str, *, handoff: bool = True, restart_of: str | None = None) -> str | None:
         """
         Start the task as a person would (`POST /runs` with `override_deps`); return why it was refused (4xx), or None.
+
+        `restart_of`: the run it starts again, whose forced variant the new run keeps (`RunStart.restart_of`).
 
         A refused start is not retried: the task already has a run (started before a crash), was closed meanwhile, or
         cannot start (its project's config is broken, its project is gone). A server error raises: tried again later.
         Without `handoff`, the new run gets no handoff note (after a forced stop).
         """
-        body = {"task_key": task_key, "project": project, "override_deps": True, "handoff": handoff}
+        body = {
+            "task_key": task_key,
+            "project": project,
+            "override_deps": True,
+            "handoff": handoff,
+            "restart_of": restart_of,
+        }
         response = self._call("POST", "/runs", json=body)
         if response.is_client_error:
             return response.text[:300]

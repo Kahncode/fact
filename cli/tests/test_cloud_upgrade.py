@@ -38,6 +38,7 @@ class FakeApi:
         self.stopping: list[str] = []
         self.forced: list[str] = []
         self.started: list[str] = []
+        self.restarts_of: list[str | None] = []  # the run each start starts again (its forced variant kept)
         self.no_handoff: list[str] = []  # the tasks started without a handoff note
         self.failing: dict[str, UpgradeApiError] = {}  # by task: the start raises it
         self.served_shas: list[str] = []  # each version the control worker said it serves
@@ -83,11 +84,12 @@ class FakeApi:
     def finish(self, run_id: str, outcome: str = RunOutcome.STOPPED) -> None:
         self.runs[run_id].status, self.runs[run_id].outcome = RunStatus.FINISHED, outcome
 
-    def start(self, task_key: str, project: str, *, handoff: bool = True) -> str | None:
+    def start(self, task_key: str, project: str, *, handoff: bool = True, restart_of: str | None = None) -> str | None:
         assert project == "acme"
         if task_key in self.failing:
             raise self.failing[task_key]
         self.started.append(task_key)
+        self.restarts_of.append(restart_of)
         if not handoff:
             self.no_handoff.append(task_key)
         return None
@@ -149,6 +151,7 @@ def test_a_run_waiting_for_review_keeps_its_version_until_the_drain_limit(factor
     api.finish("review")
     factory.check()
     assert api.started == ["gh:o/acme#review"]  # a manual start: its branch, its PR and its handoff note
+    assert api.restarts_of == ["review"]  # a variant forced on it is forced again
     assert api.done == {"review": None}
     factory.check()
     assert (api.started, api.stopping, api.forced) == (["gh:o/acme#review"], ["review"], [])

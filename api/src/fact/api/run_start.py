@@ -73,7 +73,9 @@ class FoundTask:
     subject: Subject | None = None  # an internal task's subject project, when not its own
     works_for: ProjectRef | None = None  # an AI edit's subject: its pool runs it and its Insights count it
     onboarding_choices: dict[str, Any] | None = None  # an onboarding task's New project choices, as stored
-    forced: Forced | None = None  # a benchmark run's variant forced by Compare (`fact.api.benchmark_starts`)
+    forced: Forced | None = (
+        None  # the variant its start forces: Compare, Run on a task, a restart (`fact.api.forced_starts`)
+    )
     # the branch its workspace checks out when not the task's own: a gate's chat reads the gated run's
     branch: str | None = None
     # it runs on the factory's pool, its cost still its subject's (`works_for`): an AI edit of a project whose config

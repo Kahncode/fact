@@ -50,7 +50,7 @@ class FakeApi:
     def finish(self) -> None:
         self.outcomes |= {r: self.ended.get(r, RunOutcome.STOPPED) for r in self.stopping}
 
-    def start(self, task_key: str, project: str, *, handoff: bool = True) -> str | None:
+    def start(self, task_key: str, project: str, *, handoff: bool = True, restart_of: str | None = None) -> str | None:  # noqa: ARG002
         assert (project, handoff) == ("acme", True)
         self.started.append(task_key)
         return None

@@ -35,9 +35,9 @@ class BenchmarkStart:
     scorers: tuple[str, ...] = ()
 
 
-def forcing(found: FoundTask, benchmark: BenchmarkStart) -> FoundTask:
-    """Return the task with the variant the benchmark run's point forces; 409 when its project no longer declares it."""
-    found = replace(found, forced=benchmark.forced)
+def forcing(found: FoundTask, forced: Forced | None) -> FoundTask:
+    """Return the task with `forced`, as a benchmark run's point or Run on a task forces it; 409 when undeclared."""
+    found = replace(found, forced=forced)
     try:
         run_experiments(found, "")
     except StartError as exc:

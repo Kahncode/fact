@@ -1,13 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { experimentQuery, useAnalyzeExperiment, useDecideExperiment } from "@/api/improve-queries";
 import { Icon } from "@/components/icons";
 import { ArmTable } from "@/components/improve/arm-table";
 import { ExperimentReport } from "@/components/improve/experiment-report";
+import { ForcedRuns } from "@/components/improve/forced-runs";
 import { ActionError, AdminOnly, ChoiceButton } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
+import { RunOnTaskForm } from "@/components/improve/run-on-task";
 import { StatTiles, type Tile } from "@/components/insights/stat-tiles";
 import { Page } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
@@ -18,8 +21,9 @@ import { formatUsd } from "@/lib/format";
 import { change, comparedArms, formatChange } from "@/lib/improve";
 
 // An experiment's page (docs/spec/experiments.md, Experiments), `improve/experiments/<name>`: its
-// description, Analyze (a run of the factory's `analyze`), Ship and Stop (each AI edit seeded with the latest report,
-// an admin's), its headline numbers, its latest report and the By arm table.
+// description, Run on a task (a live run of a variant on a task a person picks, its form under the header), Analyze (a
+// run of the factory's `analyze`), Ship and Stop (each AI edit seeded with the latest report, an admin's), its
+// headline numbers, its latest report, the By arm table and the forced runs.
 
 type Detail = Schemas["ExperimentDetail"];
 type Arm = Schemas["ArmSummary"];
@@ -62,7 +66,15 @@ function tiles(experiment: Detail): Tile[] {
   ];
 }
 
-function Actions({ project, experiment }: { project: string; experiment: Detail }) {
+function Actions({
+  project,
+  experiment,
+  onRun,
+}: {
+  project: string;
+  experiment: Detail;
+  onRun: () => void;
+}) {
   const analyze = useAnalyzeExperiment(project, experiment.name);
   const decide = useDecideExperiment(project, experiment.name);
   const navigate = useNavigate();
@@ -76,6 +88,10 @@ function Actions({ project, experiment }: { project: string; experiment: Detail 
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex flex-wrap gap-2">
+        <Button writes variant="secondary" disabled={ended} onClick={onRun}>
+          <Icon name="start" />
+          Run on a task
+        </Button>
         <Button
           writes
           variant="secondary"
@@ -158,6 +174,8 @@ function Subtitle({ experiment }: { experiment: Detail }) {
 export function ExperimentView({ project, name }: { project: string; name: string }) {
   const experiment = useQuery(experimentQuery(project, name));
   const data = experiment.data;
+  const navigate = useNavigate();
+  const [running, setRunning] = useState(false);
   const sidebar = (
     <ImproveNav
       project={project}
@@ -173,8 +191,31 @@ export function ExperimentView({ project, name }: { project: string; name: strin
       title={name}
       subtitle={data ? <Subtitle experiment={data} /> : undefined}
       sidebar={sidebar}
-      actions={data ? <Actions project={project} experiment={data} /> : undefined}
+      actions={
+        data ? (
+          <Actions
+            project={project}
+            experiment={data}
+            onRun={() => {
+              setRunning(true);
+            }}
+          />
+        ) : undefined
+      }
     >
+      {data?.declared && running && (
+        <RunOnTaskForm
+          project={project}
+          experiment={name}
+          variants={Object.keys(data.variants)}
+          onCancel={() => {
+            setRunning(false);
+          }}
+          onStarted={(runId) =>
+            void navigate({ to: "/projects/$project/runs/$runId", params: { project, runId } })
+          }
+        />
+      )}
       {experiment.isPending && <Loading label="Loading the experiment…" />}
       {experiment.isError && (
         <ErrorState
@@ -187,6 +228,7 @@ export function ExperimentView({ project, name }: { project: string; name: strin
           <StatTiles tiles={tiles(data)} label={`${name} in numbers`} />
           <ExperimentReport project={project} experiment={data} />
           <ArmTable arms={data.arms} />
+          <ForcedRuns project={project} runs={data.forced_runs} />
         </>
       )}
     </Page>

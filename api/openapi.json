@@ -1992,6 +1992,14 @@
             "title": "Description",
             "type": "string"
           },
+          "forced_runs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ForcedRun"
+            },
+            "title": "Forced Runs",
+            "type": "array"
+          },
           "latest_report": {
             "anyOf": [
               {
@@ -2112,6 +2120,28 @@
           "declared"
         ],
         "title": "ExperimentOut",
+        "type": "object"
+      },
+      "ExperimentRunIn": {
+        "properties": {
+          "task_key": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Task Key",
+            "type": "string"
+          },
+          "variant": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_key",
+          "variant"
+        ],
+        "title": "ExperimentRunIn",
         "type": "object"
       },
       "ExposureIn": {
@@ -2315,6 +2345,79 @@
           "coalesced"
         ],
         "title": "Fired",
+        "type": "object"
+      },
+      "ForcedRun": {
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "boolean"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Scores",
+            "type": "object"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "task_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Title"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "task_key",
+          "variant",
+          "status",
+          "outcome",
+          "cost_usd",
+          "reached",
+          "created_at"
+        ],
+        "title": "ForcedRun",
         "type": "object"
       },
       "GateAnswerIn": {
@@ -8004,6 +8107,18 @@
               }
             ],
             "title": "Project"
+          },
+          "restart_of": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restart Of"
           },
           "scheduled": {
             "default": false,
@@ -16096,7 +16211,7 @@
     },
     "/api/v1/projects/{project}/experiments/{name}": {
       "get": {
-        "description": "Read one experiment, with its exposed runs and every report.",
+        "description": "Read one experiment, with its exposed runs, its forced runs and every report.",
         "operationId": "read_experiment_api_v1_projects__project__experiments__name__get",
         "parameters": [
           {
@@ -16192,6 +16307,66 @@
           }
         },
         "summary": "Analyze Experiment"
+      }
+    },
+    "/api/v1/projects/{project}/experiments/{name}/runs": {
+      "post": {
+        "description": "Start a live run of the variant on the task; the start's refusals are `POST /runs`'s.",
+        "operationId": "run_on_task_api_v1_projects__project__experiments__name__runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentRunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run On Task"
       }
     },
     "/api/v1/projects/{project}/experiments/{name}/ship": {

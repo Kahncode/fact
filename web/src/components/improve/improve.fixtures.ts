@@ -106,6 +106,7 @@ export const EXPERIMENT: Schemas["ExperimentDetail"] = {
   arms: [arm("default", 10, 3, 0.8), arm("tool", 8, 2.4, 0.84)],
   latest_report: REPORT,
   runs: [],
+  forced_runs: [],
   reports: [REPORT],
 };
 

@@ -119,6 +119,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `end`: why a `needs_human` run ended, when one of the framework's loops said so: the stage, the attempt, the limit and the cause.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
+- `forced_experiment`, `forced_variant`: the variant forced on it by Compare or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when every one was assigned. No analysis counts a forced run, and fact's restarts force it again.
 - `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the agent steps that reported no cost.
 - `dry`, `scores_runs`: a dry run, and the runs a scoring run scores.
 - `task_id`: its task's mirror row. The foreign key keeps that row for as long as the run exists.

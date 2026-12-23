@@ -141,6 +141,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/projects/{project}/experiments"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/experiments/{name}"): Rule.ANON_READ,
     ("POST", "/api/v1/projects/{project}/experiments/{name}/analyze"): Rule.WRITE,
+    ("POST", "/api/v1/projects/{project}/experiments/{name}/runs"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/experiments/{name}/ship"): Rule.PROJECT_ADMIN,
     ("POST", "/api/v1/projects/{project}/experiments/{name}/stop"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/benchmarks"): Rule.ANON_READ,
