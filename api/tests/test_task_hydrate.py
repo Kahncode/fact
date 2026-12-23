@@ -19,6 +19,7 @@ from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.worker.activities.task_status import TaskStatusActivities
+from fact.worker.registry import StaticRegistry
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import PROJECT, write_issues_config
@@ -80,11 +81,13 @@ async def test_sync_from_the_ui_mirrors_the_issue_now(app: FastAPI, client: Asyn
 
 
 async def test_a_label_report_status_adds_is_in_the_mirror_when_it_returns(
-    app: FastAPI, api: httpx.AsyncClient, settings: Settings
+    app: FastAPI, api: httpx.AsyncClient, settings: Settings, tmp_path: Path
 ) -> None:
     spec = ReportStatusInput(run_id="r1", project=PROJECT, task_key=TASK, event="gate_opened", detail="a question")
 
-    await TaskStatusActivities(settings, api).report_status(spec)
+    # as a runner builds it: the project is the checkout of the version it serves, never read from the API
+    checkouts = {PROJECT: tmp_path / "home"}  # `write_issues_config`'s
+    await TaskStatusActivities(settings, api, StaticRegistry(), checkouts).report_status(spec)
 
     async with app.state.sessions() as session:
         row = (await load(session))[TASK.lower()]
