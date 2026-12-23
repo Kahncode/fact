@@ -5,7 +5,10 @@ import "@tanstack/react-router";
 // opened item) stays in the address.
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    /** The first message an AI edit's chat opens with, prefilled (Fix with AI, the deprecation notice). */
+    /**
+     * The first message a chat opens with, prefilled: an AI edit's (Fix with AI, the deprecation notice), a new chat's
+     * (the red default branch's Plan).
+     */
     message?: string;
     /** The project just deleted, whose notice Home or New project shows until dismissed. */
     deletedProject?: string;

@@ -32,7 +32,7 @@ from fact.sdk.activities import call_activity
 from fact.sdk.base import FactWorkflow
 from fact.sdk.interactive_choices import opening_choice
 from fact.sdk.interactive_session import Interactive
-from fact.sdk.run_workspace import shares_sandbox
+from fact.sdk.run_workspace import is_chat, shares_sandbox
 from fact.sdk.stages import declarations
 from fact.sdk.step_defaults import HARNESS, resolve
 from temporalio import workflow
@@ -40,8 +40,8 @@ from temporalio.exceptions import ActivityError
 
 
 def chat_step(cls: type[FactWorkflow]) -> Interactive[Any] | None:
-    """Return the workflow's chat: its first `Interactive` step, when it is a planning run in a light workspace."""
-    if not (cls.light_workspace and cls.planning):
+    """Return the workflow's chat: its first `Interactive` step, in a light workspace (`fact.sdk.run_workspace.is_chat`)."""
+    if not is_chat(cls):
         return None
     return next((s for s in declarations(cls) if isinstance(s, Interactive)), None)
 

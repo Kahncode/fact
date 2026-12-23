@@ -1,29 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 
-import { usePlanTask } from "@/api/planning-queries";
-
-// Plan on a task, wherever it is offered (its page, a Needs you card): start the project's planning workflow on it,
-// then open its chat (a closed session task's Continue may answer a new session task's key). A task holding a draft
-// only opens its chat: a message sent there resumes it (docs/spec/planning-sessions.md, Drafts).
+// Plan and Chat on a task, wherever they are offered (its page, a Needs you card, a filed idea): they open the task's
+// chat and start nothing (docs/spec/planning-sessions.md, Starting). The person's first message there starts its run,
+// and a message to a draft resumes it.
 
 export function usePlan(project: string) {
   const navigate = useNavigate();
-  const plan = usePlanTask(project);
-  const open = (key: string) =>
+  return (key: string) =>
     void navigate({ to: "/projects/$project/chats/$key", params: { project, key } });
-  const start = (key: string, draft = false) => {
-    if (draft) {
-      open(key);
-      return;
-    }
-    plan.mutate(
-      { key },
-      {
-        onSuccess: (started) => {
-          open(started.key);
-        },
-      },
-    );
-  };
-  return { plan, start };
 }

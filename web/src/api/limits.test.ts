@@ -16,11 +16,15 @@ const TYPED: Record<string, string[]> = {
   "EditIn.message": ["/src/components/plan/edit-parts.tsx"],
   "ExperimentRunIn.task_key": ["/src/components/improve/run-on-task.tsx"],
   "GateAnswerIn.note": ["/src/lib/gate-note.ts"],
+  "GateChatIn.message": ["/src/components/gate-chat/gate-chat-start.tsx"],
   "InstructionIn.text": ["/src/components/run/run-actions.tsx"],
   "InvitationIn.email": ["/src/components/admin/admin-invite.tsx"],
   "KillSwitchIn.reason": ["/src/components/admin/admin-danger-zone.tsx"],
   "MessageIn.text": ["/src/components/plan/session-view.tsx"],
-  "PlanIn.message": ["/src/components/plan/planning-parts.tsx"],
+  "PlanIn.message": [
+    "/src/components/plan/planning-parts.tsx",
+    "/src/components/plan/task-first-message.tsx",
+  ],
   "PauseIn.reason": ["/src/components/runners/pool-card.tsx"],
   "PoolTokenRename.name": ["/src/components/runners/runner-command.tsx"],
   "ProjectCreate.name": ["/src/components/projects/new-project.tsx"],
@@ -81,6 +85,7 @@ const NOT_TYPED = new Set([
   "fact__api__run_schemas__OutputIn.state", // the worker's
   "MessageIn.choice", // the model picker's pick, never typed
   "PlanIn.choice",
+  "GateChatIn.choice",
   "SessionIn.choice",
 ]);
 

@@ -178,8 +178,9 @@ export function SessionView({
 }
 
 /**
- * A session before its first message (New task; AI edit opened with a message to send): an empty conversation and a
- * composer whose Send starts the session; Discard, Pause and the commit are off until then.
+ * A session before its first message (New chat; Plan or Chat on a task or a gate; AI edit opened with a message to
+ * send): an empty conversation and a composer whose Send starts the session; Discard, Pause and the commit are off
+ * until then.
  */
 export function FirstMessage({
   project,
@@ -196,9 +197,12 @@ export function FirstMessage({
   empty,
   placeholder,
   picker,
+  discard = true,
 }: Frame & {
   /** The model picker, after Discard and Pause, when the chat offers choices. */
   picker?: ReactNode;
+  /** Whether the session will keep a draft Discard deletes: a gate's chat has none. */
+  discard?: boolean;
   value: string;
   /** The API's longest first message (`LIMITS`), of the call Send makes. */
   max: number;
@@ -255,7 +259,7 @@ export function FirstMessage({
           }
           before={
             <>
-              <DiscardButton project={project} taskKey="" disabled why={before} />
+              {discard && <DiscardButton project={project} taskKey="" disabled why={before} />}
               <PauseButton disabled why={before} pending={false} onPause={() => undefined} />
               {picker}
             </>

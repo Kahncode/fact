@@ -73,7 +73,7 @@ An empty state's sketch is a `Sketch` (`web/src/components/sketches.tsx`): a `Pe
 | `boat` | A paper boat on calm water | No run yet; no benchmark; no stage, step or version ran. |
 | `signpost` | A signpost pointing both ways | A page or project that is not there. |
 | `factory` | A small factory, nothing running | No runner connected. |
-| `cups` | Two cups of coffee on a table | No chat open, or a new one. |
+| `cups` | Two cups of coffee on a table | No chat open, or a chat before its first message (a new one, a task's, a gate's). |
 
 Every sketch covers the same area at a size, in a box of its own aspect, so a tall drawing and a wide one weigh the same. The area is that of a 256 px square at `page` (176 px below 640 px), of a 128 px square at `section` and of a 64 px square at `small`.
 

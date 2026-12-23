@@ -3,10 +3,12 @@ A chat's session prepared while the person types (`fact.core.prepared_sessions`)
 
 `prepare` builds the input of the run the chat's first message would start, as `start_task` would, under a run id it
 reserves, and starts `fact.prepare_session` on the run's workflow queue: a new planning chat (its task a placeholder, its
-clones on `PREPARED_BRANCH`), a planning draft, an AI edit whose task exists. It answers False, preparing nothing, for a
-`github` pool, a pool holding no free runner or paused, a chat that already has a run, and anything it cannot read: it
-is best effort, and the first message prepares the session itself then. One per person and project: a fresh one is
-kept, whatever chat it is for, a stale one replaced.
+clones on `PREPARED_BRANCH`), a task's chat (a draft's, or a task with no planning run yet), an AI edit whose task
+exists, a gate's chat (`chat`, the factory's workflow, kept under the project it works for). It answers False, preparing
+nothing, for a `github` pool, a pool holding no free runner or paused, a chat whose run is open, and anything it cannot
+read: it is best effort, and the first message prepares the session itself then. One per person and project: a fresh
+one of the same chat is kept; one of another chat, or a stale one, is replaced. A replaced session's workflow is left to
+remove its workspace once its time is up, as for one nobody took.
 
 `take` is the first message's: the fresh row of the same chat (workflow and task) goes, and its run id is the run's.
 """
@@ -50,7 +52,7 @@ from starlette.datastructures import State
 
 log = get_logger(__name__)
 
-ChatWorkflow = Literal["plan", "edit"]
+ChatWorkflow = Literal["plan", "edit", "chat"]  # planning, AI edit, a gate's chat
 PLACEHOLDER = "prepared"  # a new chat's task, until its first message creates it
 NO_USER = 0  # whoever has no `users` row (a local sign-in): one person
 
@@ -73,6 +75,9 @@ async def _found(
         if task is None:
             return None  # a new edit: its task is made by its first message
         key, body = task.key, RunStart(task_key=task.key, project=FACTORY_PROJECT, override_deps=True)
+        return await task_to_start(state.settings, session, body, plan=True, workflow=None), key
+    if workflow == "chat" and key is not None:  # a gate's chat: its task is the factory's, made as its page opened
+        body = RunStart(task_key=key, project=FACTORY_PROJECT, override_deps=True, handoff=False)
         return await task_to_start(state.settings, session, body, plan=True, workflow=None), key
     if key is not None:
         body = RunStart(task_key=key, project=project, override_deps=True)
@@ -107,27 +112,32 @@ async def _run(state: State, session: AsyncSession, found: FoundTask, key: str |
     return spec
 
 
-async def _keep(session: AsyncSession, project: str, user: int, now: datetime) -> bool:
-    """Whether the person has a fresh prepared session in the project; a stale one is removed."""
-    row = await session.scalar(
-        select(PreparedSession).where(PreparedSession.project == project, PreparedSession.user_id == user)
-    )
-    if row is not None and _fresh(row, now):
-        return True
-    if row is not None:
-        await session.delete(row)
-        await session.commit()
-    return False
-
-
 @dataclass(frozen=True)
 class Chat:
-    """A person's chat in a project: `plan` or `edit`, and its task (`key`: a draft's; None: a new chat)."""
+    """A person's chat in a project: `plan`, `edit` or `chat`, and its task (`key`: a task's or a gate's; None: new)."""
 
     project: str
     user: int
     workflow: ChatWorkflow
     key: str | None = None
+
+
+def _same(row: PreparedSession, chat: Chat) -> bool:
+    """Whether the prepared session is the chat's: the same workflow and task (a project has one AI edit)."""
+    return row.workflow == chat.workflow and (chat.workflow == "edit" or row.task_key == chat.key)
+
+
+async def _keep(session: AsyncSession, chat: Chat, now: datetime) -> bool:
+    """Whether the person has a fresh prepared session of this chat; one of another chat, or a stale one, is removed."""
+    row = await session.scalar(
+        select(PreparedSession).where(PreparedSession.project == chat.project, PreparedSession.user_id == chat.user)
+    )
+    if row is not None and _fresh(row, now) and _same(row, chat):
+        return True
+    if row is not None:
+        await session.delete(row)
+        await session.commit()
+    return False
 
 
 async def _input(state: State, session: AsyncSession, chat: Chat) -> tuple[PrepareInput, str | None, str] | None:
@@ -147,7 +157,7 @@ async def _input(state: State, session: AsyncSession, chat: Chat) -> tuple[Prepa
 async def prepare(state: State, session: AsyncSession, chat: Chat) -> bool:
     """Prepare the person's session of the chat; whether one is prepared (kept, or started now)."""
     now = datetime.now(UTC)
-    if await _keep(session, chat.project, chat.user, now):
+    if await _keep(session, chat, now):
         return True
     try:
         made = await _input(state, session, chat)

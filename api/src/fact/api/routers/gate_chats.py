@@ -1,18 +1,21 @@
 """
-A gate's chat (`docs/spec/asking-a-person.md`, Talking it through; `fact.api.gate_chats`): open it, read it.
+A gate's chat (`docs/spec/asking-a-person.md`, Talking it through; `fact.api.gate_chats`): start it, read it.
 
-`POST /runs/{run_id}/gates/{gate_id}/chat` (those who may answer the gate) opens the gate's chat: its task is created
-the first time, a chat run still open is resumed as it is, and otherwise a new run of the factory's `chat` workflow
-starts on the gate's context (`fact.api.gate_chat_context`), a person's start (`start_task` with `plan`, trigger
-`plan`) on the pool of the project it works for, its cost that project's. 409 once the gate is closed: answered, or its
-run ended. `GET` reads it: its task, its project, its last run and its gate, whether one opened it yet or not.
+The person speaks first (`docs/spec/planning-sessions.md`, Starting): Chat opens the chat's page, which `GET` serves
+before it has a run (its task, its project, its last run if any, and its gate), and the first message starts the run.
+`POST /runs/{run_id}/gates/{gate_id}/chat` (those who may answer the gate) is that message, `{message, choice}`: its
+task is created the first time, and a new run of the factory's `chat` workflow starts on the gate's context
+(`fact.api.gate_chat_context`), the message its first turn's prompt (`RunInput.resume_message`), a person's start
+(`start_task` with `plan`, trigger `plan`) on the pool of the project it works for, its cost that project's. It takes
+the session prepared as the page opened (`fact.api.prepared_sessions`, `chat`), when there is one. 409 once the gate is
+closed (answered, or its run ended), and while the chat's run is open: a message to it goes to its session.
 
 The gate is answered as any gate is (`POST /runs/{run_id}/gates/{gate_id}`), which ends the chat.
 """
 
 from typing import Annotated
 
-from fact.api import audit
+from fact.api import audit, prepared_sessions
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate
@@ -24,11 +27,12 @@ from fact.api.mirror.store import find
 from fact.api.planning_sessions import reopen_session_task, session_not_started
 from fact.api.routers.run_start import RunStart, start_task
 from fact.api.run_start import ACTIVE_STATUSES
+from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
 from fact.core.models import Project
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +40,11 @@ log = get_logger(__name__)
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+class GateChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)  # the person's first message: the first prompt
+    choice: str | None = Field(default=None, max_length=100)  # the pick of the composer's model picker; None: default
 
 
 class GateChat(BaseModel):
@@ -82,34 +91,43 @@ async def read_gate_chat(run_id: str, gate_id: str, session: Session) -> GateCha
     dependencies=[project("write", by_gate())],
     status_code=status.HTTP_201_CREATED,
 )
-async def open_gate_chat(run_id: str, gate_id: str, request: Request, session: Session) -> GateChat:
-    """Open the gate's chat (module docstring): resume its open run, else start one; 409 once the gate is closed."""
+async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: Request, session: Session) -> GateChat:
+    """Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open."""
+    message = body.message.strip()
+    if not message:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     gate = await find_gate(session, run_id, gate_id)
     if not gate.is_open:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Gate {gate_id} of run {run_id} is closed: it has no chat now")
     task = await chat_task(session, gate)
     run = await last_run(session, task.key)
-    if run is None or run.status not in ACTIVE_STATUSES:
-        if task.state != "open":  # a start that failed closed it: the gate is still open
-            reopen_session_task(task)
-            await session.commit()
-        context = await gate_context(session, gate, task.key)
-        body = RunStart(task_key=task.key, project=FACTORY_PROJECT, override_deps=True, handoff=False)
-        try:
-            started = await start_task(
-                request.app.state,
-                body,
-                session,
-                plan=True,
-                user=request.state.viewer.user_id,
-                author=await author_of(request, session),
-                opening_context=context,
-            )
-        except Exception:  # a refusal, Temporal down or anything else: a chat task no run took goes
-            await session.rollback()
-            await session_not_started(session, task.key)
-            raise
-        log.info("gate_chat_started", run_id=run_id, gate_id=gate_id, chat_run_id=started.run_id)
+    if run is not None and run.status in ACTIVE_STATUSES:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"The chat of gate {gate_id} is open: send it the message")
+    if task.state != "open":  # a start that failed closed it: the gate is still open
+        reopen_session_task(task)
+        await session.commit()
+    viewer = request.state.viewer.user_id
+    prepared = await prepared_sessions.take(session, task.subject or "", viewer, "chat", task.key)
+    context = await gate_context(session, gate, task.key)
+    start = RunStart(task_key=task.key, project=FACTORY_PROJECT, override_deps=True, handoff=False)
+    try:
+        started = await start_task(
+            request.app.state,
+            start,
+            session,
+            plan=True,
+            user=viewer,
+            author=await author_of(request, session),
+            opening_context=context,
+            message=message,
+            choice=body.choice,
+            run_id=prepared,
+        )
+    except Exception:  # a refusal, Temporal down or anything else: a chat task no run took goes
+        await session.rollback()
+        await session_not_started(session, task.key)
+        raise
+    log.info("gate_chat_started", run_id=run_id, gate_id=gate_id, chat_run_id=started.run_id)
     await audit.record(session, request, "gate.chat", task.key, detail={"run_id": run_id, "gate_id": gate_id})
     await session.commit()
     return await _read(session, gate)

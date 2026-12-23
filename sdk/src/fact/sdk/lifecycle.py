@@ -56,6 +56,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded
+    from fact.sdk.run_workspace import is_chat
 
 BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
@@ -261,8 +262,7 @@ class LifecycleSteps(Component):
 
         A `stopped` chat tore it down already (`StopSteps.wind_down`); any other end (a failure included) does it here.
         """
-        cls = type(self.run.workflow)
-        return cls.light_workspace and cls.planning and result.outcome != RunOutcome.STOPPED
+        return is_chat(type(self.run.workflow)) and result.outcome != RunOutcome.STOPPED
 
     def _planning_stop(self, result: RunResult) -> bool:
         """Whether the run is a planning session that ended `stopped`: its draft stays, and its task hears nothing."""

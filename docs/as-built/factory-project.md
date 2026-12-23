@@ -120,8 +120,9 @@ A gate has one chat, its task `fact:_factory/gate-<run id>.<gate id>`, whose key
 
 | Route | What it does |
 | --- | --- |
-| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | For those who may answer the gate: creates the task the first time, then resumes its open run as it is, or starts a new one. 409 once the gate is closed. Audited. |
-| `GET` on the same path | Reads the chat: its task, project, last run and gate. |
+| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | The person's first message, `{message, choice}`, for those who may answer the gate: creates the task the first time and starts a new run, the message its first turn's prompt (`RunInput.resume_message`). 409 once the gate is closed, and while the chat's run is open (a message to it goes to its session). Audited. |
+| `GET` on the same path | Reads the chat: its task, project, last run (none before its first message) and gate. Chat opens the page on it. |
+| `POST .../chat/prepare` | Prepares the chat's session as its page opens ([Interactive sessions](interactive-sessions.md#prepared-sessions)), creating its task (listed nowhere before a run) when it has none. |
 
 A new run is a person's start with trigger `plan`, working for the subject (`Run.for_project_id`), so its cost counts in that project's Insights, apart from the gated run's. It runs on the subject's runner pool, as an AI edit does, but a chat on a factory run that works for no project (onboarding's gates) runs on the factory's, as its gated run: before onboarding merges, the subject has no `.fact/project.yaml` naming a pool, and its connect gate is open because no runner joined it (`FoundTask.factory_pool`). Its light workspace holds the subject's repositories on the gated run's branch (`FoundTask.branch`: the task's branch, or a scheduled task's own for that run), falling back to the default branch where the run pushed nothing.
 

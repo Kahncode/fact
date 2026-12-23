@@ -17,7 +17,7 @@ from fact.core.prepared_sessions import PREPARE_WORKFLOW, PREPARED_BRANCH, PREPA
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
-from planning_env import FakeTemporal, add_output, new_task, plan, planner_settings, planning_app
+from planning_env import ISSUE, FakeTemporal, add_output, new_task, plan, planner_settings, planning_app
 from run_start_env import finish
 from scheduler_env import connect_runner
 from sqlalchemy import func, select, update
@@ -111,6 +111,22 @@ async def test_a_drafts_preparation_restores_its_branch_and_session_and_its_mess
     assert {repo.branch for repo in spec.run.repos} == {"fact/plan/fact-acme-plan-1"}  # the work branch
     resumed = await plan(client, stopped["key"], "Leave archived items out.")
     assert resumed.json()["run"]["run_id"] == spec.run.run_id
+
+
+async def test_a_tasks_chat_is_prepared_as_its_page_opens_and_opening_another_chat_replaces_it(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    assert await _prepare(client)  # a new chat
+    assert await _prepare(client, ISSUE)  # then Plan on an issue with no planning run: its page replaces it
+
+    new, issue = _prepares(temporal)
+    assert issue.run.task.key == ISSUE
+    assert {repo.branch for repo in issue.run.repos} != {PREPARED_BRANCH}
+    assert await _runs(app) == 0
+    first = await new_task(client)
+    assert first["run"]["run_id"] not in {new.run.run_id, issue.run.run_id}  # the new chat's session was replaced
+    planned = await plan(client, ISSUE, "Do we need an app or just a token?")
+    assert planned.json()["run"]["run_id"] == issue.run.run_id  # the first message takes the task's
 
 
 async def test_with_no_free_runner_nothing_is_prepared_and_the_message_works_as_before(

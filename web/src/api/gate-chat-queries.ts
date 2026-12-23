@@ -3,9 +3,10 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// A gate's chat (docs/spec/asking-a-person.md, Talking it through; `fact.api.routers.gate_chats`): read it, open it.
-// One per gate: Chat on its card opens it, or resumes the one open. The key starts with `runs`, so whatever refetches
-// the runs (a session action, a run's hint, the gate's answer) reads it again.
+// A gate's chat (docs/spec/asking-a-person.md, Talking it through; `fact.api.routers.gate_chats`): read it, start it.
+// One per gate: Chat on its card opens its page, which reads it before it has a run, and the person's first message
+// starts its run. The key starts with `runs`, so whatever refetches the runs (a session action, a run's hint, the gate's
+// answer) reads it again.
 
 const RUNNING_MS = 5_000;
 
@@ -27,15 +28,24 @@ export function gateChatQuery(runId: string, gateId: string) {
   });
 }
 
-/** Chat on a gate's card: open its chat (resume the open one, else start one); answers where it lives. */
-export function useOpenGateChat() {
+/** The first message of a gate's chat (or the first after its run ended): it starts the chat's run. */
+export function useStartGateChat() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ runId, gateId }: { runId: string; gateId: string }) => {
+    mutationFn: async ({
+      runId,
+      gateId,
+      message,
+    }: {
+      runId: string;
+      gateId: string;
+      message: string;
+    }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
         {
           params: { path: { run_id: runId, gate_id: gateId } },
+          body: { message, choice: null },
         },
       );
       if (!response.ok || !data) throw refusal(error, response);

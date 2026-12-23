@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 
-import { useNewTask } from "@/api/planning-queries";
 import { CodeSpans } from "@/components/home/banners";
 import { LiftBudget, Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
 import { Icon } from "@/components/icons";
@@ -8,6 +7,7 @@ import { NeedsYouCard } from "@/components/needs-you/card";
 import type { Need } from "@/components/needs-you/need";
 import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
+import { NEW_CHAT } from "@/lib/chats";
 
 // The Inbox card of a project problem the API keeps or a project's runner sent (docs/spec/project-problems.md,
 // Project problems): what it stops, and for an admin the banner's action. It leaves the inbox once its cause passes.
@@ -25,27 +25,23 @@ function pauseOf(key: string): { pool: string; paused: Paused } {
   return { pool, paused: paused === "pool_reserve" ? "pool_reserve" : "pool_paused" };
 }
 
-/** The red branch's card. Plan starts a planning chat on its failed checks and opens it. */
+/**
+ * The red branch's card. Plan opens a new chat with its failed checks prefilled in the composer, editable, and starts
+ * nothing: the person's Send does (docs/spec/ui-chats.md, A chat on a task or a gate).
+ */
 function RedBranchCard({ need, project }: { need: Need; project: string }) {
-  const create = useNewTask(project);
   const navigate = useNavigate();
   const checks = need.body.replace(/\s*This item leaves the inbox[^\n]*$/, "");
   const plan = () => {
-    create.mutate(
-      { message: `${need.title}. Find the cause and plan the fix.\n\n${checks}` },
-      {
-        onSuccess: (started) => {
-          void navigate({
-            to: "/projects/$project/chats/$key",
-            params: { project, key: started.key },
-          });
-        },
-      },
-    );
+    void navigate({
+      to: "/projects/$project/chats/$key",
+      params: { project, key: NEW_CHAT },
+      state: { message: `${need.title}. Find the cause and plan the fix.\n\n${checks}` },
+    });
   };
   return (
-    <NeedsYouCard reason="The default branch is red." error={create.error?.message}>
-      <Button writes size="sm" variant="secondary" pending={create.isPending} onClick={plan}>
+    <NeedsYouCard reason="The default branch is red.">
+      <Button writes size="sm" variant="secondary" onClick={plan}>
         <Icon name="ai" />
         Plan
       </Button>

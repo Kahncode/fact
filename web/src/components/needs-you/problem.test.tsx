@@ -60,11 +60,11 @@ test("a paused pool's card resumes that pool", async () => {
   });
 });
 
-test("Plan on a red default branch's card starts a chat with its failed checks and opens it", async () => {
-  const sent: string[] = [];
+test("Plan on a red default branch's card opens a new chat with its failed checks prefilled, starting nothing", async () => {
+  const started: string[] = [];
   server.use(
     http.post("/api/v1/projects/{project}/planning-sessions", async ({ request, response }) => {
-      sent.push((await request.json()).message);
+      started.push((await request.json()).message);
       return response(201).json({
         key: "fact:acme/plan-7",
         run: { run_id: "p7", project: "acme", workflow_id: "wf", workflow_type: "plan" },
@@ -91,9 +91,8 @@ test("Plan on a red default branch's card starts a chat with its failed checks a
   );
   fireEvent.click(within(card).getByRole("button", { name: "Plan" }));
 
-  await expect
-    .poll(() => router.state.location.pathname)
-    .toBe(`/projects/acme/chats/${encodeURIComponent("fact:acme/plan-7")}`);
-  expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatch(/^acme\/app: main is red\..*- lint: https:\/\/ci\/1$/s);
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/chats/new");
+  const message = router.state.location.state.message ?? "";
+  expect(message).toMatch(/^acme\/app: main is red\..*- lint: https:\/\/ci\/1$/s);
+  expect(started).toEqual([]);
 });

@@ -1,26 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { newChatChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
 import { useCommitPlan, useNewTask } from "@/api/planning-queries";
-import { usePrepareOnType } from "@/api/prepare-queries";
+import { usePrepareOnOpen, usePrepareOnType } from "@/api/prepare-queries";
 import { useTask } from "@/api/task-queries";
 import { TaskCrumbs } from "@/components/plan/plan-header";
-import { PlanPanel, PlanTabs, type PlanTab } from "@/components/plan/plan-panel";
+import type { PlanTab } from "@/components/plan/plan-panel";
 import { CreatedTasks, PlanEnded } from "@/components/plan/planning-parts";
-import { ProposalTasks } from "@/components/plan/proposal-tasks";
+import { NOT_COMPLETE, Plan } from "@/components/plan/planning-panel";
 import { CommitButton } from "@/components/plan/session-actions";
 import { ModelPicker } from "@/components/plan/model-picker";
 import { FirstMessage, SessionView } from "@/components/plan/session-view";
-import { SpecChanges } from "@/components/plan/spec-changes";
+import { TaskFirstMessage } from "@/components/plan/task-first-message";
 import { useSession } from "@/components/plan/use-session";
 import { Empty, ErrorState, Loading } from "@/components/states";
+import { useReadOnly } from "@/lib/access";
 import { PAGE_CLASSES } from "@/lib/page";
-import { latestChanges, type FileChange } from "@/lib/plan-changes";
-import { asApplied, asProposal, type Proposal } from "@/lib/proposal";
+import { latestChanges } from "@/lib/plan-changes";
+import { isDiscarded } from "@/lib/planning-draft";
+import { asApplied, asProposal } from "@/lib/proposal";
 import { SAVING, outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { isSessionTaskKey } from "@/lib/task-key";
@@ -30,14 +32,14 @@ import { cn } from "@/lib/utils";
 // (`SessionView`, shared with AI edit's), opened beside the Chats list: its panel is the plan, Spec and Tasks, and its
 // commit Commit plan, which commits at once and shows as a row of the conversation with its steps.
 // `/projects/<project>/chats/<key>` is a task's latest planning run (a session task's page opens on it); once that run
-// ended, a draft keeps its composer, Send resuming it (`PlanEnded`).
+// ended, a draft keeps its composer, Send resuming it (`PlanEnded`). A task with no planning run, or a tracker task
+// whose draft was discarded, opens its empty chat (`TaskFirstMessage`): Send starts its run.
 // `/projects/<project>/chats/new` is a new chat before its first message: nothing exists until Send creates the
-// session task and opens its chat.
+// session task and opens its chat. The navigation's `message` (`HistoryState`: the red default branch's Plan) prefills
+// it, editable, and prepares its session as it opens.
 
 type Task = Schemas["TaskDetail"];
 type Session = Schemas["SessionStatus"];
-
-const NOT_COMPLETE = "The planner has not finished its plan";
 
 /** The task's latest planning run (trigger `plan`). */
 function planningRun(task: Task) {
@@ -46,61 +48,11 @@ function planningRun(task: Task) {
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
 }
 
-/** Planning's panel: the plan in its Spec and Tasks tabs. */
-function Plan({
-  project,
-  runId,
-  sessionKey,
-  tab,
-  onTabChange,
-  changes,
-  proposal,
-  written,
-  editable,
-  live,
-  onAsk,
-}: {
-  project: string;
-  runId: string;
-  sessionKey: string;
-  tab: PlanTab;
-  onTabChange: (tab: PlanTab) => void;
-  changes: FileChange[];
-  proposal: Proposal | undefined;
-  written: ReturnType<typeof asApplied>;
-  editable: boolean;
-  live: boolean | undefined;
-  onAsk: (text: string) => void;
-}) {
-  const taskCount = proposal ? proposal.create.length + proposal.edit.length : 0;
-  return (
-    <PlanPanel
-      label="Plan"
-      head={
-        <PlanTabs
-          tab={tab}
-          onTabChange={onTabChange}
-          specCount={changes.length}
-          taskCount={taskCount}
-        />
-      }
-      live={live}
-    >
-      {tab === "spec" ? (
-        <SpecChanges changes={changes} subject={proposal?.commit_title ?? undefined} />
-      ) : (
-        <ProposalTasks
-          project={project}
-          runId={runId}
-          sessionKey={sessionKey}
-          proposal={proposal}
-          written={written}
-          editable={editable}
-          onAsk={onAsk}
-        />
-      )}
-    </PlanPanel>
-  );
+/** Whether the task's chat has not started: no planning run, or a tracker task's draft discarded since. */
+function opensEmpty(task: Task): boolean {
+  const latest = planningRun(task);
+  if (latest === undefined) return true;
+  return !isSessionTaskKey(task.key) && latest.status === "finished" && isDiscarded(latest);
 }
 
 function Planning({ project, task }: { project: string; task: Task }) {
@@ -191,7 +143,7 @@ function commitWhy(
   return live.saving ? SAVING : NOT_COMPLETE;
 }
 
-/** A planning chat (`/projects/<project>/chats/<key>`): the task's latest planning session, or Plan before its first. */
+/** A planning chat (`/projects/<project>/chats/<key>`): the task's latest planning session, or its empty chat. */
 export function PlanningChat({ project, taskKey }: { project: string; taskKey: string }) {
   const task = useTask(project, taskKey);
   return (
@@ -202,7 +154,12 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
           <ErrorState message={`Could not load ${taskKey}.`} onRetry={() => void task.refetch()} />
         </div>
       )}
-      {task.data && <Planning project={project} task={task.data} />}
+      {task.data &&
+        (opensEmpty(task.data) ? (
+          <TaskFirstMessage project={project} task={task.data} />
+        ) : (
+          <Planning project={project} task={task.data} />
+        ))}
     </SessionVariantContext>
   );
 }
@@ -211,11 +168,15 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
 export function NewPlanningChat({ project }: { project: string }) {
   const create = useNewTask(project);
   const navigate = useNavigate();
-  const [composing, setComposing] = useState("");
+  const prefill = useLocation({ select: ({ state }) => state.message });
+  const readOnly = useReadOnly();
+  const [composing, setComposing] = useState(prefill ?? "");
   const [tab, setTab] = useState<PlanTab>("tasks");
   const choices = useQuery(newChatChoicesQuery(project));
   const [picked, setPicked] = useState<string>(); // a new chat starts on the default, never the last pick
   const type = usePrepareOnType(project, { chat: "plan" }, setComposing);
+  // a prefilled message shows what the chat is for: its session is prepared at once
+  usePrepareOnOpen(project, { chat: "plan" }, prefill !== undefined && !readOnly);
   return (
     <SessionVariantContext value="planning">
       <FirstMessage

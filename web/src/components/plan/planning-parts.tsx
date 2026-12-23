@@ -14,12 +14,13 @@ import { ModelPicker } from "@/components/plan/model-picker";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { Button } from "@/components/ui/button";
 import { NEW_CHAT } from "@/lib/chats";
-import { hasDraft, planLabel } from "@/lib/planning-draft";
+import { hasDraft } from "@/lib/planning-draft";
 import type { Applied, Proposal } from "@/lib/proposal";
 
 // The planning variant of the session page (docs/spec/ui-chats.md, Planning view): the tasks Commit plan created, under
-// its step, and, once the run ended, what takes the composer's place: a draft's composer (Send resumes it), a committed
-// plan's (Send starts a new session from this one, New chat beside it), else Plan alone.
+// its step, and, once the run ended, its composer: a draft's (Send resumes it, Discard draft beside it), a committed
+// plan's (Send starts a new session from this one, New chat beside it), a discarded session task's (Send continues it).
+// Nothing starts without a message.
 
 type Task = Schemas["TaskDetail"];
 type Run = Schemas["RunDetail"];
@@ -66,6 +67,7 @@ function Refused({ error }: { error: Error | null }) {
  * session from this one (New chat beside Send), which the page then opens.
  */
 function EndedComposer({ project, task, run }: { project: string; task: Task; run: Run }) {
+  const draft = hasDraft(task);
   const plan = usePlanTask(project);
   const navigate = useNavigate();
   const [composing, setComposing] = useState("");
@@ -108,9 +110,7 @@ function EndedComposer({ project, task, run }: { project: string; task: Task; ru
       error={<Refused error={plan.error} />}
       before={
         <>
-          {!committed && (
-            <DiscardButton project={project} taskKey={task.key} label="Discard draft" />
-          )}
+          {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
           <ModelPicker choices={choices.data} picked={picked} onPick={setPicked} />
         </>
       }
@@ -128,10 +128,7 @@ function EndedComposer({ project, task, run }: { project: string; task: Task; ru
   );
 }
 
-/**
- * The composer's place once the session ended (or before a task's first one): while the task holds a draft, or once
- * its plan is committed, the composer stays (`EndedComposer`); else Plan alone.
- */
+/** The composer's place once the session ended: its composer, once its run is read (`EndedComposer`). */
 export function PlanEnded({
   project,
   task,
@@ -141,23 +138,5 @@ export function PlanEnded({
   task: Task;
   run: Run | undefined;
 }) {
-  const plan = usePlanTask(project);
-  if (run !== undefined && (run.outcome === "succeeded" || hasDraft(task))) {
-    return <EndedComposer project={project} task={task} run={run} />;
-  }
-  return (
-    <div className="flex flex-col items-end gap-2 border-t pt-3">
-      <Button
-        writes
-        pending={plan.isPending}
-        onClick={() => {
-          plan.mutate({ key: task.key });
-        }}
-      >
-        <Icon name="ai" />
-        {planLabel(task)}
-      </Button>
-      <Refused error={plan.error} />
-    </div>
-  );
+  return run === undefined ? null : <EndedComposer project={project} task={task} run={run} />;
 }

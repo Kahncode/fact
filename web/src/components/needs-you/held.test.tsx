@@ -10,12 +10,12 @@ import { runDetail, step, task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// A held task's card offers Chat beside Done: a person who would rather discuss the task than do what it asks starts a
-// session on it and lands in its chat (docs/spec/ui-inbox.md, Needs you card).
+// A held task's card offers Chat beside Done: a person who would rather discuss the task than do what it asks lands in
+// its chat, where nothing starts before their first message (docs/spec/ui-inbox.md, Needs you card).
 
 const KEY = "gh:Kahncode/fact#512";
 
-test("Chat on a held task's card starts a session on it and opens its chat", async () => {
+test("Chat on a held task's card opens its chat and starts nothing", async () => {
   const planned: string[] = [];
   server.use(
     http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
@@ -41,10 +41,10 @@ test("Chat on a held task's card starts a session on it and opens its chat", asy
   expect(within(card).queryByRole("button", { name: /Stop/ })).toBeNull();
   fireEvent.click(within(card).getByRole("button", { name: "Chat" }));
 
-  await expect.poll(() => planned).toEqual([KEY]);
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/projects/fact/chats/${encodeURIComponent(KEY)}`);
+  expect(planned).toEqual([]);
 });
 
 // A task its run held says why when the run's stage ended it (`RunDetail.end`): the stage by its label, out of attempts

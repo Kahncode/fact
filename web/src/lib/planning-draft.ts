@@ -37,19 +37,25 @@ export function holdsDraft(run: Run | undefined): boolean {
   );
 }
 
-/** Whether the task holds a draft: its last run does (Open draft, Discard draft). */
+/** Whether the task holds a draft: its last run does (Open chat, Discard draft). */
 export function hasDraft(task: { runs: Schemas["RunOut"][] }): boolean {
   return holdsDraft(lastRun(task.runs));
+}
+
+/** Whether the task's chat has started: its last run is a planning run still open, or it holds a draft. */
+export function chatStarted(task: { runs: Schemas["RunOut"][] }): boolean {
+  const last = lastRun(task.runs);
+  return (last?.trigger === "plan" && last.status !== "finished") || holdsDraft(last);
 }
 
 /** The states of a task still to plan; a dropped one's session starts afresh. Past them, its session is a chat. */
 const TO_PLAN: ReadonlySet<TaskStatusName> = new Set(["idea", "planning", "planned", "dropped"]);
 
 /**
- * The label of the action that starts a session on a task: Open draft while it holds a draft (its chat, where a
- * message resumes it), Plan up to `Planned`, Chat once the task is past it (ready, held for a person, ...).
+ * The label of the action that opens a task's chat (docs/spec/ui-tasks.md, Actions by state): Open chat once its chat
+ * has started (`chatStarted`), Plan up to `Planned`, Chat once the task is past it (ready, held for a person, ...).
  */
 export function planLabel(task: Schemas["TaskDetail"]): string {
-  if (hasDraft(task)) return "Open draft";
+  if (chatStarted(task)) return "Open chat";
   return TO_PLAN.has(taskStatus(task).state) ? "Plan" : "Chat";
 }

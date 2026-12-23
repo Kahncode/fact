@@ -2465,9 +2465,29 @@ export interface paths {
         put?: never;
         /**
          * Open Gate Chat
-         * @description Open the gate's chat (module docstring): resume its open run, else start one; 409 once the gate is closed.
+         * @description Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open.
          */
         post: operations["open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare Gate Chat
+         * @description Prepare the person's session of the gate's chat, kept under the project it works for; none once it closed.
+         */
+        post: operations["prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4552,6 +4572,13 @@ export interface components {
              * @default false
              */
             running: boolean;
+        };
+        /** GateChatIn */
+        GateChatIn: {
+            /** Choice */
+            choice?: string | null;
+            /** Message */
+            message: string;
         };
         /**
          * GateDecision
@@ -12856,7 +12883,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateChatIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -12865,6 +12896,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GateChat"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                gate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prepared"];
                 };
             };
             /** @description Validation Error */

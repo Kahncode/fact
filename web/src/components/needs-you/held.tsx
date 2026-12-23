@@ -12,7 +12,7 @@ import { HandoffNoteText } from "@/components/run/run-history";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
 import { usePlan } from "@/components/tasks/use-plan";
 import { overLimit } from "@/lib/limits";
-import { holdsDraft, lastRun } from "@/lib/planning-draft";
+import { chatStarted } from "@/lib/planning-draft";
 import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
@@ -22,8 +22,9 @@ import { Button } from "@/components/ui/button";
 // Reschedule, with the last run to open. Neither has Stop: no run is open but a chat's. Both release the hold
 // (`POST .../release`), with the optional instructions for the task's next run written above their buttons (one card
 // wherever it shows). Chat, the card's last action, is for a person who would rather discuss the task than do what it
-// asks: a chat never releases the hold, so the card stays while it goes, its button reading Open chat once the chat
-// started (its planning run open, or a draft), which opens it again. A run that ended `needs_human` from one of the
+// asks: it opens the task's chat, starting nothing, and the person's first message there starts its run. A chat never
+// releases the hold, so the card stays while it goes, its button reading Open chat once the chat started (its planning
+// run open, or a draft), which opens it again. A run that ended `needs_human` from one of the
 // framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
 // says why with its notification's body (`fact.api.held_notifications`: an untrusted issue's says who and how to
 // release it), else to do what the task says. A human task's (`type:human`) is its own card (`HumanTaskCard`).
@@ -65,12 +66,6 @@ function stageEnd(run: EndedRun & { end: RunEnd }): {
   return { reason, stepId: step?.id };
 }
 
-/** Whether the task's chat started: its last run is a planning run, open or holding a draft. */
-function chatStarted(task: Schemas["TaskDetail"]): boolean {
-  const last = lastRun(task.runs);
-  return last?.trigger === "plan" && (last.status !== "finished" || holdsDraft(last));
-}
-
 export function HeldCard({
   project,
   taskKey,
@@ -96,7 +91,7 @@ export function HeldCard({
   run?: EndedRun | undefined;
 }) {
   const release = useReleaseTask(project);
-  const { plan, start } = usePlan(project);
+  const open = usePlan(project);
   // the task as its page or the inbox's item already loads it, never fetched here: a human task's hold is its own card
   const task = useQuery({ ...taskQuery(project, taskKey), enabled: false });
   const [instructions, setInstructions] = useState("");
@@ -113,16 +108,15 @@ export function HeldCard({
     />
   );
   const blocked = overLimit(instructions, max);
-  const error = (release.error ?? plan.error)?.message;
+  const error = release.error?.message;
   const started = task.data ? chatStarted(task.data) : false;
   const chatButton = (
     <Button
       writes
       size="sm"
       variant="secondary"
-      pending={plan.isPending}
       onClick={() => {
-        start(taskKey, started);
+        open(taskKey);
       }}
     >
       <Icon name="ai" />
@@ -136,7 +130,6 @@ export function HeldCard({
         taskKey={taskKey}
         reason={body?.trim() ? body : DO_THE_TASK}
         chatButton={chatButton}
-        error={plan.error?.message}
       />
     );
   }

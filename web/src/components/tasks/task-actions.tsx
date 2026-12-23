@@ -38,9 +38,9 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
 }
 
 /**
- * Plan (Chat once the task is past `Planned`, `planLabel`): start the project's planning workflow on the task, then
- * open its chat. Off while a run goes. While
- * the task holds a draft it reads Open draft (its chat), with Discard draft (confirmed) beside it.
+ * Plan (Chat once the task is past `Planned`, Open chat once its chat started, `planLabel`): open the task's chat,
+ * starting nothing; its first message there starts the run. Off while a run goes. While the task holds a draft,
+ * Discard draft (confirmed) is beside it.
  */
 export function PlanButton({
   project,
@@ -51,29 +51,21 @@ export function PlanButton({
   task: TaskDetail;
   primary: boolean;
 }) {
-  const { plan, start } = usePlan(project);
+  const open = usePlan(project);
   const draft = hasDraft(task);
   return (
     <>
       <Button
         writes
         variant={primary || draft ? "default" : "secondary"}
-        pending={plan.isPending}
         onClick={() => {
-          start(task.key, draft);
+          open(task.key);
         }}
       >
         <Icon name="ai" />
         {planLabel(task)}
       </Button>
       {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
-      {plan.error && (
-        <OutsideSheet>
-          <p role="alert" className="basis-full text-sm text-status-failed">
-            {plan.error.message}
-          </p>
-        </OutsideSheet>
-      )}
     </>
   );
 }

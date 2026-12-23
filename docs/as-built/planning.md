@@ -7,11 +7,13 @@ How a planning session starts, where its work lives, what Commit plan writes, an
 | Route | What it does |
 | --- | --- |
 | `POST /projects/{project}/planning-sessions` | New task: creates a session task from the person's first message and starts its run |
-| `POST /projects/{project}/tasks/{key}/plan` | Plan: starts a planning run on any task; an optional message resumes its draft |
+| `POST /projects/{project}/tasks/{key}/plan` | A chat's first message on a task: starts a planning run on any task, the message its first turn's prompt; on a draft, it resumes it |
 
 Both run the workflow the project names in `workflows.plan` (422 when it names none), with the run trigger `plan`, and answer the task's key and the run. fact's own is `.fact/workflows/plan.py`, and a project that extends the stock gets it.
 
 They are a person's start: they ignore the pool's cap, the task's dependencies and its ancestors. A task with a run going is refused with a 409.
+
+Plan and Chat in the UI call neither: they open the task's chat, and the person's first message there calls Plan with it ([web pages](web-pages.md#chats)). The planner's prompt (`.fact/prompts/plan.md`) answers that message first, and runs its planning routine (refresh, numbered rounds, proposal) only once the person asks for a plan.
 
 A planning run on a task with a draft gets the draft's proposal and saved session. After a discard, Plan starts afresh. A planning run's handoff note is never given to the next one: its memory is the saved session, the conversation and the proposal.
 
