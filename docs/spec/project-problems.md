@@ -128,7 +128,7 @@ GitHub refuses the factory one of the project's repositories, as when the App lo
 
 Docker missing or stopped, no network to GitHub, a disk or file-system error, or a harness input missing on that machine. It is tried again at each round and notified only once it lasts ([sandboxes.md](sandboxes.md)).
 
-**A runner of a project's pool is the project's problem.** Its card is in the project's Inbox, seen by every member and titled by the machine ("Runner `studio-mac`: Docker is not running"), with the fix on that machine and, for an admin, **Open Runners**. It is case 5 above.
+**A runner of a project's pool is the project's problem.** Its card is in the project's Inbox, seen by every member and titled by the machine ("Runner `studio-mac`: Docker is not running"), with the fix on that machine and, for an admin, **Open Runners**. It is case 6 above.
 
 ## Factory problems
 
@@ -139,4 +139,4 @@ A `factory` refusal belongs to the factory and not to a project. It shows only i
 - There is one item per place and cause, however many projects it holds.
 - It resolves when the worker that sent it next passes the check that failed.
 
-A project that a factory problem holds shows it as case 2 of its own problems.
+A project that a factory problem holds shows it as case 3 of its own problems.
