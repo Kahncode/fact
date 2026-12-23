@@ -89,13 +89,13 @@ The terminal asks the rest: Docker or not, slots, harnesses and their secrets ([
 
 The last step of onboarding shows the same panel. Only a runner set up again, already known to run without a sandbox, has `--type local` in its command.
 
-**Prepare the server** installs git, git LFS, and Docker when missing, makes an account for the runner without sudo, lets it use Docker, and keeps its services running from boot. The person names the account, `fact` by default. The commands are for Debian and Ubuntu.
+**Prepare the server** installs git, git LFS, and Docker when missing, makes an account for the runner without sudo, gives it a rootless Docker of its own, and keeps its services running from boot. The person names the account, `fact` by default. The commands are for Debian and Ubuntu.
 
 The person stays signed in as themselves: each command that needs admin rights has its own `sudo`, and nothing asks them to become root. The runner's account has no password, so they enter it with `sudo -iu <account>`.
 
 Every command of the panel can run again without harm: it skips or repeats what is already done. Why: people retry a setup that stopped halfway.
 
-The runner's account uses Docker through the `docker` group, which is as powerful as root on that machine, so the panel says to use a server that holds nothing else. Rootless Docker would be safer, but takes more setup.
+On a Docker pool, **Prepare the server** sets up [rootless Docker](connecting-a-runner.md#docker-on-a-linux-server): the rootless packages, the controllers the sandbox limits need, and on Ubuntu 24.04 the AppArmor profile, all with `sudo`; then, in the runner's account, Docker's rootless setup tool before fact's install line. It never adds the account to the `docker` group and never touches a system Docker already there. The panel says what still is shared: everything on the server shares one kernel, memory, CPU and disk, which only a server or virtual machine of its own isolates.
 
 Docker is the default in the terminal too, and the choice against it says what it exposes. Why: few projects need the machine's own tools (a game engine, Xcode, a GPU), but those cannot run in a container.
 

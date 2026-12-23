@@ -159,6 +159,30 @@ The service finds `uv`, `git` and `docker` by the `PATH` of the shell that insta
 
 An install that fails leaves nothing behind, so the next `join` installs it. `join` with a runner already running on the home installs nothing.
 
+### Docker on a Linux server
+
+On a Linux server, Docker runs rootless: the runner's account has a Docker daemon of its own, which runs as that account. It builds the images and starts the runs, but reaches only what the account can read. Someone who escapes a run's container lands in that unprivileged account, not as root.
+
+Why not the `docker` group: it reaches the system daemon, which runs as root, so whoever takes over the runner's account owns the whole server. The runs' containers are hardened already ([sandboxes](sandboxes.md)); the runner around them was the gap.
+
+**An installed runner on Linux runs a `docker` pool only on rootless Docker** or Docker Desktop, a server and a person's own Linux computer alike. `join` and `configure` refuse a `docker` pool while the machine's Docker is a system daemon, with the steps that set rootless up, and `status` says the same. Why required and not a default: fact's sandbox needs nothing a root daemon gives, so supporting both would be a second setup to document, test and get wrong, for no gain. Docker Desktop's virtual machine is a boundary of its own, and belongs to the user.
+
+`fact dev`'s runner, the tests and [GitHub runners](github-runners.md) take any Docker: the first two run on a developer's own machine, the last on a virtual machine thrown away after the run.
+
+What rootless costs, none of which a run uses: a run's network goes through a user-space stack and is slower, and a container cannot get real root on the host (`--privileged`, mounts), which fact's sandbox never gives anyway.
+
+fact never touches a system Docker the server may already have: it does not stop it, and does not put the runner's account in the `docker` group. Another service of the server may use it. The two daemons see nothing of each other, so the runner's containers, images and volumes are seen only from the runner's account (`sudo -iu <account> docker ps`).
+
+The runner reaches its daemon as any `docker` command of the account does: Docker's setup tool makes the rootless daemon the account's current CLI context, so fact has no setting for the daemon's address.
+
+The person sets it up, with the commands of [Connect a runner](ui-settings.md#connect-a-runner), as they set up the account: `join` never installs Docker. **Prepare the server** adds, with `sudo`, Docker's rootless packages, gives the user sessions the CPU, memory and process controllers that the sandbox limits need, and, where the system restricts unprivileged user namespaces (Ubuntu 24.04 on), the AppArmor profile rootless Docker needs. The commands are for Debian 12 and Ubuntu 22.04 on. Why the controllers on every system, even one whose systemd gives them already: the step is harmless, and one block for every system is simpler than a check. The account's own block runs Docker's rootless setup tool, before fact is installed.
+
+**The sandbox limits are checked at setup.** `join`, `configure` and `status` check that the machine's Docker can apply the CPU, memory and process limits, and name the `sudo` command that gives them when it cannot. A run never starts without its limits: a `docker run` refused for one names the same command.
+
+The check is on the machine alone: the heartbeat does not carry how Docker runs, and the runner itself refuses nothing. Why: `join` already refuses a system daemon, so a runner ends up on one only when its owner changes Docker afterwards, too rare for a field, a refusal and a row in Settings.
+
+fact has no command to move a runner from a system daemon to rootless. Its owner stops it, sets rootless up for the same account with the panel's commands, takes the account out of the `docker` group and starts it again: the runner home keeps its pools and tokens, and the images are built again in the new daemon.
+
 ### A token is one runner
 
 Each **Connect a runner** makes a token for one connection. The machine id of its first heartbeat binds it.
@@ -206,3 +230,7 @@ The authority's private key and the token signing key never leave the factory.
 It and the API share SQLite, the local artifact folder, the Temporal dev server and the local auth provider.
 
 Nothing in the split is exercised only in the cloud.
+
+## Still open
+
+- The rootless setup commands are drafts until the first setup on a real server confirms them: [rootless Docker for a runner](../research/rootless-docker.md), To confirm on the first setup.

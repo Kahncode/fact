@@ -141,6 +141,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Runner**: a worker process that gives runs their compute, for one or more pools. A *persistent* one lives on an enrolled machine; an *ephemeral* one serves one run.
 - **Runner home**: the folder of an installed runner: its settings, pool tokens and fact versions.
 - **Runner pool**: a named place runs execute, owned by one project.
+- **Rootless Docker**: a Docker daemon that runs as the runner's own account, not as root: how a runner on a Linux server runs its sandboxes ([connecting a runner](connecting-a-runner.md#docker-on-a-linux-server)).
 - **Pool token**: the secret a runner joins a pool with, bound to one machine.
 - **Connecting a runner**: joining a machine to a project's pool, with one command made for it.
 - **Paused**: said of a pool that starts no new task, until a time or until a person resumes it.
