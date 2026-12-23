@@ -4,8 +4,9 @@ import { agentDocUrl, type AgentPage } from "@/lib/agent-docs";
 // The prompt onboarding gives the person's own coding agent (docs/spec/onboarding.md, The prompt): product copy, written
 // by the voice rules (docs/brand/voice.md) and filled in for this project and this factory's fact version from what
 // `GET /projects/<project>/onboarding` says. It holds everything the agent needs to start: what fact is and what to do,
-// the pages of the docs for agents it needs, on this factory's own address, the starter files, what to fill in, the check to pass with the command
-// that runs it, and the rules for the PR. `fixPrompt` is the same work on a `.fact/project.yaml` that does not read.
+// the pages of the docs for agents it needs, on this factory's own address, the starter files, what to fill in, the
+// check to pass with the command that runs it, and the rules for the PR. `fixPrompt` is the same work on a
+// `.fact/project.yaml` that does not read.
 
 type Facts = Pick<
   Onboarding,
