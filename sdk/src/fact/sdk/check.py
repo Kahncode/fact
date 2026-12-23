@@ -33,8 +33,8 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 
 A `.fact/` whose `project.yaml` names a base (`extends`) is checked laid over it (`fact.sdk.extends.checked_tree`):
 `stock` is fact's own `.fact/` of the fact running the check, a repository at a ref is fetched with the git
-credentials of the environment. A base whose files call `self.experiment` is refused, fact's own `.fact/` (the stock)
-included: experiments are a project's own (`fact.sdk.check_experiments`).
+credentials of the environment. A base's files may read an experiment (`self.experiment`): a project that does not
+declare it gets the default (`fact.sdk.experiments`).
 
 The same check runs in a project's CI (`.github/actions/check`), inside a run whose change touches `.fact/` (a check of
 its `Checks` step) and when the worker loads a config version (`fact.worker.loader`), which refuses one that fails.
@@ -58,10 +58,8 @@ from fact.core.project_config import (
 )
 from fact.core.sandbox_args import refused_sandbox_args
 from fact.core.sandboxes import SANDBOXES_SUBDIR, STOCK_SANDBOX
-from fact.core.settings import REPO_ROOT
 from fact.core.version import VERSION
 from fact.sdk.base import FactWorkflow
-from fact.sdk.check_experiments import base_problems
 from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
 from fact.sdk.check_schedules import schedule_problems
 from fact.sdk.check_scorers import import_scorer_modules, scorer_problems
@@ -110,11 +108,6 @@ CHECK_PACKAGE = "fact_check_project"  # the package the check imports a `.fact/`
 def is_factory_dir(fact_dir: Path) -> bool:
     """Whether `fact_dir` is the factory project's `factory/.fact/` in this fact's own checkout, by where it is."""
     return fact_dir.resolve() == (factory_root() / FACT_DIR).resolve()
-
-
-def is_stock_dir(fact_dir: Path) -> bool:
-    """Whether `fact_dir` is fact's own `.fact/` in this fact's checkout: the `stock` base projects extend."""
-    return fact_dir.resolve() == (REPO_ROOT / FACT_DIR).resolve()
 
 
 def config_problems(fact_dir: Path, version: str = VERSION) -> tuple[ProjectConfig | None, list[Problem]]:
@@ -174,8 +167,6 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     config, problems = config_problems(fact_dir, version)
     problems += repo_config_problems(fact_dir)
     problems += static_problems(fact_dir)
-    if is_stock_dir(fact_dir):  # the stock base carries no experiment, as no base does
-        problems += base_problems(fact_dir)
     if not workflow_files(fact_dir) and not is_factory_dir(fact_dir):
         problems.append(Problem(f"{FACT_DIR}/{WORKFLOWS}", "holds no workflow file"))
     problems += hook_file_problems(fact_dir)

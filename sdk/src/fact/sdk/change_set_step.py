@@ -43,6 +43,11 @@ changes that its `review_reply` session decides to `implement` runs the workflow
 round (the same session, deciding only `reply`), and the PR waits again. An approval holds through fact's own pushes:
 an approved PR is synced with its base (at most `max_approved_syncs` times) and fixed for CI without a new approval.
 
+A call's `harness` (`await self.ship(review=review, harness=codex())`) runs every agent session that call starts on
+it, over each agent's own: the `ci_fix`, classify, `review_reply` and conflict resolve sessions, and the fixes of the
+checks a base merge runs again. The `rework` it calls is workflow code and passes its own; a slot of your own is too.
+Nothing is kept on the declaration: the next call starts from the declared harnesses again.
+
 A run without a change (`fact.sdk.changes`: no commit ahead of the base, a clean working tree) ships nothing: the call
 pushes nothing, opens no PR, runs none of the stages above and returns None. A dry run (`fact.sdk.dry_runs`) stops
 after `describe`: the change, ready to open as a PR, is its `result` output, with no push, PR, CI or review.
@@ -59,9 +64,11 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.change_set_inputs import ChangeSetFacts, DescribeChangeSetInput, MergeResult, PRDescription
     from fact.core.classification import ClassifyRules, with_project_paths
     from fact.core.enums import StepExecutor
+    from fact.core.harness_spec import Harness
     from fact.core.types import MergeMethod, PRRef, RunOutput
     from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
     from fact.sdk.change_set import first_repo
+    from fact.sdk.change_set_ci import fix_ci_with_agent
     from fact.sdk.change_set_flow import MAX_APPROVED_SYNCS, MAX_BASE_SYNCS, ChangeSetFlow
     from fact.sdk.changes import skips_without_change
     from fact.sdk.ci_reruns import RERUN_STAGE
@@ -71,7 +78,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE, REVIEW_STAGE
     from fact.sdk.script import Script
     from fact.sdk.stages import ManifestStage, Stage
-    from fact.sdk.steps import Agent, Step
+    from fact.sdk.steps import Agent, Step, call_harness
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -126,21 +133,6 @@ def describe_with_script(script: Script[Any, Any]) -> DescribeFn:
 async def push_and_open(change_set: ChangeSet, run: Run, description: PRDescription) -> list[PRRef]:  # noqa: ARG001
     """Push the branch, then open or update the PR with `description` (the default `open` slot)."""
     return await run.pull_requests.push(description)
-
-
-async def fix_ci_with_agent(change_set: ChangeSet, run: Run, context: str) -> bool:
-    """
-    Run a fresh session at the `ci_fix` agent's stage with the failing jobs (the default `ci_fix` slot).
-
-    A question answered after the branch took the base is not resumed (`supersede_on_base_merge`): it asked about CI
-    on the old head, so the CI loop pushes and reads CI on the new one instead. A blocked answer naming a temporary
-    cause goes to `run.ci_reruns.hand_back`, which re-runs the failed jobs instead of asking (`fact.sdk.ci_reruns`).
-    """
-    fix = change_set.ci_fix
-    if not isinstance(fix, Agent):
-        return False
-    hand_back = run.ci_reruns.hand_back
-    return (await fix.session(run, context, pr_text=False, supersede_on_base_merge=True, hand_back=hand_back)).passed
 
 
 async def merge_directly(change_set: ChangeSet, run: Run, prs: list[PRRef]) -> MergeResult:
@@ -229,16 +221,23 @@ class ChangeSet(Step):
         ]
 
     async def run_on(
-        self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None
+        self,
+        run: Run,
+        *,
+        review: Review | None = None,
+        criteria: Sequence[CriterionResult] | None = None,
+        harness: Harness | None = None,
     ) -> RunOutput | None:
         """
         Open the change set and take it to its end; return its output.
 
         `review` (the review session's answer) gives the PR its criteria as reviewed and the classify session its
-        result; `criteria` alone replaces the criteria. A run without a change (`fact.sdk.changes`) has nothing to
+        result; `criteria` alone replaces the criteria. `harness` is this call's, for every agent session it starts.
+        A run without a change (`fact.sdk.changes`) has nothing to
         ship: no push, no remote branch and no PR, and it returns None. A dry run ends at the change described: its
         `result` output (`fact.sdk.dry_runs.ready`), with no push, PR, CI or review.
         """
+        harness = call_harness(self, harness)
         if await skips_without_change(run, OPEN_PR_STAGE):
             return None
         if review is not None:
@@ -247,4 +246,4 @@ class ChangeSet(Step):
             run.criteria = list(criteria)
         if run.input.dry:  # a change ready to open as a PR: described, never pushed (`fact.sdk.dry_runs`)
             return await run.dry_runs.ready(await self.describe_slot(self, run))
-        return await ChangeSetFlow(self, run, review).ship()
+        return await ChangeSetFlow(self, run, review, harness).ship()

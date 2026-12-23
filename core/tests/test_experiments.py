@@ -26,7 +26,7 @@ def _config(**probabilities: float) -> ExperimentConfig:
     ("variants", "field"),
     [
         ("{a: {probability: 0.6}, b: {probability: 0.5}}", "experiments.e: Value error, variants: probabilities"),
-        ("{a: {probability: 0}}", "experiments.e.variants.a.probability"),
+        ("{a: {probability: -0.1}}", "experiments.e.variants.a.probability"),
         ("{a: {probability: 1.5}}", "experiments.e.variants.a.probability"),
         ("{default: {probability: 0.5}}", "experiments.e: Value error, variants: default is reserved"),
     ],
@@ -54,6 +54,12 @@ def test_runs_split_close_to_the_probabilities_in_config_order() -> None:
         got = assign_one("e", config, run_id)
         counts[got.variant if got else None] += 1
     assert counts == pytest.approx({"a": 1000, "b": 3000, None: 6000}, abs=200)  # over 4 standard deviations
+
+
+def test_a_variant_at_probability_zero_is_assigned_to_no_run_and_can_still_be_forced() -> None:
+    config = _config(off=0, on=0.5, also_off=0)
+    assert {a.variant for r in RUNS if (a := assign_one("e", config, r)) is not None} == {"on"}
+    assert assign({"e": config}, "r1", forced=("e", "also_off")) == {"e": Assignment(variant="also_off")}
 
 
 def test_experiments_are_assigned_independently() -> None:

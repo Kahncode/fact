@@ -46,21 +46,20 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_specs import REVIEW_TIMEOUT
     from fact.core.enums import ChangeSetState, NotificationType, StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
+    from fact.core.harness_spec import Harness
     from fact.core.payload_text import cut_text
     from fact.core.review_inputs import PostCommentInput, RequestReviewInput, ReviewEvent, WaitForReviewInput
     from fact.core.types import PRRef, RunResult
     from fact.sdk.component import Component
-    from fact.sdk.converse import Conversation, comments_text
-    from fact.sdk.failures import CONTEXT_MAX_BYTES
+    from fact.sdk.converse import Conversation
     from fact.sdk.human import gate_id
+    from fact.sdk.review_contexts import reply_context, reply_decisions
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 REVIEW_STAGE = "wait_for_review"
 REVIEW_REPLY_STAGE = "review_reply"
-REVIEW_DECISIONS = ("implement", "reply")
-COMMENT_DECISIONS = ("reply",)  # a Comment review's round only answers: it never changes the code
 MIN_WAIT = timedelta(minutes=1)  # once the 30 days are spent, the next wait times out after this and fails the run
 PASSING_EVENTS = frozenset({"merged", "approved", "commented", "approval_settled"})
 
@@ -167,40 +166,34 @@ class ReviewWaitSteps(Component):
         return await self.run.activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left)
 
     async def review_reply(
-        self, event: ReviewEvent, stage_id: str = REVIEW_REPLY_STAGE, prompt: str = "review_reply"
+        self,
+        event: ReviewEvent,
+        stage_id: str = REVIEW_REPLY_STAGE,
+        prompt: str = "review_reply",
+        *,
+        harness: Harness | None = None,
     ) -> Conversation:
         """
         Answer a review with one read-only session; its replies are posted.
 
         The session reads the review and every comment since fact last pushed (or last replied). For a review
         requesting changes its decision is `implement` (with `instructions` for the implement session) or `reply`; for
-        a Comment review (`commented`) it is only `reply`: its replies change nothing.
+        a Comment review (`commented`) it is only `reply`: its replies change nothing. `harness` is the session's (a
+        `ChangeSet` call's); None, the workflow's.
         """
         since = max((t for t in (self.run.pushed_at, self._replied_at) if t is not None), default=None)
         self._replied_at = workflow.now()
         pr = event.pr
-        commented = event.review_event_type == "commented"
-        if commented:
-            context = (
-                f"## The review\n\nReview {event.review_id} by @{event.reviewer} is a Comment review on {pr.url} "
-                f"(head `{pr.head_sha}`): it neither approves nor requests changes. Answer it: your replies change "
-                "nothing, and your only decision is `reply`. Its comments, and every comment on the PR since fact last "
-                "pushed or replied, are below."
-            )
-        else:
-            context = (
-                f"## The review\n\nReview {event.review_id} by @{event.reviewer} requested changes on {pr.url} "
-                f"(head `{pr.head_sha}`). Its comments, and every comment on the PR since fact last pushed, are below."
-            )
         return await self.run.conversations.converse(
             stage_id,
             prompt,
             repo=pr.repo,
             number=pr.number,
-            decisions=COMMENT_DECISIONS if commented else REVIEW_DECISIONS,
+            decisions=reply_decisions(event),
             since=since,
             review_id=event.review_id,
-            context=context,
+            context=reply_context(event),
+            harness=harness,
         )
 
     async def request_review(self, pr: PRRef, reviewers: Sequence[str]) -> None:
@@ -281,18 +274,3 @@ class ReviewWaitSteps(Component):
         human.note_outcome(gate.stage_id, gate.attempt, outcome)
         answered = human.answered_input(gate, answer, step_id, outcome)
         await human.record_gate(RECORD_GATE_ANSWERED, answered, type(None))
-
-
-def rework_context(event: ReviewEvent, conversation: Conversation) -> str:
-    """Build the `$context` of the implement session a review round's `implement` decision starts."""
-    instructions = conversation.answer.instructions if conversation.answer else ""
-    intro = (
-        f"## Review round\n\n@{event.reviewer} requested changes on {event.pr.url}. The change is already on the "
-        "branch and in the open PR: change it as asked, on top of what is there, and commit."
-    )
-    parts = [
-        intro,
-        f"### What to change\n\n{instructions or 'See the review comments below.'}",
-        f"### Review comments\n\n{comments_text(conversation.comments)}",
-    ]
-    return cut_text("\n\n".join(parts), CONTEXT_MAX_BYTES)

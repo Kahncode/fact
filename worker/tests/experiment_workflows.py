@@ -11,13 +11,14 @@ from temporalio import activity
 
 @workflow("reads_experiments")
 class ReadsExperiments(Workflow):
-    """Reads `greeting` twice and `tone` once, and says what it got."""
+    """Reads `greeting` twice, `tone` and `elsewhere` (a base's, say) once, and says what it got."""
 
     async def steps(self) -> RunResult:
         first = await self.experiment("greeting")
         again = await self.experiment("greeting")
         tone = await self.experiment("tone")
-        got = [a.variant if a else None for a in (first, again, tone)]
+        elsewhere = await self.experiment("elsewhere")
+        got = [a.variant if a else None for a in (first, again, tone, elsewhere)]
         return RunResult(outcome=RunOutcome.SUCCEEDED, summary=repr(got))
 
 

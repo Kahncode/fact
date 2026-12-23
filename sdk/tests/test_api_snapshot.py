@@ -160,6 +160,31 @@ def test_a_methods_keyword_parameters_with_defaults_extend_it_compatibly(
     assert (f"needs a {needs} bump" in problems[0]) if needs else problems == []
 
 
+@pytest.mark.parametrize(
+    ("before", "after", "needs"),
+    [
+        ({"exclusiveMinimum": 0, "maximum": 1}, {"minimum": 0, "maximum": 1}, None),  # 0 now accepted
+        ({"minimum": 1, "maximum": 1}, {"minimum": 0}, None),  # lower, and no maximum
+        ({"minimum": 0}, {"exclusiveMinimum": 0}, "minor"),  # 0 now refused
+        ({"minimum": 0, "maximum": 2}, {"minimum": -1, "maximum": 1}, "minor"),  # one side looser, the other tighter
+    ],
+)
+def test_a_bound_relaxed_in_a_file_a_project_writes_is_compatible(
+    published: dict, before: dict, after: dict, needs: str | None
+) -> None:
+    published = copy.deepcopy(published)
+    probability = published["project_yaml"]["$defs"]["VariantConfig"]["properties"]["probability"]
+    for key in ("minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum"):
+        probability.pop(key, None)
+    probability.update(before)
+    live = copy.deepcopy(published) | {"version": "0.1.1"}
+    live["project_yaml"]["$defs"]["VariantConfig"]["properties"]["probability"] = {"type": "number", **after}
+
+    problems = refusal(published, live)
+
+    assert (f"needs a {needs} bump" in problems[0]) if needs else problems == []
+
+
 def test_a_compatible_extension_without_moving_the_version_fails(published: dict) -> None:
     published = copy.deepcopy(published)
     published["sdk"]["Agent"]["signature"] = "(label: str) -> None"

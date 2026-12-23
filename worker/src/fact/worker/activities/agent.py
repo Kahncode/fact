@@ -179,7 +179,8 @@ class AgentActivities:
     async def _run(self, spec: AgentStepInput, step: StepContext, progress: Progress) -> None:
         try:
             harness_env, held = fill(spec.harness, self._secrets())
-        except MissingSecretError as exc:  # removed since the version loaded: a factory error, not tried again
+        # removed since the version loaded, or a harness only a call names (never required to load): not tried again
+        except MissingSecretError as exc:
             summary = missing_problem(
                 f"the {spec.stage_id} session's harness {spec.harness.name!r} and its environment", exc.names
             )

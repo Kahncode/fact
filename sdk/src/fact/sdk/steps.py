@@ -18,7 +18,11 @@ stage loops back to in the manifest.
 
 An agent step runs its sessions with its `harness` (`fact.sdk.harness`: the command, its model, tools, arguments and
 environment), else its workflow's (`Workflow.harness`), else the SDK's default (`fact.sdk.step_defaults.HARNESS`):
-`Agent("Implement", harness=claude_code(model="opus"))`. The tools its sessions get are the harness's
+`Agent("Implement", harness=claude_code(model="opus"))`. A call may name another, keyword only:
+`await self.implement(harness=codex())` runs that call's sessions on it (the resumes after a question, and the step it
+runs as `then`), and the next call starts from the declared one again: nothing is kept on the declaration, which every
+run shares. Only declared harnesses are required for a version to load (`fact.sdk.check`): one a call names whose secret
+the runner lacks ends its session `credential_error` when it starts. The tools its sessions get are the harness's
 (`claude_code(tools=["Read", "Edit", "Bash(git:*)"])`): nothing else runs, whatever the permission mode. A step that
 asks a person (`ask`, the default) resumes its session with the answer, so its harness must declare `resume`
 (`fact.sdk.check`).
@@ -92,6 +96,14 @@ def session_failed(exc: ActivityError) -> StepResult:
     return StepResult(outcome=StepOutcome.FAILED_ERROR, summary=summary)
 
 
+def call_harness(step: Stage, harness: object) -> Harness | None:
+    """Return the harness a step's call names (`harness=`), None when it names none; TypeError naming the step if not one."""
+    if harness is not None and not isinstance(harness, Harness):
+        msg = f"{step.id}: `harness` must be a harness value, such as `claude_code()` or `codex()`, not {harness!r}"
+        raise TypeError(msg)
+    return harness
+
+
 class Step(Stage):
     """A stage whose declaration is also a step type: read on a workflow, it is bound to that workflow's run."""
 
@@ -157,9 +169,13 @@ class Agent[A: BaseModel](Step):
         """A step that asks a person resumes its session with the answer: its harness must declare `resume`."""
         return self.ask
 
-    async def run_on(self, run: Run, context: str = "", *, required: bool | None = None) -> AgentResult[A]:
+    async def run_on(
+        self, run: Run, context: str = "", *, required: bool | None = None, harness: Harness | None = None
+    ) -> AgentResult[A]:
         """
         Run the step: one session, then `then` if it passed. `required` overrides the declaration's.
+
+        `harness` is this call's, over the step's and the workflow's: its session, its resumes and `then` run on it.
 
         A step that `needs_change` in a run without one runs nothing and records nothing: its result is `skipped`,
         passed with no answer, and `then` does not run.
@@ -167,15 +183,16 @@ class Agent[A: BaseModel](Step):
         if self.needs_change and await skips_without_change(run, self.id):
             summary = f"{self.id} skipped: the run has no change"
             return AgentResult(step=StepResult(outcome=StepOutcome.PASSED, summary=summary), skipped=True)
+        harness = call_harness(self, harness)
         required = self.required if required is None else required
-        result = await self.session(run, context, required=required)
+        result = await self.session(run, context, required=required, harness=harness)
         if not result.passed:
             if required:
                 raise RunEnded(step_ended(self.id, result.step))
             workflow.logger.warning("%s ended %s: %s; the run goes on", self.id, result.outcome, result.summary)
             return result
         if self.then is not None:
-            await self.then.run_on(run)
+            await (self.then.run_on(run) if harness is None else self.then.run_on(run, harness=harness))
         return result
 
     async def session(  # noqa: PLR0913 - the session's options, each a keyword
@@ -188,9 +205,12 @@ class Agent[A: BaseModel](Step):
         required: bool = True,
         supersede_on_base_merge: bool = False,
         hand_back: HandBack | None = None,
+        harness: Harness | None = None,
     ) -> AgentResult[A]:
         """
         Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.
+
+        `harness` is the call's (a `Checks` or `ChangeSet` call's, for its fixes), over the step's own.
 
         Not `required`, an activity that failed gives a `failed_error` result instead of failing the run. A step that
         `writes` checkpoints at the end, whatever happened, a stop included. With `supersede_on_base_merge` (a CI fix),
@@ -216,7 +236,7 @@ class Agent[A: BaseModel](Step):
                 pr_text=pr_text,
                 ask=self.ask,
                 writes=self.writes,
-                harness=self.harness,
+                harness=call_harness(self, harness) or self.harness,
                 supersede_on_base_merge=supersede_on_base_merge,
                 hand_back=hand_back,
             )

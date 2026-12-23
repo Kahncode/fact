@@ -115,15 +115,17 @@ An experiment sends a share of a project's live runs down an alternative path of
 
 A run gets its variants once, at its start, by hashing the experiment's name with the run's id. The assignment is stable, and independent from one experiment to another.
 
-Variants take their shares in config order and the remaining runs get the default. `default` is reserved and never a variant's name, and the probabilities may not add up to more than 1. The run stores only the experiments that gave it a variant.
+Variants take their shares in config order and the remaining runs get the default. `default` is reserved and never a variant's name, and the probabilities may not add up to more than 1. A variant at probability 0 is assigned to no run, and Compare can still force it. The run stores only the experiments that gave it a variant, and `RunInput.declared_experiments` the names its project declares.
 
 Workflow code reads an experiment only with `await self.experiment(name)`, where it branches: the variant and its payload, or None for the default.
 
-No activity, harness or helper reads a run's experiments; the workflow passes a step what it needs. `fact-check` refuses `self.experiment` in a base's files, since shared code must not branch on one project's experiment.
+No activity, harness or helper reads a run's experiments; the workflow passes a step what it needs, such as a harness for its call (`await self.implement(harness=codex())`).
+
+A base's files may read an experiment. In a project that does not declare it, `self.experiment` returns None and records no exposure, so it never shows in that project's Experiments view; one declared and then deleted still shows as ended from its earlier exposures. fact's own `standard` reads `coder` (`.fact/project.yaml`): its `codex` and `pi` variants, at probability 0, run implement, the checks' fixes, address and every session of `ship` on Codex or on Pi with GLM, and review and learn stay on Opus.
 
 ### Exposure
 
-A run's first `self.experiment(name)` records its exposure: the experiment, the arm and the stage the run had reached (table `run_exposures`, the first kept). The names already seen are workflow state, so a replay records nothing twice. Recording is best effort.
+A run's first `self.experiment(name)` of an experiment its project declares records its exposure: the experiment, the arm and the stage the run had reached (table `run_exposures`, the first kept). The names already seen are workflow state, so a replay records nothing twice. Recording is best effort.
 
 An assignment says what a run could have done; an exposure says its code reached the branch. Analysis compares exposed runs only, so it never counts a run that took neither path.
 

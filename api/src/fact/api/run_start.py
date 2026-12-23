@@ -220,6 +220,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         run_url=run_url,
         handoff_ref=handoff_ref,
         experiments=run_experiments(found, run_id),
+        declared_experiments=sorted(found.config.experiments),
         started_by=started_by,
         runner_pool=runner_pool or project_pool(found.ref.name, found.config).name,
         runner_workflow=runner_workflow,

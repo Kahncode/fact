@@ -23,7 +23,8 @@ A call runs the loop from its three slots, each replaceable by passing a callabl
 - `fix` (`fix_with_agent`): one fresh session at the `fix` agent's stage, with prompt `fix_prompt` and the failures
   as its context; it returns whether the session passed. A fix whose question a person stopped ends the run
   `needs_human`, and one whose activity failed (timed out, interrupted twice) ends it `failed`. Fixes never write the
-  PR text.
+  PR text. A call's `harness` (`await self.checks(harness=codex())`) is its fix sessions' for that call, over the
+  `fix` agent's own; a slot of your own is workflow code and picks its own.
 - `on_exhausted` (`ask_a_person`): once `max_fixes` fixes are spent (or a fix did not pass), the `needs_human` gate:
   it needs a `retry` (`HumanNeed`): Try again approves it, which sends the loop round again (its note goes to the next
   fix session); Stop stops the run; a rejected gate (through the API) ends it `needs_human`.
@@ -49,6 +50,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.fact_check import FACT_CHECK
     from fact.core.gates import GateDecision
     from fact.core.git_inputs import FactDirChangedInput, StepChangesInput
+    from fact.core.harness_spec import Harness
     from fact.core.step_inputs import Check, ShellStepInput
     from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.asking import QUESTION_STAGE, need_of
@@ -58,7 +60,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.script import Script
     from fact.sdk.stages import ManifestStage
     from fact.sdk.step_defaults import resolve, timeout_s
-    from fact.sdk.steps import Agent, Step, session_failed
+    from fact.sdk.steps import Agent, Step, call_harness, session_failed
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -133,9 +135,11 @@ def run_script(script: Script[Any, Any]) -> RunSlot:
     return run
 
 
-async def fix_with_agent(checks: Checks, run: Run, context: str) -> bool:
+async def fix_with_agent(checks: Checks, run: Run, context: str, *, harness: Harness | None = None) -> bool:
     """
     Run a fresh session at the `fix` agent's stage with `fix_prompt` (the default `fix` slot); True if it passed.
+
+    `harness` is the `Checks` call's, over the `fix` agent's own.
 
     A fix a person stopped (they rejected its question), or whose activity failed, ends the run: asking the person
     again at the `needs_human` gate would ask what they already answered, and an error is no failing check.
@@ -144,7 +148,7 @@ async def fix_with_agent(checks: Checks, run: Run, context: str) -> bool:
     if not isinstance(fix, Agent):
         return False
     try:
-        fixed = await fix.session(run, context, prompt=checks.fix_prompt_on(run), pr_text=False)
+        fixed = await fix.session(run, context, prompt=checks.fix_prompt_on(run), pr_text=False, harness=harness)
     except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
         raise RunEnded(step_ended(fix.id, session_failed(exc))) from exc
     if fix.ask and need_of(fixed.step) is not None:  # it asked, and the person stopped it instead of answering
@@ -237,9 +241,11 @@ class Checks(Step):
         """Return the fix prompt: the workflow file's `prompt` for this stage, else the declaration's."""
         return run.stage(self.id).prompt or self.fix_prompt
 
-    async def run_on(self, run: Run) -> list[CheckResult]:
+    async def run_on(self, run: Run, *, harness: Harness | None = None) -> list[CheckResult]:
         """
         Loop until every check passes, and return their results; a person who ends the loop ends the run.
+
+        `harness` is this call's, for its fix sessions (the default `fix` slot), over the `fix` agent's own.
 
         A run without a change (`fact.sdk.changes`) has nothing to check: no check runs, and no result is returned,
         unless the step was declared `needs_change=False`.
@@ -247,9 +253,10 @@ class Checks(Step):
         if self.needs_change and await skips_without_change(run, self.id):
             run.check_results = []
             return []
+        harness = call_harness(self, harness)
         instructions: str | None = ""
         while True:
-            failures, fixes = await self._until_green(run, instructions or "")
+            failures, fixes = await self._until_green(run, instructions or "", harness)
             if not failures:
                 return list(run.check_results)
             instructions = await self.exhausted_slot(self, run, failures, fixes)
@@ -259,7 +266,7 @@ class Checks(Step):
                 stage = self.failed_stage(failures)
                 raise needs_human(stuck(self, failures, fixes), end=stage_end(run, stage, cause, limit))
 
-    async def _until_green(self, run: Run, instructions: str) -> tuple[list[Failure], int]:
+    async def _until_green(self, run: Run, instructions: str, harness: Harness | None) -> tuple[list[Failure], int]:
         """Run the checks, fixing up to `max_fixes` times; return the failures left (none once green) and the fixes."""
         failures: list[Failure] = []
         fixes = 0
@@ -271,6 +278,12 @@ class Checks(Step):
             if instructions:
                 context = f"{context}\n\n## A person asked to try again\n\n{instructions}"
             fixes += 1
-            if not await self.fix_slot(self, run, context):
+            if not await self._fix(run, context, harness):
                 break
         return failures, fixes
+
+    async def _fix(self, run: Run, context: str, harness: Harness | None) -> bool:
+        """Run the `fix` slot; the default one on the call's `harness`, a slot of the workflow's as it is."""
+        if self.fix_slot is fix_with_agent:
+            return await fix_with_agent(self, run, context, harness=harness)
+        return await self.fix_slot(self, run, context)

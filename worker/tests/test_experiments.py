@@ -1,4 +1,8 @@
-"""`self.experiment(name)`: the run's variant or None, one exposure per experiment, replayed without a second."""
+"""
+`self.experiment(name)`: the run's variant or None, one exposure per declared experiment, replayed without a second.
+
+An experiment the project does not declare (one a base's code reads) gives None and records nothing.
+"""
 
 import re
 from pathlib import Path
@@ -26,7 +30,10 @@ GONE = re.compile(
 async def test_experiment_returns_the_variant_or_none_and_records_one_exposure_each() -> None:
     fakes, experiments = FakeActivities(), ExperimentFakes()
     run = run_input("run-exp").model_copy(
-        update={"experiments": {"greeting": Assignment(variant="formal", payload={"tone": "formal"})}}
+        update={
+            "experiments": {"greeting": Assignment(variant="formal", payload={"tone": "formal"})},
+            "declared_experiments": ["greeting", "tone"],  # not `elsewhere`
+        }
     )
     env = await time_skipping_env()
     async with workers(env.client, fakes, ReadsExperiments, real=[experiments.record_exposure]):
@@ -36,7 +43,7 @@ async def test_experiment_returns_the_variant_or_none_and_records_one_exposure_e
         result = await handle.result()
         history = await handle.fetch_history()
 
-    assert result.summary == "['formal', 'formal', None]"
+    assert result.summary == "['formal', 'formal', None, None]"
     assert [(e.experiment, e.variant) for e in experiments.exposures] == [("greeting", "formal"), ("tone", "default")]
     assert all(e.run_id == "run-exp" for e in experiments.exposures)
 

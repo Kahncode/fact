@@ -10,7 +10,8 @@ This project's workflow code (`*.py`), each with its settings beside it (`<name>
 - Temporal replays workflow code: no I/O, clock, randomness or settings read in it.
 - Files starting with `_` are skipped. A file that fails to import stops the whole version from loading.
 - `<name>.yaml` sets, by stage id, the `prompt` (`../prompts/<name>.md`, over the one the code names) and `max_fixes`. A `Checks` step's id there is its attribute's name, its `prompt` that of its fix sessions and its `max_fixes` their limit. The limit of CI fixes is `max_fixes` of `wait_for_ci`.
-- An agent step's harness and model are in the code only: the step's `harness=`, else the class's `harness`, else Claude Code on sonnet.
+- An agent step's harness and model are in the code only: the call's `harness=` (`await self.implement(harness=codex())`, for that call's sessions alone), else the step's `harness=`, else the class's `harness`, else Claude Code on sonnet. Only declared ones must have their secrets on the runner for the version to load.
+- A base's files may read an experiment (`self.experiment`): a project extending it that does not declare the experiment gets None, and no exposure is recorded.
 - Which workflow a task runs is the route hook's code (`../hooks/route.py`), never a setting.
 - A change that needs a newer fact raises the `fact` range in `../project.yaml`, so an older worker refuses it and keeps the previous version.
 
@@ -20,7 +21,7 @@ A change merged to `main` loads in the running workers within about 30 seconds, 
 
 ## The workflows
 
-- `standard.py`, `standard.yaml`: from a task to its merged PR. The route hook sends every task here. The checks get 3 fixes and CI 2. What it does, step by step: `docs/as-built/standard-workflow.md`.
+- `standard.py`, `standard.yaml`: from a task to its merged PR. The route hook sends every task here. The checks get 3 fixes and CI 2. It reads the `coder` experiment of `../project.yaml` once per chain: its `codex` (`codex()`) and `pi` (Pi on OpenRouter's `z-ai/glm-5.4`) variants run implement, the checks' fixes, address and `ship`'s sessions (CI fixes, classify, review replies, conflict resolves) on that harness, in `rework` too, while review and learn stay on Opus. Both are at probability 0: a run gets one only when a person forces it, and the default, like a project extending `stock` without declaring `coder`, runs every step on Opus. What it does, step by step: `docs/as-built/standard-workflow.md`.
 - `plan.py`, `plan.yaml`: the planner, named by `workflows.plan` in `../project.yaml`, never by the route hook. One interactive session on a light workspace, ended by Commit plan (`docs/as-built/planning.md`). Its composer offers Opus (the default), Sonnet and GPT on Codex (`choices`): only Claude Code's token is required, and without `CODEX_API_KEY` GPT is shown off.
 - `report.py`, `report.yaml`: the planner's unattended counterpart, for a scheduled task that reports instead of building. The schedule names it (`workflow: report`).
 
