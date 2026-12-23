@@ -156,6 +156,8 @@ EXEMPT: dict[str, str] = {
     "runs.fact_version": "fact's version",
     "runs.config_version": "a git tree hash",
     "runs.experiments": "the variants fact assigned, from the project's config",
+    "runs.forced_experiment": "the experiment a person forced, from the project's config",
+    "runs.forced_variant": "the variant a person forced, from the project's config",
     "runs.manifest": "the workflow's stage graph, from its code",
     "sign_in_codes.code_hash": _HASH,
     "steps.id": _ID,

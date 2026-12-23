@@ -373,6 +373,12 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/projects/{project}/experiments/{name}/runs",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/projects/{project}/experiments/{name}/ship",
     "class": "user",
     "policy": "project(admin, by_project(project))"
