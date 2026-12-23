@@ -159,7 +159,7 @@ When the API does not answer, or answers 404 from before these routes, nothing i
 
 `GET /api/v1/version` is public and read-only. It gives the API's fact version and factory SHA, where the UI and runners report errors, and the public address of Temporal.
 
-Its `agents` is what a prompt for a person's coding agent names (`fact.core.fact_check`): `docs_url`, the docs for agents of the API's fact version on `sofact.dev` ([`site/README.md`](../../site/README.md)), and `check_command`, the one line that runs `fact-check .fact` with only `uv` at the API's commit, or at `main` when the commit is `unknown`.
+Its `agents` is what a prompt for a person's coding agent names (`fact.core.agent_docs`, `fact.core.fact_check`): `docs_url`, the index of the [docs for agents](api.md#the-docs-for-agents) the API serves, on the factory's own address, and `check_command`, the one line that runs `fact-check .fact` with only `uv` at the API's commit, or at `main` when the commit is `unknown`.
 
 Its `open` lists every factory version with open runs, oldest first, with the project versions they are pinned to and when it stopped being current. A version this API never ran is named by the 12 characters of its build ids.
 

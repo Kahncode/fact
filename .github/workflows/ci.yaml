@@ -159,7 +159,7 @@ jobs:
       - run: uv run python -m fact.sdk.check .fact
       # the factory project's, which ships here and is loaded from the factory's pin
       - run: uv run python -m fact.sdk.check factory/.fact
-      # the site's docs for agents of this version match the SDK, and each example passes fact-check (site/README.md)
+      # the docs for agents match the SDK, the API and the rules, and each example passes fact-check (core/README.md)
       - run: uv run python scripts/agent_docs.py --check
 
   test:
@@ -386,9 +386,7 @@ jobs:
               - "scripts/site_tokens.py"
               - "scripts/design_system.py"
               - "scripts/site_facts.py"
-              - "scripts/agent_docs.py"
-              - "scripts/agent_docs_sdk.py"
-              - "factory/.fact/prompts/shared/authoring.md"
+              - "core/src/fact/core/agent_docs_pages/**"
 
   site:
     # The site's checks: lint, types, the signup's tests, its token CSS against tokens.json, the build. Deploying is Cloudflare's own
@@ -410,7 +408,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
-          # only the docs for agents' check syncs, without the cache: it must not take the key of the jobs that keep one
+          # no step here syncs: without the cache, so this job never takes the key of the jobs that keep one
           enable-cache: false
       - uses: actions/setup-node@v7
         with:
@@ -441,8 +439,6 @@ jobs:
       - run: pnpm test
       # Fails when tokens.json changed without `scripts/site_tokens.py`
       - run: uv run --no-project python ../scripts/site_tokens.py --check
-      # the docs for agents the build serves are this version's, and each example passes fact-check
-      - run: uv run --locked python ../scripts/agent_docs.py --check
       - run: pnpm build
 
   images:

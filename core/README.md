@@ -57,6 +57,16 @@ uv run alembic -c core/alembic.ini upgrade head
 - A summary is at most 2048 bytes: cut a step's with `limit_text`, which keeps characters whole. `RunResult` cuts its own.
 - What a step or an agent is given is never cut silently: use `cut_text`, whose notice the reader sees. Untrusted text goes into a prompt through `untrusted_block`, cut by its `max_bytes`, never afterwards.
 
+### The docs for agents
+
+fact's docs for a person's own coding agent (`docs/spec/site.md`, Docs) are Markdown files in `src/fact/core/agent_docs_pages/`, which the API serves and the site publishes. Never edit one there: `uv run python scripts/agent_docs.py` writes them all, and its `--check` fails in CI while one is stale.
+
+- `fact.core.agent_docs.AgentPage` is the one list of the pages. To add one: a value there, its source of the same name in `scripts/agent_docs_sources/`, a link to it in `index.md` there, then the script, `scripts/openapi_snapshot.py` and `pnpm gen:api`, which give the UI's prompts its name.
+- A page is about a domain, never about a use: a prompt links the pages it needs, and only through `AgentPage`.
+- What code decides is filled in by the script (a `$name` in a source), never typed: the authoring rules (`factory/.fact/prompts/shared/authoring_*.md`, which AI edit's prompt holds too), the schemas, the SDK, the API's routes, the check's command. A literal `$` in a source is `$$`.
+- An example is `scripts/agent_docs_sources/examples/<name>/`: an `example.md` with its `title`, and a whole `.fact/`, which must pass `fact-check`.
+- A link between pages is relative, so the same file works on a factory and on sofact.dev.
+
 ### Activity contract
 
 - Queue and activity names are in `fact.core.activity_contract`. Workflow code calls activities by name, and the API and the CLI call a workflow's handlers by the names in `fact.core.gates`, so neither imports the package that implements them.

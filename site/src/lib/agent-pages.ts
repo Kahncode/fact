@@ -1,66 +1,56 @@
-// The docs for agents of each fact version, as scripts/agent_docs.py wrote them in src/agents/<version>/ (never typed
-// by hand; another version's folder is never rewritten, so a published version's URL keeps its pages). The newest
-// version is also /docs/agents/, /llms.txt and /llms-full.txt (docs/spec/site.md, Docs).
+// The docs for agents (docs/spec/site.md, Docs): fact's own pages, read at build from where its code ships them
+// (`fact.core.agent_docs`, written by scripts/agent_docs.py), so the site publishes those of the version on `main` and
+// keeps no other. A factory serves its own copy, which its prompts link. The index is the list: `llms.txt` is it, and
+// `llms-full.txt` every page in its order.
 
-const files = import.meta.glob<string>("../agents/*/*", {
+import { AGENT_DOCS } from "../agent-docs.ts";
+
+const files = import.meta.glob<string>("../../../core/src/fact/core/agent_docs_pages/*.md", {
   query: "?raw",
   import: "default",
   eager: true,
 });
 
-/** The pages bundled into `llms-full.txt`, in reading order. */
-export const BUNDLED = ["index.md", "layout.md", "authoring.md", "sdk.md", "examples.md"];
-export const FULL = "llms-full.txt";
+export const INDEX = "index.md";
 
-/** Compare two `X.Y.Z` versions by number, so 0.27.10 comes after 0.27.9. */
-export function compareVersions(a: string, b: string): number {
-  const [x, y] = [a, b].map((v) => v.split(".").map(Number));
-  for (let i = 0; i < 3; i++) {
-    const d = (x?.[i] ?? 0) - (y?.[i] ?? 0);
-    if (d !== 0) return d;
-  }
-  return 0;
+const LINK = /\]\(([\w-]+\.md)\)/g; // a page's link to another, relative to it
+
+/** Every page by its file name, `index.md` included. */
+export function pages(): Map<string, string> {
+  const found = new Map(
+    Object.entries(files).map(([path, text]) => [path.slice(path.lastIndexOf("/") + 1), text]),
+  );
+  if (!found.has(INDEX))
+    throw new Error(
+      "No docs for agents in core/src/fact/core/agent_docs_pages/: run scripts/agent_docs.py",
+    );
+  return found;
 }
 
-function byVersion(): Map<string, Map<string, string>> {
-  const versions = new Map<string, Map<string, string>>();
-  for (const [path, text] of Object.entries(files)) {
-    const [version, name] = path.split("/").slice(-2) as [string, string];
-    const pages = versions.get(version) ?? new Map<string, string>();
-    pages.set(name, text);
-    versions.set(version, pages);
-  }
-  return versions;
+function page(all: Map<string, string>, name: string): string {
+  const text = all.get(name);
+  if (text === undefined) throw new Error(`The docs for agents link ${name}, which does not exist`);
+  return text;
 }
 
-const VERSIONS = byVersion();
-
-/** Every version with docs, newest first. */
-export function versions(): string[] {
-  return [...VERSIONS.keys()].sort((a, b) => compareVersions(b, a));
+/** `llms.txt`: the index, its links to the pages under `site` in full, and one to `llms-full.txt`. */
+export function llms(all: Map<string, string>, site: URL): string {
+  const index = page(all, INDEX).replace(
+    LINK,
+    (_, name: string) => `](${new URL(`${AGENT_DOCS}/${name}`, site).toString()})`,
+  );
+  const full = new URL("llms-full.txt", site).toString();
+  return `${index.trimEnd()}\n\n## Optional\n\n- [Everything in one file](${full})\n`;
 }
 
-/** The newest version's: what /docs/agents/ and /llms.txt serve. */
-export function newest(): string {
-  const [first] = versions();
-  if (first === undefined)
-    throw new Error("No docs for agents in src/agents/: run scripts/agent_docs.py");
-  return first;
+/** `llms-full.txt`: the index, then each page it links, in its order. */
+export function llmsFull(all: Map<string, string>): string {
+  const linked = [...page(all, INDEX).matchAll(LINK)].map((match) => match[1] ?? "");
+  const texts = [INDEX, ...new Set(linked)].map((name) => page(all, name).trimEnd());
+  return `${texts.join("\n\n---\n\n")}\n`;
 }
 
-/** A version's files by name, `llms-full.txt` (its pages bundled) included. */
-export function pages(version: string): Map<string, string> {
-  const found = VERSIONS.get(version);
-  if (found === undefined) throw new Error(`No docs for agents of fact ${version}`);
-  const bundle = BUNDLED.map((name) => {
-    const text = found.get(name);
-    if (text === undefined) throw new Error(`The docs for agents of fact ${version} lack ${name}`);
-    return text.trimEnd();
-  });
-  return new Map([...found, [FULL, `${bundle.join("\n\n---\n\n")}\n`]]);
-}
-
-/** A version's file as a static response: Markdown or plain text (the Worker sets the type again on the site). */
+/** A file as a static response: Markdown or plain text (the Worker sets the type again on the site). */
 export function fileResponse(name: string, text: string): Response {
   const type = name.endsWith(".md") ? "text/markdown" : "text/plain";
   return new Response(text, { headers: { "Content-Type": `${type}; charset=utf-8` } });

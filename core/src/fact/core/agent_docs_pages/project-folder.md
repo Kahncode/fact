@@ -1,8 +1,9 @@
-# The `.fact/` layout
+# The `.fact/` folder
 
 A project's `.fact/` is a folder at the root of its home repository: the repository that holds the project's config.
 A project with one repository has it there. Everything fact does for the project comes from this folder on the home's
-default branch; fact reads nothing of it from anywhere else.
+default branch; fact reads nothing of it from anywhere else. How each part is written is in [The config](config.md),
+[Workflows](workflows.md) and [Sandboxes](sandboxes.md), and [The check](check.md) says whether fact can read it all.
 
 | Path                       | Holds                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -55,5 +56,5 @@ test:
 
 Every run runs in a container. Without a `default_sandbox` in `project.yaml` (and no workflow naming a `sandbox`) it
 is fact's stock image, which is enough for most repositories. A sandbox of the project's own is a folder
-`sandboxes/<name>/` with a `Dockerfile` built on the stock image, named by `default_sandbox: <name>`. The authoring
-rules say what the stock image holds and how to write one.
+`sandboxes/<name>/` with a `Dockerfile` built on the stock image, named by `default_sandbox: <name>`.
+[Sandboxes](sandboxes.md) says what the stock image holds and how to write one.

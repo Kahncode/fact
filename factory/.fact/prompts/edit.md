@@ -33,7 +33,11 @@ Change what the person asks, and nothing they did not: never delete a workflow, 
 
 ## The authoring rules
 
-$shared_authoring
+$shared_authoring_config
+
+$shared_authoring_sandboxes
+
+$shared_authoring_workflows
 
 ## The current SDK
 

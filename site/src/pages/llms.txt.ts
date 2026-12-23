@@ -1,5 +1,6 @@
-// /llms.txt (llmstxt.org): the newest fact version's index of its docs for agents (src/lib/agent-pages.ts).
+// /llms.txt (llmstxt.org): the index of the docs for agents, its links in full (src/lib/agent-pages.ts).
 import type { APIRoute } from "astro";
-import { fileResponse, newest, pages } from "../lib/agent-pages.ts";
+import { fileResponse, llms, pages } from "../lib/agent-pages.ts";
 
-export const GET: APIRoute = () => fileResponse("llms.txt", pages(newest()).get("llms.txt") ?? "");
+export const GET: APIRoute = ({ site }) =>
+  fileResponse("llms.txt", llms(pages(), new URL("/", site)));

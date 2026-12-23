@@ -8,7 +8,7 @@ toward the subject (the API sets both at its start, `runs.for_project_id`). It r
 prompts, so it works on a project whose `.fact/` is refused.
 
 One `Interactive` step on the factory's prompt `edit`, given fact's SDK API snapshot (`$sdk_api`) and the authoring
-rules (`$shared_authoring`, which the site's docs for agents publish too), in a light workspace: the subject's home alone, checked out on the session's work branch, nothing of it run.
+rules (`$shared_authoring_*`, one text per domain, which the docs for agents publish too), in a light workspace: the subject's home alone, checked out on the session's work branch, nothing of it run.
 It is a planning session (`planning`): each turn checkpoints to the work branch, and an idle stop or Pause keeps the
 draft (Resume, Discard), as planning's. Its turns may change only `.fact/**` (`paths`): a turn that changed another path
 is restored to where it started and pushes nothing. After each turn that changed a file `check` runs `fact-check .fact`

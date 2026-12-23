@@ -166,6 +166,6 @@ export const NO_TELEMETRY: Schemas["TelemetryOut"] = {
 
 /** `GET /version`'s docs for agents and check command, for a test that does not look at them. */
 export const AGENTS: Schemas["AgentsOut"] = {
-  docs_url: "https://sofact.dev/docs/agents/0.0.0/",
+  docs_url: "https://app.sofact.dev/docs/agents/0.0.0/",
   check_command: "fact-check .fact",
 };

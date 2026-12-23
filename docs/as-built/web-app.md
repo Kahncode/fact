@@ -12,7 +12,7 @@ The fonts are npm packages bundled into the build, so no request goes to a font 
 
 ### Serving
 
-`fact dev` starts Vite's dev server on 5173, which proxies `/api` and `/auth` to the API. The proxy keeps the request's host, so the session cookie belongs to the UI's own origin.
+`fact dev` starts Vite's dev server on 5173, which proxies `/api`, `/auth` and `/docs/agents` (the [docs for agents](api.md#the-docs-for-agents), whose links are on the UI's address) to the API. The proxy keeps the request's host, so the session cookie belongs to the UI's own origin.
 
 `pnpm dev:hosted` (`web/vite.hosted.ts`) proxies `/api` to `app.sofact.dev` instead, with the person's API token as the Bearer token. It drops cookies both ways, since a browser shares them between the ports of a host, and refuses calls from another origin, which the token would otherwise authenticate.
 

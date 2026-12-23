@@ -1129,6 +1129,18 @@
   },
   {
     "method": "GET",
+    "path": "/docs/agents/{version}/",
+    "class": "public",
+    "policy": "public"
+  },
+  {
+    "method": "GET",
+    "path": "/docs/agents/{version}/{page}",
+    "class": "public",
+    "policy": "public"
+  },
+  {
+    "method": "GET",
     "path": "/health",
     "class": "public",
     "policy": "public"

@@ -1,6 +1,6 @@
 # Examples
 
-Whole `.fact/` folders, each passing `fact-check` at this version. A path is under the repository's root.
+Whole `.fact/` folders, each passing [the check](check.md) at this version. A path is under the repository's root.
 
 ## A pnpm project with a sandbox of its own
 
@@ -12,7 +12,7 @@ the project's own adds them on top of the stock image, and `default_sandbox` nam
 ````yaml
 # The project's fact config, on fact's stock workflows; its runs use the sandbox in sandboxes/web/.
 name: storefront
-fact: "~0.27"
+fact: "~0.28"
 extends: stock
 repositories:
   - full_name: acme/storefront
@@ -88,7 +88,7 @@ def route(task: TaskInfo) -> type[Workflow]:
 ````yaml
 # The project's fact config, on fact's stock workflows, with a workflow, a route hook and a schedule of its own.
 name: billing
-fact: "~0.27"
+fact: "~0.28"
 extends: stock
 repositories:
   - full_name: acme/billing
@@ -192,7 +192,7 @@ sandbox is added.
 # The project's fact config. `extends: stock`: its workflows, hooks and prompts are fact's own, which a file of this
 # .fact/ at the same path replaces whole.
 name: inventory
-fact: "~0.27"
+fact: "~0.28"
 extends: stock
 repositories:
   - full_name: acme/inventory

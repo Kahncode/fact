@@ -1,9 +1,10 @@
 import type { Onboarding } from "@/api/onboarding-queries";
+import { agentDocUrl, type AgentPage } from "@/lib/agent-docs";
 
 // The prompt onboarding gives the person's own coding agent (docs/spec/onboarding.md, The prompt): product copy, written
 // by the voice rules (docs/brand/voice.md) and filled in for this project and this factory's fact version from what
 // `GET /projects/<project>/onboarding` says. It holds everything the agent needs to start: what fact is and what to do,
-// the docs for agents at the factory's version, the starter files, what to fill in, the check to pass with the command
+// the pages of the docs for agents it needs, on this factory's own address, the starter files, what to fill in, the check to pass with the command
 // that runs it, and the rules for the PR. `fixPrompt` is the same work on a `.fact/project.yaml` that does not read.
 
 type Facts = Pick<
@@ -20,6 +21,16 @@ type Facts = Pick<
 >;
 
 const FENCE = "```";
+
+/** The docs the setup needs, and what each is for. */
+const PAGES: [AgentPage, string][] = [
+  ["fact.md", "What fact is, and its terms"],
+  ["project-folder.md", "What goes in `.fact/`"],
+  ["config.md", "The rules and the schema of `project.yaml`"],
+  ["sandboxes.md", "What the stock image holds, and how to add to it"],
+  ["check.md", "The check"],
+  ["examples.md", "Examples that pass the check"],
+];
 
 function starter(facts: Facts, lead = "Start from these files"): string {
   const tasks =
@@ -59,9 +70,12 @@ fact reads the file once the pull request is merged.`;
 }
 
 function docs(facts: Facts): string {
-  return `fact's docs for agents, at the version this factory runs (fact ${facts.fact_version}): ${facts.docs_url}
+  const pages = PAGES.map(([page, use]) => `- ${use}: ${agentDocUrl(facts.docs_url, page)}`);
+  return `fact's docs for agents, at the version this factory runs (fact ${facts.fact_version}):
 
-Read them before you write anything, and write for that version only.`;
+${pages.join("\n")}
+
+Read them before you write anything, and write for that version only. For a workflow of the project's own, which most projects do not need, read ${agentDocUrl(facts.docs_url, "workflows.md")} too.`;
 }
 
 /** The prompt that writes the home's first `.fact/`. */
