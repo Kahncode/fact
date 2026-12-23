@@ -29,7 +29,6 @@ EXTERNAL = {
     names.POST_COMMENT,
     names.REQUEST_REVIEW,
     names.FIRE_SCHEDULED_TASK,
-    names.SEED_HOME,
 }
 # the run's own workspace and bookkeeping, and reads (GitHub's included); the GitHub runner's dispatch and cancel are
 # the run's own runner, not its work

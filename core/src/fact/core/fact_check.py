@@ -5,14 +5,14 @@ In fact's own repository (the home repository whose role is `factory`) it is the
 the SDK and the workflows that use it pass together. Any other project runs it with `uvx` from fact `main`, the
 version a change targets until 1.0 (there are no tags before then), as its CI does through `.github/actions/check`.
 
-The factory's own sessions (AI edit's and onboarding's `Script` steps) run `fact-check` and `fact-scaffold` by name
+The factory's own sessions (AI edit's `Script` steps) run `fact-check` and `fact-scaffold` by name
 instead (`FACT_TOOLS`): the run's worker resolves them to its own fact version's, installed on the runner ahead
 (`fact.worker.fact_tools`), never fetched during a turn.
 
 A person's own coding agent, in its own repository, runs it with nothing of fact installed: `check_line` is the one
-command, with only `uv` (which also fetches Python), at a commit of fact's public repository; `GET /api/v1/version`
-gives it at the factory's own commit, beside `agent_docs_url`, the docs for agents of the factory's fact version on
-sofact.dev (`docs/spec/site.md`, Docs).
+command, with only `uv` (which also fetches Python), at a commit of fact's public repository. Onboarding's prompt names
+it (`fact.api.routers.project_onboarding`), and `GET /api/v1/version` gives it at the factory's own commit, beside
+`agent_docs_url`, the docs for agents of the factory's fact version on sofact.dev (`docs/spec/site.md`, Docs).
 """
 
 FACT_CHECK = "fact_check"  # the check's name among a `Checks` step's (`fact.core.step_inputs.Check`)

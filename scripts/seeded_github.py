@@ -192,8 +192,8 @@ def _project_files(demo_yaml: str) -> dict[str, str | None]:
         f"{OWNER}/shop": SHOP_YAML,
         f"{OWNER}/no-config": None,
         f"{OWNER}/broken": "name: [broken\n",
-        f"{OWNER}/widgets": None,
-        f"{OWNER}/empty": EMPTY_YAML,  # the home of `empty`, no task, run or notification (`seeded_api.py`)  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
+        f"{OWNER}/widgets": None,  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
+        f"{OWNER}/empty": EMPTY_YAML,  # the home of `empty`, no task, run or notification (`seeded_api.py`)
         seeded_roles.HOME: seeded_roles.PROJECT_YAML,  # the home of `vault`, private (`seeded_roles.py`)
     }
 

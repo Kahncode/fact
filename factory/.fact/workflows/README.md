@@ -2,8 +2,7 @@
 
 The workflows of `_factory`, the project for the work fact does for itself (`*.py`, each with its settings in `<name>.yaml`). How they work, and how the project is registered and loaded, is in `docs/as-built/factory-project.md`.
 
-- `onboard.py`: a new project's first `.fact/`. AI edit's session with a starter written first. Its tasks name it, so they never route; the route hook (`../hooks/route.py`), which every project must have, knows no other.
-- `edit.py`: AI edit, an interactive session in which a project's admin changes the project's `.fact/` with an agent and gets a PR to merge. Its tasks name it, so they never route.
+- `edit.py`: AI edit, an interactive session in which a project's admin changes the project's `.fact/` with an agent and gets a PR to merge. Its tasks name it, so they never route; the route hook (`../hooks/route.py`), which every project must have, answers it for the check's sample tasks.
 - `analyze.py`: an experiment's analysis. One read-only session reads the exposed runs and answers the report. Its tasks name it too.
 - `chat.py`: a gate's chat. A person talks a gate through with a read-only agent on the gated run's branch, which proposes the gate's answer. Its tasks name it too.
 
@@ -15,6 +14,6 @@ The workflows of `_factory`, the project for the work fact does for itself (`*.p
 - A prompt is read from `../prompts/`, in the worker's own checkout, never from the workspace. One that writes `.fact/` gets fact's SDK snapshot with `$sdk_api`.
 - `../project.yaml` holds the name and the `fact` range only. The runner pool is the factory setting `factory.runner_pool`.
 - No name a person chooses starts with `_`: that prefix is fact's own.
-- fact never merges a setup's or an AI edit's PR. A person does.
+- fact never merges an AI edit's PR. A person does. A new project's first `.fact/` is written by the person's own agent, never here (`docs/spec/onboarding.md`).
 
 `uv run python -m fact.sdk.check factory/.fact` checks the folder, as CI does. The workflow tests are in `worker/tests/`.

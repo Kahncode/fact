@@ -1,6 +1,6 @@
 # The project's fact config, on fact's stock workflows; its runs use the sandbox in sandboxes/web/.
 name: storefront
-fact: "~0.27"
+fact: "~0.28"
 extends: stock
 repositories:
   - full_name: acme/storefront

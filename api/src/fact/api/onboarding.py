@@ -1,25 +1,18 @@
 """
-Setting up a new project (`docs/spec/onboarding.md`): its home read from GitHub, its row, its setup task, its PRs.
+Registering a new project (`docs/spec/onboarding.md`): its home read from GitHub, and its row.
 
 New project (`POST /api/v1/projects`, `fact.api.routers.project_onboarding`) reads the home (`read_home`: the App
-reaches it, may push and open PRs there, and it is not archived), registers the project `onboarding` with the home as its
-one repository (`register`, confirmed by the person registering it, `fact.api.repository_confirmations`) and, unless the
-home's `.fact/` already makes it active (`fact.api.onboarding_activation`), opens its setup task and starts it.
-
-The setup task is the project's AI edit (`fact.api.ai_edit`): an edit session task of the factory project
-(`fact:_factory/edit-<n>`) whose subject is the project, whose workflow is `onboard` and which holds New project's
-choices (`create_setup_task`). So reading it, resuming its draft, continuing its open PR and discarding it are AI
-edit's. Abandon closes the PRs its runs left open (`open_prs`, `close_prs`).
+reaches it, may push and open PRs there, and it is not archived) and registers the project `onboarding` with the home as
+its one repository and New project's choices (`register`, the home confirmed by the person registering it,
+`fact.api.repository_confirmations`). Nothing runs for it: its setup is the person's own agent, from the prompt its page
+gives, until its home's `.fact/` makes it active (`fact.api.onboarding_activation`).
 """
-
-from dataclasses import dataclass
 
 import httpx
 from fact.api import organizations
 from fact.api.project_home import HomeAccessError
 from fact.api.repository_confirmations import confirm
-from fact.core.enums import ChangeSetState, OutputType, ProjectStatus
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.enums import ProjectStatus
 from fact.core.github import (
     GitHubAppConfigError,
     GitHubError,
@@ -28,12 +21,9 @@ from fact.core.github import (
 )
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import Project, Repository, Run, RunOutputRow
+from fact.core.models import Project, Repository
 from fact.core.onboarding import OnboardingChoices
-from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings
-from fact.core.task_mirror_models import MirroredTask
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -77,73 +67,31 @@ async def read_home(settings: Settings, home: str) -> str:
 
 
 async def register(  # noqa: PLR0913 - the project's fields, each its own
-    session: AsyncSession, settings: Settings, name: str, home: str, default_branch: str, *, user_id: int | None = None
+    session: AsyncSession,
+    settings: Settings,
+    name: str,
+    home: str,
+    default_branch: str,
+    *,
+    choices: OnboardingChoices,
+    user_id: int | None = None,
 ) -> Project:
     """
-    Add the project `onboarding`, its home its one repository (its workspace while it onboards); not committed.
+    Add the project `onboarding` with New project's `choices`, its home its one repository; not committed.
 
     The home is confirmed by its registration, by `user_id` (the person registering it, `admin` on it). Its organization is `_factory` in a dev environment, else `default` (`fact.api.organizations`).
     """
     organization = await organizations.for_new_project(session, settings, name)
-    project = Project(name=name, home_repo=home, status=ProjectStatus.ONBOARDING, organization=organization)
+    project = Project(
+        name=name,
+        home_repo=home,
+        status=ProjectStatus.ONBOARDING,
+        organization=organization,
+        onboarding_choices=choices.model_dump(mode="json"),
+    )
     session.add(project)
     await session.flush()
     row = Repository(project_id=project.id, full_name=home, role=HOME_ROLE, default_branch=default_branch)
     confirm(row, user_id)
     session.add(row)
     return project
-
-
-async def setup_choices(session: AsyncSession, project: str) -> OnboardingChoices:
-    """Return New project's choices, from the project's newest setup task, closed or not."""
-    query = (
-        select(MirroredTask.onboarding_choices)
-        .where(MirroredTask.project == FACTORY_PROJECT, MirroredTask.onboarding_choices.is_not(None))
-        .where(func.lower(MirroredTask.subject) == project.lower())
-        .order_by(MirroredTask.id.desc())
-        .limit(1)
-    )
-    return OnboardingChoices.stored(await session.scalar(query))
-
-
-@dataclass(frozen=True)
-class OpenPR:
-    repo: str
-    number: int
-    url: str
-
-
-async def open_prs(session: AsyncSession, key: str) -> list[OpenPR]:
-    """Return the PRs of the change sets the task's runs left open: the onboarding PR."""
-    query = (
-        select(RunOutputRow.data)
-        .join(Run, Run.id == RunOutputRow.run_id)
-        .where(func.lower(Run.task_key) == key.lower())
-        .where(RunOutputRow.key == CHANGE_SET_KEY, RunOutputRow.output_type == OutputType.CHANGE_SET)
-        .where(RunOutputRow.state == ChangeSetState.OPEN)
-    )
-    found: dict[tuple[str, int], OpenPR] = {}
-    for data in await session.scalars(query):
-        for pr in (data or {}).get("prs", []):
-            if isinstance(pr, dict) and "repo" in pr and "number" in pr:
-                found[(pr["repo"], int(pr["number"]))] = OpenPR(pr["repo"], int(pr["number"]), str(pr.get("url", "")))
-    return list(found.values())
-
-
-async def close_prs(settings: Settings, prs: list[OpenPR]) -> tuple[list[OpenPR], list[str]]:
-    """Close each PR on GitHub through the App; return those closed and what could not be, for the person."""
-    closed: list[OpenPR] = []
-    errors: list[str] = []
-    for pr in prs:
-        owner, name = split_full_name(pr.repo)
-        try:
-            app = github_app.shared_app(settings)
-            token = await app.installation_token(pr.repo)
-            async with app.api_client(token.token) as client:
-                await client.patch(f"/repos/{owner}/{name}/pulls/{pr.number}", json={"state": "closed"})
-        except (GitHubAppConfigError, GitHubError, httpx.HTTPError) as exc:
-            errors.append(f"cannot close {pr.repo}#{pr.number}: {exc}")
-            continue
-        closed.append(pr)
-        log.info("onboarding_pr_closed", repo=pr.repo, number=pr.number)
-    return closed, errors

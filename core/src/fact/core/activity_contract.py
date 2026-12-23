@@ -65,7 +65,6 @@ __all__ = [
     "RESTORE_SESSION",
     "SAVE_SESSION",
     "SCRIPT_STEP",
-    "SEED_HOME",
     "SHELL_STEP",
     "STEERING_DELIVERED",
     "STORE_RESULT",
@@ -178,8 +177,6 @@ REQUEST_REVIEW = "request_review"
 WAIT_FOR_ANSWER = "wait_for_answer"
 APP_SLUG = "app_slug"
 FIRE_SCHEDULED_TASK = "fire_scheduled_task"  # `fire_schedule`'s one activity: tells the API the task is due
-# the factory's `onboard` workflow (`fact.core.onboarding`): give an empty home its first commit
-SEED_HOME = "seed_home"
 # a `github` pool's run: dispatch the project's runner workflow once and record its Actions run; cancel it at the end
 DISPATCH_GITHUB_RUNNER = "dispatch_github_runner"
 CANCEL_GITHUB_RUNNER = "cancel_github_runner"

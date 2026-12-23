@@ -3,27 +3,22 @@ import { useState } from "react";
 import { useAbandon } from "@/api/onboarding-queries";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
-// Abandon a project's setup (docs/spec/onboarding.md, The page), where planning has Discard: it asks to confirm, then
-// deletes the project, whose name is free again, and closes its PR if the person leaves that ticked.
+// Abandon a project's setup (docs/spec/onboarding.md, What the page shows), there until it is live: it asks to confirm,
+// then deletes the project as Delete project does. Nothing ran, so nothing is left, and the name is free again.
 
 export function AbandonButton({
   project,
-  hasPr,
   onAbandoned,
 }: {
   project: string;
-  /** Its PR is open: the dialog offers to close it. */
-  hasPr: boolean;
   onAbandoned: () => Promise<void>;
 }) {
   const abandon = useAbandon(project, onAbandoned);
   const [confirming, setConfirming] = useState(false);
-  const [closePr, setClosePr] = useState(true);
   return (
-    <>
+    <div className="flex flex-wrap items-center gap-3">
       <Button
         writes
         type="button"
@@ -38,28 +33,15 @@ export function AbandonButton({
       {confirming && (
         <ConfirmDialog
           question={`Abandon ${project}?`}
-          deletes="The project is deleted from fact, and its setup ends. This cannot be undone."
-          stays={
-            hasPr ? (
-              <Checkbox
-                checked={closePr}
-                onChange={(event) => {
-                  setClosePr(event.target.checked);
-                }}
-              >
-                Also close the PR on GitHub
-              </Checkbox>
-            ) : (
-              "The repository stays as it is."
-            )
-          }
+          deletes="The project is deleted from fact. This cannot be undone."
+          stays="The repository stays as it is, with any pull request your agent opened."
           action={`Abandon ${project}`}
           pending={abandon.isPending}
           onCancel={() => {
             setConfirming(false);
           }}
           onConfirm={() => {
-            abandon.mutate(hasPr && closePr);
+            abandon.mutate();
           }}
         />
       )}
@@ -68,6 +50,6 @@ export function AbandonButton({
           Could not abandon: {abandon.error.message}
         </p>
       )}
-    </>
+    </div>
   );
 }

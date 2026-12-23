@@ -39,6 +39,7 @@ UNRECORDED = {
     "POST /api/v1/projects/{project}/edit/prepare": "prepares a session ahead of the first message: no task, no run",
     "POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare": "prepares a session ahead of the first message: no run",
     "POST /api/v1/projects/{project}/tasks/{key:path}/sync": "reads the task again into the mirror, a cache",
+    "POST /api/v1/projects/{project}/onboarding/check": "reads the home's file again, as a push does: no person's edit",
 }
 READS = {"GET", "HEAD", "OPTIONS"}
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)

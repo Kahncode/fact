@@ -1,7 +1,7 @@
 # The project's fact config. `extends: stock`: its workflows, hooks and prompts are fact's own, which a file of this
 # .fact/ at the same path replaces whole.
 name: inventory
-fact: "~0.27"
+fact: "~0.28"
 extends: stock
 repositories:
   - full_name: acme/inventory

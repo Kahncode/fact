@@ -62,7 +62,6 @@ from fact.core.activity_contract import (
     RESTORE_SESSION,
     SAVE_SESSION,
     SCRIPT_STEP,
-    SEED_HOME,
     SHELL_STEP,
     STEERING_DELIVERED,
     STORE_RESULT,
@@ -211,7 +210,6 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     WAIT_FOR_ANSWER: ActivitySpec("control", ANSWER_TIMEOUT, LONG_WAIT_RETRY),
     APP_SLUG: _CONTROL,
     FIRE_SCHEDULED_TASK: _EXTERNAL,  # on `FACTORY_QUEUE`, beside its workflow: one call to the API
-    SEED_HOME: _EXTERNAL,  # idempotent: a home with a commit is left as it is
     DISPATCH_GITHUB_RUNNER: _CONTROL,  # idempotent: an attempt finds the Actions run an earlier one dispatched
     CANCEL_GITHUB_RUNNER: _CONTROL,  # an Actions run already completed is left as it is
 }
