@@ -51,7 +51,7 @@ async def test_a_pause_during_a_session_holds_the_next_runner_step_without_slot_
         assert [s.ask for s in fakes.of(RECORD_RUN_SLOT)] == [False, True]  # no slot: it asks for one
 
         await handle.signal(SLOT_GRANTED)  # the pause ended: no worker runs, the grant waits in the history
-        async with workers(env.client, fakes, STANDARD, cached=False):  # a new worker replays the run
+        async with workers(env.client, fakes, STANDARD):  # a new worker replays the run
             result = await handle.result()
     finally:
         await terminate_if_running(handle)

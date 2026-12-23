@@ -8,7 +8,7 @@ What a run did is not here: each step attempt has a database row with its times,
 
 Every process logs through `fact.core.logging` (structlog over the standard library). `configure_logging` is called once at process start, after any stream redirection, and writes to stdout.
 
-In `local` and `test` the output is for a console; elsewhere each line is JSON carrying its call site. Console tracebacks never show local variables, which hold tokens.
+In `local` and `test` the output is for a console; elsewhere each line is JSON carrying its call site. Console tracebacks never show local variables, which hold tokens. In `test` they are plain, not Rich's: Rich takes about 0.5 s of CPU for one, enough for a workflow logging it to pass Temporal's 2 s deadlock limit on a busy machine.
 
 Records from libraries (uvicorn, temporalio) go through the same processors. uvicorn runs without its own log configuration and access log, so one pipeline owns every line and no request is logged twice.
 

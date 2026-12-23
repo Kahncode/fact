@@ -50,6 +50,12 @@ async def test_version_names_the_apis_and_every_version_with_open_runs_oldest_fi
         (f"{OLD[:12]}+{NEXT_CONFIG}", HOME, NEXT_CONFIG),
     ]
     assert (new["factory_sha"], new["superseded_at"]) == (NEW, None)
+    # what a prompt for a person's coding agent names: the check at the API's commit, the docs of its version
+    assert body["agents"] == {
+        "docs_url": "https://sofact.dev/docs/agents/0.2.0/",
+        "check_command": f'uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@{NEW}'
+        '#subdirectory=sdk" fact-check .fact',
+    }
 
 
 async def test_two_instances_recording_the_same_new_version_at_once_both_start(

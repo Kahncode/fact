@@ -32,6 +32,8 @@ A factory run reads its prompts from the worker's own copy of `factory/.fact/pro
 
 A prompt naming `$sdk_api` gets fact's SDK snapshot (`sdk/api-snapshot.json`): the public names and signatures of `fact.sdk`, the schemas of `.fact/project.yaml` and of a schedule file, the step and harness protocols, and the sandbox contract.
 
+The authoring rules, what fact requires of a `.fact/`, are one text, `factory/.fact/prompts/shared/authoring.md`. AI edit's prompt places it with `$shared_authoring`, and the site's docs for agents publish the same file ([`site/README.md`](../../site/README.md)), so after changing it run `uv run python scripts/agent_docs.py`.
+
 ## Whose run it is
 
 A factory run works for its subject, the project its task names, and access to the run comes from the subject. Writing on it needs `admin` there, while the subject's members and viewers read it.

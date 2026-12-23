@@ -37,15 +37,20 @@ async def until_status(
 
     With `idle`, also wait until the workflow is blocked with nothing in flight (its last event is a completed
     workflow task: no activity, timer or workflow task pending), so every activity it ran before has been called.
-    With `timer` too, a timer it started last may be pending (a wait with a timeout).
+    With `timer` too, a timer it started last may be pending (a wait with a timeout). A busy workflow is not queried:
+    without a cache each query replays its whole history, and those replays slowed the run they waited for.
     """
     settled = {EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED}
     if timer:
         settled.add(EventType.EVENT_TYPE_TIMER_STARTED)
     status: WorkflowStatus | None = None
+    last: EventType.ValueType | None = None
     try:
         async with asyncio.timeout(WAIT_S):
             while True:
+                if idle and (last := await _last_event(handle)) not in settled | CLOSED:
+                    await asyncio.sleep(POLL_S)
+                    continue
                 status = await handle.query(STATUS, result_type=WorkflowStatus)
                 last = await _last_event(handle)
                 if last in CLOSED:
@@ -55,7 +60,8 @@ async def until_status(
                     return status
                 await asyncio.sleep(POLL_S)
     except TimeoutError:
-        msg = f"no matching status after {WAIT_S} s; last status {status}"
+        event = EventType.Name(last) if last is not None else None
+        msg = f"no matching status after {WAIT_S} s; last event {event}, last status {status}"
         raise AssertionError(msg) from None
 
 
