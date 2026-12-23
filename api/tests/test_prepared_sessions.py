@@ -108,7 +108,7 @@ async def test_a_drafts_preparation_restores_its_branch_and_session_and_its_mess
     assert spec.run.task.key == stopped["key"]
     assert spec.run.resumed_session is not None
     assert spec.run.resumed_session.session_id == "s-1"
-    assert {repo.branch for repo in spec.run.repos} == {"fact/fact-acme-plan-1"}  # the work branch
+    assert {repo.branch for repo in spec.run.repos} == {"fact/plan/fact-acme-plan-1"}  # the work branch
     resumed = await plan(client, stopped["key"], "Leave archived items out.")
     assert resumed.json()["run"]["run_id"] == spec.run.run_id
 

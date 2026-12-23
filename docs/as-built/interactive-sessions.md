@@ -107,7 +107,7 @@ A draft is what an uncommitted planning session keeps between runs: its proposal
 
 A session that stops to keep its draft sends no notification and reports nothing to its task: the draft waits in Chats.
 
-A message to the draft starts the task's next run. The run records the message, restores the saved session and resumes it with the message as its first prompt, along with any [instructions for the run](task-holds.md). If the file is missing, it opens a new session from the stored proposal and the handoff note, with the message after them.
+A message to the draft starts the task's next run. The run records the message, restores the saved session and resumes it with the message as its first prompt, along with any [instructions for the run](task-holds.md). If the file is missing, it opens a new session from the stored proposal and, on a task a run worked on, that run's handoff note, with the message after them.
 
 A stored proposal that no longer matches the model is left out, and the agent is told.
 
@@ -115,9 +115,9 @@ A stored proposal that no longer matches the model is left out, and the agent is
 
 `POST /projects/{project}/tasks/{key}/draft/discard` deletes the draft:
 
-1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's repositories. The work branch has the task branch's name, which later runs reuse.
+1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's repositories.
 2. It cancels an open run with the reason `discarded`, whose checkpoints then push nothing, and waits up to 2 minutes for it to end. A push already under way completes, and would recreate a branch deleted before it. A run still stopping is a 503, with nothing deleted.
-3. It deletes the work branch in each repository, through the App.
+3. It deletes the work branch in each repository, through the App: a planning draft's own `fact/plan/<...>`, an AI edit's its session task's branch (`fact.core.tasks.draft_branch`). The task's branch is never touched.
 4. It marks the proposal `discarded` and closes a session task `dropped`.
 
 The runs and the conversation stay. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).

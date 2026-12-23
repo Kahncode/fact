@@ -35,7 +35,7 @@ from fact.core.models import Project, Run
 from fact.core.project_config import ProjectConfig, RepositoryConfig, project_pool
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
-from fact.core.tasks import branch_name, safe_key
+from fact.core.tasks import branch_name, planning_branch, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, workflow_stages
 from sqlalchemy import ColumnElement, or_, select
@@ -78,6 +78,8 @@ class FoundTask:
     )
     # the branch its workspace checks out when not the task's own: a gate's chat reads the gated run's
     branch: str | None = None
+    # a planning session on it (the project's planning workflow): it works on a branch of its own (`planning_branch`)
+    planning: bool = False
     # it runs on the factory's pool, its cost still its subject's (`works_for`): an AI edit of a project whose config
     # does not read, and a gate's chat on a factory run (onboarding), as its gated run
     factory_pool: bool = False
@@ -191,18 +193,26 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     proposal: dict[str, Any] | None = None,
     resumed_session: SavedSession | None = None,
     runner_pool: str | None = None,
+    task_branch: str | None = None,
 ) -> RunInput:
     """
     Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
 
-    `runner_pool`: the key of the pool it runs on when not its project's (an AI edit's, its subject's).
+    `runner_pool`: the key of the pool it runs on when not its project's (an AI edit's, its subject's). A planning
+    session works on its own branch (`planning_branch`), and `task_branch` is the branch an earlier run of the task
+    worked on, which it reads (`fact.api.task_branches`).
 
     The repositories are the task's subject's when it has one, else its project's. `runner_workflow`: the runner
     workflow of the project's pool when it is a `github` one (`RunnerPoolSettings.runner_workflow`), and
     `job_deadline_margin` that pool's own.
     """
     task = found.check.task
-    branch = found.branch or branch_name(task.key, number if found.scheduled else None)
+    if found.branch is not None:
+        branch = found.branch
+    elif found.planning:
+        branch = planning_branch(task.key)
+    else:
+        branch = branch_name(task.key, number if found.scheduled else None)
     workspace = found.subject or Subject(found.ref, found.config.repositories)
     repos = [
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch, role=r.role)
@@ -221,6 +231,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         step_defaults=found.config.step_defaults,
         run_url=run_url,
         handoff_ref=handoff_ref,
+        task_branch=task_branch,
         experiments=run_experiments(found, run_id),
         declared_experiments=sorted(found.config.experiments),
         started_by=started_by,

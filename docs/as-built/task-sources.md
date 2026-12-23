@@ -26,6 +26,8 @@ A key carries its source. `gh:owner/repo#12` is a GitHub issue; `fact:<project>/
 | An internal task fact created | `fact/<safe key>`, shared by its runs |
 | A scheduled task | `fact/<safe key>-<run number>`, fresh for each run |
 
+A planning run on any of them works on a branch of its own, `fact/plan/` followed by the task branch's name without `fact/` (`fact/plan/gh-12`), and only reads the task's ([Planning](planning.md#the-work-branch)).
+
 The safe key replaces every character unsafe in a workflow id, a branch or a URL with `-`.
 
 ## GitHub issues

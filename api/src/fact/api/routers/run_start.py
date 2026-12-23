@@ -40,7 +40,6 @@ from fact.api.routing import pinned
 from fact.api.run_start import (
     FoundTask,
     active_run_id,
-    latest_handoff,
     run_input,
     run_number,
     workflow_type,
@@ -48,6 +47,7 @@ from fact.api.run_start import (
 from fact.api.run_start_checks import _release, _works_for_pool, scheduler_refusal
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
+from fact.api.task_branches import start_handoff
 from fact.api.temporal import connect_temporal
 from fact.api.upgrade_hold import refuse_if_held
 from fact.core.activity_contract import workflow_queue
@@ -234,7 +234,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         run_id = None  # a start Temporal refuses takes the next id
         given = [] if benchmark else await run_instructions.pending(session, run.project_id, run.task_key)
         wants_handoff = body.handoff and not found.scheduled and dry is None  # each scheduled or dry run is new work
-        handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
+        handoff, task_branch = await start_handoff(session, store, found, run, wanted=wants_handoff)
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = run_link(settings, found.ref.name, run.id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
@@ -251,6 +251,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             proposal=draft.proposal if draft else None,
             resumed_session=draft.saved if draft else None,
             runner_pool=works_pool.name if works_pool else None,
+            task_branch=task_branch,
         ).model_copy(
             update={
                 "instructions": [each.instruction for each in given],

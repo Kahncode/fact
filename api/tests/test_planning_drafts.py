@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.routers import planning_drafts
+from fact.core.artifacts import handoff_key
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -24,10 +25,11 @@ from planning_env import (
     planning_app,
     task_row,
 )
-from run_start_env import finish
-from task_repo import PROJECT
+from run_start_env import finish, start
+from task_repo import NEXT, PROJECT
 
-BRANCH = f"/repos/acme/home/git/refs/heads/fact/fact-{PROJECT}-plan-1"
+REFS = "/repos/acme/home/git/refs/heads/"
+BRANCH = f"{REFS}fact/plan/fact-{PROJECT}-plan-1"  # the session's own work branch
 
 
 @pytest.fixture
@@ -127,3 +129,24 @@ async def test_discard_deletes_nothing_while_the_cancelled_run_has_not_ended(
     assert "still stopping" in refused.json()["detail"]
     assert github.deleted == []
     assert (await task_row(app, draft["key"]))[:2] == ("open", None)
+
+
+async def test_a_planning_run_on_a_worked_task_reads_its_branch_and_note_and_discard_leaves_that_branch(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    worked = await start(client, task_key=ISSUE)
+    worked_id = worked.json()["run_id"]
+    await finish(client, worked_id, "failed")
+    app.state.artifacts.put_bytes(handoff_key(worked_id), b"## Handoff\n")
+
+    planned = await plan(client, ISSUE)
+
+    assert planned.status_code == HTTPStatus.CREATED, planned.text
+    spec = temporal.started[-1][1]
+    assert {repo.branch for repo in spec.repos} == {f"fact/plan/gh-{NEXT}"}  # its own, never the task's
+    assert (spec.task_branch, spec.handoff_ref) == (f"fact/gh-{NEXT}", handoff_key(worked_id))
+    await finish(client, planned.json()["run"]["run_id"], "stopped")
+    github = fake_github(monkeypatch)  # the App's answers to Discard alone: the starts read the issue as usual
+    discarded = await discard(client, ISSUE)
+    assert discarded.status_code == HTTPStatus.OK, discarded.text
+    assert github.deleted == [f"{REFS}fact/plan/gh-{NEXT}"]  # the task's branch stays
