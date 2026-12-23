@@ -187,7 +187,7 @@ A change to fact itself (the SDK, a harness adapter) is a task on fact, not an e
 
 ### Created with AI edit
 
-**New experiment** opens [AI edit](ui-chats.md) with an experiment's prompt. The agent writes the declaration and the branch in workflow code, and its PR is reviewed like any `.fact/` change. While AI edit cannot run, the button is **Copy prompt for your agent**, with the same prompt ([AI edit](ui-chats.md#ai-edit)).
+**New experiment** opens [AI edit](ui-chats.md) with an experiment's prompt. The agent writes the declaration and the branch in workflow code, and its PR is reviewed like any `.fact/` change. It runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent), with the same prompt.
 
 ### Analysis is an agent
 
@@ -209,7 +209,7 @@ The report is the run's `report` output. The experiment's page shows the latest.
 
 **Stop** opens it to remove the branch and the experiment, and the override when nothing else in it differs from the base.
 
-Both end in a PR. While AI edit cannot run, each is **Copy prompt for your agent** instead.
+Both end in a PR. Each runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent).
 
 ## The Improve tab
 

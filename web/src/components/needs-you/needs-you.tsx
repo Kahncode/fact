@@ -127,7 +127,7 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
 function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
   const runId = need.run_id ?? "";
   return (
-    <NeedsYouCard reason="Its pull request waits for your review." body={reasonsList(need.body)}>
+    <NeedsYouCard reason="The pull request waits for your review." body={reasonsList(need.body)}>
       {(run?.prs ?? []).map((pr) => (
         <Button key={pr.url} size="sm" asChild>
           <a href={pr.url} target="_blank" rel="noreferrer">

@@ -44,10 +44,10 @@ Each project has a home repository that holds its `.fact/`:
 
 - `fact`: the range of fact versions the config works with ([workflow versions](workflow-versions.md)).
 - `workflows.plan`: the workflow that Plan and New task start, named as a scheduled task names its own. There are no categories of workflow.
-- `step_defaults`: step limits (timeout, turns, permission mode) per step executor, over the defaults in the SDK's code. It never sets a harness or a model, which only workflow code names (a person picks among those a chat's step [offers](harnesses.md#a-person-picks-among-the-choices-a-chat-offers)).
+- `step_defaults`: step limits (timeout, turns, permission mode, and for an agent step `max_continuations`, how often a session resumes past a limit) per step executor, over the defaults in the SDK's code ([monitors](observability.md#monitors)). It never sets a harness or a model, which only workflow code names (a person picks among those a chat's step [offers](harnesses.md#a-person-picks-among-the-choices-a-chat-offers)).
 - `classify`: path globs added to those of every `ChangeSet` of the project. A shared workflow can then name no path ([change sets](change-sets.md)).
 - `planning.direct_paths`: the only paths a planning session's commit may change.
-- `pools` and `runner_pool`: the project's pools, any number, and the one its runs use ([runner pools](runner-pools.md)).
+- `pools`: the project's pools, any number, each with its priority; its runs use all of them, the highest first ([runner pools](runner-pools.md#a-projects-pools-have-priorities)).
 
 How a change set merges is not here: each workflow sets it in its code, so two workflows of a project can differ.
 

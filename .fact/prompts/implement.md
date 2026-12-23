@@ -20,9 +20,9 @@ $context
 ## Checking your work
 
 - Run each repository's lint and format checks: they take seconds, and a failure costs a whole round later.
-- Run only the tests relevant to what you changed: the tests of the code you touched and of what directly depends on it, a single file or test while you iterate. Never run the whole suite: it takes minutes, and fact runs the full checks itself once you finish and sends you any failure to fix.
+- Run only the tests relevant to what you changed: the tests of the code you touched and of what directly depends on it, a single file or test while you iterate. Never run the whole suite, and a package's whole test folder counts as the whole suite: run the test files of what you changed, even when the change spans several packages. The suite takes minutes, and fact runs the full checks itself once you finish and sends you any failure to fix.
 - If a check fails for a reason of the machine and not of your change (network or DNS, a package registry, a missing tool, disk space, Docker, a version mismatch: the error is about the environment and its traceback never reaches a file you changed): never edit code or tests to get around it. Answer `blocked` with the command and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
-- Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
+$shared_waiting
 
 ## Leaving work for later
 

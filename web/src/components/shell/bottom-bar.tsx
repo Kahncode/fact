@@ -1,5 +1,5 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 
 import { Icon } from "@/components/icons";
 import { useProjectSummaries } from "@/components/projects/summary";
@@ -57,9 +57,24 @@ function BarLink({
   );
 }
 
-/** More: the project's other tabs, in a sheet; current while one of them is open. */
-function More({ project, tabs }: { project: string; tabs: readonly Tab[] }) {
-  const [open, setOpen] = useState(false);
+/** Whether More's sheet is open, and its setter. */
+type MoreOpen = [boolean, Dispatch<SetStateAction<boolean>>];
+
+/**
+ * More: the project's other tabs, in a sheet; current while one of them is open. Its open state is `BottomBar`'s: the
+ * bar a signed-out visitor sees turns into a signed-in person's once the session is known, and a sheet opened before
+ * that stays open.
+ */
+function More({
+  project,
+  tabs,
+  state,
+}: {
+  project: string;
+  tabs: readonly Tab[];
+  state: MoreOpen;
+}) {
+  const [open, setOpen] = state;
   const matchRoute = useMatchRoute();
   const current = tabs.some((tab) =>
     matchRoute({ to: tab.to, params: { project }, fuzzy: !tab.exact }),
@@ -118,7 +133,7 @@ function useNeedsYou(project: string): number {
   return summaries.find((summary) => summary.project.name === project)?.needsYou ?? 0;
 }
 
-function ProjectBar({ project }: { project: string }) {
+function ProjectBar({ project, more }: { project: string; more: MoreOpen }) {
   const tabs = useProjectTabs();
   const yourTurn = useYourTurnCount(project);
   const needsYou = useNeedsYou(project);
@@ -130,13 +145,13 @@ function ProjectBar({ project }: { project: string }) {
         .map((tab) => (
           <BarLink key={tab.label} tab={tab} project={project} count={counts[tab.label]} />
         ))}
-      <More project={project} tabs={tabs.filter((tab) => !BAR_TABS.has(tab.label))} />
+      <More project={project} tabs={tabs.filter((tab) => !BAR_TABS.has(tab.label))} state={more} />
     </Bar>
   );
 }
 
 /** A signed-out visitor of a public project reads no project summaries: no Inbox count. */
-function PublicProjectBar({ project }: { project: string }) {
+function PublicProjectBar({ project, more }: { project: string; more: MoreOpen }) {
   const tabs = useProjectTabs();
   return (
     <Bar label="Project">
@@ -145,7 +160,7 @@ function PublicProjectBar({ project }: { project: string }) {
         .map((tab) => (
           <BarLink key={tab.label} tab={tab} project={project} />
         ))}
-      <More project={project} tabs={tabs.filter((tab) => !BAR_TABS.has(tab.label))} />
+      <More project={project} tabs={tabs.filter((tab) => !BAR_TABS.has(tab.label))} state={more} />
     </Bar>
   );
 }
@@ -166,6 +181,11 @@ function HomeBar() {
 /** The bottom bar of the page: a project's tabs inside one, Home's elsewhere. */
 export function BottomBar({ project }: { project: string | undefined }) {
   const { signedIn } = useAllowed();
+  const more = useState(false);
   if (project === undefined) return signedIn ? <HomeBar /> : null;
-  return signedIn ? <ProjectBar project={project} /> : <PublicProjectBar project={project} />;
+  return signedIn ? (
+    <ProjectBar project={project} more={more} />
+  ) : (
+    <PublicProjectBar project={project} more={more} />
+  );
 }

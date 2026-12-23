@@ -12,26 +12,26 @@ Plain strings only, so workflow code (`fact.sdk`) can import this module.
 
 NEEDS_HUMAN = "fact:needs-human"
 # how a person releases a held task, in the UI's words
-RELEASE_HINT = "Reschedule it from its Needs you card in fact (your inbox, or the task's page)"
+RELEASE_HINT = "Reschedule the task from its Needs you card in fact (your inbox, or the task's page)"
 
 # why each run end the scheduler does not retry holds its task
 HELD_ENDS: dict[str, str] = {
-    "stopped": "its run was stopped",
-    "needs_human": "its run needs you",
-    "pr_opened": "its run ended with a PR open for review",
-    "closed": "its PR was closed without merging",
+    "stopped": "the run was stopped",
+    "needs_human": "the run needs you",
+    "pr_opened": "the run ended with a PR open for review",
+    "closed": "the PR was closed without merging",
 }
 
 
 def failure_cap_reason(failed: int) -> str:
-    return f"its last {failed} runs failed in a row"
+    return f"the last {failed} runs failed in a row"
 
 
 def held_text(task_key: str, reason: str) -> str:
     """Say why the task is held and what a person does about it: the comment and the notification body."""
     text = (
-        f"**Needs you.** {reason[:1].upper()}{reason[1:]}. fact will not start this task again until you act: open its last run, then choose"
-        f" **Reschedule** on its Needs you card in fact (your inbox, or the task's page)."
+        f"**Needs you.** {reason[:1].upper()}{reason[1:]}. fact will not start this task again until you act: open the last run, then choose"
+        f" **Reschedule** on the task's Needs you card in fact (your inbox, or the task's page)."
     )
     if task_key.startswith("fact:"):  # an internal task's label is on its row, which no person edits
         return text

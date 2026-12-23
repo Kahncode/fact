@@ -15,12 +15,12 @@ Both are read from state and gone as soon as their cause is. The banner takes er
 
 | # | Case | Severity | Admin's action |
 | --- | --- | --- | --- |
-| 1 | **Config refused** | Error while no version of the project runs, else warning: "runs use the previous version" | **Fix with AI** or **Copy prompt for your agent**, **Open `<file>`** |
+| 1 | **Config refused** | Error while no version of the project runs, else warning: "runs use the previous version" | **Fix with AI**, **Open `<file>`** |
 | 2 | **Held by a factory problem** | Error | None: the factory's admins see it on Home |
 | 3 | **Repository to confirm** | Error while no version runs, else warning | **Confirm**, for an admin who is `admin` on it on GitHub |
 | 4 | **No runner connected** to its pool | Error | **Connect a runner**: Settings, scrolled to Runners (`settings#runners`) |
 | 5 | **A runner's problem** | Error while no runner of the pool can take work, else warning: "other runners carry on" | **Open Runners** |
-| 6 | **Deprecated uses in `.fact/`** | Warning | **Fix with AI** or **Copy prompt for your agent** |
+| 6 | **Deprecated uses in `.fact/`** | Warning | **Fix with AI** |
 | 7 | **Runner pool paused by its usage reserve**, until a reset | Warning | **Resume** |
 | 8 | **Daily budget reached**, until 00:00 UTC | Warning | **Lift for today** |
 | 9 | **Project paused** | Info | **Resume** |
@@ -94,7 +94,7 @@ The card reads "Needs you: fix `.fact/` in `<home>`; this ends once a fixed vers
 
 - **Open `<file>`** opens the file at its line, at the refused commit on GitHub, or the `.fact/` folder when no file is known.
 - **Fix with AI** opens [AI edit](ui-chats.md) with its first message prefilled and editable: the whole error, the file and line, the refused commit with its link, the factory's fact version, and what fixed means.
-- While AI edit cannot run, because `.fact/project.yaml` does not read or no runner of the project is connected, the card has **Copy prompt for your agent** instead: the same text, with the link to fact's [docs for agents](site.md#docs), for the person's own coding agent ([AI edit](ui-chats.md#ai-edit)).
+- Fix with AI runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent): the same text becomes the prompt for the person's own agent, with the link to fact's [docs for agents](site.md#docs). While AI edit cannot run, only With your agent is offered.
 
 Fixed means that `fact-check` passes, the sandbox builds, and the range includes the factory's version with the workflows passing the check at it.
 

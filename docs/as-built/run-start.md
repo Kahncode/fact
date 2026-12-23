@@ -78,11 +78,15 @@ Routing fails when the hook raises, answers something that is not a workflow of 
 | The start | What happens |
 | --- | --- |
 | Scheduled | no run is made, the task is [held](task-holds.md#routing-holds) with the error, 409 |
-| A person's | nothing is held; 409 with the error, 502 for a timeout |
+| A person's | nothing is held; 409 with the error |
+| Scheduled, on a timeout when a worker took the call | nothing is held; 409, and the scheduler tries the task again on its next pass |
+| A person's, on a timeout when a worker took the call | nothing is held; 502 saying the runner was too slow to answer |
 | Either, on a timeout when no worker took the call | nothing is held; 409 saying that no runner is connected, or which connected ones do not run the project and their hold |
 | Either, when Temporal refuses the call | nothing is held; 502 |
 
-After a timeout, `route` reads the call's own history in Temporal: with no workflow task ever started, no worker took it. Why not the heartbeats: a runner can be connected and not run the project. A history that cannot be read counts as a hook too slow.
+After a timeout, `route` reads the call's own history in Temporal: with no workflow task ever started, no worker took it. Why not the heartbeats: a runner can be connected and not run the project. A history that cannot be read counts as a worker that took it.
+
+Why a late answer holds nothing: the check already called the hook over sample tasks and got a workflow for each, and a hook is pure, so a late answer is the runner's load. A hold would send a person to fix code that works, and nothing but a person would release it.
 
 ## The run row
 

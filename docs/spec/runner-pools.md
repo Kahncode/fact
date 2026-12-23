@@ -10,7 +10,7 @@ A pool belongs to one project or one organization and serves no one else, since 
 
 The factory has no pool of its own: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
 
-A project declares any number of pools by name, for machines in two places for example, and names the one its runs use as `runner_pool`.
+A project declares any number of pools by name, for machines in two places or accounts of two people for example, and its runs use all of them, by [priority](#a-projects-pools-have-priorities).
 
 A pool is keyed `<project>/<pool>` everywhere: its pause, capacity, heartbeats, tokens and queues. A name is unique within its project.
 
@@ -40,6 +40,61 @@ A runner offers slots for a project only while it runs that project's workflows.
 Why: a runner's heartbeat alone proves only that its process is up. Tasks started on one that does not run the project would wait for nobody.
 
 `fact runner join` enrols a machine: [connecting a runner](connecting-a-runner.md). `fact dev` starts a runner itself.
+
+## A project's pools have priorities
+
+A project's runs go to its pools in order of priority: `priority`, an integer each pool states in `.fact/project.yaml`, higher first, 0 by default. A person who brings a friend's machines and Claude account to a project gives them their own pool, with a higher priority than their own, so the friend's account is used first and theirs only once it cannot take more.
+
+Why pools and not runners ranked within one pool: a pool is the party that pays, and its pause is one value written by the party that sees the usage ([Pool pause, not account usage in the factory](#pool-pause-not-account-usage-in-the-factory)). Two accounts in one pool would pause each other.
+
+See [A project's runs use all its pools, by priority](../adr/2026-12-23-a-projects-runs-use-all-its-pools-by-priority.md).
+
+### Strict priority
+
+A slot goes to the highest priority pool that can take the run: a long-lived runner connected, not paused, a free slot advertised, under its own `max_concurrent_runs`. A lower pool gets work only while every higher one cannot.
+
+Why strict and not weighted: the point is to spend one party's capacity before another's, and a ratio would spend both.
+
+Pools of equal priority form one tier. Its next run goes to the pool with the fewest of the project's runs holding a slot, then to the one given a slot longest ago, the rule a machine's slots follow, so work spreads over both.
+
+Each pool keeps its own cap. The project has no cap of its own: its runs at once are at most the sum of its pools' caps.
+
+### The pool is chosen at every grant
+
+A run takes a pool when it is granted a slot: at its start, and each time it asks for its slot back after a [long wait](runs.md#long-waits). A run whose pool is paused, by a person, its runner's usage reserve or a session its account refused, holds at its next step that needs the runner, gives back its slot and workspace, and is granted a slot in the next pool that can take it. The saved session resumes there.
+
+Why: the workspace is gone at that point, so nothing ties the run to its machine, and the work goes on with the account that has usage left instead of waiting for a reset.
+
+A run that holds a workspace never changes pool or machine.
+
+A session resumes on the new pool when its harness can resume it there. Otherwise the next agent step starts a new session from the run's handoff note: a move to another harness, or a resume another account refuses. It is best effort, and starting over is accepted.
+
+### No preemption
+
+A pool that becomes free never takes a run from a lower one. A run on a lower pool moves only when it next gives its slot back on its own.
+
+Why: interrupting a step loses its turn and pays for it twice, as with a pause.
+
+### Runs past the cap follow the same order
+
+A person's start, and a run a person waits on (planning, onboarding, a chat), take the highest priority pool with a connected runner that is not paused. They still ignore its cap and its advertised slots. When every pool is paused, they take the highest with a connected runner, as a single paused pool does today.
+
+Why skip a paused pool here: with several, the paused one is the account near its limit, and another account can serve the person at once.
+
+### What a pool's runs record
+
+Each step records the pool and the machine it ran on, so a run's cost can be summed per pool, such as what a friend's account paid.
+
+### A pool is trusted with its whole project
+
+A pool token reaches every run of its project, not only the runs on its pool. The admin who adds a pool trusts its machines with the whole project.
+
+Why: every long-lived runner of the project runs its workflows, all runs included, so a token narrowed to one pool's runs would protect nothing.
+
+A pool has no budget of its own. The project's daily budget covers all its pools, and the party behind a pool limits what it gives with its own runner: its slots, its usage reserve, or pausing the pool.
+
+### Still open
+
 
 ## A runner decides how it runs a pool
 
@@ -108,11 +163,30 @@ The end of a pause is caught by the next scheduling pass: a task sync, or a pers
 
 A runner of the pool pauses it with its pool token. An admin of the pool's project, or a factory admin, pauses and resumes it, in the project's Settings.
 
-A person's pause has no end: it lasts until a person resumes it. Only a runner's pause has a time.
+A person's pause has no end: it lasts until a person resumes it. A runner's pause for usage has a time. A pause for a [runner configuration error](#a-runner-configuration-error-pauses-its-pool) has no end either.
 
 A runner may only move a pause's end later, never earlier, so a stale sender cannot reopen a pool.
 
 A person's Resume clears a runner's pause too.
+
+### A runner configuration error pauses its pool
+
+A runner configuration error says a machine of the pool is not set up for the work it was given, which only a person can fix. `RunnerConfigurationError` is its class in `fact.sdk`. fact raises its subclasses, such as a missing secret or a credential the provider refuses, and a workflow raises one of its own for anything its steps need from the machine, such as a deploy key.
+
+It is a project error, never a factory error: the project's admin set the pool up, and fact works as designed.
+
+When a step raises one:
+
+- the step ends, the run is not retried on that pool, it does not count toward the task's failure cap, and the task is not held;
+- fact pauses the pool with no end, the reason naming the machine and what it lacks; only a person resumes it, the project's admin or a factory admin;
+- it is a [project problem](project-problems.md), with one notification to the project's admins;
+- the run enters a long wait and is granted a slot in the next pool that can take it, by [priority](#a-projects-pools-have-priorities).
+
+Why the whole pool and with no end: every pool must be set up right to take runs, and a pool is usually one party's machines. The pause already exists, and a hold per machine would be new machinery for little gain. A machine of the pool that is set up right waits with it.
+
+Why not a failure: a missing secret says nothing about the task, and as failures it would fail every ready task until each reached its failure cap.
+
+The audit log records the pause as the pool's, naming the machine and the step.
 
 ### Pool pause, not account usage in the factory
 
@@ -120,7 +194,9 @@ The pause is one value per pool, written by the party that can see the usage, so
 
 Usage reported in heartbeats would not hold: the worker generations of a machine share it, and an older one's report would reopen a paused pool.
 
-### The Claude usage reserve
+### The usage reserve
+
+The reserve covers every subscription a harness fact ships signs in with: Claude's and Codex's, with the same defaults. A plan has the windows its provider gives it, a five-hour one, weekly ones, or weekly ones alone, and the reserve watches those it has.
 
 Every runner process on a machine, a draining generation's included, learns its account's windows from the stream of each agent step it runs, and pauses from them.
 

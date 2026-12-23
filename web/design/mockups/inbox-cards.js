@@ -38,7 +38,7 @@
     review: (reasons) =>
       needsCard({
         look: "prs_ready",
-        reason: "Its pull request waits for your review.",
+        reason: "The pull request waits for your review.",
         body: reasons,
         actions: btn("Review PR #418", { variant: "default", size: "sm", icon: "pr" }) + btn("Open the run", { size: "sm", icon: "runs", to: ["run"] }),
       }),
