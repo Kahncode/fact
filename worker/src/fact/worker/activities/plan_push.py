@@ -5,7 +5,7 @@ The planning half of the push activities (`PushActivities` extends this class wi
 reaches the default branch before the session's commit. A session limited to paths (`allowed_paths`, AI edit's
 `.fact/**`) is checked first, as any limited step's (`fact.worker.path_limit.refuse_outside`): a change outside restores
 the clones to their heads at the turn's start and pushes nothing. It commits what each clone holds, then pushes each
-work branch (`fact/<safe key>`, the run's task branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a
+work branch (the session's own, `fact/plan/<...>` for planning, never the task's branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a
 rejection is a foreign head, as for any task branch), and records on its step what the work branch changes against the
 default branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A
 clone with the merge of a commit stopped on a conflict pushes nothing (`conflict`, until the agent commits the merge).

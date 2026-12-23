@@ -22,7 +22,7 @@ Path limits are `PathLimitSteps`' (`fact.sdk.path_limits`), which `CheckpointSte
 
 A planning run checkpoints in `planning` mode instead (`docs/spec/planning-sessions.md`, The planner; set by its
 workflow), with a paths limit when its session has one (`Interactive(paths=...)`, AI edit's `.fact/**`) but never a
-read-only one: it commits what the clones hold and pushes the session's work branch (`fact/<safe key>`) as any run's
+read-only one: it commits what the clones hold and pushes the session's work branch (`fact/plan/<...>`, `fact.core.tasks.planning_branch`) as any run's
 task branch, never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose
 commit's merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next
 checkpoint, for the step's next turn to be told; it never ends the run. A planning run stopped by Discard (the reason
@@ -95,7 +95,7 @@ def wip_message(stage_id: str, attempt: int, step: StepResult | None, *, stopped
 
 class CheckpointSteps(PathLimitSteps):
     dirty: list[str] | None = None  # the last checkpoint's repositories with uncommitted changes (None: not read)
-    planning: bool = False  # a planning run: commit what the clones hold, push the work branch (`fact/<safe key>`)
+    planning: bool = False  # a planning run: commit what the clones hold, push the work branch (`fact/plan/<...>`)
     refused: str | None = (
         None  # the last checkpoint's paths outside its step's limit (`Agent(paths=...)`, `converse`), nothing pushed
     )

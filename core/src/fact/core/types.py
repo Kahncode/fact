@@ -211,6 +211,8 @@ class RunInput(_Model):
     # "" without `ui.url`
     run_url: str = ""
     handoff_ref: str | None = None  # artifact key of the handoff note the task's last run left, if any
+    # a planning run's: the branch the task's last run that was no planning run worked on, fetched to read, never written
+    task_branch: str | None = None
     # a continued planning session's stored proposal: the `proposal` output of the task's last planning run, when it
     # ended uncommitted (abandoned, expired); its interactive step starts from it
     proposal: dict[str, Any] | None = None

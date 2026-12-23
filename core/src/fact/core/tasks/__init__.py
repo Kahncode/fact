@@ -30,6 +30,7 @@ from fact.core.tasks.base import (
 from fact.core.tasks.github_issues import GitHubIssuesSource
 from fact.core.tasks.internal import InternalTask, InternalTasks, InternalTaskSource
 from fact.core.tasks.views import TaskState, TaskView
+from fact.core.tasks.work_branches import draft_branch, planning_branch
 
 __all__ = [
     "ANALYZE_TASK_PREFIX",
@@ -49,6 +50,7 @@ __all__ = [
     "analyze_task_name",
     "branch_name",
     "dependency_key",
+    "draft_branch",
     "drop_comment",
     "gate_chat_name",
     "gate_of_chat",
@@ -60,6 +62,7 @@ __all__ = [
     "is_issue",
     "is_session_task",
     "parse_key",
+    "planning_branch",
     "safe_key",
     "session_task_number",
     "source_for",

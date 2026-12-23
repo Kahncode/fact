@@ -271,3 +271,17 @@ async def test_a_continued_session_starts_from_its_stored_proposal() -> None:
     assert "Your proposal from the last session" in opening
     assert PROPOSAL["create"][0]["title"] in opening  # the opening turn reads it
     assert [p["create"][0]["title"] for p in _proposals(fakes)] == [PROPOSAL["create"][0]["title"]]  # stored again
+
+
+async def test_a_session_on_a_worked_task_is_told_the_branch_it_reads() -> None:
+    planner, fakes = Planner([{"reply": "Read the run's code.", "plan_complete": False}], []), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, run_input().model_copy(update={"task_branch": "fact/gh-12"}), "run-plan-worked")
+        try:
+            await _waiting(handle, 1)
+        finally:
+            await terminate_if_running(handle)
+
+    opening = planner.turns[0].instructions_context or ""
+    assert "`origin/fact/gh-12`" in opening  # where the run's code is, to read; its note is in the task block

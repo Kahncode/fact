@@ -23,6 +23,7 @@ from fact.sdk.run_instructions import with_run_instructions
 
 OPENING = "Start on this session's task, as your instructions say."  # a session opened on a task without a message
 NOTES = "## Since your last turn"  # the notes, in a command turn's instructions
+TASK_CODE = "## The task's code"  # a planning session's section on the branch a run of its task worked on
 
 
 def opening_prompt(run_input: RunInput, context: str, *, takes: bool, restored: bool, planning: bool) -> str:
@@ -48,6 +49,26 @@ def _opening_message(run_input: RunInput) -> str:
     task = run_input.task
     first = is_session_task(task.key) and run_input.proposal is None and not run_input.opening_context
     return task.body if first and task.body.strip() else OPENING
+
+
+def with_task_branch(run_input: RunInput, context: str) -> str:
+    """
+    Return a planning session's context naming the branch a run of its task worked on (`RunInput.task_branch`).
+
+    The session works on its own branch and only reads that one; the run's handoff note is in the task block.
+    """
+    branch = run_input.task_branch
+    if branch is None:
+        return context
+    section = (
+        f"{TASK_CODE}\n\nA run already worked on this task. Its code is on the branch `{branch}`, fetched in each "
+        f"repository it pushed to as `origin/{branch}` (`git log`, `git diff` and `git show` against it); the handoff "
+        "note it left, if any, is in the task block. You only read that branch: never check it out, merge it, commit "
+        "to it or push it. You work on the session's own branch, started from the default branch. A change the task's "
+        "code needs (a fix, or a spec change its run must make with the code) goes into the instructions for its next "
+        "run: say it in your reply, for the person to send to the task in fact."
+    )
+    return f"{context}\n\n{section}".strip()
 
 
 def turn_message(notes: Sequence[str], text: str, instructions: str | None) -> tuple[str, str | None]:
