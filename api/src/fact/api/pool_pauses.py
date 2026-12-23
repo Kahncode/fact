@@ -13,8 +13,11 @@ tests replace to move the clock.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
+from fact.api import audit
 from fact.core.model_columns import utcnow
+from fact.core.models import Run
 from fact.core.pool_pause import NO_END, SET_BY_FACT, PoolPause
 from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_models import PoolPause as PoolPauseRow
@@ -68,6 +71,19 @@ async def set_pause(  # noqa: PLR0913 - what a pause is made of
     With `only_later`, keep a stored one that ends at or after `until` (one without end always does). `anew`: the pool
     counts as paused from now, though it was already.
     """
+    try:
+        pause, changed = await _put(session, pool, until, reason, set_by, only_later=only_later, anew=anew)
+        await session.commit()
+    except IntegrityError:  # another sender stored the pool's first pause meanwhile: decide against it
+        await session.rollback()
+        return await set_pause(session, pool, until, reason, set_by, only_later=only_later, anew=anew)
+    return pause, changed
+
+
+async def _put(  # noqa: PLR0913 - what a pause is made of
+    session: AsyncSession, pool: str, until: datetime | None, reason: str, set_by: str, *, only_later: bool, anew: bool
+) -> tuple[PoolPause, bool]:
+    """Do what `set_pause` says in the caller's transaction, which it commits."""
     ends, at = NO_END if until is None else _aware(until), now()
     row = await session.get(PoolPauseRow, pool, populate_existing=True)
     if row is not None and only_later and (row.no_end or _aware(row.paused_until) >= ends):
@@ -78,23 +94,29 @@ async def set_pause(  # noqa: PLR0913 - what a pause is made of
     going = not anew and row.paused_until is not None and (row.no_end or _aware(row.paused_until) > at)
     row.since = _aware(row.since or row.set_at) if going else at  # one pause follows another: paused since then
     row.paused_until, row.no_end, row.reason, row.set_by, row.set_at = ends, until is None, reason, set_by, at
-    try:
-        await session.commit()
-    except IntegrityError:  # another sender stored the pool's first pause meanwhile: decide against it
-        await session.rollback()
-        return await set_pause(session, pool, until, reason, set_by, only_later=only_later, anew=anew)
     return _model(row), True
 
 
-async def pause_misconfigured(session: AsyncSession, pool: str, reason: str) -> tuple[PoolPause, bool]:
+async def pause_misconfigured(
+    session: AsyncSession, pool: str, reason: str, run: Run, detail: dict[str, Any]
+) -> tuple[PoolPause, bool]:
     """
     Pause the pool for a runner configuration error until a person resumes it; return it, and whether it says more.
 
-    False when it was paused for this very reason already, as by another run on the same machine.
+    False when it was paused for this very reason already, as by another run on the same machine. One that says more is
+    in the pool's audit log with `detail`, as what a step of `run` raised, in the same transaction as the pause.
     """
     row = await session.get(PoolPauseRow, pool)
     told = row is not None and row.no_end and row.set_by == SET_BY_FACT and row.reason == reason
-    pause, _ = await set_pause(session, pool, None, reason, SET_BY_FACT, only_later=False, anew=True)
+    try:
+        pause, _ = await _put(session, pool, None, reason, SET_BY_FACT, only_later=False, anew=True)
+        if not told:
+            audit.record_pool(session, pool, "pool.pause", run, detail)
+        await session.commit()
+    except IntegrityError:  # as in `set_pause`; the rollback expired `run`
+        await session.rollback()
+        await session.refresh(run)
+        return await pause_misconfigured(session, pool, reason, run, detail)
     return pause, not told
 
 

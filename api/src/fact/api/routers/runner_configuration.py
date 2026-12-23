@@ -11,7 +11,7 @@ from another run or an activity's retry, records and notifies nothing more.
 
 from typing import Annotated
 
-from fact.api import audit, pool_pauses
+from fact.api import pool_pauses
 from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
@@ -53,10 +53,8 @@ async def pause_misconfigured_pool(
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {project.name} has no runner pool to pause")
     name = project.name
     reason = f"runner `{body.machine}`: {body.reason}" if body.machine else body.reason
-    pause, changed = await pool_pauses.pause_misconfigured(session, pool, reason)
+    detail = {"machine": body.machine, "step": body.stage_id, "reason": body.reason}
+    pause, changed = await pool_pauses.pause_misconfigured(session, pool, reason, run, detail)
     if changed:
-        detail = {"machine": body.machine, "step": body.stage_id, "reason": body.reason}
-        audit.record_pool(session, pool, "pool.pause", run, detail)
-        await session.commit()
         background.add_task(keep_soon, settings, request.app.state.sessions, [name])
     return pause
