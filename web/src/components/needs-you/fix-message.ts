@@ -9,6 +9,8 @@ export interface Fix {
   /** The refusal; none for uses the check warns of, which refuse nothing. */
   refusal: Schemas["Refusal"] | undefined;
   error: string;
+  /** An error a workflow's code raised in a run, at the refusal's file and line: nothing refused `.fact/`. */
+  raised?: boolean;
 }
 
 const CHECK = "python -m fact.sdk.check .fact";
@@ -17,6 +19,7 @@ const CHECK = "python -m fact.sdk.check .fact";
 export function fixMessage({
   refusal,
   error,
+  raised,
   home,
   factVersion,
   check = CHECK,
@@ -32,9 +35,12 @@ export function fixMessage({
     ? `${refusal.file}${refusal.line ? `, line ${String(refusal.line)}` : ""}`
     : "not known: the error names no file";
   const sandbox = refusal?.sandbox ? `the sandbox \`${refusal.sandbox}\`` : "the sandbox";
+  const refused = raised
+    ? `A workflow of ${home} raised an error in its code, which ended its run and paused the runner pool. Fix it.`
+    : `fact refused \`.fact/\` of ${home}${at}. Fix it.`;
   return [
     refusal
-      ? `fact refused \`.fact/\` of ${home}${at}. Fix it.`
+      ? refused
       : `\`.fact/\` of ${home} uses what fact deprecated. Move it to the replacements.`,
     "",
     refusal ? "The error:" : "What is deprecated:",

@@ -63,6 +63,7 @@ async def test_a_new_project_starts_no_run_and_its_page_gives_what_the_prompt_is
     assert set(files) == {".fact/project.yaml", ".fact/repo.yaml"}
     starter = yaml.safe_load(files[".fact/project.yaml"])
     assert (starter["name"], starter["extends"], starter["runner_pool"]) == (NAME, "stock", "default")
+    assert starter["fact"] == ">=" + VERSION.rsplit(".", 1)[0]  # a minimum alone, so a new minor asks nothing of it
     assert starter["repositories"][0]["default_branch"] == "trunk"
     assert "task_source" not in starter  # fact's own tasks, as New project chose
     detail = (await client.get(f"/api/v1/projects/{NAME}")).json()

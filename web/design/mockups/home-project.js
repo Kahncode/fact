@@ -71,6 +71,7 @@
     "No runner connected": () => H.BANNERS.noRunner + home({ rows: [], q: "noRunner", w: "quiet", done: FINISHED.slice(0, 1) }),
     "Machine not set up": () => H.BANNERS.misconfigured + home({ rows: mine.slice(0, 2), q: "paused" }),
     "Daily budget reached": () => H.BANNERS.budget + home(),
+    "Workflow code error": () => H.BANNERS.codeError + home({ rows: mine.slice(0, 2), q: "paused" }),
     "Just set up": () => home({ rows: [], q: "empty", w: "empty", done: [] }),
     "Read viewer": () => H.BANNERS.viewer + home(),
     "Public visitor": () => H.BANNERS.public + home(),

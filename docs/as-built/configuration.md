@@ -157,6 +157,8 @@ fact and its SDK share one semver version, the root `pyproject.toml`'s. Before 1
 
 Ranges use npm's syntax without pre-releases: `~0.1`, `^0.2`, `>=0.1 <0.3`, a bare `0.1`, and `||` between alternatives.
 
+Before 1.0 a project declares a minimum alone: onboarding's starter writes `>=` the factory's minor, as do fact's own `.fact/` folders. What a newer fact breaks shows in the check, or as a [workflow code error](run-lifecycle.md#workflow-code-errors). An upper bound a project writes still refuses.
+
 A project whose range excludes the factory's version is not loaded: the scheduler holds its tasks and `POST /runs` answers 409. When only a newer fact satisfies the range the factory is the one to upgrade, and the refusal is the factory's problem rather than the project's ([workflow versions](workflow-versions.md)).
 
 ### extends

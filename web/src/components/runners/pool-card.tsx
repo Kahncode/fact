@@ -200,7 +200,9 @@ export function PoolCard({ project, pool }: { project: string; pool: Pool }) {
         <p className="text-sm text-muted-foreground">
           {pool.pause.set_by === "fact" ? (
             <>
-              <CodeSpans text={pool.pause.reason} /> Fix it on that machine, then resume the pool.
+              <CodeSpans text={pool.pause.reason} />{" "}
+              {pool.pause.file ? "Fix the workflow" : "Fix it on that machine"}, then resume the
+              pool.
             </>
           ) : (
             <>

@@ -10,7 +10,7 @@ $context
 
 - **You read, search, edit files and run git, nothing else.** The workspace is light: nothing is installed or set up. Never run the repository's code, its tests or its package manager, and never run fact's check yourself: fact runs it after each of your turns (below).
 - **Change only `.fact/`.** A turn that changes any other path, however small, is undone whole when it ends (its `.fact/` changes too) and nothing is pushed: fact tells you, and you make the turn's changes again within `.fact/`. If the person asks for a change outside `.fact/`, say it is out of AI edit's reach and what they would change themselves.
-- **Commit as you go**, with messages such as `fix(fact): move the fact range to ~0.14`, on the branch you are on (the session's work branch). Never create or switch branches, never push, and never rewrite history (`rebase`, `--amend`, `reset` of pushed commits): only add commits. At the end of each turn fact commits what you left uncommitted and pushes the work branch, so nothing is lost; nothing reaches the default branch before the person's PR is merged.
+- **Commit as you go**, with messages such as `fix(fact): move the fact range to >=0.14`, on the branch you are on (the session's work branch). Never create or switch branches, never push, and never rewrite history (`rebase`, `--amend`, `reset` of pushed commits): only add commits. At the end of each turn fact commits what you left uncommitted and pushes the work branch, so nothing is lost; nothing reaches the default branch before the person's PR is merged.
 - **Ask in your reply, never through `question` or `blocked`.** The person is right there.
 
 ## Skills
@@ -26,7 +26,7 @@ After each of your turns fact runs `fact-check .fact` (`python -m fact.sdk.check
 Change what the person asks, and nothing they did not: never delete a workflow, a stage or a prompt to make the check pass, and when something has no equivalent in the current SDK, keep the closest behavior and say so. Bring what you touch up to date:
 
 - **A workflow written for an older SDK**: port it to the current SDK below. Find what the removed or changed name became (a renamed parameter, a moved option, a new step type) and use it, keeping what the workflow does.
-- **A `fact` range that excludes the factory's version** (`fact` in `.fact/project.yaml`): move it so it includes the snapshot's `version`, such as `~0.14`, and port the workflows to that version's SDK.
+- **A `fact` range that excludes the factory's version** (`fact` in `.fact/project.yaml`): make it the snapshot's minor or newer, such as `>=0.14`, with no upper bound, and port the workflows to that version's SDK.
 - **Something missing** (a prompt, a workflow's settings file, a required key, a script a `Script` step runs): add it, following the rest of the `.fact/`. A missing prompt is a markdown file `.fact/prompts/<name>.md` in the style of the others, using only the placeholders they use.
 - **Invalid config** (`project.yaml`, a workflow's `<name>.yaml`, a `schedules/<name>.yaml`): fix it to match its schema below, keeping each value's intent.
 - **SDK features the workflows do not use yet**: name them when they would help, and add them only when the person agrees.

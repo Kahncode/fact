@@ -1,4 +1,4 @@
-"""A runner configuration error a step raised pauses its run's pool until a person resumes it, and tells it once."""
+"""A runner configuration error, or an error of a workflow's code, pauses its run's pool until a person resumes it."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -97,3 +97,30 @@ async def test_it_is_in_the_audit_log_as_the_pools_with_the_machine_and_the_step
         (entry,) = (await session.scalars(select(PoolAuditEntry))).all()
     assert (entry.pool, entry.run_id, entry.action) == (POOL, run_id, "pool.pause")
     assert entry.detail == {"machine": "pc-1", "step": "implement", "reason": LACKS}
+
+
+async def test_a_workflow_code_error_pauses_the_pool_as_one_problem_naming_its_file_and_line(
+    app: FastAPI, client: AsyncClient, person: AsyncClient, run_id: str
+) -> None:
+    file, line = ".fact/workflows/standard.py", 41
+    reason = f"{file}, line {line}: TypeError: got an unexpected keyword argument 'level'"
+    spec = MisconfiguredPoolInput(run_id=run_id, machine="pc-1", reason=reason, file=file, line=line)
+    for _ in range(2):  # another run meets it too
+        await ControlActivities("http://test", client).pause_misconfigured_pool(spec)
+
+    assert (await client.delete(PAUSE, headers=await _runner(app))).status_code == HTTPStatus.FORBIDDEN
+    (problem,) = await _problems(client)
+    assert (problem["case"], problem["severity"], problem["paused_until"]) == ("pool_misconfigured", "error", None)
+    assert problem["detail"] == reason  # no machine to fix
+    assert (problem["refusal"]["class"], problem["refusal"]["file"], problem["refusal"]["line"]) == (
+        "project",
+        file,
+        line,
+    )
+    items = (await client.get("/api/v1/projects/fact/notifications")).json()["items"]
+    assert [n["id"] for n in items if n["notification_type"] == "pool_paused"] == [problem["notification_id"]]
+
+    assert (await person.delete(PAUSE)).is_success
+    assert await _problems(client) == []
+    await _raise(client, run_id)  # a machine's error next: nothing of the code error is left on the pause
+    assert (await _problems(client))[0]["refusal"] is None

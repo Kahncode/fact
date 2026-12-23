@@ -9,7 +9,7 @@ from collections import defaultdict
 from collections.abc import Collection
 
 from fact.api.run_start import counts_as_run
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import RunEndCause, RunOutcome, RunStatus, RunTrigger
 from fact.core.models import Project, Run
 from fact.core.run_history import RunRecord
 from fact.core.scheduler import SlotRequest
@@ -19,12 +19,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 ACTIVE = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 
 
-def _record(run_id: str, status: str, outcome: str | None, trigger: str) -> RunRecord:
+def _record(run_id: str, status: str, outcome: str | None, trigger: str, cause: str | None) -> RunRecord:
     return RunRecord(
         status=RunStatus(status),
         outcome=RunOutcome(outcome) if outcome else None,
         trigger=RunTrigger(trigger),
         run_id=run_id,
+        code_error=cause == RunEndCause.CODE_ERROR,
     )
 
 
@@ -38,8 +39,9 @@ async def run_histories(
     """Read the counted runs of every task (or one, or those of `keys`), newest first, by (project, task key)."""
     if keys is not None and not keys:
         return {}
+    cause = Run.end["cause"].as_string()  # that alone: never the whole end
     query = (
-        select(Project.name, Run.task_key, Run.id, Run.status, Run.outcome, Run.trigger)
+        select(Project.name, Run.task_key, Run.id, Run.status, Run.outcome, Run.trigger, cause)
         .join(Project, Project.id == Run.project_id)
         .where(counts_as_run())
         .order_by(Run.created_at.desc(), Run.id.desc())
@@ -49,8 +51,8 @@ async def run_histories(
     if keys is not None:
         query = query.where(Run.task_key.in_(sorted(keys)))
     histories: dict[tuple[str, str], list[RunRecord]] = defaultdict(list)
-    for name, key, run_id, status, outcome, trigger in (await session.execute(query)).all():
-        histories[name, key].append(_record(run_id, status, outcome, trigger))
+    for name, key, run_id, status, outcome, trigger, end in (await session.execute(query)).all():
+        histories[name, key].append(_record(run_id, status, outcome, trigger, end))
     return histories
 
 

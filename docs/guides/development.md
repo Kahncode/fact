@@ -74,11 +74,11 @@ Move the version with any change that affects projects. `sdk/api-snapshot.json` 
 
 A removed, changed or newly required name is breaking, and the test fails when only the patch moved. A keyword-only parameter with a default added to a function or class member is compatible. The image's requirements go the other way: one added is breaking, one dropped compatible; a build argument added is compatible, one removed or renamed breaking.
 
-A change no test catches moves the version too: a behaviour changed behind the same signature. A `.fact/` change that needs something new in fact raises the `fact` range in `.fact/project.yaml` to that version in the same PR.
+A change no test catches moves the version too: a behaviour changed behind the same signature. A `.fact/` change that needs something new in fact raises the minimum of the `fact` range in `.fact/project.yaml` to that version in the same PR (`>=0.27.1`).
 
 The test also compares with the snapshot on `origin/main` (skipped without it), so a hand-edited snapshot does not pass.
 
-Each `.fact/project.yaml` declares the range of fact it works with (`fact: "~0.1"`, npm syntax, required). A project whose range excludes this version is refused, and the others go on: see [Workflow versions](../as-built/workflow-versions.md).
+Each `.fact/project.yaml` declares the range of fact it works with (`fact: ">=0.29"`, npm syntax, required). Before 1.0 write a minimum alone, never `~` or an upper bound, so a new minor asks nothing of it. A project whose range excludes this version is refused, and the others go on: see [Workflow versions](../as-built/workflow-versions.md).
 
 ## Repository layout
 
