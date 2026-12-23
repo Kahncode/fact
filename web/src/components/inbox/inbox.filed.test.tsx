@@ -15,7 +15,7 @@ test("a filed idea's item has Drop, whose form drops the task with no note", asy
   const form = within(pane).getByRole("form", { name: "Drop task" });
   fireEvent.click(within(form).getByRole("button", { name: "Drop" }));
 
-  await expect.poll(() => dropped).toEqual([["gh:Kahncode/fact#30", { note: "" }]]);
+  await expect.poll(() => dropped).toEqual([["gh:Kahncode/fact#30", { note: "", chat: false }]]);
 });
 
 test("a filed planned task's item has Plan, which opens its chat and starts nothing", async () => {

@@ -13,6 +13,8 @@ import type { PlanTab } from "@/components/plan/plan-panel";
 import { CreatedTasks, PlanEnded } from "@/components/plan/planning-parts";
 import { NOT_COMPLETE, Plan } from "@/components/plan/planning-panel";
 import { CommitButton } from "@/components/plan/session-actions";
+import { AnswerButton, AnswerRow, AnswerSection } from "@/components/plan/task-answer";
+import { useAnswer } from "@/components/plan/use-answer";
 import { ModelPicker } from "@/components/plan/model-picker";
 import { FirstMessage, SessionView } from "@/components/plan/session-view";
 import { TaskFirstMessage } from "@/components/plan/task-first-message";
@@ -22,7 +24,7 @@ import { useReadOnly } from "@/lib/access";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges } from "@/lib/plan-changes";
 import { isDiscarded } from "@/lib/planning-draft";
-import { asApplied, asProposal } from "@/lib/proposal";
+import { asApplied, asProposal, onlyUpdates } from "@/lib/proposal";
 import { SAVING, outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { isSessionTaskKey } from "@/lib/task-key";
@@ -69,6 +71,8 @@ function Planning({ project, task }: { project: string; task: Task }) {
   const ready = waiting && live?.can_commit === true && !stale && !failed;
   const taskCount = proposal ? proposal.create.length + proposal.edit.length : 0;
   const written = asApplied(live?.applied) ?? asApplied(outputData(run, "tasks"));
+  const answer = useAnswer(project, task.key, model.runId, proposal, changes.length);
+  const answerWhy = waiting && !stale ? undefined : "The planner is working: wait for its answer";
   return (
     <SessionView
       project={project}
@@ -77,7 +81,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
       model={model}
       opening={isSessionTaskKey(task.key) ? task.body : undefined}
       placeholder={placeholder(live, ready || failed)}
-      sendPrimary={!ready}
+      sendPrimary={!ready && !(answer.alone && answerWhy === undefined)}
       discardKey={task.key}
       onPaused={() => {
         setTab("tasks");
@@ -92,15 +96,26 @@ function Planning({ project, task }: { project: string; task: Task }) {
           tasks: <CreatedTasks project={project} proposal={proposal} written={written} />,
         },
       }}
+      tail={<AnswerRow request={answer.request} onRetry={answer.send} />}
       commit={
-        <CommitButton
-          why={commitWhy(live, waiting, ready)}
-          count={`${String(changes.length)} + ${String(taskCount)}`}
-          pending={commit.isPending}
-          onCommit={() => {
-            commit.mutate();
-          }}
-        />
+        answer.alone ? (
+          <AnswerButton
+            answer={answer.alone}
+            instructions={answer.instructions}
+            why={answerWhy}
+            request={answer.request}
+          />
+        ) : (
+          <CommitButton
+            why={commitWhy(live, waiting, ready)}
+            count={`${String(changes.length)} + ${String(taskCount)}`}
+            label={onlyUpdates(proposal, task.key, changes.length) ? "Update task" : undefined}
+            pending={commit.isPending}
+            onCommit={() => {
+              commit.mutate();
+            }}
+          />
+        )
       }
       ended={<PlanEnded project={project} task={task} run={run} />}
       panel={
@@ -116,6 +131,17 @@ function Planning({ project, task }: { project: string; task: Task }) {
           editable={waiting && !stale}
           live={model.going ? live?.state === "thinking" : undefined}
           onAsk={model.append}
+          answer={
+            proposal?.answer && (
+              <AnswerSection
+                answer={proposal.answer}
+                instructions={answer.instructions}
+                editable={model.going && waiting && !stale && !answer.request.isSuccess}
+                onChange={answer.setInstructions}
+                onDone={answer.store}
+              />
+            )
+          }
         />
       }
     />

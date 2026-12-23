@@ -9,15 +9,20 @@ the commit creates, edits or closes, so the history says what was decided and wh
 
 from collections.abc import Sequence
 
-from fact.core.proposal import Proposal, SubjectFate
+from fact.core.plan_subjects import SubjectFate
+from fact.core.proposal import Proposal
 
 
 def plan_tasks(proposal: Proposal, task_key: str) -> list[str]:
-    """One line per task the commit writes: each created by its title, each edited by its key, the subject closed."""
+    """One line per task the commit writes: each created by its title, each edited by its key, then the session's task."""
     lines = [f"- creates {task.title}" for task in proposal.create]
     lines += [f"- edits {edit.key}" + (f": {edit.title}" if edit.title else "") for edit in proposal.edit]
-    if proposal.subject == SubjectFate.SUPERSEDE:
+    if proposal.subject == SubjectFate.REPLACED:
         lines.append(f"- closes {task_key} as not planned")
+    elif proposal.subject == SubjectFate.WAITS:
+        lines.append(f"- makes {task_key} wait for them")
+    elif proposal.subject == SubjectFate.GOES_ON and proposal.answer is not None:
+        lines.append(f"- answers {task_key}: {proposal.answer.action}")
     return lines
 
 

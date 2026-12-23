@@ -3,7 +3,7 @@
 
 A task is started once a run that is not a planning run was started on it, whatever became of that run
 (`fact.core.started_tasks`). The route lists, for each `key`, every such run of the project (its own runs, and those
-another project ran for it), oldest first, with its run page and whether it is still open; the worker's
+another project ran for it), oldest first, with its run page, whether it is still open and whether it waits at a gate; the worker's
 `read_started_tasks` and `apply_proposal` read it before Commit plan lands the spec and before it writes the tasks.
 The worker only, as `open-tasks` (`fact.api.routers.open_tasks`), or a run token of a run of that project
 (`fact.api.auth.scope.require_run_project`).
@@ -53,6 +53,7 @@ async def list_started_tasks(
             run_id=run.id,
             url=run_link(settings, name, run.id),
             open=run.status != RunStatus.FINISHED,
+            waiting=run.status == RunStatus.WAITING,
             created_at=run.created_at,
         )
         for run, name in (await session.execute(query)).all()

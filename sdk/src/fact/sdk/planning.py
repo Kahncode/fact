@@ -9,13 +9,14 @@ proposal on the run (the `proposal` output). **Commit plan** is one operation, i
    the planning paths, then squash-merge it as soon as GitHub's own rules allow it, as one commit under the proposal's
    `commit_title` (required once the spec changed: there is no default) and its `decisions`, followed by the PR's
    link and the tasks (`fact.core.plan_message`).
-2. **Write the tasks** (`apply_proposal`, a control activity): parents first, idempotent by marker; the session's own
-   tracker task edited or superseded as the proposal says (`fact.core.proposal.subject_refusal` refuses one that
-   leaves it an idea, before anything lands).
+2. **Write the tasks** (`apply_proposal`, a control activity): parents first, idempotent by marker; then what the
+   proposal's `subject` says of the session's own tracker task (it stays, goes on with the `answer`, waits for the
+   tasks created, is updated or is replaced: `fact.core.plan_subjects`). `fact.core.proposal.subject_refusal` refuses,
+   before anything lands, a subject that does not fit, such as one leaving an idea an idea.
 3. The tasks become the run's `tasks` output, and the interactive step returns, so the run ends `succeeded`.
 
-Before 1, the commit refuses a proposal that edits a task a run has started, or supersedes one whose run is still
-open (`fact.core.started_tasks`): `read_started_tasks` (control) reads fact's own runs on those tasks, and nothing
+Before 1, the commit refuses a proposal that edits a task a run has started, or replaces or makes wait one whose run
+is working, not waiting at a gate (`fact.core.started_tasks`): `read_started_tasks` (control) reads fact's own runs on those tasks, and nothing
 lands. `apply_proposal` checks again before its first write, since a task may start while the spec lands; refused
 then, it writes nothing, and committing again once the edits are removed writes the rest. The component keeps when
 the run first began writing tasks (`writing_since`, workflow state, so it survives a worker restart) and both checks
@@ -53,6 +54,7 @@ with workflow.unsafe.imports_passed_through():
         checked_keys,
         started_refusal,
     )
+    from fact.core.tasks.github_fields import IDEA_LABEL
     from fact.core.types import PRRef
     from fact.sdk.commit_error import CommitError
     from fact.sdk.component import Component
@@ -116,7 +118,7 @@ class PlanningSteps(Component):
     async def commit(self, proposal: Proposal) -> ApplyResult:
         """Land the spec, then write the tasks (module docstring); `CommitError` when either does not finish."""
         task_key = self.run.input.task.key
-        if (problem := subject_refusal(proposal, task_key)) is not None:
+        if (problem := subject_refusal(proposal, task_key, idea=self._idea())) is not None:
             raise CommitError(problem)
         actions = self.run.actions
         await actions.start("Commit plan", COMMIT_STEPS)
@@ -145,7 +147,7 @@ class PlanningSteps(Component):
             raise CommitError(msg) from exc
 
     async def _refuse_started(self, proposal: Proposal, task_key: str) -> None:
-        """Refuse, before anything lands, a proposal editing a started task or superseding one whose run is open."""
+        """Refuse, before anything lands, a proposal editing a started task, or ending one whose run is working."""
         run = self.run
         keys = checked_keys(proposal, task_key)
         if not keys:
@@ -166,7 +168,8 @@ class PlanningSteps(Component):
         """
         Write `proposal` through the task source and record what it wrote: the run's `tasks` output and its step's.
 
-        `task_key`: the planning session's own task, which a proposal superseding it closes (`ApplyProposalInput`).
+        `task_key`: the planning session's own task, which the proposal's `subject` says what becomes of
+        (`ApplyProposalInput`).
         """
         run = self.run
         if run.input.dry:  # writes no task: the proposal stays recorded on its step (`fact.sdk.dry_runs`)
@@ -180,6 +183,7 @@ class PlanningSteps(Component):
             proposal=proposal,
             notify=notify,
             task_key=task_key,
+            idea=task_key is not None and self._idea(),
             writing_since=self.writing_since,
         )
         try:
@@ -188,10 +192,14 @@ class PlanningSteps(Component):
             if fresh and _started_refusal(exc):  # it wrote nothing: nothing of this run started since
                 self.writing_since = None
             raise
-        superseded = [result.superseded] if result.superseded else []
-        await run.lifecycle.record_tasks(result.created, [*result.edited, *superseded])
-        await run.lifecycle.record_step_tasks(list(result.created.values()), [*result.edited, *superseded])
+        replaced = [result.replaced] if result.replaced else []
+        await run.lifecycle.record_tasks(result.created, [*result.edited, *replaced])
+        await run.lifecycle.record_step_tasks(list(result.created.values()), [*result.edited, *replaced])
         return result
+
+    def _idea(self) -> bool:
+        """Whether the session's task was an idea (`fact:idea`) when the run started: a commit never leaves it one."""
+        return any(label.lower() == IDEA_LABEL for label in self.run.input.task.labels)
 
 
 def _written(result: ApplyResult) -> str:
@@ -199,7 +207,7 @@ def _written(result: ApplyResult) -> str:
     parts = [
         f"created {', '.join(result.created.values())}" if result.created else "",
         f"edited {', '.join(result.edited)}" if result.edited else "",
-        f"closed {result.superseded}" if result.superseded else "",
+        f"closed {result.replaced}" if result.replaced else "",
     ]
     return "; ".join(p for p in parts if p) or "no task to write"
 

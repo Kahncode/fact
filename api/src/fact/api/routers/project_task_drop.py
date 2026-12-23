@@ -10,6 +10,10 @@ planned through the task source, after a `fact[bot]` comment naming who dropped 
 the note, its labels left as they were, then hydrates it into the mirror before answering; a created internal task's
 row is closed `dropped`. Either resolves the task's `task_filed`. One task at a time; nothing else changes: the tasks it
 blocks and its sub-issues stay as they are.
+
+Drop is also a chat's answer on a held task (`chat`, `docs/spec/planning-sessions.md`, An answer): its hold and the
+chat's own planning run then refuse nothing, and any other run going still does. Either way it first settles the
+task's open chat (`fact.api.chat_answers`), whose plan is discarded and whose run ends.
 """
 
 from dataclasses import replace
@@ -22,13 +26,15 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.authors import author_of
+from fact.api.chat_answers import settle_chat
 from fact.api.filed_notifications import task_triaged
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import internal_source, read_internal
 from fact.api.routers.project_task_ready import _write_through
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
+from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.task_schemas import TaskOut
-from fact.core.enums import ChangeSetState, OutputType
+from fact.core.enums import ChangeSetState, OutputType, RunTrigger
 from fact.core.gates import NOTE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
@@ -56,6 +62,17 @@ class DropIn(BaseModel):
     """Why the person drops the task, if they say."""
 
     note: str = Field(default="", max_length=NOTE_MAX_CHARS)
+    chat: bool = False  # the task's chat answers it: neither its hold nor the chat's own run refuses it
+
+
+async def _working(session: AsyncSession, project: str) -> set[str]:
+    """Keys of the project's tasks with a run going that is not a planning run: a chat's own is no reason to refuse."""
+    query = (
+        select(Run.task_key)
+        .join(Project, Project.id == Run.project_id)
+        .where(Project.name == project, Run.status.in_(ACTIVE_STATUSES), Run.trigger != RunTrigger.PLAN)
+    )
+    return set((await session.scalars(query)).all())
 
 
 async def _in_review(session: AsyncSession, project: str, key: str) -> bool:
@@ -71,11 +88,11 @@ async def _in_review(session: AsyncSession, project: str, key: str) -> bool:
     return (await session.scalar(query)) is not None
 
 
-async def _refusal(session: AsyncSession, project: str, view: TaskView) -> str | None:
-    """Why the task may not be dropped, read afresh; None when it may."""
+async def _refusal(session: AsyncSession, project: str, view: TaskView, *, chat: bool = False) -> str | None:
+    """Why the task may not be dropped, read afresh; None when it may (`chat`: its chat answers a hold with Drop)."""
     key = view.task.key
-    human_held = view.state == TaskState.needs_human and is_human_task(view.labels)  # a human task: Drop or Done
-    if view.state not in DROPPABLE and not human_held:
+    held = view.state == TaskState.needs_human and (chat or is_human_task(view.labels))  # a human task: Drop or Done
+    if view.state not in DROPPABLE and not held:
         return _WHY.get(view.state, f"it is {view.state}")
     if is_session_task(key):
         return "it is a planning session's task: Discard ends it"
@@ -88,8 +105,8 @@ async def _refusal(session: AsyncSession, project: str, view: TaskView) -> str |
     return None
 
 
-async def _refuse_unless_droppable(session: AsyncSession, project: str, view: TaskView) -> None:
-    why = await _refusal(session, project, view)
+async def _refuse_unless_droppable(session: AsyncSession, project: str, view: TaskView, *, chat: bool) -> None:
+    why = await _refusal(session, project, view, chat=chat)
     if why is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{view.task.key} cannot be dropped: {why}")
 
@@ -108,20 +125,23 @@ async def drop_task(  # noqa: PLR0913 - the route's parameters
     Drop the task: close it as not planned (an issue `not_planned` with a comment, an internal task `dropped`).
 
     Refused (409) unless it is an open idea, planned or ready task with no run going and no change set open, and
-    neither a scheduled task nor a planning session task. The mirror holds it closed when this answers.
+    neither a scheduled task nor a planning session task; from its chat (`chat`), a held one too, the chat's run going.
+    Its open chat is settled first. The mirror holds it closed when this answers.
     """
     _check_key(key)
-    note = body.note if body is not None else ""
-    running = await _running(session, project)
+    note, chat = (body.note, body.chat) if body is not None else ("", False)
+    running = await (_working if chat else _running)(session, project)
     if is_internal(key):
         view = await read_internal(session, project, key, running)
-        await _refuse_unless_droppable(session, project, view)
+        await _refuse_unless_droppable(session, project, view, chat=chat)
+        await settle_chat(request, session, project, view.task.key)
         await internal_source(session).drop(view.task.key, drop_comment(await author_of(request, session), note))
         reason = DROPPED
     else:
         async with _source(request.app.state.settings, session, project) as source:
             view = await _read(source, project, key, running)
-            await _refuse_unless_droppable(session, project, view)
+            await _refuse_unless_droppable(session, project, view, chat=chat)
+            await settle_chat(request, session, project, view.task.key)
             await source.drop(view.task.key, drop_comment(await author_of(request, session), note))
         await _write_through(request, session, background, view.task.key)
         reason = NOT_PLANNED

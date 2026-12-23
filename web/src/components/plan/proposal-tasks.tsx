@@ -43,6 +43,48 @@ function CommittedTasks({ project, written }: { project: string; written: Applie
   );
 }
 
+/** What the commit does with the session's own task (docs/spec/planning-sessions.md, A plan), after its cards. */
+function SubjectLine({
+  project,
+  sessionKey,
+  proposal,
+}: {
+  project: string;
+  sessionKey: string;
+  proposal: Proposal;
+}) {
+  const task = <TaskLink project={project} taskKey={sessionKey} />;
+  const answer = proposal.answer?.action;
+  const said = {
+    stays: <>The commit leaves {task} as it is: its hold or its gate still waits for an answer.</>,
+    goes_on: answer && (
+      <>
+        The commit also answers {task}: {ANSWERED[answer]}
+      </>
+    ),
+    waits: (
+      <>
+        The commit makes {task} wait for the tasks created: its hold is released, a run waiting at a
+        gate ends, and it starts again once they are done.
+      </>
+    ),
+    updated: undefined, // its edit's card says it
+    replaced: (
+      <>
+        The commit closes {task} as not planned, with a comment linking the tasks created, stops a
+        run waiting at a gate and closes its open PRs. Its branch stays.
+      </>
+    ),
+  }[proposal.subject ?? "updated"];
+  return said ? <p className="text-xs text-muted-foreground">{said}</p> : null;
+}
+
+const ANSWERED = {
+  reschedule: "Reschedule, with the instructions above.",
+  done: "Done.",
+  drop: "Drop, closing it as not planned.",
+} as const;
+
 export function ProposalTasks({
   project,
   runId,
@@ -54,7 +96,7 @@ export function ProposalTasks({
 }: {
   project: string;
   runId: string;
-  /** The session's own task: a supersede closes it. */
+  /** The session's own task, which the commit's subject says what becomes of. */
   sessionKey: string;
   proposal: Proposal | undefined;
   /** The run's `tasks` output: what its commit wrote. */
@@ -125,12 +167,7 @@ export function ProposalTasks({
           ),
         )}
       </ul>
-      {proposal.subject === "supersede" && (
-        <p className="text-xs text-muted-foreground">
-          The commit closes <TaskLink project={project} taskKey={sessionKey} /> as not planned, with
-          a comment linking the tasks created.
-        </p>
-      )}
+      <SubjectLine project={project} sessionKey={sessionKey} proposal={proposal} />
     </div>
   );
 }

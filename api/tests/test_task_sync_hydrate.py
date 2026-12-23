@@ -14,7 +14,8 @@ from fact.core.settings_sections import TaskSyncSettings
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from issues_env import PROJECT, write_issues_config
-from mirror_github import FakeApp, HomeGitHub, MirrorGitHub
+from mirror_github import FakeApp, MirrorGitHub
+from mirror_github_home import HomeGitHub
 from sqlalchemy import select, update
 
 READY, NEEDS_HUMAN = "fact:ready", "fact:needs-human"

@@ -12,9 +12,10 @@ import { HandoffNoteText } from "@/components/run/run-history";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
 import { usePlan } from "@/components/tasks/use-plan";
 import { overLimit } from "@/lib/limits";
-import { chatStarted } from "@/lib/planning-draft";
+import { chatHoldsPlan, chatStarted } from "@/lib/planning-draft";
 import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 // A held task's card (it carries `fact:needs-human`), by its need (docs/spec/ui-inbox.md, Needs you
 // card): held with no run (a person's task, a hold set by hand, untrusted text), it needs a person's action and is Done
@@ -27,7 +28,9 @@ import { Button } from "@/components/ui/button";
 // run open, or a draft), which opens it again. A run that ended `needs_human` from one of the
 // framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
 // says why with its notification's body (`fact.api.held_notifications`: an untrusted issue's says who and how to
-// release it), else to do what the task says. A human task's (`type:human`) is its own card (`HumanTaskCard`).
+// release it), else to do what the task says. A human task's (`type:human`) is its own card (`HumanTaskCard`). Done and
+// Reschedule settle the task's open chat (docs/spec/planning-sessions.md, An answer): while it holds a plan, which they
+// discard, they ask to confirm first.
 
 type RunEnd = Schemas["RunEnd"];
 type EndedRun = Pick<Schemas["RunDetail"], "end" | "manifest" | "steps">;
@@ -95,9 +98,34 @@ export function HeldCard({
   // the task as its page or the inbox's item already loads it, never fetched here: a human task's hold is its own card
   const task = useQuery({ ...taskQuery(project, taskKey), enabled: false });
   const [instructions, setInstructions] = useState("");
-  const onRelease = () => {
-    release.mutate({ key: taskKey, instructions: instructions.trim() });
+  const [confirming, setConfirming] = useState<string>();
+  const send = () => {
+    release.mutate(
+      { key: taskKey, instructions: instructions.trim() },
+      {
+        onSettled: () => {
+          setConfirming(undefined);
+        },
+      },
+    );
   };
+  // an answer settles the task's chat: a plan it holds is discarded, so the person confirms first
+  const holdsPlan = task.data ? chatHoldsPlan(task.data) : false;
+  const answer = (label: string) => () => {
+    if (holdsPlan) setConfirming(label);
+    else send();
+  };
+  const onRelease = answer("Done");
+  const confirm = confirming && (
+    <DiscardPlan
+      action={confirming}
+      pending={release.isPending}
+      onConfirm={send}
+      onCancel={() => {
+        setConfirming(undefined);
+      }}
+    />
+  );
   const max = LIMITS.ReleaseIn.instructions;
   const field = (
     <NextRunInstructions
@@ -141,6 +169,7 @@ export function HeldCard({
           Done
         </Button>
         {chatButton}
+        {confirm}
       </NeedsYouCard>
     );
   }
@@ -156,7 +185,13 @@ export function HeldCard({
       }
       error={error}
     >
-      <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
+      <Button
+        writes
+        size="sm"
+        disabled={blocked}
+        pending={release.isPending}
+        onClick={answer("Reschedule")}
+      >
         <Icon name="retry" />
         Reschedule
       </Button>
@@ -181,6 +216,32 @@ export function HeldCard({
         </Button>
       )}
       {chatButton}
+      {confirm}
     </NeedsYouCard>
+  );
+}
+
+/** The confirmation an answer on the card asks for while the task's chat holds a plan, which it discards. */
+function DiscardPlan({
+  action,
+  pending,
+  onConfirm,
+  onCancel,
+}: {
+  action: string;
+  pending: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      question="Discard the chat's plan?"
+      deletes="The plan the task's chat holds is discarded, its spec changes with it, and the chat ends."
+      stays="The conversation stays, and the task's next run reads it."
+      action={action}
+      pending={pending}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }

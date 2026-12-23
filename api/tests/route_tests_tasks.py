@@ -104,9 +104,16 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_task_drop.test_a_planned_task_drops_without_a_note",
         "test_project_task_drop.test_a_task_drop_is_not_offered_on_is_refused_and_nothing_closes",
         "test_project_task_drop.test_a_created_internal_task_closes_dropped_and_a_scheduled_or_session_task_is_refused",
+        "test_chat_answers.test_drop_from_the_chat_closes_a_held_task_that_the_card_may_not_drop",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/plan-ending", "POST"): [
+        "test_plan_endings.test_replaced_stops_the_run_at_its_gate_closes_its_prs_and_keeps_its_branch",
+        "test_plan_endings.test_waits_releases_the_hold_ends_the_gated_run_and_the_next_run_gets_the_instructions",
+        "test_plan_endings.test_goes_on_gives_the_answer_and_only_the_committing_run_may_ask",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_task_ready.test_release_removes_the_hold_and_resolves_its_notification",
+        "test_chat_answers.test_reschedule_settles_the_open_chat_its_plan_discarded_its_conversation_kept",
         "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
     ],
     ("/api/v1/projects/{project}/tracker", "GET"): [

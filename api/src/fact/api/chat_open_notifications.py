@@ -25,7 +25,7 @@ from fact.core.conversation_models import TaskMessage
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Notification, Project, Run, RunOutputRow
-from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
+from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.task_mirror_models import MirroredTask
 from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,7 +61,7 @@ async def _open_chats(session: AsyncSession) -> list[OpenChat]:
     said = exists(select(TaskMessage.id).where(TaskMessage.run_id == Run.id))
     discarded = exists(
         select(RunOutputRow.run_id).where(
-            RunOutputRow.run_id == Run.id, RunOutputRow.key == PROPOSAL_KEY, RunOutputRow.state == DISCARDED
+            RunOutputRow.run_id == Run.id, RunOutputRow.key == PROPOSAL_KEY, RunOutputRow.state.in_(SETTLED_PROPOSALS)
         )
     )
     query = (

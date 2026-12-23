@@ -24,7 +24,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
-from fact.api.planning_sessions import proposal_discarded
+from fact.api.planning_sessions import proposal_settled
 from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck
 from fact.core.artifacts import ArtifactStore, handoff_key
@@ -123,7 +123,7 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
         .limit(1)
     )
     run_id = await session.scalar(query)
-    if run_id is None or await proposal_discarded(session, run_id):
+    if run_id is None or await proposal_settled(session, run_id):
         return None
     return key if await asyncio.to_thread(store.exists, key := handoff_key(run_id)) else None
 

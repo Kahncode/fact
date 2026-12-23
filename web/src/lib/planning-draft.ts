@@ -10,12 +10,32 @@ import type { TaskStatusName } from "@/lib/task-states";
 type Run = Schemas["RunOut"] | Schemas["RunDetail"];
 
 const DISCARDED = "discarded";
+const ANSWERED = "answered";
+
+function proposalState(run: Pick<Run, "outputs"> | undefined): string | null | undefined {
+  return (run?.outputs ?? []).find((output) => output.key === "proposal")?.state;
+}
 
 /** Whether Discard deleted the run's draft: its `proposal` output says `discarded`. */
 export function isDiscarded(run: Pick<Run, "outputs"> | undefined): boolean {
-  return (run?.outputs ?? []).some(
-    (output) => output.key === "proposal" && output.state === DISCARDED,
-  );
+  return proposalState(run) === DISCARDED;
+}
+
+/** Whether an answer on the task settled the run's chat, its plan discarded, its conversation kept: `answered`. */
+export function isAnswered(run: Pick<Run, "outputs"> | undefined): boolean {
+  return proposalState(run) === ANSWERED;
+}
+
+/**
+ * Whether the task's chat holds a plan not committed: its last run is a planning run with tasks or edits proposed,
+ * which an answer on the card discards (docs/spec/planning-sessions.md, An answer).
+ */
+export function chatHoldsPlan(task: { runs: Schemas["RunOut"][] }): boolean {
+  const last = lastRun(task.runs);
+  if (!chatStarted(task) || !last) return false;
+  const data = (last.outputs ?? []).find((output) => output.key === "proposal")?.data;
+  const planned = (list: unknown) => Array.isArray(list) && list.length > 0;
+  return planned(data?.create) || planned(data?.edit);
 }
 
 /** The task's last run that counts: open, or one that started. */
@@ -33,7 +53,8 @@ export function holdsDraft(run: Run | undefined): boolean {
     run?.trigger === "plan" &&
     run.status === "finished" &&
     run.outcome !== "succeeded" &&
-    !isDiscarded(run)
+    !isDiscarded(run) &&
+    !isAnswered(run)
   );
 }
 

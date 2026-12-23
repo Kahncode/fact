@@ -51,6 +51,7 @@ with workflow.unsafe.imports_passed_through():
         RunOutcome,
         StartedBy,
     )
+    from fact.core.plan_subjects import PLAN_STOPS
     from fact.core.run_output_keys import CHANGE_SET_KEY, TASKS_KEY
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import RunInput, RunOutput, RunResult
@@ -265,8 +266,9 @@ class LifecycleSteps(Component):
         return is_chat(type(self.run.workflow)) and result.outcome != RunOutcome.STOPPED
 
     def _planning_stop(self, result: RunResult) -> bool:
-        """Whether the run is a planning session that ended `stopped`: its draft stays, and its task hears nothing."""
-        return result.outcome == RunOutcome.STOPPED and type(self.run.workflow).planning
+        """Whether the run ended `stopped` telling its task nothing: a planning session's, or one a plan's commit ended."""
+        stopped = result.outcome == RunOutcome.STOPPED  # a plan's (`PLAN_STOPS`): its task is closed, or waits released
+        return stopped and (type(self.run.workflow).planning or workflow.cancellation_reason() in PLAN_STOPS)
 
     def _end_event(self, result: RunResult) -> TaskEvent | None:
         if self._planning_stop(result) or not type(self.run.workflow).notify_end:

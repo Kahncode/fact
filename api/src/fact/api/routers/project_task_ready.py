@@ -7,6 +7,9 @@ released on its mirror row, and Mark ready turns a scheduled task on (`fact.api.
 
 A human task (`type:human`, `docs/spec/planning.md`, Human tasks) is never marked ready (409), and Release, its Done,
 closes it as completed instead of removing the label: no run follows, so it takes no instructions (422).
+
+Release is Done and Reschedule, on the task's card and in its chat alike: it first settles the task's open chat
+(`fact.api.chat_answers`), whose plan is discarded and whose run ends.
 """
 
 from dataclasses import replace
@@ -18,6 +21,7 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.authors import author_of
+from fact.api.chat_answers import settle_chat
 from fact.api.mirror.internal import read_internal, release_internal
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
 from fact.api.routers.tasks import refresh_mirror
@@ -120,13 +124,14 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
     """
     Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
 
-    The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
-    is not held changes nothing. A human task is closed as completed instead (`_done_human`). Non-empty `instructions`
+    The mirror's write-through resolves the task's `task_held` notifications and fills its pool. The task's open chat
+    is settled first (`fact.api.chat_answers.settle_chat`). Releasing a task that is not held changes nothing more. A human task is closed as completed instead (`_done_human`). Non-empty `instructions`
     are stored for the task's next run in the same transaction, the signed-in person their author
     (`fact.api.run_instructions`). The body may be empty.
     """
     _check_key(key)
     instructions = body.instructions if body is not None else ""
+    await settle_chat(request, session, project, key)
     running = await _running(session, project)
     if is_internal(key):  # its row is its truth: written there, no hydrate
         await run_instructions.add(session, project, key, await author_of(request, session), instructions)
