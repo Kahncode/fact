@@ -22,27 +22,25 @@ run and the PR it opened, merged or closed (`pr_state`), if any.
 The task closes `completed` once its PR merges, `dropped` once it is closed unmerged (the task sync,
 `fact.api.planning_sessions.edit_change_set_ended`) or its draft is discarded.
 
-An onboarding project's edit is its setup (`docs/spec/onboarding.md`): the same task on the factory's `onboard`
-workflow, with New project's choices (`create_setup_task`), in the same states. Its runs are the factory's own: on its
-pool and at its cost, as the project has no runner and no budget yet.
+An onboarding project has no edit: fact runs nothing for a project before its `.fact/project.yaml` reads and a runner
+of it connects (`docs/spec/onboarding.md`).
 """
 
 from dataclasses import dataclass
 from typing import Literal
 
 import httpx
+from fact.api.edit_prs import OpenPR, open_prs
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
-from fact.api.onboarding import OpenPR, open_prs
 from fact.api.planning_sessions import Draft, latest_draft, next_session_name
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import ChangeSetState, OutputType
-from fact.core.factory_project import EDIT_WORKFLOW, FACTORY_PROJECT, ONBOARD_WORKFLOW
+from fact.core.factory_project import EDIT_WORKFLOW, FACTORY_PROJECT
 from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.onboarding import OnboardingChoices
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
@@ -58,7 +56,6 @@ EditState = Literal["none", "draft", "open_pr", "running", "ended"]
 CREATE_ATTEMPTS = 3
 COMMENTS_MAX = 100  # review comments read per list: a PR's latest ones
 EDIT_TITLE = "Edit .fact/ of {project}"
-SETUP_TITLE = "Set up {project}"
 
 
 @dataclass(frozen=True)
@@ -163,16 +160,6 @@ async def draft_of(session: AsyncSession, key: str) -> Draft | None:
 async def create_task(session: AsyncSession, project: str, message: str) -> MirroredTask:
     """Create the factory's next edit task for `project`, its body `message` (empty: the agent speaks first); commit."""
     return await _create(session, project, message, EDIT_TITLE, EDIT_WORKFLOW)
-
-
-async def create_setup_task(
-    session: AsyncSession, project: str, message: str, choices: OnboardingChoices
-) -> MirroredTask:
-    """Create an onboarding project's setup task, New project's `choices` on it for every run of it to take; commit."""
-    row = await _create(session, project, message, SETUP_TITLE, ONBOARD_WORKFLOW)
-    row.onboarding_choices = choices.model_dump(mode="json")
-    await session.commit()
-    return row
 
 
 async def _create(session: AsyncSession, project: str, message: str, title: str, workflow: str) -> MirroredTask:

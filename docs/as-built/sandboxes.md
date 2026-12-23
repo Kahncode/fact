@@ -71,7 +71,7 @@ The check before a push runs the pinned Linux betterleaks from `fact-tools-bette
 
 `fact-harness` at the factory SHA is installed in `fact-tools-harness-<sha>`, at `/opt/fact-runner/harness`, with the Python it runs on. It starts in any glibc image, without the network and without the image's own Python.
 
-`fact-sdk` at the same SHA is installed beside it, with `fact-check` and `fact-scaffold`, for the factory's AI edit and setup sessions ([Factory project](factory-project.md)). The fill checks both start, so a volume holding only the harness is filled again.
+`fact-sdk` at the same SHA is installed beside it, with `fact-check` and `fact-scaffold`, for the factory's AI edit sessions ([Factory project](factory-project.md)). The fill checks both start, so a volume holding only the harness is filled again.
 
 Why: containers are made fresh, so `uvx` would resolve and build `fact-harness` from git before each run's first turn. Measured: 7.4 s cold with `uvx`, 0.2 s from the volume. The fill takes about 12 s, once per runner and SHA.
 
@@ -91,11 +91,11 @@ Only runners build images. The control worker has no Docker and only checks that
 
 An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` and a runner's own cleanup share: an image no remaining project version names goes once its version drained ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
-The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log. `fact.sdk.check` reports a sandbox a workflow or `default_sandbox` names that has no `Dockerfile`, so a setup or an AI edit fails before its PR.
+The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log. `fact.sdk.check` reports a sandbox a workflow or `default_sandbox` names that has no `Dockerfile`, so an AI edit fails before its PR.
 
 ### The stock image
 
-The stock image is built from `core/src/fact/core/stock_sandbox/`, tagged `fact-sandbox/fact-stock/stock:<hash>`, and shared by every project's runs, chats and onboarding on a runner. It has Ubuntu 24.04 with `git`, `git-lfs` and `build-essential`, Python 3.15 and uv, Node 22, the three harnesses' CLIs (Claude Code, Codex and Pi), the user `fact` (uid 1000) and `/workspace`. It pins no release: each build takes the latest uv (`ghcr.io/astral-sh/uv:latest`), CLIs and Ubuntu packages (`apt-get upgrade`), and only the major versions of Ubuntu, Node and Python are fixed.
+The stock image is built from `core/src/fact/core/stock_sandbox/`, tagged `fact-sandbox/fact-stock/stock:<hash>`, and shared by every project's runs and chats on a runner. It has Ubuntu 24.04 with `git`, `git-lfs` and `build-essential`, Python 3.15 and uv, Node 22, the three harnesses' CLIs (Claude Code, Codex and Pi), the user `fact` (uid 1000) and `/workspace`. It pins no release: each build takes the latest uv (`ghcr.io/astral-sh/uv:latest`), CLIs and Ubuntu packages (`apt-get upgrade`), and only the major versions of Ubuntu, Node and Python are fixed.
 
 ### Images built on it
 
@@ -159,9 +159,9 @@ git prunes an unreachable object only after two weeks, far longer than a light w
 
 ## Chats share a container
 
-A chat is a run of a light workflow that plans or has an `Interactive` step (`fact.sdk.run_workspace.is_chat`): planning, AI edit, a new project's setup and a gate's chat. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
+A chat is a run of a light workflow that plans or has an `Interactive` step (`fact.sdk.run_workspace.is_chat`): planning, AI edit and a gate's chat. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
 
-A chat on the factory's pool keeps a container of its own (`fact.sdk.run_workspace.shares_sandbox`): that pool serves every project, and sessions sharing a container reach each other's files. These are a new project's setup, and an AI edit of a project whose config does not read.
+A chat on the factory's pool keeps a container of its own (`fact.sdk.run_workspace.shares_sandbox`): that pool serves every project, and sessions sharing a container reach each other's files. These are an AI edit of a project whose config does not read, and a gate's chat on such a run.
 
 On `local` the session folder is the run's workspace folder, holding the marker `.fact-session`.
 

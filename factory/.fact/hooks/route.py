@@ -1,18 +1,15 @@
 """
-The factory project's routing, which every project must have: a task of work type `onboard` runs `onboard`.
+The factory project's routing, which every project must have.
 
-The tasks the factory opens today (a new project's setup, an AI edit, an analysis, a gate's chat) name their workflow and
-never route; any other task is no work of the factory's.
+Every task the factory opens (an AI edit, an analysis, a gate's chat) names its workflow and never routes. The check
+still routes sample tasks through this hook, so it answers AI edit's workflow for any task.
 """
 
 from fact.sdk import TaskInfo, Workflow, route
 
-from ..workflows.onboard import Onboard
+from ..workflows.edit import Edit
 
 
 @route
-def route(task: TaskInfo) -> type[Workflow]:
-    if task.type == "onboard":
-        return Onboard
-    msg = f"the factory runs only onboarding tasks, not {task.key} (type {task.type})"
-    raise ValueError(msg)
+def route(task: TaskInfo) -> type[Workflow]:  # noqa: ARG001 - no task of the factory routes
+    return Edit

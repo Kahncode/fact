@@ -5,8 +5,7 @@ An internal task (`fact:<project>/<name>`) is read from its mirror row instead (
 the workflow its file names, never routed, with its body, or its prompt file's text, as the body, on a
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
 its project's `route` hook routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
-project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read,
-and its New project choices, stored on the task, go to every run of it (`RunInput.onboarding_choices`, Restart's too).
+project's repositories.
 A task is found in its project's task source by `fact.api.run_start_search`. A workspace holds only the repositories
 the API admitted (`admitted_workspace`, `fact.api.repository_admins.admitted`), never one a refused version adds on
 the default branch.
@@ -72,7 +71,6 @@ class FoundTask:
     scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
     subject: Subject | None = None  # an internal task's subject project, when not its own
     works_for: ProjectRef | None = None  # an AI edit's subject: its pool runs it and its Insights count it
-    onboarding_choices: dict[str, Any] | None = None  # an onboarding task's New project choices, as stored
     forced: Forced | None = (
         None  # the variant its start forces: Compare, Run on a task, a restart (`fact.api.forced_starts`)
     )
@@ -81,7 +79,7 @@ class FoundTask:
     # a planning session on it (the project's planning workflow): it works on a branch of its own (`planning_branch`)
     planning: bool = False
     # it runs on the factory's pool, its cost still its subject's (`works_for`): an AI edit of a project whose config
-    # does not read, and a gate's chat on a factory run (onboarding), as its gated run
+    # does not read, and a gate's chat on a factory run, as its gated run
     factory_pool: bool = False
 
 
@@ -241,7 +239,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         classify=found.config.classify,
         proposal=proposal,
         resumed_session=resumed_session,
-        onboarding_choices=found.onboarding_choices,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),
         **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )

@@ -14,7 +14,6 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.api.auth import pool_tokens
-from fact.api.internal_tasks import create_internal_task
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Project, Run, Step
 from fact.core.payload_text import UNTRUSTED_CLOSE
@@ -119,25 +118,14 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_read_only_sessi
     assert listed == {chat["key"]: "gate"}
 
 
-async def test_a_chat_on_an_onboarding_gate_is_reached_by_the_factorys_pool_it_runs_on(
+async def test_a_chat_on_a_gate_of_a_run_on_the_factorys_pool_is_reached_by_that_pool(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     run_id, _ = await _gated(app)
-    async with app.state.sessions() as session:  # the gated run is the factory's, onboarding acme
-        task = await create_internal_task(
-            session,
-            FACTORY_PROJECT,
-            "onboard-acme",
-            title="Onboard acme",
-            body="",
-            work_type="onboard",
-            subject=PROJECT,
-        )
+    async with app.state.sessions() as session:  # the gated run started on the factory's pool (a broken config's edit)
         run = await session.get(Run, run_id)
-        factory = await session.scalar(select(Project.id).where(Project.name == FACTORY_PROJECT))
         assert run is not None
-        assert factory is not None
-        run.project_id, run.task_key = factory, task.key
+        run.factory_pool = True
         token = (await pool_tokens.create(session, f"{FACTORY_PROJECT}/local", "pc")).token
         await session.commit()
 

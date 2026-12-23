@@ -14,7 +14,7 @@ The API's code reads the registry from the database (`api/src/fact/api/projects.
 
 Workers read it through the API, since a worker never touches the database: a runner from `GET /api/v1/runner/projects`, on each config round, so a new project is served without a restart.
 
-A project is `onboarding` or `active`. The registry functions return active projects only, so the scheduler, the task sync, the webhooks and the runners skip an onboarding one. Only its onboarding task's start reads it, for its registered repositories.
+A project is `onboarding` or `active`. The registry functions return active projects only, so the scheduler, the task sync, the webhooks and the runners skip an onboarding one. What makes it active is in [onboarding](onboarding.md#going-live).
 
 `GET /api/v1/projects` lists the viewer's projects with their status, and `GET /api/v1/projects/{project}` reads one.
 
@@ -30,7 +30,7 @@ Each start also refreshes the repositories of the active projects that have a lo
 
 ## The factory project
 
-`_factory` is the project for the factory's own work: onboarding, AI edit and analysis. The API registers it at each start, and it is internal, never public and never deleted. Everything else about it is in [the factory project](factory-project.md).
+`_factory` is the project for the factory's own work: AI edit, analysis and a gate's chat. The API registers it at each start, and it is internal, never public and never deleted. Everything else about it is in [the factory project](factory-project.md).
 
 Its config needs no repositories and no default workflow.
 
@@ -114,7 +114,7 @@ It refuses an open run instead of stopping it, so the deletion stays one transac
 
 The transaction removes its notifications, runs with all their records, instructions, scores, benchmarks, task mirror rows, roles, audit rows, repositories and the project. It also removes the sync cursors of repositories no other project syncs.
 
-Only this explicit deletion, and abandoning an onboarding, remove history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md). The factory's own runs that worked for the project stay, and stop naming it.
+Only this explicit deletion, which onboarding's Abandon is too, removes history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md). The factory's own runs that worked for the project stay, and stop naming it.
 
 A new table keyed to a project or its runs must be added to `delete_rows` (`api/src/fact/api/project_delete.py`).
 

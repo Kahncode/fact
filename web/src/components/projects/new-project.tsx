@@ -88,8 +88,9 @@ function ConfigOptions({
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        fact writes its config into <code>{home}/.fact</code>, following fact&apos;s own workflows,
-        and opens a PR for you to merge. You can change any of this later with AI edit in Settings.
+        Your coding agent writes <code>{home}/.fact</code>, from a prompt fact gives you on the next
+        page, and opens a PR for you to merge. You can change any of this later with AI edit in
+        Settings.
       </p>
       <RadioCards
         title="Tasks"

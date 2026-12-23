@@ -1,12 +1,11 @@
 """
 What a new project's setup reads and writes (`docs/spec/onboarding.md`).
 
-- `OnboardingChoices`: New project's options, stored on the project's setup task (`MirroredTask.onboarding_choices`) and
-  given to its runs (`RunInput.onboarding_choices`): the task source (how it merges and which agent it runs are the stock
-  workflows' its project extends).
-- `ScaffoldInput` and `ScaffoldResult`: the `scaffold` script's input and result (`fact.sdk.scaffold`), which writes
-  `project.yaml` (`extends: stock`) and `repo.yaml` where `.fact/` lacks them.
-- `SeedHomeInput`: the input of the control activity `seed_home`.
+- `OnboardingChoices`: New project's options, stored on the project while it onboards (`Project.onboarding_choices`):
+  the task source (how it merges and which agent it runs are the stock workflows' its project extends). The starter
+  `project.yaml` of onboarding's prompt is written from them.
+- `ScaffoldInput` and `ScaffoldResult`: the starter files' input (`fact.sdk.scaffold`, which onboarding's page and
+  `fact-scaffold` write `project.yaml`, with `extends: stock`, and `repo.yaml` from) and the script's result.
 """
 
 from collections.abc import Mapping
@@ -28,10 +27,10 @@ SCAFFOLD_POOL = "default"  # the one pool the scaffold declares, which onboardin
 
 class OnboardingChoices(_Model):
     """
-    New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.
+    New project's options, which the starter `project.yaml` is written from where the home has none.
 
     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's
-    request is refused a key it does not have; choices stored on a task are read with `stored`.
+    request is refused a key it does not have; choices stored on a project are read with `stored`.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -40,20 +39,12 @@ class OnboardingChoices(_Model):
 
     @classmethod
     def stored(cls, data: Mapping[str, Any] | None) -> OnboardingChoices:
-        """Return the choices stored on an onboarding task, those it no longer has (`RETIRED_CHOICES`) ignored."""
+        """Return the choices stored on an onboarding project, those it no longer has (`RETIRED_CHOICES`) ignored."""
         return cls.model_validate({k: v for k, v in (data or {}).items() if k not in RETIRED_CHOICES})
 
     def task_repository(self, home: str) -> str | None:
         """Return the repository whose issues are the project's tasks: the home's with `github`, else None."""
         return home if self.task_source == "github" else None
-
-
-class SeedHomeInput(_Model):
-    """Give an empty home its first commit (a README), so the onboarding branch has a base to open its PR on."""
-
-    run_id: str
-    home: str
-    default_branch: str
 
 
 class ScaffoldInput(_Model):
