@@ -21,11 +21,12 @@
     const who = off ? `<button class="fx-btn link" style="height:auto;padding:0;font-family:var(--font-mono)">${machine}</button>` : mono(machine);
     const slotText = (off ? String(slots) : `${slots} · ${free} free`) + (shared ? `<div class="fx-help">shared with other projects</div>` : "");
     const held = runs.length ? `<ul class="fx-held-runs">${runs.join("")}</ul>` : P.unset;
-    const remove = btn("Remove", { variant: "destructive", size: "sm", icon: "delete", pending: o.removing === key });
+    const remove = btn("", { variant: "ghost", size: "icon-sm", icon: "delete", aria: `Remove ${machine}`, pending: o.removing === key });
     const action = `<div class="stack" style="gap:4px;align-items:flex-end">${remove}${o.removeError === key ? errorBox("Could not do it: the API did not answer.") : ""}</div>`;
-    return { cells: [`<div class="fx-runner">${who}<small>${name}</small></div>`, as, slotText, held, seen, mono(version), chip(status, state), action], to: off ? ["settings-runners", "Reconnect a runner"] : undefined };
+    const about = `${name} · ${version} · seen ${seen}`;
+    return { cells: [`<div class="fx-runner">${who}<small>${about}</small></div>`, as, slotText, held, chip(status, state), action], to: off ? ["settings-runners", "Reconnect a runner"] : undefined };
   }
-  const tokenRow = { cells: [`<button class="fx-btn link" style="height:auto;padding:0">${TOKEN}</button>`, P.unset, P.unset, P.unset, P.unset, P.unset, chip("queued", "Waiting to connect"), `<div style="text-align:right">${btn("Cancel", { size: "sm", icon: "close" })}</div>`], to: ["settings-connect", "Replacing a token"] };
+  const tokenRow = { cells: [`<button class="fx-btn link" style="height:auto;padding:0">${TOKEN}</button>`, P.unset, P.unset, P.unset, chip("queued", "Waiting to connect"), `<div style="text-align:right">${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: `Cancel ${TOKEN}` })}</div>`], to: ["settings-connect", "Replacing a token"] };
 
   function listRow(key) {
     const [machine, name, as, slots, free, , runs, seen, version, state, status] = RUNNERS[key];
@@ -39,8 +40,8 @@
   function runners(keys, token, o, n) {
     const shown = n
       ? list([...keys.map(listRow), ...(token ? [tokenItem] : [])])
-      : table(["Runner", "Runs as", "Slots", "Runs", "Last seen", "Version", "State", ""], [...keys.map((k) => tableRow(k, o)), ...(token ? [tokenRow] : [])]);
-    return shown + `<p class="fx-help">Remove disconnects that machine from this pool: its token stops working, and the runner drops the pool within seconds.</p>`;
+      : table(["Runner", "Runs as", "Slots", "Runs", "State", ""], [...keys.map((k) => tableRow(k, o)), ...(token ? [tokenRow] : [])]);
+    return shown + `<p class="fx-help">The bin removes a runner from this pool: its token stops working, and the runner drops the pool within seconds.</p>`;
   }
 
   function statusLine(keys, pause) {

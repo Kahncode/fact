@@ -47,14 +47,16 @@ The Runners section has one card per pool the project declares. Only the project
 
 **A row per runner** (one connection and its token) shows:
 
-- its name and machine id;
+- its machine id, over its name, its fact version and when it was last seen;
 - how it runs the pool, Docker or Local, from its heartbeat;
-- its slots and those free, when it was last seen, its fact version;
+- its slots and those free;
 - its hold, such as "Docker is not running", or "Missing `CODEX_API_KEY`" for each secret its harnesses need and it lacks; a runner unseen for 2 minutes shows Disconnected;
 - the runs it holds, each a link;
-- **Remove**, which revokes its token; the runner drops the pool at its next call.
+- **Remove**, a bin icon, which revokes its token; the runner drops the pool at its next call.
 
-A connection made but never joined is a row "Waiting to connect", with **Cancel**.
+A connection made but never joined is a row "Waiting to connect", with **Cancel**, a close icon.
+
+Why icons: the row fits the card at the page's width, and a quiet action per row leaves the card's Pause as the one strong action.
 
 A row of a runner that is not connected is clickable anywhere and opens what connects it:
 

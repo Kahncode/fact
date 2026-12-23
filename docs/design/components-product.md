@@ -10,7 +10,7 @@ Every action named here is a `Button` with its icon and, when it changes the pro
 
 `shell/project-tabs`, `hand-drawn`. The active tab is circled by hand, the one place the pencil touches navigation, and its icon is `sage-ink`. Settings sits apart, on the right.
 
-The Chats tab, after Inbox, carries the `ai` icon, as does Chats in Home's own three tabs (Overview, Inbox, Chats). The Your turn count is a [CountBadge](components.md#countbadge) beside its label, as on every tab that counts what waits on the person. Why one badge: both numbers say how many things wait on you, and two styles read as two meanings.
+The Chats tab, after Inbox, carries the `ai` icon, as does Chats in Home's own three tabs (Overview, Inbox, Chats). The Your turn count is a [CountBadge](components.md#countbadge) beside its label, as is the Inbox tabs' count of tasks that need you, on every tab that counts what waits on the person. Why one badge: both numbers say how many things wait on you, and two styles read as two meanings.
 
 A project's tabs and Home's are one list each, `PROJECT_TABS` and `HOME_TABS` (`shell/tabs.ts`), which the tab rows from `lg` and the narrow layout's bottom bar and More below it read alike.
 
@@ -276,7 +276,7 @@ A card holds:
 - **Pause** (destructive, `held`, opening an inline reason whose own Pause is destructive too) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
 - a `DataTable` of its runners, or the `factory` sketch's empty state with Connect a runner when there is none at all.
 
-The table has a row per runner: its machine id over its token's name, Runs as (Docker or Local), slots, the runs it holds as links, last seen, version, its state chip, and **Remove** (destructive, `delete`). A token still waiting has its own row, with **Cancel** (secondary, `close`).
+The table has a row per runner: its machine id over its token's name, version and last seen (small, muted: `Runner 1 · 0.28.3 · seen 12 s ago`), Runs as (Docker or Local), slots, the runs it holds as links, its state chip, and **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`). A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way). The bin is no `destructive` fill: the card's Pause is its one red action, and a fill per row would compete with it.
 
 ### OnboardingSteps
 

@@ -83,6 +83,10 @@ Navigation is GitHub-like: a project is the first level, as a repository is on G
 
 A project's tabs are Home, Inbox, Chats, Tasks, Runs, Insights and Improve, with Settings a little apart. Home has three tabs: Overview, Inbox and Chats.
 
+**The Inbox and Chats tabs carry their counts**, in the tab row as in the bottom bar: Inbox how many tasks need you ([ui-inbox.md](ui-inbox.md#inbox)), Chats the Your turn count ([ui-chats.md](ui-chats.md)). A public visitor sees no count.
+
+Why both: with a count on Chats alone, an Inbox without one read as empty.
+
 On a window from 1024 px, the header is as tall on every page, its tab row empty where there is no project, so the page below never moves. It holds, in order: the logo, the project switcher, the search box, the inbox icon with its count, and the avatar.
 
 **The inbox icon** opens Home's Inbox (`/inbox`) from every page, as its count is of every project. A project's own inbox is its Inbox tab.
