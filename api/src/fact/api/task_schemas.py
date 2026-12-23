@@ -27,6 +27,9 @@ class TaskRun(BaseModel):
     # while it goes (the list only): the stage it is at, and what it waits for (`fact.api.task_run_waits`)
     stage: CurrentStage | None = None
     waiting_for: RunWait | None = None
+    # a planning run's: its chat is still open, the run going or holding a draft (`fact.api.task_chat_runs`); None for
+    # any other run
+    chat_open: bool | None = None
 
 
 class TaskSchedule(BaseModel):
@@ -72,6 +75,8 @@ class TaskOut(BaseModel):
     sub_issues: list[str]
     url: str | None
     last_run: TaskRun | None = None
+    # its newest run that is not a chat's, when `last_run` is one: why a held task is held (`fact.api.task_chat_runs`)
+    last_work_run: TaskRun | None = None
     effective_priority: str | None = None  # the highest of its own and that of every ready task waiting on it
     queue: TaskQueue | None = None
     position: int | None = None  # its place in the scheduler's start order, from 1, while `queue` is `next`

@@ -61,6 +61,12 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     { lineType: "keys", keys: ["gh:acme/app#230"] },
   ],
   [
+    "a chat open on it",
+    held({ hold: "chat_open", task_hold: "chat_open" }),
+    "Ready",
+    { lineType: "chat", taskKey: "gh:acme/app#1" },
+  ],
+  [
     "paused project",
     held({ hold: "paused" }),
     "Ready",

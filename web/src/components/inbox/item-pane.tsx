@@ -53,7 +53,7 @@ function stageOf(item: Notification, run: RunDetail | undefined) {
 }
 
 /** The notification types whose message the Needs you card writes its own way. */
-const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held"]);
+const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held", "chat_open"]);
 
 /**
  * What is asked: its notification type, stage, attempt and age, the question or message, and the reply or the

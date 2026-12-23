@@ -8,6 +8,7 @@ import { Icon } from "@/components/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
+import { ChatOpenCard } from "@/components/needs-you/chat-open";
 import { GateCard, OwnGate } from "@/components/needs-you/gate";
 import type { GateControls } from "@/components/needs-you/gate-fields";
 import { HeldCard } from "@/components/needs-you/held";
@@ -190,6 +191,10 @@ function NeedCard(props: NeedsYouProps) {
         run={run}
       />
     ) : null;
+  }
+  if (need.notification_type === "chat_open") {
+    const taskKey = need.task_key ?? run?.task_key;
+    return taskKey ? <ChatOpenCard project={project} taskKey={taskKey} /> : null;
   }
   return need.notification_type === "prs_ready" && need.run_id ? (
     <ReviewCard {...props} project={project} run={run} />

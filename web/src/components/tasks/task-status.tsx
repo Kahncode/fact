@@ -3,13 +3,8 @@ import { Link } from "@tanstack/react-router";
 import type { Task } from "@/api/task-queries";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { Tooltip } from "@/components/ui/tooltip";
-import {
-  blockedByTask,
-  taskStatus,
-  waitKeyLabel,
-  type StatusDetail,
-  type TaskStatus,
-} from "@/lib/task-status";
+import { taskStatus, type StatusDetail, type TaskStatus } from "@/lib/task-status";
+import { blockedByTask, waitKeyLabel } from "@/lib/task-waits";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -67,6 +62,16 @@ function Detail({
       return <span>{detail.text}</span>;
     case "pr":
       return <PullRequestLink pr={detail.pr} />;
+    case "chat":
+      return (
+        <Link
+          to="/projects/$project/chats/$key"
+          params={{ project, key: detail.taskKey }}
+          className="hover:underline"
+        >
+          a chat is open on it
+        </Link>
+      );
     case "position":
       return <span className="font-mono">#{detail.position} in queue</span>;
     case "after":
