@@ -5,12 +5,16 @@ A token is random, shown once when it is created and stored only as its SHA-256 
 runner (`docs/spec/connecting-a-runner.md`, Connecting a runner): its first heartbeat binds it to that machine (`bind`),
 and a call with it from another machine id is refused from then on (`OtherMachineError`, 403). Revoking one refuses it
 from then on and forgets its runner's heartbeat on its pool, so the runner is listed no more and given no new run.
-Each use sets its `last_used_at` (at most every `TOUCH_EVERY`).
+Each lookup sets its `last_used_at` (at most every `TOUCH_EVERY`), so it is as old as the last lookup, up to `SEEN_FOR`.
+
+A runner sends its tokens with every request, so a valid one is kept for `SEEN_FOR` (`SeenTokens`, in this process's
+memory: losing it costs one query) and not looked up again meanwhile. Revoking and binding through the API's routes drop
+what they change, at once.
 """
 
 import hashlib
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from fact.core.auth_models import PoolToken
@@ -21,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 PREFIX = "fact_pool_"  # tells a pool token apart from other Bearer tokens, and in a leaked secret scan
 TOKEN_BYTES = 32
 TOUCH_EVERY = timedelta(seconds=30)
+SEEN_FOR = timedelta(hours=24)
 
 
 def token_hash(token: str) -> str:
@@ -48,6 +53,29 @@ class Used:
 
     id: int
     pool: str
+
+
+@dataclass
+class SeenTokens:
+    """The valid tokens looked up lately, by token hash and the machine that sent them."""
+
+    _found: dict[tuple[str, str | None], tuple[datetime, Used]] = field(default_factory=dict)
+
+    def get(self, hashed: str, machine_id: str | None, now: datetime) -> Used | None:
+        found = self._found.get((hashed, machine_id))
+        return found[1] if found is not None and now < found[0] else None
+
+    def put(self, hashed: str, machine_id: str | None, used: Used, now: datetime) -> None:
+        self._found = {key: kept for key, kept in self._found.items() if now < kept[0]}
+        self._found[(hashed, machine_id)] = (now + SEEN_FOR, used)
+
+    def drop(self, token_id: int, *, keep_machine: str | None = None) -> None:
+        """Forget the token, except as sent by `keep_machine` (the one it is now bound to)."""
+        self._found = {
+            key: kept
+            for key, kept in self._found.items()
+            if kept[1].id != token_id or (keep_machine is not None and key[1] == keep_machine)
+        }
 
 
 @dataclass(frozen=True)
@@ -117,7 +145,11 @@ async def bind(session: AsyncSession, token_ids: list[int], machine_id: str) -> 
 
 
 async def use(
-    sessions: async_sessionmaker[AsyncSession], token: str, machine_id: str | None = None, now: datetime | None = None
+    sessions: async_sessionmaker[AsyncSession],
+    token: str,
+    machine_id: str | None = None,
+    now: datetime | None = None,
+    seen: SeenTokens | None = None,
 ) -> Used | None:
     """
     Return a valid token's record, marking it used; None for a token unknown or revoked.
@@ -127,8 +159,11 @@ async def use(
     shows the time to the minute.
     """
     now = now or datetime.now(UTC)
+    hashed = token_hash(token)
+    if seen is not None and (cached := seen.get(hashed, machine_id, now)) is not None:
+        return cached
     async with sessions() as session:
-        row = await session.scalar(select(PoolToken).where(PoolToken.token_hash == token_hash(token)))
+        row = await session.scalar(select(PoolToken).where(PoolToken.token_hash == hashed))
         if row is None or row.revoked_at is not None:
             return None
         if row.machine_id is not None and machine_id is not None and row.machine_id != machine_id:
@@ -137,4 +172,7 @@ async def use(
         if used is None or now - used >= TOUCH_EVERY:
             row.last_used_at = now
             await session.commit()
-        return Used(row.id, row.pool)
+        found = Used(row.id, row.pool)
+    if seen is not None:
+        seen.put(hashed, machine_id, found, now)
+    return found
