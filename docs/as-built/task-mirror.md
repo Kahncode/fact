@@ -25,7 +25,7 @@ Nothing ever sets `runs.task_id` to NULL. Why: [History is never unlinked or del
 
 ## What is computed
 
-A change to some tasks recomputes `waiting_on` and `effective_priority` of only the rows it can move, and drops the minimal rows it touched that nothing references any more (`fact.api.mirror.derived.refresh`, given the keys that changed and what they named before and after). The task sync's pass recomputes every row instead, once after each phase: the net for anything a narrow refresh missed.
+A change to some tasks recomputes `waiting_on` and `effective_priority` of only the rows it can move, and drops the minimal rows it touched that no full row and no run references any more (`fact.api.mirror.derived.refresh`, given the keys that changed and what they named before and after). The task sync recomputes every row instead (`refresh` given no keys), the net for anything a narrow refresh missed: a full pass after its crawl, after its hydrate phase and before its sweep; a first sync before and after its hydrate phase.
 
 The mirror keeps every closed task of every project, so a full recompute after each webhook delivery, hydrate or internal task change read the whole table, bodies included, and was most of the hosted database's egress. The narrow refresh applies the same rules (`fact.api.mirror.compute`) to the rows `fact.api.mirror.affected` reads a generation at a time:
 
