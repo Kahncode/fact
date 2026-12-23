@@ -113,7 +113,8 @@ test("Abandon leaves for the user home", async () => {
   serve("onboarding");
   const router = open("/projects/widgets/onboarding");
 
-  fireEvent.click(await screen.findByRole("button", { name: "Abandon" }));
+  // the file's first render of the whole app, cold: over the default second when the suite shares the CPUs
+  fireEvent.click(await screen.findByRole("button", { name: "Abandon" }, { timeout: 3000 }));
   fireEvent.click(screen.getByRole("button", { name: "Abandon widgets" }));
 
   await vi.waitFor(() => {
