@@ -60,7 +60,7 @@ In the UI Run now is off while a task is held. The API's start, when a person ma
 
 Why: talking about a task does not do what it asks. A hold the chat released left nothing in the Inbox once the person walked away, and let the scheduler start a task nobody had answered ([planning sessions](../spec/planning-sessions.md#starting)).
 
-The task's state stays `Needs you`, never `Planning`, while that run goes (`web/src/lib/task-status.ts`).
+The task's state stays `Needs you`, never `Planning`, while that run goes (`web/src/lib/task-status.ts`). Its detail line says a chat is open on it only while that chat is open, the planning run going or holding a draft (`TaskRun.chat_open`, `fact.api.task_chat_runs`); once it is discarded, committed or left with no message, the line says what held the task before the chat, from its newest run that is not a chat's (`TaskOut.last_work_run`).
 
 ## A chat open on a ready task
 

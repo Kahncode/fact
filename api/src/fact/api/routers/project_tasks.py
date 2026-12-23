@@ -15,7 +15,7 @@ read and released on its mirror row, its source (`fact.api.mirror.internal`); Ma
 (`fact.api.task_schedules`). Keys go in the path with their `#` sent as `%23`.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -33,20 +33,21 @@ from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registered, registered_ref
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.tasks import refresh_mirror
-from fact.api.run_rows import prs_of
-from fact.api.run_schemas import OutputOut, RunOut
+from fact.api.run_schemas import RunOut
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.scheduler import start_project_pool
+from fact.api.task_chat_runs import last_work_runs, open_chat_runs, task_run
 from fact.api.task_filter import TaskFilter
 from fact.api.task_needs import task_needs
 from fact.api.task_planned_by import planned_by
 from fact.api.task_queue import project_queue
 from fact.api.task_ref import TaskReadError, project_tasks
-from fact.api.task_run_waits import RunWhere, run_waits
+from fact.api.task_run_waits import run_waits
 from fact.api.task_schedules import project_schedules, with_prompt_text
 from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
 from fact.api.task_totals import TaskTotals, task_totals
 from fact.core.config_files import ConfigError
+from fact.core.enums import RunTrigger
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -106,8 +107,12 @@ async def _running(session: AsyncSession, project: str) -> set[str]:
     return set((await session.scalars(query)).all())
 
 
-async def _last_runs(session: AsyncSession, project: str) -> dict[str, TaskRun]:
-    """Return the newest run of each of the project's tasks, its PRs and where it is, by lower-cased task key."""
+async def _last_runs(session: AsyncSession, project: str) -> tuple[dict[str, TaskRun], dict[str, TaskRun]]:
+    """
+    Return the newest run of each of the project's tasks, and the newest not a chat's of each whose newest is one.
+
+    Both by lower-cased task key; the newest with its PRs, where it is and its chat open (`fact.api.task_chat_runs`).
+    """
     newest = (
         select(Run.task_key, func.max(Run.created_at).label("at"))
         .join(Project, Project.id == Run.project_id)
@@ -125,14 +130,17 @@ async def _last_runs(session: AsyncSession, project: str) -> dict[str, TaskRun]:
     found = (await session.scalars(query)).all()
     outputs = await outputs_by_run(session, [r.id for r in found])
     waits = await run_waits(session, found)
-    return {r.task_key.lower(): _task_run(r, outputs, waits) for r in found}
+    chats = await open_chat_runs(session, found)
+    last = {r.task_key.lower(): task_run(r, outputs, waits, chats) for r in found}
+    return last, await last_work_runs(session, project, found)
 
 
-def _task_run(run: Run, outputs: dict[str, list[OutputOut]], waits: dict[str, RunWhere]) -> TaskRun:
-    """Show the run as a task's row does: its change set's PRs, the stage it is at and what it waits for."""
-    return TaskRun.model_validate(run).model_copy(
-        update={"prs": prs_of(outputs.get(run.id, []), None)} | dict(waits.get(run.id, {}))
-    )
+def _newest(runs: Sequence[Run]) -> tuple[Run | None, Run | None]:
+    """Return the newest of a task's `runs` (newest first) and, when it is a chat's, the newest that is not."""
+    newest = runs[0] if runs else None
+    if newest is None or newest.trigger != RunTrigger.PLAN:
+        return newest, None
+    return newest, next((r for r in runs if r.trigger != RunTrigger.PLAN), None)
 
 
 def _check_key(key: str) -> None:
@@ -166,13 +174,14 @@ async def list_tasks(
     await _known(session, project)
     running = await _running(session, project)
     views = await project_queue(request.app.state, session, project, running, filters.states)
-    last = await _last_runs(session, project)
+    last, work = await _last_runs(session, project)
     totals = await task_totals(session, project)
     schedules = await project_schedules(request.app.state.temporal, session, project)
     tasks = (
         TaskOut.mirrored(v).model_copy(
             update={
                 "last_run": last.get(v.key.lower()),
+                "last_work_run": work.get(v.key.lower()),
                 "totals": totals.get(v.key.lower(), TaskTotals()),
                 "schedule": schedules.get(v.key.lower()),
             }
@@ -271,8 +280,11 @@ async def get_task(
     runs = [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
     totals = await task_totals(session, project, task_key)
     schedules = await project_schedules(request.app.state.temporal, session, project, task_key)
+    newest, work = _newest(found)
+    chats = await open_chat_runs(session, found[:1])
     fields = out.model_dump() | {
-        "last_run": _task_run(found[0], outputs, await run_waits(session, found[:1])) if found else None,
+        "last_run": task_run(newest, outputs, await run_waits(session, found[:1]), chats) if newest else None,
+        "last_work_run": task_run(work, outputs, {}) if work else None,
         "totals": totals.get(task_key.lower(), TaskTotals()),
         "schedule": schedules.get(task_key.lower()),
     }

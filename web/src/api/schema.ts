@@ -7748,6 +7748,7 @@ export interface components {
             /** Labels */
             labels: string[];
             last_run?: components["schemas"]["TaskRun"] | null;
+            last_work_run?: components["schemas"]["TaskRun"] | null;
             /** Max Failed Runs */
             max_failed_runs?: number | null;
             needs?: components["schemas"]["TaskNeeds"] | null;
@@ -7871,6 +7872,7 @@ export interface components {
             /** Labels */
             labels: string[];
             last_run?: components["schemas"]["TaskRun"] | null;
+            last_work_run?: components["schemas"]["TaskRun"] | null;
             /** Max Failed Runs */
             max_failed_runs?: number | null;
             /** Parent */
@@ -7910,6 +7912,8 @@ export interface components {
          * @description The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).
          */
         TaskRun: {
+            /** Chat Open */
+            chat_open?: boolean | null;
             /**
              * Created At
              * Format: date-time

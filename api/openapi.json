@@ -11456,6 +11456,16 @@
               }
             ]
           },
+          "last_work_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "max_failed_runs": {
             "anyOf": [
               {
@@ -11908,6 +11918,16 @@
               }
             ]
           },
+          "last_work_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "max_failed_runs": {
             "anyOf": [
               {
@@ -12058,6 +12078,17 @@
       "TaskRun": {
         "description": "The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).",
         "properties": {
+          "chat_open": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Open"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",

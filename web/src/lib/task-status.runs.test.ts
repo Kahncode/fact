@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { taskStatus, type StatusDetail } from "@/lib/task-status";
-import { PR, run, type Task } from "@/lib/task-status.fixtures";
+import { PR, ended, run, type Task } from "@/lib/task-status.fixtures";
 import { task } from "@/test/fixtures";
 
 // A task with a run going: the state its run is in, and the detail line from the run.
@@ -35,9 +35,37 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
   ],
   [
     "planning run on a held task: a chat never releases the hold",
-    task({ state: "needs_human", queue: "running", last_run: run({ trigger: "plan" }) }),
+    task({
+      state: "needs_human",
+      queue: "running",
+      last_run: run({ trigger: "plan", chat_open: true }),
+    }),
     "Needs you",
     { lineType: "text", text: "a chat is open on it" },
+  ],
+  [
+    "held task whose chat was discarded: the hold's reason from before the chat",
+    task({
+      state: "needs_human",
+      queue: "held",
+      task_hold: "needs_human",
+      failed_runs: 3,
+      last_run: ended("stopped", { trigger: "plan", chat_open: false }),
+      last_work_run: ended("failed"),
+    }),
+    "Needs you",
+    { lineType: "text", text: "failed 3 times in a row" },
+  ],
+  [
+    "held task whose chat was discarded, never run before it",
+    task({
+      state: "needs_human",
+      queue: "held",
+      task_hold: "needs_human",
+      last_run: ended("stopped", { trigger: "plan", chat_open: false }),
+    }),
+    "Needs you",
+    { lineType: "text", text: "a task for you" },
   ],
   [
     "at a gate",

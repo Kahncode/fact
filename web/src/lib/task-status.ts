@@ -94,12 +94,17 @@ function goingStatus(run: TaskRun): TaskStatus {
 
 /**
  * Why a task held for a person is: its last run's end, its failures in a row, or a task for a person. A chat's run
- * (`plan`) never released the hold, so it says only that a chat is open on it.
+ * (`plan`) never released the hold: while that chat is open (going, or holding a draft) the line says so, and once it
+ * is settled the line says what held the task before it, from its newest run that is not a chat's.
  */
 function needsYouDetail(task: Task): StatusDetail {
-  const run = task.last_run;
-  if (!run || (run.trigger === "plan" && isHumanTask(task))) return text("a task for you");
-  if (run.trigger === "plan") return text("a chat is open on it");
+  let run = task.last_run;
+  if (run?.trigger === "plan") {
+    if (isHumanTask(task)) return text("a task for you");
+    if (run.chat_open) return text("a chat is open on it");
+    run = task.last_work_run;
+  }
+  if (!run) return text("a task for you");
   if (run.outcome === "failed" && task.failed_runs > 1) {
     return text(`failed ${String(task.failed_runs)} times in a row`);
   }

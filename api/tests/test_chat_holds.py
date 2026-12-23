@@ -18,7 +18,17 @@ from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
-from planning_env import ISSUE, FakeGitHub, FakeTemporal, discard, fake_github, plan, planner_settings, planning_app
+from planning_env import (
+    ISSUE,
+    PROJECT,
+    FakeGitHub,
+    FakeTemporal,
+    discard,
+    fake_github,
+    plan,
+    planner_settings,
+    planning_app,
+)
 from run_start_env import finish, start
 from sqlalchemy import select
 from task_repo import TASK_REPO
@@ -166,3 +176,30 @@ async def test_chat_open_resolves_once_the_chat_is_settled_or_the_task_starts_or
             await session.commit()
 
     assert await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE) == []
+
+
+async def test_a_held_task_shows_its_chat_open_until_discarded_then_the_run_that_held_it(
+    app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub, acme_app: FakeApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    acme_github.add(10, "fact:ready", "type:feature", body="Do it.")
+    await _mirror(app, acme_app)
+    failed = (await start(client, task_key=HELD)).json()["run_id"]
+    await finish(client, failed, "failed")
+    acme_github.issues[10].labels.append("fact:needs-human")  # the run's end held it
+    await _mirror(app, acme_app)
+    chat = await _chat(client, HELD)
+    await finish(client, chat, "stopped")
+
+    assert await _row(client, HELD) == (chat, True, failed)
+    fake_github(monkeypatch)
+    assert (await discard(client, HELD)).status_code == HTTPStatus.OK
+    assert await _row(client, HELD) == (chat, False, failed)
+
+
+async def _row(client: AsyncClient, key: str) -> tuple[str, bool | None, str | None]:
+    """Return the task's newest run on the Tasks list, whether its chat is open, and the run its hold comes from."""
+    listed = await client.get(f"/api/v1/projects/{PROJECT}/tasks")
+    assert listed.status_code == HTTPStatus.OK, listed.text
+    row = next(t for t in listed.json() if t["key"] == key)
+    work = row["last_work_run"]
+    return row["last_run"]["id"], row["last_run"]["chat_open"], work and work["id"]
