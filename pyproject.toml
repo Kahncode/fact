@@ -95,6 +95,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 ] # project workflows are loaded by path, not imported as a package
 "factory/.fact/workflows/*.py" = ["INP001"] # the factory project's, likewise
 ".fact/scorers/*.py" = ["INP001"] # project scorers, loaded by path like workflows
+"site/agents/examples/*/.fact/workflows/*.py" = ["INP001"] # the docs for agents' example projects', likewise
 "**/.fact/hooks/*.py" = [
     "INP001",
     "TID252",

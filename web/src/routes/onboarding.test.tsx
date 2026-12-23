@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { OnboardingPage } from "@/routes/onboarding";
 import { asSignedIn } from "@/test/read-only";
-import { NO_TELEMETRY, runDetail, step } from "@/test/fixtures";
+import { AGENTS, NO_TELEMETRY, runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -203,6 +203,7 @@ function serveLive() {
         factory_sha: "3e1f9c2",
         open: [],
         telemetry: NO_TELEMETRY,
+        agents: AGENTS,
       }),
     ),
     http.post("/api/v1/pools/{project}/{pool}/tokens", async ({ params, request, response }) => {

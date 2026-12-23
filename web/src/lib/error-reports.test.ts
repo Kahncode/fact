@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { api } from "@/api/client";
 import { startErrorReports } from "@/lib/error-reports";
-import { NO_TELEMETRY } from "@/test/fixtures";
+import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // Each test starts with Sentry unset: whatever a test started is closed and dropped after it.
@@ -25,6 +25,7 @@ function serveVersion(sentry_dsn: string | null) {
         factory_sha: "a".repeat(40),
         open: [],
         telemetry: { ...NO_TELEMETRY, sentry_dsn, sentry_environment: "test" },
+        agents: AGENTS,
       }),
     ),
   );

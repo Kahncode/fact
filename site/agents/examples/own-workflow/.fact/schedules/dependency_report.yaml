@@ -1,0 +1,8 @@
+# Every Monday at 06:00 UTC, the stock `report` workflow reads the dependencies and files what to upgrade as planned
+# tasks, with the project's own prompt.
+title: Dependency report
+cron: "0 6 * * 1"
+workflow: report
+prompt: dependency_report
+type: chore
+priority: low

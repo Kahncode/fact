@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { NewVersionBanner } from "@/components/shell/new-version-banner";
-import { NO_TELEMETRY } from "@/test/fixtures";
+import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // The banner a built UI shows once the API's commit differs from the first one this page load saw.
@@ -16,6 +16,7 @@ function serve(sha: string) {
         factory_sha: sha,
         open: [],
         telemetry: NO_TELEMETRY,
+        agents: AGENTS,
       }),
     ),
   );

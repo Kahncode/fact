@@ -3526,6 +3526,16 @@ export interface components {
              */
             origin: "skill" | "session";
         };
+        /**
+         * AgentsOut
+         * @description What a prompt fact gives a person's coding agent names: fact's docs for agents and the check, at this factory.
+         */
+        AgentsOut: {
+            /** Check Command */
+            check_command: string;
+            /** Docs Url */
+            docs_url: string;
+        };
         /** ApiTokenCreate */
         ApiTokenCreate: {
             /**
@@ -8266,6 +8276,7 @@ export interface components {
         };
         /** VersionOut */
         VersionOut: {
+            agents: components["schemas"]["AgentsOut"];
             demo?: components["schemas"]["DemoOut"] | null;
             /** Fact Version */
             fact_version: string;

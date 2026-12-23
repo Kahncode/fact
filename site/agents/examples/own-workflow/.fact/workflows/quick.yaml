@@ -1,0 +1,5 @@
+# Settings of the `quick` workflow (quick.py): per stage id, its prompt and max_fixes.
+stages:
+  checks:
+    prompt: fix_checks
+    max_fixes: 2

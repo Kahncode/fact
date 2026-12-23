@@ -249,6 +249,25 @@
         "title": "AgentCommand",
         "type": "object"
       },
+      "AgentsOut": {
+        "description": "What a prompt fact gives a person's coding agent names: fact's docs for agents and the check, at this factory.",
+        "properties": {
+          "check_command": {
+            "title": "Check Command",
+            "type": "string"
+          },
+          "docs_url": {
+            "title": "Docs Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "docs_url",
+          "check_command"
+        ],
+        "title": "AgentsOut",
+        "type": "object"
+      },
       "ApiTokenCreate": {
         "properties": {
           "admin": {
@@ -12915,6 +12934,9 @@
       },
       "VersionOut": {
         "properties": {
+          "agents": {
+            "$ref": "#/components/schemas/AgentsOut"
+          },
           "demo": {
             "anyOf": [
               {
@@ -12958,7 +12980,8 @@
           "fact_version",
           "factory_sha",
           "open",
-          "telemetry"
+          "telemetry",
+          "agents"
         ],
         "title": "VersionOut",
         "type": "object"
