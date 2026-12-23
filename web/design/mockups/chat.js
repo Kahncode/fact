@@ -5,10 +5,10 @@
   const M = MK_CHATS;
   const ORDER = [
     "New chat", "New chat: model picker open", "First message sent", "Answering", "Background work", "Your turn with a question",
-    "Command menu", "Ready to commit", "Plan: a task opened", "Committing", "Commit failed", "Plan committed", "Draft", "Turn failed",
+    "Command menu", "Ready to commit", "Ready to update its task", "Plan: a task opened", "Committing", "Commit failed", "Plan committed", "Draft", "Turn failed",
     "Discard confirm", "Viewer", "AI edit: Answering", "AI edit: Ready for PR", "AI edit: Opening the PR", "AI edit: In review",
     "AI edit: Merged", "Gate's chat: before the first message", "Gate's chat", "Gate's chat: answered", "Chat on a task",
-    "Chat on a held task", "Loading", "Error",
+    "Chat on a held task", "Chat on a held task: answer proposed", "Chat on a held task: answered", "Loading", "Error",
   ];
   const LOADING = "Loading the planning session…";
   const ERROR = "Could not load #245.";

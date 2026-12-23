@@ -1,7 +1,8 @@
 """
 A fake GitHub for the task mirror tests: the REST listing and reads, the GraphQL reads and the write-backs.
 
-PRs are read one at a time (`GET /repos/{repo}/pulls/{n}`, from `pulls`: number -> `open`, `merged` or `closed`).
+PRs are read one at a time (`GET /repos/{repo}/pulls/{n}`, from `pulls`: number -> `open`, `merged` or `closed`), and
+a PATCH closes one; a branch's list of open PRs is always empty.
 
 Each issue's GraphQL node carries its history (author, the `fact:ready` label event, edits) for its trust: by default
 written and labeled by `MAINTAINER`; `GET /repos/{repo}/collaborators/{login}/permission` answers `write` for
@@ -23,7 +24,7 @@ from typing import Any
 
 import httpx
 from fact.core.github import github_client
-from issues_env import BOT, MAINTAINER, PROJECT_YAML, AppInfo, history
+from issues_env import BOT, MAINTAINER, AppInfo, history
 
 REPO = "acme/app"
 _ALIAS = re.compile(r'(n\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\) \{ issueOrPullRequest\(number: (\d+)\)')
@@ -138,6 +139,15 @@ class MirrorGitHub:
             200, json={**self._rest(n, self.issues[n]), "sub_issues_summary": {"total": len(children)}}
         )
 
+    def _pulls(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
+        """Answer a branch's open PRs (none listed), or one PR, which a PATCH closes."""
+        if len(parts) == 4:  # noqa: PLR2004 - `/repos/{owner}/{repo}/pulls`
+            return httpx.Response(200, json=[])
+        n = int(parts[4])
+        if request.method == "PATCH" and n in self.pulls:
+            self.pulls[n] = json.loads(request.content).get("state", self.pulls[n])
+        return self._pull(n)
+
     def _pull(self, n: int) -> httpx.Response:
         if n not in self.pulls:
             return httpx.Response(404, json={"message": "Not Found"})
@@ -248,7 +258,7 @@ class MirrorGitHub:
             if parts[3:] == ["issues"] and request.method == "GET":
                 response = self._listing(request)
             elif parts[3] == "pulls":
-                response = self._pull(int(parts[4]))
+                response = self._pulls(request, parts)
             elif request.method == "GET":
                 response = self._read(parts)
             else:
@@ -280,18 +290,3 @@ class FakeApp:
 
     def api_client(self, token: str | None) -> httpx.AsyncClient:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self.github.handle))
-
-
-class HomeGitHub(MirrorGitHub):
-    """Also serves the home's `.fact/project.yaml`, as GitHub does for a project registered without a checkout."""
-
-    config_status = 200  # another status fails the read of that file, as a GitHub outage would
-
-    def handle(self, request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/repos/acme/app/contents/.fact/project.yaml":
-            if self.config_status != 200:  # noqa: PLR2004 - HTTP OK
-                return httpx.Response(self.config_status, json={"message": "unavailable"})
-            return httpx.Response(200, text=PROJECT_YAML)
-        if "/contents/" in request.url.path:  # no workflow files
-            return httpx.Response(404, json={"message": "Not Found"})
-        return super().handle(request)

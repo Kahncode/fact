@@ -206,16 +206,25 @@ export function useReleaseTask(project: string) {
 
 /**
  * Drop the task: close it as not planned (an issue `not_planned` with fact[bot]'s comment, an internal task `dropped`),
- * with the person's optional note. The API refuses (409) a task Drop is not offered on.
+ * with the person's optional note. The API refuses (409) a task Drop is not offered on. `chat`: the task's chat answers
+ * it, so its hold and the chat's own run refuse nothing (docs/spec/planning-sessions.md, An answer).
  */
 export function useDropTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
     /** Drop `key`, with why (empty: no note). */
-    mutationFn: async ({ key, note }: { key: string; note: string }) => {
+    mutationFn: async ({
+      key,
+      note,
+      chat = false,
+    }: {
+      key: string;
+      note: string;
+      chat?: boolean;
+    }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/tasks/{key}/drop",
-        { params: { path: { project, key } }, body: { note } },
+        { params: { path: { project, key } }, body: { note, chat } },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;

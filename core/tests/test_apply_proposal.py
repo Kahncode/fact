@@ -2,7 +2,7 @@
 
 import pytest
 from fact.core.github import GitHubError
-from fact.core.proposal import Proposal, ProposedTask, TaskEdit, subject_refusal
+from fact.core.proposal import Proposal, ProposedTask, TaskEdit
 from fact.core.tasks.proposals import apply, marker, with_criteria
 from fake_github_tracker import REPO, FakeTracker, source
 from pydantic import ValidationError
@@ -234,55 +234,3 @@ async def test_a_human_task_is_held_for_a_person_todo_with_its_links_and_a_retry
 def test_a_human_task_runs_no_work(fields: dict[str, object]) -> None:
     with pytest.raises(ValidationError, match="task for a person"):
         ProposedTask(ref="t", title="T", human=True, **fields)  # type: ignore[arg-type]
-
-
-SUBJECT = _key(1)
-
-
-@pytest.mark.parametrize(
-    ("proposal", "refused"),
-    [
-        (Proposal(create=[ProposedTask(ref="a", title="A")]), "does not say what becomes of"),
-        (Proposal(subject="edit", edit=[TaskEdit(key=SUBJECT, body="The plan.")]), "leaves it an idea"),
-        (Proposal(subject="supersede"), "no task to link"),
-        (
-            Proposal(subject="supersede", create=[ProposedTask(ref="a", title="A")], edit=[TaskEdit(key=SUBJECT)]),
-            "also edits it",
-        ),
-        (Proposal(subject="edit", edit=[TaskEdit(key=SUBJECT, ready=False)]), None),
-    ],
-)
-def test_a_proposal_must_not_leave_its_sessions_tracker_task_an_idea(proposal: Proposal, refused: str | None) -> None:
-    problem = subject_refusal(proposal, SUBJECT)
-
-    assert (problem is None) if refused is None else (refused in (problem or ""))
-    assert subject_refusal(proposal, "fact:acme/plan-1") is None  # a session task is not in the tracker
-
-
-async def test_an_idea_left_an_idea_is_refused_before_anything_is_written() -> None:
-    tracker = FakeTracker()
-    tracker.add("Idea", ("fact:idea",))
-
-    with pytest.raises(ValueError, match="does not say what becomes of"):
-        await apply(source(tracker), Proposal(create=[ProposedTask(ref="a", title="A")]), RUN, SUBJECT)
-
-    assert tracker.creates == 0
-
-
-async def test_a_superseded_task_is_closed_as_not_planned_naming_the_tasks_created_once() -> None:
-    tracker = FakeTracker()
-    tracker.add("Idea", ("fact:idea",))
-    proposal = Proposal(
-        subject="supersede", create=[ProposedTask(ref="a", title="A"), ProposedTask(ref="b", title="B")]
-    )
-    tracker.fail = lambda request: request.method == "PATCH" and request.url.path.endswith("/issues/1")
-
-    with pytest.raises(GitHubError):  # the comment posted, the close failed
-        await apply(source(tracker), proposal, RUN, SUBJECT)
-    result = await apply(source(tracker), proposal, RUN, SUBJECT)
-
-    assert result.superseded == SUBJECT
-    assert (tracker.issues[1]["state"], tracker.issues[1]["state_reason"]) == ("closed", "not_planned")
-    [comment] = tracker.comments[1]
-    assert f"- {_key(2)}\n- {_key(3)}" in comment
-    assert tracker.creates == len(proposal.create)

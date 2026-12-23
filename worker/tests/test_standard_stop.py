@@ -17,6 +17,7 @@ from fact.core.activity_contract import (
 from fact.core.activity_inputs import HandoffInput
 from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.git_inputs import CheckpointResult
+from fact.core.plan_subjects import WAITS_STOP
 from fact.core.review_inputs import ReviewEvent, WaitForReviewInput
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult, WorkspaceHandle
@@ -125,6 +126,18 @@ async def test_stop_at_a_gate_leaves_a_handoff_naming_the_commits_pushed_before_
     reports = [(r.event, r.detail) for r in fakes.of(REPORT_STATUS)]
     assert reports[-1] == ("stopped", "restart on the new prompts")  # the task is held, said why
     assert [e for e, _ in reports].count("gate_opened") == 1  # the gate was never answered
+
+
+async def test_a_run_a_plans_commit_ends_at_its_gate_tells_its_task_nothing_and_notifies_no_one() -> None:
+    fakes = FakeActivities(implement_script=[blocked("v1 or v2?")], gate_decisions=None)
+    async with started_standard(fakes, "run-stop-plan") as (_, handle):
+        await open_gate(handle)
+        await handle.cancel(reason=WAITS_STOP)
+        result: RunResult = await handle.result()
+
+    assert result.outcome == RunOutcome.STOPPED
+    assert "stopped" not in [r.event for r in fakes.of(REPORT_STATUS)]  # it would hold the task the plan released
+    assert {n.notification_type for n in fakes.of("notify")} == {NotificationType.GATE_WAITING}
 
 
 async def test_a_stop_that_interrupts_a_best_effort_activity_before_a_wait_is_not_lost() -> None:

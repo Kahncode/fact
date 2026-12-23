@@ -12,7 +12,7 @@ the project's own adds them on top of the stock image, and `default_sandbox` nam
 ````yaml
 # The project's fact config, on fact's stock workflows; its runs use the sandbox in sandboxes/web/.
 name: storefront
-fact: "~0.28"
+fact: "~0.29"
 extends: stock
 repositories:
   - full_name: acme/storefront
@@ -88,7 +88,7 @@ def route(task: TaskInfo) -> type[Workflow]:
 ````yaml
 # The project's fact config, on fact's stock workflows, with a workflow, a route hook and a schedule of its own.
 name: billing
-fact: "~0.28"
+fact: "~0.29"
 extends: stock
 repositories:
   - full_name: acme/billing
@@ -192,7 +192,7 @@ sandbox is added.
 # The project's fact config. `extends: stock`: its workflows, hooks and prompts are fact's own, which a file of this
 # .fact/ at the same path replaces whole.
 name: inventory
-fact: "~0.28"
+fact: "~0.29"
 extends: stock
 repositories:
   - full_name: acme/inventory

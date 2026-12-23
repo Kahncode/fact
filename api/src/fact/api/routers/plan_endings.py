@@ -1,0 +1,177 @@
+"""
+`POST /projects/{project}/tasks/{key}/plan-ending`: what a planning commit does with its task beyond the tracker writes.
+
+A plan says what becomes of the session's tracker task (`docs/spec/planning-sessions.md`, A plan;
+`fact.core.plan_subjects.SubjectFate`). `apply_proposal` writes what is the tracker's (an update's edit, the blocked-by
+links of a task that waits, the close of a replaced one), then calls this route, once the tasks are written, for the
+three subjects that ask for more:
+
+- `goes_on`: the proposal's answer, as the task's card gives it: Reschedule and Done release the hold with the
+  instructions for its next run (a human task's Done closes it as completed), Drop closes it as not planned after
+  fact[bot]'s comment. What the card's routes refuse is refused (409): Reschedule or instructions on a human task, Drop
+  on a task with a run going or its change set open. The commit checked it before anything landed
+  (`fact.core.subject_refusal`, `fact.core.started_tasks`).
+- `waits`: a run waiting at a gate on the task is stopped (`WAITS_STOP`), the hold released and the answer's
+  instructions stored for the run that starts once the new tasks are done. A human task keeps `fact:needs-human`: no
+  run starts it, and the label is what brings it to the Inbox once the new tasks are done.
+- `replaced`: a run waiting at a gate is stopped (`REPLACED_STOP`) and the PRs its runs left open are closed unmerged;
+  its branch stays, so a new task can take code from it.
+
+A run stopped so reports nothing to its task and notifies no one (`fact.sdk.lifecycle`). The instructions' author is the
+person who last wrote in the session. Each part is idempotent, since the activity retries: a closed task is not
+dropped again, a released one changes nothing, an ended run is not stopped. The committing run's own chat is not
+settled here: the commit settles it as its run succeeds. The worker only, or the committing run's token, never a
+pool's.
+"""
+
+from typing import Annotated
+
+from fact.api import run_instructions
+from fact.api.auth.resolvers import by_task
+from fact.api.auth.scope import caller_run, require_run_project, require_run_task
+from fact.api.authors import LOCAL_AUTHOR
+from fact.api.deps import get_session
+from fact.api.edit_prs import close_prs, open_prs
+from fact.api.routers.project_task_drop import _refuse_unless_droppable, _working
+from fact.api.routers.project_task_ready import _write_through, human_refusal
+from fact.api.routers.project_tasks import _check_key, _read, _source
+from fact.api.routers.tasks import RUN_WRITE
+from fact.api.temporal import run_client
+from fact.core.conversation import AuthorType
+from fact.core.conversation_models import TaskMessage
+from fact.core.enums import RunStatus, RunTrigger
+from fact.core.holds import NEEDS_HUMAN
+from fact.core.logging import get_logger
+from fact.core.models import Project, Run
+from fact.core.plan_subjects import REPLACED_STOP, WAITS_STOP, AnswerAction, PlanEnding, SubjectFate
+from fact.core.tasks import TaskSource, TaskState, drop_comment, is_internal
+from fact.core.tasks.github_fields import is_human_task
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from temporalio.service import RPCError
+
+log = get_logger(__name__)
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def _task_of_path_project(request: Request, session: Session) -> None:
+    """Answer 404 for a task of another project than the path's, as the card's routes do, before the body is read."""
+    await by_task()(request, session)
+
+
+# the factory, or a run token: never a pool token
+router = APIRouter(prefix="/api/v1", dependencies=[*RUN_WRITE, Depends(_task_of_path_project)])
+
+
+class PlanEnded(BaseModel):
+    """What the route did: the runs it stopped at their gate, and the PRs it closed (`owner/repo#n`)."""
+
+    stopped: list[str] = Field(default_factory=list)
+    closed_prs: list[str] = Field(default_factory=list)
+
+
+async def _planning_run(request: Request, session: AsyncSession, key: str, run_id: str) -> Run:
+    """Return the committing run: a planning run on task `key`; a run token reaches only its own (403)."""
+    if (own := caller_run(request)) is not None and own != run_id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"a token of run {own} reaches only that run")
+    run = await session.get(Run, run_id)
+    if run is None or run.trigger != RunTrigger.PLAN or run.task_key.lower() != key.lower():
+        raise HTTPException(status.HTTP_409_CONFLICT, f"run {run_id} is no planning run of {key}")
+    return run
+
+
+async def _author(session: AsyncSession, run_id: str) -> str:
+    """Name the person who last wrote in the session: the author of what the commit gives on their behalf."""
+    query = (
+        select(TaskMessage.author)
+        .where(TaskMessage.run_id == run_id, TaskMessage.author_type == AuthorType.PERSON)
+        .order_by(TaskMessage.id.desc())
+        .limit(1)
+    )
+    return await session.scalar(query) or LOCAL_AUTHOR
+
+
+async def _answer(  # noqa: PLR0913 - the answer's facts
+    source: TaskSource, session: AsyncSession, project: str, key: str, *, body: PlanEnding, author: str
+) -> None:
+    """
+    Give the plan's answer as the card does, through the task source, and store its instructions for the next run.
+
+    A closed task is left as it is; what the card's routes refuse is refused (409) before anything is written.
+    """
+    waits, answer = body.subject == SubjectFate.WAITS, body.answer
+    instructions = answer.instructions if answer is not None else ""
+    view = await _read(source, project, key, await _working(session, project))
+    if view.state == TaskState.closed:
+        return
+    human = is_human_task(view.labels)
+    if human and instructions.strip():
+        raise HTTPException(status.HTTP_409_CONFLICT, human_refusal(key, "takes no instructions"))
+    if waits:
+        if not human:  # a human task's label brings it to the Inbox once the new tasks are done
+            await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
+    elif answer is None:
+        return
+    elif answer.action == AnswerAction.DROP:
+        await _refuse_unless_droppable(session, project, view, chat=True)
+        await source.drop(key, drop_comment(author, ""))
+        return
+    elif not human:
+        await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
+    elif answer.action == AnswerAction.DONE:
+        await source.close(key)
+    else:
+        raise HTTPException(status.HTTP_409_CONFLICT, human_refusal(key, "cannot be rescheduled"))
+    await run_instructions.add(session, project, key, author, instructions)
+
+
+async def _stop_gated(request: Request, session: AsyncSession, project: str, key: str, reason: str) -> list[str]:
+    """Cancel each run of the task waiting at a gate (not a planning run), with `reason`; return their ids."""
+    query = (
+        select(Run)
+        .join(Project, Project.id == Run.project_id)
+        .where(Project.name == project, func.lower(Run.task_key) == key.lower())
+        .where(Run.status == RunStatus.WAITING, Run.trigger != RunTrigger.PLAN)
+    )
+    stopped: list[str] = []
+    for run in await session.scalars(query):
+        client = await run_client(request.app.state.temporal, session, request.app.state.settings, run)
+        try:
+            await client.get_workflow_handle(run.workflow_id).cancel(reason=reason)
+        except RPCError as exc:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"run {run.id} could not be stopped: {exc}") from exc
+        log.info("gated_run_stopped", run_id=run.id, task_key=key, reason=reason)
+        stopped.append(run.id)
+    return stopped
+
+
+@router.post("/projects/{project}/tasks/{key:path}/plan-ending")
+async def end_plan_subject(  # noqa: PLR0913 - the route's parameters
+    project: str, key: str, request: Request, session: Session, background: BackgroundTasks, *, body: PlanEnding
+) -> PlanEnded:
+    """Do what the committed plan says of its task beyond the tracker writes (module docstring)."""
+    _check_key(key)
+    await require_run_project(request, session, project)
+    await require_run_task(request, session, key)
+    if is_internal(key):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is an internal task: no plan ends it")
+    run = await _planning_run(request, session, key, body.run_id)
+    author = await _author(session, run.id)
+    ended = PlanEnded()
+    if body.subject in {SubjectFate.WAITS, SubjectFate.REPLACED}:
+        reason = WAITS_STOP if body.subject == SubjectFate.WAITS else REPLACED_STOP
+        ended.stopped = await _stop_gated(request, session, project, key, reason)
+    if body.subject == SubjectFate.REPLACED:
+        closed, errors = await close_prs(request.app.state.settings, await open_prs(session, key))
+        if errors:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "; ".join(errors))
+        ended.closed_prs = [f"{pr.repo}#{pr.number}" for pr in closed]
+    if body.subject in {SubjectFate.GOES_ON, SubjectFate.WAITS}:
+        async with _source(request.app.state.settings, session, project) as source:
+            await _answer(source, session, project, key, body=body, author=author)
+    await _write_through(request, session, background, key)
+    await session.commit()
+    log.info("plan_subject_ended", task_key=key, run_id=run.id, subject=body.subject, stopped=ended.stopped)
+    return ended

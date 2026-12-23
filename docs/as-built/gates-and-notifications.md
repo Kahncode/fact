@@ -148,7 +148,7 @@ Each rule fires on the change of state, not on a state recorded again, and stamp
 | `prs_ready` | its review round ends on an approval, a change request, a merge or a close (a Comment review leaves it open), or the change set is recorded `merged` or `closed` |
 | `run_failed` | read, its run ends `stopped`, or a later run of the task is created (not a planning run) |
 | `task_held` | the task loses `fact:needs-human` or closes, or a later run of it is created (a planning run's start resolves none); one without a run also once a run of the task sends its own |
-| `chat_open` | a message is recorded in a run of the task, a run of it is created, its planning run succeeds, its draft is discarded, or the sweep finds the chat settled or the task no longer ready |
+| `chat_open` | a message is recorded in a run of the task, a run of it is created, its planning run succeeds, its draft is discarded or settled by an answer on the task, or the sweep finds the chat settled or the task no longer ready |
 | `task_filed` | read, its task turns `fact:ready` or closes, or a run of it is created |
 | `run_finished`, `step_notice`, `secret_scrubbed`, `budget_warning` | read |
 | `error` | the worker that sent it sees its cause pass, or a newer refusal of the same project arrives |
