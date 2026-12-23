@@ -16,7 +16,7 @@ The **overview** shows headline numbers: runs, the share that needed a human, th
 | Runs per day | The runs created each day, by outcome |
 | Cost per day | The known cost of the steps that ended that day, as an area under its 7-day average |
 | Human actions per day | What waits on a person at each day's end, with what was opened and resolved |
-| Tokens | A table per harness and model |
+| Tokens | A table per harness and served model |
 
 A project's [Home](ui-home.md) shows the same charts over 7 days, without Tokens. Each workflow's dashboard shows the first two and Tokens, scoped to it.
 
@@ -30,7 +30,11 @@ A project's [Home](ui-home.md) shows the same charts over 7 days, without Tokens
 - Its main chart is what is still open at each day's end, so whether it accumulates shows.
 - A strip under it has opened above a zero line and resolved below, on its own scale.
 
-**Tokens** has a row per harness and model over the window's finished steps: steps, uncached input, cache read, cache write, output, total known cost, and the steps that reported no cost. Its last row totals the window. Only what a harness reported counts; nothing is estimated.
+**Tokens** has a row per harness and [served model](experiments.md#runtime-versions) over the window's finished steps: steps, uncached input, cache read, cache write, output, total known cost, and the steps that reported no cost. Its last row totals the window. Only what a harness reported counts; nothing is estimated.
+
+A step whose harness reported no served model counts under the model its code asked for.
+
+Why the served model: code asks for an alias such as `opus`, and the model behind it changes with no commit. A row per alias would add up two models and hide what each costs.
 
 Charts have no table view. How an experiment's variants split them is in [experiments.md](experiments.md).
 
@@ -60,7 +64,7 @@ From top to bottom:
 
 ### Stages
 
-The stage graph shows, on each node, the stage's average time per run and attempts per run. It is linked to the table: hovering or selecting a stage on one highlights it on the other.
+The stage graph is the run graph's shape and layout ([ui-runs](ui-runs.md#run-graph)), with no run's status. It shows, on each node, the stage's average time per run and attempts per run, and on each edge out of a stage the share of the window's runs (7, 30 or 90 days, as the page's filter says) that reached the stage and took that edge, so a stage's edges add up to 100%. A share is left out on an edge every run took, and before the version has about 10 runs in the window. It is linked to the table: hovering or selecting a stage on one highlights it on the other.
 
 The table's columns:
 

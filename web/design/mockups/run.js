@@ -21,12 +21,12 @@
     Running: RUNNING,
     "Waiting at a gate: a choice": { ...GATE, reason: "Waiting for you: Review the retry budget", nodes: gateNodes("Review") },
     "Waiting at a gate: an action": { ...GATE, reason: "Waiting for you: Add the signing key", nodes: gateNodes("Add the signing key") },
-    "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
-    "Waiting at a gate: checks out of fixes": { key: "#224", status: "waiting", state: "Waiting", reason: "Waiting for you: Checks out of fixes", time: "47m 05s", cost: "$1.94", ago: "47 min ago", loops: [[1, 0, true]], nodes: [P("passed", 610, 4, "$1.94")(0), P("failed", 150, 4)(1), ["Needs human", "gate", "waiting", 420, 1], ...K.nodesOf([]).slice(2)] },
+    "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", asked: [0, "waiting", "not_started", 760], nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
+    "Waiting at a gate: checks out of fixes": { key: "#224", status: "waiting", state: "Waiting", reason: "Waiting for you: Checks out of fixes", time: "47m 05s", cost: "$1.94", ago: "47 min ago", loops: [[1, 0, true]], asked: [1, "waiting", "not_started", 420], nodes: K.nodesOf([P("passed", 610, 4, "$1.94")(0), P("failed", 150, 4)(1)]) },
     "Instruction queued": RUNNING,
     "Add instruction open": RUNNING,
     "Stop open": RUNNING,
-    "Checks failed, fixing": { ...CI, loops: [[4, 4, true]], nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("running", 640, 2)) },
+    "Checks failed, fixing": { ...CI, alts: { "Fix CI": ["passed", 420, 1, [true, true]] }, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("running", 640, 2)) },
     Failed: { key: "#224", status: "failed", state: "Failed", time: "51m 20s", cost: "$2.08", ago: "2 h ago", ended: true, nodes: done(P("passed", 1500, 1, "$1.31"), P("passed", 160), P("failed", 1220, 1, "$0.77")) },
     Stopped: { key: "#236", status: "queued", state: "Stopped", time: "12m 04s", cost: "$0.31", ago: "3 days ago", ended: true, nodes: done(P("passed", 620, 1, "$0.31"), P("failed", 104)) },
     "Succeeded with a merged PR": { ...MERGED, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
@@ -58,7 +58,7 @@
 
   // ---- the sections under the graph ----
   const usage = (run) => {
-    const rows = K.stepsOf(run.nodes).filter((s) => s.executor === "agent").map((s) => [s.label, s.attempt, "claude_code · opus", mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
+    const rows = K.stepsOf(K.ranNodes(run)).filter((s) => s.executor === "agent").map((s) => [s.label, s.attempt, "claude_code · opus", mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
     if (rows.length === 0) return sectionHead("Usage") + empty("clock", "No usage yet", "", "small");
     const cols = ["Stage", ["Attempt", "num"], "Harness and model", ["Duration", "num"], ["Turns", "num"], ["Peak context", "num"], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Cost", "num"]];
     return `<div class="stack">${sectionHead("Usage")}${table(cols, rows, { foot: ["Total", "", "", mono(run.time), "", mono("118K"), "", "", "", "", mono(run.cost)] })}</div>`;
@@ -92,8 +92,8 @@
     const off = offFor(state);
     const needs = GATES[state] ? K.needsCard(GATES[state], off) : "";
     const dry = state === "Dry run" ? callout("neutral", "info", "A dry run: it pushes nothing, opens no PR and asks no one. Its change is kept for the scorers.") : "";
-    const steps = `<div class="stack">${sectionHead("Steps")}${K.stepsTable(run.nodes, { ago: run.ago })}</div>`;
-    return K.header(run, { off, below: below(state) }) + dry + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.graph(run.nodes, { loops: run.loops, to: ["run-step"] }) + steps + usage(run) + details(run, state) + handoff(state);
+    const steps = `<div class="stack">${sectionHead("Steps")}${K.stepsTable(K.ranNodes(run), { ago: run.ago })}</div>`;
+    return K.header(run, { off, below: below(state) }) + dry + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.graph(run, { to: ["run-step"] }) + steps + usage(run) + details(run, state) + handoff(state);
   }
   const notFound = () => page(pageHead("Not found") + empty("signpost", "There is no page here", "Wrong turn?", "page"), "narrow");
   function desktop(state) {
