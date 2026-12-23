@@ -53,6 +53,7 @@ Each enabled file becomes one row. The file gives every field but the labels and
 | is gone, renamed or `enabled: false` | is removed, its hold resolved; kept closed when a run references it |
 | does not parse | stays as it was, hold included: a typo must not drop a task that has runs |
 | has a name no key can hold | is not made, with a warning |
+| has a name fact gives its own tasks (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`, `gate-<run id>.<gate id>`) | is refused by `fact-check` (`fact.sdk.check_schedules`), so the version never serves: fact would take the task for its own and never start it |
 | has the name of a task fact created | is not made (`task_sync_schedule_name_taken`) until the file is renamed, since the created task's body is in no file |
 
 A folder that cannot be read changes nothing. Nor does a home without a checkout while the App is not configured or its rate budget is low.

@@ -65,7 +65,8 @@ async def find_internal(
         raise StartError(404, f"Task {task_key} not found in {f'project {project}' if project else 'any project'}")
     config, workflows = await project_files(settings, ref)
     task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
-    built_in = not is_factory(ref.name) and is_builtin_workflow(row.workflow)
+    # a scheduled task names a workflow of its project's own `.fact/`, even one called as a built-in is
+    built_in = not is_factory(ref.name) and row.cron is None and is_builtin_workflow(row.workflow)
     found = FoundTask(
         ref,
         config,

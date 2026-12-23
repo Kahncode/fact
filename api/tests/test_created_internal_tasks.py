@@ -115,6 +115,24 @@ async def test_a_merged_end_closes_a_created_task_and_leaves_a_scheduled_one_ope
     assert closed.json()["state"] == state
 
 
+async def test_a_scheduled_task_runs_its_projects_own_workflow_though_it_is_named_as_a_built_in(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    async with app.state.sessions() as session:
+        row = await create_internal_task(
+            session, PROJECT, "nightly", title="Nightly", body="", work_type="chore", workflow="analyze"
+        )
+        row.cron = "0 3 * * *"  # what the task sync writes for a schedule file
+        await session.commit()
+    fake = FailingClient()  # it refuses any queue but the project's own workflows'
+    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+
+    started = await start(client, task_key=f"fact:{PROJECT}/nightly")
+
+    assert started.status_code == HTTPStatus.CREATED, started.text
+    assert fake.inputs[0].built_in is False
+
+
 @pytest.mark.usefixtures("created")
 async def test_a_key_already_taken_is_refused(app: FastAPI) -> None:
     async with app.state.sessions() as session:

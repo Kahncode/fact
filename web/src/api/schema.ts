@@ -958,7 +958,7 @@ export interface paths {
         put?: never;
         /**
          * Analyze Experiment
-         * @description Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs.
+         * @description Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs.
          */
         post: operations["analyze_experiment_api_v1_projects__project__experiments__name__analyze_post"];
         delete?: never;
