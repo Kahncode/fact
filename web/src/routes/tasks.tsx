@@ -11,6 +11,7 @@ import { useRowKeys } from "@/lib/row-keys";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { LiveQuery, Loading } from "@/components/states";
+import { useNarrowFrame } from "@/lib/narrow";
 import { useRemember } from "@/lib/recent";
 import { isSessionTaskKey, isInternalKey } from "@/lib/task-key";
 import { TaskDetail } from "@/components/tasks/task-detail";
@@ -137,6 +138,7 @@ function TaskPageOf({ project, taskKey }: { project: string; taskKey: string }) 
   const known = task.data;
   const internal = isInternalKey(taskKey); // read from fact alone: no tracker to refresh from
   useRemember(known && { itemType: "task", project, key: known.key, title: known.title });
+  useNarrowFrame({ back: { label: "Tasks", to: "/projects/$project/tasks", params: { project } } });
   return (
     // One task: its main column and sidebar together, centered, never stretched apart on a wide window.
     <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.wide)}>

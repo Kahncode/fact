@@ -6,13 +6,17 @@ import { useProjectSummaries } from "@/components/projects/summary";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuFooter, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
+import { Sheet } from "@/components/ui/sheet";
+import { useNarrow } from "@/lib/narrow";
 import { OPEN_SWITCHER } from "@/lib/shortcuts";
 import { tabRoute } from "@/lib/switch-tab";
 
 // The project switcher (docs/spec/ui.md, Pages and URLs): first in the header on every page. It
 // names where you are (Home, or the project with how many of its tasks need you) and opens Home, every project as the
 // user home's cards show it, and All projects. Picking a project keeps the tab you are on. `g p` opens it. It is the
-// switcher shape of the shared menu (a search field, the list, a footer action) in a `Popover`.
+// switcher shape of the shared menu (a search field, the list, a footer action) in a `Popover`; on a narrow window
+// (docs/design/patterns.md, The narrow layout) the same menu in a `Sheet`, opened by the project's name with the
+// page's under it.
 
 function Caret() {
   return (
@@ -149,7 +153,73 @@ function SwitcherMenu({
   );
 }
 
-export function ProjectSwitcher({ current }: { current: string | undefined }) {
+/** The narrow header's trigger: the project (or Home) and its count, the page's name under it. */
+function NarrowTrigger({
+  name,
+  count,
+  page,
+  open,
+  onOpen,
+}: {
+  name: string;
+  count: number;
+  page: string | undefined;
+  open: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={onOpen}
+      className="flex min-w-0 flex-1 flex-col items-start rounded-md px-1.5 py-0.5 text-left hover:bg-accent"
+    >
+      <span className="flex max-w-full items-center gap-1.5 font-heading text-lg leading-tight font-semibold">
+        <span className="truncate">{name}</span>
+        <Count value={count} />
+        <Caret />
+      </span>
+      {page && <span className="max-w-full truncate text-xs text-ink-muted">{page}</span>}
+    </button>
+  );
+}
+
+/** The wide header's trigger: the project (or Home) and its count. */
+function WideTrigger({
+  name,
+  count,
+  open,
+  onToggle,
+}: {
+  name: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="flex max-w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 font-heading text-lg font-semibold hover:bg-accent"
+    >
+      <span className="truncate">{name}</span>
+      <Count value={count} />
+      <Caret />
+    </button>
+  );
+}
+
+export function ProjectSwitcher({
+  current,
+  page,
+}: {
+  current: string | undefined;
+  /** The open page's name, under the project's on a narrow window. */
+  page?: string | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => {
     setOpen(false);
@@ -157,10 +227,28 @@ export function ProjectSwitcher({ current }: { current: string | undefined }) {
   const show = useCallback(() => {
     setOpen(true);
   }, []);
-  const summaries = useProjectSummaries();
   useOpenEvent(show);
+  const summaries = useProjectSummaries();
+  const narrow = useNarrow();
   const here = summaries.summaries.find((summary) => summary.project.name === current);
   const total = summaries.summaries.reduce((sum, summary) => sum + summary.needsYou, 0);
+  const count = current === undefined ? total : (here?.needsYou ?? 0);
+  const menu = <SwitcherMenu current={current} summaries={summaries} onPick={close} />;
+  if (narrow)
+    return (
+      <>
+        <NarrowTrigger
+          name={current ?? "Home"}
+          count={count}
+          page={page}
+          open={open}
+          onOpen={show}
+        />
+        <Sheet open={open} onClose={close} label="Go to">
+          {menu}
+        </Sheet>
+      </>
+    );
   return (
     <Popover
       open={open}
@@ -168,22 +256,17 @@ export function ProjectSwitcher({ current }: { current: string | undefined }) {
       rootClassName="min-w-0"
       className="w-80"
       trigger={
-        <button
-          type="button"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={() => {
+        <WideTrigger
+          name={current ?? "Home"}
+          count={count}
+          open={open}
+          onToggle={() => {
             setOpen(!open);
           }}
-          className="flex max-w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 font-heading text-lg font-semibold hover:bg-accent"
-        >
-          <span className="truncate">{current ?? "Home"}</span>
-          <Count value={current === undefined ? total : (here?.needsYou ?? 0)} />
-          <Caret />
-        </button>
+        />
       }
     >
-      <SwitcherMenu current={current} summaries={summaries} onPick={close} />
+      {menu}
     </Popover>
   );
 }

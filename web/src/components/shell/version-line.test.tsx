@@ -28,5 +28,5 @@ test("names the API's fact version and short commit, and the UI's commit only wh
   unmount();
 
   renderWithQuery(<VersionLine uiSha={"b".repeat(40)} />);
-  expect(await screen.findByText("· UI bbbbbbb")).toBeInTheDocument();
+  expect(await screen.findByText("fact 0.4.2 · aaaaaaa · UI bbbbbbb")).toBeInTheDocument();
 });

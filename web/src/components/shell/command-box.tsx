@@ -13,6 +13,7 @@ import { commandItems, type Command, type CommandItem } from "@/lib/commands";
 import { usePageActionList } from "@/lib/page-actions";
 import { useRecent } from "@/lib/recent";
 import { EVERYWHERE, useShortcuts } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 
 const DEBOUNCE_MS = 150;
 
@@ -170,15 +171,26 @@ function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
 /**
  * The header's search and command box (docs/spec/ui.md, Keyboard and search): finds projects,
  * tasks, runs and pages, lists the recent tasks and runs before any text, and the open page's actions. Arrow keys move
- * through the list, Enter runs the highlighted item, Escape leaves.
+ * through the list, Enter runs the highlighted item, Escape leaves. On a narrow window the search icon opens it
+ * across the header (`onLeave`): it takes the focus at once, and gives the header back once it loses it.
  */
-export function CommandBox() {
+export function CommandBox({ onLeave }: { onLeave?: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const box = useCommandBox(input);
   useFocusKeys(input);
+  useEffect(() => {
+    if (onLeave) input.current?.focus();
+    // the narrow header mounts it to search at once
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
-    <div className="relative flex min-w-0 flex-1 items-center sm:max-w-80">
+    <div
+      className={cn(
+        "relative flex min-w-0 flex-1 items-center",
+        onLeave === undefined && "sm:max-w-80",
+      )}
+    >
       <Input
         ref={input}
         type="search"
@@ -200,6 +212,7 @@ export function CommandBox() {
         }}
         onBlur={() => {
           box.setOpen(false);
+          onLeave?.();
         }}
         onKeyDown={box.onKeyDown}
         className="pr-8"

@@ -159,8 +159,7 @@ export function WorkflowInsightsView({
       panelType={STAGE_PANEL}
       open={open}
       main={
-        <WithSidebar sidebar={sidebar}>
-          {header}
+        <WithSidebar sidebar={sidebar} title={header}>
           <VersionBar
             ranges={ranges}
             versions={insights.versions}

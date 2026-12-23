@@ -24,6 +24,7 @@ import { ErrorState, Loading } from "@/components/states";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/lib/use-now";
+import { useNarrowFrame } from "@/lib/narrow";
 import { useRemember } from "@/lib/recent";
 
 type Run = Schemas["RunDetail"];
@@ -104,6 +105,11 @@ function RunBody({
   const now = useNow();
   const live = useQuery(liveStatusQuery(run.id, run.status !== "finished"));
   const actions = useRunActions(run);
+  useNarrowFrame({
+    back: project
+      ? { label: "Runs", to: "/projects/$project/runs", params: { project } }
+      : undefined,
+  });
   useRemember(
     project
       ? {
@@ -141,7 +147,8 @@ function RunBody({
             live={live.data}
             project={project}
             now={now}
-            actions={actions.buttons}
+            actions={actions.actions}
+            more={actions.more}
             below={actions.panel}
           />
           <RunNeedsYou run={run} project={project} />

@@ -55,7 +55,8 @@ export function Kbd({ className, children }: { className?: string; children: Rea
   return (
     <kbd
       className={cn(
-        "inline-block min-w-5 rounded-xs border border-b-2 bg-card px-1 text-center font-mono text-xs leading-[18px] text-ink-muted",
+        // no keyboard hints on a narrow window (docs/design/patterns.md, The narrow layout)
+        "inline-block min-w-5 rounded-xs border border-b-2 bg-card px-1 text-center font-mono text-xs leading-[18px] text-ink-muted max-lg:hidden",
         className,
       )}
     >
