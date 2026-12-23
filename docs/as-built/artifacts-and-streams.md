@@ -53,15 +53,28 @@ Artifacts are untrusted agent output: logs and transcripts are served as plain t
 
 While a step runs, its runner uploads `output.log`, `transcript.jsonl` and `events.jsonl` again, whole, each time they grew. S3 has no append, and a whole file replaces what an earlier try of a retried activity left without any listing, ordering or reset.
 
-The first upload goes at once, even empty, to clear that earlier try. Then a file goes at most every second, and no sooner than its size at 512 KiB/s after the previous upload, so a long transcript costs no more bandwidth than a short one.
+The first upload goes at once, even empty, to clear that earlier try. Then a file that grew goes at the step's pace, and no sooner than its size at 512 KiB/s after the previous upload, so a long transcript costs no more bandwidth than a short one.
+
+| The step | A file that grew goes |
+| --- | --- |
+| Nobody follows its output | at most every 10 s |
+| A stream follows any of its outputs, or an interactive turn pushed its events | at most every second |
+
+Why two paces: every upload is a storage request, which the hosted store bills and logs, and most steps run with nobody watching.
+
+After each live upload the runner calls `POST /api/v1/artifact-writes`, which stores nothing and wakes whoever is reading that file. On S3 the API never sees an upload, so without the call a reader would wait for the stream's slow look; sending the bytes through the API instead would put every transcript through it.
+
+The call's answer, `followed`, says whether a stream follows the step, and sets the pace of the next uploads. A person who opens the output of a step already running waits at most one slow upload for the fast pace.
+
+Why the open streams themselves are the signal: nothing is stored or has to expire, and an answer that is wrong costs only speed. An API process knows its own streams alone, so with several of them, or when the call fails, a step goes at the slow pace and its readers at the slow look.
 
 A live upload uses the same presigned URL for a minute before it asks for another.
 
-Live uploads are best effort: one that failed is tried again at the next tick. The upload at the step's end is the final one, and no live upload can land after it.
+Live uploads are best effort: one that failed is tried again at the next tick. The upload at the step's end is the final one, and no live upload can land after it. It is told to the API too, since a transcript's goes before the step has ended.
+
+A GitHub job's own log goes through the same uploads every 5 s and is told to nobody: no stream follows it.
 
 An interactive turn is faster, because a person is reading it. Its runner reads the agent's events every 100 ms instead of every 2 s and uploads them after each read that added lines.
-
-It then calls `POST /api/v1/artifact-writes`, which stores nothing and wakes whoever is reading that file. On S3 the API never sees an upload, so without the call a reader would wait up to a second; sending the bytes through the API instead would put every transcript through it.
 
 What is uploaded is a scrubbed copy ([secrets](secrets.md)); the files the agent and the commands wrote stay on the runner's disk.
 
@@ -83,7 +96,11 @@ The stream reads the step's status before the file. A step ends after its final 
 
 It reads the attempt's own key, never the reference stored on the row, and keeps characters whole across pieces.
 
-On the local store every write goes through the API and wakes the stream, so it does not poll. On S3 it also looks at the store every second.
+On the local store every write goes through the API and wakes the stream, so it does not poll.
+
+On S3 a stream reads the store only when woken, by a runner's notice of an upload or a commit of the step. It also looks every 30 s, for an upload whose notice was lost. A look asks the file's size, then reads only the bytes it does not have yet, so a file that did not change costs one request and never a range past its end, which S3 answers with an error.
+
+Why so slow: every look is a storage request and a log line of the hosted store, for as long as a tab stays open.
 
 A visitor of a public project gets the same stored bytes as a member: nothing is scrubbed on read, because the runner scrubbed before uploading.
 
