@@ -21,7 +21,7 @@ A step's harness wins over its workflow's (`Workflow.harness`), which wins over 
 (`fact.sdk.step_defaults.HARNESS`, Claude Code as `claude_code()` gives it). A secret is referenced by name
 (`secret(name)`): the runner fills it from the environment its pool supplies (its `.env`, the project's Actions secrets
 on GitHub runners) when it starts that command, gives it to that command alone and scrubs it from what it stores; a
-name it cannot supply refuses the project version on that runner. fact stores no secret.
+name it cannot supply pauses the pool when the session starts (`fact.sdk.runner_configuration`). fact stores no secret.
 """
 
 from collections.abc import Iterable, Mapping

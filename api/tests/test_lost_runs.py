@@ -75,7 +75,7 @@ async def _lost(app: FastAPI, run_id: str) -> LostRun:
         return lost
 
 
-async def test_a_lost_run_is_stopped_and_its_task_restarted_as_a_manual_start_told_of_it(
+async def test_a_lost_run_is_stopped_and_its_task_restarted_told_of_it_as_the_factorys_start(
     app: FastAPI, temporal: FakeTemporal, acme_github: MirrorGitHub
 ) -> None:
     run_id = await _running(app)
@@ -87,11 +87,15 @@ async def test_a_lost_run_is_stopped_and_its_task_restarted_as_a_manual_start_to
     runs = await _runs(app)
     lost, restart = runs[LOST], runs[RESTART]
     assert (lost.status, lost.outcome, lost.holds_slot) == (RunStatus.FINISHED, RunOutcome.STOPPED, False)
-    assert (restart.trigger, restart.status) == (RunTrigger.MANUAL, RunStatus.QUEUED)  # a manual start ends any streak
+    assert (restart.trigger, restart.started_by) == (
+        RunTrigger.RESTART,
+        "scheduler",
+    )  # so a pause and the budget hold it
     assert (await _lost(app, run_id)).restart_run_id == restart.id
     assert NEEDS_HUMAN not in acme_github.issues[4].labels
     assert report.reconciled == [LOST]
     assert temporal.started == [LOST, RESTART]  # the pool's one slot went to the restart, not to #5
+    assert temporal.signals == [(RESTART, "slot_granted")]
     assert temporal.routed[-1].trigger == "restart"  # routed again, as a restart
     spec = temporal.inputs[RESTART][1]
     assert isinstance(spec, RunInput)
@@ -112,7 +116,7 @@ async def test_a_lost_planning_run_keeps_its_draft_and_starts_nothing(app: FastA
 
     runs = await _runs(app)
     assert runs[LOST].outcome == RunOutcome.STOPPED
-    assert RunTrigger.MANUAL not in {run.trigger for run in runs.values()}  # only the scheduler may take the task
+    assert RunTrigger.RESTART not in {run.trigger for run in runs.values()}  # only the scheduler may take the task
     async with app.state.sessions() as session:
         notifications = (await session.scalars(select(Notification).where(Notification.run_id == run_id))).all()
         draft = await latest_draft(session, runs[LOST].project_id, runs[LOST].task_key)

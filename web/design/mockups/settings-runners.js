@@ -49,21 +49,21 @@
     const slots = live.reduce((s, k) => s + RUNNERS[k][3], 0);
     const free = live.reduce((s, k) => s + RUNNERS[k][4], 0);
     const count = live.length ? chip("passed", `${live.length} ${live.length === 1 ? "runner" : "runners"} connected`) + chip(free ? "passed" : "queued", `${free} of ${slots} slots free`) : chip("failed", "No runner connected");
-    const paused = { person: `Paused by a person · ${DATA.me.login}, ${SINCE}`, reserve: "Paused by runner build-01's usage reserve until Dec 23, 2026, 3:00:00 PM" }[pause];
+    const paused = { person: `Paused by a person · ${DATA.me.login}, ${SINCE}`, reserve: "Paused by runner build-01's usage reserve until Dec 23, 2026, 3:00:00 PM", fact: `Paused by fact until a machine is set up · ${SINCE}` }[pause];
     return count + (paused ? chip("waiting", paused) : "");
   }
 
   const pauseForm = (error) =>
     `<div class="row" style="flex-wrap:wrap;align-items:flex-start">${field("Why pause it", { size: "sm", width: 280, value: "Upgrading Docker on build-01" })}${btn("Cancel", { size: "sm" })}${btn("Pause", { variant: "destructive", size: "sm", icon: "held" })}</div>${error ? errorBox("Could not pause it: the API did not answer.") : ""}`;
 
-  /** One pool's card. o: keys (its runners), token, pause (person, reserve), pausing, panel (html above the table). */
+  /** One pool's card. o: keys (its runners), token, pause (person, reserve, fact), pausing, panel (html above the table). */
   function poolCard(name, o = {}, n = false) {
     const keys = o.keys ?? [];
     const isEmpty = keys.length === 0 && !o.token;
     const pauseBtn = o.pause ? btn("Resume", { size: "sm", icon: "start" }) : o.pausing ? "" : btn("Pause", { variant: "destructive", size: "sm", icon: "held" });
     const connect = isEmpty || o.panel ? "" : btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] });
     const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3>${statusLine(keys, o.pause)}<span style="flex:1"></span>${pauseBtn}${connect}</div>`;
-    const why = o.pause === "person" ? P.line("Paused: “Upgrading Docker on build-01” Runs already going carry on; no new run starts.") : o.pause === "reserve" ? P.line("Paused: “Usage reserve reached on build-01” Runs already going carry on; no new run starts.") : "";
+    const why = o.pause === "person" ? P.line("Paused: “Upgrading Docker on build-01” Runs already going carry on; no new run starts.") : o.pause === "reserve" ? P.line("Paused: “Usage reserve reached on build-01” Runs already going carry on; no new run starts.") : o.pause === "fact" ? P.line("runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets Fix it on that machine, then resume the pool.") : "";
     const none = P.factoryEmpty("No runner yet", "Nothing runs until a machine joins.", btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] }));
     const rest = isEmpty ? (o.panel ? "" : none) : runners(keys, o.token, o, n);
     return `<div class="fx-surface stack fx-pool" style="gap:12px" role="region" aria-label="Pool ${name}">${top}${o.pausing ? pauseForm(o.pauseError) : ""}${why}${o.panel ?? ""}${rest}</div>`;
@@ -87,10 +87,11 @@
     "Pause error": (n) => poolCard("docker", { keys: ["mbp", "build"], pausing: true, pauseError: true }, n),
     "Paused by a person": (n) => poolCard("docker", { keys: ["mbp", "build"], pause: "person" }, n),
     "Paused by a usage reserve": (n) => poolCard("docker", { keys: ["mbp", "build"], pause: "reserve" }, n),
+    "Paused by fact: a machine not set up": (n) => poolCard("docker", { keys: ["mbp", "studio"], pause: "fact" }, n),
     Removing: (n) => poolCard("docker", { keys: ["mbp", "build", "studio"], removing: "studio" }, n),
     "Remove error": (n) => poolCard("docker", { keys: ["mbp", "build", "studio"], removeError: "studio" }, n),
     "Reconnect a runner": (n) => poolCard("docker", { keys: ["mbp", "old"], panel: reconnect() }, n),
-    "No pool: config unreadable": () => P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, btn("Fix with AI", { size: "sm", icon: "ai", to: ["chat"] })),
+    "No pool: config unreadable": () => P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"] })),
     Loading: () => loading("Loading the runners…"),
     Error: () => errorBox("Could not load the runners."),
   };

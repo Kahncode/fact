@@ -65,7 +65,7 @@ with workflow.unsafe.imports_passed_through():
         StepChanges,
         StepChangesInput,
     )
-    from fact.core.run_output_keys import DISCARDED
+    from fact.core.run_output_keys import SETTLED_PROPOSALS
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.activities import call_activity
@@ -184,7 +184,7 @@ class CheckpointSteps(PathLimitSteps):
             return False
         if self.run.github_runner.past_limit():  # the job is gone: its branch keeps what was pushed before
             return False
-        if self.planning and workflow.cancellation_reason() == DISCARDED:  # Discard deletes the work branch
+        if self.planning and workflow.cancellation_reason() in SETTLED_PROPOSALS:  # Discard, an answer: the branch goes
             self.dirty = []
             return True
         pushing = asyncio.create_task(self._push(wip, None if self.planning else changes, before_wait=before_wait))

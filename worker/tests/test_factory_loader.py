@@ -1,4 +1,4 @@
-"""The factory project loads from `factory/.fact/` of the worker's own factory checkout, versioned by its tree hash."""
+"""The factory project and the built-ins load from `factory/.fact/`, `builtin/.fact/` of the worker's factory checkout."""
 
 import subprocess
 from collections.abc import Mapping
@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 from fact.core.factory_project import FACTORY_PROJECT, factory_home
-from fact.core.hooks import TaskInfo
-from fact.core.pools import RunnerPoolSettings
+from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.sandboxes import STOCK_SANDBOX
 from fact.core.settings import REPO_ROOT, Settings
 from fact.core.settings_sections import ProjectRef, UpgradeSettings
 from fact.worker import factory_loader, generation
+from fact.worker.builtin_loader import for_project, load_builtin
 from fact.worker.factory_loader import load_factory_project
 from fact.worker.generation import Refused, load_projects
 from fact.worker.loader import version_id
@@ -38,14 +38,14 @@ def _git(*args: str, cwd: Path) -> str:
 
 @pytest.fixture
 def factory(tmp_path: Path) -> tuple[Path, str]:
-    """Return a factory checkout holding a committed copy of the shipped `factory/.fact/`: its root and SHA."""
+    """Return a factory checkout holding committed copies of the shipped `factory/.fact/`, `builtin/.fact/`: root, SHA."""
     root = tmp_path / "fact"
-    fact_dir = root / "factory" / ".fact"
-    for source in (REPO_ROOT / "factory" / ".fact").rglob("*"):
-        if source.is_file():
-            target = fact_dir / source.relative_to(REPO_ROOT / "factory" / ".fact")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(source.read_bytes())
+    for folder in ("factory", "builtin"):
+        for source in (REPO_ROOT / folder / ".fact").rglob("*"):
+            if source.is_file():
+                target = root / folder / ".fact" / source.relative_to(REPO_ROOT / folder / ".fact")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(source.read_bytes())
     _git("init", "-b", "main", cwd=root)
     _git("add", ".", cwd=root)
     _git("config", "user.name", "t", cwd=root)
@@ -58,7 +58,7 @@ def _settings(pool: str) -> Settings:
     return Settings(pools=[RunnerPoolSettings(name="local")], factory={"runner_pool": pool})
 
 
-async def test_the_shipped_factory_project_loads_from_the_pin_with_its_workflows(
+async def test_the_shipped_factory_project_loads_from_the_pin_with_no_workflow(
     factory: tuple[Path, str],
 ) -> None:
     root, sha = factory
@@ -67,13 +67,10 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_its_workflows
 
     tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
     assert (loaded.project, loaded.task_queue) == (FACTORY_PROJECT, "wf-_factory")
-    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Chat", "Edit", "Onboard"]
-    onboarding = TaskInfo(key="fact:_factory/onboard-acme", source="internal", title="Onboard acme", type="onboard")
-    assert loaded.hooks["route"](onboarding).__name__ == "Onboard"  # its route hook, beside its workflows
+    assert (loaded.workflows, loaded.hooks) == ((), {})  # the built-ins are not the factory's
     assert (loaded.home_sha, loaded.config_version, loaded.version) == (sha, tree, version_id(sha, tree))
     assert loaded.checkout == root / "factory"
     assert loaded.pool.name == "_factory/local"  # the factory setting's pool, keyed: not a key of its project.yaml
-    assert STOCK_SANDBOX in loaded.sandbox_images  # a runner's factory version takes fact's stock image
 
 
 async def test_a_worker_without_a_checkout_loads_the_same_version_fetched_at_the_factory_sha(
@@ -92,9 +89,7 @@ async def test_a_worker_without_a_checkout_loads_the_same_version_fetched_at_the
 
     tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
     assert loaded.version == version_id(sha, tree)  # the build id a checkout gives it: its runs are pinned to it
-    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Chat", "Edit", "Onboard"]
     assert settings.data_dir in loaded.checkout.parents
-    assert (loaded.checkout / ".fact" / "prompts" / "edit.md").is_file()  # where its runs' prompts are read
 
 
 async def test_the_factory_project_shares_its_home_with_the_project_working_on_the_factory(
@@ -121,5 +116,25 @@ async def test_the_factory_project_shares_its_home_with_the_project_working_on_t
 
     served = await load_projects(settings, runner, sha, refs, refused=refused)
 
-    assert [p.project for p in served] == ["fact", FACTORY_PROJECT]
+    assert [p.project for p in served] == ["fact"]  # the factory project loads, with nothing to serve
     assert refused == []
+
+
+async def test_the_builtin_workflows_load_from_the_checkout_and_serve_a_project_on_its_own_queue_and_pool(
+    factory: tuple[Path, str],
+) -> None:
+    root, _ = factory
+    _git("commit", "--allow-empty", "-m", "a SHA of its own", cwd=root)  # its own workflow module names
+    sha = _git("rev-parse", "HEAD", cwd=root)
+    settings = _settings("local")
+
+    loaded = await load_builtin(sha, settings, root)
+    served = for_project(loaded, "acme", "acme/app", keyed("acme", RunnerPoolSettings(name="local")), settings)
+
+    tree = _git("rev-parse", f"{sha}:builtin/.fact", cwd=root)
+    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Chat", "Edit"]
+    assert STOCK_SANDBOX in loaded.sandbox_images  # a runner's built-ins take fact's stock image
+    assert (loaded.version, loaded.built_in) == (version_id(sha, tree), True)  # moves with fact's version alone
+    assert (loaded.checkout / ".fact" / "prompts" / "edit.md").is_file()  # where its runs' prompts are read
+    assert (served.project, served.home, served.task_queue) == ("acme", "acme/app", "builtin-acme")
+    assert (served.pool.name, served.version) == ("acme/local", loaded.version)  # the project's pool, the same build

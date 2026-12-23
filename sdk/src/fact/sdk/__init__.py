@@ -29,7 +29,6 @@ from fact.core.experiments import Assignment, ExperimentReport
 from fact.core.gates import GateDecision, ProposedAnswer
 from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
-from fact.core.onboarding import OnboardingChoices, ScaffoldInput, ScaffoldResult
 from fact.core.proposal import ApplyResult, Proposal
 from fact.core.types import RunResult
 from fact.sdk.base import FactWorkflow as Workflow
@@ -39,9 +38,9 @@ from fact.sdk.checks import Checks
 from fact.sdk.harnesses import claude_code, codex, harness, pi, secret
 from fact.sdk.hooks import route
 from fact.sdk.interactive import Interactive
-from fact.sdk.onboarding import seed_home
 from fact.sdk.pending_gate import PendingGate
 from fact.sdk.review import Review, review_context
+from fact.sdk.runner_configuration import MissingSecretError, RefusedCredentialError, RunnerConfigurationError
 from fact.sdk.scorers import Score, Scorer, Scores, scorer
 from fact.sdk.script import Script
 from fact.sdk.stages import Stage, StageGroup
@@ -61,16 +60,16 @@ __all__ = [
     "GateDecision",
     "Harness",
     "Interactive",
-    "OnboardingChoices",
+    "MissingSecretError",
     "PRDescription",
     "PendingGate",
     "Proposal",
     "ProposedAnswer",
+    "RefusedCredentialError",
     "Review",
     "RunOutcome",
     "RunResult",
-    "ScaffoldInput",
-    "ScaffoldResult",
+    "RunnerConfigurationError",
     "Score",
     "Scorer",
     "Scores",
@@ -90,6 +89,5 @@ __all__ = [
     "route",
     "scorer",
     "secret",
-    "seed_home",
     "workflow",
 ]

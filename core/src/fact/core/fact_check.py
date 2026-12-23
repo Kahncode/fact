@@ -5,9 +5,14 @@ In fact's own repository (the home repository whose role is `factory`) it is the
 the SDK and the workflows that use it pass together. Any other project runs it with `uvx` from fact `main`, the
 version a change targets until 1.0 (there are no tags before then), as its CI does through `.github/actions/check`.
 
-The factory's own sessions (AI edit's and onboarding's `Script` steps) run `fact-check` and `fact-scaffold` by name
+The factory's own sessions (AI edit's `Script` steps) run `fact-check` and `fact-scaffold` by name
 instead (`FACT_TOOLS`): the run's worker resolves them to its own fact version's, installed on the runner ahead
 (`fact.worker.fact_tools`), never fetched during a turn.
+
+A person's own coding agent, in its own repository, runs it with nothing of fact installed: `check_line` is the one
+command, with only `uv` (which also fetches Python), at a commit of fact's public repository. Onboarding's prompt names
+it (`fact.api.routers.project_onboarding`), and `GET /api/v1/version` gives it at the factory's own commit, beside the
+address of the factory's docs for agents (`fact.core.agent_docs`).
 """
 
 FACT_CHECK = "fact_check"  # the check's name among a `Checks` step's (`fact.core.step_inputs.Check`)
@@ -29,3 +34,14 @@ def check_command(*, factory: bool, ref: str = FACT_REF, fact_dir: str = ".fact"
     if factory:
         return ["uv", "run", "python", "-m", "fact.sdk.check", fact_dir]
     return ["uvx", "--python", PYTHON, "--from", sdk_source(ref), "fact-check", fact_dir]
+
+
+def check_line(ref: str, fact_dir: str = ".fact") -> str:
+    """
+    Return `check_command` at `ref` as one line a person or an agent pastes into a shell.
+
+    Only the requirement holds spaces, so it alone is quoted, with double quotes, which bash, zsh, PowerShell and
+    cmd.exe all read as one argument; the other arguments are fact's own words.
+    """
+    argv = check_command(factory=False, ref=ref, fact_dir=fact_dir)
+    return " ".join(f'"{arg}"' if " " in arg else arg for arg in argv)

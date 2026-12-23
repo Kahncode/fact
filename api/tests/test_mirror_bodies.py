@@ -1,6 +1,6 @@
 """A task body is read from the database only where it is used: the mirror's passes over many rows leave it there."""
 
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import find
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI

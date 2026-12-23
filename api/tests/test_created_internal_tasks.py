@@ -1,8 +1,8 @@
 """
-An internal task fact creates: in the mirror with its body and subject, started like any task, on the subject's repos.
+An internal task fact creates: in the mirror with its body, started like any task, on its own project's repositories.
 
-Project `acme` owns the task; its subject `widget` (repository `acme/widget`, its home) is what the run's workspace
-clones. Temporal is a fake that records each start's input.
+Project `acme` owns the task, whose run clones `acme`'s home `acme/home`. Temporal is a fake that records each start's
+input.
 """
 
 from collections.abc import Iterator
@@ -18,30 +18,21 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from run_start_env import Connection, FailingClient, finish, start
-from task_repo import PROJECT, write
+from task_repo import PROJECT
 
 KEY = f"fact:{PROJECT}/onboard-widget"
 BODY = "Onboard widget.\n\n## Acceptance criteria\n\n- [ ] its config is merged\n"
 BRANCH = "fact/fact-acme-onboard-widget"
-WIDGET_YAML = """name: widget
-fact: "~0.27"
-repositories:
-  - full_name: acme/widget
-    role: app
-"""
 
 
 @pytest.fixture
 def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    widget = tmp_path / "widget"
-    write(widget, {".fact/project.yaml": WIDGET_YAML})
     config = tmp_path / "fact.yaml"
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
         "temporal:\n  ui_url: http://ui.test/\n"
         "pools:\n  - name: local\n"
-        f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n"
-        f"  - name: widget\n    home: acme/widget\n    path: {widget.as_posix()}\n",
+        f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n",
         encoding="utf-8",
     )
     monkeypatch.setenv(CONFIG_VAR, str(config))
@@ -54,18 +45,18 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 async def created(app: FastAPI) -> None:
     async with app.state.sessions() as session:
         await create_internal_task(
-            session, PROJECT, "onboard-widget", title="Onboard widget", body=BODY, work_type="chore", subject="widget"
+            session, PROJECT, "onboard-widget", title="Onboard widget", body=BODY, work_type="chore"
         )
 
 
 @pytest.mark.usefixtures("created")
-async def test_its_runs_clone_the_subject_and_share_a_branch_and_the_handoff_note(
+async def test_its_runs_clone_its_projects_repositories_and_share_a_branch_and_the_handoff_note(
     app: FastAPI, client: AsyncClient
 ) -> None:
     async with app.state.sessions() as session:
         row = await store.find(session, KEY)
         assert row is not None
-        assert (row.body, row.subject, row.state) == (BODY, "widget", "open")
+        assert (row.body, row.state) == (BODY, "open")
         row.labels = ["type:chore", "fact:needs-review"]  # set on its row, as the worker's label writes do
         await session.commit()
     fake = FailingClient()
@@ -75,8 +66,8 @@ async def test_its_runs_clone_the_subject_and_share_a_branch_and_the_handoff_not
 
     assert first.status_code == HTTPStatus.CREATED, first.text
     spec = fake.inputs[0]
-    assert (spec.project, spec.subject, spec.home_repo) == (PROJECT, "widget", "acme/widget")
-    assert [(r.full_name, r.branch) for r in spec.repos] == [("acme/widget", BRANCH)]
+    assert (spec.project, spec.home_repo, spec.built_in) == (PROJECT, "acme/home", False)
+    assert [(r.full_name, r.branch) for r in spec.repos] == [("acme/home", BRANCH)]
     assert spec.task.acceptance_criteria == ["its config is merged"]
     assert spec.task.labels == ["type:chore", "fact:needs-review"]
 
@@ -122,6 +113,24 @@ async def test_a_merged_end_closes_a_created_task_and_leaves_a_scheduled_one_ope
 
     assert closed.status_code == HTTPStatus.OK, closed.text
     assert closed.json()["state"] == state
+
+
+async def test_a_scheduled_task_runs_its_projects_own_workflow_though_it_is_named_as_a_built_in(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    async with app.state.sessions() as session:
+        row = await create_internal_task(
+            session, PROJECT, "nightly", title="Nightly", body="", work_type="chore", workflow="analyze"
+        )
+        row.cron = "0 3 * * *"  # what the task sync writes for a schedule file
+        await session.commit()
+    fake = FailingClient()  # it refuses any queue but the project's own workflows'
+    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+
+    started = await start(client, task_key=f"fact:{PROJECT}/nightly")
+
+    assert started.status_code == HTTPStatus.CREATED, started.text
+    assert fake.inputs[0].built_in is False
 
 
 @pytest.mark.usefixtures("created")

@@ -63,6 +63,17 @@ fact keeps a record of each repository's default branch, updated on GitHub's web
 
 The item's card has **Plan**, for whoever may write: it opens a new chat with the failed checks as its first message, prefilled and editable. Nothing starts before Send.
 
+## Workflow code errors
+
+The check imports a project's workflows without running them, so a call that no longer matches `fact.sdk` (an argument removed or renamed) is only found when a run reaches it. Temporal would retry such an error for ever, leaving the run running with nobody told.
+
+An error a workflow's code raises is a configuration error of the project, handled as a [runner configuration error](runner-pools.md#a-runner-configuration-error-pauses-its-pool) is: it pauses the run's pool with no end, only a person resumes it, the run does not count toward the task's failure cap, the task is not held, and the project's admins get one notification.
+
+- One difference: the run ends instead of waiting. A run never moves to another version, so it would raise the same error again. A new run takes the task once the pool is resumed.
+- The problem names the file, the line and the message. **Fix with AI** opens AI edit with them; a chat is not held by a pause.
+- Wherever the code is from, the project's `.fact/`, a base or `stock`, it is the project's error. Why: fact's maintainer may not be there, and the project's people can act: replace the file in their `.fact/`, or upgrade fact. An error in a file of fact's own also goes to fact's [error reports](telemetry.md).
+- Temporal's own errors, nondeterminism among them, keep their handling.
+
 ## Refusals
 
 A worker that cannot load a project version refuses it and keeps serving every other one. Its notification says whose problem it is and how to fix it, by the refusal's class.

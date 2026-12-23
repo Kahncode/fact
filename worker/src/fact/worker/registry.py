@@ -13,7 +13,7 @@ Each read also keeps the heads the API recorded from GitHub's `push` webhook for
 (`fact.worker.config_heads`); a project the API answers none for (webhooks off) is asked every round.
 
 An `onboarding` project (both lists say its `status`) is skipped: it is a name and a home, with no config to load
-until its onboarding run activates it; the round after that loads it.
+until its home's `.fact/project.yaml` reads and the API activates it; the round after that loads it.
 """
 
 from collections.abc import Sequence

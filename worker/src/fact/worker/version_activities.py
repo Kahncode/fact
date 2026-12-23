@@ -4,8 +4,8 @@ Every activity one project version's workers register (`factory_activities`), ea
 The control activities of a project's version run on that run's credentials (`control`, `ControlCredentials`: the
 run-scoped API client and GitHub access of `fact.worker.run_scope`), never the GitHub App key or the service token
 (`docs/spec/project-isolation.md`, A project's control activities use the project's credentials). The factory project's
-(`_factory`: onboarding's, AI edit's) and a version given no `control` keep the process's: the App and its own
-credential, the factory's code. Onboarding's activities are registered only for the factory project's version. A
+(`_factory`: AI edit's) and a version given no `control` keep the process's: the App and its own credential, the
+factory's code. A
 `github` pool's dispatch (`dispatch_github_runner`, `cancel_github_runner`) of a project's version asks the API's
 `github-job` routes with the run's own token, and the API dispatches with its App and records the dispatch a GitHub
 runners job's OIDC exchange trusts (`fact.api.github_jobs`) itself, so a run's own credential never writes it
@@ -40,7 +40,6 @@ from fact.worker.activities.github_runner import ApiGitHubJobs, AppGitHubJobs, G
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
-from fact.worker.activities.onboarding import OnboardingActivities
 from fact.worker.activities.plan_pr import PlanPRActivities
 from fact.worker.activities.prepared import PreparedActivities
 from fact.worker.activities.push import PushActivities
@@ -100,7 +99,7 @@ def _record_activities(c: _Control) -> ControlActivities:
 
 
 def _control_activities(c: _Control) -> list[Activity]:
-    """Return every control activity of a project's version but onboarding's and the `github` pool's dispatch."""
+    """Return every control activity of a project's version but the `github` pool's dispatch."""
     settings, http, github, reporter = c.settings, c.http, c.github, c.reporter
     change_set, control = ChangeSetActivities(github, reporter), _record_activities(c)
     follow_ups = FollowUpActivities(reporter, settings, http, c.registry, c.checkouts, github=github)
@@ -128,6 +127,7 @@ def _control_activities(c: _Control) -> list[Activity]:
         control.record_run_started,
         control.record_run_slot,
         control.read_pool_hold,
+        control.pause_misconfigured_pool,
         control.record_run_finished,
         control.record_output,
         control.record_message,
@@ -232,10 +232,11 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     extra = {"on_usage": on_usage, "secrets": secrets, "run_github": run_github, "held": runner_held}
     extra["settings"] = settings
     # a version extending a base: a prompt or template its home's clone lacks comes from the combined `.fact/`; the
-    # factory project's: its runs' prompts come from the folder it was loaded from
-    own_folder = project is not None and (project.base is not None or is_factory(project.project))
+    # factory project's, and fact's built-in workflows': their runs' prompts come from the folder it was loaded from
+    own_folder = project is not None and (project.base is not None or project.built_in or is_factory(project.project))
     extra["base_root"] = project.checkout if own_folder else None
-    checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
+    # for a project registered without a path; never the built-ins' folder, which holds no `.fact/` of the project's
+    checkouts = {project.project: project.checkout} if project and not project.built_in else {}
     if control is None:
         registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's
         side = _Control(settings, http, github, reporter, registry, checkouts, project)
@@ -243,7 +244,6 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         side = _Control(
             settings, control.http, control.github, reporter_on(control.http), StaticRegistry(), checkouts, project
         )
-    factory = project is None or is_factory(project.project)
     # the dispatch: a project's version asks the API to dispatch with the run's own token (its runners hold no App);
     # the factory project's, and a version given no `control`, use the App and the process's credential
     jobs = (
@@ -252,12 +252,9 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         else ApiGitHubJobs(settings.api_url, control.http)
     )
     dispatch = GitHubRunnerActivities(jobs, project.home_sha if project else None)
-    activities = [
+    return [
         *_workspace_activities(runner, reporter, default_sandbox, slots, extra),
         *_control_activities(side),
         dispatch.dispatch_github_runner,
         dispatch.cancel_github_runner,
     ]
-    if factory:  # the factory's code: never registered for a project's version
-        activities.append(OnboardingActivities(github).seed_home)
-    return activities

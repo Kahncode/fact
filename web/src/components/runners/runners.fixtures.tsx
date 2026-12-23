@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client";
-import { NO_TELEMETRY } from "@/test/fixtures";
+import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // The pools read and its writes, as Settings' Runners section and Connect a runner tests serve them.
@@ -85,6 +85,7 @@ export function serve(state: State) {
         factory_sha: SHA,
         open: [],
         telemetry: NO_TELEMETRY,
+        agents: AGENTS,
       }),
     ),
     http.delete("/api/v1/pools/{project}/{pool}/tokens/{token_id}", ({ params, response }) => {

@@ -67,8 +67,7 @@ async def _open_projects(settings: Settings) -> set[str]:
     try:
         async with session_factory(engine)() as session:
             open_run = (Run.status != RunStatus.FINISHED) | Run.ended_at.is_(None)
-            ids = (await session.execute(select(Run.project_id, Run.for_project_id).where(open_run))).all()
-            wanted = {project_id for row in ids for project_id in row if project_id is not None}
+            wanted = set(await session.scalars(select(Run.project_id).where(open_run)))
             names = await session.scalars(select(Project.name).where(Project.id.in_(wanted))) if wanted else []
             return set(names)
     finally:
@@ -77,7 +76,7 @@ async def _open_projects(settings: Settings) -> set[str]:
 
 def open_projects(settings: Settings) -> set[str]:
     """
-    Return the projects of every open run, both its own and the one it works for; none without a database.
+    Return the projects of every open run; none without a database.
 
     A run's runner pool is one of these projects' (`<project>/<pool>`), so are the repository caches it can use.
     """

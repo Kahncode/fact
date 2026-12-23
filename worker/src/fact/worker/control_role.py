@@ -1,7 +1,7 @@
 """
 `python -m fact.worker --role control`: the factory's own workflows and control activities, no workspace.
 
-It serves the factory project alone (`_factory`, onboarding and AI edit; `factory_loader.py`) and `fire_schedule`: no
+It serves the factory project alone (`_factory`, AI edit and the factory's other work; `factory_loader.py`) and `fire_schedule`: no
 project's code runs in the process that holds the GitHub App key and the service token
 (`docs/spec/project-isolation.md`, Project isolation). Every other registered project's workflows and control activities
 run on its own runners (`runner_role.py`), in its namespace. It loads the factory project from its own pin, its workflow

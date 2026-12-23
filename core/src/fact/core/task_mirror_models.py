@@ -78,11 +78,8 @@ class MirroredTask(Base):
     workflow: Mapped[str | None] = mapped_column(String(100))  # the workflow its runs take
     source_path: Mapped[str | None] = mapped_column(String(300))  # `.fact/schedules/<name>.yaml`
     due_since: Mapped[datetime | None] = _ts()  # the fire not consumed yet; None: not due
-    # an internal task fact created (no cron): the project it works on when not its own, whose repositories its runs
-    # clone; None: its own project
-    subject: Mapped[str | None] = mapped_column(String(200))
-    # a project's onboarding task's: New project's choices (`fact.core.onboarding.OnboardingChoices`), which its runs
-    # (Restart's too) take as `RunInput.onboarding_choices`; None on any other task
+    # unused since a project's choices are its own (`Project.onboarding_choices`) and onboarding runs nothing; dropped
+    # later
     onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
     # keys are compared case-insensitively (`lower(key) = ...`): without it each lookup reads every row

@@ -3,7 +3,7 @@ Deleting a project (`docs/spec/ui-settings.md`, Deleting a project): everything 
 
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs, scores,
 upgrade restarts, lost-run records and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
-then `compute.refresh` recomputes what the others wait on), the task cursors of repositories no other project syncs,
+then `derived.refresh` recomputes what the others wait on of them), the task cursors of repositories no other project syncs,
 its people's roles (`project_access`), its audit log rows, its repositories and the project row. It refuses (`ProjectBusyError`) the factory project and a project with an open run; the project row
 is locked first, so a run start (whose insert references it) cannot slip in between the check and the delete.
 
@@ -17,13 +17,15 @@ import shutil
 from dataclasses import dataclass, field
 
 from fact.api.events import ChangeEvent, ChangeType, Publisher
-from fact.api.mirror import compute, store
+from fact.api.mirror import store
+from fact.api.mirror.affected import references
+from fact.api.mirror.derived import refresh
 from fact.api.run_counts import ACTIVE
 from fact.api.schedule_firing import wanted_schedules
 from fact.api.temporal import TemporalConnection, connect_temporal
 from fact.core.access_models import ProjectAccess
 from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
-from fact.core.audit_models import AuditEntry
+from fact.core.audit_models import AuditEntry, PoolAuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.exposures import RunExposure
@@ -38,7 +40,7 @@ from fact.core.scorers import ScorerRow
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.version_models import UpgradeRestart
-from sqlalchemy import Delete, delete, func, select, update
+from sqlalchemy import Delete, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
@@ -59,9 +61,8 @@ class DeletedProject:
 
 
 async def open_runs(session: AsyncSession, project_id: int) -> int:
-    """Count the project's runs queued, running or waiting, the factory's working for it (its AI edit) too."""
-    mine = (Run.project_id == project_id) | (Run.for_project_id == project_id)
-    query = select(func.count(Run.id)).where(mine, Run.status.in_(ACTIVE))
+    """Count the project's runs queued, running or waiting, its built-in workflows' included."""
+    query = select(func.count(Run.id)).where(Run.project_id == project_id, Run.status.in_(ACTIVE))
     return int(await session.scalar(query) or 0)
 
 
@@ -78,7 +79,16 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     about = (Notification.project_id == project.id) | Notification.run_id.in_(runs)
     deleted.notifications = list(await session.scalars(select(Notification.id).where(about)))
     await _bulk(session, delete(Notification).where(about))
-    for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage, GitHubDispatch, RunToken, RunExposure):
+    for model in (
+        UpgradeRestart,
+        RunOutputRow,
+        Step,
+        TaskMessage,
+        GitHubDispatch,
+        RunToken,
+        RunExposure,
+        PoolAuditEntry,
+    ):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
     await _bulk(session, delete(RunScore).where(RunScore.run_id.in_(runs) | RunScore.scoring_run_id.in_(runs)))
     await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))
@@ -88,8 +98,6 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     for model in (BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask):
         await _bulk(session, delete(model).where(model.project_id == project.id))
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
-    # the factory's runs that worked for it (its AI edits) stay the factory's history
-    await session.execute(update(Run).where(Run.for_project_id == project.id).values(for_project_id=None))
     await _delete_mirror(session, project.name)  # after its runs: the rows they reference go with them
     await _bulk(session, delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
     await _bulk(session, delete(AuditEntry).where(AuditEntry.project_id == project.id))
@@ -105,9 +113,12 @@ async def _bulk(session: AsyncSession, statement: Delete) -> None:
 async def _delete_mirror(session: AsyncSession, name: str) -> None:
     """Delete the project's mirror rows and the task cursors of repositories only it syncs; recompute the rest."""
     mine = await _repos_of(session, name)
+    gone, named = set[str](), set[str]()
     for row in list(await session.scalars(select(MirroredTask).where(MirroredTask.project == name))):
+        gone.add(row.key)
+        named |= references(row)
         await store.delete(session, row)
-    await compute.refresh(session)
+    await refresh(session, gone, named)
     others = await _repos_of(session, None, besides=name)
     if gone := mine - others:
         await _bulk(session, delete(TaskCursor).where(func.lower(TaskCursor.repo).in_(gone)))

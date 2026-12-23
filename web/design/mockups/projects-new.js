@@ -25,7 +25,7 @@
   const rcard = (on, title, help) => `<label class="fx-rcard ${on ? "on" : ""}"><input class="fx-radio" type="radio"${on ? " checked" : ""}><span><b>${title}</b><span>${help}</span></span></label>`;
   const tasks = `<div class="fx-rcards"><h3>Tasks</h3>${rcard(true, `GitHub issues of <code>${HOME}</code>`, "fact runs the issues you label <code>fact:ready</code>, and creates its labels on the repository.")}${rcard(false, "fact's own tasks", "Tasks live in fact only: planned in fact, or scheduled from <code>.fact/schedules/</code>.")}</div>`;
   const SETUP = {
-    choose: `<p class="note">fact writes its config into <code>${HOME}/.fact</code>, following fact's own workflows, and opens a PR for you to merge. You can change any of this later with AI edit in Settings.</p>${tasks}`,
+    choose: `<p class="note">Your coding agent writes <code>${HOME}/.fact</code>, from a prompt fact gives you on the next page, and opens a PR for you to merge. You can change any of this later with AI edit in Settings.</p>${tasks}`,
     has: callout("neutral", "info", `<code>${HOME}</code> already has a <code>.fact/</code> folder. fact uses it as it is.`),
     checking: loading(`Checking ${HOME} for a .fact/ folder…`),
   };

@@ -37,6 +37,7 @@ __all__ = [
     "NOTIFY",
     "OPEN_CHANGE_SET",
     "OPEN_PLAN_PR",
+    "PAUSE_MISCONFIGURED_POOL",
     "POST_COMMENT",
     "POST_REPLIES",
     "PREPARE_AGENT",
@@ -65,7 +66,6 @@ __all__ = [
     "RESTORE_SESSION",
     "SAVE_SESSION",
     "SCRIPT_STEP",
-    "SEED_HOME",
     "SHELL_STEP",
     "STEERING_DELIVERED",
     "STORE_RESULT",
@@ -80,6 +80,7 @@ __all__ = [
     "WRITE_CI_LOGS",
     "WRITE_HANDOFF",
     "github_runner_queue",
+    "machine_of",
     "machine_queue",
     "past_cap_queue",
     "runner_queue",
@@ -149,6 +150,8 @@ RECORD_RUN_FINISHED = "record_run_finished"
 RECORD_RUN_SLOT = "record_run_slot"  # give the run's pool slot back, or ask for one (`fact.sdk.slots`)
 # whether the run's pool holds it before its next step that needs the runner (`fact.sdk.pool_holds`)
 READ_POOL_HOLD = "read_pool_hold"
+# a runner configuration error a step raised: the run's pool is paused until a person resumes it
+PAUSE_MISCONFIGURED_POOL = "pause_misconfigured_pool"
 RECORD_GATE_OPENED = "record_gate_opened"
 RECORD_GATE_ANSWERED = "record_gate_answered"
 RECORD_OUTPUT = "record_output"
@@ -178,8 +181,6 @@ REQUEST_REVIEW = "request_review"
 WAIT_FOR_ANSWER = "wait_for_answer"
 APP_SLUG = "app_slug"
 FIRE_SCHEDULED_TASK = "fire_scheduled_task"  # `fire_schedule`'s one activity: tells the API the task is due
-# the factory's `onboard` workflow (`fact.core.onboarding`): give an empty home its first commit
-SEED_HOME = "seed_home"
 # a `github` pool's run: dispatch the project's runner workflow once and record its Actions run; cancel it at the end
 DISPATCH_GITHUB_RUNNER = "dispatch_github_runner"
 CANCEL_GITHUB_RUNNER = "cancel_github_runner"
@@ -221,3 +222,9 @@ def github_runner_queue(run_id: str) -> str:
 def machine_queue(pool: str, machine: str) -> str:
     """Task queue of one runner machine of a pool: every workspace activity of the runs it prepared goes there."""
     return f"{runner_queue(pool)}-{machine}"
+
+
+def machine_of(queue: str | None, pool: str) -> str | None:
+    """Return the machine whose `machine_queue` of `pool` this is; None for any other queue (a GitHub job's)."""
+    prefix = machine_queue(pool, "")
+    return queue.removeprefix(prefix) or None if queue is not None and queue.startswith(prefix) else None

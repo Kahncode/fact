@@ -93,9 +93,9 @@ test("A held card names the stage that ended the run and its limit of attempts, 
     "href",
     "/projects/fact/runs/r1?step=ci3",
   );
-  // held by a run's end: Reschedule first, the last run to open, Chat; the run ended, so no Stop
+  // held by a run's end: Reschedule first, the last run to open, Chat and its arrow; the run ended, so no Stop
   const actions = [...card.querySelectorAll("a, button")].map((each) => each.textContent);
-  expect(actions).toEqual(["Reschedule", "Open the last run", "Open the step", "Chat"]);
+  expect(actions).toEqual(["Reschedule", "Open the last run", "Open the step", "Chat", ""]);
   expect(within(card).queryByRole("button", { name: /Done|Stop/ })).toBeNull();
 });
 
@@ -219,4 +219,48 @@ test("A held task whose chat started keeps its card, and Open chat opens the cha
     .poll(() => router.state.location.pathname)
     .toBe(`/projects/fact/chats/${encodeURIComponent(KEY)}`);
   expect(planned).toEqual([]);
+});
+
+test("Reschedule while the task's chat holds a plan asks to confirm that the plan is discarded", async () => {
+  const released: unknown[] = [];
+  const plan = { key: "proposal", output_type: "proposal", state: null, pushed: false, url: null };
+  const created = "2026-11-01T00:00:00Z";
+  const proposal = { ...plan, data: { create: [{ ref: "a", title: "A" }] }, created_at: created };
+  const chat = runDetail({
+    id: "p1",
+    task_key: KEY,
+    trigger: "plan",
+    status: "waiting",
+    outputs: [{ ...proposal, updated_at: created }],
+  });
+  const detail = {
+    ...task({ key: KEY, state: "needs_human", labels: ["fact:needs-human"] }),
+    body: "Do it.",
+    acceptance_criteria: [],
+    needs: null,
+    runs: [chat],
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json(detail),
+    ),
+    http.post("/api/v1/projects/{project}/tasks/{key}/release", async ({ request, response }) => {
+      released.push(await request.json());
+      return response(200).json(detail);
+    }),
+  );
+  renderWithRouter(
+    <>
+      <NeedsYou need={HELD_NEED} project="fact" run={heldRun(null)} />
+      <TaskLoaded />
+    </>,
+  );
+  await screen.findByRole("button", { name: "Open chat" }); // the task is loaded
+
+  fireEvent.click(screen.getByRole("button", { name: "Reschedule" }));
+  const dialog = await screen.findByRole("dialog", { name: "Discard the chat's plan?" });
+  expect(released).toEqual([]);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Reschedule" }));
+
+  await expect.poll(() => released).toEqual([{ instructions: "" }]);
 });

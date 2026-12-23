@@ -84,7 +84,7 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_experiments.test_a_runs_first_exposure_is_kept_and_recording_it_again_changes_nothing",
     ],
     ("/api/v1/runner/runs/{run_id}/experiment", "GET"): [
-        "test_experiments.test_analyze_starts_the_factorys_analyze_for_the_project_which_reads_its_experiment",
+        "test_experiments.test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_reads_its_experiment",
     ],
     ("/api/v1/projects/{project}/experiments", "GET"): [
         "test_experiments.test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measures_and_latest_report",
@@ -93,7 +93,7 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_experiments.test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measures_and_latest_report",
     ],
     ("/api/v1/projects/{project}/experiments/{name}/analyze", "POST"): [
-        "test_experiments.test_analyze_starts_the_factorys_analyze_for_the_project_which_reads_its_experiment",
+        "test_experiments.test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_reads_its_experiment",
     ],
     ("/api/v1/projects/{project}/experiments/{name}/runs", "POST"): [
         "test_experiment_runs.test_a_forced_run_keeps_its_variant_through_a_restart_and_the_next_start_is_assigned_afresh",
@@ -124,6 +124,9 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/pool-hold", "GET"): [
         "test_pool_pauses.test_a_paused_pool_holds_the_runs_going_on_until_it_ends_but_not_a_run_a_person_started_during_it"
+    ],
+    ("/api/v1/runs/{run_id}/runner-configuration-error", "POST"): [
+        "test_runner_configuration.test_a_runner_configuration_error_pauses_the_pool_until_a_person_resumes_it"
     ],
     ("/api/v1/runs/{run_id}", "PATCH"): [
         "test_runs.test_patch_run",

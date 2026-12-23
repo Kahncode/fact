@@ -1,14 +1,17 @@
-"""What this machine can hold, for the slots `fact runner join` suggests, and whether Docker answers."""
+"""What this machine can hold, for the slots `fact runner join` suggests, and its Docker."""
 
 import subprocess
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import psutil
+from fact.core.machine_docker import DOCKER_INFO, MachineDocker, read_docker
 
 GIB = 1024**3
 MEMORY_PER_SLOT_GIB = 2
 CHECK_TIMEOUT_S = 30
+LINUX = sys.platform == "linux"  # tests set it
 
 
 def _run(argv: Sequence[str]) -> str | None:
@@ -35,14 +38,15 @@ class MachineSize:
         return max(1, min(self.cpus, self.memory_gib // MEMORY_PER_SLOT_GIB))
 
 
+def docker() -> MachineDocker | None:
+    """Return how this machine's Docker runs; None when it does not answer."""
+    return read_docker(RUN(DOCKER_INFO))
+
+
 def docker_size() -> MachineSize | None:
     """Return what Docker may use (its virtual machine's on Windows and macOS); None when it does not answer."""
-    out = RUN(["docker", "info", "--format", "{{.NCPU}} {{.MemTotal}}"])
-    try:
-        cpus, memory = (out or "").split()
-        return MachineSize(int(cpus), round(int(memory) / GIB))
-    except ValueError:
-        return None
+    found = docker()
+    return None if found is None else MachineSize(found.cpus, round(found.memory_bytes / GIB))
 
 
 def machine_size() -> MachineSize:

@@ -107,7 +107,7 @@ const RUNS_KIT = (() => {
     const note = need.label ? `<div class="stack" style="gap:4px"><span class="fx-label">${need.label}</span>${textarea(need.placeholder ?? "", { rows: 2, value: need.value ?? "", disabled: Boolean(off) })}</div>` : "";
     const asked = need.asked ? `<p style="max-width:72ch;white-space:pre-wrap">${need.asked}</p>` : "";
     const buttons = need.buttons.map(([label, name, variant]) => btn(label, { icon: name, variant, size: "sm", ...why })).join("");
-    const chat = btn("Chat", { icon: "ai", size: "sm", ...why, to: off ? undefined : ["chat"] });
+    const chat = split("Chat", { size: "sm", ...why, to: off ? undefined : ["chat"] });
     return `<section aria-label="Needs you"><div class="fx-callout attention"><div class="stack" style="gap:8px;width:100%"><p class="row" style="gap:8px;flex-wrap:nowrap"><svg class="fx-icon lg" style="color:var(--status-waiting)" aria-hidden="true"><use href="#i-${need.icon}"/></svg><span><b>${need.lead}</b> ${need.reason}</span></p>${asked}${note}<div class="row" style="gap:8px">${buttons}${chat}</div></div></div></section>`;
   }
 

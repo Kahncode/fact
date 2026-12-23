@@ -4,9 +4,9 @@ A gate's chat (`docs/spec/asking-a-person.md`, Talking it through; `fact.api.gat
 The person speaks first (`docs/spec/planning-sessions.md`, Starting): Chat opens the chat's page, which `GET` serves
 before it has a run (its task, its project, its last run if any, and its gate), and the first message starts the run.
 `POST /runs/{run_id}/gates/{gate_id}/chat` (those who may answer the gate) is that message, `{message, choice}`: its
-task is created the first time, and a new run of the factory's `chat` workflow starts on the gate's context
-(`fact.api.gate_chat_context`), the message its first turn's prompt (`RunInput.resume_message`), a person's start
-(`start_task` with `plan`, trigger `plan`) on the pool of the project it works for, its cost that project's. It takes
+task is created the first time, in the gated run's project, and a new run of fact's built-in `chat` workflow starts on
+the gate's context (`fact.api.gate_chat_context`), the message its first turn's prompt (`RunInput.resume_message`), a
+person's start (`start_task` with `plan`, trigger `plan`): a run of that project, on its pool, at its cost. It takes
 the session prepared as the page opened (`fact.api.prepared_sessions`, `chat`), when there is one. 409 once the gate is
 closed (answered, or its run ended), and while the chat's run is open: a message to it goes to its session.
 
@@ -22,13 +22,12 @@ from fact.api.auth.resolvers import by_gate
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.gate_chat_context import gate_context
-from fact.api.gate_chats import Gate, chat_key, chat_task, find_gate, last_run, subject_of
+from fact.api.gate_chats import Gate, chat_key, chat_task, find_gate, last_run, project_of
 from fact.api.mirror.store import find
 from fact.api.planning_sessions import reopen_session_task, session_not_started
 from fact.api.routers.run_start import RunStart, start_task
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.conversation import MESSAGE_MAX_CHARS
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
 from fact.core.models import Project
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -50,8 +49,8 @@ class GateChatIn(BaseModel):
 class GateChat(BaseModel):
     """A gate's chat: its task, the project it is about, its last run, and its gate."""
 
-    key: str  # its task, `fact:_factory/gate-<run id>.<gate id>`
-    project: str  # the project it works for: its page is that project's chat `key`
+    key: str  # its task, `fact:<project>/gate-<run id>.<gate id>`
+    project: str  # its task's project, the gated run's: its page is that project's chat `key`
     run_id: str | None = None  # its last run, once Chat opened it: the open one, else the one that ended
     running: bool = False  # that run is open: a message continues it
     gate_run_id: str
@@ -63,12 +62,13 @@ class GateChat(BaseModel):
 
 
 async def _read(session: AsyncSession, gate: Gate) -> GateChat:
-    key = chat_key(gate.run.id, gate.gate_id)
+    name = await project_of(session, gate.run)
+    key = chat_key(name, gate.run.id, gate.gate_id)
     task = await find(session, key)
     run = await last_run(session, key) if task is not None else None
     return GateChat(
         key=task.key if task is not None else key,
-        project=task.subject if task is not None and task.subject else await subject_of(session, gate.run),
+        project=name,
         run_id=run.id if run is not None else None,
         running=run is not None and run.status in ACTIVE_STATUSES,
         gate_run_id=gate.run.id,
@@ -107,9 +107,9 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
         reopen_session_task(task)
         await session.commit()
     viewer = request.state.viewer.user_id
-    prepared = await prepared_sessions.take(session, task.subject or "", viewer, "chat", task.key)
+    prepared = await prepared_sessions.take(session, task.project or "", viewer, "chat", task.key)
     context = await gate_context(session, gate, task.key)
-    start = RunStart(task_key=task.key, project=FACTORY_PROJECT, override_deps=True, handoff=False)
+    start = RunStart(task_key=task.key, project=task.project, override_deps=True, handoff=False)
     try:
         started = await start_task(
             request.app.state,

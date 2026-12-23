@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
+import { isAgentDoc } from "../src/agent-docs.ts";
 import { memoryRecentSends } from "../src/signup/recent.ts";
 import { resendClient } from "../src/signup/resend.ts";
 import { confirm, subscribe, type RefusedPage, type SignupDeps } from "../src/signup/signup.ts";
@@ -25,14 +26,18 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
   ".ico": "image/x-icon",
   ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
 };
 
-/** The file of dist/ a path names (a folder's index.html), or undefined; never outside dist/. */
+/**
+ * The file of dist/ a path names (a folder's index.html, or a folder of the docs for agents' index.md, as the Worker
+ * answers it: src/agent-docs.ts), or undefined; never outside dist/.
+ */
 function asset(pathname: string): string | undefined {
   const path = normalize(join(DIST, decodeURIComponent(pathname)));
   if (path !== DIST && !path.startsWith(DIST + sep)) return undefined;
   if (existsSync(path) && statSync(path).isFile()) return path;
-  const index = join(path, "index.html");
+  const index = join(path, isAgentDoc(pathname) ? "index.md" : "index.html");
   return existsSync(index) ? index : undefined;
 }
 

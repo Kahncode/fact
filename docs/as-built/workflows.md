@@ -25,10 +25,10 @@ Class attributes set how the run works:
 - `harness`: the harness of every agent step that names none ([agent-sessions.md](agent-sessions.md)).
 - `sandbox`: a folder of the home's `.fact/sandboxes/`, or `stock`, fact's stock image. None means the project's `default_sandbox`, else the stock image.
 - `sandbox_args`: extra `docker run` arguments. They come last, after fact's hardening and the runner's own; a runner refuses those that weaken the isolation unless its pool's owner allows them, and `fact.sdk.check` reports them ([sandboxes.md](sandboxes.md)).
-- `light_workspace`: no `setup`, nothing of the repositories executed, started and resumed past the pool's cap (planning, onboarding, AI edit, a gate's chat).
+- `light_workspace`: no `setup`, nothing of the repositories executed, started and resumed past the pool's cap (planning, AI edit, a gate's chat).
 - `shallow_clone`: each repository cloned with only its tip.
 - `planning`: the run's branch lands only through its commit ([planning.md](planning.md)).
-- `notify_end`: False, the run's end sends no notification and reports nothing to its task. A gate's chat, which ends with its gate ([factory-project.md](factory-project.md#a-gates-chat)).
+- `notify_end`: False, the run's end sends no notification and reports nothing to its task. A gate's chat, which ends with its gate ([builtin-workflows.md](builtin-workflows.md#a-gates-chat)).
 
 The workflow file `.fact/workflows/<name>.yaml` may replace a stage's `prompt` and `max_fixes`, and nothing else ([configuration.md](configuration.md)).
 
@@ -88,7 +88,7 @@ A call may name another harness, keyword only: `await self.implement(harness=cod
 
 Nothing of it is kept on the declaration, which every run of the workflow shares: the harness travels with the call (`ChangeSetFlow` holds a `ChangeSet` call's).
 
-Only declared harnesses are required for a version to load (`check_secrets`). One named only inside `steps()`, whose secret the runner lacks, ends its session `credential_error` when it starts, and the step fails as any other.
+No harness's secret is required for a version to load. A session whose secret the runner lacks pauses the pool when it starts ([runner pools](runner-pools.md#runner-configuration-errors)), whether its harness is declared or named by the call.
 
 A writing step checkpoints at its end, whatever its outcome, a stop included ([pushes.md](pushes.md)). Path limits are in [agent-sessions.md](agent-sessions.md).
 
@@ -206,6 +206,8 @@ A `.fact/` that extends a base is checked laid over it. Imports from outside fac
 The same check runs in three places: a project's CI (`.github/actions/check`), a run whose change touches `.fact/` (`fact_check`), and the worker's loader, which refuses a version that fails.
 
 In fact's own repository a run checks with the workspace's SDK, so the SDK and its workflows change together. Any other project runs it through `uvx` from fact's `main`. The role `factory` in `project.yaml` tells the two apart.
+
+A person's own coding agent runs it with only `uv`, at the factory's commit: `GET /api/v1/version` gives the exact command ([upgrades](upgrades.md#get-version)).
 
 ## SDK snapshot
 

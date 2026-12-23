@@ -24,11 +24,18 @@ from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_REF
 from fact.core.fact_harness import FACT_HARNESSES, harness_command
 from fact.core.factory_sha import UNKNOWN, factory_sha
-from fact.core.harness_protocol import SESSION_END_OUTPUT, STEERING_ENV, HarnessRequest, HarnessResult
+from fact.core.harness_protocol import (
+    MISSING_SECRETS_OUTPUT,
+    SESSION_END_OUTPUT,
+    STEERING_ENV,
+    HarnessRequest,
+    HarnessResult,
+)
 from fact.core.harness_spec import FACT_HARNESS
 from fact.core.step_inputs import AgentStepInput
 from fact.core.turn_timings import TIMINGS_KEY
 from fact.core.types import StepResult
+from fact.sdk.runner_configuration import MissingSecretError
 from fact.worker import harness_files
 from fact.worker.activities.agent_outcome import denied, final_text, judge
 from fact.worker.activities.agent_prompt import Prompts, home
@@ -37,7 +44,7 @@ from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
 from fact.worker.harness_session import FOLLOW_INTERVAL_S, INTERACTIVE_FOLLOW_INTERVAL_S, HarnessRun, Progress
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
-from fact.worker.secrets import MissingSecretError, fill, missing_problem, runner_secrets
+from fact.worker.secrets import fill, runner_secrets
 from fact.worker.step_inputs import record_agent
 from fact.worker.turn_timing import step_timing
 from fact.worker.usage_watch import OnUsage, Refusal
@@ -179,13 +186,10 @@ class AgentActivities:
     async def _run(self, spec: AgentStepInput, step: StepContext, progress: Progress) -> None:
         try:
             harness_env, held = fill(spec.harness, self._secrets())
-        # removed since the version loaded, or a harness only a call names (never required to load): not tried again
-        except MissingSecretError as exc:
-            summary = missing_problem(
-                f"the {spec.stage_id} session's harness {spec.harness.name!r} and its environment", exc.names
-            )
-            step.log(summary)
-            step.finish(StepOutcome.FAILED_ERROR, summary, {SESSION_END_OUTPUT: "credential_error"})
+        except MissingSecretError as exc:  # a runner configuration error: the workflow pauses the pool and waits
+            step.log(str(exc))
+            outputs = {SESSION_END_OUTPUT: "credential_error", MISSING_SECRETS_OUTPUT: exc.names}
+            step.finish(StepOutcome.FAILED_ERROR, str(exc), outputs)
             return
         step.held = held
         request, folder, argv = await self._start(spec, step, progress)

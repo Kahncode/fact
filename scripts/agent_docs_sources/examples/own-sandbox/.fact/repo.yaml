@@ -1,0 +1,11 @@
+# This repository's commands, as its CI runs them: pnpm, and Playwright's Chromium for the end-to-end tests.
+setup:
+  - [pnpm, install, --frozen-lockfile]
+  - [pnpm, exec, playwright, install, chromium]
+lint:
+  - [pnpm, lint]
+test:
+  - [pnpm, test]
+  - [pnpm, exec, playwright, test]
+build:
+  - [pnpm, build]

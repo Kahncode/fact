@@ -97,6 +97,7 @@ class RunTrigger(StrEnum):
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)
     PLAN = "plan"  # a planning run a person started (New task, Plan, Continue): the sync's sweep expires it
     SCORE = "score"  # a scoring run (`fact.core.scorers`): a dry run of a scorer over a batch of ended runs
+    RESTART = "restart"  # fact starting again the task of a run an upgrade stopped, or that was lost
     BENCHMARK = "benchmark"  # a benchmark run (`fact.core.benchmarks`): a dry run of a benchmark task, for a point
 
 
@@ -110,7 +111,7 @@ class StartedBy(StrEnum):
     """Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`)."""
 
     PERSON = "person"  # `POST /runs` from the UI, the API or the CLI
-    SCHEDULER = "scheduler"  # `start_next`
+    SCHEDULER = "scheduler"  # the factory itself: `start_next`, a restart, a background run
 
 
 class StepExecutor(StrEnum):
@@ -162,7 +163,9 @@ class NotificationType(StrEnum):
     # Project problems (`docs/spec/ui.md`): each kept from state (`fact.api.project_problems`)
     NO_RUNNER = "no_runner"  # no runner of the project's pool is connected: nothing of it runs
     RUNNER_PROBLEM = "runner_problem"  # a `machine` refusal of a runner of the project's pool (Docker down, a secret)
-    POOL_PAUSED = "pool_paused"  # the project's pool is paused: by its usage reserve, or by a person
+    POOL_PAUSED = (
+        "pool_paused"  # the project's pool is paused: by its usage reserve, a person, or a runner configuration error
+    )
     PROJECT_PAUSED = "project_paused"  # the project is paused: the scheduler starts none of its tasks
     DEFAULT_BRANCH_RED = "default_branch_red"  # a repository's default branch head has a failed check: informs
     BUDGET_REACHED = "budget_reached"  # the project spent its daily budget: held until 00:00 UTC or a lift
@@ -207,7 +210,7 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.SECRET_SCRUBBED: NotificationSeverity.WARNING,  # its sender says error for a secret fact holds
     NotificationType.NO_RUNNER: NotificationSeverity.ERROR,
     NotificationType.RUNNER_PROBLEM: NotificationSeverity.WARNING,
-    NotificationType.POOL_PAUSED: NotificationSeverity.INFO,  # a usage reserve's pause says warning
+    NotificationType.POOL_PAUSED: NotificationSeverity.INFO,  # a usage reserve's says warning, a runner configuration error's error
     NotificationType.PROJECT_PAUSED: NotificationSeverity.INFO,
     NotificationType.BUDGET_REACHED: NotificationSeverity.WARNING,
     NotificationType.BUDGET_WARNING: NotificationSeverity.WARNING,

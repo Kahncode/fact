@@ -44,7 +44,7 @@ class Interactive[O: BaseModel](Step):
     its plan is complete). `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
 
     `choices` offers the person several harnesses by name, the first the default, instead of one `harness`
-    (`fact.sdk.interactive_choices`): each must declare `resume`, and only the default's secrets are required.
+    (`fact.sdk.interactive_choices`): each must declare `resume`.
     """
 
     needs_workspace = True

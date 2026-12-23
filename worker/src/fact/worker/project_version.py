@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from fact.core.activity_contract import workflow_queue
+from fact.core.builtin_workflows import builtin_queue
 from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
 from fact.core.project_config import RepositoryConfig
 from fact.core.runner_settings import RunnerPool
@@ -39,6 +40,9 @@ class ProjectWorkflows:
     # the secrets its chats' choices reference that this runner lacks (`fact.worker.version_choices`); None: unchecked
     # (the control worker)
     choices_missing: tuple[str, ...] | None = None
+    # fact's built-in workflows served for `project` (`fact.worker.builtin_loader`): a deployment of their own,
+    # `builtin-<project>`, beside the project's `wf-<project>`; `checkout` is fact's `builtin/` folder
+    built_in: bool = False
 
     @property
     def home_clone(self) -> Path:
@@ -57,7 +61,7 @@ class ProjectWorkflows:
 
     @property
     def task_queue(self) -> str:
-        return workflow_queue(self.project)
+        return builtin_queue(self.project) if self.built_in else workflow_queue(self.project)
 
     @property
     def deployment_name(self) -> str:

@@ -6,9 +6,8 @@ A pool is keyed `<project>/<pool>` and serves its project alone (`fact.core.pool
 whose pools is the one the run's project uses (its `runner_pool`, `fact.api.pools`) gets 403. A route about a project
 calls `require_project_pool`: a pool token reaches its own pool's project. The runner's project list keeps only
 `pool_projects`, which, as every route about the pools a runner serves (`caller_pools`), only pool tokens reach: the
-factory's own credential serves no pool. The factory project is on every pool (its AI edit runs on its subject's pool, and every pool's runners
-serve it), and a run working for another project (`Run.for_project_id`, an AI edit) is on that project's pool, or on
-the factory's when it started there (`Run.factory_pool`).
+factory's own credential serves no pool. Every run is its own project's, on that project's pool: fact's built-in
+workflows' runs (AI edit, an analysis, a gate's chat) too.
 A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
 other, `require_run_project` any other project than its run's, `require_project_run` (a run's scores) any run of
 another project, and `require_run_task` any task outside its run's
@@ -80,29 +79,21 @@ async def require_project_pool(request: Request, ref: ProjectRef | None) -> None
     pools = pool_limit(request)
     if pools is None:
         return
-    if ref is not None and is_factory(ref.name):
-        return
     if ref is None or ref.name not in _owners(pools):
         raise HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {_named(pools)} reach only those pools' projects")
 
 
 async def pool_projects(request: Request, refs: list[ProjectRef]) -> list[ProjectRef]:
-    """
-    Return the projects a pool token's runner serves: those owning its pools, and the factory project (on every pool).
-
-    The factory project is on every pool because its AI edit runs on its subject's. Any other caller is refused (403).
-    """
+    """Return the projects a pool token's runner serves: those owning its pools. Any other caller is refused (403)."""
     owners = _owners(caller_pools(request))
-    return [ref for ref in refs if ref.name in owners or is_factory(ref.name)]
+    return [ref for ref in refs if ref.name in owners]
 
 
 async def require_run_pool(request: Request, session: AsyncSession, run: Run) -> None:
     """Refuse (403) a pool token on a run of another pool, and a run token on another run."""
     if (own := caller_run(request)) is not None and own != run.id:
         raise _other_run(own)
-    # the pool of the project it works for, unless it started on the factory's
-    owner = run.project_id if run.factory_pool else run.for_project_id or run.project_id
-    await require_member_pool(request, await session.get(Project, owner))
+    await require_member_pool(request, await session.get(Project, run.project_id))
 
 
 async def require_member_pool(request: Request, project: Project | None) -> None:

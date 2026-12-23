@@ -26,16 +26,16 @@
   const head = (state, facts = "1 turn · $0.38") => ({ crumbs, title: "Rename the queue states", facts, state });
   const WAITING = ["waiting", "Waiting for you"];
   const TABS = [["Chat"], ["Plan", 5]];
-  const phoneCommit = (ready, count) => (ready ? btn(`Commit plan ${mono(count)}`, { size: "sm", variant: "default", icon: "done" }) : undefined);
+  const phoneCommit = (ready, count, label = "Commit plan") => (ready ? btn(count ? `${label} ${mono(count)}` : label, { size: "sm", variant: "default", icon: "done" }) : undefined);
 
   /** A planning chat waiting for the person: its composer, normal, or with what the options change. */
   const waiting = (rows, o = {}) => ({
     opened: "c-12",
     head: head(o.state ?? WAITING, o.facts),
     rows,
-    composer: M.composer({ model: o.model ?? "closed", sendPrimary: !o.ready, placeholder: o.placeholder, value: o.value, menu: o.menu, readOnly: o.readOnly, after: M.commit({ ready: o.ready, count: "2 + 3" }) }),
+    composer: M.composer({ model: o.model ?? "closed", sendPrimary: !o.ready, placeholder: o.placeholder, value: o.value, menu: o.menu, readOnly: o.readOnly, after: M.commit({ ready: o.ready, label: o.label, count: o.count ?? "2 + 3" }) }),
     panel: M.plan({ tab: o.tab ?? "Spec", live: "done", editable: !o.readOnly, open: o.open }),
-    phone: { tabs: TABS, tab: o.phoneTab, plan: M.phonePlan(), composer: M.phoneComposer({ placeholder: o.placeholder, value: o.value, menu: o.menu, readOnly: o.readOnly, commit: phoneCommit(o.ready, "2 + 3"), sendPrimary: !o.ready }) },
+    phone: { tabs: TABS, tab: o.phoneTab, plan: M.phonePlan(), composer: M.phoneComposer({ placeholder: o.placeholder, value: o.value, menu: o.menu, readOnly: o.readOnly, commit: phoneCommit(o.ready, o.count ?? "2 + 3", o.label), sendPrimary: !o.ready }) },
   });
 
   const NEW_EMPTY = `<li>${empty("cups", `What should ${DATA.project} do?`, "Tell me what's on your mind.")}</li>`;
@@ -89,9 +89,9 @@
     opened: "c-12",
     head: head(["passed", "Committed"], "2 turns · $0.91"),
     rows: [...DONE, M.action("done", "Plan committed", [PUSHED, ["ok", `<a href="#">Merged #418</a>`], ["ok", "Created 2 tasks and edited 1", MADE]])],
-    composer: M.composer({ discard: false, pause: false, placeholder: "Ask for a follow-up…", sendPrimary: true, beside: btn("New chat", { icon: "ai", to: ["chat", "New chat"] }) }),
+    composer: M.composer({ discard: false, pause: false, placeholder: "Ask for a follow-up…", sendPrimary: true, beside: split("New chat", { to: ["chat", "New chat"] }) }),
     panel: M.plan({ tab: "Tasks", created: true }),
-    phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: "Ask for a follow-up…", more: false, model: false, commit: btn("New chat", { size: "sm", icon: "ai" }) }) },
+    phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: "Ask for a follow-up…", more: false, model: false, commit: split("New chat", { size: "sm" }) }) },
   });
 
   const DRAFT_ROWS = [
@@ -132,6 +132,7 @@
     "Command menu": () => waiting([...ASKED, M.user("/compact", { who: me }), M.notice("Context compacted · 182K → 2.7K tokens")], { value: "/", menu: true }),
     "Ready to commit": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12" }),
     "Plan: a task opened": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", open: true, facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…", phoneTab: "Plan" }), opened: "c-12" }),
+    "Ready to update its task": () => ({ ...waiting(DONE, { ready: true, label: "Update task", count: "", tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12", panel: M.updatePlan() }),
     Committing: committing,
     "Commit failed": failed,
     "Plan committed": committed,

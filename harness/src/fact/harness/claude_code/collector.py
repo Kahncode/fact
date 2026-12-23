@@ -27,6 +27,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 MAX_TURNS_REASONS = frozenset({"error_max_turns"})  # `result` subtypes meaning the turn limit was hit
 ANSWER_TOOL = "StructuredOutput"  # the tool `--json-schema` gives the session, its input the structured answer
+REFUSED_STATUS = 401  # `api_error_status` of a `result` whose credential the API refused
+# `api_error` values of a `result` that also mean its credential: a revoked token (a 403, as a model the account may not
+# use is, so the status alone does not tell), and no login at all
+CREDENTIAL_ERRORS = frozenset({"token_revoked", "no_credential"})
 SYNTHETIC_MODEL = "<synthetic>"  # the model Claude Code names on a message it wrote itself (an API error's), no model's
 
 
@@ -57,6 +61,7 @@ class ClaudeResult(_Model):
     permission_denials: list[ToolDenial] = Field(default_factory=list)
     usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)  # subscription windows the run reported
     limit_refused: bool = False  # the account's usage limit refused the run
+    credential_refused: bool = False  # the API refused its credential, or it had none
     model_ms: float | None = None  # `duration_api_ms` summed over every `result`
     harness_version: str | None = None  # Claude Code's version, from its `init` message
     served_model: str | None = None  # the model the main session's last assistant message names
@@ -179,6 +184,7 @@ class Collector:
             usage=process_usage(self.results, self.stream, fresh=self.fresh, turns=turns),
             structured_output=_structured(r),
             permission_denials=_denials(r),
+            credential_refused=r.get("api_error_status") == REFUSED_STATUS or r.get("api_error") in CREDENTIAL_ERRORS,
         )
 
 
@@ -225,7 +231,7 @@ def result_from_messages(
 
 def session_end(result: ClaudeResult) -> SessionEnd:
     """
-    How the session ended, from the fixed set: the usage limit, the turn limit, an error, then the answer.
+    How the session ended, from the fixed set: the usage limit, the turn limit, the credential, an error, the answer.
 
     `claude` killed by a signal while this harness lives on (the OOM killer, the agent killing its own CLI) is an
     `error`, retried as before; a worker stopping kills the harness with it, so it never writes a result at all.
@@ -235,7 +241,7 @@ def session_end(result: ClaudeResult) -> SessionEnd:
     if result.stop_reason in MAX_TURNS_REASONS:
         return "no_answer"
     if result.is_error:
-        return "error"
+        return "credential_error" if result.credential_refused else "error"
     return "answered" if result.structured_output is not None else "no_answer"
 
 

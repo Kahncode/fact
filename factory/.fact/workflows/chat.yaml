@@ -1,6 +1,0 @@
-# Settings of the `chat` workflow (chat.py): a gate's chat, in which a person talks a gate through with an agent that
-# proposes its answer. Its tasks (`fact:_factory/gate-<run id>.<gate id>`) name it as their workflow, so they never
-# route. Its harness is in its code (chat.py).
-stages:
-  chat:
-    prompt: chat

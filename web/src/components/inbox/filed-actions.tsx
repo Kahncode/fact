@@ -1,10 +1,8 @@
 import { useState } from "react";
 
 import { canDrop, useTask } from "@/api/task-queries";
-import { Icon } from "@/components/icons";
 import { DropButton, DropForm } from "@/components/tasks/drop-task";
-import { usePlan } from "@/components/tasks/use-plan";
-import { Button } from "@/components/ui/button";
+import { TaskChatButton } from "@/components/tasks/task-chat-button";
 import { planLabel } from "@/lib/planning-draft";
 import { taskStatus } from "@/lib/task-status";
 
@@ -19,7 +17,6 @@ const TRIAGED_HERE = new Set(["idea", "planned"]);
 /** Plan and Drop, Drop's form replacing them, while the item's task is an `Idea` or `Planned`; nothing otherwise. */
 export function FiledActions({ project, taskKey }: { project: string; taskKey: string }) {
   const task = useTask(project, taskKey);
-  const openChat = usePlan(project);
   const [open, setOpen] = useState(false);
   const detail = task.data;
   if (!detail || task.isPlaceholderData) return null;
@@ -32,17 +29,7 @@ export function FiledActions({ project, taskKey }: { project: string; taskKey: s
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        writes
-        variant="secondary"
-        size="sm"
-        onClick={() => {
-          openChat(detail.key);
-        }}
-      >
-        <Icon name="ai" />
-        {planLabel(detail)}
-      </Button>
+      <TaskChatButton project={project} taskKey={detail.key} label={planLabel(detail)} size="sm" />
       {canDrop(detail) && (
         <DropButton
           size="sm"

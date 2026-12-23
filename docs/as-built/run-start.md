@@ -4,7 +4,7 @@ What happens between a start and the first step: finding the task, the refusals,
 
 ## Who starts a run
 
-The scheduler, Run now (`POST /runs`), Run on a task ([experiments](experiments-and-benchmarks.md#run-on-a-task)), Plan, a chat, AI edit, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler calls it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
+The scheduler, Run now (`POST /runs`), Run on a task ([experiments](experiments-and-benchmarks.md#run-on-a-task)), Plan, a chat, AI edit, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler and an experiment's `analyze` cron call it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
 
 `POST /runs` is open to the task's project's `member` and `admin`, a factory admin and the service. It takes `task_key`, and optionally:
 
@@ -12,13 +12,13 @@ The scheduler, Run now (`POST /runs`), Run on a task ([experiments](experiments-
 - `override_deps`, to ignore an ancestor not ready and unfinished dependencies;
 - `handoff: false`, for a start without the last run's note, as after a forced stop;
 - `instructions`, for this run ([instructions](task-holds.md#instructions-for-the-next-run)).
-- `restart_of`, a run of the task that fact itself starts again (a lost run, an upgrade's), whose forced variant the new run keeps.
+- `restart_of`, a run of the task that fact itself starts again (a lost run, an upgrade's). It makes the start a restart, the factory's and not a person's: a pause and the budget hold the run, it [waits for its slot](scheduler.md#slots), and it keeps that run's forced variant.
 
 Its policy is `project(write, by_start(project, task_key))`: the project is the body's `project`, else the task's (an internal key's own project, an issue's full mirror row). A `viewer` gets 403, a person who cannot read that project 404. The task is then looked for in that project alone, so a task of another project is 404.
 
 A body naming no project the mirror knows of searches every project, which only a factory admin or the service may do: anyone else gets 404. `override_deps`, `scheduled: true`, `handoff: false` and `restart_of` are the factory's own (the upgrade's restarts, the scheduler) and Run now never sends them: for anyone else they are 403 (`FACTORY_FIELDS`).
 
-A run records what started it: its trigger (`manual`, `scheduler`, `plan`, `score` or `benchmark`) and `started_by`, a person or the scheduler.
+A run records what started it: its trigger (`manual`, `scheduler`, `plan`, `restart`, `score` or `benchmark`) and `started_by`, a person or the scheduler, which stands for the factory itself: a restart and the background runs are its own.
 
 ## Finding the task
 
@@ -57,15 +57,15 @@ The scheduler's start is refused (409) for more reasons, so a stale mirror never
 - it is at the failure cap, unless a person released the streak;
 - its pool is at its cap.
 
-A person's start ignores these. Run now removes `fact:needs-human` from a held task before it starts; failing to is 502. A planning run's start leaves the label and the task's `task_held` alone: a chat never releases a hold.
+A person's start and a restart ignore these. Either removes `fact:needs-human` from a held task before it starts; failing to is 502. A planning run's start leaves the label and the task's `task_held` alone: a chat never releases a hold.
 
 ## Choosing the workflow
 
-A task that names its workflow takes it: a scheduled task, planning, AI edit and a new project's setup. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
+A task that names its workflow takes it: a scheduled task, planning, a new project's setup, and AI edit, an analysis and a gate's chat, whose workflows are [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
 
 `route` is a pure function in the project's `.fact/hooks/route.py`. It takes a `TaskInfo` (`core/src/fact/core/hooks.py`) and answers a workflow class. A project that extends the stock uses the stock's hook unless it writes its own. Every project must have exactly one, and [the check](workflows.md) calls it over sample tasks.
 
-The task's parent comes from its mirror row, and its trigger is `scheduler`, `manual`, `plan` or `restart` (a lost run started again).
+The task's parent comes from its mirror row, and its trigger is `scheduler`, `manual`, `plan` or `restart` (a lost run, or one an upgrade stopped, started again).
 
 The hook never runs in the API. `start_task` runs the framework workflow `fact.hook` on the project's workflow queue, in the project's own namespace, and waits at most 10 seconds (`api/src/fact/api/routing.py`).
 
@@ -100,11 +100,11 @@ A start that never reaches Temporal keeps its row as finished and `failed`, whic
 
 ## The workflow's input
 
-The workflow starts on `wf-<project>` with a `RunInput` (`core/src/fact/core/types.py`). It carries what workflow code cannot read for itself: the task, the repositories, the project's step defaults and classification rules, the stages of the workflow's file, the runner pool, the idle time of a session, the run's page link and the experiments' variants.
+The workflow starts on `wf-<project>` (`builtin-<project>` for a [built-in workflow](builtin-workflows.md)) with a `RunInput` (`core/src/fact/core/types.py`). It carries what workflow code cannot read for itself: the task, the repositories, the project's step defaults and classification rules, the stages of the workflow's file, the runner pool, the idle time of a session, the run's page link and the experiments' variants.
 
-The repositories come in merge order, each with the task's branch. They are only those the API admitted, never one a refused version adds on the default branch. A task with a [subject](internal-tasks.md#subject) gets the subject's.
+The repositories come in merge order, each with the task's branch. They are only those the API admitted, never one a refused version adds on the default branch. A task with a [workspace of its own](internal-tasks.md#a-workspace-of-its-own) gets that one.
 
-Each experiment the project declares assigns the run a variant, recorded on the row ([experiments](experiments-and-benchmarks.md)). A forced variant overrides its experiment's assignment and is recorded too: a benchmark run's point, Run on a task's pick, or, for a start with `restart_of`, the variant forced on that run while the project still declares it (`fact.api.forced_starts`). Any other start is assigned afresh.
+A built-in run is in no experiment. Otherwise each experiment the project declares assigns the run a variant, recorded on the row ([experiments](experiments-and-benchmarks.md)). A forced variant overrides its experiment's assignment and is recorded too: a benchmark run's point, Run on a task's pick, or, for a start with `restart_of`, the variant forced on that run while the project still declares it (`fact.api.forced_starts`). Any other start is assigned afresh.
 
 Plan on a task whose last planning session left an uncommitted draft passes that draft and its saved session, so the planning resumes.
 
@@ -118,6 +118,6 @@ A run gets the note its task's last run left, whatever that run's outcome: what 
 
 Only the latest finished run counts, skipping starts that never reached Temporal. An older note is never used, because it describes an older state of the branch.
 
-There is none when that run left none: writing it failed, or no workflow code ran at its end (a forced stop, or an end recorded from Temporal). There is none either after a planning run whose draft was discarded, since Plan then starts afresh.
+There is none when that run left none: writing it failed, or no workflow code ran at its end (a forced stop, or an end recorded from Temporal). There is none either after a planning run whose draft was discarded or settled by an answer on its task, since Plan then starts afresh.
 
 A scheduled task's run never gets one: each is new work on a fresh branch.

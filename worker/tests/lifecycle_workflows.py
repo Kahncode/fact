@@ -3,7 +3,7 @@
 from fact.core.enums import ChangeSetState, RunOutcome
 from fact.core.run_output_keys import change_set_output
 from fact.core.types import PRRef, RunResult
-from fact.sdk import Agent, ChangeSet, Workflow, workflow
+from fact.sdk import Agent, ChangeSet, RunnerConfigurationError, Workflow, workflow
 
 
 @workflow("opens_then_fails")
@@ -95,3 +95,22 @@ class LeavesPrOpen(Workflow):
     async def steps(self) -> None:
         pr = PRRef(repo="acme/widget", number=7, url="https://github.test/acme/widget/pull/7", head_sha="abc")
         await self.fact_run.lifecycle.record_output(change_set_output([pr], ChangeSetState.OPEN))
+
+
+class NoDeployKeyError(RunnerConfigurationError):
+    """A project's own."""
+
+
+@workflow("needs_a_deploy_key")
+class NeedsADeployKey(Workflow):
+    """Runs its step, then finds the machine lacks what it needs, the first time."""
+
+    implement = Agent("Implement")
+    runs = 0
+
+    async def steps(self) -> None:
+        await self.implement()
+        self.runs += 1
+        if self.runs == 1:
+            msg = "no deploy key: copy it to ~/.ssh/deploy"
+            raise NoDeployKeyError(msg)

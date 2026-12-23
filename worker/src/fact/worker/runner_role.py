@@ -33,7 +33,8 @@ each config round and, once it answers, resolves the refusal and loads the pool'
 start it removes the session folders of chats whose run ended, and it stops its pools' shared light containers once
 idle (`light_sessions.py`).
 
-It reads its settings again within a second of a change to its home (`runner_config.keep_reading`): a pool `join`
+It serves fact's built-in workflows for each of those projects whose `.fact/project.yaml` reads, apart from its own
+versions, so a refused `.fact/` leaves them served (`builtin_versions.py`). It reads its settings again within a second of a change to its home (`runner_config.keep_reading`): a pool `join`
 added is served, with its token on every call, advertised and its project loaded at once (its heartbeat and config
 round woken), and one `leave` removed is served no more (`runner_pools.py`), with no restart; slots, limits, type too.
 
@@ -61,9 +62,9 @@ from fact.core.runner_auth import default_machine_id, runner_headers
 from fact.core.settings import Settings, get_settings
 from fact.worker.base_token import api_base_token
 from fact.worker.bases import Bases
+from fact.worker.builtin_versions import builtin_versions
 from fact.worker.capacity import Advertiser
 from fact.worker.client import api_http, connect
-from fact.worker.config_versions import ConfigVersions
 from fact.worker.docker_watch import DockerWatch
 from fact.worker.error_reports import start_runner_reports
 from fact.worker.generation import Served, make_current, serve, still_newest
@@ -72,14 +73,14 @@ from fact.worker.light_sessions import LightSessions, runner_clients
 from fact.worker.loader import ProjectWorkflows, factory_sha
 from fact.worker.machine_generations import MachineGenerations, heartbeat_path
 from fact.worker.namespaces import TemporalClients, in_namespaces
-from fact.worker.pool_switch import switch_pools
-from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task, version_ops
+from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task
 from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_github import api_github
 from fact.worker.runner_config import Reissue, Wakes, checked_settings, keep_reading
 from fact.worker.runner_pools import RunnerPools, pools_problem
+from fact.worker.runner_rounds import config_rounds
 from fact.worker.runners import LocalRunner
 from fact.worker.sandbox_refresh import refresh_served
 from fact.worker.serving_holds import ServingHolds, replaces_older
@@ -139,7 +140,7 @@ async def _connect(
     """
     Connect to Temporal, a client per namespace on one connection (`namespaces.py`); return it and its JWT's reissue.
 
-    With `temporal.jwt`, with a JWT from the API reaching the namespaces of its pools' projects and the factory's, kept
+    With `temporal.jwt`, with a JWT from the API reaching the namespaces of its pools' projects alone, kept
     fresh until the stack closes: set on the connection, each refresh reaches every namespace's client. The reissue
     asks for one at once, after the runner's pools changed, so a pool's project joined is reached without waiting.
     """
@@ -234,7 +235,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             usage,
             holds=ChainMap(holds, pools.switching, unserved),
             pools=pools.pools,
-            missing=machine_.missing_secrets,
+            harness_secrets=machine_.harness_secrets,
             record=heartbeat_path(settings.data_dir, generation),
             generations=MachineGenerations(settings.data_dir, generation),  # only the newest advertises the machine
         )
@@ -255,21 +256,9 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         control = await run_scoped(stack, settings, http, github=run_github is not None)
         workers = VersionWorkers(clients, settings, http, local, None, machine_, run_github=run_github, control=control)
 
-        async def before_round() -> None:
-            await docker_watch.check()
-            await switch_pools(pools, [*versions.current.values(), *versions.draining.values()], machine_.images)
-
-        ops = version_ops(
-            workers,
-            served,
-            await factory_sha(),
-            registry,
-            before_round=before_round,
-            settings_now=lambda: pools.settings,
-            bases=bases,
-            pushes=lambda: registry.pushes,
-        )
-        versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
+        builtins = await builtin_versions(settings, factory := await factory_sha(), workers, served, refs, pools=pools)
+        stack.push_async_callback(builtins.aclose)
+        versions = config_rounds(workers, served, registry, bases, factory, parts=(pools, docker_watch, builtins))
         # the weekly build of the images it serves, by the newest generation alone (`sandbox_refresh.py`)
         stack.push_async_callback(
             stop_task, asyncio.get_running_loop().create_task(refresh_served(settings, pools, served, versions))
@@ -282,6 +271,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         projects = await _make_current(clients, served, http, settings, runner_who(machine_))
+        await builtins.sync()  # each project's built-in workflows, whether its own load or not
         unserved.started(versions.workers.serves, advertiser.woken)
         _log_started(settings, generation, machine_, projects)
         watcher = asyncio.get_running_loop().create_task(versions.run(settings.worker.config_poll_seconds))

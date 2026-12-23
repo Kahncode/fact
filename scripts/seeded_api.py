@@ -19,15 +19,15 @@ on as in `fact dev`: the seeding calls send the local provider's token, which `-
 Playwright scenarios to sign in with (`web/e2e/fixtures.ts`). Runs, steps, outputs and notifications are seeded through the API's own routes, so
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
 with a PR to review (`prs_ready`), a running one of `gh:example/demo#2` waiting at a gate (`gate_waiting`), one whose checks looped, and one
-running its agent step, whose output a scenario appends to (`seeded_live`), and the onboarding project `widgets`, its
-setup's PR open (`seeded_onboarding`), after a history of finished runs over two
+running its agent step, whose output a scenario appends to (`seeded_live`), and the onboarding project `widgets`, nothing
+run for it (`seeded_onboarding`), after a history of finished runs over two
 workflow versions on past days, for the workflow dashboard (`seeded_history`), and the Improve tab's benchmark tasks,
 experiments and scorers (`seeded_improve`). The project's tasks are the fake GitHub's
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
 and accepts a start, whose run stays queued (a planning run waits in its interactive step, whose actions `seeded_planning`
-takes as the `plan` workflow would, and an AI edit's run of `demo` or a new project's setup, whose actions
-`seeded_edit` takes as the factory's `edit` and `onboard` workflows would).
+takes as the `plan` workflow would, and an AI edit's run of `demo`, whose actions
+`seeded_edit` takes as the built-in `edit` workflow would).
 """
 
 import argparse

@@ -23,7 +23,8 @@ from fact.core.github import GitHubError
 from fact.core.holds import NEEDS_HUMAN, failure_cap_reason, held_text, held_title
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Run
-from fact.core.scheduler import Hold, ReadyTask, run_history_hold
+from fact.core.run_history import run_history_hold
+from fact.core.scheduler import Hold, ReadyTask
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.tasks.events import hold

@@ -42,7 +42,7 @@ test("Drop opens a form under the header, and Enter drops the task with the note
   fireEvent.change(note, { target: { value: "Not worth it" } });
   fireEvent.keyDown(note, { key: "Enter" });
 
-  await expect.poll(() => sent).toEqual([["gh:acme/app#1", { note: "Not worth it" }]]);
+  await expect.poll(() => sent).toEqual([["gh:acme/app#1", { note: "Not worth it", chat: false }]]);
   expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => {
     expect(screen.queryByRole("form", { name: "Drop task" })).toBeNull();

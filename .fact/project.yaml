@@ -1,6 +1,6 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-fact: "~0.27.8"
+fact: "~0.29.0"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -37,6 +37,7 @@ classify:
   always_review_paths:
     - ".fact/workflows/**"
     - "factory/.fact/workflows/**"
+    - "builtin/.fact/workflows/**"
     - "worker/**"
     - "sdk/**"
     - "core/**"

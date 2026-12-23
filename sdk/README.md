@@ -21,6 +21,7 @@ uv run python scripts/sdk_snapshot.py
 
 - A workflow's behaviour is tested in `worker/tests`, which runs fact's own workflows against fake activities.
 - A change to a public name, its signature, `project.yaml`'s or a schedule file's schema, the step protocol, the harness protocol or the sandbox contract (`fact.core.sandbox_contract`: the build arguments a project's Dockerfile gets and what its image must have) changes `api-snapshot.json`. Move fact's version in the root `pyproject.toml`, then run `scripts/sdk_snapshot.py`. Before 1.0, a breaking change moves the minor, any other the patch; for the sandbox contract a requirement added or a build argument removed is breaking.
+- The docs for agents (`core/README.md`, The docs for agents) publish every public name's signature and docstring at this version: after changing either, run `uv run python scripts/agent_docs.py`, whose `--check` fails in CI until then. A person's own agent runs `fact-check` with nothing installed, `uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@<commit>#subdirectory=sdk" fact-check .fact` (`fact.core.fact_check.check_line`).
 - `fact-check` and `fact-scaffold` are this package's console scripts. `fact-scaffold` writes the `project.yaml` and `repo.yaml` a new project starts with, and no workflow, hook or prompt: the stock base gives those.
 
 ## Rules for changing `fact.sdk`
@@ -51,7 +52,8 @@ These hold for fact's own workflows and for every project's.
 - A `Script` with an effect outside its sandbox declares `external=True` and how it runs dry (`dry=`).
 - A project has exactly one `@route` function, in `hooks/route.py`, its own or its base's. There is no fallback workflow. A hook is a pure function.
 - Read an experiment only with `await self.experiment(name)`, where the code branches. A base may read one: a project that does not declare it gets None and records no exposure. No activity input or harness carries one: the workflow passes a step what the variant means, such as `await self.implement(harness=codex())`.
-- A step's call may name its harness (`harness=`, keyword only, on `Agent`, `Checks` and `ChangeSet`), over the declared one, for every session that call starts; the next call starts from the declared one again. Only declared harnesses are required for a version to load: a harness named only in `steps()` whose secret the runner lacks ends its session `credential_error`.
+- A step's call may name its harness (`harness=`, keyword only, on `Agent`, `Checks` and `ChangeSet`), over the declared one, for every session that call starts; the next call starts from the declared one again. No harness's secret is required for a version to load.
+- A machine not set up for its work is a `RunnerConfigurationError` (`runner_configuration.py`), never a failure: a session whose secret is missing or refused, or a workflow raising it or a subclass of its own. The pool is paused until a person resumes it, the run waits, and what raised it runs again.
 
 ## Designing a workflow
 

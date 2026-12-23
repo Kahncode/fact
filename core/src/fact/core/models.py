@@ -17,7 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers their tables on Base.metadata)
-from fact.core.audit_models import AuditEntry  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.audit_models import AuditEntry, PoolAuditEntry  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.auth_models import ApiToken, PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.benchmarks import BenchmarkTask  # noqa: F401 (registers the benchmark tables on Base.metadata)
 from fact.core.branch_check_models import BranchChecks  # noqa: F401 (registers its table on Base.metadata)
@@ -132,6 +132,8 @@ class Project(Base):
     first_sync_requested_at: Mapped[datetime | None] = _ts()
     first_sync_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     first_sync_retry_at: Mapped[datetime | None] = _ts()
+    # New project's choices (`OnboardingChoices`), which onboarding's starter `project.yaml` is written from
+    onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
 
 class Repository(Base):
@@ -157,18 +159,15 @@ class Run(Base):
     workflow_id: Mapped[str] = mapped_column(String(200), unique=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     task_key: Mapped[str] = mapped_column(String(200), index=True)
-    # the project the run works for when it is not its own (AI edit, a factory project's run on another project's
-    # `.fact/`): its runner pool, its cost (that project's Insights) and who may see and act on it are that project's
-    for_project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
-    # whether it runs on the factory's pool though it works for another project: an AI edit of a project whose config
-    # does not read, a gate's chat on an onboarding run. Kept at its start: the project may get a pool while it runs
-    factory_pool: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # its workflow is one of fact's built-in workflows (AI edit, an analysis, a gate's chat), not of the project's
+    # `.fact/`: never scored, in an experiment or benchmarked (`docs/spec/project-config.md`, Built-in workflows)
+    built_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     workflow_type: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(20), default=RunStatus.QUEUED, index=True)
     outcome: Mapped[str | None] = mapped_column(String(20))
     complexity: Mapped[str | None] = mapped_column(String(50))
     trigger: Mapped[str] = mapped_column(String(20), default=RunTrigger.MANUAL, server_default=RunTrigger.MANUAL.value)
-    # `person` or `scheduler` (`StartedBy`): only a person's run notifies `run_finished`
+    # `person` or `scheduler`, the factory itself (`StartedBy`): only a person's run notifies `run_finished`
     started_by: Mapped[str] = mapped_column(String(20), default=StartedBy.PERSON, server_default=StartedBy.PERSON.value)
     # the person who started it (`users.id`), when one did: Run now, Plan, New task, a new project's onboarding
     started_by_user: Mapped[int | None] = mapped_column(ForeignKey("users.id"))

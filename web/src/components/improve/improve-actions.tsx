@@ -1,67 +1,14 @@
-import { useNavigate } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { Icon } from "@/components/icons";
-import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
-import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
-import { useAllowed } from "@/lib/access";
-import { EDIT_CHAT } from "@/lib/chats";
 import type { IconName } from "@/lib/icons";
 
 // The Improve tab's calls to action (docs/spec/experiments.md, The Improve tab): each a `Button`
 // with `writes`, so a `read` viewer sees it disabled with its tooltip. What opens AI edit (New experiment, New scorer,
-// Ship, Stop) changes `.fact/` and is an admin's, as AI edit is: a member sees it disabled, saying so.
-
-/** `button`, for whoever is not an admin of the project disabled with AI edit's tooltip (a reader keeps its own). */
-export function AdminOnly({ children }: { children: (disabled: boolean) => ReactNode }) {
-  const { admin, write } = useAllowed();
-  if (admin || !write) return children(false);
-  // A disabled button shows no tooltip of its own: its focusable wrapper carries it.
-  return (
-    <Tooltip content={AI_EDIT_ADMINS}>
-      <TooltipTarget>{children(true)}</TooltipTarget>
-    </Tooltip>
-  );
-}
-
-/** Open the project's AI edit with `message` prefilled; nothing starts before Send. */
-export function AiEditButton({
-  project,
-  message,
-  primary = false,
-  children,
-}: {
-  project: string;
-  message: string;
-  primary?: boolean;
-  children: ReactNode;
-}) {
-  const navigate = useNavigate();
-  return (
-    <AdminOnly>
-      {(disabled) => (
-        <Button
-          writes
-          variant={primary ? "default" : "secondary"}
-          disabled={disabled}
-          onClick={() =>
-            void navigate({
-              to: "/projects/$project/chats/$key",
-              params: { project, key: EDIT_CHAT },
-              state: { message },
-            })
-          }
-        >
-          <Icon name="ai" />
-          {children}
-        </Button>
-      )}
-    </AdminOnly>
-  );
-}
+// Ship, Stop) changes `.fact/` and is an admin's (`AdminOnly`): a member sees it disabled, saying so.
 
 export interface MenuChoice {
   id: string;

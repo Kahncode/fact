@@ -13,8 +13,8 @@ version whose images cannot be built is refused like a broken workflow, and so i
 the pool's entry refuses (`fact.core.sandbox_args`).
 A version whose `.fact/project.yaml` declares a `fact` range excluding this fact version is refused before its
 workflows are imported, and so is one that fails the rest of `fact.sdk.check` (`python -m fact.sdk.check`): a workflow
-importing more of fact than `fact.sdk`, a prompt or script it names missing, an invalid step declaration. A runner refuses a version whose harnesses reference a secret its environment does not supply
-(`fact.worker.secrets`), a `machine` refusal. A version's config version is the git tree hash of `.fact/` at its SHA, so commits outside
+importing more of fact than `fact.sdk`, a prompt or script it names missing, an invalid step declaration. A secret its
+harnesses reference and the runner lacks refuses nothing (`fact.sdk.runner_configuration`). A version's config version is the git tree hash of `.fact/` at its SHA, so commits outside
 `.fact/` keep it, and its build id is `<factory SHA[:12]>+<config version>`. A home whose `.fact/project.yaml` names a
 base (`extends`) is laid over it first (`fact.worker.bases`): the combined `.fact/` is what is checked, imported and
 served, and its config version is the base's tree and the home's together, so a base moving makes a new version.
@@ -46,7 +46,7 @@ from fact.worker.home_git import (
 )
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
 from fact.worker.project_version import ProjectWorkflows
-from fact.worker.secrets import check_secrets, missing_choice_secrets, runner_secrets
+from fact.worker.secrets import missing_choice_secrets, runner_secrets
 from fact.worker.version_checks import (
     check_range,
     check_sandbox_args,
@@ -193,9 +193,13 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     build_sandboxes: bool = True,
     secrets: Mapping[str, str] | None = None,
     module_key: str | None = None,
+    builtin: bool = False,
 ) -> ProjectWorkflows:
     """
     Check and import the `.fact/` of `checkout` at (home SHA, config version, factory SHA).
+
+    `builtin`: fact's built-in workflows' `builtin/.fact/` (`fact.worker.builtin_loader`), whose `project.yaml` is read
+    as the factory project's and which routes nothing.
 
     Its modules are named by `module_key`, else the home SHA: a version extending a base passes its config version,
     since one home SHA may then load on several bases.
@@ -203,15 +207,14 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     A runner (`build_sandboxes`) runs the pool as its entry for it says (`runner.pools`, else `docker`): run `docker`,
     it checks each sandbox's folder exists and builds its images; `local`, none. On a `github` pool the folders are
     checked, and the job builds the images itself, from the home SHA.
-    A runner checks its environment supplies every secret the harnesses reference: `secrets`, else (`build_sandboxes`)
-    its own for the version's pool (`fact.worker.secrets.runner_secrets`: the pool's env file, its `.env`, its
-    environment); the control worker runs no harness and checks none.
+    A runner names which secrets of its chats' choices its environment lacks: `secrets`, else (`build_sandboxes`) its
+    own for the version's pool (`fact.worker.secrets.runner_secrets`). A secret it lacks never refuses the version.
     """
     sha, config_version, factory = shas
     config: ProjectConfig | None = None
     try:
         settings = settings or get_settings()
-        config = project_config_of(checkout, factory=is_factory(project))
+        config = project_config_of(checkout, factory=builtin or is_factory(project))
         if config is not None:
             config = for_project(project, config, settings)
         check_range(config)
@@ -219,11 +222,12 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         run = settings.runner.entry(pool.name) if build_sandboxes else None  # a runner runs a pool as its entry says
         docker = build_sandboxes and pool.runner_workflow is None and (run is None or run.type == "docker")
         default_sandbox = config.default_sandbox if config is not None else None
-        workflows, hooks = checked_workflows(project, checkout, module_key or sha, config)
+        workflows, hooks = checked_workflows(
+            project, checkout, module_key or sha, config, route=not (builtin or is_factory(project))
+        )
         choices_missing: tuple[str, ...] | None = None  # the control worker holds no runner's secrets
         if secrets is not None or build_sandboxes:
             held = runner_secrets(pool.name) if secrets is None else secrets
-            check_secrets(project, workflows, held)
             choices_missing = tuple(missing_choice_secrets(workflows, held))
         images: Mapping[str, str] = {}
         if docker or pool.runner_workflow is not None:  # a `github` pool's job builds its images itself
@@ -260,4 +264,5 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         hooks,
         run=run,
         choices_missing=choices_missing,
+        built_in=builtin,
     )

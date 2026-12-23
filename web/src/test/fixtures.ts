@@ -163,3 +163,9 @@ export const NO_TELEMETRY: Schemas["TelemetryOut"] = {
   posthog_api_key: null,
   posthog_host: null,
 };
+
+/** `GET /version`'s docs for agents and check command, for a test that does not look at them. */
+export const AGENTS: Schemas["AgentsOut"] = {
+  docs_url: "https://app.sofact.dev/docs/agents/0.0.0/",
+  check_command: "fact-check .fact",
+};

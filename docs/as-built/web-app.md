@@ -12,7 +12,7 @@ The fonts are npm packages bundled into the build, so no request goes to a font 
 
 ### Serving
 
-`fact dev` starts Vite's dev server on 5173, which proxies `/api` and `/auth` to the API. The proxy keeps the request's host, so the session cookie belongs to the UI's own origin.
+`fact dev` starts Vite's dev server on 5173, which proxies `/api`, `/auth` and `/docs/agents` (the [docs for agents](api.md#the-docs-for-agents), whose links are on the UI's address) to the API. The proxy keeps the request's host, so the session cookie belongs to the UI's own origin.
 
 `pnpm dev:hosted` (`web/vite.hosted.ts`) proxies `/api` to `app.sofact.dev` instead, with the person's API token as the Bearer token. It drops cookies both ways, since a browser shares them between the ports of a host, and refuses calls from another origin, which the token would otherwise authenticate.
 
@@ -77,7 +77,7 @@ The header's box finds projects, tasks and runs through `GET /api/v1/search`, an
 
 With no text it lists the last 8 tasks and runs opened in this browser, the page's actions, then the pages. With text it lists the actions and pages that match, then what the search found. Results show only for the text they answer, sent 150 ms after typing stops.
 
-A page registers its actions with the function its own button calls, so the box has no path of its own. It never offers anything that starts work, stops a run or answers a gate, even behind a form: a stray Enter must do no harm. New task is allowed because it only opens an empty chat.
+A page registers its actions with the function its own button calls, so the box has no path of its own. It never offers anything that starts work, stops a run or answers a gate, even behind a form: a stray Enter must do no harm. New task is allowed because it only opens an empty chat or its prompt.
 
 **Sync from GitHub** is offered when the text names an issue, because a new issue is not in fact's copy until the next sync pass and search alone cannot find it. It reads the tracker and opens the task's page.
 
@@ -106,7 +106,7 @@ A shortcut that did not act lets the key keep its default, so Enter on a focused
 
 The app holds one stream on `/api/v1/stream`, which sends hints that a run, step, notification or project changed, never the change itself. The UI refetches what shows it ([artifacts and streams](artifacts-and-streams.md)).
 
-The stream names the page's topics and reopens when they change: the run on a run page, the project on a project's page, else `home`. Each also takes `notifications`, since the badge is about every project. A setup page adds the factory project's, whose run it follows. A visitor not signed in gets the project's topic alone.
+The stream names the page's topics and reopens when they change: the run on a run page, the project on a project's page, else `home`. Each also takes `notifications`, since the badge is about every project. A visitor not signed in gets the project's topic alone.
 
 Hints are coalesced and narrowed. A query refetches at most once a second, at the end of that second, so the last hint is never lost. A step hint refetches only its run's own reads and the chats list; a run hint also refetches the lists, Insights, and the open task if the run may be its.
 

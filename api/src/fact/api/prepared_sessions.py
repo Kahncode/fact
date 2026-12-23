@@ -4,7 +4,8 @@ A chat's session prepared while the person types (`fact.core.prepared_sessions`)
 `prepare` builds the input of the run the chat's first message would start, as `start_task` would, under a run id it
 reserves, and starts `fact.prepare_session` on the run's workflow queue: a new planning chat (its task a placeholder, its
 clones on `PREPARED_BRANCH`), a task's chat (a draft's, or a task with no planning run yet), an AI edit whose task
-exists, a gate's chat (`chat`, the factory's workflow, kept under the project it works for). It answers False, preparing
+exists, a gate's chat (`chat`, fact's built-in workflow, kept under the gated run's project); a built-in workflow's on
+its project's `builtin-<project>` queue. It answers False, preparing
 nothing, for a `github` pool, a pool holding no free runner or paused, a chat whose run is open, and anything it cannot
 read: it is best effort, and the first message prepares the session itself then. One per person and project: a fresh
 one of the same chat is kept; one of another chat, or a stale one, is replaced. A replaced session's workflow is left to
@@ -23,12 +24,12 @@ from fact.api.pools import pool_held
 from fact.api.projects import registered_ref
 from fact.api.routers.run_start import RunStart
 from fact.api.run_start import FoundTask, active_run_id, run_input, workflow_type
-from fact.api.run_start_checks import _planning, _works_for_pool
+from fact.api.run_start_checks import _planning
 from fact.api.run_start_find import task_to_start
 from fact.api.task_ref import TaskCheck, project_files
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.builtin_workflows import builtin_queue
 from fact.core.logging import get_logger
 from fact.core.model_columns import new_id
 from fact.core.models import Project
@@ -74,10 +75,10 @@ async def _found(
         task = await current_task(session, project)
         if task is None:
             return None  # a new edit: its task is made by its first message
-        key, body = task.key, RunStart(task_key=task.key, project=FACTORY_PROJECT, override_deps=True)
+        key, body = task.key, RunStart(task_key=task.key, project=task.project, override_deps=True)
         return await task_to_start(state.settings, session, body, plan=True, workflow=None), key
-    if workflow == "chat" and key is not None:  # a gate's chat: its task is the factory's, made as its page opened
-        body = RunStart(task_key=key, project=FACTORY_PROJECT, override_deps=True, handoff=False)
+    if workflow == "chat" and key is not None:  # a gate's chat: its task is the project's, made as its page opened
+        body = RunStart(task_key=key, project=project, override_deps=True, handoff=False)
         return await task_to_start(state.settings, session, body, plan=True, workflow=None), key
     if key is not None:
         body = RunStart(task_key=key, project=project, override_deps=True)
@@ -92,8 +93,7 @@ async def _found(
 
 async def _run(state: State, session: AsyncSession, found: FoundTask, key: str | None, run_id: str) -> RunInput | None:
     """Return the input of the chat's first run; None when its pool cannot prepare it now."""
-    works_pool = await _works_for_pool(state, found)
-    pool = works_pool or project_pool(found.ref.name, found.config)
+    pool = project_pool(found.ref.name, found.config)
     if pool.runner_workflow is not None or await pool_held(session, pool) is not None:
         return None  # a `github` pool's job starts with its run; a paused pool, or no runner free
     project_id = await session.scalar(select(Project.id).where(Project.name == found.ref.name))
@@ -104,7 +104,6 @@ async def _run(state: State, session: AsyncSession, found: FoundTask, key: str |
         idle_stop=state.settings.interactive.idle_stop,
         proposal=draft.proposal if draft else None,
         resumed_session=draft.saved if draft else None,
-        runner_pool=works_pool.name if works_pool else None,
     )
     if key is None:
         repos = [r.model_copy(update={"branch": PREPARED_BRANCH}) for r in spec.repos]
@@ -140,8 +139,12 @@ async def _keep(session: AsyncSession, chat: Chat, now: datetime) -> bool:
     return False
 
 
-async def _input(state: State, session: AsyncSession, chat: Chat) -> tuple[PrepareInput, str | None, str] | None:
-    """Return what `fact.prepare_session` gets, the chat's task key and the run's project; None: nothing to prepare."""
+async def _input(state: State, session: AsyncSession, chat: Chat) -> tuple[PrepareInput, str | None, str, str] | None:
+    """
+    Return what `fact.prepare_session` gets, the chat's task key, the run's project and its workflow queue.
+
+    None: nothing to prepare.
+    """
     found_key = await _found(state, session, chat.project, chat.workflow, chat.key)
     if found_key is None:
         return None
@@ -151,7 +154,8 @@ async def _input(state: State, session: AsyncSession, chat: Chat) -> tuple[Prepa
     spec = await _run(state, session, found, key, new_id())
     if spec is None:
         return None
-    return PrepareInput(run=spec, workflow=workflow_type(found)), key, found.ref.name
+    queue = builtin_queue(found.ref.name) if found.built_in else workflow_queue(found.ref.name)
+    return PrepareInput(run=spec, workflow=workflow_type(found)), key, found.ref.name, queue
 
 
 async def prepare(state: State, session: AsyncSession, chat: Chat) -> bool:
@@ -167,7 +171,7 @@ async def prepare(state: State, session: AsyncSession, chat: Chat) -> bool:
         made = None
     if made is None:
         return False
-    spec, key, owner = made
+    spec, key, owner, queue = made
     row = PreparedSession(
         run_id=spec.run.run_id,
         project=chat.project,
@@ -182,18 +186,21 @@ async def prepare(state: State, session: AsyncSession, chat: Chat) -> bool:
     except IntegrityError:  # another tab asked at the same moment: its session is the one
         await session.rollback()
         return True
-    return await _start(state, session, row, spec, owner)
+    return await _start(state, session, row, spec, (owner, queue))
 
 
-async def _start(state: State, session: AsyncSession, row: PreparedSession, spec: PrepareInput, owner: str) -> bool:
-    """Start `fact.prepare_session` on the run's workflow queue; a start that fails removes the row."""
+async def _start(
+    state: State, session: AsyncSession, row: PreparedSession, spec: PrepareInput, where: tuple[str, str]
+) -> bool:
+    """Start `fact.prepare_session` on the run's (project, workflow queue); a start that fails removes the row."""
+    owner, queue = where
     try:
         client = await connect_temporal(state.temporal, project_namespace(state.settings.temporal, owner))
         await client.start_workflow(
             PREPARE_WORKFLOW,
             spec,
             id=prepare_workflow_id(row.run_id),
-            task_queue=workflow_queue(owner),
+            task_queue=queue,
             execution_timeout=PREPARE_TIMEOUT,
         )
     except Exception as exc:  # noqa: BLE001 - Temporal out of reach: nothing is prepared

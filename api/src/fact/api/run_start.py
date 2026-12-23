@@ -4,18 +4,14 @@ Start a run: find the task's project, read the task from its default branch, and
 An internal task (`fact:<project>/<name>`) is read from its mirror row instead (`find_internal`). A scheduled task runs
 the workflow its file names, never routed, with its body, or its prompt file's text, as the body, on a
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
-its project's `route` hook routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
-project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read,
-and its New project choices, stored on the task, go to every run of it (`RunInput.onboarding_choices`, Restart's too).
-A task is found in its project's task source by `fact.api.run_start_search`. A workspace holds only the repositories
-the API admitted (`admitted_workspace`, `fact.api.repository_admins.admitted`), never one a refused version adds on
-the default branch.
+its project's `route` hook routes it, its runs share its branch and get the handoff note. A task is found in its
+project's task source by `fact.api.run_start_search`. A workspace holds only the repositories the API admitted
+(`admitted_workspace`, `fact.api.repository_admins.admitted`), never one a refused version adds on the default branch.
 
-An AI edit's session task (`fact:_factory/edit-<n>`, `is_edit_task`) works for its subject (`FoundTask.works_for`): its
-workspace is the subject's home alone, from its registered row, nothing of its `.fact/` read (it may be refused), and
-its run goes on the subject's runner pool, or on the factory's while the subject's `.fact/project.yaml` does not parse
-or validate (`FoundTask.factory_pool`), its cost the subject's (`Run.for_project_id`). A gate's chat task (`fact:_factory/gate-<run id>.<gate id>`) works for its subject too,
-on all its repositories and on the gated run's branch (`FoundTask.branch`, `fact.api.run_start_internal`).
+A task of a built-in workflow (AI edit's `fact:<project>/edit-<n>`, an analysis's, a gate's chat's) runs it on
+`builtin-<project>`, as a run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. AI edit's
+and an analysis's workspace is the project's home alone, from its registered row (`FoundTask.repositories`); a gate's
+chat's holds all its repositories on the gated run's branch (`FoundTask.branch`, `fact.api.run_start_internal`).
 """
 
 import asyncio
@@ -24,7 +20,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
-from fact.api.planning_sessions import proposal_discarded
+from fact.api.planning_sessions import proposal_settled
 from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck
 from fact.core.artifacts import ArtifactStore, handoff_key
@@ -52,14 +48,6 @@ class StartError(Exception):
 
 
 @dataclass(frozen=True)
-class Subject:
-    """The project an internal task works on when not its own: its repositories make the run's workspace."""
-
-    ref: ProjectRef
-    repositories: list[RepositoryConfig]
-
-
-@dataclass(frozen=True)
 class FoundTask:
     ref: ProjectRef
     config: ProjectConfig
@@ -70,9 +58,10 @@ class FoundTask:
     workflow: str | None = None
     due_since: datetime | None = None  # a scheduled task's fire no run consumed yet
     scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
-    subject: Subject | None = None  # an internal task's subject project, when not its own
-    works_for: ProjectRef | None = None  # an AI edit's subject: its pool runs it and its Insights count it
-    onboarding_choices: dict[str, Any] | None = None  # an onboarding task's New project choices, as stored
+    # the repositories its workspace holds when not its project's config's: AI edit's and an analysis's home alone; None:
+    # its config's
+    repositories: list[RepositoryConfig] | None = None
+    built_in: bool = False  # it runs one of fact's built-in workflows (`fact.core.builtin_workflows`)
     forced: Forced | None = (
         None  # the variant its start forces: Compare, Run on a task, a restart (`fact.api.forced_starts`)
     )
@@ -80,9 +69,6 @@ class FoundTask:
     branch: str | None = None
     # a planning session on it (the project's planning workflow): it works on a branch of its own (`planning_branch`)
     planning: bool = False
-    # it runs on the factory's pool, its cost still its subject's (`works_for`): an AI edit of a project whose config
-    # does not read, and a gate's chat on a factory run (onboarding), as its gated run
-    factory_pool: bool = False
 
 
 def workflow_id(task_key: str, n: int) -> str:
@@ -123,7 +109,7 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
         .limit(1)
     )
     run_id = await session.scalar(query)
-    if run_id is None or await proposal_discarded(session, run_id):
+    if run_id is None or await proposal_settled(session, run_id):
         return None
     return key if await asyncio.to_thread(store.exists, key := handoff_key(run_id)) else None
 
@@ -157,21 +143,24 @@ def temporal_link(settings: Settings, namespace: str, wf_id: str) -> str:
 
 
 async def admitted_workspace(session: AsyncSession, found: FoundTask) -> FoundTask:
-    """Keep in the run's workspace only the repositories the API admitted, its project's and its subject's."""
+    """Keep in the run's workspace only the repositories the API admitted."""
     repositories = await admitted(session, found.ref, found.config.repositories)
     config = found.config.model_copy(update={"repositories": repositories})
-    subject = found.subject
-    if subject is not None:
-        subject = Subject(subject.ref, await admitted(session, subject.ref, subject.repositories))
-    return replace(found, config=config, subject=subject)
+    own = found.repositories
+    if own is not None:
+        own = await admitted(session, found.ref, own)
+    return replace(found, config=config, repositories=own)
 
 
 def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
     """
     Assign the run a variant or the default of each experiment its project declares; keep only the variants.
 
-    A forced variant (`FoundTask.forced`) overrides its experiment's hash; one the config no longer declares is 409.
+    A forced variant (`FoundTask.forced`) overrides its experiment's hash; one the config no longer declares is 409. A
+    built-in run is in no experiment: `{}`.
     """
+    if found.built_in:
+        return {}
     forced = (found.forced.experiment, found.forced.variant) if found.forced else None
     try:
         return assign(found.config.experiments, run_id, forced)
@@ -192,19 +181,18 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     job_deadline_margin: timedelta | None = None,
     proposal: dict[str, Any] | None = None,
     resumed_session: SavedSession | None = None,
-    runner_pool: str | None = None,
     task_branch: str | None = None,
 ) -> RunInput:
     """
     Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
 
-    `runner_pool`: the key of the pool it runs on when not its project's (an AI edit's, its subject's). A planning
-    session works on its own branch (`planning_branch`), and `task_branch` is the branch an earlier run of the task
-    worked on, which it reads (`fact.api.task_branches`).
+    A planning session works on its own branch (`planning_branch`), and `task_branch` is the branch an earlier run of
+    the task worked on, which it reads (`fact.api.task_branches`).
 
-    The repositories are the task's subject's when it has one, else its project's. `runner_workflow`: the runner
-    workflow of the project's pool when it is a `github` one (`RunnerPoolSettings.runner_workflow`), and
-    `job_deadline_margin` that pool's own.
+    The repositories are `FoundTask.repositories` when set, else its project's, and the one holding `.fact/` its
+    project's home. `runner_workflow`: the runner workflow of the
+    project's pool when it is a `github` one (`RunnerPoolSettings.runner_workflow`), and `job_deadline_margin` that
+    pool's own.
     """
     task = found.check.task
     if found.branch is not None:
@@ -213,35 +201,34 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         branch = planning_branch(task.key)
     else:
         branch = branch_name(task.key, number if found.scheduled else None)
-    workspace = found.subject or Subject(found.ref, found.config.repositories)
+    workspace = found.repositories if found.repositories is not None else found.config.repositories
     repos = [
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch, role=r.role)
-        for r in sorted(workspace.repositories, key=lambda r: r.merge_order)
+        for r in sorted(workspace, key=lambda r: r.merge_order)
     ]
-    home = next((r.full_name for r in repos if r.full_name.lower() == workspace.ref.home.lower()), None)
+    holding = found.ref.home.lower()
     return RunInput(
         run_id=run_id,
         project=found.ref.name,
-        subject=found.subject.ref.name if found.subject else None,
+        built_in=found.built_in,
         task=task,
         repos=repos,
         complexity=task.complexity,
-        home_repo=home,
+        home_repo=next((r.full_name for r in repos if r.full_name.lower() == holding), None),
         stages=workflow_stages(found.workflows, workflow_type(found)),
         step_defaults=found.config.step_defaults,
         run_url=run_url,
         handoff_ref=handoff_ref,
         task_branch=task_branch,
         experiments=run_experiments(found, run_id),
-        declared_experiments=sorted(found.config.experiments),
+        declared_experiments=[] if found.built_in else sorted(found.config.experiments),
         started_by=started_by,
-        runner_pool=runner_pool or project_pool(found.ref.name, found.config).name,
+        runner_pool=project_pool(found.ref.name, found.config).name,
         runner_workflow=runner_workflow,
         planning_paths=found.config.planning.direct_paths,
         classify=found.config.classify,
         proposal=proposal,
         resumed_session=resumed_session,
-        onboarding_choices=found.onboarding_choices,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),
         **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )

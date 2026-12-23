@@ -40,6 +40,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `users` | One row per person who signed in, plus `local` for the local sign-in. |
 | `project_access` | A person's role on a project, read from GitHub. Every access check reads this row, never GitHub. |
 | `audit_log` | One row per action a person took, never updated. The service and runners record none. |
+| `pool_audit_log` | One row per pause fact itself set on a runner pool, never updated. |
 | `sign_in_codes`, `pool_tokens`, `run_tokens` | Credentials, stored only as hashes ([runner credentials](runner-access.md)). |
 | `api_tokens` | A person's API tokens, stored only as hashes; a revoked one is kept ([API tokens](auth.md#api-tokens)). |
 
@@ -97,6 +98,7 @@ The factory stores no Claude usage window and no harness credential: both belong
 - `visibility`: `private` or `public`, set by an admin through the API, never from `.fact/`.
 - `path`: an optional local checkout.
 - `home_pushed_sha`, `base_pushed_sha`: the heads GitHub's webhooks recorded for the home and the base ([GitHub](github.md)).
+- `onboarding_choices`: New project's choices, which the starter `project.yaml` is written from ([onboarding](onboarding.md)).
 - `internal`: unused; a project of the `_factory` organization is the internal one.
 
 A project's Temporal namespace is not stored: it derives from the name.
@@ -110,10 +112,9 @@ A project's Temporal namespace is not stored: it derives from the name.
 ### Run
 
 - `workflow_id`: the Temporal workflow's id, unique.
-- `for_project_id`: the project a run works for when it is not its own, such as an AI edit's. Its pool, its cost and who may see it are that project's.
-- `factory_pool`: such a run is on the factory's pool instead, as an AI edit of a project whose config does not read is.
-- `trigger`: `manual`, `scheduler`, `plan`, `score` or `benchmark`. A manual start resets the scheduler's failure count.
-- `started_by`, `started_by_user`: `person` or `scheduler`, and which person.
+- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat). Never scored, in an experiment or benchmarked.
+- `trigger`: `manual`, `scheduler`, `plan`, `restart`, `score` or `benchmark`. A manual start resets the scheduler's failure count; a restart does not.
+- `started_by`, `started_by_user`: `person` or `scheduler` (the factory itself, a restart included), and which person.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.
 - `manifest`: the stage graph of that version, so an old run still draws its own graph.
 - `end`: why a `needs_human` run ended, when one of the framework's loops said so: the stage, the attempt, the limit and the cause.
@@ -154,6 +155,13 @@ A project's Temporal namespace is not stored: it derives from the name.
 
 - `actor`: the person's user id. `via`: `factory_admin` when a factory admin acted on a project they have no role on.
 - `project_id`: empty for a factory-wide action and for a project's own deletion, whose name is then in `subject`.
+
+### Pool audit entry
+
+- `pool`: the pool paused, `<project>/<pool>`. `run_id`: the run whose step raised the error.
+- `detail`: the machine, the step and the reason, never a secret's value.
+
+Why a table of its own: `audit_log.actor` is a person and never empty, and making it nullable would be a breaking migration.
 
 ### Runner heartbeat
 

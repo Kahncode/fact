@@ -29,19 +29,19 @@ def shares_sandbox(run: RunInput) -> bool:
     """
     Whether a chat's session folder goes in its pool's shared light sandbox, never a dry run's.
 
-    Only on a pool of the project it works on, as sessions sharing a sandbox reach each other's files. The factory's
-    pool serves every project (a new project's setup, an AI edit of a config that does not read): a sandbox each.
+    Only on a pool of the project it works on, as sessions sharing a sandbox reach each other's files: one on the
+    factory's pool, which is no project's, takes a sandbox of its own.
     """
     if run.dry:
         return False
-    return not is_factory(pool_owner(run.runner_pool)) or is_factory(run.subject or run.project)
+    return not is_factory(pool_owner(run.runner_pool))
 
 
 def is_chat(cls: type[object]) -> bool:
     """
     Whether the workflow is a chat: a light workspace that plans or has an `Interactive` step.
 
-    Planning, AI edit, a new project's setup and a gate's chat are. Its session folder goes in its pool's shared light sandbox (`shares_sandbox`), where a session prepared before its
+    Planning, AI edit and a gate's chat are. Its session folder goes in its pool's shared light sandbox (`shares_sandbox`), where a session prepared before its
     first message waits for it (`fact.core.prepared_sessions`).
     """
     if not getattr(cls, "light_workspace", False):
@@ -51,6 +51,11 @@ def is_chat(cls: type[object]) -> bool:
 
 class RunWorkspace:
     """The default workspace of a run: the part of `Run` that prepares, sets up and tears it down."""
+
+    @property
+    def chat(self) -> bool:
+        """Whether the run is a chat (`is_chat`): a person is there, so nothing holds it."""
+        return is_chat(type(self.workflow))
 
     async def workspace(self) -> WorkspaceHandle:
         """
@@ -135,6 +140,9 @@ class RunWorkspace:
             chat=is_chat(cls) and shares_sandbox(self.input),
             dry=self.input.dry,  # each repository cut at its `base_sha`, no remote, no token (`fact.core.dry_run`)
         )
+        if self.slots.unclaimed:  # a restart's first compute: a paused pool holds it here
+            await self.pool_holds.before_step()
+        await self.slots.acquire()  # before the job too: it is the run's compute
         await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue
         handle = await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
         self.interactive.note_container_start(handle.container_start_ms)  # a running turn's timings

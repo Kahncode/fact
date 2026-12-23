@@ -1,16 +1,15 @@
 """
-Internal tasks fact creates itself (`docs/spec/glossary.md`, Tasks): a body, a work type, a priority, a subject.
+Internal tasks fact creates itself (`docs/spec/glossary.md`, Tasks): a body, a work type, a priority, a workflow.
 
 `create_internal_task` adds one to a project's task mirror as `fact:<project>/<name>`, its row its truth. It is ready
 from its creation until it is closed (`fact.api.mirror.compute.is_ready`), and has no cron, which is what tells it from
 a scheduled task: every run of it shares the task's branch and gets the handoff note its last run left, as an issue's
-do, and the task sync never touches its row. Its *subject* is the project it works on when not its own (the factory
-project's tasks): its runs clone the subject's repositories (`fact.api.run_start`). There is no route for it yet.
+do, and the task sync never touches its row. There is no route for it yet.
 """
 
 from datetime import UTC, datetime
 
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import find, link_runs
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import MirroredTask
@@ -34,7 +33,6 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
     body: str,
     work_type: TaskType,
     priority: Priority = "medium",
-    subject: str | None = None,
     workflow: str | None = None,
     labels: list[str] | None = None,
     complexity: Complexity | None = None,
@@ -64,7 +62,6 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
         complexity=complexity,
         work_type=work_type,
         body=body,
-        subject=subject,
         workflow=workflow,
         sub_issues=[],
         blockers=[],
@@ -76,7 +73,7 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
     )
     session.add(row)
     await link_runs(session, row)
-    await refresh(session)
+    await refresh(session, [key])
     await session.commit()
-    log.info("internal_task_created", task_key=key, subject=subject)
+    log.info("internal_task_created", task_key=key, workflow=workflow)
     return row

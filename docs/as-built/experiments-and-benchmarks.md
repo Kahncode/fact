@@ -131,7 +131,7 @@ An assignment says what a run could have done; an exposure says its code reached
 
 ### Analysis
 
-The factory's `analyze` workflow analyses an experiment ([factory project](factory-project.md)). It reads the exposed live runs of each arm that ended. Dry, scoring and [forced](#run-on-a-task) runs are left out, though a dry run records its exposures too. The arms of the experiment's page, its exposed runs and the sampled transcripts read the same runs (`fact.api.experiments`).
+fact's built-in `analyze` workflow analyses an experiment ([built-in workflows](builtin-workflows.md)). It reads the exposed live runs of each arm that ended. Dry, scoring and [forced](#run-on-a-task) runs are left out, though a dry run records its exposures too. The arms of the experiment's page, its exposed runs and the sampled transcripts read the same runs (`fact.api.experiments`).
 
 Arms compare by medians, each with a 90% bootstrap interval, whole and split by work type and by complexity. Volumes are small, so a mean would follow one outlier, and a variant may help one sort of task and hurt another. The bootstrap is seeded: the same runs give the same intervals.
 
@@ -139,7 +139,7 @@ The agent also gets the last 12,000 bytes of a transcript from up to three runs 
 
 Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confidence of `directional`, `moderate` or `strong`, a summary and the report.
 
-**Analyze**, a member's, starts one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. One analysis of an experiment runs at a time.
+**Analyze**, a member's, starts one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while the project is paused or its pool full. One analysis of an experiment runs at a time.
 
 **Ship** and **Stop** are an admin's. Each starts the project's AI edit with an instruction and the latest report. Ship makes a variant the only path and removes the experiment; Stop removes the branch, the declaration, and a file that overrode the base's only for the experiment.
 

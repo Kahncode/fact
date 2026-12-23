@@ -3,26 +3,23 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import { experimentQuery, useAnalyzeExperiment, useDecideExperiment } from "@/api/improve-queries";
-import { Icon } from "@/components/icons";
+import { experimentQuery } from "@/api/improve-queries";
 import { ArmTable } from "@/components/improve/arm-table";
+import { ExperimentActions } from "@/components/improve/experiment-actions";
 import { ExperimentReport } from "@/components/improve/experiment-report";
 import { ForcedRuns } from "@/components/improve/forced-runs";
-import { ActionError, AdminOnly, ChoiceButton } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { RunOnTaskForm } from "@/components/improve/run-on-task";
 import { StatTiles, type Tile } from "@/components/insights/stat-tiles";
 import { Page } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
-import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
-import { EDIT_CHAT } from "@/lib/chats";
 import { formatUsd } from "@/lib/format";
 import { change, comparedArms, formatChange } from "@/lib/improve";
 
 // An experiment's page (docs/spec/experiments.md, Experiments), `improve/experiments/<name>`: its
 // description, Run on a task (a live run of a variant on a task a person picks, its form under the header), Analyze (a
-// run of the factory's `analyze`), Ship and Stop (each AI edit seeded with the latest report, an admin's), its
+// run of fact's built-in `analyze`), Ship and Stop (`ExperimentActions`), its
 // headline numbers, its latest report, the By arm table and the forced runs.
 
 type Detail = Schemas["ExperimentDetail"];
@@ -66,100 +63,6 @@ function tiles(experiment: Detail): Tile[] {
   ];
 }
 
-function Actions({
-  project,
-  experiment,
-  onRun,
-}: {
-  project: string;
-  experiment: Detail;
-  onRun: () => void;
-}) {
-  const analyze = useAnalyzeExperiment(project, experiment.name);
-  const decide = useDecideExperiment(project, experiment.name);
-  const navigate = useNavigate();
-  const variants = Object.keys(experiment.variants);
-  const openEdit = () =>
-    void navigate({ to: "/projects/$project/chats/$key", params: { project, key: EDIT_CHAT } });
-  const ship = (variant?: string) => {
-    decide.mutate({ decision: "ship", variant }, { onSuccess: openEdit });
-  };
-  const ended = !experiment.declared;
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex flex-wrap gap-2">
-        <Button writes variant="secondary" disabled={ended} onClick={onRun}>
-          <Icon name="start" />
-          Run on a task
-        </Button>
-        <Button
-          writes
-          variant="secondary"
-          pending={analyze.isPending}
-          onClick={() => {
-            analyze.mutate();
-          }}
-        >
-          <Icon name="ai" />
-          Analyze
-        </Button>
-        <AdminOnly>
-          {(disabled) =>
-            variants.length > 1 ? (
-              <ChoiceButton
-                label="Ship"
-                icon="done"
-                menu="Keep the variant"
-                empty="No variant."
-                choices={variants.map((variant) => ({ id: variant, label: variant }))}
-                disabled={disabled || ended}
-                pending={decide.isPending && decide.variables.decision === "ship"}
-                onPick={ship}
-              />
-            ) : (
-              <Button
-                writes
-                variant="secondary"
-                disabled={disabled || ended}
-                pending={decide.isPending && decide.variables.decision === "ship"}
-                onClick={() => {
-                  ship(variants[0]);
-                }}
-              >
-                <Icon name="done" />
-                Ship
-              </Button>
-            )
-          }
-        </AdminOnly>
-        <AdminOnly>
-          {(disabled) => (
-            <Button
-              writes
-              variant="secondary"
-              disabled={disabled || ended}
-              pending={decide.isPending && decide.variables.decision === "stop"}
-              onClick={() => {
-                decide.mutate({ decision: "stop" }, { onSuccess: openEdit });
-              }}
-            >
-              <Icon name="stop" />
-              Stop
-            </Button>
-          )}
-        </AdminOnly>
-      </div>
-      <ActionError error={analyze.error} what="start the analysis" />
-      <ActionError error={decide.error} what="open AI edit" />
-      {analyze.data && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Analysis started: its report shows here once recorded.
-        </p>
-      )}
-    </div>
-  );
-}
-
 function Subtitle({ experiment }: { experiment: Detail }) {
   return (
     <span className="flex flex-col items-start gap-1">
@@ -193,7 +96,7 @@ export function ExperimentView({ project, name }: { project: string; name: strin
       sidebar={sidebar}
       actions={
         data ? (
-          <Actions
+          <ExperimentActions
             project={project}
             experiment={data}
             onRun={() => {

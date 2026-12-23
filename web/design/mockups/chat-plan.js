@@ -62,6 +62,12 @@
     return panel("Plan", head, o.live, body);
   }
 
+  /** A plan that only updates its own task: no spec, one edited card; its commit reads Update task. */
+  function updatePlan() {
+    const head = seg([["Spec", 0], ["Tasks", 1]], "Tasks");
+    return panel("Plan", head, "done", pcard({ badge: "edited", key: "#245", old: "Rename the queue states", title: "Rename Blocked to Waiting in the queue", ready: true, tags: ["type:feature"] }));
+  }
+
   const EDIT_FILE = ["@@ -18,3 +18,6 @@ def standard(task):", "     yield implement(task)", "     yield review(task)", "     yield merge(task)", "+    yield deploy(task, environment=\"staging\")", "+", "+# a merge to main deploys to staging"];
   /** An AI edit's panel: what its work branch changes in `.fact/`. */
   function edit({ live, none = false } = {}) {
@@ -82,6 +88,15 @@
     return panel("Answer", head, live, asked + form);
   }
 
+  const INSTRUCTIONS = "Raise test_login's timeout to 30 s: the checks' runner is slower than a laptop. Then run the checks again.";
+  /** A chat on a held task's panel: the answer the planner proposes, Reschedule with instructions the person edits. */
+  function taskAnswer({ answered = false } = {}) {
+    const head = `<h2>Answer: Reschedule</h2>`;
+    if (answered) return panel("Answer", head, undefined, `<p class="fx-prose">${INSTRUCTIONS}</p>` + callout("neutral", "info", "The task is rescheduled: its next run gets these instructions, and this chat is over."));
+    const form = `<div class="stack" style="gap:4px"><label class="fx-label">Instructions for the next run</label>${textarea("What the task's next run should do", { rows: 6, value: INSTRUCTIONS })}</div>`;
+    return panel("Answer", head, "done", form);
+  }
+
   /** The narrow layout's Plan tab: the tasks, then the spec files, as lists. */
   function phonePlan() {
     const tasks = list(TASKS().map((t) => ({ title: t.title, facts: [chip(t.badge === "edited" ? "waiting" : "passed", t.badge ?? "new"), t.ready ? "ready" : "planned"], to: ["chat", "Ready to commit"] })));
@@ -89,5 +104,5 @@
     return `<div class="panel"><h3>Tasks ${mono("3")}</h3>${tasks}<h3>Spec ${mono("2")}</h3>${spec}</div>`;
   }
 
-  Object.assign(MK_CHATS, { plan, edit, gate, phonePlan, QUESTION });
+  Object.assign(MK_CHATS, { plan, updatePlan, edit, gate, taskAnswer, phonePlan, QUESTION });
 })();

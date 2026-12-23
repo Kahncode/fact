@@ -13,7 +13,7 @@ job's OIDC token alone: the exchange for its run's credentials), `deploy_job()` 
 alone, `fact.api.auth.deploy_job`: a breaking upgrade), `account()` (a person's own API tokens: their session
 alone) or `project(read|write|admin, resolver)`. Each is a `Policy` (policy type, action, resolver) a test reads from the
 route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
-credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`; a `write` on a factory run's subject
+credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`; a `write` on an AI edit's or an onboarding's run
 asks `admin`, `fact.api.auth.resolvers`), answering 404
 when the viewer may not read it, as for a project that does not exist, and 403 when they read it but their role does not
 allow the action (a `viewer`'s write, a `member`'s admin action). Nothing here decides access to a project but `can`.
@@ -178,8 +178,8 @@ class Policy:
                 return
             raise not_found()
         found = resolved.project
-        # a factory run's subject: only its admins act on it (its onboarding, its AI edit), its other people read
-        action = Action.ADMIN if resolved.subject and self.action is Action.WRITE else self.action
+        # an AI edit's run, a project's onboarding: only its admins act on it, its other people read
+        action = Action.ADMIN if resolved.admin_writes and self.action is Action.WRITE else self.action
         if not can(viewer, found, action):
             if action is not Action.READ and can(viewer, found, Action.READ):  # it sees the project already
                 raise HTTPException(HTTPStatus.FORBIDDEN, f"Your role on {found.name} does not allow this")

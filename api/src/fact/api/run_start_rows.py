@@ -9,9 +9,8 @@ from fact.core.benchmarks import BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
 from fact.core.hooks import RouteTrigger
-from fact.core.model_columns import new_id
+from fact.core.model_columns import new_id, utcnow
 from fact.core.models import Project, Run
-from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal
 from fastapi import HTTPException, status
@@ -22,7 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 RESERVE_ATTEMPTS = 3
 
 
-def _trigger(*, scheduled: bool, plan: bool) -> RunTrigger:
+def _trigger(*, scheduled: bool, plan: bool, restart: bool) -> RunTrigger:
+    if restart:
+        return RunTrigger.RESTART
     if plan:
         return RunTrigger.PLAN
     return RunTrigger.SCHEDULER if scheduled else RunTrigger.MANUAL
@@ -37,9 +38,7 @@ def _background_trigger(scores: list[str] | None, benchmark: BenchmarkStart | No
 
 def _route_trigger(*, scheduled: bool, plan: bool, restart: bool) -> RouteTrigger:
     """Say what started the run, as the `route` hook reads it (`TaskInfo.trigger`)."""
-    if restart:
-        return "restart"
-    return _trigger(scheduled=scheduled, plan=plan).value  # type: ignore[return-value] - a value of both
+    return _trigger(scheduled=scheduled, plan=plan, restart=restart).value  # type: ignore[return-value] - a value of both
 
 
 async def _reserve(  # noqa: PLR0913 - the run's fields
@@ -49,6 +48,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     *,
     scheduled: bool,
     plan: bool,
+    restart: bool,
     user: int | None,
     dry: DryStart | None = None,
     scores: list[str] | None = None,
@@ -60,6 +60,9 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
 
     `run_id`: the id it takes, a prepared chat's (`fact.api.prepared_sessions`); a new one when it is taken.
 
+    `restart`: fact's own start in place of a run it stopped or lost, so the factory's, as the scheduler's are. It holds
+    no slot yet: it asks for one, which `start_next` grants under the pool's cap, capacity and holds.
+
     `scores`: a scoring run's scored runs, its trigger `score` (`fact.core.scorers`), started by the scheduler.
     `benchmark`: a benchmark run's point, recorded beside it (`BenchmarkRun`), its trigger `benchmark`.
     """
@@ -69,6 +72,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     task = found.check.task
     mirrored = await mirror_store.find(session, task.key)  # its row, once the mirror has it
     reserved = run_id
+    by_factory = scheduled or restart or scores is not None or benchmark is not None
     for _ in range(RESERVE_ATTEMPTS):
         run_id, reserved = reserved or new_id(), None
         run = Run(
@@ -79,17 +83,18 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             workflow_type=wf_type,
             status=RunStatus.QUEUED,
             complexity=task.complexity,
-            trigger=_background_trigger(scores, benchmark) or _trigger(scheduled=scheduled, plan=plan),
-            started_by=StartedBy.SCHEDULER if scheduled or scores is not None or benchmark else StartedBy.PERSON,
+            trigger=_background_trigger(scores, benchmark) or _trigger(scheduled=scheduled, plan=plan, restart=restart),
+            started_by=StartedBy.SCHEDULER if by_factory else StartedBy.PERSON,
             started_by_user=user,
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             forced_experiment=found.forced.experiment if found.forced else None,
             forced_variant=found.forced.variant if found.forced else None,
             task_id=mirrored.id if mirrored else None,
-            for_project_id=await _project_id(session, found.works_for),
-            factory_pool=found.factory_pool,
+            built_in=found.built_in,
             dry=dry is not None,
             scores_runs=scores,
+            holds_slot=not restart,
+            wants_slot_at=utcnow() if restart else None,
         )
         session.add(run)
         if mirrored is not None and is_internal(task.key):  # this run consumes a scheduled task's fire
@@ -104,13 +109,6 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             continue
         return run
     raise HTTPException(status.HTTP_409_CONFLICT, f"Could not reserve a workflow id for {task.key}")
-
-
-async def _project_id(session: AsyncSession, ref: ProjectRef | None) -> int | None:
-    """Return the id of the project a run works for (`Run.for_project_id`), None for none."""
-    if ref is None:
-        return None
-    return await session.scalar(select(Project.id).where(Project.name == ref.name))
 
 
 async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) -> None:

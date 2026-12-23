@@ -47,7 +47,7 @@
     return `<form class="fx-composer" aria-label="Message the planner" style="position:relative"><div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${discard}${pause}${model}<span class="sp"></span>${o.beside ?? ""}${send}${o.after ?? ""}</div>${o.line ?? ""}${tip}</form>`;
   }
   /** An ended AI edit's composer: New AI edit alone. */
-  const endedEdit = () => `<div class="fx-composer ended">${btn("New AI edit", { variant: "default", icon: "ai" })}</div>`;
+  const endedEdit = () => `<div class="fx-composer ended">${split("New AI edit", { variant: "default" })}</div>`;
 
   /** The narrow layout's composer: the field, then ⋯ (Pause, the model, Discard), the model's name, the commit and Send. */
   function phoneComposer(o = {}) {

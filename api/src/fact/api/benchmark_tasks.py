@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from fact.api.benchmark_bases import first_run_results, task_bases
 from fact.api.internal_tasks import create_internal_task
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import find
 from fact.api.projects import registered
 from fact.api.run_start import StartError
@@ -65,6 +65,8 @@ async def copy_task(  # noqa: PLR0913 - where the task is read from, each a keyw
             found = await find_task(settings, projects, key, project.name, trust=False)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
+    if found.built_in:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} runs a built-in workflow: never benchmarked")
     task = found.check.task
     results = await first_run_results(session, project.id, task.key)
     return TaskCopy(
@@ -148,5 +150,5 @@ async def delete_benchmark(session: AsyncSession, project: Project, key: str) ->
     bench, row = await benchmark_task(session, project, key)
     bench.deleted_at = utcnow()
     row.state, row.close_reason, row.closed_at = "closed", DELETED, utcnow()
-    await refresh(session)
+    await refresh(session, [key])
     await session.commit()

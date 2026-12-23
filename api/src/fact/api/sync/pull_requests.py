@@ -2,7 +2,7 @@
 The pull requests phase: the change sets a finished run left open, read again so their end is recorded.
 
 Once a run's workflow has closed, no workflow records its change set again: a run that ends `succeeded` with its change
-set open sends `prs_ready` and stops (an editing session's, AI edit's or a setup's, sends nothing), and one that ends
+set open sends `prs_ready` and stops (an AI edit's sends nothing), and one that ends
 `failed`, `needs_human` or `stopped` with a PR open leaves it for a person to merge or close by hand. Two paths record
 its end, through the same code (`record_if_ended`): the API's `pull_request` `closed` webhook, at once, for the change
 sets holding that PR (`fact.api.webhooks.change_set_ends`), and each pass here, the backstop, which reads the PRs of

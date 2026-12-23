@@ -1,4 +1,4 @@
-"""`Standard` and its pool slot: CI keeps it, a review wait gives it back, and the rework waits for a grant."""
+"""`Standard` and its pool slot: CI keeps it, a review wait gives it back, the rework and a restart wait for a grant."""
 
 from datetime import UTC, datetime
 
@@ -11,9 +11,9 @@ from fact.sdk.slots import WAITING_FOR_SLOT
 from gate_harness import until_status
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
-from standard_harness import workers
+from standard_harness import STANDARD, workers
 from standard_inputs import run_input
-from standard_variants import Reviewed
+from standard_variants import OnlyReviewed
 from temporal_env import terminate_if_running, time_skipping_env
 
 COMMENT = Comment(
@@ -32,9 +32,9 @@ async def test_a_review_gives_the_slot_back_and_changes_requested_wait_for_a_gra
     fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[COMMENT], slot_free=False)
     fakes.review_reply = [REPLY]
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Reviewed, cached=False):
+    async with workers(env.client, fakes, OnlyReviewed, cached=False):
         handle = await env.client.start_workflow(
-            Reviewed.run, run_input(), id="run-slot", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            OnlyReviewed.run, run_input(), id="run-slot", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
         try:
             await until_status(handle, lambda s: s.waiting == WAITING_FOR_SLOT, idle=True)
@@ -50,9 +50,8 @@ async def test_a_review_gives_the_slot_back_and_changes_requested_wait_for_a_gra
         assert "review_reply" not in _prompts(fakes)  # its session waits for the grant
 
         await handle.signal(SLOT_GRANTED)  # no worker runs: the grant waits in the workflow's history
-        async with workers(
-            env.client, fakes, Reviewed, cached=False
-        ):  # a new worker replays the run, its request included
+        # a new worker, its cache empty, replays the run, its request included
+        async with workers(env.client, fakes, OnlyReviewed):
             result = await handle.result()
     finally:
         await terminate_if_running(handle)
@@ -60,3 +59,20 @@ async def test_a_review_gives_the_slot_back_and_changes_requested_wait_for_a_gra
     assert result.outcome == RunOutcome.SUCCEEDED
     assert "review_reply" in _prompts(fakes)
     assert [s.ask for s in fakes.of(RECORD_RUN_SLOT)] == [False, True, False]  # the second review wait gives it back
+
+
+async def test_a_restart_goes_on_with_a_grant_sent_before_it_asked_and_not_yet_on_its_row() -> None:
+    fakes = FakeActivities(slot_free=False)  # its request reads the row before the grant is written there
+    restart = run_input().model_copy(update={"starts_without_slot": True})
+    env = await time_skipping_env()
+    handle = await env.client.start_workflow(
+        STANDARD.run, restart, id="run-early-grant", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+    )
+    try:
+        await handle.signal(SLOT_GRANTED)  # no worker runs yet: it comes with the run's start
+        async with workers(env.client, fakes, STANDARD):
+            result = await handle.result()
+    finally:
+        await terminate_if_running(handle)
+
+    assert result.outcome == RunOutcome.SUCCEEDED

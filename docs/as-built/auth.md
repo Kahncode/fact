@@ -24,7 +24,7 @@ A credential that is not valid is never taken as anonymous, except on a public r
 | `PRESIGNED` | the URL's own signature |
 | `PUBLIC` | anyone |
 
-Three routes are public: `GET /health`, `GET /api/v1/version` and `GET /api/v1/temporal/jwks`. They only read and have no side effect.
+Public are `GET /health`, `GET /api/v1/version`, `GET /api/v1/temporal/jwks` and the [docs for agents](api.md#the-docs-for-agents). They only read and have no side effect.
 
 The service credential is the factory itself: the control worker and the task sync. It also passes `user` and `runner` routes, because the factory's processes read the same runs and projects as the UI. This keeps one class per route without doubling routes.
 
@@ -53,7 +53,7 @@ A policy (`api/src/fact/api/auth/policy.py`) is a dependency that carries its da
 
 A `user` route that names a project, run, task, gate, step or artifact declares `project(...)`: `read` or `admin` on a GET, `write` or `admin` otherwise.
 
-`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, onboarding's abandon, and starting an AI edit or a setup.
+`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, and starting an AI edit.
 
 `factory_admin()` guards the operator routes: the scheduler, versions, the list of all pools, insights across projects and the kill switch.
 
@@ -79,9 +79,7 @@ A resolver finds the project from the project's name, a run id, a task key, a ga
 
 An artifact key with an empty, `.` or `..` segment names no run. Why: the store would resolve `runs/a/../b/x` to run `b` while the prefix reads `a`, so the check would guard the wrong project.
 
-A factory run that works for a project takes its access from that project: an onboarding from the project it onboards, an AI edit from the project it edits. A `write` on such a run needs `admin` on that project, so its admins answer its gates, stop it and use its session, and its members and viewers read it.
-
-Once that project is gone, as after an abandoned onboarding, the run is the factory project's.
+An AI edit's run is the project's own, but a `write` on it needs `admin` on the project, as it changes `.fact/`: its admins answer its gates, stop it and use its session, and its members and viewers read it.
 
 ## Roles
 
@@ -249,11 +247,11 @@ Every `user` route that writes records who did it, in its own transaction: one `
 
 A write made with an API token also names the token, by id and name, in `detail.api_token`.
 
-A factory admin acting on a project they have no role on is recorded with `via: factory_admin`. The service and runners record nothing.
+A factory admin acting on a project they have no role on is recorded with `via: factory_admin`. The service and runners record nothing there. A pause fact sets on a runner pool is the pool's, in `pool_audit_log` ([database](database.md#pool-audit-entry)).
 
 Any role row counts for `via`, a stale one included: `via` says how the person reached a project they are not listed on, and a stale row still lists it.
 
-Deleting or abandoning a project records the action with no project, since the project's own audit rows go with it.
+Deleting a project records the action with no project, since the project's own audit rows go with it.
 
 A run a person starts also keeps them in `runs.started_by_user`.
 

@@ -28,7 +28,7 @@ The scheduler runs in the API, not in a worker ([scheduler](scheduler.md)). Each
 
 ### The runner
 
-A runner (`worker/src/fact/worker/runner_role.py`) serves one or more pools, each keyed `<project>/<pool>`, and hosts the projects of those pools. For each project but `_factory` it runs the version's workflows on `wf-<project>` and its control activities on `control`, in the project's namespace.
+A runner (`worker/src/fact/worker/runner_role.py`) serves one or more pools, each keyed `<project>/<pool>`, and hosts the projects of those pools. For each project but `_factory` it runs the version's workflows on `wf-<project>`, fact's [built-in workflows](builtin-workflows.md) on `builtin-<project>` (a deployment of their own, from the first time the project's `.fact/project.yaml` reads, on each of the project's pools it serves), and its control activities on `control`, in the project's namespace.
 
 A runner hosts a project whichever of the project's pools it serves, not only the pool the version names. A project whose runs go to a `github` pool is therefore hosted by its long-lived runner of another pool.
 
@@ -36,7 +36,7 @@ Several runners of one project all poll its queues, and Temporal gives each task
 
 A runner runs the workspace activities of the versions on its pools, builds their sandbox images ([sandboxes](sandboxes.md)), and follows their `.fact/` changes. The newest generation's runner makes its projects' versions current and records them in the generation. On Windows a runner also keeps its machine awake while its projects have runs ([runner pools](runner-pools.md), Keep awake).
 
-A runner serves the factory project's workspace activities on every pool it serves, because AI edit runs on the pool of the project it edits.
+A runner serves the factory project's version on the factory's own pools (`_factory/*`) alone: AI edit, analyses and a gate's chat are the project's built-in runs, on its own pool.
 
 A runner holds no GitHub App key and no service token. It refuses to start while its settings or environment carry either. The key's path read from a checkout's `.env` is dropped from its settings instead, and `fact dev` starts its runner without those variables.
 
@@ -85,6 +85,7 @@ With `temporal.jwt` on, a runner asks the API for its JWT and replaces it once t
 | Queue | What runs there | Who polls it |
 | --- | --- | --- |
 | `wf-<project>` | The project's workflows and its `fact.hook` and `fact.prepare_session` workflows | Its runners; the control worker for `_factory` |
+| `builtin-<project>` | fact's [built-in workflows](builtin-workflows.md) served for the project, and the same two framework workflows | Its runners |
 | `control` | Control activities, per namespace | The same processes |
 | `runner-<project>.<pool>` | `prepare_workspace` | Every runner of the pool with a free slot |
 | `past-cap-<project>.<pool>` | `prepare_workspace` of a light workspace | Every runner of the pool, whatever its slots |
@@ -136,12 +137,12 @@ None of the `record_*` activities, `notify`, `report_status` and `write_handoff`
 | --- | --- | --- |
 | `record_run_started`, `record_run_finished` | The run's start, versions, outcome and end | [Run lifecycle](run-lifecycle.md) |
 | `record_output`, `record_message`, `record_run_slot` | What the run produced, its conversation, its pool slot | [Run lifecycle](run-lifecycle.md), [runner pools](runner-pools.md) |
+| `read_pool_hold`, `pause_misconfigured_pool` | What holds the run before a step that needs the runner; the pause for a machine not set up for its work | [Runner pools](runner-pools.md#pool-pause) |
 | `record_gate_*`, `notify`, `wait_for_answer` | Gates, notifications, a person's answer | [Gates and notifications](gates-and-notifications.md) |
 | `report_status` | The task's tracker, at each task event | [Task sources](task-sources.md) |
 | `apply_proposal`, `open_plan_pr`, `merge_plan_pr` | A planning session's commit | [Planning](planning.md) |
 | `open_change_set` to `merge_change_set`, reviews, replies | The change set on GitHub | [Change sets](change-sets.md) |
 | `write_handoff` | The note left for the task's next run | [Run lifecycle](run-lifecycle.md) |
-| `seed_home` | A new project's setup, on the factory's version alone | [Onboarding](onboarding.md) |
 | `dispatch_github_runner`, `cancel_github_runner` | A `github` pool's job | [GitHub runners](github-runners.md) |
 | `record_scores`, `record_exposure`, `read_experiment` | Scoring and experiments | [Experiments and benchmarks](experiments-and-benchmarks.md) |
 

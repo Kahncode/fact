@@ -24,7 +24,7 @@ import seeded_roles
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.api.human_tasks import notify_due
-from fact.api.mirror.compute import refresh
+from fact.api.mirror.derived import refresh
 from fact.core.github import GitHubApp
 from fact.core.github import app as github_app
 from fact.core.task_mirror_models import MirroredTask
@@ -192,8 +192,8 @@ def _project_files(demo_yaml: str) -> dict[str, str | None]:
         f"{OWNER}/shop": SHOP_YAML,
         f"{OWNER}/no-config": None,
         f"{OWNER}/broken": "name: [broken\n",
-        f"{OWNER}/widgets": None,
-        f"{OWNER}/empty": EMPTY_YAML,  # the home of `empty`, no task, run or notification (`seeded_api.py`)  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
+        f"{OWNER}/widgets": None,  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
+        f"{OWNER}/empty": EMPTY_YAML,  # the home of `empty`, no task, run or notification (`seeded_api.py`)
         seeded_roles.HOME: seeded_roles.PROJECT_YAML,  # the home of `vault`, private (`seeded_roles.py`)
     }
 

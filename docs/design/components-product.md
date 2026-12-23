@@ -57,7 +57,9 @@ Its buttons are always on a line of their own, at its left, and the action it as
 | A red default branch | **Plan** (secondary, `ai`) |
 | A refused project version | **Fix with AI**, an `AgentSplitButton` (destructive); **Open** the file (secondary, `external`) |
 
-Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats.
+Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat**, in Chat's place once a held task's chat started, is a plain `Button`.
+
+Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats, or gives its prompt.
 
 When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
 
@@ -185,7 +187,7 @@ Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is
 3. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the model picker when the chat's step offers choices, then at its right Send (`send`) and Commit plan (`done`).
 4. Under the bar, only an error that stopped a message (Small, `status-failed`), or that the message sent replaced the one queued.
 
-There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
+There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. Commit plan reads **Update task** when the plan only updates the chat's own task. When the planner proposes an answer for the task and no plan, **Reschedule** (`retry`), **Done** (`done`) or **Drop** (destructive, `drop`) takes Commit plan's place (`plan/task-answer`); the panel shows the answer above its tabs, with its instructions in a field, none for Drop. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
 
 The field says where the session stands: "Message the planner…", "Ask for a change to the plan…" once it is complete, "Ask for a follow-up…" once it commits; AI edit's "Message the agent…", "Ask for another change…", "Ask for a change to this PR…".
 
@@ -212,7 +214,7 @@ No Continue anywhere: it did not say what it did.
 
 ### ActionRow
 
-`plan/action-row`. An action the person asked for (Commit plan, Open PR, a gate's Send answer) as a row of the conversation, from the click, at the time it started (`plan/use-action-rows`, from `SessionStatus.action` or, after a reload or once the run ended, the run's `action` output). A `card`-coloured, bordered block, as wide as a message (72ch), 12 px padding:
+`plan/action-row`. An action the person asked for (Commit plan, Open PR, a gate's Send answer, a chat's answer for its task) as a row of the conversation, from the click, at the time it started (`plan/use-action-rows`, from `SessionStatus.action` or, after a reload or once the run ended, the run's `action` output). A `card`-coloured, bordered block, as wide as a message (72ch), 12 px padding:
 
 - Its heading, semibold, in the variant's words: running "Committing the plan" (a pulsing `running` dot), failed "The plan was not committed" (`failed`, `status-failed`) with **Try again** (secondary, `sm`, `retry`) at its right while the session holds the failure, done "Plan committed" (`done`, `status-passed`).
 - Its steps, one line each: passed with `passed` (a tick, `status-passed`) and what it did ("Opened #12"), linked where it has a link, and what it made under it (Commit plan's created tasks, each a `TaskLink` with its title); the running one in medium weight with its seconds in mono 12 muted and what it waits on; those to come in muted ink with an empty ring; a failed one with `failed` and why, in plain words.
@@ -282,7 +284,7 @@ The table has a row per runner: its machine id over its token's name, version an
 
 `onboarding/onboarding-steps`. A new project's setup page, at the narrow page width: its steps in order, each a row with a `StatusDot` (done `passed`, open `running`, to come `queued`) and its title, the open one unfolded under it. What each step shows is in [onboarding](../spec/onboarding.md#what-the-page-shows).
 
-- The config step unfolds to the `AgentPrompt`, then a pulsing `running` dot with "Waiting for `.fact/` on `<branch>`", with **Check again** (secondary, small, `sync`) where the factory has no webhooks. What is wrong with the last config pushed is an `error` `Callout` above the prompt, which then holds it.
+- The config step unfolds to the `AgentPrompt`, then a pulsing `running` dot with "Waiting for `.fact/` on `<branch>`", with **Check again** (secondary, small, `sync`) where the factory has no webhooks or fact could not read the home. What is wrong with the last config pushed is an `error` `Callout` above the prompt, which then holds it. A home fact could not read is an `error` `Callout` too, and the prompt stays the setup's.
 - The runner step unfolds to the `ConnectRunner` card.
 - **Abandon** (secondary, `delete`, with its `ConfirmDialog`) sits under the steps until the project is live.
 
@@ -290,7 +292,7 @@ The table has a row per runner: its machine id over its token's name, version an
 
 `agent-prompt/`. A prompt for the person's own coding agent: one line saying where to paste it ("Paste this into your coding agent, in your checkout of `<repository>`."), then the prompt in a sunken `CopyBox` of at most 12 lines, scrolling past them, with **Copy prompt** (primary, small). It is the onboarding page's config step, and the dialog an `AgentSplitButton`'s With your agent opens.
 
-`agent-split-button`. Every button that starts a chat ([in fact or with your agent](../spec/ui-chats.md#in-fact-or-with-your-agent)): a `Button` of the caller's variant whose main part does the remembered choice and whose `picker` arrow, joined to it, opens an action menu of two rows, **In fact** (`ai`) and **With your agent** (`yourAgent`), each with a one-line description, the choice ticked. A row that cannot run is off, with its reason as its description. The main part's label is the caller's, with "with your agent" added when that is what it does.
+`agent-split-button`. Every button that starts a chat ([in fact or with your agent](../spec/ui-chats.md#in-fact-or-with-your-agent)): a `Button` of the caller's variant whose main part does the remembered choice and whose `picker` arrow, joined to it, opens an action menu of two rows, **In fact** (`ai`) and **With your agent** (`yourAgent`), each with a one-line description, the choice ticked. A row that cannot run is off, with its reason as its description. The main part's label is the caller's, with "with your agent" added when that is what it does; where it does not fit it is cut, never the arrow. The narrow layout opens the menu as a `Sheet`; inside a sheet of actions the button is a row per choice. The dialog is titled as the main part and ends with "fact runs nothing for this chat and records nothing of it.".
 
 ### ConnectRunner
 
@@ -350,7 +352,7 @@ A dashed `muted-foreground` mark, its label above, shows where the config, fact,
 
 ### ChoiceButton
 
-A secondary `Button` opening a `Menu` of choices: Compare's experiments, Score past runs' ranges, Ship's variants.
+A secondary `Button` opening a `Menu` of choices: Compare's experiments, Score past runs' ranges. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
 
 ### Recommendation
 

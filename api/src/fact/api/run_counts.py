@@ -11,7 +11,8 @@ from collections.abc import Collection
 from fact.api.run_start import counts_as_run
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.models import Project, Run
-from fact.core.scheduler import RunRecord, SlotRequest
+from fact.core.run_history import RunRecord
+from fact.core.scheduler import SlotRequest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -83,7 +84,7 @@ async def held_by_project(session: AsyncSession) -> dict[str, int]:
 async def slot_requests(session: AsyncSession, projects: list[str] | None = None) -> list[SlotRequest]:
     """Return the runs asking for a slot (of `projects`, or every one), oldest first."""
     query = (
-        select(Run.id, Project.name, Run.task_key, Run.wants_slot_at)
+        select(Run.id, Project.name, Run.task_key, Run.wants_slot_at, Run.trigger)
         .join(Project, Project.id == Run.project_id)
         .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED)
         .order_by(Run.wants_slot_at, Run.id)
@@ -91,4 +92,7 @@ async def slot_requests(session: AsyncSession, projects: list[str] | None = None
     if projects is not None:
         query = query.where(Project.name.in_(projects))
     rows = (await session.execute(query)).all()
-    return [SlotRequest(run_id=r, project=p, task_key=k, asked_at=at) for r, p, k, at in rows]
+    return [
+        SlotRequest(run_id=r, project=p, task_key=k, asked_at=at, restart=trigger == RunTrigger.RESTART)
+        for r, p, k, at, trigger in rows
+    ]

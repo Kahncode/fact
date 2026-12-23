@@ -1,11 +1,11 @@
 """
 A gate's chat (`docs/spec/asking-a-person.md`, Talking it through): a person talks a gate through with an agent.
 
-A gate has one chat, its *chat task*: an internal task of the factory project, `fact:_factory/gate-<run id>.<gate id>`
-(`fact.core.tasks.gate_chat_name`), whose workflow is the factory's `chat` and whose subject is the project of the
-gated run (an onboarding run's, the project it onboards). Its runs work for that project (`Run.for_project_id`: its
-pool, its cost, its people), in a light workspace of its repositories on the gated run's branch
-(`fact.api.run_start_internal`), read-only. Chat opens its page and starts nothing: the person's first message starts a
+A gate has one chat, its *chat task*: an internal task of the gated run's project,
+`fact:<project>/gate-<run id>.<gate id>` (`fact.core.tasks.gate_chat_name`), whose workflow is fact's built-in `chat`.
+Its runs are the project's own (`runs.built_in`: its pool, its cost, its people), in a light workspace of its
+repositories on the gated run's branch (`fact.api.run_start_internal`), read-only. A gate of a run of the factory
+project's has no chat: it has no repositories. Chat opens its page and starts nothing: the person's first message starts a
 new run on the gate's context (`fact.api.gate_chat_context`), and a chat run still open takes their next messages.
 
 It ends with its gate. Once the gate's step finishes (answered from the chat, the card or anywhere else) or its run
@@ -21,8 +21,9 @@ from fact.api.mirror.store import find
 from fact.api.planning_sessions import COMPLETED, close_session_task
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.temporal import run_client
+from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
-from fact.core.factory_project import FACTORY_PROJECT, GATE_CHAT_WORKFLOW, is_factory
+from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, Step
 from fact.core.task_mirror_models import MirroredTask
@@ -79,8 +80,8 @@ async def find_gate(session: AsyncSession, run_id: str, gate_id: str) -> Gate:
     return Gate(run, step, gate_id)
 
 
-def chat_key(run_id: str, gate_id: str) -> str:
-    return internal_key(FACTORY_PROJECT, gate_chat_name(run_id, gate_id))
+def chat_key(project: str, run_id: str, gate_id: str) -> str:
+    return internal_key(project, gate_chat_name(run_id, gate_id))
 
 
 async def last_run(session: AsyncSession, key: str) -> Run | None:
@@ -95,37 +96,28 @@ async def last_run(session: AsyncSession, key: str) -> Run | None:
     return await session.scalar(query)
 
 
-async def subject_of(session: AsyncSession, run: Run) -> str:
-    """
-    Return the project whose repositories the gate's chat reads: the one the gated run works for, else its own.
-
-    A factory run (onboarding) works on its task's subject: that project. 409 when the run is about no project.
-    """
-    project = await session.get(Project, run.for_project_id or run.project_id)
-    name = project.name if project is not None else None
-    if name is not None and is_factory(name):
-        row = await find(session, run.task_key)
-        name = row.subject if row is not None else None
-    if not name:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.id} works on no project's repositories to read")
-    return name
+async def project_of(session: AsyncSession, run: Run) -> str:
+    """Return the gated run's project, whose task the chat is; 409 for a run of the factory project's."""
+    project = await session.get(Project, run.project_id)
+    if project is None or is_factory(project.name):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.id} is fact's own: its gates have no chat")
+    return project.name
 
 
 async def chat_task(session: AsyncSession, gate: Gate) -> MirroredTask:
     """Return the gate's chat task, created (and committed) when it has none yet."""
-    key = chat_key(gate.run.id, gate.gate_id)
+    project = await project_of(session, gate.run)
+    key = chat_key(project, gate.run.id, gate.gate_id)
     if (row := await find(session, key)) is not None:
         return row
-    subject = await subject_of(session, gate.run)
     try:
         return await create_internal_task(
             session,
-            FACTORY_PROJECT,
+            project,
             gate_chat_name(gate.run.id, gate.gate_id),
             title=CHAT_TITLE.format(gate_id=gate.gate_id, task=gate.run.task_key),
             body="",
             work_type="chore",
-            subject=subject,
             workflow=GATE_CHAT_WORKFLOW,
         )
     except InternalTaskExistsError, IntegrityError:
@@ -141,9 +133,15 @@ async def close_chats(session: AsyncSession, run_id: str, gate_id: str | None = 
 
     The caller commits, then ends those runs (`end_chats`).
     """
-    start = internal_key(FACTORY_PROJECT, gate_chat_name(run_id, gate_id or ""))
+    run = await session.get(Run, run_id)
+    project = await session.get(Project, run.project_id) if run is not None else None
+    if project is None:
+        return []
+    start = chat_key(project.name, run_id, gate_id or "")
     query = select(MirroredTask).where(
-        MirroredTask.key.startswith(start, autoescape=True), MirroredTask.state == "open"
+        MirroredTask.project == project.name,
+        MirroredTask.key.startswith(start, autoescape=True),
+        MirroredTask.state == "open",
     )
     rows = [row for row in await session.scalars(query) if _of_gate(row.key, run_id, gate_id)]
     runs: list[Run] = []

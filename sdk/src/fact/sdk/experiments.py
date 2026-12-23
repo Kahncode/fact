@@ -10,7 +10,7 @@ state, so a replay records nothing twice, and a second call records nothing. A b
 call returns None and records no exposure, so the experiment never shows in that project's Experiments view. Nothing outside workflow code reads a
 run's experiments: a step, a harness or a `Script` gets what the workflow passes it.
 
-The factory's `analyze` workflow reads what it analyses (`analysed`, the `read_experiment` control activity: the
+fact's built-in `analyze` workflow reads what it analyses (`analysed`, the `read_experiment` control activity: the
 experiment of its task, its exposed runs per arm and sampled transcripts) and records its report as the run's
 `report` output (`record_report`).
 """

@@ -7,6 +7,9 @@ acted on. A write made with an API token records the token's id and name in `det
 action is told from the person's own. Only a person is an actor: for the service or a runner (`Viewer.user_id` None)
 it records nothing.
 
+`record_pool` appends what fact did to a runner pool by itself (`pool_audit_log`): the pause of a runner configuration
+error a step raised, which no person set.
+
 Every `user`-class route that writes calls it, unless `api/tests/test_audit.py`'s allowlist says why not, so a new
 write route is a reviewed diff.
 """
@@ -16,9 +19,9 @@ from typing import Any
 
 from fact.api.auth.access import TokenGrant, Viewer
 from fact.core.access_models import ProjectAccess, User
-from fact.core.audit_models import AuditEntry
+from fact.core.audit_models import AuditEntry, PoolAuditEntry
 from fact.core.enums import AuditVia
-from fact.core.models import Project
+from fact.core.models import Project, Run
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -84,3 +87,8 @@ async def record(  # noqa: PLR0913 - the row's fields
             detail=detail or {},
         )
     )
+
+
+def record_pool(session: AsyncSession, pool: str, action: str, run: Run, detail: dict[str, Any]) -> None:
+    """Append the action fact took on `pool` by itself, for what a step of `run` raised; the caller commits."""
+    session.add(PoolAuditEntry(pool=pool, project_id=run.project_id, run_id=run.id, action=action, detail=detail))

@@ -36,17 +36,17 @@ A pool token passes only `runner` routes, plus its own pool's pause. It reaches 
 
 The check reads the pool the project uses now, not the one a run started on. Moving a project to another pool during a run refuses that run's runner until the run ends.
 
-A run that works for another project, as an AI edit does, is on that project's pool, unless it started on the factory's (`runs.factory_pool`).
+A built-in run, as an AI edit is, is its project's own run, so it is on that project's pool like any other. A pool token reaches only the runs of its pool, a factory pool's too.
 
 Some routes are about the pools a runner serves: its projects, active runs, ended runs, versions in use, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 
-`GET /api/v1/runner/projects` lists the projects that own the runner's pools, and the factory project, whose AI edit runs on every pool. Each has its `status`. An `onboarding` project is listed so `fact runner join` takes its pool's token while it is set up; the runner loads it once it is active.
+`GET /api/v1/runner/projects` lists the projects that own the runner's pools, the factory project only for a token of the factory's own pools. Each has its `status`. An `onboarding` project is listed so `fact runner join` takes its pool's token while it is set up; the runner loads it once it is active.
 
 `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of those projects, for the runner's keep-awake. Why all of them rather than the runs it holds: a machine must not sleep with a run of its pool still queued.
 
 `POST /api/v1/runner/ended-runs` takes the ids of the runs the runner holds a workspace of, and names those of its pools that have ended, with when and the API's time, so it removes their workspaces after 7 days ([the factory CLI](factory-cli.md), What a runner removes by itself). Another pool's run, an unknown one or one still open is left out, never refused: the runner keeps what the answer does not name. Why ids it sends rather than a list of its pools' ended runs: the answer stays as small as its disk, whatever the factory's history.
 
-`POST /api/v1/runner/versions-in-use` takes worker deployment versions (deployment and build id, 32 at a time) and names those that still need a worker: current, ramping, draining, or with an open workflow pinned to it ([Upgrades](upgrades.md), When a generation stops). The API asks Temporal, for the registered projects of the runner's pools and for the factory project. A version of any other project is never asked about and never named, so the answer is the same whether it exists or not. While Temporal cannot tell, it answers 503 and the runner stops nothing. Why the API asks rather than the runner: see Temporal, below; a runner's Temporal rights do not grow for it.
+`POST /api/v1/runner/versions-in-use` takes worker deployment versions (deployment and build id, 32 at a time) and names those that still need a worker: current, ramping, draining, or with an open workflow pinned to it ([Upgrades](upgrades.md), When a generation stops). The API asks Temporal, for the registered projects of the runner's pools, their `builtin-<project>` deployments included, and for the factory project. A version of any other project is never asked about and never named, so the answer is the same whether it exists or not. While Temporal cannot tell, it answers 503 and the runner stops nothing. Why the API asks rather than the runner: see Temporal, below; a runner's Temporal rights do not grow for it.
 
 No route gives a runner a pool's settings: it serves the pools its own settings name, each as they say ([runners](runners.md)).
 
@@ -91,7 +91,7 @@ A dry run's token writes no task. `POST /api/v1/tasks/{key}/fire` takes the serv
 
 Each named repository must be listed by the project's config and [confirmed](projects.md#a-repository-is-confirmed-once), 403 otherwise. `control` and `merge` may also name the project's task repository, once confirmed. A project on a local checkout is not filtered.
 
-When a project's `.fact/project.yaml` is missing or invalid, a factory run working on it (onboarding, AI edit) gets tokens for its home alone. Those runs write or repair that file, so they cannot depend on it, and the home is already registered. The project's own runs get 503, and so does any run when GitHub cannot be read: the runner tries again.
+When a project's `.fact/project.yaml` is missing or invalid, its [built-in](builtin-workflows.md) runs get tokens for its home alone. An AI edit repairs that file, so it cannot depend on it, and the home is already registered. The project's other runs get 503, and so does any run when GitHub cannot be read: the runner tries again.
 
 The runner names the repositories so that a token is never wider than the command needs.
 
@@ -125,13 +125,13 @@ The API registers the namespace with the project, again at its activation, and w
 
 Registering is idempotent and uses the factory namespace's retention, so an emptied Temporal gets its namespaces back. The API's is best effort, since Temporal may be down while the API is up.
 
-Deleting or abandoning a project deletes its namespace.
+Deleting a project deletes its namespace.
 
 ### Temporal JWTs
 
 With `temporal.jwt` on, a runner connects with a JWT from `POST /api/v1/runner/temporal-token`, signed RS256 with `FACT_TEMPORAL_JWT_KEY`. The API answers 503 without that key.
 
-The JWT carries `<namespace>:worker` for each project whose pool the caller's tokens serve, and for the factory's namespace, where AI edit runs. It names no other project.
+The JWT carries `<namespace>:worker` for each project whose pool the caller's tokens serve, and nothing else: a runner of project A cannot poll project B's queues, nor the factory's (built-in workflows run in the project's own namespace, [built-in workflows](builtin-workflows.md)). A factory pool's token names the factory's namespace, as its project's.
 
 It lasts `temporal.jwt_lifetime`, 10 minutes by default. The runner replaces it on the live client once two thirds of its life has passed, which needs no reconnect, and retries a failed refresh every 5 seconds.
 

@@ -97,17 +97,25 @@ The first setup on a real server is liquid's own move, made by the person by han
 
 If a step fails, `sudo usermod -aG docker factor`, a reboot and `fact runner start` bring the runner back on the system daemon.
 
-## To confirm on the first setup
+## The first setup: what liquid showed
 
-Write each answer here, under the item, with what was run.
+liquid moved on 2026-12-23, by hand, on fact 0.27.8 (`797bc7111562`), with no change to fact: the pools paused and drained, the steps above, then resumed. Every run held by the pause resumed on the rootless daemon, and runs passed `prepare`, `setup`, `sync_base`, `implement`, `lint` and `checkpoint` there, with no step failing.
 
-- [ ] Every command above runs as written on Debian 13, and again without harm.
-- [ ] `factor` has a sub-id range in `/etc/subuid` and `/etc/subgid`.
-- [ ] The setup tool, run after `sudo -iu`, installs and starts the daemon, and makes `rootless` the current context.
-- [ ] After a reboot with nobody signed in, the account's `docker.service` and `fact-runner.service` both run, and the runner reaches the daemon.
-- [ ] `docker info` shows the storage driver `overlay2` and `rootless` in its security options.
-- [ ] A run's limits apply: in a run's container, `/sys/fs/cgroup/cpu.max`, `memory.max` and `pids.max` hold the pool's values.
-- [ ] The stock image builds, a run clones over the network, its volume and the read-only tool volumes mount, and the light container works.
-- [ ] How long the first stock build and a first run take, against the same on the system daemon (the runner's log has both).
-- [ ] `sudo -iu factor docker ps` lists the runner's containers.
-- [ ] Each step of Prepare the server and the account's block that confused, or stopped, the person setting it up.
+- [x] **The commands.** `uidmap` and `dbus-user-session` were the only packages missing. The controllers drop-in was not needed: systemd 257 (Debian 13) delegates `cpu memory pids` already, and `docker info` showed all three limits (`true true true`).
+- [x] **Sub-ids.** `factor`, made by `useradd` long before, had `165536:65536` in `/etc/subuid` and `/etc/subgid`.
+- [x] **The setup tool, after `sudo -iu`**, with `XDG_RUNTIME_DIR` exported: it wrote and started `~/.config/systemd/user/docker.service`, enabled it in `default.target.wants`, created the CLI context `rootless` and made it current. `su` opens no session either; an SSH sign-in as the account, or `machinectl shell`, would set the variable by itself.
+- [x] **The daemon.** `docker info`: `name=rootless` in its security options, storage driver `overlayfs` (Docker 29's containerd image store, the successor of `overlay2`), network `gvisor-tap-vsock`. Its warnings about `io.max` concern disk-speed limits, which fact does not set.
+- [x] **The runner reaches it** through the context alone, with no `DOCKER_HOST`: `fact runner stop` and `start` after the setup were enough. Without the restart, a runner started before the setup kept failing on the system socket (`permission denied`, the account out of the `docker` group).
+- [x] **Limits in a run's container**: `cpu.max` `400000 100000`, `memory.max` `8589934592`, `pids.max` `4096`, the pool's.
+- [x] **Builds, volumes and the network.** The images built in the new daemon, each from scratch: the stock image in 4 min 15 s, fact's `python` in 3 min, `fact-test-project`'s in 2 min, `jess` in 51 s. Downloads from Ubuntu's archive and the runs' clones (`prepare`, full history and LFS) worked; the read-only tool volumes mounted. No comparison with the system daemon was measured.
+- [x] **The account sees its own containers**: `docker ps` as `factor` lists the runs' containers, each idle under `sleep infinity` while its steps run through `docker exec`.
+- [ ] **A reboot with nobody signed in.** Not tested with the rootless daemon: the runs were going, and the person chose not to. What was seen: the first reboot, before the setup, started `fact-runner.service` by lingering alone; afterwards `docker.service` and `fact-runner.service` are both enabled in `default.target.wants`, and `Linger=yes`.
+- [x] **What confused the person setting it up**, each now in the design ([Connect a runner](../spec/ui-settings.md#connect-a-runner)): why packages beyond `docker-ce`, why a global systemd drop-in, why the `export`, why not `su`, whether to run the system steps from their own account, and `sleep infinity` in `docker ps`.
+
+### Cleaning up the system daemon
+
+Removing what fact left on the old daemon found two more things:
+
+- 10.7 GB of Docker's build cache from a week, which nothing prunes. A rootless runner now does ([operations](../spec/operations.md#what-is-kept-and-what-is-cleaned-up)).
+- Five kept containers of failed runs, up to 5 days old, kept until a `fact cleanup` an installed runner never runs. An installed runner now removes them after 3 days idle (same page).
+- The `fact.tools` volumes stayed after the label loop of step 6 and were removed by name (`--filter name=fact-tools-`).

@@ -121,7 +121,7 @@ None of these has an issue.
 
 - A harness's CLI checked before its project version is taken. Parked until a project ships its own harness command.
 - Orphan control: an agent or a shell process that outlives a killed worker can start a second session in the same clone. The worker does not close its processes with it.
-- `fact cleanup` leaves Docker's build cache, which carries no label of fact's. A builder of fact's own would let `cleanup` prune it and `reset` remove it.
+- `fact cleanup` on a local factory leaves Docker's build cache, which carries no label of fact's, as does a runner on Docker Desktop. A builder of fact's own would let them prune it and `reset` remove it. A rootless runner prunes its own ([operations](operations.md#what-is-kept-and-what-is-cleaned-up)).
 - Recovery of a lost workspace, with work in progress pushed to `refs/fact/<run>/wip`, and several named workspaces in one run.
 - `gh event listen` to wake runs and the mirror in local development without webhooks. Unknown: the resources it covers, its token type, the API behind it, its rate cost.
 

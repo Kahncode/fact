@@ -3,8 +3,7 @@ GitHub for runners (`docs/spec/secrets.md`, Credentials stay where they belong):
 
 `POST /api/v1/runner/runs/{id}/github-token` (`runner`) mints an installation token reaching only the repositories the
 caller names, each one of the run's project (`repositories` in its `.fact/project.yaml` the API admitted,
-`fact.api.repository_confirmations.admitted`; an internal task with a subject: the subject project's, which its
-workspace holds), with `read`, `write`, `control`, `merge` or `rerun` permissions (`fact.core.github.run_access`; 403 when the App's
+`fact.api.repository_confirmations.admitted`), with `read`, `write`, `control`, `merge` or `rerun` permissions (`fact.core.github.run_access`; 403 when the App's
 installation lacks one, such as `actions: write` for `rerun`, which GitHub refuses with a 422); a `control`
 or `merge` token, a project run's control activities', may also reach the project's task repository once it is
 confirmed. A `write` token is minted for that one push and never reused, since the runner revokes it as soon as the
@@ -16,8 +15,8 @@ user, which the runner's clones commit as: no run's data, so a run token gets it
 token but a pool token's `read`, which refreshes the runner's repository cache (`refuse_dry`). A chat prepared while
 its person types has no run yet: its reserved run id gets `read` alone, from a pool token of its project's pool, while
 it may still be taken (`fact.core.prepared_sessions`), for its clones.
-A factory run whose subject's `.fact/project.yaml` is missing or invalid (onboarding writes it, AI edit repairs it) gets
-the subject's home alone, so it can fix the file. 503 while the API has no GitHub App or cannot read the config otherwise.
+A built-in run (AI edit) of a project whose `.fact/project.yaml` is missing or invalid gets the project's home alone, so
+it can fix the file. 503 while the API has no GitHub App or cannot read the config otherwise.
 """
 
 from datetime import UTC, datetime
@@ -28,11 +27,11 @@ from fact.api.auth import RUNNER, run_tokens
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_run, require_member_pool, require_run_pool
 from fact.api.deps import get_session
-from fact.api.mirror import store as mirror_store
 from fact.api.pools import project_config
 from fact.api.project_home import HomeConfigError, HomeError
 from fact.api.projects import ref_of
 from fact.api.repository_confirmations import confirmed_names
+from fact.core.builtin_workflows import EDIT_WORKFLOW
 from fact.core.enums import RunStatus
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
@@ -41,10 +40,9 @@ from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.prepared_session_models import PreparedSession
 from fact.core.prepared_sessions import DISCARD_MARGIN, PREPARED_TTL
-from fact.core.tasks import is_internal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
@@ -89,10 +87,10 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
         access in CONTROL_ACCESS and run_tokens.live(run.status, run.ended_at, datetime.now(UTC))
     ):
         raise HTTPException(HTTPStatus.CONFLICT, f"run {run_id} has ended: it gets no GitHub token")
-    project = await _workspace_project(session, run)
+    project = await session.get(Project, run.project_id)
     if project is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
-    return await _project_repositories(request, session, project, access, factory_run=project.id != run.project_id)
+    return await _project_repositories(request, session, project, access, built_in=run.built_in)
 
 
 async def _prepared_repositories(request: Request, session: AsyncSession, run_id: str, access: Access) -> set[str]:
@@ -110,19 +108,24 @@ async def _prepared_repositories(request: Request, session: AsyncSession, run_id
     await require_member_pool(request, project)
     if project is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
-    return await _project_repositories(request, session, project, access, factory_run=row.workflow == "edit")
+    return await _project_repositories(request, session, project, access, built_in=row.workflow == EDIT_WORKFLOW)
 
 
 async def _project_repositories(
-    request: Request, session: AsyncSession, project: Project, access: Access, *, factory_run: bool
+    request: Request, session: AsyncSession, project: Project, access: Access, *, built_in: bool
 ) -> set[str]:
-    """Return the project's repositories a run token may reach; `factory_run`: a factory run on it (AI edit)."""
+    """
+    Return the project's repositories a run token may reach.
+
+    `built_in`: a run of a built-in workflow (AI edit), which may fix the project's config: it gets its registered home
+    alone while that config does not read.
+    """
     ref = ref_of(project)
     try:
         config = await project_config(request.app.state.settings, ref)
     except HomeError as exc:
-        # a factory run on a project is what writes or repairs this file: its registered home needs no config to trust
-        if isinstance(exc, HomeConfigError) and factory_run:
+        # AI edit is what fixes this file: its registered home needs no config to trust
+        if isinstance(exc, HomeConfigError) and built_in:
             return {ref.home.lower()}
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc
     names = {repo.full_name.lower() for repo in config.repositories}
@@ -146,14 +149,6 @@ def refuse_dry(request: Request, run: Run, access: Access) -> None:
         return
     if caller_run(request) is not None or access != "read":
         raise HTTPException(HTTPStatus.FORBIDDEN, f"run {run.id} is a dry run: it gets no {access} GitHub token")
-
-
-async def _workspace_project(session: AsyncSession, run: Run) -> Project | None:
-    """Return the project whose repositories the run's workspace holds: its task's subject, else its own."""
-    task = await mirror_store.find(session, run.task_key) if is_internal(run.task_key) else None
-    if task is not None and task.subject is not None:
-        return await session.scalar(select(Project).where(func.lower(Project.name) == task.subject.lower()))
-    return await session.get(Project, run.project_id)
 
 
 @router.post("/runner/runs/{run_id}/github-token", dependencies=[RUNNER, runner(run=True)])

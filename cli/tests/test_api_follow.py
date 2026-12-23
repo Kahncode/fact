@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 import pytest
-from fact.cli.api_follow import ApiFollower, reader
+from fact.cli.api_follow import ApiFollower, parse, reader, with_pins
 from fact.cli.drainage import Version
 from fact.cli.generations import CHECK_INTERVAL_S as DRAIN_CHECK_S
 from fact.cli.generations import Generations
@@ -165,6 +165,16 @@ def test_a_control_worker_restarted_on_an_empty_disk_serves_each_older_version_w
     assert new.draining == {"acme": {HOME: CONFIG}}  # its own open runs' version, served again too
     assert [s.argv[:2] for s in first] == [[NEW, new.id]]
     assert [s.argv[:2] for s in started] == [[OLD, old.id]]  # the old one's runs carry on
+
+
+def test_an_older_version_with_only_a_built_in_run_open_is_served_as_built_in_never_from_the_projects_home() -> None:
+    pin = {"project": "acme", "build_id": OLD_BUILD, "home_sha": OLD, "config_version": CONFIG, "built_in": True}
+    version = parse({"fact_version": "0.1.0", "factory_sha": NEW, "open": [{"factory_sha": OLD, "pinned": [pin]}]})
+    older = generations.Generation(f"1-{OLD[:12]}", OLD)
+
+    served = with_pins(older, version.pinned_to(older))
+
+    assert (served.versions(), served.projects) == ([("builtin-acme", OLD_BUILD)], {})
 
 
 def test_an_old_versions_workers_stop_once_its_last_active_run_ends(

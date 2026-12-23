@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { VersionLine } from "@/components/shell/version-line";
 import { renderWithQuery } from "@/test/render";
 import { http, server } from "@/test/server";
-import { NO_TELEMETRY } from "@/test/fixtures";
+import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 
 const API_SHA = "a".repeat(40);
 
@@ -16,6 +16,7 @@ function serve() {
         factory_sha: API_SHA,
         open: [],
         telemetry: NO_TELEMETRY,
+        agents: AGENTS,
       }),
     ),
   );

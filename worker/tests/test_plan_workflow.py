@@ -181,7 +181,7 @@ async def test_a_commit_that_would_leave_its_tracker_task_an_idea_is_refused() -
 SUBJECT, STARTED = "gh:acme/widget#5", "gh:acme/widget#6"
 ON_ISSUE = {
     **PROPOSAL,
-    "subject": "edit",
+    "subject": "updated",
     "edit": [{"key": SUBJECT, "ready": True}, {"key": STARTED, "title": "feat(api): the widget route, renamed"}],
 }
 
@@ -222,7 +222,7 @@ async def test_a_commit_editing_a_started_task_lands_nothing_and_one_started_mea
 
 
 async def test_committing_again_after_a_write_failed_halfway_ignores_a_run_its_own_writes_started() -> None:
-    own = {**PROPOSAL, "subject": "edit", "edit": [{"key": SUBJECT, "ready": True}]}
+    own = {**PROPOSAL, "subject": "updated", "edit": [{"key": SUBJECT, "ready": True}]}
     turns = [{"reply": "Proposed.", "output": own, "plan_complete": True}]
     planner, fakes = Planner(turns, [PUSHED, LandPlanResult()]), FakeActivities()
     planner.apply_failures = 1  # the write fails after marking the session's task ready, which the scheduler starts

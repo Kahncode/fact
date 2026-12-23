@@ -10,7 +10,7 @@ Every new session's first prompt starts with the same block, then the step's pro
 - `## Labels`: every label the task carries, `fact:*` ones too, or `(none)`. They are hints the agent weighs against the task's text;
 - `## Description`: the task's body;
 - `## Acceptance criteria`: one line each, or `(none listed)`;
-- `## Handoff from the previous run, which <ended>`: the note of the task's latest finished run, whatever its outcome. There is none for a first run, after a forced stop or after a discarded planning draft.
+- `## Handoff from the previous run, which <ended>`: the note of the task's latest finished run, whatever its outcome. There is none for a first run, after a forced stop or after a planning draft discarded or settled by an answer on its task.
 
 No other tracker data goes in. The task's comments are untrusted input, and its parent and dependencies are left out too.
 

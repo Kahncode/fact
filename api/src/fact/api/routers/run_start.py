@@ -3,9 +3,9 @@
 
 `start_task` with `plan` starts the project's planning workflow (`workflows.plan`) instead, the run's trigger `plan`:
 Plan, New task and Continue (`fact.api.routers.planning`). A planning session task runs nothing else, so `POST /runs`
-refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`). An AI edit's session
-task (the factory's, `fact:_factory/edit-<n>`) runs its own workflow, `edit`, as its planning, on the pool of the project
-it works for (`FoundTask.works_for`, recorded as `Run.for_project_id`).
+refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`). An AI edit's
+session task (`fact:<project>/edit-<n>`) runs its own workflow, the built-in `edit`, as its planning: a built-in
+workflow's run goes to the project's `builtin-<project>` queue (`fact.core.builtin_workflows`), recorded `built_in`.
 
 A scheduled task's start, by the scheduler or Run now, consumes its fire: the transaction that records the run clears
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
@@ -44,7 +44,7 @@ from fact.api.run_start import (
     run_number,
     workflow_type,
 )
-from fact.api.run_start_checks import _release, _works_for_pool, scheduler_refusal
+from fact.api.run_start_checks import _release, builtin_pool, scheduler_refusal
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.task_branches import start_handoff
@@ -53,6 +53,7 @@ from fact.api.upgrade_hold import refuse_if_held
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
 from fact.core.benchmarks import Forced
+from fact.core.builtin_workflows import builtin_queue
 from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
 from fact.core.hooks import RouteTrigger
@@ -83,8 +84,8 @@ class RunStart(BaseModel):
     task_key: str
     project: str | None = None
     override_deps: bool = False
-    # the scheduler's start (`started_by` `scheduler`; any other is a person's): 409 unless the scheduler may still start
-    # it (`scheduler_refusal`)
+    # the scheduler's start (`started_by` `scheduler`; any other but a restart is a person's): 409 unless the scheduler
+    # may still start it (`scheduler_refusal`)
     scheduled: bool = False
     # false: the new run gets no handoff note, as after a forced stop (its last run wrote none, and an older run's note
     # predates the work it pushed)
@@ -92,8 +93,8 @@ class RunStart(BaseModel):
     # a person's instructions for this run (Run now): stored pending just before the start, which takes them with any
     # a release left (`fact.api.run_instructions`)
     instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
-    # fact's own restart of this run of the task (a lost run, an upgrade's): it forces the variant that run had forced,
-    # while the project declares it (`fact.api.forced_starts`)
+    # fact's own restart of this run of the task (a lost run, an upgrade's), no person's start: a pause and the budget
+    # hold it, and it waits for a slot. It forces the variant that run had forced (`fact.api.forced_starts`)
     restart_of: str | None = Field(default=None, max_length=32)
 
 
@@ -171,7 +172,6 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     author: str = "",
     opening_context: str = "",
     workflow: str | None = None,
-    restart: bool = False,
     message: str = "",
     dry: DryStart | None = None,
     scores_runs: list[str] | None = None,
@@ -192,8 +192,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     A planning start leaves a hold as it is: `fact:needs-human` stays, and so does its `task_held` (`run_created`).
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
-    instead, an onboarding restart's), its trigger `restart` with `restart` (a lost run started again), and its run
-    started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
+    instead, an onboarding restart's), its trigger `restart` with `body.restart_of`, and its run started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
     releases no hold and gets no handoff note; `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
@@ -205,10 +204,11 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     await refuse_if_held(session)  # the kill switch or a breaking upgrade: nothing starts, a person's start included
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
     found = await with_forced(session, found, forced=forced, benchmark=benchmark, restart_of=body.restart_of)
-    works_pool = await _works_for_pool(state, found)
+    builtin_pool(found)
     namespace = project_namespace(settings.temporal, found.ref.name)  # the run's project's (`_factory`: the factory's)
     client = await connect_temporal(state.temporal, namespace)  # after the checks: a refusal needs no Temporal
-    pool = works_pool or project_pool(found.ref.name, found.config)
+    pool = project_pool(found.ref.name, found.config)
+    restart = body.restart_of is not None
     trigger = _route_trigger(scheduled=body.scheduled, plan=plan, restart=restart)
     found, pin = await _routed(settings, session, client, found, pool=pool, body=body, trigger=trigger)
     wf_type = workflow_type(found)
@@ -227,6 +227,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             wf_type,
             scheduled=body.scheduled,
             plan=plan,
+            restart=restart,
             user=user,
             dry=dry,
             scores=scores_runs,
@@ -252,7 +253,6 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             job_deadline_margin=pool.job_deadline_margin,
             proposal=draft.proposal if draft else None,
             resumed_session=draft.saved if draft else None,
-            runner_pool=works_pool.name if works_pool else None,
             task_branch=task_branch,
         ).model_copy(
             update={
@@ -260,14 +260,14 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
                 "opening_context": opening_context,
                 "resume_message": RunInstruction(author=author, at=utcnow(), text=message) if message else None,
                 "scores_runs": list(scores_runs or []),
+                "starts_without_slot": restart,
                 **picked,
             }
         )
         spec = dry_input(spec, bases, dry)
         try:
-            await client.start_workflow(
-                wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name), **pin
-            )
+            queue = builtin_queue(found.ref.name) if found.built_in else workflow_queue(found.ref.name)
+            await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=queue, **pin)
         except WorkflowAlreadyStartedError:
             await _mark_start_failed(
                 session, run, found

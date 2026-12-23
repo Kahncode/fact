@@ -1,17 +1,22 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/api/client";
+import { api, type Schemas } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
-// A project's setup (docs/spec/onboarding.md): whether it is live yet, and Abandon. The setup itself is the project's AI
-// edit (`@/api/edit-queries`).
+// A project's onboarding (docs/spec/onboarding.md): whether its `.fact/project.yaml` reads yet, what its prompt is
+// written from, Check again and Abandon. It sits under the project's own key: a push to its home records itself on the
+// project, whose stream hint refetches it, so the page moves on without a reload; Delete project drops it with the
+// project's other reads.
 
-/** Until the project is live, how often it is asked again: a push to its repository tells no page by itself. */
-const ONBOARDING_MS = 10_000;
+export type Onboarding = Schemas["Onboarding"];
+
+export function onboardingKey(project: string) {
+  return ["projects", project, "onboarding"] as const;
+}
 
 export function onboardingQuery(project: string) {
   return queryOptions({
-    queryKey: ["runs", "onboarding", project],
+    queryKey: onboardingKey(project),
     queryFn: async () => {
       const { data, error } = await api.GET("/api/v1/projects/{project}/onboarding", {
         params: { path: { project } },
@@ -21,28 +26,46 @@ export function onboardingQuery(project: string) {
       }
       return data;
     },
-    refetchInterval: (query) => (query.state.data?.status === "onboarding" ? ONBOARDING_MS : false),
   });
 }
 
-/** Abandon: stop the run if it goes, close its PR when asked, close the task and delete the project. */
+/** Check again: read the home's `.fact/project.yaml` now, the project going live if it reads. */
+export function useCheckAgain(project: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/onboarding/check",
+        { params: { path: { project } } },
+      );
+      if (error) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: async (data) => {
+      client.setQueryData(onboardingKey(project), data);
+      if (data.status === "active") await client.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
+
 /**
- * Abandon the setup: `onAbandoned` leaves its page first, then the lists refresh. Refreshing first would refetch the
- * deleted project while its page is still open: a 404, the page's Not found, and the leaving callback lost with it.
+ * Abandon: delete the project as Delete project does. `onAbandoned` leaves its page first, then the lists refresh.
+ * Refreshing first would refetch the deleted project while its page is still open: a 404, the page's Not found, and the
+ * leaving callback lost with it.
  */
 export function useAbandon(project: string, onAbandoned: () => Promise<void>) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (closePr: boolean) => {
-      const { data, error, response } = await api.POST("/api/v1/projects/{project}/abandon", {
+    mutationFn: async () => {
+      const { error, response } = await api.DELETE("/api/v1/projects/{project}", {
         params: { path: { project } },
-        body: { close_pr: closePr },
+        body: { name: project },
       });
       if (error) throw refusal(error, response);
-      return data;
     },
     onSuccess: async () => {
       await onAbandoned();
+      client.removeQueries({ queryKey: ["projects", project] });
       await Promise.all(
         ["projects", "runs", "notifications"].map((key) =>
           client.invalidateQueries({ queryKey: [key] }),

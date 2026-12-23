@@ -1,7 +1,7 @@
 """
 Experiments' routes (`fact.api.routers.experiments`, `fact.api.routers.exposures`) and their scorers' waiting runs.
 
-The world is planning's (`planning_env`): `acme` on pool `local`, a fake Temporal. acme declares `always` (every run
+The world is planning's (`planning_env`): `acme` on pool `local` with a runner connected, a fake Temporal. acme declares `always` (every run
 takes `on`) and `rare`; here `always` also lists the scorer `judge`. Runs are written straight in the database: three
 ended runs exposed to `always` (two `on`, one `default`) and one never exposed.
 """
@@ -12,7 +12,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api.analyses import analysis_key, experiment_of, reports
+from fact.api.analyses import analysis_key, experiment_of, reports, start_due_analyses
 from fact.api.scorer_tasks import keep_scorers
 from fact.api.scorer_waits import waiting_runs
 from fact.api.scoring_starts import listing
@@ -27,6 +27,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from planning_env import FakeTemporal, planner_settings, planning_app
 from run_start_env import finish
+from scheduler_env import connect_runner
 from sqlalchemy import select
 from task_repo import PROJECT
 
@@ -58,6 +59,7 @@ def temporal() -> FakeTemporal:
 @pytest.fixture
 async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastAPI]:
     async with planning_app(settings, temporal) as application:
+        await connect_runner(application.state, f"{PROJECT}/local")  # AI edit is offered only with one
         yield application
 
 
@@ -96,15 +98,15 @@ async def _runs(app: FastAPI) -> dict[str, str | None]:
     return arms
 
 
-async def _report(app: FastAPI, run_id: str = "r-analysis", *, for_project: str = PROJECT) -> str:
-    """Write a finished analysis run of `always` working for `for_project` with its report; return its id."""
+async def _report(app: FastAPI, run_id: str = "r-analysis", *, project: str = PROJECT) -> str:
+    """Write a finished analysis run of `always`, a built-in run of `project`, with its report; return its id."""
     async with app.state.sessions() as session:
         session.add(
             Run(
                 id=run_id,
                 workflow_id=f"wf-{run_id}",
-                project_id=await _project_id(app, FACTORY_PROJECT),
-                for_project_id=await _project_id(app, for_project),
+                project_id=await _project_id(app, project),
+                built_in=True,
                 task_key=analysis_key(PROJECT, "always"),
                 workflow_type="analyze",
                 status=RunStatus.FINISHED,
@@ -120,9 +122,9 @@ async def _report(app: FastAPI, run_id: str = "r-analysis", *, for_project: str 
     return run_id
 
 
-async def test_an_experiments_reports_are_only_those_of_runs_working_for_its_project(app: FastAPI) -> None:
+async def test_an_experiments_reports_are_only_those_of_its_projects_runs(app: FastAPI) -> None:
     mine = await _report(app)
-    await _report(app, "r-elsewhere", for_project=FACTORY_PROJECT)
+    await _report(app, "r-elsewhere", project=FACTORY_PROJECT)
 
     async with app.state.sessions() as session:
         found = await reports(session, PROJECT, "always")
@@ -171,7 +173,21 @@ async def test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measure
     assert (await client.get(f"{BASE}/never")).status_code == HTTPStatus.NOT_FOUND
 
 
-async def test_analyze_starts_the_factorys_analyze_for_the_project_which_reads_its_experiment(
+async def test_an_analysis_its_cron_starts_is_the_schedulers_start_not_a_persons(app: FastAPI, checkout: Path) -> None:
+    yaml = checkout / ".fact" / "project.yaml"
+    with_cron = "  always:\n    analyze: '0 6 * * *'\n"
+    yaml.write_text(yaml.read_text(encoding="utf-8").replace("  always:\n", with_cron, 1), encoding="utf-8")
+    await _runs(app)
+
+    (run_id,) = await start_due_analyses(app.state, datetime.now(UTC) + timedelta(days=2))
+
+    async with app.state.sessions() as session:
+        run = await session.get(Run, run_id)
+    assert run is not None
+    assert (run.workflow_type, run.started_by) == ("analyze", "scheduler")
+
+
+async def test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_reads_its_experiment(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     await _runs(app)
@@ -180,14 +196,15 @@ async def test_analyze_starts_the_factorys_analyze_for_the_project_which_reads_i
 
     assert started.status_code == HTTPStatus.CREATED, started.text
     workflow_type, spec = temporal.started[-1]
-    assert (workflow_type, spec.project, spec.subject) == ("analyze", FACTORY_PROJECT, PROJECT)
-    assert spec.task.key == analysis_key(PROJECT, "always")
+    assert (workflow_type, spec.project, spec.built_in) == ("analyze", PROJECT, True)
+    assert spec.task.key == analysis_key(PROJECT, "always") == f"fact:{PROJECT}/analyze-always"
+    assert (spec.experiments, spec.declared_experiments) == ({}, [])  # a built-in run is in no experiment
     assert [r.full_name for r in spec.repos] == ["acme/home"]  # the home alone
     run_id = started.json()["run_id"]
     async with app.state.sessions() as session:
         run = await session.get(Run, run_id)
         assert run is not None
-        assert run.for_project_id == await _project_id(app)  # its cost is acme's
+        assert (run.project_id, run.built_in) == (await _project_id(app), True)  # its cost is acme's
     assert (await client.post(f"{BASE}/always/analyze")).status_code == HTTPStatus.CONFLICT  # one at a time
 
     read = await client.get(f"/api/v1/runner/runs/{run_id}/experiment")
@@ -208,7 +225,7 @@ async def test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_t
 
     assert started.status_code == HTTPStatus.CREATED, started.text
     workflow_type, spec = temporal.started[-1]
-    assert (workflow_type, spec.project, spec.subject) == ("edit", FACTORY_PROJECT, PROJECT)
+    assert (workflow_type, spec.project, spec.built_in) == ("edit", PROJECT, True)
     assert said in spec.task.body
     assert REPORT["report"] in spec.task.body
     assert "ship, directional" in spec.task.body

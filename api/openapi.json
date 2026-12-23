@@ -1,59 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AbandonIn": {
-        "properties": {
-          "close_pr": {
-            "default": false,
-            "title": "Close Pr",
-            "type": "boolean"
-          }
-        },
-        "title": "AbandonIn",
-        "type": "object"
-      },
-      "Abandoned": {
-        "properties": {
-          "closed_prs": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Closed Prs",
-            "type": "array"
-          },
-          "pr_errors": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Pr Errors",
-            "type": "array"
-          },
-          "stopped_run": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stopped Run"
-          },
-          "task_key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Task Key"
-          }
-        },
-        "title": "Abandoned",
-        "type": "object"
-      },
       "Access": {
         "enum": [
           "read",
@@ -248,6 +195,52 @@
         ],
         "title": "AgentCommand",
         "type": "object"
+      },
+      "AgentPage": {
+        "description": "A page of the docs for agents, by its path under `/docs/agents/<version>/`.",
+        "enum": [
+          "fact.md",
+          "project-folder.md",
+          "config.md",
+          "workflows.md",
+          "sandboxes.md",
+          "check.md",
+          "examples.md",
+          "sdk.md",
+          "api.md",
+          "planning.md"
+        ],
+        "title": "AgentPage",
+        "type": "string"
+      },
+      "AgentsOut": {
+        "description": "What a prompt fact gives a person's coding agent names: fact's docs for agents and the check, at this factory.",
+        "properties": {
+          "check_command": {
+            "title": "Check Command",
+            "type": "string"
+          },
+          "docs_url": {
+            "title": "Docs Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "docs_url",
+          "check_command"
+        ],
+        "title": "AgentsOut",
+        "type": "object"
+      },
+      "AnswerAction": {
+        "description": "An answer to a held task, as its card gives it: Reschedule, Done or Drop.",
+        "enum": [
+          "reschedule",
+          "done",
+          "drop"
+        ],
+        "title": "AnswerAction",
+        "type": "string"
       },
       "ApiTokenCreate": {
         "properties": {
@@ -601,6 +594,20 @@
           "key"
         ],
         "title": "ArtifactWrite",
+        "type": "object"
+      },
+      "ArtifactWritten": {
+        "description": "Whether an output stream follows the step now: its runner uploads live output less often while none does.",
+        "properties": {
+          "followed": {
+            "title": "Followed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "followed"
+        ],
+        "title": "ArtifactWritten",
         "type": "object"
       },
       "AttemptRuns": {
@@ -1738,6 +1745,11 @@
       "DropIn": {
         "description": "Why the person drops the task, if they say.",
         "properties": {
+          "chat": {
+            "default": false,
+            "title": "Chat",
+            "type": "boolean"
+          },
           "note": {
             "default": "",
             "maxLength": 4000,
@@ -4248,8 +4260,23 @@
         "type": "string"
       },
       "Onboarding": {
-        "description": "Where a project's setup stands, beside its edit (`GET /projects/{project}/edit`).",
+        "description": "Where a project's onboarding stands, and what the prompt for the person's agent is written from.",
         "properties": {
+          "access_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Problem"
+          },
+          "check_command": {
+            "title": "Check Command",
+            "type": "string"
+          },
           "config_problem": {
             "anyOf": [
               {
@@ -4261,25 +4288,80 @@
             ],
             "title": "Config Problem"
           },
+          "default_branch": {
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "docs_pages": {
+            "items": {
+              "$ref": "#/components/schemas/AgentPage"
+            },
+            "title": "Docs Pages",
+            "type": "array"
+          },
+          "docs_url": {
+            "title": "Docs Url",
+            "type": "string"
+          },
+          "fact_version": {
+            "title": "Fact Version",
+            "type": "string"
+          },
+          "home": {
+            "title": "Home",
+            "type": "string"
+          },
           "project": {
             "title": "Project",
             "type": "string"
           },
+          "runner_pool": {
+            "title": "Runner Pool",
+            "type": "string"
+          },
+          "starter_files": {
+            "items": {
+              "$ref": "#/components/schemas/StarterFile"
+            },
+            "title": "Starter Files",
+            "type": "array"
+          },
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "task_source": {
+            "enum": [
+              "github",
+              "internal"
+            ],
+            "title": "Task Source",
+            "type": "string"
+          },
+          "webhooks": {
+            "title": "Webhooks",
+            "type": "boolean"
           }
         },
         "required": [
           "project",
-          "status"
+          "status",
+          "home",
+          "default_branch",
+          "task_source",
+          "runner_pool",
+          "fact_version",
+          "docs_url",
+          "docs_pages",
+          "check_command",
+          "webhooks"
         ],
         "title": "Onboarding",
         "type": "object"
       },
       "OnboardingChoices": {
         "additionalProperties": false,
-        "description": "New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a task are read with `stored`.",
+        "description": "New project's options, which the starter `project.yaml` is written from where the home has none.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a project are read with `stored`.",
         "properties": {
           "task_source": {
             "default": "github",
@@ -4639,11 +4721,16 @@
         "type": "object"
       },
       "PinnedOut": {
-        "description": "A project version open runs are pinned to: its build id and the home SHA it was loaded at.",
+        "description": "A project version open runs are pinned to: its build id and the home SHA it was loaded at.\n\n`built_in`: fact's built-in workflows served for the project (`builtin-<project>`), at the factory SHA.",
         "properties": {
           "build_id": {
             "title": "Build Id",
             "type": "string"
+          },
+          "built_in": {
+            "default": false,
+            "title": "Built In",
+            "type": "boolean"
           },
           "config_version": {
             "anyOf": [
@@ -4679,6 +4766,55 @@
           "config_version"
         ],
         "title": "PinnedOut",
+        "type": "object"
+      },
+      "PlanEnded": {
+        "description": "What the route did: the runs it stopped at their gate, and the PRs it closed (`owner/repo#n`).",
+        "properties": {
+          "closed_prs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Closed Prs",
+            "type": "array"
+          },
+          "stopped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stopped",
+            "type": "array"
+          }
+        },
+        "title": "PlanEnded",
+        "type": "object"
+      },
+      "PlanEnding": {
+        "description": "What the API does with a committed plan's task beyond the tracker writes (`fact.api.routers.plan_endings`).\n\n`run_id` is the committing planning run; `subject` and `answer` are its proposal's.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectFate"
+          }
+        },
+        "required": [
+          "run_id",
+          "subject"
+        ],
+        "title": "PlanEnding",
         "type": "object"
       },
       "PlanIn": {
@@ -5370,6 +5506,7 @@
           "repository_to_confirm",
           "no_runner",
           "runner_problem",
+          "pool_misconfigured",
           "deprecated_config",
           "pool_reserve",
           "budget_reached",
@@ -5486,142 +5623,6 @@
           "home"
         ],
         "title": "ProjectCreate",
-        "type": "object"
-      },
-      "ProjectCreated": {
-        "description": "The project: `active` when its home had a valid `.fact/`, else `onboarding` with its setup task and run.",
-        "properties": {
-          "access": {
-            "default": "read",
-            "enum": [
-              "read",
-              "write",
-              "admin"
-            ],
-            "title": "Access",
-            "type": "string"
-          },
-          "config_pushes": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ConfigPushes"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "first_sync_requested": {
-            "default": false,
-            "title": "First Sync Requested",
-            "type": "boolean"
-          },
-          "held": {
-            "items": {
-              "$ref": "#/components/schemas/RunsHeld"
-            },
-            "title": "Held",
-            "type": "array"
-          },
-          "home_repo": {
-            "title": "Home Repo",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "open_runs": {
-            "default": 0,
-            "title": "Open Runs",
-            "type": "integer"
-          },
-          "path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Path"
-          },
-          "paused": {
-            "default": false,
-            "title": "Paused",
-            "type": "boolean"
-          },
-          "repositories": {
-            "items": {
-              "$ref": "#/components/schemas/RepositoryOut"
-            },
-            "title": "Repositories",
-            "type": "array"
-          },
-          "run_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Run Id"
-          },
-          "start_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start Error"
-          },
-          "status": {
-            "default": "active",
-            "enum": [
-              "onboarding",
-              "active"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "task_key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Task Key"
-          },
-          "visibility": {
-            "default": "private",
-            "enum": [
-              "private",
-              "public"
-            ],
-            "title": "Visibility",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "home_repo",
-          "repositories"
-        ],
-        "title": "ProjectCreated",
         "type": "object"
       },
       "ProjectDeletion": {
@@ -6162,6 +6163,11 @@
       },
       "ProjectVersionOut": {
         "properties": {
+          "built_in": {
+            "default": false,
+            "title": "Built In",
+            "type": "boolean"
+          },
           "home_sha": {
             "title": "Home Sha",
             "type": "string"
@@ -8250,6 +8256,7 @@
           "scheduler",
           "plan",
           "score",
+          "restart",
           "benchmark"
         ],
         "title": "RunTrigger",
@@ -8398,6 +8405,45 @@
         ],
         "title": "RunWait",
         "type": "string"
+      },
+      "RunnerConfigurationErrorIn": {
+        "properties": {
+          "machine": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RunnerConfigurationErrorIn",
+        "type": "object"
       },
       "RunnerHeartbeatIn": {
         "properties": {
@@ -10003,7 +10049,7 @@
         "type": "object"
       },
       "SlotRequest": {
-        "description": "A run whose long wait ended with work to do, asking for a slot: granted before any new task, oldest first.",
+        "description": "A run asking for a slot, its long wait over or a restart: granted before any new task, oldest first.",
         "properties": {
           "asked_at": {
             "format": "date-time",
@@ -10013,6 +10059,11 @@
           "project": {
             "title": "Project",
             "type": "string"
+          },
+          "restart": {
+            "default": false,
+            "title": "Restart",
+            "type": "boolean"
           },
           "run_id": {
             "title": "Run Id",
@@ -10248,12 +10299,17 @@
         "type": "string"
       },
       "StartedRun": {
-        "description": "A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.",
+        "description": "A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.\n\n`waiting`: it is open and waits at a gate for a person's answer; `in_review`: its change set is open, its PRs\nneither merged nor closed.",
         "properties": {
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "in_review": {
+            "default": false,
+            "title": "In Review",
+            "type": "boolean"
           },
           "open": {
             "title": "Open",
@@ -10271,6 +10327,11 @@
             "default": "",
             "title": "Url",
             "type": "string"
+          },
+          "waiting": {
+            "default": false,
+            "title": "Waiting",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10294,6 +10355,24 @@
           }
         },
         "title": "StartedTasks",
+        "type": "object"
+      },
+      "StarterFile": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "StarterFile",
         "type": "object"
       },
       "SteeringDelivery": {
@@ -11170,6 +11249,18 @@
         "title": "Stopped",
         "type": "object"
       },
+      "SubjectFate": {
+        "description": "What a planning session's commit does with the tracker task the session is on.",
+        "enum": [
+          "stays",
+          "goes_on",
+          "waits",
+          "updated",
+          "replaced"
+        ],
+        "title": "SubjectFate",
+        "type": "string"
+      },
       "TargetResult": {
         "description": "Where a scored run's result is in one repository.\n\nA live run's last pushed head (`head`, its base found in the clone); a dry run's base with its bundle applied\n(`base` and `bundle`, an artifact key); neither: the run left no result there.",
         "properties": {
@@ -11359,6 +11450,27 @@
           "executor"
         ],
         "title": "TargetStep",
+        "type": "object"
+      },
+      "TaskAnswer": {
+        "description": "The answer a chat on a task proposes for it: the person edits the instructions and sends it in one click.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/AnswerAction",
+            "description": "reschedule, done or drop, as the task's card offers them"
+          },
+          "instructions": {
+            "default": "",
+            "description": "What the task's next run should do, agreed with the person, whole: for reschedule (or done)",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "TaskAnswer",
         "type": "object"
       },
       "TaskDetail": {
@@ -12915,6 +13027,9 @@
       },
       "VersionOut": {
         "properties": {
+          "agents": {
+            "$ref": "#/components/schemas/AgentsOut"
+          },
           "demo": {
             "anyOf": [
               {
@@ -12958,7 +13073,8 @@
           "fact_version",
           "factory_sha",
           "open",
-          "telemetry"
+          "telemetry",
+          "agents"
         ],
         "title": "VersionOut",
         "type": "object"
@@ -14054,7 +14170,7 @@
     },
     "/api/v1/artifact-writes": {
       "post": {
-        "description": "Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.\n\nSent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at\nstorage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).",
+        "description": "Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.\n\nSent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would find it\nonly at its slow fallback look. Stores nothing. Another pool's run is refused (403), any other file (400).\n\n`followed` tells whether a stream of this API process follows any of the step's live outputs.",
         "operationId": "artifact_written_api_v1_artifact_writes_post",
         "requestBody": {
           "content": {
@@ -14067,7 +14183,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactWritten"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {
@@ -15244,7 +15367,7 @@
         "summary": "List Projects"
       },
       "post": {
-        "description": "Register the project; make it live if its home is set up already, else open its setup task and start it.",
+        "description": "Register the project `onboarding`, or `active` if its home is set up already; nothing runs for it.",
         "operationId": "create_project_api_v1_projects_post",
         "requestBody": {
           "content": {
@@ -15261,7 +15384,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectCreated"
+                  "$ref": "#/components/schemas/ProjectOut"
                 }
               }
             },
@@ -15359,56 +15482,6 @@
           }
         },
         "summary": "Get Project"
-      }
-    },
-    "/api/v1/projects/{project}/abandon": {
-      "post": {
-        "description": "Stop the setup's run if it goes, close its PRs (`close_pr`), close the task not planned, delete the project.",
-        "operationId": "abandon_api_v1_projects__project__abandon_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AbandonIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Abandoned"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Abandon"
       }
     },
     "/api/v1/projects/{project}/benchmarks": {
@@ -16321,7 +16394,7 @@
     },
     "/api/v1/projects/{project}/experiments/{name}/analyze": {
       "post": {
-        "description": "Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs.",
+        "description": "Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs.",
         "operationId": "analyze_experiment_api_v1_projects__project__experiments__name__analyze_post",
         "parameters": [
           {
@@ -16862,7 +16935,7 @@
     },
     "/api/v1/projects/{project}/onboarding": {
       "get": {
-        "description": "Return whether the project is onboarding, and what is wrong with the `.fact/` its home has, if anything.",
+        "description": "Return whether the project is onboarding, what is wrong with its home's `.fact/`, and its prompt's facts.",
         "operationId": "get_onboarding_api_v1_projects__project__onboarding_get",
         "parameters": [
           {
@@ -16898,6 +16971,46 @@
           }
         },
         "summary": "Get Onboarding"
+      }
+    },
+    "/api/v1/projects/{project}/onboarding/check": {
+      "post": {
+        "description": "Read the home's `.fact/project.yaml` again and make the project live if it reads now (Check again).",
+        "operationId": "check_onboarding_api_v1_projects__project__onboarding_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Onboarding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Onboarding"
       }
     },
     "/api/v1/projects/{project}/open-tasks": {
@@ -18354,7 +18467,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/drop": {
       "post": {
-        "description": "Drop the task: close it as not planned (an issue `not_planned` with a comment, an internal task `dropped`).\n\nRefused (409) unless it is an open idea, planned or ready task with no run going and no change set open, and\nneither a scheduled task nor a planning session task. The mirror holds it closed when this answers.",
+        "description": "Drop the task: close it as not planned (an issue `not_planned` with a comment, an internal task `dropped`).\n\nRefused (409) unless it is an open idea, planned or ready task with no run going and no change set open, and\nneither a scheduled task nor a planning session task; from its chat (`chat`), a held one too, the chat's run going.\nIts open chat is settled first. The mirror holds it closed when this answers.",
         "operationId": "drop_task_api_v1_projects__project__tasks__key__drop_post",
         "parameters": [
           {
@@ -18543,6 +18656,65 @@
         "summary": "Plan Task"
       }
     },
+    "/api/v1/projects/{project}/tasks/{key}/plan-ending": {
+      "post": {
+        "description": "Do what the committed plan says of its task beyond the tracker writes (module docstring).",
+        "operationId": "end_plan_subject_api_v1_projects__project__tasks__key__plan_ending_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanEnding"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanEnded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Plan Subject"
+      }
+    },
     "/api/v1/projects/{project}/tasks/{key}/planned": {
       "post": {
         "description": "Turn the scheduled task off: `fact:planned` on its row, so it ignores its fires; 422 for any other task.",
@@ -18643,7 +18815,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/release": {
       "post": {
-        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that\nis not held changes nothing. A human task is closed as completed instead (`_done_human`). Non-empty `instructions`\nare stored for the task's next run in the same transaction, the signed-in person their author\n(`fact.api.run_instructions`). The body may be empty.",
+        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. The task's open chat\nis settled first (`fact.api.chat_answers.settle_chat`), but a release that is refused leaves it open. Releasing a\ntask that is not held changes nothing more. A human task is closed as completed instead (`_done_human`). Non-empty\n`instructions` are stored for the task's next run in the same transaction, the signed-in person their author\n(`fact.api.run_instructions`). The body may be empty.",
         "operationId": "release_task_api_v1_projects__project__tasks__key__release_post",
         "parameters": [
           {
@@ -19353,7 +19525,7 @@
     },
     "/api/v1/runner/projects": {
       "get": {
-        "description": "List the projects the runner loads, by name: those of its pools (onboarding included), and the factory's, with their pushes.",
+        "description": "List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.",
         "operationId": "runner_projects_api_v1_runner_projects_get",
         "responses": {
           "200": {
@@ -19598,7 +19770,7 @@
     },
     "/api/v1/runner/runs/{run_id}/experiment": {
       "get": {
-        "description": "Return what the analysis run analyses: its task's experiment of the project it works for.",
+        "description": "Return what the analysis run analyses: its task's experiment of its project.",
         "operationId": "read_experiment_api_v1_runner_runs__run_id__experiment_get",
         "parameters": [
           {
@@ -20777,7 +20949,7 @@
     },
     "/api/v1/runs/{run_id}/exposures/{experiment}": {
       "put": {
-        "description": "Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent).",
+        "description": "Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent); 409 if built in.",
         "operationId": "record_exposure_api_v1_runs__run_id__exposures__experiment__put",
         "parameters": [
           {
@@ -21002,7 +21174,7 @@
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare": {
       "post": {
-        "description": "Prepare the person's session of the gate's chat, kept under the project it works for; none once it closed.",
+        "description": "Prepare the person's session of the gate's chat, kept under its task's project; none once it closed.",
         "operationId": "prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post",
         "parameters": [
           {
@@ -21441,6 +21613,56 @@
           }
         },
         "summary": "Report Commands"
+      }
+    },
+    "/api/v1/runs/{run_id}/runner-configuration-error": {
+      "post": {
+        "description": "Pause the run's pool until a person resumes it: one of its machines is not set up for its work.",
+        "operationId": "pause_misconfigured_pool_api_v1_runs__run_id__runner_configuration_error_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunnerConfigurationErrorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolPause"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Misconfigured Pool"
       }
     },
     "/api/v1/runs/{run_id}/scores": {

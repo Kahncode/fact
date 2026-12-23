@@ -1,9 +1,10 @@
 import { expect, test } from "./fixtures";
 
-// A new project's setup against the seeded API (`scripts/seeded_api.py`): `widgets` is onboarding with its PR open, and
-// the stand-in for the `onboard` workflow (`scripts/seeded_edit.py`) answers the session of a project created here.
+// A new project's onboarding against the seeded API (`scripts/seeded_api.py`): `widgets` is onboarding with nothing
+// run for it, `example/broken`'s `.fact/project.yaml` does not read, `example/shop`'s does, and `empty` is live. Its
+// fake GitHub sends no webhook, so the page has Check again.
 
-test("an onboarding project opens on its setup, waiting for its PR to be merged", async ({
+test("an onboarding project opens on its checklist, with the prompt for the person's agent", async ({
   page,
 }) => {
   await page.goto("/projects");
@@ -13,31 +14,36 @@ test("an onboarding project opens on its setup, waiting for its PR to be merged"
   await expect(page).toHaveURL(/\/projects\/widgets\/onboarding$/);
 
   await expect(page.getByRole("heading", { name: "Set up widgets" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "pnpm test", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Review PR" })).toHaveAttribute(
-    "href",
-    "https://github.com/example/widgets/pull/3",
-  );
-  await expect(page.getByText("Waiting for the PR to be merged")).toBeVisible();
-  await expect(page.locator("main")).not.toContainText(/_factory|paid by|Open the step/);
+  const prompt = page.getByLabel("The prompt", { exact: true });
+  await expect(prompt).toContainText("the project `widgets`");
+  await expect(prompt).toContainText("runner pool `default`");
+  await expect(prompt).toContainText("fact-check .fact");
+  await expect(page.getByRole("button", { name: "Copy prompt" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check again" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abandon" })).toBeVisible();
 });
 
-test("a new project is set up in a chat, which changes the config and opens the PR", async ({
+test("a home whose config does not read says what is wrong, with a prompt to fix it", async ({
   page,
 }) => {
   await page.goto("/new/project");
-  await page.getByRole("radio", { name: "example/no-config" }).check();
+  await page.getByRole("radio", { name: "example/broken" }).check();
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page).toHaveURL(/\/projects\/no-config\/onboarding$/);
+  await expect(page).toHaveURL(/\/projects\/broken\/onboarding$/);
 
-  await expect(page.getByRole("cell", { name: "pnpm test", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open PR" })).toBeEnabled();
-  await page.getByRole("textbox", { name: "Message" }).fill("Run the e2e tests too");
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Run the e2e tests too")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("does not read");
+  await expect(page.getByLabel("The prompt", { exact: true })).toContainText("What fact says");
+});
 
-  await page.getByRole("button", { name: "Open PR" }).click();
-  await expect(page.getByText("Waiting for the PR to be merged")).toBeVisible();
+test("a home that already reads opens on Connect a runner", async ({ page }) => {
+  await page.goto("/new/project");
+  await page.getByRole("radio", { name: "example/shop" }).check();
+  await page.getByRole("button", { name: "Create project" }).click();
+
+  await expect(page).toHaveURL(/\/projects\/shop\/onboarding$/);
+  await expect(page.getByRole("heading", { name: "shop is live" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Connect a runner to shop/ })).toBeVisible();
+  await expect(page.getByLabel("The prompt", { exact: true })).toHaveCount(0);
 });
 
 test("a live project's setup ends on Connect a runner, and Connect later opens its Home", async ({

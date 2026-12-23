@@ -20,7 +20,7 @@ A step that resumes its session needs a harness that declares `resume`: an `Inte
 
 A harness value references a secret by name only (`secret("CLAUDE_CODE_OAUTH_TOKEN")`), so no value reaches a Temporal payload. The runner fills it when it starts the command, gives it to that command alone, and scrubs it from the step's log, transcripts and result.
 
-A runner refuses a project version whose harnesses reference a secret it cannot supply. A secret removed since then ends the step `failed_error` as a credential error, which is not tried again. Where values come from is in [secrets.md](secrets.md).
+A secret the runner cannot supply ends the session `credential_error` before it starts, naming the secret, and never refuses the project version. It is a [runner configuration error](runner-pools.md#runner-configuration-errors). Where values come from is in [secrets.md](secrets.md).
 
 On a `local` runner the command also inherits the worker's environment.
 
@@ -30,7 +30,7 @@ A step's prompt is `.fact/prompts/<name>.md` of the home repository, read from t
 
 Reading it from the clone makes a prompt change travel with the code change on the same branch and be reviewed in the same PR. A prompt the home lacks comes from its base's `.fact/` (`extends`).
 
-A run of the factory project reads its prompts from `factory/.fact/` of the worker's own version, never from the workspace, which holds another project's repository.
+A run of one of fact's [built-in workflows](builtin-workflows.md) reads its prompts from `builtin/.fact/` of the worker's own version, and a run of the factory project from `factory/.fact/`, never from the workspace, which holds the project's repository.
 
 ### The task block
 
@@ -88,7 +88,7 @@ A step declared `writes=False` never checkpoints. One that moved a branch head g
 | `answered`, but the answer does not match its schema or is over 64 KiB | `failed_error` |
 | `no_answer` | `failed_error` |
 | `no_answer` at the turn limit | `stopped_by_monitor` |
-| `credential_error` | `failed_error`, marked `session_end: credential_error` |
+| `credential_error` | `failed_error`, marked `session_end: credential_error`; `missing_secrets` names the secrets the machine lacks, when that is why |
 | `rate_limited` | `failed_error`, naming the limit and its reset when known |
 | `error`, a command that cannot start, no result written | `failed_error` |
 
@@ -106,7 +106,8 @@ Temporal never retries an agent step. `AgentSteps.session` decides (`sdk/src/fac
 
 - **Interrupted worker**: the worker stopped or died during the session. The session is resumed, at most once. The heartbeats carry the session id, so a dead worker's session is found.
 - **Retryable block**: the agent answered `blocked` with `retryable: true`. The session is resumed after a durable 2 minute timer, under the same limit of one resume.
-- **`failed_error`**: tried once more, counted apart, resuming the session when there is one. A credential error is not.
+- **`failed_error`**: tried once more, counted apart, resuming the session when there is one.
+- **Runner configuration error** (`session_end: credential_error`): no retry; the pool is paused, and once a person resumed it the run resumes the session, or starts it again when nothing ran ([runner pools](runner-pools.md#runner-configuration-errors)).
 - **Usage limit** (`session_end: rate_limited`): no retry; the run waits for the reset and resumes the session, as often as it is refused ([usage](#usage)).
 - **The turn limit, a timeout, any other block**: final.
 
@@ -130,7 +131,7 @@ A session the usage limit refused is no failure (`sdk/src/fact/sdk/pool_holds.py
 
 The refusal takes no error retry and no resume, counts toward no failure cap and sends no notification. Every harness that reports `rate_limited` goes through it, so no workflow handles usage.
 
-The timer comes on top of the pause because a run the pause does not hold (planning, onboarding, a run a person started during the pause) would otherwise resume at once into the same refusal, as would any run whose runner could not write the pause.
+The timer comes on top of the pause because a run the pause does not hold (planning, AI edit, a run a person started during the pause) would otherwise resume at once into the same refusal, as would any run whose runner could not write the pause.
 
 ## Asking a person
 

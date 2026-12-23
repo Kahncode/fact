@@ -42,6 +42,19 @@ describe("the site's Worker", () => {
     expect(e.served).toEqual(["/subscribe/failed/"]);
   });
 
+  it("answers the docs for agents as Markdown, their folder with its index.md", async () => {
+    const e = env();
+    for (const path of ["/docs/agents/", "/docs/agents", "/docs/agents/sdk.md"]) {
+      const response = await worker.fetch(new Request(`${SITE}${path}`), e);
+      expect(response.headers.get("Content-Type")).toBe("text/markdown; charset=utf-8");
+    }
+    expect(e.served).toEqual([
+      "/docs/agents/index.md",
+      "/docs/agents/index.md",
+      "/docs/agents/sdk.md",
+    ]);
+  });
+
   it("answers 404 for another path under /api/", async () => {
     const response = await worker.fetch(new Request(`${SITE}/api/nope`), env());
     expect(response.status).toBe(404);

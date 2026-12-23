@@ -12,7 +12,7 @@ from fact.api.routers.project_settings import forget_workflows
 from fact.core.db import database_url
 from fact.core.github.permissions import MAINTAINERS
 from fact.core.local_auth import auth_headers
-from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
+from fact.core.settings import CONFIG_VAR, ENV_VAR, REPO_ROOT, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
@@ -99,6 +99,7 @@ def settings(
         encoding="utf-8",
     )
     monkeypatch.setenv(CONFIG_VAR, str(config))
+    monkeypatch.setenv(ENV_VAR, AppEnv.TEST.value)  # its logging: tracebacks cheap enough for a workflow
     reset_settings()
     settings = Settings()
     if migrated_postgres is None:  # SQLite: start from a copy of the template, so the app's upgrade is a no-op

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from fact.cli import machine_size, runner_docker
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.runner_home import Home
 from fact.cli.runner_service import ServiceState
@@ -79,7 +80,7 @@ def error_reports(data: dict[str, Any]) -> str:
 
 
 def status_lines(home: Home, now: datetime | None = None, *, service: ServiceState | None = None) -> list[str]:
-    """Return what `fact runner status` prints: the home, the service, whether a runner runs, its error reports, each pool."""
+    """Return what `fact runner status` prints: the home, the service, the runner, its error reports, each pool, Docker."""
     data = home.read()
     entries = home.entries(data)
     running = runner_running(home.folder)
@@ -94,6 +95,8 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
     if not entries:
         return [*lines, "No pool: `fact runner join --api <url> --pool <project>/<pool> --token <token>`"]
     beats = heartbeats(home.folder, now or datetime.now(UTC)) if running else []
+    in_docker = any(entry.get("type", "docker") == "docker" for entry in entries)
+    docker = machine_size.docker() if in_docker else None
     for entry in entries:
         pool = entry.get("pool", "?")
         # the newest heartbeat the API took, as the API holds it: the one generation advertising counts the machine
@@ -103,12 +106,14 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
             f"{pool}: {'connected' if seen else 'not connected'}, {entry.get('type', 'docker')}, "
             f"{len(runs)} run(s){': ' + ', '.join(runs) if runs else ''}"
         )
+        if entry.get("type", "docker") == "docker":
+            lines.append(f"  Docker: {runner_docker.described(docker)}")
         if home.token(entry) is None:
             lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
         if missing := sorted({s for p in seen for s in p.get("missing_secrets", [])}):
             target = pool_env_file(home.folder, pool)
             lines.append(f"  missing secret(s) {', '.join(missing)}: add each to {home.dotenv} or {target}")
-    return lines
+    return [*lines, *(runner_docker.status_notices(docker) if in_docker else [])]
 
 
 def wait_stopped(folder: Path, *, timeout_s: float = STOP_WAIT_S) -> bool:

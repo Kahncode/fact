@@ -62,6 +62,10 @@ class Broker:
         for woken in self._watches.get(name, ()):
             woken.set()
 
+    def watched(self, *names: str) -> bool:
+        """Tell whether anyone in this process watches one of `names`."""
+        return any(name in self._watches for name in names)
+
     @contextmanager
     def watch(self, *names: str) -> Iterator[asyncio.Event]:
         """Return an event set whenever one of `names` is touched; the watcher clears it before it looks again."""

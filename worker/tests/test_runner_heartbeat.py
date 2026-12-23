@@ -3,21 +3,26 @@
 from pathlib import Path
 
 import httpx
+import pytest
 from fact.core.version import VERSION
 from fact.worker.capacity import Advertiser
 from fact.worker.machine_slots import MachineSlots
 from fact.worker.slots import Slots
 
 
-async def test_each_pool_carries_its_held_runs_the_version_and_the_secret_names_it_lacks(tmp_path: Path) -> None:
+async def test_each_pool_carries_its_held_runs_the_version_and_the_secret_names_it_lacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("LACKED_KEY_FOR_THIS_TEST", raising=False)
+    monkeypatch.setenv("HELD_KEY_FOR_THIS_TEST", "held")
     slots = Slots("acme/docker", MachineSlots(2), tmp_path / "slots.json")
     slots.claim("run-b", "wf-b")
     slots.claim("run-a", "wf-a")
-    missing = {"acme/docker": ["CODEX_API_KEY"]}
+    named = {"acme/docker": ["HELD_KEY_FOR_THIS_TEST", "LACKED_KEY_FOR_THIS_TEST"]}
     async with httpx.AsyncClient() as http:
-        advertiser = Advertiser(http, "http://api.test", "pc-1", {"acme/docker": slots}, missing=missing)
+        advertiser = Advertiser(http, "http://api.test", "pc-1", {"acme/docker": slots}, harness_secrets=named)
 
         (pool,) = advertiser.heartbeat()["pools"]
 
     assert (pool["free"], pool["runs"], pool["version"]) == (0, ["run-a", "run-b"], VERSION)
-    assert pool["missing_secrets"] == ["CODEX_API_KEY"]  # names only: the runner never sends a value
+    assert pool["missing_secrets"] == ["LACKED_KEY_FOR_THIS_TEST"]  # names only: the runner never sends a value

@@ -8,8 +8,9 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // only /api/ reaches the Worker first; every other path is answered from dist/ without running it
-    "run_worker_first": ["/api/*"],
+    // only /api/ and the docs for agents (a folder answers its index.md, src/agent-docs.ts) reach the Worker first;
+    // every other path is answered from dist/ without running it
+    "run_worker_first": ["/api/*", "/docs/agents", "/docs/agents/*"],
   },
   // the signup's variables and secrets are set in the dashboard, never here: a deploy keeps them
   "keep_vars": true,

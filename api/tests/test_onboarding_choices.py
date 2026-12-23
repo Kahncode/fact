@@ -1,10 +1,5 @@
-"""
-New project's choices on the setup task, fact's labels once the project is live, and who acts on its setup.
-
-The run belongs to the factory project, but takes its access from its subject (`docs/spec/onboarding.md`, Who acts on
-it): the registrant, the subject's admin with no role on `_factory`, talks to it and stops it; the subject's viewers read
-it; anyone else does not see it.
-"""
+# ruff: noqa: F811 - fixtures imported from onboarding_env by name
+"""New project's choices: those it does not offer refused, fact's labels once the project is live, its product events."""
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -15,24 +10,18 @@ import pytest
 from analytics_stub import StubPostHog
 from fact.api import organizations
 from fact.api.analytics import AnalyticsEvent
-from fact.api.mirror.store import find
 from fact.api.onboarding_activation import activate_waiting
 from fact.core.access_models import User
-from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
-from fact.core.gates import SessionAck, SessionAction
+from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Project
-from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from onboarding_env import HOME, KEY, NAME, FakeHome, FakeSchedules
+from onboarding_env import HOME, NAME, FakeHome, FakeTemporal, temporal  # noqa: F401 - fixtures
 from people import cookie_headers, person
-from routing_env import FakeRoute
-from run_start_env import Connection, finish
 from sqlalchemy import select
 from task_repo import PROJECT_YAML, TASK_REPO
 
 CHOICES = {"task_source": "internal"}
-EDIT = f"/api/v1/projects/{NAME}/edit"
 
 
 @dataclass
@@ -59,43 +48,6 @@ def github(monkeypatch: pytest.MonkeyPatch) -> LabelledHome:
     return fake
 
 
-class FakeTemporal(FakeSchedules, FakeRoute):
-    """Start workflows, take messages and cancels, recording each."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.started: list[RunInput] = []
-        self.messages: list[str] = []
-        self.cancelled: list[str] = []
-
-    async def start_workflow(self, _type: str, arg: RunInput, **_kwargs: object) -> None:
-        self.started.append(arg)
-
-    def get_workflow_handle(self, workflow_id: str) -> FakeTemporal.Handle:
-        return FakeTemporal.Handle(self, workflow_id)
-
-    @dataclass
-    class Handle:
-        """A workflow's handle: its messages and its cancel are recorded."""
-
-        temporal: FakeTemporal
-        workflow_id: str
-
-        async def execute_update(self, _name: str, action: SessionAction, **_kwargs: object) -> SessionAck:
-            self.temporal.messages.append(action.text)
-            return SessionAck()
-
-        async def cancel(self, *, reason: str) -> None:  # noqa: ARG002
-            self.temporal.cancelled.append(self.workflow_id)
-
-
-@pytest.fixture
-def temporal(app: FastAPI) -> FakeTemporal:
-    fake = FakeTemporal()
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
-    return fake
-
-
 @pytest.fixture
 async def ada(app: FastAPI, github: LabelledHome) -> AsyncIterator[AsyncClient]:  # noqa: ARG001 - her admin on it
     async with _as(app, await person(app, "ada", login="ada")) as client:
@@ -107,33 +59,10 @@ def _as(app: FastAPI, cookie: str) -> AsyncClient:
     return AsyncClient(transport=transport, base_url="http://test", headers=cookie_headers(cookie, "http://test"))
 
 
-async def _register(ada: AsyncClient, choices: dict | None = None) -> str:
+async def _register(ada: AsyncClient, choices: dict | None = None) -> None:
     body = {"name": NAME, "home": HOME, **({"choices": choices} if choices is not None else {})}
     created = await ada.post("/api/v1/projects", json=body)
     assert created.status_code == HTTPStatus.CREATED, created.text
-    return created.json()["run_id"]
-
-
-async def test_the_choices_are_stored_on_the_task_and_every_run_of_it_takes_them(
-    app: FastAPI, client: AsyncClient, ada: AsyncClient, temporal: FakeTemporal
-) -> None:
-    run_id = await _register(ada, CHOICES)
-    await finish(client, run_id, "stopped")
-
-    restarted = await ada.post(EDIT, json={})
-
-    assert restarted.status_code == HTTPStatus.CREATED, restarted.text
-    assert [spec.onboarding_choices for spec in temporal.started] == [CHOICES, CHOICES]  # starting again reuses them
-    async with app.state.sessions() as session:
-        task = await find(session, KEY)
-        assert task is not None
-        assert task.onboarding_choices == CHOICES
-
-
-async def test_without_choices_new_projects_defaults_are_stored(ada: AsyncClient, temporal: FakeTemporal) -> None:
-    await _register(ada)
-
-    assert temporal.started[0].onboarding_choices == {"task_source": "github"}
 
 
 @pytest.mark.parametrize(
@@ -164,33 +93,6 @@ async def test_going_live_with_github_issues_as_the_tasks_creates_facts_labels(
     assert any('"fact:ready"' in body for body in github.created)
 
 
-async def test_the_registrant_talks_to_the_setup_and_stops_it(
-    app: FastAPI, ada: AsyncClient, temporal: FakeTemporal
-) -> None:
-    run_id = await _register(ada)
-    message = {"text": "Run the e2e tests too"}
-    async with _as(app, await person(app, "vic", {NAME: "viewer"})) as vic:
-        viewed = await vic.get(f"/api/v1/runs/{run_id}")
-        refused = [
-            await vic.post(f"/api/v1/runs/{run_id}/session/messages", json=message),
-            await vic.post(f"/api/v1/runs/{run_id}/stop", json={}),
-            await vic.post(EDIT, json={}),
-        ]
-    async with _as(app, await person(app, "eve")) as eve:
-        unseen = await eve.get(f"/api/v1/runs/{run_id}")
-
-    sent = await ada.post(f"/api/v1/runs/{run_id}/session/messages", json=message)
-    stopped = await ada.post(f"/api/v1/runs/{run_id}/stop", json={"reason": "later"})
-
-    assert viewed.status_code == HTTPStatus.OK, viewed.text  # its viewers read it
-    assert [r.status_code for r in refused] == [HTTPStatus.FORBIDDEN] * 3
-    assert unseen.status_code == HTTPStatus.NOT_FOUND
-    assert sent.is_success, sent.text
-    assert stopped.status_code == HTTPStatus.ACCEPTED, stopped.text
-    assert temporal.messages == [message["text"]]
-    assert temporal.cancelled == ["run-fact-_factory-edit-1-1"]
-
-
 async def _user_and_project(app: FastAPI, login: str) -> tuple[str, str]:
     async with app.state.sessions() as session:
         user_id = await session.scalar(select(User.id).where(User.supabase_id == login))
@@ -198,10 +100,10 @@ async def _user_and_project(app: FastAPI, login: str) -> tuple[str, str]:
     return str(user_id), str(project_id)
 
 
-async def test_new_project_sends_project_registered_with_its_choices_and_run_started_by_its_registrant(
+async def test_new_project_sends_project_registered_with_its_choices_and_starts_no_run(
     app: FastAPI, ada: AsyncClient, posthog: StubPostHog, temporal: FakeTemporal
 ) -> None:
-    run_id = await _register(ada, CHOICES)
+    await _register(ada, CHOICES)
 
     ada_id, project_id = await _user_and_project(app, "ada")
     registered = posthog.one(AnalyticsEvent.PROJECT_REGISTERED)
@@ -210,18 +112,7 @@ async def test_new_project_sends_project_registered_with_its_choices_and_run_sta
         {"project": project_id},
         {"task_source": "internal"},
     )
-    started = posthog.one(AnalyticsEvent.RUN_STARTED)
-    async with app.state.sessions() as session:
-        factory_id = await session.scalar(select(Project.id).where(Project.name == FACTORY_PROJECT))
-    assert (started.person, started.groups) == (ada_id, {"project": str(factory_id)})  # the run is the factory's
-    assert started.properties == {
-        "run_id": run_id,
-        "trigger": "plan",
-        "workflow": "onboard",
-        "pool_type": "runners",
-        "dry": False,
-    }
-    assert len(temporal.started) == 1
+    assert temporal.started == []
 
 
 @pytest.mark.usefixtures("temporal")

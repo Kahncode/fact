@@ -10,7 +10,7 @@ from fact.api.app import create_app
 from fact.core.local_auth import auth_headers
 from fact.core.models import Project
 from fact.core.runner_settings import RunnerPool, RunnerSettings
-from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
+from fact.core.settings import CONFIG_VAR, ENV_VAR, REPO_ROOT, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
@@ -70,6 +70,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     config = tmp_path / "fact.yaml"
     config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n", encoding="utf-8")
     monkeypatch.setenv(CONFIG_VAR, str(config))
+    monkeypatch.setenv(ENV_VAR, AppEnv.TEST.value)  # its logging: tracebacks cheap enough for a workflow
     reset_settings()
     yield Settings()
     reset_settings()

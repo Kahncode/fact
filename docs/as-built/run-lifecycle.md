@@ -16,7 +16,7 @@ Workflow code is replayed, so reading settings would let a configuration change 
 
 ## The default workspace
 
-The run's workspace is prepared the first time a step needs it. A project never passes a workspace to a step.
+The run's workspace is prepared the first time a step needs it. A project never passes a workspace to a step. A [restart](scheduler.md#slots) holds no slot yet, so it waits for one before the workspace is prepared.
 
 1. `prepare_workspace` gives the checkout. Agent sessions saved before a long wait are put back in it.
 2. Each repository's `setup` runs, before anything else touches the workspace. One that does not pass ends the run `needs_human` (`setup ended <outcome>: <summary>`).
@@ -71,7 +71,7 @@ Outcomes are the same for every workflow (`RunOutcome`). What a run produced is 
 | `nothing_to_do` | `steps()` returned and no output was recorded, or an agent said there was nothing to do and the only output is `tasks` |
 | `failed` | a required step failed, or a Temporal failure escaped `steps()` |
 | `needs_human` | a required step needs a person, a loop ran out of attempts, or a person stopped the run instead of answering a question |
-| `stopped` | a person stopped the run, or a planning session paused, idled out or was discarded |
+| `stopped` | a person stopped the run, a planning session paused, idled out, was discarded or was settled by an answer on its task, or a plan's commit ended the run at its gate |
 
 `steps()` returns None, or a `RunResult` to end another way. A required step that does not pass raises `RunEnded`, which the lifecycle turns into that end.
 
@@ -99,8 +99,9 @@ A planning run's end never closes or holds the task it plans when it ends `stopp
 - A change set left `open` sends `prs_ready`, except an editing session's PR, whose person reviews it already.
 - A change set fact merged itself sends nothing.
 - `nothing_to_do` sends `run_finished` as a warning.
-- Any other end sends `run_finished` only for a run a person started. A scheduler's run that ended well is routine progress.
+- Any other end sends `run_finished` only for a run a person started. A scheduler's run, or a restart, that ended well is routine progress.
 - A planning run's `stopped` sends nothing: its draft waits in Chats.
+- A run a plan's commit stopped at its gate sends nothing and does not hold its task ([Planning](planning.md#what-becomes-of-the-sessions-task)).
 
 ## Outputs
 
@@ -144,7 +145,7 @@ The note's key derives from the run's id. No column has to name it, and a retrie
 The next run gets the note of the task's latest finished run, whatever its outcome (`latest_handoff` in `api/src/fact/api/run_start.py`). It gets none in these cases:
 
 - That run left none: a forced stop, or a run whose end was recorded from Temporal.
-- It was a planning run whose draft was discarded.
+- It was a planning run whose draft was discarded, or settled by an answer on its task.
 - The task is a scheduled one: each of its runs is new work on a fresh branch.
 
 An older run's note is never used instead, because it describes an older state of the branch.
@@ -172,9 +173,9 @@ The next step that needs a workspace asks for a slot, prepares a fresh workspace
 
 Sessions are saved even on a runner's own machine, where the files would survive, so a resume never depends on the machine. A restore that fails is logged, and the resume then fails as for an unknown session.
 
-A paused pool holds a run going on the same way ([what a pause holds](runner-pools.md#what-a-pause-holds)): before each step that needs the runner it enters this wait and asks for a slot again.
+A paused pool holds a run going on the same way ([what a pause holds](runner-pools.md#what-a-pause-holds)): before each step that needs the runner it enters this wait and asks for a slot again. So does a run whose machine is not set up for its work, which paused the pool itself ([runner configuration errors](runner-pools.md#runner-configuration-errors)).
 
-The run asks for a slot through its run row (`wants_slot`) and waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new task. The request is on the row and the grant in Temporal's history, so both survive a worker restart. A light workspace gets its slot at once, past the pool's cap, because a person is waiting on it.
+The run asks for a slot through its run row (`wants_slot`) and waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new task. The request is on the row and the grant in Temporal's history, so both survive a worker restart. A light workspace gets its slot at once, past the pool's cap, because a person is waiting on it, except after a runner configuration error.
 
 A slot release or request the API refuses is logged and the run goes on: its work matters more than the cap.
 

@@ -14,7 +14,7 @@ The newest generation is the one with the greatest number. Only it records proje
 
 Why a number: a home SHA is known only once the worker has started, and "newest" must not depend on clocks.
 
-Both processes record what they serve in the one record: the control worker the factory project's home SHA, the runner its projects', their swaps and the projects it refused. The worker records the home SHAs because only it has loaded them; every later start then loads the same ones.
+Both processes record what they serve in the one record: the control worker the factory project's home SHA, the runner its projects', their swaps, the projects it refused and those it serves fact's [built-in workflows](builtin-workflows.md#serving) for. The worker records the home SHAs because only it has loaded them; every later start then loads the same ones.
 
 A worker refuses to start from another factory checkout than its generation's. An older generation started again, after a reboot for example, serves the runs pinned to it and takes no new ones.
 
@@ -32,7 +32,7 @@ A newest generation whose worker exits before that has failed to start. It is de
 
 ### When a generation stops
 
-The newest generation always runs. An older one runs while one of its versions, its replaced config versions included, is current, ramping or draining in Temporal, or has an open workflow of any sort pinned to it (a run, a chat, a hook). Every supervisor asks every 15 s, by the rules of `fact.core.version_drainage`. Each version is asked within its own 10 s, eight at a time, so many generations make the check longer, never "cannot tell".
+The newest generation always runs. An older one runs while one of its versions, its replaced config versions and the built-in workflows' included, is current, ramping or draining in Temporal, or has an open workflow of any sort pinned to it (a run, a chat, a hook). Every supervisor asks every 15 s, by the rules of `fact.core.version_drainage`. Each version is asked within its own 10 s, eight at a time, so many generations make the check longer, never "cannot tell".
 
 `fact dev` and `fact control` ask Temporal themselves. A runner whose Temporal connection uses a JWT (`temporal.jwt`) asks the API, `POST /api/v1/runner/versions-in-use` ([Runner credentials](runner-access.md), What a pool token reaches), which asks Temporal for it. A version of a project its pools no longer serve, or of a deleted one, is never named, so it keeps no generation: the runner can no longer serve it.
 
@@ -95,7 +95,7 @@ The new pin is prepared but not made current. The upgrade then goes through thre
 
 1. **Stopping.** The scheduler is turned off, and each open run is stopped with the reason `breaking upgrade`. Once all have ended, the open runs are listed again, as a start under way may have added one.
 2. **Upgrading.** The pin is made current and its generation started, and the API migrates. Once its worker is through its start, the older generations are stopped and forgotten.
-3. **Restarting.** Each stopped run's task is started again as a manual start that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
+3. **Restarting.** Each stopped run's task is started again as a [restart](scheduler.md#slots) that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
 
 A run that ended another way meanwhile (merged, closed, needing a person) is not started again. A start the API refuses is logged and skipped.
 
@@ -125,7 +125,7 @@ A run on an older version goes on there, computing, waiting for CI or waiting on
 
 The stop is graceful, with the reason `upgrade`. A run not stopped after `upgrade.stop_limit` (10 min) is terminated.
 
-Once the run shows `stopped`, its task starts again as a manual start, from the pushed branch and the PR. The new run gets the handoff note, except after a termination, which leaves none. A start the API refuses is recorded as a note and not repeated.
+Once the run shows `stopped`, its task starts again as a [restart](scheduler.md#slots), held by a pool's pause and the project's budget, from the pushed branch and the PR. The new run gets the handoff note, except after a termination, which leaves none. A start the API refuses is recorded as a note and not repeated.
 
 Each run is recorded through the API before it is asked to stop (`upgrade_restarts`). A control worker restarted part way then finds it, terminates it on time and starts its task.
 
@@ -141,7 +141,7 @@ A hosted deploy puts the new API in place while the old workers still call it, s
 4. It deploys. When the apply or the deploy fails and the API does not run the commit, it withdraws the upgrade (`DELETE`). A step that fails once the API runs it (the Supabase emails) withdraws nothing: the new version's control worker carries the upgrade out, as a withdraw would start the tasks again on the old workers.
 5. The control worker's cloud upgrade says at each check which version it serves, once the API's version is current there (`POST /api/v1/upgrade/breaking/served`). An open upgrade to that version, the API's own, is then carried out.
 
-Once the upgrade has ended, the task of each recorded run that shows `stopped` starts again as a manual start with `override_deps`, with its handoff note unless the run was terminated; a run that ended another way is only recorded, with a note. The upgrade's end is committed before any of these starts, so its own hold never refuses them. The pools then fill as after a halt's release.
+Once the upgrade has ended, the task of each recorded run that shows `stopped` starts again as a [restart](scheduler.md#slots) with `override_deps`, held by a pool's pause and the project's budget, with its handoff note unless the run was terminated; a run that ended another way is only recorded, with a note. The upgrade's end is committed before any of these starts, so its own hold never refuses them. The pools then fill as after a halt's release.
 
 The restarts run on the API's next call that moves the upgrade on: the deploy's withdraw, a read, or the control worker's next check.
 
@@ -159,7 +159,9 @@ When the API does not answer, or answers 404 from before these routes, nothing i
 
 `GET /api/v1/version` is public and read-only. It gives the API's fact version and factory SHA, where the UI and runners report errors, and the public address of Temporal.
 
-Its `open` lists every factory version with open runs, oldest first, with the project versions they are pinned to and when it stopped being current. A version this API never ran is named by the 12 characters of its build ids.
+Its `agents` is what a prompt for a person's coding agent names (`fact.core.agent_docs`, `fact.core.fact_check`): `docs_url`, the index of the [docs for agents](api.md#the-docs-for-agents) the API serves, on the factory's own address, and `check_command`, the one line that runs `fact-check .fact` with only `uv` at the API's commit, or at `main` when the commit is `unknown`.
+
+Its `open` lists every factory version with open runs, oldest first, with the project versions they are pinned to (`built_in` for fact's built-in workflows served for the project) and when it stopped being current. A version this API never ran is named by the 12 characters of its build ids.
 
 The API records its SHA at each start, in the table `factory_versions`, and marks the one current until then as superseded. Two instances starting on the same SHA both succeed.
 

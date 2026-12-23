@@ -1,0 +1,8 @@
+# sudo opens no login session, so tell Docker where the account's runtime folder is
+export XDG_RUNTIME_DIR=/run/user/$(id -u) &&
+
+# Starts a Docker of the account's own, now and from boot, and makes it the one its docker commands reach
+dockerd-rootless-setuptool.sh install &&
+
+# Checks that Docker now runs without root
+docker info --format '{{.SecurityOptions}}' | grep -q rootless

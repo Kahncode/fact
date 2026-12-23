@@ -226,3 +226,16 @@ async def test_a_runner_only_moves_its_timed_pause_later_and_never_shortens_a_pe
     assert temporal.started == []
     assert (await person.delete(PAUSE)).status_code == HTTPStatus.NO_CONTENT
     assert next(p for p in (await client.get("/api/v1/pools")).json() if p["name"] == POOL)["pause"] is None
+
+
+async def test_a_runner_configuration_error_holds_a_run_a_person_started_during_the_pause_before_it(
+    client: AsyncClient, person: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await person.put(PAUSE, json={"reason": "maintenance"})
+    mine = (await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})).json()["run_id"]
+    assert (len(temporal.started), await _hold(client, mine)) == (1, None)
+
+    raised = await client.post(f"/api/v1/runs/{mine}/runner-configuration-error", json={"reason": "no deploy key"})
+
+    assert raised.status_code == HTTPStatus.OK, raised.text
+    assert (await _hold(client, mine))["pool"] == POOL  # its next session would meet the same error

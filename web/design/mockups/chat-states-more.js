@@ -103,6 +103,28 @@
     };
   };
 
+  // a chat on a held task ending with an answer: Reschedule alone, no plan, sent from the composer in one click
+  const HELD_ROWS = [
+    M.user("Why does test_login time out?", { who: DATA.me.name }),
+    M.turn(["The checks' runner is slower than a laptop: the login waits 10 s for the session cookie and it takes 14 s there.", "I propose to reschedule it with a longer timeout."], { age: "3 min ago", work: M.fold("Worked 28s · ran 2 commands · read 3 files") }),
+  ];
+  const ANSWER_TABS = [["Chat"], ["Answer"]];
+  const heldHead = (state) => ({ crumbs: M.taskCrumbs("#224"), title: DATA.tasks.find((t) => t.key === "#224").title, facts: "1 turn · $0.21", state });
+  const heldAnswer = () => ({
+    head: heldHead(["waiting", "Waiting for you"]),
+    rows: HELD_ROWS,
+    composer: M.composer({ model: "closed", sendPrimary: false, after: btn("Reschedule", { variant: "default", icon: "retry" }) }),
+    panel: M.taskAnswer({}),
+    phone: { tabs: ANSWER_TABS, composer: M.phoneComposer({ sendPrimary: false, commit: btn("Reschedule", { size: "sm", variant: "default", icon: "retry" }) }) },
+  });
+  const heldAnswered = () => ({
+    head: heldHead(["passed", "Answered"]),
+    rows: [...HELD_ROWS, M.action("done", "Answered", [["ok", "Reschedule the task"]])],
+    composer: "",
+    panel: M.taskAnswer({ answered: true }),
+    phone: { tabs: ANSWER_TABS, composer: "" },
+  });
+
   Object.assign(M.STATES, {
     "AI edit: Answering": editAnswering,
     "AI edit: Ready for PR": editReady,
@@ -114,5 +136,7 @@
     "Gate's chat: answered": gateAnswered,
     "Chat on a task": () => onTask("#241", false),
     "Chat on a held task": () => onTask("#224", true),
+    "Chat on a held task: answer proposed": heldAnswer,
+    "Chat on a held task: answered": heldAnswered,
   });
 })();
