@@ -111,9 +111,14 @@ A local factory is cleaned by a command, `fact cleanup`, safe to run at any time
 - It never touches an open run, or a container, volume or image that is not fact's.
 - `--older-than <duration>` keeps what runs that ended more recently left. No flag changes what is removed.
 
-Docker's build cache is not pruned: its records do not tell fact's builds from others.
+Docker's build cache is not pruned by `fact cleanup`: its records do not tell fact's builds from others.
 
 A run removes its own workspace, except one that failed or needs a person, which keeps its sandbox for inspection until a cleanup.
+
+**A runner machine needs nobody.** Nothing on it grows without a bound, and no command has to be run there to clean it:
+
+- On a runner whose Docker is [rootless](connecting-a-runner.md#docker-on-a-linux-server), the daemon is fact's alone, so the runner prunes its build cache by itself: what went unused for a week, and the oldest beyond 20 GB, after each image build and in each of its cleanup passes. Why a week: the weekly build ignores the cache, so older records are never used again. Docker Desktop's cache is never pruned: it is the person's own Docker, which other projects share.
+- An installed runner removes a kept sandbox (a run's container and its volume) once no run going on it holds it and it has been idle 3 days, deciding alone, with no call to the API. Why 3 days: long enough to look into a failure, short enough that a busy runner's disk does not fill.
 
 `fact reset` wipes all of a local factory's data to start from scratch. It refuses while `fact dev` runs.
 
