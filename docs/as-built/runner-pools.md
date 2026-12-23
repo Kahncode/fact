@@ -50,7 +50,7 @@ A pause stops the scheduler from starting new tasks in one pool, and holds the r
 
 `pool_pauses` holds one row per pool: until when, the reason, who set it and when, and since when the pool has been paused (`since`). The pause is checked before the runners' capacity and before any candidate, so the preview and `start_next` give the real reason.
 
-`since` is kept while one pause follows another before it ended: moved later by a runner, or replaced by a person. A pause set on a pool whose last pause had ended starts a new `since`.
+`since` is kept while one pause follows another before it ended: moved later by a runner, or replaced by a person. fact's own, for a [runner configuration error](#runner-configuration-errors), starts a new one. A pause set on a pool whose last pause had ended starts a new `since`.
 
 ### What a pause holds
 
@@ -61,7 +61,7 @@ Before each step that needs the runner (an agent session, the checks, a script),
 The pause holds every run of its pool but two:
 
 - a run a person started at or after the pause's `since`;
-- a run with a light workspace (planning, AI edit, a gate's chat), which never asks, and gets its slot past the cap and the pause.
+- a run with a light workspace (planning, AI edit, a gate's chat), which never asks, and gets its slot past the cap and the pause. One that is not a chat and raised a [runner configuration error](#runner-configuration-errors) waits for the pause as any run does.
 
 A restart is held whenever it started: the run an upgrade, or the recovery of a lost run, starts in place of one it stopped is the factory's start (`started_by` `scheduler`, trigger `restart`), as no person chose to spend. Its start only [asks for its slot](scheduler.md#slots), so it prepares nothing until the pause ends, and then goes on from its branch with its PR and handoff note. Whoever restarts it looks up no pool: it sends `restart_of`, and the hold is read from the run's own project.
 
@@ -101,7 +101,7 @@ An admin's **Lift for today** (`POST /projects/{project}/budget/lift`) sets `pro
 | Over a pause already there | only moves the end later | replaces it |
 | `DELETE`, to resume | never | yes, a runner's pause too, then fills the pool |
 
-A runner only moves the end later so that a stale one cannot reopen a pool. A draining older version, or a runner whose window already reset, would otherwise shorten the pause. A call that changes nothing answers `changed: false`. No runner shortens a person's pause.
+A runner only moves the end later so that a stale one cannot reopen a pool. A draining older version, or a runner whose window already reset, would otherwise shorten the pause. A call that changes nothing answers `changed: false`. No runner shortens a pause without end, a person's or fact's own for a [runner configuration error](#runner-configuration-errors).
 
 A member gets 403, someone who cannot read the project 404, and an unknown pool is 404. A person's pause and a resume are in the audit log.
 
