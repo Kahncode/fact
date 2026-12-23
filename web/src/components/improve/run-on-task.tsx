@@ -52,7 +52,7 @@ export function RunOnTaskForm({
     >
       <Field
         label="Task"
-        help="Its key, as its page shows it. Any open task of the project, marked ready or not."
+        help="The task's key, as shown on the task's page. Any open task of the project, ready or not."
         limit={{ value: taskKey, max }}
       >
         <Input
