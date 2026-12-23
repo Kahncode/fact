@@ -173,7 +173,7 @@ The API (`api/src/fact/api/prepared_sessions.py`) creates no task and no run. It
 3. `prepare_agent` runs `fact-harness` with `prepare`, which starts the agent's live process ([Harnesses](harnesses.md#a-prepared-process)). A harness without the `prepare` capability skips it.
 4. After 6 minutes (the 5 minutes a session waits, and a margin), `discard_prepared` removes the folder and its processes, unless a slot of that machine holds the run: the first message took it.
 
-The first message takes the row (`prepared_sessions.take`), when it is the same person's, in the same project and chat, under 5 minutes old, and its run starts with the reserved id. Its `prepare_workspace` finds the folder ready, as a retry would, and renames `fact-prepared` to the task's branch (`adopt` in `worker/src/fact/worker/activities/prepared.py`); its first turn takes the prepared agent. A preparation that failed or was not finished changes nothing: the run prepares what is missing.
+The first message takes the row (`prepared_sessions.take`), when it is the same person's, in the same project and chat, under 5 minutes old, and its run starts with the reserved id. Its `prepare_workspace` finds the folder ready, as a retry would, and renames `fact-prepared` to the run's work branch, a planning session's `fact/plan/<...>` (`adopt` in `worker/src/fact/worker/activities/prepared.py`); its first turn takes the prepared agent. A preparation that failed or was not finished changes nothing: the run prepares what is missing.
 
 Nothing of it lives only in memory. A runner's start removes every chat folder no slot holds, a prepared one included. Until it is taken, the reserved run id may read the project's repositories with a GitHub read token (`runner_github`), so the clone works.
 
