@@ -22,7 +22,7 @@ from leftovers_fakes import NOW, FakeDocker, ended_api, old, record, version
 
 ENDED, RECENT, OPEN, UNKNOWN = "e" * 32, "f" * 32, "0" * 32, "9" * 32
 OLD, NEW = "1" * 40, "3" * 40
-MACHINE = Machine(packaged=True, runner=True)
+MACHINE = Machine(packaged=True)
 
 
 def _ago(days: int) -> str:

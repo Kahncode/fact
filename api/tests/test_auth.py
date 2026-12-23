@@ -105,7 +105,7 @@ def test_a_router_with_a_route_without_a_class_or_a_policy_is_not_mounted() -> N
 @pytest.fixture
 async def anonymous(app: FastAPI) -> AsyncIterator[AsyncClient]:
     async with app.state.sessions() as session:
-        app.state.runner_token = (await pool_tokens.create(session, "_factory/local", "tests")).token
+        app.state.runner_token = (await pool_tokens.create(session, "fact/docker", "tests")).token
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://localhost") as c:
         yield c
@@ -152,25 +152,25 @@ async def test_a_pools_pause_takes_a_runner_of_that_pool_or_a_person_and_only_a_
     app: FastAPI, anonymous: AsyncClient
 ) -> None:
     body = {"until": (datetime.now(UTC) + timedelta(hours=1)).isoformat(), "reason": "five_hour 91%"}
-    runner = _credentials(app, "runner")  # the runner's token is of the factory's pool, `_factory/local`
+    runner = _credentials(app, "runner")  # the runner's token is of project fact's pool, `fact/docker`
     cookie = cookie_headers(await admin_cookie(app), "http://localhost")  # a person: a factory admin
     async with app.state.sessions() as session:
-        other = (await pool_tokens.create(session, "fact/docker", "tests")).token
+        other = (await pool_tokens.create(session, "remote/docker", "tests")).token
     other_pool = {"Authorization": f"Bearer {other}", "X-Fact-Machine-Id": "machine-2"}
 
-    assert (await anonymous.put("/api/v1/pools/_factory/local/pause", json=body)).status_code == HTTPStatus.UNAUTHORIZED
-    put = await anonymous.put("/api/v1/pools/_factory/local/pause", json=body, headers=other_pool)
+    assert (await anonymous.put("/api/v1/pools/fact/docker/pause", json=body)).status_code == HTTPStatus.UNAUTHORIZED
+    put = await anonymous.put("/api/v1/pools/fact/docker/pause", json=body, headers=other_pool)
     assert put.status_code == HTTPStatus.FORBIDDEN
     assert (
-        await anonymous.put("/api/v1/pools/_factory/local/pause", json=body, headers=runner)
+        await anonymous.put("/api/v1/pools/fact/docker/pause", json=body, headers=runner)
     ).status_code == HTTPStatus.OK
     assert (
-        await anonymous.put("/api/v1/pools/_factory/local/pause", json={"reason": "a person's"}, headers=cookie)
+        await anonymous.put("/api/v1/pools/fact/docker/pause", json={"reason": "a person's"}, headers=cookie)
     ).status_code == HTTPStatus.OK  # a person's pause has no end
     assert (
-        await anonymous.delete("/api/v1/pools/_factory/local/pause", headers=runner)
+        await anonymous.delete("/api/v1/pools/fact/docker/pause", headers=runner)
     ).status_code == HTTPStatus.FORBIDDEN
-    cleared = await anonymous.delete("/api/v1/pools/_factory/local/pause", headers=cookie)
+    cleared = await anonymous.delete("/api/v1/pools/fact/docker/pause", headers=cookie)
     assert cleared.status_code == HTTPStatus.NO_CONTENT
 
 

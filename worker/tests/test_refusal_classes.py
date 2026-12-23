@@ -101,8 +101,6 @@ async def test_a_secret_the_runner_cannot_supply_refuses_the_version_there_as_a_
     assert (item.refusal_class, item.settled, item.home_sha) == (RefusalClass.MACHINE, False, sha)
     assert "ZAI_KEY_FOR_THIS_TEST" in item.error
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in item.error  # that one the runner has
-    # the control worker runs no harness: it loads the version
-    assert await load_projects(settings, runner, "f" * 40, refs, build_sandboxes=False)
 
 
 CHOICES_WORKFLOW = """

@@ -57,7 +57,7 @@ async def test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone(
 
 
 async def test_no_url_is_issued_for_another_pools_run_or_outside_runs(app: FastAPI, client: AsyncClient) -> None:
-    other = await _runner(app, "_factory/local")
+    other = await _runner(app, "remote/docker")
     key = f"runs/{await _run(client)}/implement/1/output.log"
     for method in ("PUT", "GET"):
         refused = await client.post("/api/v1/artifact-urls", json={"key": key, "method": method}, headers=other)
@@ -73,7 +73,7 @@ async def test_a_runner_saying_it_uploaded_a_live_output_wakes_its_streams(app: 
     """On S3 the API never sees a presigned upload: the runner's word wakes the streams reading the file at once."""
     run_id = await _run(client)
     key = f"runs/{run_id}/implement/1/events.jsonl"
-    own, other = await _runner(app, "fact/docker"), await _runner(app, "_factory/local")
+    own, other = await _runner(app, "fact/docker"), await _runner(app, "remote/docker")
     with app.state.broker.watch(key) as woken:
         said = await client.post("/api/v1/artifact-writes", json={"key": key}, headers=own)
         assert said.status_code == HTTPStatus.NO_CONTENT, said.text

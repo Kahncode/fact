@@ -242,8 +242,8 @@ def test_a_schedule_named_as_a_task_of_facts_own_is_refused(tmp_path: Path) -> N
     assert wheres == [".fact/schedules/analyze-costs.yaml", ".fact/schedules/edit-1.yaml"]
 
 
-def test_the_shipped_factory_project_passes() -> None:
-    assert check.check(REPO_ROOT / "factory" / ".fact") == []
+def test_facts_built_in_workflows_pass_without_a_route_hook_or_repositories() -> None:
+    assert check.check(REPO_ROOT / "builtin" / ".fact") == []
 
 
 def test_a_home_naming_itself_factory_is_checked_like_any_project(tmp_path: Path) -> None:

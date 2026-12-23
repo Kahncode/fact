@@ -86,18 +86,13 @@ A runner sends its refusals through `POST /api/v1/runner/notifications`, with it
 
 A `machine` refusal becomes a `runner_problem` item of the project whose pool the refusal names, keyed `machine_refused:<project>:<machine id>:<cause>`. When it names none of the runner's pools, each project of its pools gets one, since every project's members must see it in their own Inbox.
 
-Only for a runner serving the factory's own pools does it stay a factory problem.
-
 ### Resolving a refusal
 
 The worker that sent a refusal resolves it once the cause passes, since only that worker sees it pass. No route lets a person resolve a notification by hand.
 
 | Route | Caller | Resolves |
 | --- | --- | --- |
-| `POST /api/v1/refusals/resolve` | the service | one key, or all `version_refused:` items of a project |
 | `POST /api/v1/runner/notifications/resolve` | a runner | its own machine's refusal, with every project's copy |
 | `POST /api/v1/runner/refusals/resolve` | a runner | a refusal of a project of its pools, or all of one project with the factory refusals that name it |
-
-The first resolves `error` items with a refusal's key only, and any other key is 400. The control worker leaves alone the refusals a runner sent.
 
 A cause shared by several projects stays one item until none of them fails on it. A git failure on one home is the same card as a network outage.

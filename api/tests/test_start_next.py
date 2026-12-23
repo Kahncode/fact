@@ -105,7 +105,6 @@ async def test_each_project_runs_on_its_own_pool_and_a_full_one_never_holds_anot
     assert (await start_next(app.state, BETA_POOL)).reason == "max_concurrent_runs 1 reached"
     served = {p.pool: p.projects for p in (await scheduler.preview(app.state)).pools}
     assert (served[POOL], served[BETA_POOL]) == ([PROJECT], [BETA])  # no pool serves two projects
-    assert served["_factory/local"] == ["_factory"]  # the factory's own pool serves the factory project alone
     assert all(len(projects) <= 1 for projects in served.values())
 
 

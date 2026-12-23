@@ -72,7 +72,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 class Organization(Base):
     """
-    The owner of projects: `_factory` (the factory's own) or `default` (every other), rows the API ensures at start.
+    The owner of projects: one row, `default`, owns every project; the API ensures it at start.
 
     No UI or API of its own yet (`docs/spec/access.md`, Organizations are rows, not a UI).
     """
@@ -98,10 +98,10 @@ class Project(Base):
     paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # `onboarding` (`fact.core.enums.ProjectStatus`): nothing of it is loaded or scheduled until it is activated
     status: Mapped[str] = mapped_column(String(20), default=ProjectStatus.ACTIVE, server_default=ProjectStatus.ACTIVE)
-    # unused since `organization_id` replaced it (a project of the `_factory` organization is internal); dropped later
+    # every project of a dev environment, none elsewhere (`fact.api.projects.sync_projects`, at registration and at every
+    # API start): never public, and only a factory admin reaches it (`fact.api.auth.access`)
     internal: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # its owner (`fact.api.organizations`, set at registration and at every API start for a project without one); a
-    # project of `_factory` is internal: only a factory admin reaches it (`fact.api.auth.access`)
+    # its owner (`fact.api.organizations`, set at registration and at every API start for a project without one)
     organization_id: Mapped[int | None] = mapped_column(
         ForeignKey("organizations.id", name="fk_projects_organization_id_organizations")
     )
@@ -121,6 +121,9 @@ class Project(Base):
     base_ref: Mapped[str | None] = mapped_column(String(255))
     base_pushed_sha: Mapped[str | None] = mapped_column(String(40))
     base_pushed_at: Mapped[datetime | None] = _ts()
+    # when one of its runners first said it serves the API's version since the last breaking upgrade
+    # (`fact.api.upgrade_restarts`): nothing of it starts before, as it would on the old version (`fact.api.upgrade_hold`)
+    served_at: Mapped[datetime | None] = _ts()
     # when an admin last lifted its daily budget's hold (Lift for today): it lifts that UTC day's (`fact.core.budget`)
     budget_lifted_at: Mapped[datetime | None] = _ts()
     # its chats' choices as its last loaded version declares them (`fact.core.chat_choices.StepChoices`, as JSON), and the

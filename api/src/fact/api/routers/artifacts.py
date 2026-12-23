@@ -5,9 +5,8 @@ A runner asks for presigned URLs of its own runs' artifacts (`POST /artifact-url
 them, straight to the store: Supabase Storage hosted, the API's own `/presigned` routes on the local folder
 (`fact.api.routers.presigned`). After a live upload that should not wait a second to be seen (an interactive turn's
 transcript events) it says so (`POST /artifact-writes`), which wakes the output streams reading that file at once,
-whatever the store. The UI reads through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes are the
-factory's own (the control worker's handoff note), through the API: `PUT` stores a text scrubbed
-(`fact.core.artifacts`), while a runner's presigned upload and live append hold what it scrubbed itself.
+whatever the store. The UI reads through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes go
+through the API: `PUT` stores a text scrubbed (`fact.core.artifacts`), a run's handoff note with its run token, while a runner's presigned upload and live append hold what it scrubbed itself.
 """
 
 import asyncio

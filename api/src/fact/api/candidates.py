@@ -181,7 +181,7 @@ async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
     ready = await _ready(settings, session, found)
     tasks = [t for member in found for t in ready[member.project]]
     runners = await connected(session, datetime.now(UTC))
-    pauses = await effective_pauses(catalog(settings, found), session)
-    pools, projects = loads(settings, found, active, await held_by_project(session), runners, pauses=pauses)
+    pauses = await effective_pauses(catalog(found), session)
+    pools, projects = loads(found, active, await held_by_project(session), runners, pauses=pauses)
     requests = await slot_requests(session, [m.project for m in found])
     return ReadyTasks(tasks=tasks, projects=projects, pools=pools, requests=requests)

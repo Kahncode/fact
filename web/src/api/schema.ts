@@ -581,7 +581,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Project
-         * @description Delete the project and everything fact holds of it at once; its files and Schedules go after, best effort.
+         * @description Delete the project and everything fact holds of it at once; its files and namespace go after, best effort.
          */
         delete: operations["delete_project_api_v1_projects__project__delete"];
         options?: never;
@@ -1233,26 +1233,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{project}/repositories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Record Version Repositories
-         * @description Record a version's repositories; one it adds waits for an admin of it to confirm it.
-         */
-        put: operations["record_version_repositories_api_v1_projects__project__repositories_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm": {
         parameters: {
             query?: never;
@@ -1327,28 +1307,6 @@ export interface paths {
          * @description Let the scheduler start the project's tasks again, filling its pool's free slots after the response.
          */
         post: operations["resume_project_api_v1_projects__project__resume_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/route-holds/release": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Release Route Holds
-         * @description Release the project's routing holds another version than `build_id` answered; 404 for an unknown project.
-         *
-         *     The tasks released are offered to the scheduler at once, after the response.
-         */
-        post: operations["release_route_holds_api_v1_projects__project__route_holds_release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1761,29 +1719,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/refusals/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resolve Refusals
-         * @description Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.
-         *
-         *     Only `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other
-         *     key is 400, and a notification of another type under such a key stays as it is.
-         */
-        post: operations["resolve_refusals_api_v1_refusals_resolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/run-records": {
         parameters: {
             query?: never;
@@ -1936,7 +1871,7 @@ export interface paths {
         put?: never;
         /**
          * Runner Resolve
-         * @description Resolve a `machine` refusal of the runner's own machine, the factory's and its projects': the cause passes now.
+         * @description Resolve a `machine` refusal of the runner's own machine, its projects': the cause passes now.
          */
         post: operations["runner_resolve_api_v1_runner_notifications_resolve_post"];
         delete?: never;
@@ -2016,7 +1951,9 @@ export interface paths {
         put?: never;
         /**
          * Runner Release Route Holds
-         * @description Release them for a runner that made a version of a project of its pools current; 403 for any other project.
+         * @description Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.
+         *
+         *     The tasks released are offered to the scheduler at once, after the response.
          */
         post: operations["runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post"];
         delete?: never;
@@ -2268,6 +2205,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/upgrade/served": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Served
+         * @description Move on the upgrade of the projects of the runner's pools, after the response.
+         */
+        post: operations["served_api_v1_runner_upgrade_served_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/versions-in-use": {
         parameters: {
             query?: never;
@@ -2488,26 +2445,6 @@ export interface paths {
          * @description Prepare the person's session of the gate's chat, kept under its task's project; none once it closed.
          */
         post: operations["prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runs/{run_id}/github-dispatch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Record Github Dispatch
-         * @description Record the Actions run of the run's GitHub runners job (idempotent).
-         */
-        put: operations["record_github_dispatch_api_v1_runs__run_id__github_dispatch_put"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3208,7 +3145,7 @@ export interface paths {
          * Fire Scheduled Task
          * @description Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.
          *
-         *     A task switched off ignores the fire: nothing becomes due.
+         *     A task switched off ignores the fire: nothing becomes due. A pool token fires its own projects' tasks only (403).
          */
         post: operations["fire_scheduled_task_api_v1_tasks__key__fire_post"];
         delete?: never;
@@ -3303,70 +3240,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v1/upgrade/breaking/served": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Served
-         * @description Carry out an open upgrade to the version the control worker serves, then move the upgrade on.
-         */
-        post: operations["served_api_v1_upgrade_breaking_served_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/upgrade/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Upgrade Runs
-         * @description Return the open runs pinned to an older version than the API's, and the runs stopped but not restarted yet.
-         */
-        get: operations["list_upgrade_runs_api_v1_upgrade_runs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/upgrade/runs/{run_id}/restart": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record Restart
-         * @description Record that the upgrade asks the run to stop, to start its task again; a repeat returns the first record.
-         */
-        post: operations["record_restart_api_v1_upgrade_runs__run_id__restart_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update Restart
-         * @description Record that the run was terminated (`forced`) or that its task started again or will not (`done`).
-         */
-        patch: operations["update_restart_api_v1_upgrade_runs__run_id__restart_patch"];
         trace?: never;
     };
     "/api/v1/version": {
@@ -4594,11 +4467,6 @@ export interface components {
             worker_pid: number | null;
             /** Worker Running */
             worker_running: boolean;
-            /**
-             * Workers
-             * @default []
-             */
-            workers: components["schemas"]["WorkerProcessOut"][];
         };
         /** GitHubAccess */
         GitHubAccess: {
@@ -4614,22 +4482,6 @@ export interface components {
              */
             repositories: components["schemas"]["RepositoryAccess"][];
             runner?: components["schemas"]["GitHubRunnerCheck"] | null;
-        };
-        /** GitHubDispatchIn */
-        GitHubDispatchIn: {
-            /** Actions Run Id */
-            actions_run_id: number;
-            /** Repository */
-            repository: string;
-        };
-        /** GitHubDispatchOut */
-        GitHubDispatchOut: {
-            /** Actions Run Id */
-            actions_run_id: number;
-            /** Repository */
-            repository: string;
-            /** Run Id */
-            run_id: string;
         };
         /** GitHubIdentityOut */
         GitHubIdentityOut: {
@@ -6049,7 +5901,6 @@ export interface components {
             project?: string | null;
             /** Sandbox */
             sandbox?: string | null;
-            worker: components["schemas"]["RefusalWorker"];
         };
         /**
          * RefusalClass
@@ -6066,11 +5917,6 @@ export interface components {
             /** Project */
             project?: string | null;
         };
-        /**
-         * RefusalWorker
-         * @enum {string}
-         */
-        RefusalWorker: "control" | "runner";
         /**
          * ReleaseIn
          * @description What a person says on Done or Reschedule: instructions for the task's next run, if any.
@@ -6193,45 +6039,6 @@ export interface components {
          * @enum {string}
          */
         ResolvedFilter: "false" | "true" | "all";
-        /** RestartIn */
-        RestartIn: {
-            /**
-             * Cause
-             * @constant
-             */
-            cause: "drain_limit";
-        };
-        /** RestartOut */
-        RestartOut: {
-            /** Cause */
-            cause: string;
-            /** Done At */
-            done_at: string | null;
-            /** Forced At */
-            forced_at: string | null;
-            /** Note */
-            note: string | null;
-            /**
-             * Stop At
-             * Format: date-time
-             */
-            stop_at: string;
-        };
-        /** RestartUpdate */
-        RestartUpdate: {
-            /**
-             * Done
-             * @default false
-             */
-            done: boolean;
-            /**
-             * Forced
-             * @default false
-             */
-            forced: boolean;
-            /** Note */
-            note?: string | null;
-        };
         /** RouteHoldsRelease */
         RouteHoldsRelease: {
             /** Build Id */
@@ -8144,36 +7951,6 @@ export interface components {
             /** Reasons */
             reasons: string[];
         };
-        /** UpgradeRunOut */
-        UpgradeRunOut: {
-            /** Factory Sha */
-            factory_sha: string;
-            /** Outcome */
-            outcome: string | null;
-            /** Project */
-            project: string;
-            restart: components["schemas"]["RestartOut"] | null;
-            /** Run Id */
-            run_id: string;
-            /** Status */
-            status: string;
-            /** Superseded At */
-            superseded_at: string | null;
-            /** Task Key */
-            task_key: string;
-        };
-        /** UpgradeRunsOut */
-        UpgradeRunsOut: {
-            /** Factory Sha */
-            factory_sha: string;
-            /**
-             * Now
-             * Format: date-time
-             */
-            now: string;
-            /** Runs */
-            runs: components["schemas"]["UpgradeRunOut"][];
-        };
         /**
          * UpgradeStateOut
          * @description What the deploy waits on: the open upgrade, and the runs still open, of every version.
@@ -8337,20 +8114,6 @@ export interface components {
             duplicate: boolean;
             /** Event */
             event: string;
-        };
-        /**
-         * WorkerProcessOut
-         * @description One of a generation's worker processes: its control worker or its runner (`worker` for a pin before the split).
-         */
-        WorkerProcessOut: {
-            /** Name */
-            name: string;
-            /** Pid */
-            pid: number | null;
-            /** Role */
-            role: string;
-            /** Running */
-            running: boolean;
         };
         /** WorkerVersion */
         WorkerVersion: {
@@ -10815,41 +10578,6 @@ export interface operations {
             };
         };
     };
-    record_version_repositories_api_v1_projects__project__repositories_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VersionRepositories-Input"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VersionRepositories-Output"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     confirm_repository_api_v1_projects__project__repositories__owner___name__confirm_post: {
         parameters: {
             query?: never;
@@ -10963,41 +10691,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    release_route_holds_api_v1_projects__project__route_holds_release_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RouteHoldsRelease"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RouteHoldsReleased"];
                 };
             };
             /** @description Validation Error */
@@ -11685,37 +11378,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkflowInsights"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resolve_refusals_api_v1_refusals_resolve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RefusalResolve"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -12458,6 +12120,37 @@ export interface operations {
             };
         };
     };
+    served_api_v1_runner_upgrade_served_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     versions_in_use_api_v1_runner_versions_in_use_post: {
         parameters: {
             query?: never;
@@ -12900,41 +12593,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Prepared"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    record_github_dispatch_api_v1_runs__run_id__github_dispatch_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GitHubDispatchIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GitHubDispatchOut"];
                 };
             };
             /** @description Validation Error */
@@ -14185,129 +13843,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpgradeStateOut"];
-                };
-            };
-        };
-    };
-    served_api_v1_upgrade_breaking_served_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ServedIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UpgradeStateOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_upgrade_runs_api_v1_upgrade_runs_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UpgradeRunsOut"];
-                };
-            };
-        };
-    };
-    record_restart_api_v1_upgrade_runs__run_id__restart_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RestartIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RestartOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_restart_api_v1_upgrade_runs__run_id__restart_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RestartUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RestartOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -21,7 +21,6 @@ from fact.api.auth.authenticator import Caller
 from fact.api.pools import project_config, read_member
 from fact.api.project_home import HomeError
 from fact.api.projects import ref_of
-from fact.core.factory_project import is_factory
 from fact.core.models import Project, Run
 from fact.core.pools import pool_owner
 from fact.core.settings_sections import ProjectRef
@@ -145,7 +144,7 @@ async def require_run_project(request: Request, session: AsyncSession, name: str
         ref = ref_of(project) if project is not None else None
         await require_project_pool(request, ref)
         # a project's token of a pool it does not run on is refused too, as `require_run_pool` does
-        if ref is not None and not is_factory(ref.name):
+        if ref is not None:
             member = await read_member(request.app.state.settings, ref)
             if member.pool not in pools:
                 raise HTTPException(

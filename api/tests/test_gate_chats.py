@@ -13,8 +13,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.api.internal_tasks import create_internal_task
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Project, Run, Step
 from fact.core.payload_text import UNTRUSTED_CLOSE
 from fact.core.prepared_sessions import PREPARE_WORKFLOW
@@ -117,25 +115,6 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_read_only_sessi
     assert (read["run_id"], read["gate_open"], read["question"]) == (chat["run_id"], True, QUESTION)
     listed = {c["key"]: c["workflow"] for c in (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json()}
     assert listed == {chat["key"]: "gate"}
-
-
-async def test_a_gate_of_a_factory_run_has_no_chat(app: FastAPI, client: AsyncClient, temporal: FakeTemporal) -> None:
-    run_id, _ = await _gated(app)
-    async with app.state.sessions() as session:
-        task = await create_internal_task(
-            session, FACTORY_PROJECT, "upkeep", title="Upkeep", body="", work_type="chore"
-        )
-        factory = await session.scalar(select(Project.id).where(Project.name == FACTORY_PROJECT))
-        run = await session.get(Run, run_id)
-        assert run is not None
-        assert factory is not None
-        run.project_id, run.task_key = factory, task.key
-        await session.commit()
-
-    opened = await _start(client, run_id)
-
-    assert opened.status_code == HTTPStatus.CONFLICT, opened.text
-    assert temporal.started == []
 
 
 @pytest.mark.parametrize("closed_by", ["answer", "run_end"])

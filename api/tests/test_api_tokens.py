@@ -12,13 +12,12 @@ from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 import pytest
-from fact.api import audit, organizations
+from fact.api import audit
 from fact.api.auth import api_tokens
 from fact.api.auth.access import Principal, TokenGrant, Viewer
 from fact.core.access_models import ProjectAccess, User
 from fact.core.audit_models import AuditEntry
 from fact.core.auth_models import ApiToken
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Project
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -37,7 +36,7 @@ async def _hosted(app: FastAPI) -> None:
     async with app.state.sessions() as session, session.begin():
         row = await session.scalar(select(Project).where(Project.name == "fact"))
         assert row is not None
-        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        row.internal = False
 
 
 @pytest.fixture

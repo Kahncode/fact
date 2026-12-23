@@ -54,9 +54,6 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
         "test_run_outputs.test_an_output_of_an_unknown_run_or_output_type_is_refused",
     ],
-    ("/api/v1/runs/{run_id}/github-dispatch", "PUT"): [
-        "test_github_jobs.test_a_recorded_dispatch_lets_its_job_in_and_is_recorded_once"
-    ],
     ("/api/v1/runs/{run_id}/outputs/{key}", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
     ],
@@ -180,12 +177,5 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/artifacts/{key:path}", "PATCH"): [
         "test_artifacts.test_appended_chunks_make_the_uploaded_file",
         "test_artifacts.test_append_past_the_end_is_refused",
-    ],
-    ("/api/v1/upgrade/runs", "GET"): ["test_upgrade_runs.test_lists_the_open_runs_on_older_versions"],
-    ("/api/v1/upgrade/runs/{run_id}/restart", "POST"): [
-        "test_upgrade_runs.test_a_recorded_restart_is_listed_until_its_task_started_again"
-    ],
-    ("/api/v1/upgrade/runs/{run_id}/restart", "PATCH"): [
-        "test_upgrade_runs.test_a_recorded_restart_is_listed_until_its_task_started_again"
     ],
 }

@@ -13,9 +13,8 @@ class AuthClass(StrEnum):
     POOL = "pool"  # a runner of the path's pool (its pool token) or a person: a pool's pause (`pool_writer()`)
 
 
-# The credential classes each route class accepts. A service is the factory itself: the control worker reads runs as
-# the UI does, and locally one worker is both the control worker and the runner, so it also passes user and runner
-# routes. A person never passes a runner or service route, nor a runner a user or service one; a `pool` route takes
+# The credential classes each route class accepts. A service is the factory itself (the task sync, a deploy, `fact
+# dev`): it also passes user and runner routes, whose own policy limits what a service may do there. A person never passes a runner or service route, nor a runner a user or service one; a `pool` route takes
 # both, and its policy (`pool_writer()`) limits a pool token to its own pool.
 ACCEPTS: dict[AuthClass, frozenset[AuthClass]] = {
     AuthClass.USER: frozenset({AuthClass.USER, AuthClass.SERVICE}),

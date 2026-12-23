@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Callout, type CalloutTone } from "@/components/ui/callout";
 import { useAllowed } from "@/lib/access";
 import { EDIT_CHAT } from "@/lib/chats";
-import { isFactory } from "@/lib/factory";
 import { apiDate, formatDateTime, formatExact } from "@/lib/format";
 import { LOGIN_PATH } from "@/lib/session";
 
@@ -44,7 +43,7 @@ export function FixWithAi({ project, problem }: { project: string; problem: Prob
   const known = useQuery(projectQuery(project)).data;
   const factVersion = useQuery(versionQuery).data?.fact_version;
   const refusal = problem.refusal;
-  if (!refusal || !known || isFactory(project)) return null;
+  if (!refusal || !known) return null;
   return (
     <Button
       size="sm"

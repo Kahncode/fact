@@ -181,7 +181,7 @@ def authenticator(settings: Settings, sessions: async_sessionmaker[AsyncSession]
         auth.sessions = SessionSigner(token)
     elif settings.session_secret is not None:
         auth.sessions = SessionSigner(settings.session_secret.get_secret_value())
-    if settings.service_token is not None:  # hosted internal callers: the control worker, the task sync
+    if settings.service_token is not None:  # hosted internal callers: the task sync, a deploy
         auth.add_token(settings.service_token.get_secret_value(), AuthClass.SERVICE)
     if auth.supabase is not None and auth.sessions is None:
         msg = "supabase.url is set but FACT_SESSION_SECRET is not: it signs the session cookie"

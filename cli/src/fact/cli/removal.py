@@ -1,7 +1,7 @@
 """
 Removing factory data on disk, and saying what was removed, what was kept and why.
 
-Shared by `fact cleanup`, `fact reset` and the cleanup a runner and the control worker run (`fact.cli.leftovers`).
+Shared by `fact cleanup`, `fact reset` and the cleanup a runner runs (`fact.cli.leftovers`).
 
 A pinned checkout is renamed `.trash-<name>` before it is deleted, so a folder deleted half way is never taken for a
 pin (pins are found by SHA); a `.trash-` folder that cannot be deleted yet (a file still held on Windows) stays for

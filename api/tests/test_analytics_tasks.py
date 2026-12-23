@@ -11,12 +11,10 @@ from pathlib import Path
 
 import pytest
 from analytics_stub import StubPostHog
-from fact.api import organizations
 from fact.api.analytics import AnalyticsEvent
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.access_models import User
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.github import app as github_app
 from fact.core.models import Notification, Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -56,7 +54,7 @@ async def _member(app: FastAPI, github: MirrorGitHub) -> tuple[AsyncClient, int,
     async with app.state.sessions() as session, session.begin():
         row = await session.scalar(select(Project).where(Project.name == PROJECT))
         assert row is not None
-        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        row.internal = False
         project_id = row.id
     cookie = await person(app, "ada", {PROJECT: "member"}, login="ada")
     async with app.state.sessions() as session:

@@ -1,37 +1,11 @@
 // Admin: the factory's admin pages at /admin (web/src/routes/admin.tsx, components/admin/), picked in a left sidebar:
-// Pools, Invite beta-tester (where the factory can invite) and the Danger zone. Anyone but a factory admin gets the
+// Invite beta-tester (where the factory can invite) and the Danger zone. Anyone but a factory admin gets the
 // page that is not there.
 (() => {
   /** A `Callout` as the app draws it: its icon and text in one growing group, then its actions. */
   const note = (tone, name, html, action = "") => `<div class="fx-callout ${tone}" role="${tone === "error" ? "alert" : "status"}"><span class="grow">${icon(name)}<span>${html}</span></span>${action}</div>`;
-  const PAGES = [["Pools", "pools"], ["Invite beta-tester", "mail"], ["Danger zone", "dangerZone"]];
+  const PAGES = [["Invite beta-tester", "mail"], ["Danger zone", "dangerZone"]];
   const section = (title, html) => `<section class="stack" style="gap:12px"><h3 style="font-size:18px;line-height:28px">${title}</h3>${html}</section>`;
-  const help = (text) => `<p class="cap" style="font-size:14px;line-height:20px">${text}</p>`;
-
-  // Pools: the factory project's own pools, in the cards of Settings' Runners section (runners/pool-card.tsx)
-  const POOLS_NOTE = `<div class="stack" style="gap:4px">${help("The factory's own pools run onboarding and its other work. No project runs on them.")}${help(`To add or change one, edit ${mono("pools")} in ${mono("fact.yaml")}, or in ${mono("fact.production.yaml")} for the hosted factory.`)}</div>`;
-  const RUNNERS = [
-    ["liquid", "Docker", "4 · 2 free", `<a class="fx-link-mono" href="#"${go("run")}>2 runs</a>`, "just now", "0.28.3", chip("passed", "Connected")],
-    ["ada-mbp", "Docker", "2", muted("—"), "3 days ago", "0.28.1", chip("queued", "Disconnected")],
-  ];
-  const runnerRows = () => RUNNERS.map(([name, ...rest]) => [mono(name), ...rest, `<div class="row" style="justify-content:flex-end">${btn("Remove", { size: "sm", icon: "close" })}</div>`]);
-  const runnerTable = () =>
-    table(["Runner", "Runs as", "Slots", "Runs", "Last seen", "Version", "State", ""], runnerRows()) +
-    `<p class="fx-help">Remove disconnects that machine from this pool: its token stops working, and the runner drops the pool within seconds.</p>`;
-  const PAUSED_CHIP = chip("waiting", "Paused by a person · ada, Dec 23, 2026, 9:40:12 AM");
-
-  /** One `PoolCard`: its name, its status line, Pause or Resume and Connect a runner, then its runners. */
-  function poolCard({ paused = false, pausing = false, none = false } = {}) {
-    const status = none ? chip("failed", "No runner connected") : chip("passed", "1 runner connected") + chip("passed", "2 of 4 slots free");
-    const pause = paused ? btn("Resume", { size: "sm", icon: "start" }) : pausing ? "" : btn("Pause", { size: "sm", variant: "destructive", icon: "held" });
-    const connect = none ? "" : btn("Connect a runner", { size: "sm", variant: "default", icon: "add" });
-    const head = `<div class="row" style="flex-wrap:wrap;gap:8px"><h4 style="font:600 16px/24px var(--font-mono)">docker</h4>${status}${paused ? PAUSED_CHIP : ""}<span style="flex:1"></span>${pause}${connect}</div>`;
-    const form = pausing ? `<div class="row" style="align-items:flex-start;gap:8px">${field("Why pause it", { size: "sm", value: "Moving the runner to a new machine" })}${btn("Cancel", { size: "sm" })}${btn("Pause", { size: "sm", variant: "destructive", icon: "held" })}</div>` : "";
-    const line = paused ? help("Paused: “Moving the runner to a new machine” Runs already going carry on; no new run starts.") : "";
-    const body = none ? empty("factory", "No runner yet", "Nothing runs until a machine joins.", "section") + `<div class="row" style="justify-content:center">${btn("Connect a runner", { size: "sm", variant: "default", icon: "add" })}</div>` : runnerTable();
-    return `<div class="fx-surface stack" role="region" aria-label="Pool docker" style="gap:12px">${head}${form}${line}${body}</div>`;
-  }
-  const pools = (html) => section("Pools", POOLS_NOTE + html);
 
   // Invite beta-tester: one email address, the primary one of their GitHub account (admin-invite.tsx)
   function invite({ value = "", sent = false, failed = false, sending = false } = {}) {
@@ -70,12 +44,6 @@
 
   // each state: the page it shows in the sidebar, and its body
   const STATES = {
-    Pools: ["Pools", () => pools(poolCard())],
-    "A pool paused": ["Pools", () => pools(poolCard({ paused: true }))],
-    "Pausing a pool": ["Pools", () => pools(poolCard({ pausing: true }))],
-    "No runner yet": ["Pools", () => pools(poolCard({ none: true }))],
-    "Pools loading": ["Pools", () => pools(loading("Loading the pools…"))],
-    "Pools error": ["Pools", () => pools(errorBox("Could not load the pools."))],
     "Invite beta-tester": ["Invite beta-tester", () => invite()],
     "Sending the invitation": ["Invite beta-tester", () => invite({ value: "grace@example.com", sending: true })],
     "Invitation sent": ["Invite beta-tester", () => invite({ sent: true })],
@@ -88,7 +56,7 @@
     "Could not check the halt": ["Danger zone", () => danger({ haltUnder: errorBox("Could not check whether the factory is halted.") })],
     "Stopping all open runs: why": ["Danger zone", () => danger({ halted: true, stop: "form" })],
     "Runs asked to stop": ["Danger zone", () => danger({ halted: true, stop: "done" })],
-    "Factory cannot invite": ["Pools", () => pools(poolCard())],
+    "Factory cannot invite": ["Danger zone", () => danger()],
     "Not a factory admin": [null, null],
     Loading: [null, null],
   };
@@ -102,26 +70,24 @@
     return page(`${pageHead("Admin")}<div style="display:grid;grid-template-columns:13rem 1fr;gap:24px;align-items:start">${sideNav(pagesOf(state), current)}<div class="stack" style="gap:24px">${body()}</div></div>`);
   }
 
-  // a phone: the sidebar is a button that opens its pages in a sheet; the runners' table is a list
-  const phonePools = (html) => html.replace(/<div class="fx-wrap">[^]*?<\/table><\/div>/, list(RUNNERS.map(([name, type, slots, , seen, version, state]) => ({ title: mono(name), facts: [type, `${slots} slots`, `seen ${seen}`, version], end: state }))));
+  // a phone: the sidebar is a button that opens its pages in a sheet
   function phone(state) {
     if (state === "Loading") return loading("Loading the admin pages…", { page: true });
     if (state === "Not a factory admin") return NOWHERE;
     const sheetOpen = state === "Pages sheet";
-    const [current, body] = STATES[sheetOpen ? "Pools" : state];
+    const [current, body] = STATES[state];
     const picker = btn(current, { icon: PAGES.find(([label]) => label === current)[1], after: "picker", size: "lg" });
-    const html = current === "Pools" ? phonePools(body()) : body();
     const pages = sheetOpen ? sheet([{ title: "Admin" }, ...pagesOf(state).map(([label, name]) => ({ row: [name, label], current: label === current }))], "Admin pages") : "";
-    return `<h2 style="font-size:24px;line-height:32px">Admin</h2>${picker}${html}${pages}`;
+    return `<h2 style="font-size:24px;line-height:32px">Admin</h2>${picker}${body()}${pages}`;
   }
-  STATES["Pages sheet"] = ["Pools", () => pools(poolCard())];
+  STATES["Pages sheet"] = ["Danger zone", () => danger()];
 
   screen({
     id: "admin",
     area: "Account and admin",
     name: "Admin",
     frame: "plain",
-    note: "The pages for operating the factory, for a factory admin alone: its own pools, inviting a beta-tester, and the Danger zone that halts the factory or stops every open run.",
+    note: "The pages for operating the factory, for a factory admin alone: inviting a beta-tester, and the Danger zone that halts the factory or stops every open run.",
     states: Object.keys(STATES),
     desktop,
     phone,

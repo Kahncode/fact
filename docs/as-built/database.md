@@ -34,7 +34,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 
 | Table | Holds |
 | --- | --- |
-| `organizations` | The owners of projects: `_factory` (the factory's own, internal) and `default`. The API ensures both at start. |
+| `organizations` | The owners of projects: one row, `default`, which the API ensures at start. |
 | `projects` | The project registry: a project exists when it has a row. |
 | `repositories` | A project's repositories, unique by project and name. |
 | `users` | One row per person who signed in, plus `local` for the local sign-in. |
@@ -98,7 +98,7 @@ The factory stores no Claude usage window and no harness credential: both belong
 - `path`: an optional local checkout.
 - `home_pushed_sha`, `base_pushed_sha`: the heads GitHub's webhooks recorded for the home and the base ([GitHub](github.md)).
 - `onboarding_choices`: New project's choices, which the starter `project.yaml` is written from ([onboarding](onboarding.md)).
-- `internal`: unused; a project of the `_factory` organization is the internal one.
+- `internal`: unused; `Project.internal` answers from the environment.
 
 A project's Temporal namespace is not stored: it derives from the name.
 

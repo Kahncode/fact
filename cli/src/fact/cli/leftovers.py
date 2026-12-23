@@ -1,5 +1,5 @@
 """
-What drained versions and ended runs leave on a runner's or the control worker's machine, which its supervisor removes.
+What drained versions and ended runs leave on a runner's machine, which its supervisor removes.
 
 `docs/spec/upgrades.md`, What a drained version leaves. A pass (`sweep`, run in the background by
 `fact.cli.drained_cleanup`) reads no database: what stays is what the remaining generation records name (their
@@ -7,12 +7,12 @@ factory SHAs, home SHAs and draining versions), the current version (`versions/c
 `fact use` made current is never removed), the version this supervisor runs from, and what a live process runs. Each
 part shares its rules with `fact cleanup`:
 
-- the drained versions' code: an installed runner's venvs (`versions/<sha>`), a checkout's or the control worker's
-  factory pins (`fact.cli.cleanup_pins`, then `git worktree prune` in the repository they are worktrees of);
+- the drained versions' code: an installed runner's venvs (`versions/<sha>`), a checkout's factory
+  pins (`fact.cli.cleanup_pins`, then `git worktree prune` in the repository they are worktrees of);
 - their project versions' checkouts (`pinned/projects/<project>/<sha>`, `fact.cli.cleanup_pins`);
 - the logs of the generations that are gone (`fact.cli.cleanup_logs`);
 - what uv's cache holds for the commits no installed version is (`fact.cli.version_cache`);
-- on a runner, in Docker: the workspaces of runs that ended over 7 days ago (`fact.cli.ended_workspaces`), then the
+- in Docker: the workspaces of runs that ended over 7 days ago (`fact.cli.ended_workspaces`), then the
   harness and betterleaks volumes and sandbox images no remaining version uses (`fact.cli.sandbox_versions`).
 
 A version, pin or checkout no record names yet is kept while it is recent (`cleanup_pins.ORPHAN_GRACE_S`): a version
@@ -68,7 +68,6 @@ class Machine:
     """What a supervisor's machine holds."""
 
     packaged: bool  # an installed runner: each version a venv (`versions/<sha>`), no factory pin
-    runner: bool  # it holds runs' workspaces, sandbox images and tools volumes (the control worker none of them)
     repo: Path | None = None  # the repository its factory pins are worktrees of
     own: str | None = None  # the version this supervisor runs from
 
@@ -116,8 +115,7 @@ def sweep(  # noqa: PLR0913
     clean_logs(settings, run_dir, report)
     if machine.packaged:
         bound_cache(version_venvs.cache_dir(settings), lambda: _installed(settings), report)
-    if machine.runner:
-        _clean_docker(settings, machine, report, docker=docker, ask=ask_ended, now=now)
+    _clean_docker(settings, machine, report, docker=docker, ask=ask_ended, now=now)
 
 
 def _versions(settings: Settings) -> list[Path]:

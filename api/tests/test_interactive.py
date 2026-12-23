@@ -8,11 +8,9 @@ from http import HTTPStatus
 import pytest
 import temporal_server
 from analytics_stub import StubPostHog
-from fact.api import organizations
 from fact.api.analytics import AnalyticsEvent
 from fact.api.auth.session import Identity
 from fact.core.access_models import ProjectAccess, User
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import (
     SEND_MESSAGE,
     STATUS,
@@ -217,10 +215,7 @@ async def test_people_are_authored_by_their_github_login_and_an_anonymous_conver
 ) -> None:
     app.state.temporal = _Connection(env.client)
     async with app.state.sessions() as session, session.begin():
-        orgs = await organizations.ensure(session)
-        session.add(
-            Project(name="open", home_repo="o/open", visibility="public", organization=orgs[DEFAULT_ORGANIZATION])
-        )
+        session.add(Project(name="open", home_repo="o/open", visibility="public"))
     body = {"workflow_id": "run-authors-1", "project": "open", "task_key": "task:open", "workflow_type": "one_session"}
     run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     base = f"/api/v1/runs/{run_id}/session"

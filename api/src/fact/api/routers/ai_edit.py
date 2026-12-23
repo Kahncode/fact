@@ -45,7 +45,6 @@ from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_instructions import INSTRUCTIONS_MAX_CHARS
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import ChangeSetState
-from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project
 from fact.core.tasks import parse_key
@@ -102,8 +101,6 @@ async def _project(session: AsyncSession, name: str) -> Project:
     row = await session.scalar(select(Project).where(Project.name == name))
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {name}")
-    if is_factory(row.name):
-        raise HTTPException(status.HTTP_409_CONFLICT, "The factory project's .fact/ ships with fact: it has no AI edit")
     return row
 
 

@@ -13,7 +13,7 @@ breaking, with `fact.core.migration_rules.breaking_between`'s two rules (`API_CO
 (`breaking_reasons`); a commit git cannot read counts as breaking. When it is, it asks the API to prepare the upgrade
 (every open run stops, nothing new starts), waits until no run is open, deploys, and withdraws the upgrade when the
 deploy fails before the API runs the commit, so the tasks start again on the version still running (a step failing
-after it, such as the Supabase emails, leaves the upgrade to the new version); the control worker carries it out once it
+after it, such as the Supabase emails, leaves the upgrade to the new version); a project's runner carries it out once it
 serves the new version. Any other deploy stops nothing. When the API does not answer, or predates the routes (404),
 nothing can be prepared and the deploy goes on: it is how the factory comes back.
 
@@ -201,7 +201,7 @@ def held(commit: str, deployed: str | None, version_url: str, step: Callable[[],
     code = step()
     if code and url is not None:
         if railway_config.deployed_sha(version_url) == commit:  # it failed after the commit was in place (emails)
-            print(f"breaking_deploy: the API runs {commit[:12]}: the control worker carries the upgrade out")
+            print(f"breaking_deploy: the API runs {commit[:12]}: the first runner to serve it carries the upgrade out")
         else:
             withdraw(url)
     return code
@@ -240,7 +240,7 @@ def settle(commit: str, version_url: str) -> int:
             withdraw(url)
             return 0
         pause(POLL_SECONDS)
-    print(f"breaking_deploy: the API runs {commit[:12]}: the control worker carries the upgrade out")
+    print(f"breaking_deploy: the API runs {commit[:12]}: the first runner to serve it carries the upgrade out")
     return 0
 
 

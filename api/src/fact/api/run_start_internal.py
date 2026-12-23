@@ -18,7 +18,6 @@ from fact.api.project_schedules import read_prompt
 from fact.api.run_start import FoundTask, StartError, run_number
 from fact.api.task_ref import TaskCheck, TaskReadError, project_files
 from fact.core.builtin_workflows import builtin_root, is_builtin_workflow
-from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -70,7 +69,7 @@ async def find_internal(
     if ref is None or (project is not None and project.lower() != owner) or row is None or row.minimal:
         raise StartError(404, f"Task {task_key} not found in {f'project {project}' if project else 'any project'}")
     # a scheduled task names a workflow of its project's own `.fact/`, even one called as a built-in is
-    built_in = not is_factory(ref.name) and row.cron is None and is_builtin_workflow(row.workflow)
+    built_in = row.cron is None and is_builtin_workflow(row.workflow)
     config, workflows = await (_builtin_files if built_in else project_files)(settings, ref)
     task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
     found = FoundTask(

@@ -131,7 +131,7 @@ async def _project_repositories(
     names = {repo.full_name.lower() for repo in config.repositories}
     if access in CONTROL_ACCESS and config.task_source is not None:  # its issues: reports, follow-ups, plans
         names.add(config.task_source.repo.lower())
-    # only what the API admitted: a version the control worker refused grants nothing, whatever its home lists
+    # only what the API admitted: a version the runner refused grants nothing, whatever its home lists
     known = await confirmed_names(session, ref)
     return names if known is None else names & known
 

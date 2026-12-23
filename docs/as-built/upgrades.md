@@ -8,13 +8,13 @@ An upgrade never waits for runs to end: several go at once and some wait on peop
 
 A worker generation is one factory pin with each project's home SHA and config version, recorded in `<data_dir>/run/generations/<n>-<factory SHA, 12 characters>.json` (`core/src/fact/core/generations.py`).
 
-Each generation has its own control worker and runner, `worker-<id>-control` and `worker-<id>-runner`, both started from that generation's pin. There is one API, always the newest pin's, and workers of older pins call it.
+Each generation has its own runner, `worker-<id>-runner`, started from that generation's pin. There is one API, always the newest pin's, and runners of older pins call it.
 
 The newest generation is the one with the greatest number. Only it records projects it does not hold yet and makes its versions current, so new runs start on it.
 
 Why a number: a home SHA is known only once the worker has started, and "newest" must not depend on clocks.
 
-Both processes record what they serve in the one record: the control worker the factory project's home SHA, the runner its projects', their swaps, the projects it refused and those it serves fact's [built-in workflows](builtin-workflows.md#serving) for. The worker records the home SHAs because only it has loaded them; every later start then loads the same ones.
+The runner records what it serves: its projects' home SHAs, their swaps, the projects it refused and those it serves fact's [built-in workflows](builtin-workflows.md#serving) for. It records the home SHAs because only it has loaded them; every later start then loads the same ones.
 
 A worker refuses to start from another factory checkout than its generation's. An older generation started again, after a reboot for example, serves the runs pinned to it and takes no new ones.
 
@@ -26,17 +26,17 @@ Only one generation's runner advertises the machine's capacity to the API: the n
 
 ### Starting a generation
 
-A new record comes with `<id>.starting`. The control worker removes it once its version is current, and only then does the generation's runner load anything.
+A new record comes with `<id>.starting`. The runner removes it once its versions are current. Under `fact dev` with no pool to serve ([the factory CLI](factory-cli.md), Its runner's pools), the supervisor removes it, so a factory without a runner still upgrades.
 
-A newest generation whose worker exits before that has failed to start. It is deleted, so the one before stays current, and the next check tries again. Its runner exits too.
+A newest generation whose worker exits before that has failed to start. It is deleted, so the one before stays current, and the next check tries again.
 
 ### When a generation stops
 
 The newest generation always runs. An older one runs while one of its versions, its replaced config versions and the built-in workflows' included, is current, ramping or draining in Temporal, or has an open workflow of any sort pinned to it (a run, a chat, a hook). Every supervisor asks every 15 s, by the rules of `fact.core.version_drainage`. Each version is asked within its own 10 s, eight at a time, so many generations make the check longer, never "cannot tell".
 
-`fact dev` and `fact control` ask Temporal themselves. A runner whose Temporal connection uses a JWT (`temporal.jwt`) asks the API, `POST /api/v1/runner/versions-in-use` ([Runner credentials](runner-access.md), What a pool token reaches), which asks Temporal for it. A version of a project its pools no longer serve, or of a deleted one, is never named, so it keeps no generation: the runner can no longer serve it.
+`fact dev` asks Temporal itself. A runner whose Temporal connection uses a JWT (`temporal.jwt`) asks the API, `POST /api/v1/runner/versions-in-use` ([Runner credentials](runner-access.md), What a pool token reaches), which asks Temporal for it. A version of a project its pools no longer serve, or of a deleted one, is never named, so it keeps no generation: the runner can no longer serve it.
 
-Why the API asks: a runner's JWT may not describe the factory project's versions, which every generation records, nor count workflows, and it reaches no namespace of a project the runner no longer serves. Its rights stay as they are, and one refusal no longer keeps every generation running.
+Why the API asks: a runner's JWT may not count workflows, and it reaches no namespace of a project the runner no longer serves. Its rights stay as they are, and one refusal no longer keeps every generation running.
 
 Once all its versions are drained, its workers are stopped gracefully. Temporal checks drainage every few minutes, so this comes a few minutes after the last run ends.
 
@@ -44,7 +44,7 @@ An older generation whose build ids are all the newest's is superseded, which ha
 
 Why: the newest's workers poll the same versions, so the older one's would never drain. `fact cleanup` then removes its record and not the versions, which would go from under the newest's runs.
 
-Under `fact runner` and `fact control`, the supervisor then deletes the drained generation's record once its workers have exited, and removes what only it used: its venv or factory pin, its project checkouts, its logs, its sandbox images and tools volumes, and what uv's cache holds for its commit. Under `fact dev`, `fact cleanup` does that ([the factory CLI](factory-cli.md), What a runner removes by itself).
+Under `fact runner`, the supervisor then deletes the drained generation's record once its workers have exited, and removes what only it used: its venv or factory pin, its project checkouts, its logs, its sandbox images and tools volumes, and what uv's cache holds for its commit. Under `fact dev`, `fact cleanup` does that ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
 While the question cannot be answered (Temporal or, for a runner, the API down or refusing), no older generation is started or stopped. The supervisor logs why once, again only when the reason changes, and once it is answered again. After a shutdown or a reboot, every generation that still has runs starts again.
 
@@ -105,31 +105,33 @@ A pin that `fact use` makes current during the upgrade replaces the upgrade's ow
 
 ## The cloud upgrade
 
-A hosted API changes version when it is deployed. `fact runner` and `fact control` each follow it: every `upgrade.poll_seconds` (60 s) they read `GET /api/v1/version`, and when its factory SHA is not their newest generation's, they prepare that version and start its generation beside the running ones.
+A hosted API changes version when it is deployed. `fact runner` follows it: every `upgrade.poll_seconds` (60 s) it reads `GET /api/v1/version`, and when its factory SHA is not its newest generation's, it prepares that version and starts its generation beside the running ones.
 
 At its start, on an empty disk too, the supervisor first serves each older version the API lists with open runs, loading exactly the project versions those runs are pinned to, and then the API's version as the newest.
 
-Why the API keeps that list: the control worker's disk is empty after each restart.
+Why the API keeps that list: a machine that just joined, or lost its disk, has no record of them.
 
 An older version it cannot prepare is logged and tried again while it has open runs, so the API's version always starts. Once the older one is served, the API's version starts again as the newest.
 
-The supervisor of a checkout or of an image is not upgraded by this; only the workers it runs are. An installed runner's is ([the factory CLI](factory-cli.md), An installed runner).
+The supervisor of a checkout is not upgraded by this; only the workers it runs are. An installed runner's is ([the factory CLI](factory-cli.md), An installed runner).
 
-Each supervisor removes what its drained versions leave, and a runner the workspaces of runs that ended over 7 days ago, in a thread that never holds an upgrade ([the factory CLI](factory-cli.md), What a runner removes by itself).
+The supervisor removes what its drained versions leave and the workspaces of runs that ended over 7 days ago, in a thread that never holds an upgrade ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
 ### Restarting the runs left behind
 
-`fact control` also stops runs on older versions and starts their tasks again on the current one, once the API's version is started. `fact dev --follow` never does this. It looks every `upgrade.poll_seconds`.
+A project's own runner has its runs on older versions stopped and their tasks started again on the current one. Once the API's version is current in its projects' namespaces, `fact runner`'s supervisor says so every `upgrade.poll_seconds`, with its pool tokens (`cli/src/fact/cli/upgrade_served.py`, `POST /api/v1/runner/upgrade/served`). The API then moves on the runs of those pools' projects alone (`fact.api.upgrade_restarts`), after its response. `fact dev` never does this.
 
 A run on an older version goes on there, computing, waiting for CI or waiting on a person (a review, a gate, a question): a deploy alone stops none. One still open `upgrade.drain_limit` (24 h) after its version stopped being current is stopped. Each version counts its own limit, however many land after it. Why a day for every run: [A version drains for a day](../adr/2026-12-19-a-version-drains-for-a-day.md).
 
-The stop is graceful, with the reason `upgrade`. A run not stopped after `upgrade.stop_limit` (10 min) is terminated.
+The stop is graceful, with the reason `upgrade`. A run not stopped after `upgrade.stop_limit` (10 min) is terminated in Temporal by the API, which needs no worker.
 
 Once the run shows `stopped`, its task starts again as a manual start, from the pushed branch and the PR. The new run gets the handoff note, except after a termination, which leaves none. A start the API refuses is recorded as a note and not repeated.
 
-Each run is recorded through the API before it is asked to stop (`upgrade_restarts`). A control worker restarted part way then finds it, terminates it on time and starts its task.
+Several runners of a project all say it, and each restart still happens once. The run's row in `upgrade_restarts` is inserted once, before the run is asked to stop, and the call that inserted it stops the run. A terminate or a start is done by the call that claimed the row (`claimed_at`, one atomic update). A claim older than 10 minutes is of a call that died and is taken over, and a task it had already started is not started twice.
 
-Every time compared is the API's, so no clock skew between services matters. The scheduler is never touched, and an error on one run does not hold the others.
+Why the API does it and not the runner: the claim must be shared by every runner of the project, and the API already owns starts and stops. The runner's word is needed because only it knows its version is current and served.
+
+Every time compared is the API's, so no clock skew between machines matters. The scheduler is never touched, and an error on one run does not hold the others.
 
 ### A breaking hosted deploy
 
@@ -138,18 +140,16 @@ A hosted deploy puts the new API in place while the old workers still call it, s
 1. It reads both rules of [Breaking upgrades](#breaking-upgrades) from git, between the commit the API runs and the one deployed, with `fact.core.migration_rules.breaking_between` on the files it needs of each commit. A commit git cannot read counts as breaking. Any other deploy stops nothing.
 2. It asks the API to prepare the upgrade (`POST /api/v1/upgrade/breaking`, `fact.api.breaking_upgrade`). The API records it in `breaking_upgrades` and commits, and from then on `start_task` refuses every start the halt refuses, with a reason of its own, and `start_next` starts nothing, with the hold `upgrading` (`fact.api.upgrade_hold`). Then each open run is recorded in `upgrade_restarts` with the cause `breaking`, and only then is its workflow cancelled with the reason `breaking upgrade`, so the run stops gracefully on its own version.
 3. It waits up to 20 minutes, reading `GET /api/v1/upgrade/breaking` every 15 s, until no run is open. Each read moves the upgrade on: a run started meanwhile is recorded and stopped, and a run not stopped within `upgrade.stop_limit` is terminated in Temporal and recorded `stopped` by the API itself, as Terminate at once does, so no worker is needed. Runs still open after the wait withdraw the upgrade and fail the deploy.
-4. It deploys. When the apply or the deploy fails and the API does not run the commit, it withdraws the upgrade (`DELETE`). A step that fails once the API runs it (the Supabase emails) withdraws nothing: the new version's control worker carries the upgrade out, as a withdraw would start the tasks again on the old workers.
-5. The control worker's cloud upgrade says at each check which version it serves, once the API's version is current there (`POST /api/v1/upgrade/breaking/served`). An open upgrade to that version, the API's own, is then carried out.
+4. It deploys. When the apply or the deploy fails and the API does not run the commit, it withdraws the upgrade (`DELETE`). A step that fails once the API runs it (the Supabase emails) withdraws nothing, as a withdraw would start the tasks again on the old workers.
+5. An API that starts on the version an open upgrade puts in place carries it out (`carry_out`). Each project then stays held until a runner of its says it serves that version (`Project.served_at`), for an hour at most: until then its workflows would run on workers this API refuses.
 
-Once the upgrade has ended, the task of each recorded run that shows `stopped` starts again as a manual start with `override_deps`, with its handoff note unless the run was terminated; a run that ended another way is only recorded, with a note. The upgrade's end is committed before any of these starts, so its own hold never refuses them. The pools then fill as after a halt's release.
-
-The restarts run on the API's next call that moves the upgrade on: the deploy's withdraw, a read, or the control worker's next check.
+Once the upgrade has ended, the task of each recorded run that shows `stopped` starts again as a manual start with `override_deps`, with its handoff note unless the run was terminated; a run that ended another way is only recorded, with a note. They start when a runner of the project next says it serves the API's version ([Restarting the runs left behind](#restarting-the-runs-left-behind)): the new one, or the one still running after a withdraw. The upgrade's end is committed before any of these starts, so its own hold never refuses them. The pool then fills as after a halt's release.
 
 An upgrade neither carried out nor withdrawn an hour after it was prepared holds nothing more, whoever calls, and is recorded `expired` at the next call that moves it on. Its tasks then start again on the version still running.
 
 A person's halt is a row of its own, which the upgrade never reads to end nor writes: set before or during the upgrade, it stays, and the restarts wait for its release.
 
-While an upgrade is open, `GET /upgrade/runs` lists nothing to the cloud upgrade, and it never lists the breaking upgrade's rows, whose `PATCH` changes nothing: a task the cloud upgrade started again would be refused, and recorded as done. Preparing also takes over the cloud upgrade's runs not started again yet.
+While an upgrade is open, a runner's call moves on that upgrade alone, never a run past its drain limit: a task started again would be refused, and recorded as done. Preparing also takes over the runs stopped at the drain limit whose tasks are not started again yet.
 
 When the API does not answer, or answers 404 from before these routes, nothing is prepared and the deploy goes on. The deploy proves who it is with its job's GitHub OIDC token ([auth](auth.md#policies)). The session (`GET /api/v1/auth/session`) carries the open upgrade, and every page shows a banner while it holds the factory.
 

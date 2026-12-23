@@ -44,7 +44,7 @@ async def test_the_worker_gets_a_run_token_only_for_its_projects_run_of_that_wor
     run_id = await _run(client, "wf-a")
     url = f"/api/v1/runner/runs/{run_id}/run-token"
 
-    other_project = await client.post(url, json={"project": "_factory", "workflow_id": "wf-a"})
+    other_project = await client.post(url, json={"project": "remote", "workflow_id": "wf-a"})
     lying_workflow = await client.post(url, json={"project": "fact", "workflow_id": "wf-b"})
     token = await _run_token(client, run_id, "wf-a")
     from_a_run_token = await client.post(url, json={"project": "fact", "workflow_id": "wf-a"}, headers=token)
@@ -139,10 +139,10 @@ async def test_a_run_token_writes_only_its_projects_tasks(client: AsyncClient) -
         return (await client.request(method, url, json=body, headers=token)).status_code
 
     other_issue = await status("POST", "/api/v1/tasks/gh:Kahncode/elsewhere%231/hydrate")
-    other_internal = await status("POST", "/api/v1/tasks/fact:_factory/x/labels", {"add": ["a"]})
-    other_close = await status("POST", "/api/v1/tasks/fact:_factory/x/close", {})
+    other_internal = await status("POST", "/api/v1/tasks/fact:remote/x/labels", {"add": ["a"]})
+    other_close = await status("POST", "/api/v1/tasks/fact:remote/x/close", {})
     own_internal = await status("POST", "/api/v1/tasks/fact:fact/x/labels", {"add": ["a"]})
-    other_open_tasks = await status("GET", "/api/v1/projects/_factory/open-tasks")
+    other_open_tasks = await status("GET", "/api/v1/projects/remote/open-tasks")
     own_open_tasks = await status("GET", "/api/v1/projects/fact/open-tasks")
 
     assert (other_issue, other_internal, other_close, other_open_tasks) == (HTTPStatus.FORBIDDEN,) * 4

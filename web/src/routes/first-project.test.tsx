@@ -10,7 +10,6 @@ import { HttpResponse, sse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { FACTORY_PROJECT } from "@/lib/factory";
 import { routeTree } from "@/router";
 import { http, server } from "@/test/server";
 
@@ -31,8 +30,6 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
     first_sync_requested: false,
   };
 }
-
-const FACTORY = project(1, FACTORY_PROJECT);
 
 const INSTALL_URL = "https://github.com/apps/fact/installations/new";
 
@@ -78,8 +75,8 @@ function renderHome(
   return router;
 }
 
-test("with only the factory project, home opens New project, without Home's tabs, keeping the deleted notice", async () => {
-  const router = renderHome([FACTORY], "/", { deletedProject: "shop" });
+test("with no project, home opens New project, without Home's tabs, keeping the deleted notice", async () => {
+  const router = renderHome([], "/", { deletedProject: "shop" });
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Start your first project" }),
@@ -95,14 +92,14 @@ test("with only the factory project, home opens New project, without Home's tabs
 });
 
 test("with a project of your own, home stays, with its tabs", async () => {
-  const router = renderHome([FACTORY, project(2, "shop")], "/");
+  const router = renderHome([project(1, "shop")], "/");
 
   expect(await screen.findByRole("navigation", { name: "Home" })).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/");
 });
 
 test("with no project and no repository reached, the page leads with the steps, the first one installing the App", async () => {
-  renderHome([FACTORY], "/new/project");
+  renderHome([], "/new/project");
 
   const steps = await screen.findByRole("list", { name: "Steps to your first project" });
   expect(steps.children).toHaveLength(4);
@@ -115,7 +112,7 @@ test("with no project and no repository reached, the page leads with the steps, 
 });
 
 test("a repository installed while the page was in the background is listed once it has the focus", async () => {
-  renderHome([FACTORY], "/new/project");
+  renderHome([], "/new/project");
   await screen.findByRole("link", { name: "Install the GitHub App" });
 
   server.use(
@@ -133,7 +130,7 @@ test("a repository installed while the page was in the background is listed once
 
 test("back from the App's install on GitHub, the page opens as usual", async () => {
   const back = "/new/project?installation_id=1&setup_action=install";
-  renderHome([FACTORY], back, {}, reachable("acme/shop"));
+  renderHome([], back, {}, reachable("acme/shop"));
 
   expect(await screen.findByRole("radio", { name: "acme/shop" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 1, name: "Start your first project" })).toBeVisible();

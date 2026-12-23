@@ -6,10 +6,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fact.api import organizations
 from fact.api.app import create_app
 from fact.core.activity_contract import workflow_queue
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
@@ -110,7 +108,7 @@ async def with_role(app: FastAPI, name: str, role: str) -> AsyncClient:
     async with app.state.sessions() as session, session.begin():
         row = await session.scalar(select(Project).where(Project.name == PROJECT))
         assert row is not None
-        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        row.internal = False
     headers = cookie_headers(await person(app, name, {PROJECT: role}), "http://test")
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers)
 

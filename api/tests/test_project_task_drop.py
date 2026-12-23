@@ -5,13 +5,11 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api import organizations
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror import store as mirror_store
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.audit_models import AuditEntry
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.github import app as github_app
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -53,7 +51,7 @@ async def _member(app: FastAPI) -> AsyncClient:
     async with app.state.sessions() as session, session.begin():
         row = await session.scalar(select(Project).where(Project.name == PROJECT))
         assert row is not None
-        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        row.internal = False
     cookie = await person(app, "ada", {PROJECT: "member"}, login="ada")
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     return AsyncClient(transport=transport, base_url="http://test", headers=cookie_headers(cookie, "http://test"))

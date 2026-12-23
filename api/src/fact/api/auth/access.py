@@ -8,14 +8,14 @@ Factory admins reach everything, listed nowhere). Both read the viewer's roles, 
 resolved it (`load_access`), never GitHub.
 
 - A factory admin (a person with the `factory_admin` flag) and the factory's own service credential pass `can` on
-  every project, internal ones (of the `_factory` organization) included.
+  every project, internal ones (`Project.internal`) included.
 - A person needs `viewer` to read, `member` to write and `admin` for an admin action; their read of a public project
   is never less than an anonymous visitor's.
 - An anonymous visitor reads a public project that is not internal, and nothing else (`docs/spec/access.md`, Public
   projects); a runner and a webhook never pass a project policy.
 - `listed` is a person's own projects (any role), a factory admin's too: a project that passes `can` but is not listed
-  still opens by link. A factory admin also lists the internal projects, the factory's own, on which no one has a role
-  (`_factory`; in a dev environment every project, `fact.api.organizations`). The service lists every project: it is
+  still opens by link. A factory admin also lists the internal projects, on which no one has a role (in a
+  dev environment every project, `fact.api.projects`). The service lists every project: it is
   the factory, not a person.
 """
 
@@ -25,12 +25,10 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from types import MappingProxyType
 
-from fact.api.organizations import is_internal
 from fact.api.project_access.rows import effective_role
 from fact.core.access_models import ProjectAccess, User
 from fact.core.enums import AccessRole, ProjectVisibility
-from fact.core.factory_project import FACTORY_ORGANIZATION
-from fact.core.models import Organization, Project
+from fact.core.models import Project
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,7 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 class Principal(StrEnum):
     USER = "user"  # a person signed in
     RUNNER = "runner"  # a runner worker, with its pool token
-    SERVICE = "service"  # the factory itself: the control worker, `fact dev`'s token
+    SERVICE = "service"  # the factory itself: its task sync, `fact dev`'s token
     WEBHOOK = "webhook"  # GitHub, by the delivery's signature
     ANONYMOUS = "anonymous"  # no credential
 
@@ -95,13 +93,13 @@ def is_factory_admin(viewer: Viewer) -> bool:
 
 
 def is_public(project: Project) -> bool:
-    """Whether anyone may read the project: public, and never the factory's own."""
-    return project.visibility == ProjectVisibility.PUBLIC and not is_internal(project)
+    """Whether anyone may read the project: public, and not internal."""
+    return project.visibility == ProjectVisibility.PUBLIC and not project.internal
 
 
 def role_of(viewer: Viewer, project: Project) -> AccessRole | None:
     """Return the person's role on the project, None for no role (or no person)."""
-    if viewer.principal is not Principal.USER or is_internal(project):
+    if viewer.principal is not Principal.USER or project.internal:
         return None
     return viewer.roles.get(project.id)
 
@@ -130,7 +128,7 @@ def listed(viewer: Viewer, project: Project) -> bool:
     """Whether the viewer's pages list the project: a person's own (any role), a factory admin's too; all for the service."""
     if viewer.principal is Principal.SERVICE:
         return True
-    return role_of(viewer, project) is not None or (is_factory_admin(viewer) and is_internal(project))
+    return role_of(viewer, project) is not None or (is_factory_admin(viewer) and project.internal)
 
 
 def listed_ids(viewer: Viewer) -> frozenset[int] | None:
@@ -162,14 +160,13 @@ async def load_access(session: AsyncSession, viewer: Viewer, max_age: timedelta)
     if user is None or user.supabase_id != viewer.supabase_id:
         return None
     admin = bool(user.factory_admin)
-    internal = Project.organization.has(Organization.name == FACTORY_ORGANIZATION)
     query = (
         select(ProjectAccess)
         .join(Project, Project.id == ProjectAccess.project_id)
-        .where(ProjectAccess.user_id == viewer.user_id, ~internal)
+        .where(ProjectAccess.user_id == viewer.user_id, ~Project.internal)
     )
     now = datetime.now(UTC)
-    owned = list(await session.scalars(select(Project.id).where(internal))) if admin else []
+    owned = list(await session.scalars(select(Project.id).where(Project.internal))) if admin else []
     roles = {
         row.project_id: role
         for row in await session.scalars(query)

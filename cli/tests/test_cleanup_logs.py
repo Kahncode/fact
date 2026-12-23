@@ -14,8 +14,8 @@ from fact.core.process_records import ProcessRecord
 from fact.core.settings import Settings
 
 GONE, KEPT = f"1-{'a' * 12}", f"2-{'b' * 12}"
-STAYS = {f"worker-{KEPT}-control.log", "temporal.log", "fact-dev.log", "runner-service.log"}
-GOES = {f"worker-{GONE}-control.log", f"worker-{GONE}-runner.log.1", f"worker-{GONE}.log", "api.log.1"}
+STAYS = {f"worker-{KEPT}-runner.log", "temporal.log", "fact-dev.log", "runner-service.log"}
+GOES = {f"worker-{GONE}-runner.log", f"worker-{GONE}-runner.log.1", "api.log.1"}
 
 
 @pytest.mark.parametrize("api_runs", [True, False])

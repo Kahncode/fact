@@ -51,7 +51,6 @@ const NOT_TYPED = new Set([
   "ExperimentRunIn.variant", // picked from the experiment's variants
   "ExposureIn.stage", // the worker's
   "ExposureIn.variant",
-  "GitHubDispatchIn.repository", // the worker's
   "GitHubJobCancelIn.repository", // a runner's
   "GitHubJobDispatchIn.ref",
   "GitHubJobDispatchIn.repository",
@@ -65,7 +64,7 @@ const NOT_TYPED = new Set([
   "RecordedMessageIn.author", // the worker's
   "RecordedMessageIn.stage_id",
   "RefusalResolve.dedupe_key", // the worker's
-  "RouteHoldsRelease.build_id", // the control worker's
+  "RouteHoldsRelease.build_id", // a runner's
   "RouteHoldsRelease.fact_version",
   "RunStart.restart_of", // fact's own restarts
   "RunTokenIn.project", // a runner's

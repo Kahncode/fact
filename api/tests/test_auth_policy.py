@@ -5,7 +5,6 @@ from http import HTTPStatus
 from uuid import uuid4
 
 import pytest
-from fact.api import organizations
 from fact.api.auth import pool_tokens
 from fact.api.auth.access import Action, Principal, Viewer, access_of, can, listed
 from fact.api.auth.mounting import route_policies
@@ -21,9 +20,8 @@ from fact.api.auth.policy import (
 )
 from fact.api.auth.resolvers import By, by_artifact, by_gate, by_project, by_run, by_task
 from fact.core.enums import AccessRole
-from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION, FACTORY_PROJECT
 from fact.core.local_auth import auth_headers
-from fact.core.models import Organization, Project, Run
+from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, FastAPI
@@ -31,8 +29,6 @@ from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
-
-FACTORY, DEFAULT = Organization(name=FACTORY_ORGANIZATION), Organization(name=DEFAULT_ORGANIZATION)
 
 
 @pytest.mark.parametrize("action", list(Action))
@@ -48,8 +44,8 @@ FACTORY, DEFAULT = Organization(name=FACTORY_ORGANIZATION), Organization(name=DE
 )
 def test_can(principal: Principal, action: Action, *, normal: bool, internal: bool) -> None:
     viewer = Viewer(principal, pools=frozenset({"acme/local"}) if principal is Principal.RUNNER else None)
-    assert can(viewer, Project(name="acme", organization=DEFAULT), action) is normal
-    assert can(viewer, Project(name=FACTORY_PROJECT, organization=FACTORY), action) is internal
+    assert can(viewer, Project(name="acme", internal=False), action) is normal
+    assert can(viewer, Project(name="inner", internal=True), action) is internal
 
 
 @pytest.mark.parametrize(
@@ -62,23 +58,23 @@ def test_can(principal: Principal, action: Action, *, normal: bool, internal: bo
     ],
 )
 def test_a_person_s_role_decides_what_they_may_do(role: AccessRole | None, allowed: set[Action]) -> None:
-    project = Project(id=7, name="acme", organization=DEFAULT, visibility="private")
+    project = Project(id=7, name="acme", internal=False, visibility="private")
     viewer = Viewer(Principal.USER, user_id=1, roles={7: role} if role else {})
     assert {action for action in Action if can(viewer, project, action)} == allowed
     assert listed(viewer, project) is (role is not None)
     assert access_of(viewer, project) is (max(allowed, key=list(Action).index) if allowed else Action.READ)
 
 
-def test_a_factory_admin_reaches_every_project_and_lists_their_own_and_the_factory_s() -> None:
+def test_a_factory_admin_reaches_every_project_and_lists_their_own_and_the_internal_ones() -> None:
     admin = Viewer(Principal.USER, user_id=1, factory_admin=True, roles={7: AccessRole.VIEWER})
-    mine, other = Project(id=7, name="acme", organization=DEFAULT), Project(id=8, name="b", organization=DEFAULT)
-    internal = Project(id=9, name=FACTORY_PROJECT, organization=FACTORY)
+    mine, other = Project(id=7, name="acme", internal=False), Project(id=8, name="b", internal=False)
+    internal = Project(id=9, name="inner", internal=True)
     assert all(can(admin, p, action) for p in (mine, other, internal) for action in Action)
-    assert [listed(admin, p) for p in (mine, other, internal)] == [True, False, True]  # the factory's own
+    assert [listed(admin, p) for p in (mine, other, internal)] == [True, False, True]
 
 
 def test_a_person_reads_a_public_project_as_an_anonymous_visitor_does() -> None:
-    public = Project(id=7, name="acme", organization=DEFAULT, visibility="public")
+    public = Project(id=7, name="acme", internal=False, visibility="public")
     stranger = Viewer(Principal.USER, user_id=1)
     assert can(stranger, public, Action.READ)
     assert not can(stranger, public, Action.WRITE)
@@ -87,11 +83,11 @@ def test_a_person_reads_a_public_project_as_an_anonymous_visitor_does() -> None:
 
 def test_an_anonymous_visitor_only_reads_a_public_project_that_is_not_internal() -> None:
     anonymous = Viewer(Principal.ANONYMOUS)
-    public = Project(name="acme", organization=DEFAULT, visibility="public")
+    public = Project(name="acme", internal=False, visibility="public")
     assert can(anonymous, public, Action.READ)
     assert not can(anonymous, public, Action.WRITE)
-    assert not can(anonymous, Project(name="acme", organization=DEFAULT, visibility="private"), Action.READ)
-    assert not can(anonymous, Project(name="_factory", organization=FACTORY, visibility="public"), Action.READ)
+    assert not can(anonymous, Project(name="acme", internal=False, visibility="private"), Action.READ)
+    assert not can(anonymous, Project(name="inner", internal=True, visibility="public"), Action.READ)
 
 
 def test_a_route_s_policy_is_read_from_its_dependant() -> None:
@@ -135,8 +131,7 @@ def _app(app: FastAPI) -> FastAPI:
 async def seeded(app: FastAPI) -> FastAPI:
     async with app.state.sessions() as session, session.begin():
         acme, other = Project(name="acme", home_repo="o/acme"), Project(name="other", home_repo="o/other")
-        factory = (await organizations.ensure(session))[FACTORY_ORGANIZATION]
-        hidden = Project(name="hidden", home_repo="o/hidden", organization=factory)
+        hidden = Project(name="hidden", home_repo="o/hidden", internal=True)
         session.add_all([acme, other, hidden])
         await session.flush()
         for run_id, owner in [("r-acme", acme), ("r-other", other), ("r-hidden", hidden)]:

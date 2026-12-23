@@ -164,11 +164,9 @@ async def test_a_runner_holding_its_pool_advertises_no_slot_and_the_pool_says_wh
 async def test_a_github_pool_is_held_until_a_long_lived_runner_of_its_project_hosts_its_workflows(app: FastAPI) -> None:
     """Its jobs start per run, but the project's workflows run on a long-lived runner of one of its pools."""
     github = keyed("acme", RunnerPoolSettings(name="actions", type="github"))
-    factory = keyed("_factory", RunnerPoolSettings(name="actions", type="github"))
     async with app.state.sessions() as session:
         held = await pool_held(session, github)
         assert held == ("no long-lived runner of project acme's pools is connected to run its workflows", None)
-        assert await pool_held(session, factory) is None  # the factory's workflows run in the control worker
 
     await connect_runner(app.state, pool="beta/local")  # another project's runner hosts nothing of acme's
     async with app.state.sessions() as session:

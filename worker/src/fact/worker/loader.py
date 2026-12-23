@@ -7,7 +7,7 @@ out detached at `pinned_dir/projects/<project>/<sha>` (reused when it is already
 so the workflow sandbox can import them again by name. Its project hooks, `.fact/hooks/*.py`, are imported next, as
 `fact_project_<project>_<sha>.hooks.<stem>` beside its workflow modules (`fact.sdk.check_hooks`), so a hook imports
 the very workflow classes its version registers; the `fact.hook` workflow calls them (`hook_workflow.py`). A version's `runner_pool` names one of its own pools (`pools`,
-keyed `<project>/<pool>`; the factory project's are the factory settings'). A runner runs the pool as its entry for it
+keyed `<project>/<pool>`). A runner runs the pool as its entry for it
 says (`runner.pools`, else `docker`): run `docker`, it builds the sandbox images its workflows name (`sandboxes.py`); a
 version whose images cannot be built is refused like a broken workflow, and so is one whose workflow's `sandbox_args`
 the pool's entry refuses (`fact.core.sandbox_args`).
@@ -25,14 +25,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 
-from fact.core.factory_project import PROJECT_NAME, is_factory
 from fact.core.generations import version_id
 from fact.core.logging import get_logger
-from fact.core.project_config import (
-    ProjectConfig,
-    for_project,
-    project_pool,
-)
+from fact.core.project_config import ProjectConfig, project_pool
+from fact.core.project_names import PROJECT_NAME
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings, get_settings
 from fact.worker.bases import Bases, combined_checkout, extends_of
@@ -99,7 +95,6 @@ async def load_project(  # noqa: PLR0913
     *,
     sha: str | None = None,
     settings: Settings | None = None,
-    build_sandboxes: bool = True,
     bases: Bases | None = None,
     base_sha: str | None = None,
 ) -> ProjectWorkflows:
@@ -111,9 +106,8 @@ async def load_project(  # noqa: PLR0913
     config version is both trees' (`fact.sdk.extends.combined_version`); a home without one loads as it always did.
 
     Without `sha`, the home repository's default-branch SHA now (a generation's first start, or no generation). Its
-    pool is the one of its own pools its config names (the factory project's: the factory's). A runner
-    (`build_sandboxes`) running the pool `docker` builds or finds its sandbox images; the control worker never runs a
-    container and needs no Docker (`docs/spec/runners.md`).
+    pool is the one of its own pools its config names. A runner running the pool `docker` builds or finds its
+    sandbox images.
     """
     if not _PROJECT.match(project):
         msg = f"invalid project name {project!r}"
@@ -129,9 +123,7 @@ async def load_project(  # noqa: PLR0913
         checkout = await pinned_checkout(url, pinned_dir, project, sha)
         bases = bases or Bases.of(settings or get_settings(), remote_url)
         found = (bases, base_sha)
-        return await load_home(
-            project, home, checkout, (sha, factory), settings, bases=found, build_sandboxes=build_sandboxes
-        )
+        return await load_home(project, home, checkout, (sha, factory), settings, bases=found)
     except WorkflowLoadError as exc:
         exc.home_sha = sha
         raise
@@ -199,7 +191,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     Check and import the `.fact/` of `checkout` at (home SHA, config version, factory SHA).
 
     `builtin`: fact's built-in workflows' `builtin/.fact/` (`fact.worker.builtin_loader`), whose `project.yaml` is read
-    as the factory project's and which routes nothing.
+    by its own schema (`BuiltinConfig`) and which routes nothing.
 
     Its modules are named by `module_key`, else the home SHA: a version extending a base passes its config version,
     since one home SHA may then load on several bases.
@@ -209,24 +201,20 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     checked, and the job builds the images itself, from the home SHA.
     A runner checks its environment supplies every secret the harnesses reference: `secrets`, else (`build_sandboxes`)
     its own for the version's pool (`fact.worker.secrets.runner_secrets`: the pool's env file, its `.env`, its
-    environment); the control worker runs no harness and checks none.
+    environment).
     """
     sha, config_version, factory = shas
     config: ProjectConfig | None = None
     try:
         settings = settings or get_settings()
-        config = project_config_of(checkout, factory=builtin or is_factory(project))
-        if config is not None:
-            config = for_project(project, config, settings)
+        config = project_config_of(checkout, built_in=builtin)
         check_range(config)
         pool = pool_of(project, config)
         run = settings.runner.entry(pool.name) if build_sandboxes else None  # a runner runs a pool as its entry says
         docker = build_sandboxes and pool.runner_workflow is None and (run is None or run.type == "docker")
         default_sandbox = config.default_sandbox if config is not None else None
-        workflows, hooks = checked_workflows(
-            project, checkout, module_key or sha, config, route=not (builtin or is_factory(project))
-        )
-        choices_missing: tuple[str, ...] | None = None  # the control worker holds no runner's secrets
+        workflows, hooks = checked_workflows(project, checkout, module_key or sha, config, route=not builtin)
+        choices_missing: tuple[str, ...] | None = None  # None: not checked
         if secrets is not None or build_sandboxes:
             held = runner_secrets(pool.name) if secrets is None else secrets
             check_secrets(project, workflows, held)

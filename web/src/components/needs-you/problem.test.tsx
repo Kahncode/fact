@@ -18,7 +18,7 @@ test("a project runner's problem says the fix is on its machine, with Open Runne
     task_key: null,
     title: "Runner `studio-mac` (pool `acme/docker`): Docker is not available",
     dedupe_key: "machine_refused:acme:studio-mac:docker",
-    refusal: { class: "machine", worker: "runner", machine_id: "studio-mac", pool: "acme/docker" },
+    refusal: { class: "machine", machine_id: "studio-mac", pool: "acme/docker" },
   });
   const { unmount } = renderWithRouter(
     asSignedIn("admin", <NeedsYou need={needOf(item)} project="acme" />),

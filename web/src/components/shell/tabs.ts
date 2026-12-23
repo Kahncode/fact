@@ -4,7 +4,6 @@ import { chatsQuery } from "@/api/chat-queries";
 import { projectsQuery } from "@/api/queries";
 import { isYourTurn } from "@/components/chats/model";
 import { useAllowed, type Allowed } from "@/lib/access";
-import { noProjectYet } from "@/lib/factory";
 import type { IconName } from "@/lib/icons";
 
 // The tabs of a project and of Home (docs/spec/ui.md, Navigation), one list each: the header's tab row reads them from
@@ -67,7 +66,7 @@ export const HOME_TABS: readonly HomeTab[] = [
 export function useHomeTabs(): readonly HomeTab[] {
   const { signedIn } = useAllowed();
   const projects = useQuery(projectsQuery);
-  if (projects.isPending || (projects.data && noProjectYet(projects.data))) return [];
+  if (projects.isPending || projects.data?.length === 0) return [];
   return HOME_TABS.filter((tab) => signedIn || !tab.signedIn);
 }
 

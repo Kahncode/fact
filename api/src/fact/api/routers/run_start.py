@@ -49,7 +49,7 @@ from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.task_branches import start_handoff
 from fact.api.temporal import connect_temporal
-from fact.api.upgrade_hold import refuse_if_held
+from fact.api.upgrade_hold import refuse_if_held, refuse_if_unserved
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
 from fact.core.benchmarks import Forced
@@ -205,9 +205,10 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     store: ArtifactStore = state.artifacts
     await refuse_if_held(session)  # the kill switch or a breaking upgrade: nothing starts, a person's start included
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
+    await refuse_if_unserved(session, found.ref.name)
     found = await with_forced(session, found, forced=forced, benchmark=benchmark, restart_of=body.restart_of)
     builtin_pool(found)
-    namespace = project_namespace(settings.temporal, found.ref.name)  # the run's project's (`_factory`: the factory's)
+    namespace = project_namespace(found.ref.name)
     client = await connect_temporal(state.temporal, namespace)  # after the checks: a refusal needs no Temporal
     pool = project_pool(found.ref.name, found.config)
     trigger = _route_trigger(scheduled=body.scheduled, plan=plan, restart=restart)

@@ -53,13 +53,12 @@ def _pins(settings: Settings) -> None:
 def _generations(settings: Settings) -> None:
     for generation in (OLD_GEN, NEW_GEN):
         generations.write(generations.generations_dir(settings.data_dir), generation)
-    me = psutil.Process()  # stands in for the old generation's control worker and runner
+    me = psutil.Process()  # stands in for the old generation's runner
     run = settings.data_dir / "run"
     run.mkdir(parents=True, exist_ok=True)
-    for role in ("control", "runner"):
-        name = f"worker-{OLD_GEN.id}-{role}"
-        record = {"role": name, "build": OLD, "pid": me.pid, "started": me.create_time(), "port": None, "command": []}
-        (run / f"{name}.json").write_text(json.dumps(record), encoding="utf-8")
+    name = f"worker-{OLD_GEN.id}-runner"
+    record = {"role": name, "build": OLD, "pid": me.pid, "started": me.create_time(), "port": None, "command": []}
+    (run / f"{name}.json").write_text(json.dumps(record), encoding="utf-8")
 
 
 async def test_versions_shows_the_current_and_the_draining_generation_and_an_upgrade_due(
@@ -94,13 +93,11 @@ async def test_versions_shows_the_current_and_the_draining_generation_and_an_upg
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
     pid = psutil.Process().pid
-    new_rows, old_rows = [lines[1].split(), lines[2].split()], [lines[3].split(), lines[4].split()]  # newest first
-    assert new_rows[0][:5] == ["*", NEW_GEN.id, NEW[:12], "control", "stopped"]
-    assert new_rows[0][-2:] == ["current", "0"]
-    assert new_rows[1] == ["runner", "stopped"]  # each generation's two processes, one per row
-    assert old_rows[0][:5] == [OLD_GEN.id, OLD[:12], "control", "running", "(pid"]
-    assert old_rows[0][-2:] == ["draining", "1"]
-    assert old_rows[1] == ["runner", "running", "(pid", f"{pid})"]
+    new, old = lines[1].split(), lines[2].split()  # newest first
+    assert new[:4] == ["*", NEW_GEN.id, NEW[:12], "stopped"]
+    assert new[-2:] == ["current", "0"]
+    assert old[:5] == [OLD_GEN.id, OLD[:12], "running", "(pid", f"{pid})"]
+    assert old[-2:] == ["draining", "1"]
     assert f"  pinned/factory/{STRAY}" in lines
     assert f"Current pin: {NEW}" in lines
     assert f"Upgrade due: origin/main is {source_tree}, pinned/current is {NEW}." in lines

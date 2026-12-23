@@ -6,8 +6,7 @@ reports an exception escaping it, tagged with its `run_id`, project, workflow an
 never one: fact's code raised it on purpose, a failure the workflow expects and handles (a refusal, a step's typed
 outcome), not a bug. `WorkflowTaskFailures` reports a workflow task that failed (Temporal logs it at `warning`).
 
-The control worker reports from its settings' DSN (`start_control_reports`). A runner reports to the factory it serves:
-unless its `sentry.report_errors` is false, `RunnerReports` reads `GET /api/v1/version`'s `telemetry` every
+A runner reports to the factory it serves: unless its `sentry.report_errors` is false, `RunnerReports` reads `GET /api/v1/version`'s `telemetry` every
 `upgrade.poll_seconds` (60), as the version follow does, and starts, moves or stops its reports as the DSN answered
 does, so a failed read is tried again and a DSN set on the API reaches running runners within a minute. It reports only
 fact's own bugs: an exception whose innermost in-app frame is a `fact.*` module (`fact_bug`), never one of a project's
@@ -119,14 +118,6 @@ def fact_bug(event: Event, hint: Hint) -> bool:
         return False
     module = innermost_app_module(event) or ""
     return module == "fact" or module.startswith("fact.")
-
-
-def start_control_reports(settings: Settings) -> bool:
-    """Start the control worker's reports from its settings' DSN; return whether it reports."""
-    if not report_errors(settings):
-        return False
-    report_workflow_task_failures()
-    return True
 
 
 class RunnerReports:

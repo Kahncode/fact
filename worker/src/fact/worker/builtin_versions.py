@@ -5,7 +5,7 @@ Each load of a project version tells `seen` that its `project.yaml` read (`watch
 refused after its `project.yaml` read (a failing check, a missing secret, an image that does not build). From then on
 the project's built-ins are served until the project is dropped, whatever becomes of its `.fact/`; a restart serves
 again those its generation recorded (`generation_records.record_builtin`), which also keeps an older generation running
-while a run is pinned to them. Their workflow and control workers are one stack per project, their workspace workers
+while a run is pinned to them. Their workflow and control-activity workers are one stack per project, their workspace workers
 one per pool of the project's this runner serves, not only the pool its `project.yaml` names: a run stays on the pool
 it started on, so a `.fact/` change of `runner_pool` stops no worker a run still needs. `sync` starts and stops them to
 match (at the runner's start and before each config round, `runner_role.py`), each project's apart, and makes their
@@ -17,7 +17,6 @@ from collections.abc import Callable, Iterable
 from dataclasses import replace
 
 from fact.core import generations
-from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.pools import pool_owner
 from fact.core.settings import Settings
@@ -56,14 +55,13 @@ class BuiltinVersions:
         self._workers, self._pool_workers, self._clients = workers, pool_workers, clients
         self._settings, self._pools, self._current, self._record = settings, pools, current, record
         self._homes: dict[str, str] = {}  # each project to serve them for, to its home
-        self.served: dict[str, ProjectWorkflows] = {}  # by project: its workflow and control workers
+        self.served: dict[str, ProjectWorkflows] = {}  # by project: its workflow and control-activity workers
         self.on_pools: dict[str, ProjectWorkflows] = {}  # by pool key: its workspace workers on that pool
         self._unset: set[str] = set()  # served, but not made current yet (Temporal refused, or not the newest then)
 
     def seen(self, project: str, home: str) -> None:
         """Serve `project` from the next `sync` on: its `project.yaml` read, or a run may be pinned to its built-ins."""
-        if not is_factory(project):  # it has no `.fact/` to edit and no repositories: no built-in runs on its pools
-            self._homes[project] = home
+        self._homes[project] = home
 
     def watching(self, ops: VersionOps) -> VersionOps:
         """Return `ops` telling this which project's `project.yaml` read (`seen`) and which is dropped (deleted)."""

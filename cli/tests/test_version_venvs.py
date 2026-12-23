@@ -166,6 +166,9 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
 
         supervised["first"] = specs
         restarter()  # the API's open runs on OLD reach its record
+        directory = generations.generations_dir(settings.data_dir)
+        for generation in generations.all_generations(directory):
+            generations.mark_started(directory, generation.id)  # as its runner does, through its start
         api.sha = NEW  # the API was deployed
         changes = restarter()
         assert changes is not None
@@ -180,7 +183,7 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
 
     monkeypatch.setattr(runner_follow, "run_all", run_all)
 
-    assert runner_follow.follow_api(settings, "runner", ["--slots", "2"]) == 0
+    assert runner_follow.follow_api(settings, ["--slots", "2"]) == 0
 
     (first,) = supervised["first"]
     assert first.argv[0] == str(version_venvs.version_dir(settings, OLD) / ".venv" / "bin" / "python")

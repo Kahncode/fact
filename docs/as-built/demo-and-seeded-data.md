@@ -10,7 +10,7 @@ A demo bundle is a data folder: `fact.db`, `artifacts/`, the project's `home/.fa
 
 `scripts/demo_snapshot.py` makes it beside the running factory and never writes the factory's data folder. It copies the database through a read-only connection, then works on the copy:
 
-1. It keeps listed tables and columns of the one project. Every other table is emptied and named in the report, so a table added later stays out until someone lists it. Users, sessions, tokens, the audit log, webhook deliveries, runners, pools and the factory project are never listed.
+1. It keeps listed tables and columns of the one project. Every other table is emptied and named in the report, so a table added later stays out until someone lists it. Users, sessions, tokens, the audit log, webhook deliveries, runners and pools are never listed.
 2. It puts the copy at the moment `--at`. What was created later is cut, and what was still open then is open again.
 3. It applies `scripts/demo_edits.yaml`: runs left out, each with its reason, and runs staged to show a state the moment lacks. Then it removes the days on which nothing happened, moving earlier times forward by whole days, so order and durations stay.
 4. It scrubs every kept text and file, then scans the finished bundle again from disk. Any finding deletes the bundle and exits 1.

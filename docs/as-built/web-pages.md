@@ -4,7 +4,7 @@ What each page reads and does, where the code alone does not make it plain. What
 
 ## Home
 
-`/` shows your projects, those needing you first, then the Inbox across projects. The factory project has no card there. With no project of your own, it sends you to New project.
+`/` shows your projects, those needing you first, then the Inbox across projects. With no project, it sends you to New project.
 
 Deleting a project lands here with a notice.
 
@@ -46,7 +46,8 @@ The card of a refused version says whose problem it is, by the refusal's class. 
 
 - `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. It opens AI edit with a first message holding the whole error, the commit and the factory's fact version. Nothing starts before Send.
 - `access` leads to the project's Settings.
-- `factory` and `machine` say that no change in a project fixes it, what whoever runs the factory must do, and link to Admin's Pools. A missing harness or pool also links the project's config, which could name another.
+- `factory` says that no change in a project fixes it and what whoever runs the factory must do. A missing harness also links the project's config, which could name another.
+- `machine` names the runner and its pool, says that no change in `.fact/` fixes it and what to do on that machine, and an admin's **Open Runners** leads to the project's Runners.
 
 ## Tasks
 
@@ -204,4 +205,4 @@ Until it is live, an admin can **Abandon** it, which deletes the project as Dele
 
 ## Admin
 
-Admin is for factory admins: Pools, the factory project's own runner pools, and the Danger zone, framed as a project's: a row halts or releases the factory, another stops all open runs. Halting and releasing each ask for a reason, as does stopping all open runs. Nothing there is deleted, so nothing asks for a confirmation.
+Admin is for factory admins: Invite beta-tester, where the factory can invite, and the Danger zone, which `/admin` opens, framed as a project's: a row halts or releases the factory, another stops all open runs. Halting and releasing each ask for a reason, as does stopping all open runs. Nothing there is deleted, so nothing asks for a confirmation.

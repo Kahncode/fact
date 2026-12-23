@@ -23,7 +23,6 @@ from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.temporal import run_client
 from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
-from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, Step
 from fact.core.task_mirror_models import MirroredTask
@@ -97,10 +96,10 @@ async def last_run(session: AsyncSession, key: str) -> Run | None:
 
 
 async def project_of(session: AsyncSession, run: Run) -> str:
-    """Return the gated run's project, whose task the chat is; 409 for a run of the factory project's."""
+    """Return the gated run's project, whose task the chat is."""
     project = await session.get(Project, run.project_id)
-    if project is None or is_factory(project.name):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.id} is fact's own: its gates have no chat")
+    if project is None:  # a run's project is never deleted while it is referenced
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Run {run.id} names no project")
     return project.name
 
 
@@ -177,7 +176,7 @@ async def end_chats(state: State, run_ids: list[str]) -> None:
             if run is None:
                 continue
             try:
-                client = await run_client(state.temporal, session, state.settings, run)
+                client = await run_client(state.temporal, session, run)
                 await client.get_workflow_handle(run.workflow_id).cancel(reason=GATE_CLOSED)
             except Exception as exc:  # noqa: BLE001 - logged; the gate's answer stands whatever happens here
                 log.warning("gate_chat_not_stopped", run_id=run_id, error=str(exc))

@@ -177,7 +177,7 @@ function AccountMenu({
   const admin: MenuEntry = {
     label: "Admin",
     icon: "admin",
-    onSelect: () => void navigate({ to: "/admin/pools" }),
+    onSelect: () => void navigate({ to: "/admin" }),
   };
   const apiTokens: MenuEntry = {
     label: "API tokens",

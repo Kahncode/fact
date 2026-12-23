@@ -41,7 +41,7 @@ uv run alembic -c core/alembic.ini upgrade head
 - Factory settings come only from `get_settings()`, and they are frozen.
 - Clients reach the API at `settings.api_url`: never rebuild the URL from `api.host` and `api.port`.
 - How a project's tasks run is project config (`.fact/`), never a factory setting. A step's harness and model are in the workflow's code, in neither.
-- A setting only `fact runner` reads is runner-local: the API and the control worker never read it.
+- A setting only `fact runner` reads is runner-local: the API never reads it.
 - Commands in config are argument lists, never strings.
 
 ### Models
@@ -84,7 +84,7 @@ uv run alembic -c core/alembic.ini upgrade head
 
 ### GitHub
 
-- Use one `GitHubApp` per process, from `shared_app(settings)`. Only the API, its task sync and the control worker hold its key.
+- Use one `GitHubApp` per process, from `shared_app(settings)`. Only the API and its task sync hold its key.
 - Ask for a token limited to the repositories it is for, and talk to GitHub through `github_client`, which scrubs every write.
 - A polling loop shares one `ETagCache` across its clients.
 - `sync_labels` never deletes a label.

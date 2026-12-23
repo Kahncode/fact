@@ -58,7 +58,6 @@ from fact.core.refusals import (
     VERSION_REFUSED,
     Refusal,
     RefusalClass,
-    RefusalWorker,
 )
 
 CASE_ORDER = list(ProblemCase)
@@ -117,7 +116,7 @@ def _config_unreadable(state: ProblemState) -> ProjectProblem:
         title=f"fact cannot read `{PROJECT_YAML}` of {state.project}: nothing of it runs until it is fixed.",
         detail=state.config_error,
         dedupe_key=f"{CONFIG_UNREADABLE}{state.project}",
-        refusal=Refusal(refusal_class=RefusalClass.PROJECT, worker=RefusalWorker.CONTROL, file=PROJECT_YAML),
+        refusal=Refusal(refusal_class=RefusalClass.PROJECT, file=PROJECT_YAML),
     )
 
 

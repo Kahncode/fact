@@ -2,8 +2,7 @@
 The runner pools as the scheduler sees them: each registered project's own pools, and each pool's load against its cap.
 
 A pool belongs to one project: declared in its `.fact/project.yaml` (read from its checkout or its home on GitHub),
-which names the one its runs use in `runner_pool`; the factory's own pool is a factory setting (`Settings.pools`) and
-serves only the factory project (`fact.core.pools`). Every pool is keyed `<project>/<pool>`, so no pool serves two
+which names the one its runs use in `runner_pool` (`fact.core.pools`). Every pool is keyed `<project>/<pool>`, so no pool serves two
 projects. Every run of a pool's project holding a slot (`runs.holds_slot`: from its start until a long wait gives it
 back, `fact.api.slots`) counts against its `max_concurrent_runs`.
 
@@ -28,12 +27,11 @@ from fact.api.projects import paused_projects, ref_of, registered
 from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.budget import DaySpend
 from fact.core.capacity import RunnerSeen, capacity_hold
-from fact.core.factory_project import FACTORY_PROJECT, is_factory
 from fact.core.generations import refused_incompatible
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.pool_pause import PoolPause
-from fact.core.pools import RunnerPoolSettings, find_pool, keyed, pool_owner
+from fact.core.pools import RunnerPoolSettings, find_pool, pool_owner
 from fact.core.project_config import ProjectConfig, incompatible, project_pool, project_pools
 from fact.core.scheduler import Hold, PoolLoad, ProjectLoad
 from fact.core.settings import Settings, project_path
@@ -131,43 +129,32 @@ async def members(settings: Settings, session: AsyncSession) -> list[Member]:
     return await with_spend(session, list(found))
 
 
-def factory_pools(settings: Settings) -> list[RunnerPoolSettings]:
-    """Return the factory's own pools (`Settings.pools`), keyed `_factory/<pool>`: they serve the factory project alone."""
-    return [keyed(FACTORY_PROJECT, p) for p in settings.pools]
-
-
-def catalog(settings: Settings, found: list[Member]) -> list[RunnerPoolSettings]:
-    """Return every pool, keyed: the factory's own, then each project's, in the order of `found`."""
-    pools = {p.name: p for p in factory_pools(settings)}
-    for member in found:
-        if member.project != FACTORY_PROJECT:  # its pools are the factory's, above
-            pools.update({p.name: p for p in member.pools})
-    return list(pools.values())
+def catalog(found: list[Member]) -> list[RunnerPoolSettings]:
+    """Return every pool, keyed: each project's, in the order of `found`."""
+    return [pool for member in found for pool in member.pools]
 
 
 async def all_pools(settings: Settings, session: AsyncSession) -> list[RunnerPoolSettings]:
-    """Return every pool of the factory and of its registered projects, keyed (`catalog`)."""
-    return catalog(settings, await members(settings, session))
+    """Return every pool of the registered projects, keyed (`catalog`)."""
+    return catalog(await members(settings, session))
 
 
 async def every_pool(settings: Settings, sessions: async_sessionmaker[AsyncSession]) -> list[str]:
-    """Return the key of every pool: the factory's and each registered project's."""
+    """Return the key of every registered project's every pool."""
     async with sessions() as session:
         return [p.name for p in await all_pools(settings, session)]
 
 
 async def run_pools(settings: Settings, session: AsyncSession, run: Run) -> list[RunnerPoolSettings]:
-    """Return the pools `run`'s project declares (the factory's own for `_factory`), keyed; none for an unknown one."""
+    """Return the pools `run`'s project declares, keyed; none for an unknown one."""
     project = await session.get(Project, run.project_id)
     if project is None:
         return []
-    if project.name == FACTORY_PROJECT:
-        return factory_pools(settings)
     return list((await read_member(settings, ref_of(project))).pools)
 
 
 async def pool_by_key(settings: Settings, session: AsyncSession, key: str) -> RunnerPoolSettings | None:
-    """Return the pool of `key` (`<project>/<pool>`); None when neither the factory nor that project declares it."""
+    """Return the pool of `key` (`<project>/<pool>`); None when that project does not declare it."""
     return find_pool(await all_pools(settings, session), key)
 
 
@@ -181,8 +168,7 @@ def counted(found: list[Member], pool: str) -> list[Member]:
     return in_pool(found, pool)
 
 
-def loads(  # noqa: PLR0913 - what a pool's load is made of
-    settings: Settings,
+def loads(
     found: list[Member],
     active: dict[str, int],
     held: dict[str, int],
@@ -193,7 +179,7 @@ def loads(  # noqa: PLR0913 - what a pool's load is made of
     """Return each pool's cap, active runs, slots held, connected runners and pause, and each project's active runs."""
     projects = [ProjectLoad(project=m.project, pool=m.pool, active=active.get(m.project, 0)) for m in found]
     pools = []
-    for pool in catalog(settings, found):
+    for pool in catalog(found):
         names = sorted(m.project for m in found if m.pool == pool.name)
         pools.append(
             PoolLoad(
@@ -222,8 +208,8 @@ async def project_pool_load(settings: Settings, session: AsyncSession, pool: str
     found = await members(settings, session)
     active, held = await active_by_project(session), await held_by_project(session)
     runners = await connected(session, datetime.now(UTC))
-    pauses = await effective_pauses(catalog(settings, found), session)
-    return next((p for p in loads(settings, found, active, held, runners, pauses=pauses)[0] if p.pool == pool), None)
+    pauses = await effective_pauses(catalog(found), session)
+    return next((p for p in loads(found, active, held, runners, pauses=pauses)[0] if p.pool == pool), None)
 
 
 async def pool_held(session: AsyncSession, pool: RunnerPoolSettings) -> tuple[str, Hold | None] | None:
@@ -232,7 +218,7 @@ async def pool_held(session: AsyncSession, pool: RunnerPoolSettings) -> tuple[st
 
     A `github` pool has no runners waiting for work: each run dispatches its own job, so its cap holds it, and no
     long-lived runner of its project's pools connected: the project's workflows run on those runners
-    (`docs/spec/project-isolation.md`, Project isolation; the factory's run in the control worker).
+    (`docs/spec/project-isolation.md`, Project isolation).
     """
     pause = (await effective_pauses([pool], session)).get(pool.name)
     if pause is not None:
@@ -240,7 +226,7 @@ async def pool_held(session: AsyncSession, pool: RunnerPoolSettings) -> tuple[st
     found = await connected(session, datetime.now(UTC))
     if pool.runner_workflow is not None:
         owner = pool_owner(pool.name)
-        if is_factory(owner) or any(pool_owner(key) == owner and seen for key, seen in found.items()):
+        if any(pool_owner(key) == owner and seen for key, seen in found.items()):
             return None
         return f"no long-lived runner of project {owner}'s pools is connected to run its workflows", None
     runners = found.get(pool.name, [])

@@ -1,12 +1,10 @@
-"""A project's visibility: public only while GitHub says every repository is, private always; never the internal one."""
+"""A project's visibility: public only while GitHub says every repository is, private always; never an internal one."""
 
 # ruff: noqa: F811 - fixtures imported from settings_env by name
 from http import HTTPStatus
 
 import httpx
 import pytest
-from fact.api import organizations
-from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository
@@ -20,20 +18,15 @@ async def _set_visibility(client: AsyncClient, visibility: str) -> httpx.Respons
     return await client.put("/api/v1/projects/remote/visibility", json={"visibility": visibility})
 
 
-async def _move_remote(app: FastAPI, organization: str) -> None:
+@pytest.fixture
+async def hosted(app: FastAPI) -> None:
+    """Make `remote` a hosted factory's: the tests' environment is a dev one, where every project is internal."""
     async with app.state.sessions() as session:
-        org = (await organizations.ensure(session))[organization]
-        await session.execute(update(Project).where(Project.name == "remote").values(organization_id=org.id))
+        await session.execute(update(Project).where(Project.name == "remote").values(internal=False))
         await session.commit()
 
 
-@pytest.fixture
-async def outside_factory(app: FastAPI) -> None:
-    """Move `remote` to `default`: the tests' environment is a dev one, which puts every project in `_factory`."""
-    await _move_remote(app, DEFAULT_ORGANIZATION)
-
-
-@pytest.mark.usefixtures("outside_factory")
+@pytest.mark.usefixtures("hosted")
 async def test_a_project_is_public_only_while_every_repository_is(
     app: FastAPI, client: AsyncClient, github: FakeGitHub
 ) -> None:
@@ -62,7 +55,7 @@ def _unconfigured(_settings: object = None) -> None:
     raise GitHubAppConfigError(msg)
 
 
-@pytest.mark.usefixtures("outside_factory")
+@pytest.mark.usefixtures("hosted")
 @pytest.mark.parametrize(
     ("cause", "reason"),
     [("not-installed", "not readable by the App"), ("app-not-configured", "the GitHub App is not configured")],
@@ -83,7 +76,7 @@ async def test_public_is_refused_naming_each_repository_the_app_cannot_read(
     assert (await client.get("/api/v1/projects/remote")).json()["visibility"] == "private"
 
 
-@pytest.mark.usefixtures("outside_factory")
+@pytest.mark.usefixtures("hosted")
 async def test_making_a_project_private_always_succeeds(client: AsyncClient, github: FakeGitHub) -> None:
     github.public = {HOME}
     await _set_visibility(client, "public")
@@ -97,9 +90,8 @@ async def test_making_a_project_private_always_succeeds(client: AsyncClient, git
     assert private.json()["visibility"] == "private"
 
 
-async def test_the_internal_project_is_never_public(app: FastAPI, client: AsyncClient, github: FakeGitHub) -> None:
+async def test_an_internal_project_is_never_public(client: AsyncClient, github: FakeGitHub) -> None:
     github.public = {HOME}
-    await _move_remote(app, FACTORY_ORGANIZATION)
 
     answer = await _set_visibility(client, "public")
 

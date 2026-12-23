@@ -124,7 +124,7 @@ async def _ready(request: Request, session: AsyncSession, runs: list[Run]) -> se
     handles = []
     for run in runs:
         try:
-            client = await run_client(request.app.state.temporal, session, request.app.state.settings, run)
+            client = await run_client(request.app.state.temporal, session, run)
         except Exception as exc:  # noqa: BLE001 - Temporal out of reach: the chat reads `your_turn`
             log.debug("chat_status_unreachable", run_id=run.id, error=str(exc))
             continue

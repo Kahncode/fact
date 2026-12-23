@@ -9,7 +9,7 @@
 #   Temporal's default JWT claim mapper and authorizer, keys from the JWKS at `TEMPORAL_JWKS_URL`. A call without a valid
 #   JWT is refused.
 # - The internal frontend (7236) is for callers on Railway's private network only: the server's own worker service,
-#   `start.sh` creating the namespace, and the factory's services (`api`, `control-worker`, `temporal-ui`). It has no
+#   `start.sh` creating the namespace, and the factory's services (`api`, `sync`, `temporal-ui`). It has no
 #   TLS and no authorizer: never put a proxy or domain on it.
 # - `DB=sqlite` keeps everything in memory, to try this config on a PC (`scripts/temporal_jwt_check.py`'s docstring).
 log:

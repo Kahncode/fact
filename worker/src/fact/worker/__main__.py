@@ -1,12 +1,11 @@
 """
-`python -m fact.worker --role control|runner [--generation ID]`: run one of the worker's two roles until interrupted.
+`python -m fact.worker --role runner [--generation ID]`: run the runner until interrupted.
 
 `--role github-job` (`fact runner --github-run`) is a GitHub runners job serving one run (`--run-id`, `--factory-sha`,
 `--home-sha`, `--repository`, `--checkout`) until it ends, its output kept off stdout (`github_job_role.py`).
 
-The control worker (`control_role.py`) runs the workflows and the control activities; the runner (`runner_role.py`,
-`fact runner`, with `--pool`, `--slots` and `--machine-id`) runs everything that touches a workspace. `fact dev` runs
-one of each per worker generation. With `--generation`, a process serves that worker generation (`generation.py`):
+The runner (`runner_role.py`, `fact runner`, with `--pool`, `--slots` and `--machine-id`) runs its projects' workflows,
+control activities and workspaces. `fact dev` runs one per worker generation. With `--generation`, a process serves that worker generation (`generation.py`):
 each project at the generation's home SHA, and only the newest generation makes its versions current. Without it,
 every project at its head, made current. Every activity heartbeats through `heartbeats.HeartbeatInterceptor`; no
 activity reads the run's experiments (only workflow code does, `self.experiment`). Started by `fact dev`, a process stops once its stop file appears (`process.py`).
@@ -19,22 +18,18 @@ import sys
 from pathlib import Path
 
 from fact.core.logging import get_logger
-from fact.worker.control_role import run_control
 from fact.worker.github_job_role import GitHubJobOptions, run_github_job
 from fact.worker.process import cancel_on_ctrl_break, cancel_on_stop_file
-from fact.worker.runner_role import GenerationGoneError, RunnerOptions, run_runner
+from fact.worker.runner_role import RunnerOptions, run_runner
 
-ROLES = ("control", "runner", "github-job")
+ROLES = ("runner", "github-job")
 JOB_ARGS = ("run_id", "factory_sha", "home_sha", "repository")
 
 
-async def run(role: str, generation: str | None = None, options: RunnerOptions | None = None) -> None:
+async def run(generation: str | None = None, options: RunnerOptions | None = None) -> None:
     cancel_on_ctrl_break()
     cancel_on_stop_file()
-    if role == "control":
-        await run_control(generation)
-    else:
-        await run_runner(generation, options)
+    await run_runner(generation, options)
 
 
 def _args(argv: list[str] | None) -> argparse.Namespace:
@@ -43,7 +38,7 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
         "--role",
         choices=ROLES,
         required=True,
-        help="control: workflows; runner: workspaces; github-job: one run in a GitHub runners job",
+        help="runner: its pools' projects; github-job: one run in a GitHub runners job",
     )
     parser.add_argument("--generation", help="the worker generation to serve (`<data_dir>/run/generations/<id>.json`)")
     parser.add_argument(
@@ -82,10 +77,10 @@ def main(argv: list[str] | None = None) -> None:
     options = RunnerOptions(pools=tuple(args.pool), slots=args.slots, machine_id=args.machine_id)
     log = get_logger("fact.worker")
     try:
-        asyncio.run(run(args.role, args.generation, options))
+        asyncio.run(run(args.generation, options))
     except KeyboardInterrupt, asyncio.CancelledError:
         log.info("worker_stopped", role=args.role)
-    except (GenerationGoneError, ValueError) as exc:
+    except ValueError as exc:
         log.error("worker_not_started", role=args.role, error=str(exc))  # noqa: TRY400
         sys.exit(f"fact worker: {exc}")
 

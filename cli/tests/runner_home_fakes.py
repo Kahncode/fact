@@ -20,7 +20,7 @@ from fact.core.settings import CONFIG_VAR, reset_settings
 from typer.testing import CliRunner
 
 API = "https://app.example"
-TOKENS = {"tok-acme": "acme/docker", "tok-beta": "beta/box", "tok-factory": "_factory/docker"}  # each token's pool
+TOKENS = {"tok-acme": "acme/docker", "tok-beta": "beta/box"}  # each token's pool
 
 
 def docker_info(*security: str, os: str = "Debian GNU/Linux 13 (trixie)", **fields: bool) -> str:
@@ -48,8 +48,7 @@ class StandInApi:
         if token not in TOKENS or token in self.revoked:
             return httpx.Response(401)
         if request.method == "GET" and request.url.path == "/api/v1/runner/projects":
-            owner = TOKENS[token].split("/")[0]  # the factory project is listed for every pool token
-            return httpx.Response(200, json=[{"name": n} for n in dict.fromkeys([owner, "_factory"])])
+            return httpx.Response(200, json=[{"name": TOKENS[token].split("/")[0]}])
         if request.url.path.endswith("/secrets"):
             project = request.url.path.split("/")[-2]
             return httpx.Response(200, json={"secrets": self.secrets.get(project, [])})

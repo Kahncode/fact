@@ -2558,14 +2558,6 @@
           "worker_running": {
             "title": "Worker Running",
             "type": "boolean"
-          },
-          "workers": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/WorkerProcessOut"
-            },
-            "title": "Workers",
-            "type": "array"
           }
         },
         "required": [
@@ -2636,53 +2628,6 @@
           }
         },
         "title": "GitHubAccess",
-        "type": "object"
-      },
-      "GitHubDispatchIn": {
-        "properties": {
-          "actions_run_id": {
-            "exclusiveMinimum": 0.0,
-            "title": "Actions Run Id",
-            "type": "integer"
-          },
-          "repository": {
-            "maxLength": 300,
-            "minLength": 3,
-            "title": "Repository",
-            "type": "string"
-          }
-        },
-        "required": [
-          "repository",
-          "actions_run_id"
-        ],
-        "title": "GitHubDispatchIn",
-        "type": "object"
-      },
-      "GitHubDispatchOut": {
-        "properties": {
-          "actions_run_id": {
-            "exclusiveMinimum": 0.0,
-            "title": "Actions Run Id",
-            "type": "integer"
-          },
-          "repository": {
-            "maxLength": 300,
-            "minLength": 3,
-            "title": "Repository",
-            "type": "string"
-          },
-          "run_id": {
-            "title": "Run Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "repository",
-          "actions_run_id",
-          "run_id"
-        ],
-        "title": "GitHubDispatchOut",
         "type": "object"
       },
       "GitHubIdentityOut": {
@@ -6527,14 +6472,10 @@
               }
             ],
             "title": "Sandbox"
-          },
-          "worker": {
-            "$ref": "#/components/schemas/RefusalWorker"
           }
         },
         "required": [
-          "class",
-          "worker"
+          "class"
         ],
         "title": "Refusal",
         "type": "object"
@@ -6581,14 +6522,6 @@
         },
         "title": "RefusalResolve",
         "type": "object"
-      },
-      "RefusalWorker": {
-        "enum": [
-          "control",
-          "runner"
-        ],
-        "title": "RefusalWorker",
-        "type": "string"
       },
       "ReleaseIn": {
         "description": "What a person says on Done or Reschedule: instructions for the task's next run, if any.",
@@ -6856,104 +6789,6 @@
         ],
         "title": "ResolvedFilter",
         "type": "string"
-      },
-      "RestartIn": {
-        "properties": {
-          "cause": {
-            "const": "drain_limit",
-            "title": "Cause",
-            "type": "string"
-          }
-        },
-        "required": [
-          "cause"
-        ],
-        "title": "RestartIn",
-        "type": "object"
-      },
-      "RestartOut": {
-        "properties": {
-          "cause": {
-            "title": "Cause",
-            "type": "string"
-          },
-          "done_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Done At"
-          },
-          "forced_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Forced At"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "stop_at": {
-            "format": "date-time",
-            "title": "Stop At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "cause",
-          "stop_at",
-          "forced_at",
-          "done_at",
-          "note"
-        ],
-        "title": "RestartOut",
-        "type": "object"
-      },
-      "RestartUpdate": {
-        "properties": {
-          "done": {
-            "default": false,
-            "title": "Done",
-            "type": "boolean"
-          },
-          "forced": {
-            "default": false,
-            "title": "Forced",
-            "type": "boolean"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "title": "RestartUpdate",
-        "type": "object"
       },
       "RouteHoldsRelease": {
         "properties": {
@@ -12568,102 +12403,6 @@
         "title": "UpgradeOut",
         "type": "object"
       },
-      "UpgradeRunOut": {
-        "properties": {
-          "factory_sha": {
-            "title": "Factory Sha",
-            "type": "string"
-          },
-          "outcome": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Outcome"
-          },
-          "project": {
-            "title": "Project",
-            "type": "string"
-          },
-          "restart": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RestartOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "run_id": {
-            "title": "Run Id",
-            "type": "string"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "superseded_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Superseded At"
-          },
-          "task_key": {
-            "title": "Task Key",
-            "type": "string"
-          }
-        },
-        "required": [
-          "run_id",
-          "project",
-          "task_key",
-          "status",
-          "outcome",
-          "factory_sha",
-          "superseded_at",
-          "restart"
-        ],
-        "title": "UpgradeRunOut",
-        "type": "object"
-      },
-      "UpgradeRunsOut": {
-        "properties": {
-          "factory_sha": {
-            "title": "Factory Sha",
-            "type": "string"
-          },
-          "now": {
-            "format": "date-time",
-            "title": "Now",
-            "type": "string"
-          },
-          "runs": {
-            "items": {
-              "$ref": "#/components/schemas/UpgradeRunOut"
-            },
-            "title": "Runs",
-            "type": "array"
-          }
-        },
-        "required": [
-          "now",
-          "factory_sha",
-          "runs"
-        ],
-        "title": "UpgradeRunsOut",
-        "type": "object"
-      },
       "UpgradeStateOut": {
         "description": "What the deploy waits on: the open upgrade, and the runs still open, of every version.",
         "properties": {
@@ -13243,42 +12982,6 @@
           "duplicate"
         ],
         "title": "WebhookAck",
-        "type": "object"
-      },
-      "WorkerProcessOut": {
-        "description": "One of a generation's worker processes: its control worker or its runner (`worker` for a pin before the split).",
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "pid": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pid"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
-          "running": {
-            "title": "Running",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "name",
-          "role",
-          "running",
-          "pid"
-        ],
-        "title": "WorkerProcessOut",
         "type": "object"
       },
       "WorkerVersion": {
@@ -15207,7 +14910,7 @@
     },
     "/api/v1/projects/{project}": {
       "delete": {
-        "description": "Delete the project and everything fact holds of it at once; its files and Schedules go after, best effort.",
+        "description": "Delete the project and everything fact holds of it at once; its files and namespace go after, best effort.",
         "operationId": "delete_project_api_v1_projects__project__delete",
         "parameters": [
           {
@@ -16988,56 +16691,6 @@
         "summary": "Get Project Problems"
       }
     },
-    "/api/v1/projects/{project}/repositories": {
-      "put": {
-        "description": "Record a version's repositories; one it adds waits for an admin of it to confirm it.",
-        "operationId": "record_version_repositories_api_v1_projects__project__repositories_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VersionRepositories-Input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VersionRepositories-Output"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Record Version Repositories"
-      }
-    },
     "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm": {
       "post": {
         "description": "Record the viewer as having confirmed the repository, once GitHub says they are `admin` on it; else 403.",
@@ -17214,56 +16867,6 @@
           }
         },
         "summary": "Resume Project"
-      }
-    },
-    "/api/v1/projects/{project}/route-holds/release": {
-      "post": {
-        "description": "Release the project's routing holds another version than `build_id` answered; 404 for an unknown project.\n\nThe tasks released are offered to the scheduler at once, after the response.",
-        "operationId": "release_route_holds_api_v1_projects__project__route_holds_release_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RouteHoldsRelease"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RouteHoldsReleased"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Release Route Holds"
       }
     },
     "/api/v1/projects/{project}/runs": {
@@ -18986,38 +18589,6 @@
         "summary": "Get Workflow Insights"
       }
     },
-    "/api/v1/refusals/resolve": {
-      "post": {
-        "description": "Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.\n\nOnly `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other\nkey is 400, and a notification of another type under such a key stays as it is.",
-        "operationId": "resolve_refusals_api_v1_refusals_resolve_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefusalResolve"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Resolve Refusals"
-      }
-    },
     "/api/v1/run-records": {
       "post": {
         "operationId": "create_run_api_v1_run_records_post",
@@ -19235,7 +18806,7 @@
     },
     "/api/v1/runner/notifications/resolve": {
       "post": {
-        "description": "Resolve a `machine` refusal of the runner's own machine, the factory's and its projects': the cause passes now.",
+        "description": "Resolve a `machine` refusal of the runner's own machine, its projects': the cause passes now.",
         "operationId": "runner_resolve_api_v1_runner_notifications_resolve_post",
         "requestBody": {
           "content": {
@@ -19390,7 +18961,7 @@
     },
     "/api/v1/runner/projects/{project}/route-holds/release": {
       "post": {
-        "description": "Release them for a runner that made a version of a project of its pools current; 403 for any other project.",
+        "description": "Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.\n\nThe tasks released are offered to the scheduler at once, after the response.",
         "operationId": "runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post",
         "parameters": [
           {
@@ -19906,6 +19477,38 @@
           }
         },
         "summary": "Revoke Own Token"
+      }
+    },
+    "/api/v1/runner/upgrade/served": {
+      "post": {
+        "description": "Move on the upgrade of the projects of the runner's pools, after the response.",
+        "operationId": "served_api_v1_runner_upgrade_served_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Served"
       }
     },
     "/api/v1/runner/versions-in-use": {
@@ -20961,56 +20564,6 @@
           }
         },
         "summary": "Prepare Gate Chat"
-      }
-    },
-    "/api/v1/runs/{run_id}/github-dispatch": {
-      "put": {
-        "description": "Record the Actions run of the run's GitHub runners job (idempotent).",
-        "operationId": "record_github_dispatch_api_v1_runs__run_id__github_dispatch_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GitHubDispatchIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GitHubDispatchOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Record Github Dispatch"
       }
     },
     "/api/v1/runs/{run_id}/instructions": {
@@ -22503,7 +22056,7 @@
     },
     "/api/v1/tasks/{key}/fire": {
       "post": {
-        "description": "Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.\n\nA task switched off ignores the fire: nothing becomes due.",
+        "description": "Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.\n\nA task switched off ignores the fire: nothing becomes due. A pool token fires its own projects' tasks only (403).",
         "operationId": "fire_scheduled_task_api_v1_tasks__key__fire_post",
         "parameters": [
           {
@@ -22723,162 +22276,6 @@
           }
         },
         "summary": "Prepare"
-      }
-    },
-    "/api/v1/upgrade/breaking/served": {
-      "post": {
-        "description": "Carry out an open upgrade to the version the control worker serves, then move the upgrade on.",
-        "operationId": "served_api_v1_upgrade_breaking_served_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ServedIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UpgradeStateOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Served"
-      }
-    },
-    "/api/v1/upgrade/runs": {
-      "get": {
-        "description": "Return the open runs pinned to an older version than the API's, and the runs stopped but not restarted yet.",
-        "operationId": "list_upgrade_runs_api_v1_upgrade_runs_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UpgradeRunsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "List Upgrade Runs"
-      }
-    },
-    "/api/v1/upgrade/runs/{run_id}/restart": {
-      "patch": {
-        "description": "Record that the run was terminated (`forced`) or that its task started again or will not (`done`).",
-        "operationId": "update_restart_api_v1_upgrade_runs__run_id__restart_patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RestartUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RestartOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Restart"
-      },
-      "post": {
-        "description": "Record that the upgrade asks the run to stop, to start its task again; a repeat returns the first record.",
-        "operationId": "record_restart_api_v1_upgrade_runs__run_id__restart_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RestartIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RestartOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Record Restart"
       }
     },
     "/api/v1/version": {

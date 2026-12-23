@@ -27,6 +27,7 @@ from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from runner_github_env import runner_headers
 from scheduler_env import POOL, FakeTemporal, connect_runner, write_config
 from sqlalchemy import select
 from task_repo import PROJECT
@@ -74,10 +75,14 @@ async def _tasks(client: AsyncClient, count: int = 2) -> list[str]:
     return keys
 
 
-async def _current(client: AsyncClient, config: str) -> None:
+async def _current(app: FastAPI, client: AsyncClient, config: str) -> None:
     """Make config version `config` current, as a runner does."""
     body = {"build_id": f"factory12345+{config}", "fact_version": FACT}
-    released = await client.post(f"/api/v1/projects/{PROJECT}/route-holds/release", json=body)
+    released = await client.post(
+        f"/api/v1/runner/projects/{PROJECT}/route-holds/release",
+        json=body,
+        headers=await runner_headers(app, POOL),
+    )
     assert released.status_code == HTTPStatus.OK, released.text
 
 
@@ -109,7 +114,7 @@ async def test_a_benchmark_run_is_dry_fresh_and_starts_only_when_no_ready_task_w
 ) -> None:
     await _hold_issues(app, keep=NEXT)  # one ready task waits
     keys = await _tasks(client)
-    await _current(client, "cfg-1")  # fills the pool: the ready task first, then the background runs
+    await _current(app, client, "cfg-1")  # fills the pool: the ready task first, then the background runs
 
     assert temporal.started[0] == f"run-gh-acme-app-{NEXT}-1"
     runs = _benchmark_runs(temporal)
@@ -129,7 +134,7 @@ async def test_a_config_version_made_current_fills_its_point_to_repetitions_and_
 ) -> None:
     await _hold_issues(app)
     keys = await _tasks(client)
-    await _current(client, "cfg-1")
+    await _current(app, client, "cfg-1")
 
     done = await _fill_through(client, temporal, "cfg-1")
 
@@ -140,13 +145,13 @@ async def test_a_config_version_made_current_fills_its_point_to_repetitions_and_
         for found in points.values()
     )
 
-    await _current(client, "cfg-1")  # made current again (a restart): the same key, nothing to fill
+    await _current(app, client, "cfg-1")  # made current again (a restart): the same key, nothing to fill
     asked = await client.post(f"{URL}/run", json={"task_key": keys[0]})  # Run: its point is full already
     assert asked.status_code == HTTPStatus.OK, asked.text
     await start_next(app.state, POOL)
     assert len(_benchmark_runs(temporal)) == len(done)
 
-    await _current(client, "cfg-2")  # a new config version: a new point per task
+    await _current(app, client, "cfg-2")  # a new config version: a new point per task
     assert len((await _fill_through(client, temporal, "cfg-2"))[len(done) :]) == len(done)  # 2 more per task
     async with app.state.sessions() as session:
         scored = list(await session.scalars(select(BenchmarkRun.scorers)))
@@ -159,7 +164,7 @@ async def test_the_drift_cron_adds_a_point_of_the_current_key(
 ) -> None:
     await _hold_issues(app)
     keys = await _tasks(client, 1)
-    await _current(client, "cfg-1")
+    await _current(app, client, "cfg-1")
     await _fill_through(client, temporal, "cfg-1")
     current = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)  # made current at noon, whatever the clock says now
     async with app.state.sessions() as session:
@@ -184,7 +189,7 @@ async def test_compare_records_one_point_per_variant_with_the_variant_forced(
 ) -> None:
     await _hold_issues(app)
     keys = await _tasks(client, 1)
-    await _current(client, "cfg-1")
+    await _current(app, client, "cfg-1")
     await _fill_through(client, temporal, "cfg-1")
     before = len(_benchmark_runs(temporal))
 

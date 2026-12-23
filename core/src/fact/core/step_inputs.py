@@ -52,8 +52,8 @@ class AgentStepInput(_Input):
     # an interactive turn on a harness declaring `live_session`: keep the agent alive this long after the turn (the
     # step's `idle_stop`), for the next turn to reach (`HarnessRequest.keep_alive_s`); None: a batch session
     keep_alive_s: float | None = None
-    # the prompt and its schema come from the factory project's `.fact/prompts/` in the worker's own checkout, never
-    # from the workspace: a run of the factory project works on another project's repository
+    # the prompt and its schema come from the built-in workflows' `.fact/prompts/` at the worker's own factory SHA, never
+    # from the workspace: a built-in run works on its project's repository
     factory_prompts: bool = False
     # the session takes a person's instructions while it runs (a harness declaring `steer`, never an interactive
     # turn): the runner gives the harness `FACT_HARNESS_STEERING`, which `deliver_steering` appends to

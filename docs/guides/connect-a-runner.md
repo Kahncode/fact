@@ -2,7 +2,7 @@
 
 How to connect a machine to the hosted factory: your PC, or a server. A runner runs its projects' workflows and every command, check and agent session of their runs. While none of a project's runners is connected, its tasks wait. How it works is in [Runners](../as-built/runners.md).
 
-A runner opens outbound connections only: the API over HTTPS, and Temporal over TLS. One runner serves any number of pools, the factory's included.
+A runner opens outbound connections only: the API over HTTPS, and Temporal over TLS. One runner serves any number of pools.
 
 ## Once for the factory
 
@@ -36,7 +36,6 @@ Change them there when the proxy's port or the CA changes.
 3. Join each pool with its token, from [The first pool tokens](deploy.md#the-first-pool-tokens) or the command the UI's **Connect a runner** shows:
 
    ```
-   fact runner join --api https://api.sofact.dev --pool _factory/docker --token <its token>
    fact runner join --api https://api.sofact.dev --pool fact/docker --token <its token>
    ```
 
@@ -64,7 +63,7 @@ Then `sudo -iu <user>` for the rest: the account has no password, so `su - <user
 | macOS | `~/Library/Application Support/fact` |
 | Windows | `%LOCALAPPDATA%\fact` |
 
-A running runner serves a pool joined later within seconds, without a restart: `join` waits for it to connect, then shows its status. Joining `_factory` is the exception: run `fact runner stop` and `fact runner start` after it.
+A running runner serves a pool joined later within seconds, without a restart: `join` waits for it to connect, then shows its status.
 
 **Slots belong to the machine.** Every pool it serves shares them, the next free one going to the project with the fewest runs there. A project's own cap, `max_concurrent_runs`, still applies.
 
@@ -84,7 +83,7 @@ To try it, press **Run now** on a task of the project: its run page shows the st
 
 **Pool tokens are its only credentials.** It refuses to start while its `.env` or environment holds `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_PRIVATE_KEY` or `FACT_GITHUB_APP_PRIVATE_KEY_PATH`.
 
-**A revoked token stops its pool.** The API refuses each of the runner's calls for it (401). Make another and join again.
+**An invalid token stops the whole runner.** The API refuses every call that carries a revoked token, or one of a deleted project (401), whatever other pools the runner serves. Leave that pool, below, and the others go on; to serve it again, make another token and join.
 
 **To leave**, use `fact runner leave <project>/<pool>` for one pool, or `fact runner uninstall` for the whole runner, then `uv tool uninstall fact-cli`. Both refuse while a pool has runs going on, unless `--force`, which fails them.
 
@@ -101,7 +100,7 @@ To try it, press **Run now** on a task of the project: its run page shows the st
 | `FACT_TEMPORAL__TLS`, `FACT_TEMPORAL__JWT` | `true` |
 | `FACT_TEMPORAL__CA_CERT` | The path of `ca.pem` |
 | `FACT_TEMPORAL__SERVER_NAME` | `temporal.sofact.dev` |
-| `FACT_RUNNER__POOLS` | `[{"pool": "_factory/docker", "token_env": "FACT_POOL_TOKEN_1"}]` |
+| `FACT_RUNNER__POOLS` | `[{"pool": "fact/docker", "token_env": "FACT_POOL_TOKEN_1"}]` |
 | `FACT_POOL_TOKEN_<n>` | Each pool's token |
 | `FACT_DATA_DIR` | A data folder of its own |
 

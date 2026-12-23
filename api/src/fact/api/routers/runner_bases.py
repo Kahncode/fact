@@ -6,7 +6,7 @@ A read token of a project's base (`extends: {repo, ref}`) for a runner of its po
 only through another account's installation, or not at all, is refused (403), so a project never reads another
 account's private repository through fact (`docs/spec/project-config.md`, Shared workflows). A public
 base needs no token: the runner asks only once git was refused without one (`fact.worker.bases`). Only a pool token of
-one of the project's pools passes (403 otherwise, the factory project included); 503 while the API has no GitHub App.
+one of the project's pools passes (403 otherwise); 503 while the API has no GitHub App.
 """
 
 from datetime import datetime

@@ -104,10 +104,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/notifications/{notification_id}", "GET"): [
         "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found"
     ],
-    ("/api/v1/refusals/resolve", "POST"): [
-        "test_refusal_notifications.test_the_control_worker_resolves_a_projects_refusals_and_only_refusals",
-        "test_refusal_notifications.test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the_inbox",
-    ],
     ("/api/v1/notifications/{notification_id}/read", "POST"): [
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
@@ -162,9 +158,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/upgrade/breaking", "DELETE"): [
         "test_breaking_upgrade.test_a_withdrawn_upgrade_starts_the_tasks_again_on_the_version_still_running"
-    ],
-    ("/api/v1/upgrade/breaking/served", "POST"): [
-        "test_breaking_upgrade.test_every_run_stops_nothing_starts_and_the_tasks_start_again_once_the_new_version_is_served"
     ],
     ("/api/v1/version", "GET"): [
         "test_version.test_version_names_the_apis_and_every_version_with_open_runs_oldest_first"

@@ -55,16 +55,16 @@ def pool_of(project: str, config: ProjectConfig | None) -> RunnerPoolSettings:
     return project_pool(project, config)
 
 
-def project_config_of(checkout: Path, *, factory: bool = False) -> ProjectConfig | None:
+def project_config_of(checkout: Path, *, built_in: bool = False) -> ProjectConfig | None:
     """
     Return the checkout's `.fact/project.yaml`; None for a home without one (the default `local` pool, no range).
 
-    `factory`: it is the factory project's, loaded from the pin (`factory_loader`), so read by its relaxed schema.
+    `built_in`: it is fact's built-in workflows' (`builtin_loader`), so read by its relaxed schema.
     """
     if not (checkout / FACT_DIR / PROJECT_FILE).is_file():
         return None
     try:
-        return load_project_config(checkout, factory=factory)
+        return load_project_config(checkout, built_in=built_in)
     except ConfigError as exc:
         raise IncompatibleProjectError(str(exc), file=PROJECT_YAML, line=exc.line) from exc
 

@@ -6,15 +6,15 @@ server 1.32.2 built with fact's authorizer, TLS on the public frontend, JWTs che
 | File | What |
 | --- | --- |
 | `config.yaml` | The server config, a template filled from the service's variables (below) |
-| `start.py` | The image's entrypoint: writes the JWKS file, brings the schemas up to date, starts the server, registers the factory's namespace (each project's, `fact-<project>`, is registered by the API, and by a runner connected without a JWT) |
+| `start.py` | The image's entrypoint: writes the JWKS file, brings the schemas up to date, starts the server, registers the `default` namespace (each project's, `fact-<project>`, is registered by the API) |
 | `server/` | The server's Go `main`: Temporal's own, with fact's authorizer (`authorizer.go`, tests in `authorizer_test.go`) |
 | `../../docker/temporal.Dockerfile` | The image: builds `server/` (running its tests), adds `temporal-sql-tool` and the `temporal` CLI |
 
-Namespaces: the factory's own (`default`, `DEFAULT_NAMESPACE`) holds `_factory`'s runs, `fire_schedule` and the
-scheduled tasks' Schedules; each project has its own, `fact-<project>`, registered with the same retention by the API
-when the project is registered (and by a runner connected without a JWT, `fact dev`'s, before it serves it), and
-deleted with the project. A runner's
-JWT names only its pools' projects' namespaces and the factory's; the authorizer looks a `worker` role up in the
+Namespaces: each project has its own, `fact-<project>`, which holds its runs, its scheduled tasks' Schedules and the
+`fire_schedule` workflows they start. The API registers it, with the retention of `temporal.retention_days`, when the
+project is registered or activated and at each API start (so an emptied Temporal gets every active project's back), and
+deletes it with the project. `default` (`DEFAULT_NAMESPACE`) holds nothing: it is the one a client connects with before
+it asks for a project's. A runner's JWT names only its pools' projects' namespaces; the authorizer looks a `worker` role up in the
 call's own namespace, so it reaches no other (`authorizer_test.go`).
 
 Ports: **7233** is the public frontend (TLS, JWT required), behind the TCP proxy at `temporal.sofact.dev`; **7236** is

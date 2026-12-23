@@ -1,8 +1,8 @@
 """
 `start_next(pool)`: start the pool's next task from the task mirror. Nothing ticks: it runs on events.
 
-A pool is keyed `<project>/<pool>`: one project's own, declared in its `.fact/project.yaml`, or the factory's, which
-serves the factory project alone (`fact.api.pools`); its `max_concurrent_runs` counts its project's runs holding a slot,
+A pool is keyed `<project>/<pool>`: one project's own, declared in its `.fact/project.yaml`
+(`fact.api.pools`); its `max_concurrent_runs` counts its project's runs holding a slot,
 on every machine of the pool. `start_next`:
 
 1. takes the pool's database lease (`fact.api.pool_lock`: a lease row on SQLite, an advisory lock on Postgres); a call
@@ -57,7 +57,7 @@ from fact.api.slots import grant
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.pools import RunnerPoolSettings, find_pool
+from fact.core.pools import RunnerPoolSettings, find_pool, pool_owner
 from fact.core.scheduler import (
     Hold,
     PlannedRequest,
@@ -112,11 +112,11 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     """Start the next ready task of the pool (by key), if its cap, its runners' free slots and a re-read allow one."""
     async with state.sessions() as session:
         defined = find_pool(await all_pools(state.settings, session), pool)
-        held = await upgrade_hold.factory_hold(session)
+        held = await upgrade_hold.pool_hold(session, pool_owner(pool))
     if held is not None:  # the kill switch or a breaking upgrade: no task starts and no slot is granted
         return NextStart(pool=pool, reason=held[1], hold=held[0])
     if defined is None:
-        return NextStart(pool=pool, reason=f"no runner pool {pool}: neither the factory nor its project declares it")
+        return NextStart(pool=pool, reason=f"no runner pool {pool}: its project declares none")
     lease = pool_lease(state.sessions, pool)
     if not await lease.acquire():
         return NextStart(pool=pool, reason=BUSY)

@@ -21,7 +21,6 @@ import { TasksQueue } from "@/components/tasks/tasks-list";
 import { ScheduledTasks } from "@/components/tasks/tasks-scheduled";
 import { NewTask } from "@/components/tasks/new-task";
 import { SideNav } from "@/components/ui/side-nav";
-import { FACTORY_PROJECT } from "@/lib/factory";
 import type { IconName } from "@/lib/icons";
 import type { TasksSearch } from "@/lib/tasks-search";
 import { ReadingTasksContext, useReadingTasks } from "@/lib/reading-tasks";
@@ -99,8 +98,7 @@ export function TasksPage({
       sidebar={<Views project={project} view={view} />}
       actions={
         <div className="flex flex-wrap gap-2">
-          {/* the factory project plans nothing */}
-          {project !== FACTORY_PROJECT && <NewTask project={project} />}
+          <NewTask project={project} />
           <OpenInTracker project={project} />
         </div>
       }

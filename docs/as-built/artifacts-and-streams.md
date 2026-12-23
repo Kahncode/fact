@@ -43,7 +43,7 @@ The local store presigns too: its URLs are the API's own `/api/v1/presigned/<key
 
 Outside dev, without `session_secret`, local URLs are signed with a key of the process and stop working when the API restarts.
 
-The factory's own writes, such as the control worker's handoff note, go through `PUT /api/v1/artifacts/{key}`.
+A control activity's writes, such as the handoff note, go through `PUT /api/v1/artifacts/{key}`.
 
 People read through `GET /api/v1/artifacts/{key}`, which streams from S3 when hosted. Reading through the API avoids cross-origin access to the storage domain and keeps the response headers fact sets.
 

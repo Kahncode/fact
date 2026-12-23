@@ -30,7 +30,7 @@ A step's prompt is `.fact/prompts/<name>.md` of the home repository, read from t
 
 Reading it from the clone makes a prompt change travel with the code change on the same branch and be reviewed in the same PR. A prompt the home lacks comes from its base's `.fact/` (`extends`).
 
-A run of one of fact's [built-in workflows](builtin-workflows.md) reads its prompts from `builtin/.fact/` of the worker's own version, and a run of the factory project from `factory/.fact/`, never from the workspace, which holds the project's repository.
+A run of one of fact's [built-in workflows](builtin-workflows.md) reads its prompts from `builtin/.fact/` of the worker's own version, never from the workspace, which holds the project's repository.
 
 ### The task block
 

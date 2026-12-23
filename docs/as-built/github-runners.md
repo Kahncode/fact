@@ -18,8 +18,6 @@ The Actions run is then recorded in the table `github_dispatches`. The job's exc
 
 A runner holds no App key, so a project's version asks the API to find, dispatch and cancel, with the run's token. The API dispatches with its App and writes the record itself, so a run's own credential never writes it. It takes only the project's runner workflows in its confirmed repositories, and cancels only the Actions run recorded for the run.
 
-Why not from the control worker: it would have to poll every project's namespace in the process that holds the App key. The factory project's own version does dispatch with the App.
-
 ### One dispatch per run
 
 An attempt that dispatched says so in its heartbeat. A later attempt that sees it only looks for the Actions run, and fails for good when there is still none, naming the missing `run-name`.

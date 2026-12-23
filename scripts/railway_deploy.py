@@ -13,7 +13,7 @@ When the upgrade from the commit the API runs is breaking, the apply and the dep
 (`scripts/breaking_deploy.py`): every open run is stopped first, and the upgrade is withdrawn when either fails.
 
 It applies `.railway/railway.py` (`scripts/railway_config.py`), from the newer checkout of the job's own and that
-commit, then deploys that commit (`railway redeploy --commit`) to `api` and `sync`, and to `control-worker`,
+commit, then deploys that commit (`railway redeploy --commit`) to `api` and `sync`, and to
 `temporal`, `temporal-ui` and `cloudflared` when what their image is built from changed since the commit the API runs (or the API cannot say), and
 waits until the API runs it (`GET /api/v1/version`), so the next job in the group starts from it. Last, it sets
 Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`), also when the API already runs that very
@@ -53,11 +53,9 @@ RECENT_RUNS = 30
 # The services that run the deployed commit's code: deployed at every version bump
 EVERY_BUMP = ("api", "sync")
 # The services deployed only when what their image is built from changed since the commit the API runs: `temporal`
-# runs Temporal's server, whose restart drops every worker's connection, and `control-worker` is a supervisor that
-# follows the API's version by itself (`docs/spec/upgrades.md`, Upgrades 6), so only a change to it needs its image;
+# runs Temporal's server, whose restart drops every worker's connection;
 # `temporal-ui` and `cloudflared` are a pinned image each, built from their Dockerfile alone
 IMAGE_SOURCES = {
-    "control-worker": ("docker/control-worker.Dockerfile", "cli", "core", "uv.lock", ".python-version"),
     "temporal": ("docker/temporal.Dockerfile", "deploy/temporal"),
     "temporal-ui": ("docker/temporal-ui.Dockerfile",),
     "cloudflared": ("docker/cloudflared.Dockerfile",),

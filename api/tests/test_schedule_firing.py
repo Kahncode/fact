@@ -12,14 +12,19 @@ from pathlib import Path
 import pytest
 import temporal_server
 from fact.api.mirror import store
-from fact.api.schedule_firing import Wanted, put_schedules, wanted_schedules
+from fact.api.schedule_firing import ScheduleSync, Wanted, put_schedules, sync_schedules
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.activity_contract import FACTORY_QUEUE, FIRE_SCHEDULE
+from fact.core.activity_contract import FIRE_SCHEDULE
+from fact.core.builtin_workflows import builtin_queue
+from fact.core.enums import ProjectStatus
+from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
+from onboarding_env import FakeSchedules
+from runner_github_env import runner_headers
 from scheduler_env import write_config
 from task_repo import PROJECT, write
 from temporalio.client import Client, Schedule, ScheduleActionStartWorkflow, ScheduleSpec, ScheduleState
@@ -38,15 +43,15 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 
 class LocalTemporal:
-    """A `TemporalConnection` over the test's dev server."""
+    """A `TemporalConnection` over the test's dev server, whose one namespace stands for project acme's."""
 
     address = "local-dev-server"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
-    async def client(self, namespace: str | None = None) -> Client:  # noqa: ARG002 - every namespace alike
-        return self._client
+    async def client(self, namespace: str | None = None) -> Client | FakeSchedules:
+        return self._client if namespace == f"fact-{PROJECT}" else FakeSchedules()
 
 
 @pytest.fixture
@@ -73,7 +78,7 @@ async def test_a_sync_pass_keeps_one_schedule_per_scheduled_task(
     described = await temporal.get_schedule_handle(SCHEDULE_ID).describe()
     action = described.schedule.action
     assert isinstance(action, ScheduleActionStartWorkflow)
-    assert (action.workflow, action.task_queue) == (FIRE_SCHEDULE, FACTORY_QUEUE)
+    assert (action.workflow, action.task_queue) == (FIRE_SCHEDULE, builtin_queue(PROJECT))
     assert described.schedule.spec.time_zone_name == "UTC"
     fires = [t.hour for t in described.info.next_action_times]
     assert fires
@@ -107,8 +112,8 @@ async def test_the_task_list_reads_the_next_fire_from_the_temporal_schedule(
     assert schedule["file"] == ".fact/schedules/nightly.yaml"
 
 
-async def _fire(client: AsyncClient, key: str) -> tuple[int, dict[str, object]]:
-    response = await client.post(f"/api/v1/tasks/{key.replace('#', '%23')}/fire")
+async def _fire(client: AsyncClient, key: str, runner: dict[str, str]) -> tuple[int, dict[str, object]]:
+    response = await client.post(f"/api/v1/tasks/{key.replace('#', '%23')}/fire", headers=runner)
     return response.status_code, response.json()
 
 
@@ -118,9 +123,10 @@ async def test_a_fire_marks_the_task_due_and_a_second_one_coalesces(
     write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
     await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
 
-    code, first = await _fire(client, KEY)
+    runner = await runner_headers(app, f"{PROJECT}/local")
+    code, first = await _fire(client, KEY, runner)
     assert (code, first["coalesced"]) == (HTTPStatus.OK, False)
-    code, second = await _fire(client, KEY)
+    code, second = await _fire(client, KEY, runner)
     assert (code, second["coalesced"], second["due_since"]) == (HTTPStatus.OK, True, first["due_since"])
 
     async with app.state.sessions() as session:
@@ -130,13 +136,13 @@ async def test_a_fire_marks_the_task_due_and_a_second_one_coalesces(
 
 
 @pytest.mark.parametrize("key", [f"fact:{PROJECT}/unknown", "gh:acme/app#1", "task:M1-02"])
-async def test_firing_anything_but_a_scheduled_task_is_404(client: AsyncClient, key: str) -> None:
-    code, _ = await _fire(client, key)
+async def test_firing_anything_but_a_scheduled_task_is_404(app: FastAPI, client: AsyncClient, key: str) -> None:
+    code, _ = await _fire(client, key, await runner_headers(app, f"{PROJECT}/local"))
     assert code == HTTPStatus.NOT_FOUND
 
 
 async def test_a_schedule_of_an_older_format_is_rewritten(temporal: Client) -> None:
-    wanted = Wanted(SCHEDULE_ID, KEY, "0 3 * * *")
+    wanted = Wanted(PROJECT, SCHEDULE_ID, KEY, "0 3 * * *")
     old = Schedule(  # in step by key and cron, but built by an older version of the code: another queue
         action=ScheduleActionStartWorkflow(FIRE_SCHEDULE, KEY, id="fire-old", task_queue="old-queue"),
         spec=ScheduleSpec(cron_expressions=[wanted.cron], time_zone_name="UTC"),
@@ -144,19 +150,59 @@ async def test_a_schedule_of_an_older_format_is_rewritten(temporal: Client) -> N
     )
     await temporal.create_schedule(SCHEDULE_ID, old)
 
-    done = await put_schedules(temporal, {SCHEDULE_ID: wanted})
+    done = ScheduleSync()
+    await put_schedules(temporal, {SCHEDULE_ID: wanted}, done)
 
     assert done.updated == [SCHEDULE_ID]
     action = (await temporal.get_schedule_handle(SCHEDULE_ID).describe()).schedule.action
     assert isinstance(action, ScheduleActionStartWorkflow)
-    assert action.task_queue == FACTORY_QUEUE
+    assert action.task_queue == builtin_queue(PROJECT)
 
 
-async def test_two_tasks_with_the_same_schedule_id_keep_the_first(app: FastAPI) -> None:
+class PerNamespace:
+    """A `TemporalConnection` with Schedules of its own per namespace; the ones in `down` answer no call."""
+
+    address = "test"
+
+    def __init__(self, *down: str) -> None:
+        self.clients: dict[str | None, FakeSchedules] = {}
+        self.down = down
+
+    async def client(self, namespace: str | None = None) -> FakeSchedules:
+        found = self.clients.setdefault(namespace, FakeSchedules())
+        found.schedules_down = namespace in self.down
+        return found
+
+
+async def test_each_projects_schedules_are_in_its_own_namespace_and_one_out_of_reach_leaves_the_others(
+    app: FastAPI,
+) -> None:
     async with app.state.sessions() as session:
+        for name in ("a", "a-b", "down"):
+            session.add(Project(name=name, home_repo=f"o/{name}", status=ProjectStatus.ACTIVE))
         session.add(MirroredTask(key="fact:a/b-c", project="a", cron="0 3 * * *"))
         session.add(MirroredTask(key="fact:a-b/c", project="a-b", cron="0 5 * * *"))
+        session.add(MirroredTask(key="fact:down/x", project="down", cron="0 5 * * *"))
         await session.commit()
-        wanted = await wanted_schedules(session)
+        temporal = PerNamespace("fact-down")
 
-    assert [(w.schedule_id, w.key) for w in wanted.values()] == [("fact-schedule-a-b-c", "fact:a-b/c")]
+        await sync_schedules(session, temporal)  # type: ignore[arg-type]
+
+    kept = {n: {i: s.action.args for i, s in c.schedules.items()} for n, c in temporal.clients.items() if c.schedules}
+    assert kept == {  # the two share an id, each in its namespace
+        "fact-a": {"fact-schedule-a-b-c": ["fact:a/b-c"]},
+        "fact-a-b": {"fact-schedule-a-b-c": ["fact:a-b/c"]},
+    }
+
+
+async def test_a_runner_fires_only_its_own_projects_tasks(app: FastAPI, client: AsyncClient, checkout: Path) -> None:
+    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
+    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+
+    code, _ = await _fire(client, KEY, await runner_headers(app, "elsewhere/local"))
+
+    assert code == HTTPStatus.FORBIDDEN
+    async with app.state.sessions() as session:
+        row = await store.find(session, KEY)
+    assert row is not None
+    assert row.due_since is None

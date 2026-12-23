@@ -16,7 +16,6 @@ export const LIMITS = {
   ExposureIn: { stage: 100, variant: 100 },
   GateAnswerIn: { note: 4000 },
   GateChatIn: { choice: 100, message: 16000 },
-  GitHubDispatchIn: { repository: 300 },
   GitHubJobCancelIn: { repository: 300 },
   GitHubJobDispatchIn: { ref: 250, repository: 300, workflow: 200 },
   GitHubJobIn: { repository: 300, workflow: 200 },

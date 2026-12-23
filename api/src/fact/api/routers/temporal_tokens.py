@@ -64,6 +64,6 @@ async def temporal_token(request: Request, session: Session) -> TemporalTokenOut
     for ref in await registered(session, onboarding=True):  # never a deleted project's, whose namespace went with it
         if ref.name in projects:
             await ensure_namespace(request.app.state.temporal, settings, ref.name)
-    reached = namespaces(settings.temporal, projects)
+    reached = namespaces(projects)
     issued = signer.issue(f"pool:{','.join(sorted(pools))}", reached)
     return TemporalTokenOut(token=issued.token, expires_at=issued.expires_at)

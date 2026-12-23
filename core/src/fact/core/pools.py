@@ -1,8 +1,7 @@
 """
-Runner pools: each owned by one project, declared in its `.fact/project.yaml`, or the factory's own (`fact.yaml`).
+Runner pools: each owned by one project, declared in its `.fact/project.yaml`.
 
-A project declares its pools in `pools` and names the one its runs use in `runner_pool`; the factory's own pool is a
-factory setting (`pools` in `fact.yaml`, `factory.runner_pool`) and serves only the factory project (`_factory`).
+A project declares its pools in `pools` and names the one its runs use in `runner_pool`.
 
 A pool is configuration, not a process: its name and how many of its project's runs go at once; how a machine runs
 it is the runner's (`fact.core.runner_settings`), and only the runners holding its tokens serve it. Everywhere
@@ -23,7 +22,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-DEFAULT_POOL = "local"  # the pool a project declaring none has and runs on, and the factory's when `fact.yaml` has none
+DEFAULT_POOL = "local"  # the pool a project declaring none has and runs on
 POOL_NAME = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"  # unique in its project; with it, it names the runner queue
 KEY_SEPARATOR = "/"  # between a pool's owner and its name in its key, `<project>/<pool>`
 SLUG_SEPARATOR = (

@@ -6,12 +6,17 @@ is open, every start the halt refuses is refused too (`refuse_if_held`, which `s
 `start_next` starts no task and grants no slot (`fact.api.scheduler`), each with a reason of its own. It is open from
 `prepared_at` until it ends (carried out, withdrawn), and for `EXPIRY` at most: a deploy that died never leaves the
 factory held, whatever calls the API meanwhile. The halt's row is never read for it nor written.
+
+One carried out goes on holding each project (`project_hold`) until a runner of its says it serves the new version
+(`Project.served_at`), and for that same hour at most: until then its workflows run on the old version, whose workers
+this API refuses.
 """
 
 from datetime import UTC, datetime, timedelta
 
 from fact.api import factory_halt
 from fact.core.model_columns import utcnow
+from fact.core.models import Project
 from fact.core.scheduler import Hold
 from fact.core.version_models import BreakingUpgrade
 from fastapi import HTTPException, status
@@ -20,6 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 EXPIRY = timedelta(hours=1)  # an upgrade neither carried out nor withdrawn by then withdraws itself
+CARRIED_OUT = "carried_out"  # the outcome of an upgrade whose version is in place
 SHORT = 12  # the characters of a commit the detail names
 
 
@@ -76,10 +82,31 @@ async def refuse_if_held(session: AsyncSession) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Not started: {found.detail()}")
 
 
-async def factory_hold(session: AsyncSession) -> tuple[Hold, str] | None:
-    """Return what holds the whole factory and why (its halt first, then a breaking upgrade), None when nothing does."""
+async def project_hold(session: AsyncSession, project: str) -> str | None:
+    """Why nothing of `project` starts since the last breaking upgrade: no runner of its serves its version yet."""
+    upgrade = await latest(session)
+    if upgrade is None or upgrade.outcome != CARRIED_OUT or upgrade.ended_at is None:
+        return None
+    if utcnow() - aware(upgrade.prepared_at) >= EXPIRY:
+        return None
+    served = await session.scalar(select(Project.served_at).where(Project.name == project))
+    if served is not None and aware(served) >= aware(upgrade.ended_at):
+        return None
+    return f"fact upgraded to {upgrade.factory_sha[:SHORT]}: no runner of {project} runs that version yet"
+
+
+async def refuse_if_unserved(session: AsyncSession, project: str) -> None:
+    """Refuse a start (409) of a project no runner serves on the API's version yet, after a breaking upgrade."""
+    if (why := await project_hold(session, project)) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Not started: {why}")
+
+
+async def pool_hold(session: AsyncSession, project: str) -> tuple[Hold, str] | None:
+    """Return what holds every start of `project` and why: the factory's halt, a breaking upgrade, or None."""
     if (halted := await factory_halt.read(session)) is not None:
         return Hold.HALTED, halted.detail()
     if (upgrading := await read(session)) is not None:
         return Hold.UPGRADING, upgrading.detail()
+    if (unserved := await project_hold(session, project)) is not None:
+        return Hold.UPGRADING, unserved
     return None

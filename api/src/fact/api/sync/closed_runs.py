@@ -97,7 +97,7 @@ async def _reconcile(state: State, run_id: str, now: datetime) -> _Ended | None:
         run = await session.get(Run, run_id)
         if run is None or run.status not in OPEN:
             return None
-        client = await run_client(state.temporal, session, state.settings, run)  # its project's namespace
+        client = await run_client(state.temporal, session, run)  # its project's namespace
         handle = client.get_workflow_handle(run.workflow_id)
         try:
             described = await handle.describe()

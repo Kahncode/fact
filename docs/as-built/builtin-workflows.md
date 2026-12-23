@@ -4,11 +4,13 @@ fact's built-in workflows are the ones every project has, whatever its `.fact/` 
 
 ## Serving
 
-`builtin/.fact/` is loaded once per worker generation, as the factory's `.fact/` is, from the worker's checkout or the factory's commit (`fact.worker.builtin_loader.load_builtin`): its config version is the git tree hash of `builtin/.fact`, its build id `<factory SHA, 12 characters>+<tree hash>`. `python -m fact.sdk.check builtin/.fact` checks it in CI; it has no route hook, since every task it runs names its workflow.
+`builtin/.fact/` is loaded once per worker generation, from the worker's checkout or the factory's commit (`fact.worker.builtin_loader.load_builtin`): its config version is the git tree hash of `builtin/.fact`, its build id `<factory SHA, 12 characters>+<tree hash>`. `python -m fact.sdk.check builtin/.fact` checks it in CI; it has no route hook, since every task it runs names its workflow.
 
 Every runner serves it for each project it serves whose `.fact/project.yaml` reads (`fact.worker.builtin_versions.BuiltinVersions`), in that project's namespace (`fact-<project>`), as a worker deployment of its own: queue and deployment `builtin-<project>`. Once served they stay served until the project leaves the runner, whether a later version of its `.fact/` is refused or its `project.yaml` stops reading. A `.fact/` change never moves them: their version moves only with the worker's.
 
 Their workspace activities run on every pool of the project's that the runner serves, not only the one `project.yaml` names, each pool's workers apart. Why: a run stays on the pool it started on, so a change of `runner_pool` must leave its workers running.
+
+Their workflow worker also serves `fire_schedule`, which a scheduled task's Temporal Schedule starts and which has no run ([internal tasks](internal-tasks.md#firing)).
 
 A worker generation records each project it serves them for (`Generation.builtins`), and `Generation.versions()` lists their versions beside the projects' own. An older generation therefore keeps running while an AI edit or a gate's chat is open on it, and a restart serves them again whatever became of the project's `.fact/` ([upgrades](upgrades.md#when-a-generation-stops)).
 
@@ -43,7 +45,7 @@ The message to an edit with an open PR takes the limit of a run's instructions (
 
 `POST .../edit/discard` discards the draft as planning's Discard does, deleting its work branch. Starts and discards are audited.
 
-A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pool cannot be read now, or no runner of its pool is connected. A project on a `github` pool has no AI edit (409), and neither has the factory project, nor one still [onboarding](onboarding.md), whose first `.fact/` the person's own agent writes.
+A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pool cannot be read now, or no runner of its pool is connected. A project on a `github` pool has no AI edit (409), and neither has one still [onboarding](onboarding.md), whose first `.fact/` the person's own agent writes.
 
 A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
 
@@ -80,7 +82,7 @@ Its run gives one read-only session the experiment's numbers and sampled transcr
 
 A gate's chat is an interactive session in which a person talks a gate through with an agent before answering it ([asking a person](../spec/asking-a-person.md), Talking it through). It runs the built-in `chat` workflow (`builtin/.fact/workflows/chat.py`).
 
-A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<run id>.<gate id>`, whose key names the gate. A gate of a run of the factory project has no chat (409). It is never ready, the scheduler never starts it, `POST /runs` refuses it, and the Tasks list hides it.
+A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<run id>.<gate id>`, whose key names the gate. It is never ready, the scheduler never starts it, `POST /runs` refuses it, and the Tasks list hides it.
 
 | Route | What it does |
 | --- | --- |

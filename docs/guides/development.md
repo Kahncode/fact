@@ -7,10 +7,10 @@ How to set up fact for development, its repository layout, its stack and its ver
 | Tool | For |
 | --- | --- |
 | Python 3.15 and uv | Everything |
-| git LFS | The assets are in LFS: `fact use` and the control worker's clone need it; an installed runner does not |
+| git LFS | The assets are in LFS: `fact use` needs it; an installed runner does not |
 | Node.js 22 or later and pnpm | `fact dev` always runs the UI and `fact use` builds it |
 | The Temporal CLI (`temporal`) on PATH | `fact dev` |
-| Docker Desktop (Linux containers), running | `fact dev`'s runner runs the factory's pool `_factory/docker` in containers |
+| Docker Desktop (Linux containers), running | `fact dev`'s runner runs `docker` pools in containers |
 
 `corepack enable` installs the pnpm version `web/package.json` pins. Node.js 25 and later no longer bundle corepack: run `npm install -g corepack` first.
 
@@ -28,11 +28,13 @@ Copy `.env.example` to `.env` for local secrets. `.env` is git-ignored: secrets 
 
 Set `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`. It is the secret `claude_code()` references, which the runner gives to the agent sessions alone. A runner missing a secret a project's harness references refuses that version, with a `machine` refusal.
 
-`fact dev` runs the factory's own pool by itself. To run fact's own project too, give its runner fact's `docker` pool (declared under `pools` in `.fact/project.yaml`, key `fact/docker`), which a runner serves only with a pool token:
+`fact dev` starts its runner once it has a pool to serve, and says so until then. A runner serves a pool only with its pool token. For fact's own project, whose pool `docker` is declared under `pools` in `.fact/project.yaml` (key `fact/docker`), once the project is registered:
 
 1. Make a token of `fact/docker` in fact's Settings, Runners.
 2. Put it in `.env` as `FACT_POOL_TOKEN_1`.
 3. Add the pool to `runner.pools` in `fact.yaml`: `{pool: fact/docker, type: docker, token_env: FACT_POOL_TOKEN_1}`.
+
+The runner starts within seconds, with no restart of `fact dev`. Without one, nothing runs: no task, no scheduled task, no AI edit.
 
 ## GitHub App for development
 
@@ -101,13 +103,12 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `brand/pencil/` | Sources of the generated pencil images, in LFS and never shipped; `scripts/pencil_masks.py` makes the masks the UI and the site show |
 | `scripts/` | Development, CI and deploy scripts, all Python, with their tests in `scripts/tests/` |
 | `testing/` | Test helpers every package's tests import by name: the one way to start a Temporal environment, the pinned Temporal CLI and time-skipping test server, CI's test shards and their durations |
-| `docker/` | The images: `api`, `control-worker`, `temporal`, `temporal-ui`, `cloudflared` and `demo` |
+| `docker/` | The images: `api`, `temporal`, `temporal-ui`, `cloudflared` and `demo` |
 | `deploy/temporal/` | The `temporal` image's config, entrypoint and server with fact's authorizer |
 | `deploy/supabase/emails/` | Supabase Auth's six sign-in emails, in the layout of fact's emails, with their subjects in `subjects.json`: every deploy sets them on Supabase (`scripts/supabase_deploy.py`) |
 | `.railway/railway.py` | The hosted factory as Infrastructure as Code |
 | `.github/workflows/` | CI (which deploys version bumps), the `Deploy` workflow (every hour the newest green commit of `main`, or a commit by hand), the `Railway plan` workflow, and the daily tare dashboard |
 | `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
-| `factory/.fact/` | The factory project's (`_factory`) config and workflows, loaded from the factory's pin |
 | `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's analysis, a gate's chat) and their prompts, which each project's runner serves |
 | `docs/` | The docs, indexed in [`docs/README.md`](../README.md) |
 | `.claude/` | Claude Code's settings and fact's own skills |

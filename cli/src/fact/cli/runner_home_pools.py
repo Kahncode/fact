@@ -10,7 +10,6 @@ import typer
 from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.public_temporal import UnreachableError, check_reachable, read_public
 from fact.cli.runner_home import TOKEN_VAR, Home, HomeError
-from fact.core.factory_project import is_factory
 from fact.core.pools import pool_owner
 from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, default_machine_id
 from fact.core.runner_home import pool_env_file
@@ -35,9 +34,8 @@ def check_token(api: str, pool: str, token: str) -> None:
     Raise `HomeError` unless the API takes `token` as a pool token of `pool`'s project (`GET /api/v1/runner/projects`).
 
     The API gives a runner nothing of its pools (`docs/spec/runner-pools.md`, A runner decides how it runs a pool): the
-    projects its token reaches say the token is a pool token, of that project's. The factory project is listed for
-    every pool token, so a token of a factory pool is one that reaches no other project. Which pool of its project
-    the token is of, the API does not say: a token of another pool of the same project passes here, and the runner's
+    projects its token reaches say the token is a pool token, of that project's. Which pool of its
+    project the token is of, the API does not say: a token of another pool of the same project passes here, and the runner's
     calls are refused once it serves it.
     """
     try:
@@ -53,8 +51,7 @@ def check_token(api: str, pool: str, token: str) -> None:
         msg = f"the API answered {response.status_code} for the token's projects"
         raise HomeError(msg)
     owner = pool_owner(pool)
-    projects = {name for p in response.json() if not is_factory(name := str(p.get("name")))}
-    if projects if is_factory(owner) else owner not in projects:
+    if owner not in {str(p.get("name")) for p in response.json()}:
         msg = f"this token is not a token of {pool}: make one in that project's Settings, Runners"
         raise HomeError(msg)
 

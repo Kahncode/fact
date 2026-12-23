@@ -16,9 +16,7 @@ import httpx
 import seeded_empty
 import seeded_github
 import seeded_roles
-from fact.api import organizations
 from fact.api.app import create_app
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.local_auth import auth_headers
 from fact.core.models import Project
 from fact.core.settings import Settings
@@ -214,7 +212,7 @@ async def seed(settings: Settings) -> dict[str, str]:
         await seed_demo_runners(app.state.sessions, PROJECT, runs["seed-running"])
         await seed_runners(app.state.sessions)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
-        await _move_to_default(app.state.sessions)
+        await _open_to_the_public(app.state.sessions)
         await seeded_empty.grant_local_user(app.state.sessions, PROJECT)
         await seeded_empty.seed_empty(app.state.sessions)
         await _send(client, "PUT", f"/api/v1/projects/{PROJECT}/visibility", {"visibility": "public"})
@@ -223,19 +221,19 @@ async def seed(settings: Settings) -> dict[str, str]:
         return cookies
 
 
-async def _move_to_default(sessions: async_sessionmaker[AsyncSession]) -> None:
+async def _open_to_the_public(sessions: async_sessionmaker[AsyncSession]) -> None:
     """
-    Move `demo` to organization `default`, as a project registered outside a dev environment is.
+    Make `demo` a project that is not internal, as one registered outside a dev environment is.
 
-    The seeded API runs as `fact dev`, where every project is `_factory`'s, internal and never public; the public view's
-    scenarios need a project of `default`. No organization API exists, so it is set in the database.
+    The seeded API runs as `fact dev`, where every project is internal and never public; the public view's scenarios
+    need one that can be. No route changes it, so it is set in the database.
     """
     async with sessions() as session:
         project = await session.scalar(select(Project).where(Project.name == PROJECT))
         if project is None:
             msg = f"project {PROJECT} is not registered"
             raise RuntimeError(msg)
-        project.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        project.internal = False
         await session.commit()
 
 

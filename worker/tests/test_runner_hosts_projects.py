@@ -1,5 +1,5 @@
 """
-A project's workflows and control activities run on its runners, in its namespace; the control worker keeps `_factory`.
+A project's workflows and control activities run on its runners, in its namespace.
 
 The Temporal test needs the dev server (the `temporal` CLI): the time-skipping test
 server has no Worker Deployment Versioning. It runs a run, the swap a `.fact/` change makes and a run on the new version;
@@ -14,7 +14,6 @@ from pathlib import Path
 import httpx
 import pytest
 import temporal_server
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.temporal_namespaces import project_namespace
@@ -25,7 +24,7 @@ from fact.worker.generation import Served, make_current
 from fact.worker.loader import ProjectWorkflows, load_project
 from fact.worker.namespaces import TemporalClients
 from fact.worker.process import version_ops
-from fact.worker.registry import FactoryRegistry, StaticRegistry
+from fact.worker.registry import StaticRegistry
 from fact.worker.runner_config import checked_settings
 from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_workers import Machine, VersionWorkers
@@ -61,17 +60,6 @@ def _api(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200 if request.method == "PUT" else 204, json={"repositories": []})
 
 
-async def test_the_control_worker_serves_no_project_but_the_factorys() -> None:
-    refs = [ProjectRef(name="acme", home=HOME), ProjectRef(name=FACTORY_PROJECT, home="Kahncode/fact")]
-    registry = FactoryRegistry(StaticRegistry(refs))
-    acme = ProjectWorkflows("acme", HOME, "a" * 40, Path(), "v1", (), config_version="c")
-    control = VersionWorkers(None, Settings(), None, None, None)  # type: ignore[arg-type] - never reached
-
-    assert [r.name for r in await registry.projects()] == [FACTORY_PROJECT]
-    assert await registry.get("acme") is None
-    assert control._workers(acme) == []  # noqa: SLF001 - no `wf-acme` worker, nor its control activities
-
-
 def test_a_runner_holding_the_app_key_or_the_service_token_does_not_start() -> None:
     clean = Settings(github_app_private_key_path=Path("app.pem"))
 
@@ -90,7 +78,7 @@ async def test_a_runner_that_never_loaded_a_project_reads_the_head_of_the_first_
     repo = HomeRepo(tmp_path)
     sha = repo.push({".fact/workflows/quick.py": QUICK})
     settings = Settings(data_dir=tmp_path / "fresh")  # a new runner's: no `pinned/` yet
-    workers = VersionWorkers(None, settings, None, Clones(repo.bare), None)  # type: ignore[arg-type] - never reached
+    workers = VersionWorkers(None, settings, None, Clones(repo.bare), Machine("pc", {}), None)  # type: ignore[arg-type] - never reached
     ops = version_ops(workers, Served([], current=True), FACTORY, StaticRegistry())
 
     assert await ops.head(HOME) == sha
@@ -106,7 +94,7 @@ async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
     builds: dict[str, Build] = {}
 
     def activities(*args: object, **_kwargs: object) -> list:  # the version's control activities, by its build
-        version: ProjectWorkflows = args[4]  # type: ignore[assignment]
+        version: ProjectWorkflows = args[3]  # type: ignore[assignment]
         return builds.setdefault(version.version, Build(version.version)).activities()
 
     monkeypatch.setattr(version_workers, "factory_activities", activities)
@@ -115,13 +103,12 @@ async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
     first = await load_project(project, HOME, clones.remote_url, settings.pinned_dir, FACTORY, settings=settings)
     env_cm = await temporal_server.start_local(data_converter=pydantic_data_converter)
     async with env_cm as env, httpx.AsyncClient(transport=httpx.MockTransport(_api)) as http:
-        clients = TemporalClients(env.client, settings.temporal)
+        clients = TemporalClients(env.client)
         workers = VersionWorkers(
             clients,
             settings,
             http,
             clones,
-            None,
             Machine("pc", {}),
             control=ControlCredentials(http, None),  # type: ignore[arg-type]
         )
@@ -132,7 +119,7 @@ async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
             await versions.start([first], [], {project: HOME})
             await make_current(clients, served)
             client = clients.of(project)
-            assert client.namespace == project_namespace(settings.temporal, project)
+            assert client.namespace == project_namespace(project)
 
             async def run(run_id: str) -> RunResult:
                 task = Task(key=f"gh:acme/widget#{run_id[-1]}", id=run_id, title=run_id)

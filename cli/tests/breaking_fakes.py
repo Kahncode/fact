@@ -50,8 +50,8 @@ class FakeApi:
     def finish(self) -> None:
         self.outcomes |= {r: self.ended.get(r, RunOutcome.STOPPED) for r in self.stopping}
 
-    def start(self, task_key: str, project: str, *, handoff: bool = True, restart_of: str | None = None) -> str | None:  # noqa: ARG002
-        assert (project, handoff) == ("acme", True)
+    def start(self, task_key: str, project: str, *, restart_of: str | None = None) -> str | None:  # noqa: ARG002
+        assert project == "acme"
         self.started.append(task_key)
         return None
 
@@ -131,7 +131,7 @@ class Factory:
         return found[0] if found else None
 
 
-def _factory(settings: Settings, workers: Generations, remote: MigratingRemote, api: FakeApi) -> Factory:
+def _running_factory(settings: Settings, workers: Generations, remote: MigratingRemote, api: FakeApi) -> Factory:
     factory = Factory(settings, workers, remote, api)
     remote.main = NEW
     assert factory.tick() is None  # breaking: the new pin is prepared, not current

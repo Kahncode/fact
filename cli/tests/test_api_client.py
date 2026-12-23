@@ -26,7 +26,6 @@ def test_fact_has_only_the_machine_commands() -> None:
     assert [command.name for command in app.registered_commands] == [
         "dev",
         "use",
-        "control",
         "shutdown",
         "cleanup",
         "reset",

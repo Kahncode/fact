@@ -6,7 +6,6 @@ import { DeletedNotice } from "@/components/projects/deleted-notice";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Page } from "@/components/page";
 import { Heading } from "@/components/ui/heading";
-import { noProjectYet } from "@/lib/factory";
 
 // The user home (docs/spec/ui-home.md, Home): your projects, each card a link to it, then your inbox
 // across projects; each row names its project. Nothing else: what runs and what finished are on each project.
@@ -29,7 +28,7 @@ export function UserHome({
   const deletedProject = useLocation({ select: ({ state }) => state.deletedProject });
   const summaries = useProjectSummaries();
   const projects = summaries.projects.data;
-  if (projects && noProjectYet(projects)) {
+  if (projects?.length === 0) {
     return <Navigate to="/new/project" state={true} replace />;
   }
   return (

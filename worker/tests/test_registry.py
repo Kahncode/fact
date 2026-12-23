@@ -27,6 +27,6 @@ async def test_the_recorded_pushes_are_kept_for_the_projects_the_api_answers_the
     ]
     transport = httpx.MockTransport(lambda _request: httpx.Response(200, json=listed))
     async with httpx.AsyncClient(transport=transport) as http:
-        registry = ApiRegistry(http, API, runner=True)
+        registry = ApiRegistry(http, API)
         await registry.projects()
     assert registry.pushes == {"acme": RecordedPushes("a" * 40, "acme/shared", "v1", None)}

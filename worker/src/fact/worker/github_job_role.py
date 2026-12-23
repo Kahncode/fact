@@ -8,7 +8,7 @@ outcomes and exit codes, and that file goes to the artifact store (`runs/<run id
 It takes the project's Actions secrets out of its environment (`FACT_SECRETS`, which the runner workflow fills with
 `${{ toJSON(secrets) }}`; `fact.worker.secrets.job_secrets`), from which its harnesses' secrets are filled, and refuses
 the version when one is missing there. It exchanges the job's OIDC token for the run's credentials
-(`github_job.JobJwts`), refuses to serve another run or another factory build, loads the home's `.fact/` as the control worker loaded it (same build id), builds the run's
+(`github_job.JobJwts`), refuses to serve another run or another factory build, loads the home's `.fact/` as the project's runner loaded it (same build id), builds the run's
 sandbox images with GitHub's build cache, and runs the version's workspace activities on the `docker` runner, the
 job's VM as its host, polling only `runner-github-<run_id>`. Its API calls carry the run token; its Temporal JWT is
 renewed by exchanging a fresh OIDC token. Its workspace handles carry when the job started (`job_started_at`: the
@@ -40,7 +40,6 @@ from fact.worker.live_output import LiveOutput
 from fact.worker.load_errors import WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_home
 from fact.worker.process import HTTP_TIMEOUT_S, stop_task
-from fact.worker.registry import StaticRegistry
 from fact.worker.run_github import RunGitHub, api_github
 from fact.worker.runners import DockerRunner, LocalRunner
 from fact.worker.runners.local import github_url
@@ -79,7 +78,7 @@ class JobRefusedError(RuntimeError):
 
 
 async def load_version(settings: Settings, credentials: JobCredentials, options: GitHubJobOptions) -> ProjectWorkflows:
-    """Load the home's `.fact/` at the home SHA with the run's sandbox images, under the control worker's build id."""
+    """Load the home's `.fact/` at the home SHA with the run's sandbox images, under the build id of the run's version."""
     if (built := await factory_sha()) != options.factory_sha:
         msg = f"this fact is {built}, the run's factory is {options.factory_sha}: install fact at the run's SHA"
         raise JobRefusedError(msg)
@@ -146,10 +145,8 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
         settings,
         http,
         runner,
-        None,
         project,
         run_github=github,
-        registry=StaticRegistry(),
         secrets=lambda: job_env,
         held=held,
     )

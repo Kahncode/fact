@@ -3,7 +3,7 @@ The bases store on the runner's disk (`<data_dir>/repos/bases/`): bare repositor
 
 It holds what `fact.worker.bases` fetches for the projects, and fact's own repository (`stock.git`) for a worker that
 runs without a checkout of fact (an installed runner): `factory_repo` fetches the factory's commit there once per SHA,
-which `extends: stock` (`.fact/`) and the factory project (`factory/.fact/`, `fact.worker.factory_loader`) are read from.
+which `extends: stock` (`.fact/`) and the built-in workflows (`builtin/.fact/`, `fact.worker.shipped_folder`) are read from.
 Each tree is extracted once, by its hash (`trees/<tree>/`), and nothing writes it again.
 """
 

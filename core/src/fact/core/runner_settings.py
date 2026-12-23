@@ -1,7 +1,7 @@
 """
 Which pools a runner on this machine serves and how it runs each (`runner.pools`; `fact runner --pool --token`).
 
-Runner-local: only `fact runner` and the runner processes it starts read it, never the API or the control worker. How a
+Runner-local: only `fact runner` and the runner processes it starts read it, never the API. How a
 machine runs a pool (`docker` or `local`) and the sandbox limits are its own (`docs/spec/runner-pools.md`, A runner
 decides how it runs a pool), so a project's config never reaches another person's machine.
 """
@@ -21,7 +21,7 @@ DOCKER_ONLY_FIELDS = frozenset(
     {"memory", "cpus", "pids", "run_args", "allow_unsafe_sandbox_args"}
 )  # the run's container: `docker` only
 
-# a pool a runner serves, `<project>/<pool>`: the project's name (`fact.core.factory_project.PROJECT_NAME`), a pool's
+# a pool a runner serves, `<project>/<pool>`: the project's name (`fact.core.project_names.PROJECT_NAME`), a pool's
 POOL_REF = rf"^[A-Za-z0-9_][A-Za-z0-9._-]*{KEY_SEPARATOR}{POOL_NAME.removeprefix('^')}"
 
 
@@ -34,8 +34,7 @@ class RunnerPool(BaseModel):
     A workflow's `sandbox_args` that weaken the isolation are refused (`fact.core.sandbox_args`) unless the pool's owner
     allows them, `allow_unsafe_sandbox_args`: a project's config never opens the machine by itself.
     The token is `token`, or the variable `token_env` names (the environment, else `.env`): a runner always presents
-    its pools' tokens, never the factory's own credential (`fact dev` makes the factory's pools' tokens for the runner
-    it starts, `fact.cli.dev_pool_tokens`). Never in `fact.yaml`: `token` comes from `fact runner --token` or
+    its pools' tokens, never the factory's own credential. Never in `fact.yaml`: `token` comes from `fact runner --token` or
     `FACT_RUNNER__POOLS`, in the environment only.
 
     A GitHub runners job runs its run's container as a default entry does (`docker`, fact's default limits).
@@ -93,7 +92,7 @@ class RunnerPool(BaseModel):
 
 class RunnerSettings(BaseModel):
     """
-    What a runner on this machine serves (`fact runner`; runner-local, never read by the API or the control worker).
+    What a runner on this machine serves (`fact runner`; runner-local, never read by the API).
 
     `slots`: how many runs the machine takes at once, shared fairly by every pool it serves
     (`fact.worker.machine_slots`). `pools`: the pools it serves, each with its token. It serves exactly these (and those

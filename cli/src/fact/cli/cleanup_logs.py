@@ -12,12 +12,12 @@ from pathlib import Path
 
 from fact.cli.processes import MAX_LOG_BYTES, RunDir
 from fact.cli.removal import Report, delete
-from fact.core.generations import WORKER_PREFIX, WORKER_ROLES, generations_dir
+from fact.core.generations import RUNNER_ROLE, WORKER_PREFIX, generations_dir
 from fact.core.process_records import live_records
 from fact.core.settings import Settings
 
 # the processes `fact dev` starts again under the same name, beside a generation's workers
-LONG_LIVED = ("api", "temporal", *(f"{WORKER_PREFIX}{role}" for role in WORKER_ROLES))
+LONG_LIVED = ("api", "temporal", f"{WORKER_PREFIX}{RUNNER_ROLE}")
 _GENERATION_LOG = re.compile(rf"^{WORKER_PREFIX}(\d+-(?:[0-9a-f]{{12}}|unknown))(?:-\w+)?\.log(?:\.1)?$")
 
 

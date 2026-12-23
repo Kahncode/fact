@@ -4,9 +4,7 @@ The scheduler's contract: the candidates `start_next` reads from the task mirror
 `start_next(pool)` (`fact.api.scheduler`, in the API process) reads the pool's ready tasks from the task mirror,
 orders them with `start_order` (effective priority, stored in the mirror, then id), re-reads
 each candidate in turn and starts the first still valid through the same code as `POST /runs` with
-`scheduled: true`. No Temporal workflow or activity is involved: Temporal runs only project workflows. `SCHEDULE_ID`
-names the Temporal Schedule that ran the scheduler before; the worker deletes it at start when a dev Temporal database
-still has it.
+`scheduled: true`. No Temporal workflow or activity is involved: Temporal runs only project workflows.
 
 `plan` is `fact scheduler status`: every candidate in start order and why each one waits, if it does. It is pure and
 deterministic. Each project's candidates are ordered on their own; the projects take turns, the one with the fewest
@@ -29,8 +27,6 @@ from fact.core.pool_pause import PoolPause
 from fact.core.pools import GITHUB_POOL
 from fact.core.types import PRIORITIES, Priority
 from pydantic import BaseModel, ConfigDict, Field
-
-SCHEDULE_ID = "fact-scheduler"  # the retired Temporal Schedule, deleted by the worker at start
 
 
 class Hold(StrEnum):

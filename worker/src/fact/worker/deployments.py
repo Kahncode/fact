@@ -51,8 +51,8 @@ async def set_current_version(client: Client, loaded: ProjectWorkflows, delay_s:
         build_id=loaded.version,
         identity=IDENTITY,
         allow_no_pollers=True,
-        # the version's runner polls its `runner-*` queues only once this control worker is through its start, which
-        # needs the version current first: Temporal would refuse while the previous version's runner polls them
+        # a pool this runner no longer serves (left, or renamed by the version) is still polled by the previous
+        # version's workers: Temporal would refuse to make current a version without it
         ignore_missing_task_queues=True,
     )
     for attempt in range(1, SET_CURRENT_ATTEMPTS + 1):

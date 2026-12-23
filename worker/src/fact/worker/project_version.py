@@ -30,7 +30,7 @@ class ProjectWorkflows:
     repositories: tuple[RepositoryConfig, ...] = ()  # those its `.fact/project.yaml` lists
     hooks: Mapping[str, Hook] = field(default_factory=dict)  # its project hooks by name (`.fact/hooks/<hook>.py`)
     # how this machine runs `pool`: its runner's entry for it (`runner.pools`), else a default one (`docker`, fact's
-    # default limits), as a `github` pool's job runs it; the control worker runs nothing
+    # default limits), as a `github` pool's job runs it
     run: RunnerPool | None = None
     # the base its `.fact/` is laid over (`extends`), None for none; `checkout` then holds the combined `.fact/`, the
     # home clone is `home_checkout` and `home_tree` the home's own `.fact/` tree, which `config_version` combines
@@ -38,7 +38,6 @@ class ProjectWorkflows:
     home_tree: str = ""
     home_checkout: Path | None = None
     # the secrets its chats' choices reference that this runner lacks (`fact.worker.version_choices`); None: unchecked
-    # (the control worker)
     choices_missing: tuple[str, ...] | None = None
     # fact's built-in workflows served for `project` (`fact.worker.builtin_loader`): a deployment of their own,
     # `builtin-<project>`, beside the project's `wf-<project>`; `checkout` is fact's `builtin/` folder

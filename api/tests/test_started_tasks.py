@@ -15,7 +15,7 @@ EDITED, OTHER = "gh:Kahncode/fact#1", "gh:Kahncode/fact#2"
 async def test_it_lists_the_runs_that_started_each_task_but_planning_runs(app: FastAPI, client: AsyncClient) -> None:
     async with app.state.sessions() as session, session.begin():
         own = await session.scalar(select(Project.id).where(Project.name == "fact"))
-        factory = await session.scalar(select(Project.id).where(Project.name == "_factory"))
+        other = await session.scalar(select(Project.id).where(Project.name == "remote"))
 
         def run(run_id: str, key: str, minutes: int, **extra: object) -> Run:
             fields = {"project_id": own, "task_key": key, "workflow_type": "standard", "status": RunStatus.FINISHED}
@@ -29,7 +29,7 @@ async def test_it_lists_the_runs_that_started_each_task_but_planning_runs(app: F
                 run("r-plan", EDITED, 0, trigger=RunTrigger.PLAN, status=RunStatus.WAITING),  # a planning run
                 run("r-plan-only", OTHER, 0, trigger=RunTrigger.PLAN),
                 run("r-built-in", OTHER, 3, built_in=True),  # a built-in run of this project: its own
-                run("r-elsewhere", OTHER, 4, project_id=factory),  # another project's
+                run("r-elsewhere", OTHER, 4, project_id=other),  # another project's
                 run("r-unasked", "gh:Kahncode/fact#3", 0),
             ]
         )

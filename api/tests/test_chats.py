@@ -6,11 +6,9 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api import organizations
 from fact.api.auth.session import COOKIE, Identity
 from fact.core.access_models import User
 from fact.core.conversation_models import ChatRead, TaskMessage
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.settings import Settings, reset_settings
@@ -214,7 +212,7 @@ async def test_a_visitor_of_a_public_project_reads_its_chats_with_none_unread_an
         project = await session.scalar(select(Project).where(Project.name == PROJECT))
         assert project is not None
         project.visibility = "public"
-        project.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        project.internal = False
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as visitor:
         listed = await visitor.get(CHATS)
         refused = await visitor.post(f"/api/v1/runs/{chat['run']['run_id']}/chat/read")

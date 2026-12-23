@@ -12,12 +12,10 @@ from http import HTTPStatus
 
 import httpx
 import pytest
-from fact.api import organizations
 from fact.api.onboarding_activation import activate_waiting
 from fact.api.run_start import FoundTask, admitted_workspace
 from fact.core.audit_models import AuditEntry
 from fact.core.enums import ProjectStatus
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository
@@ -26,6 +24,7 @@ from fact.core.settings_sections import ProjectRef
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
+from runner_github_env import runner_headers
 from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
@@ -39,6 +38,7 @@ repositories:
 PROJECT_YAML = f"""{HOME_ONLY}  - full_name: {LIB}
     role: lib
 """
+REPOSITORIES = f"/api/v1/runner/projects/{NAME}/repositories"
 CONFIRM = f"/api/v1/projects/{NAME}/repositories/{LIB}/confirm"
 WAITING = f"/api/v1/projects/{NAME}/repository-confirmations"
 
@@ -119,7 +119,7 @@ async def _active(app: FastAPI, github: FakeGitHub, project_yaml: str) -> None:
     ):  # out of the dev organization, where roles do not count
         row = await session.scalar(select(Project).where(Project.name == NAME))
         assert row is not None
-        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        row.internal = False
     github.project_yaml = project_yaml
     assert await activate_waiting(app.state) == [NAME]
 
@@ -139,8 +139,9 @@ async def test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_add
     await _active(app, github, HOME_ONLY)
     version = {"repositories": [{"full_name": HOME, "role": "app"}, {"full_name": LIB, "role": "lib"}]}
     github.asked.clear()
+    runner = await runner_headers(app, f"{NAME}/local")
 
-    added = await client.put(f"/api/v1/projects/{NAME}/repositories", json=version)
+    added = await client.put(REPOSITORIES, json=version, headers=runner)
     assert added.status_code == HTTPStatus.OK, added.text
     assert await _confirmed(app) == {HOME: True, LIB: False}
 
@@ -148,7 +149,7 @@ async def test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_add
     async with _as(app, await person(app, "ada-again", {NAME: "admin"}, login="ada")) as ada:
         assert (await ada.post(CONFIRM)).status_code == HTTPStatus.OK
     renamed = {"repositories": [{"full_name": HOME, "role": "web"}, {"full_name": LIB, "role": "lib"}]}
-    again = await client.put(f"/api/v1/projects/{NAME}/repositories", json=renamed)
+    again = await client.put(REPOSITORIES, json=renamed, headers=runner)
 
     assert again.status_code == HTTPStatus.OK, again.text
     assert await _confirmed(app) == {HOME: True, LIB: True}

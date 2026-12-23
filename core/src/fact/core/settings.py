@@ -1,8 +1,7 @@
 """
 Factory settings, lowest to highest priority: defaults, fact.yaml, fact.<env>.yaml, .env, FACT_* variables.
 
-The factory's own runner pool is a factory setting (`pools`, `factory.runner_pool`) and serves only the factory project;
-every other pool is its project's, declared in its `.fact/project.yaml` (`fact.core.pools`). How a project's tasks run
+Every runner pool is its project's, declared in its `.fact/project.yaml` (`fact.core.pools`). How a project's tasks run
 (step limits, its pools) is project config, `fact.core.project_config`, and each workflow's settings are its
 `.fact/workflows/<name>.yaml`, `fact.core.workflow_config`. Which pools a runner on this machine serves, with each one's
 token, is `runner.pools`, and how many runs it takes at once `runner.slots`.
@@ -16,7 +15,6 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import dotenv_values
-from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, check_pools
 from fact.core.runner_home import pool_env_file, runner_home
 from fact.core.runner_settings import RunnerSettings
 from fact.core.settings_sections import (
@@ -26,7 +24,6 @@ from fact.core.settings_sections import (
     ClaudeSettings,
     ConcurrencySettings,
     EmailSettings,
-    FactorySettings,
     GitHubRunnersSettings,
     InteractiveSettings,
     PostHogSettings,
@@ -40,7 +37,7 @@ from fact.core.settings_sections import (
     WorkerSettings,
 )
 from fact.core.settings_yaml import _ExpandingYamlSource
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import (
     BaseSettings,
     DotEnvSettingsSource,
@@ -153,7 +150,7 @@ class Settings(BaseSettings):
     github_webhook_secret: SecretStr | None = None
     # Signs the UI's session cookie outside dev (locally the local token does); a secret, `FACT_SESSION_SECRET` in `.env`
     session_secret: SecretStr | None = None
-    # The `service` credential of internal callers outside dev (the control worker, the task sync): the API accepts it
+    # The `service` credential of internal callers outside dev (the task sync): the API accepts it
     # and every client sends it (`fact.core.local_auth.auth_headers`); `FACT_SERVICE_TOKEN`. Locally the local token is it
     service_token: SecretStr | None = None
     # The RSA key (PEM) the API signs runners' Temporal JWTs with and publishes the public half of
@@ -172,29 +169,11 @@ class Settings(BaseSettings):
     access: AccessSettings = Field(default_factory=AccessSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
     upgrade: UpgradeSettings = Field(default_factory=UpgradeSettings)
-    factory: FactorySettings = Field(default_factory=FactorySettings)
     runner: RunnerSettings = Field(default_factory=RunnerSettings)
     artifact_store: ArtifactStoreSettings = Field(default_factory=ArtifactStoreSettings)
     sentry: SentrySettings = Field(default_factory=SentrySettings)
     posthog: PostHogSettings = Field(default_factory=PostHogSettings)
-    # the factory's own pools, owned by the factory project alone (`factory.runner_pool` names the one it runs on);
-    # every other project declares its own in its `.fact/project.yaml`
-    pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
     projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once
-
-    @field_validator("pools")
-    @classmethod
-    def _unique_pools(cls, pools: list[RunnerPoolSettings]) -> list[RunnerPoolSettings]:
-        check_pools(pools)
-        return pools
-
-    @model_validator(mode="after")
-    def _factory_pool_defined(self) -> Settings:
-        if self.pool(self.factory.runner_pool) is None:
-            defined = ", ".join(p.name for p in self.pools)
-            msg = f"factory.runner_pool {self.factory.runner_pool!r} is not one of the factory's pools ({defined})"
-            raise ValueError(msg)
-        return self
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -205,10 +184,6 @@ class Settings(BaseSettings):
     @classmethod
     def _expand_home(cls, v: Path) -> Path:
         return v.expanduser()
-
-    def pool(self, name: str) -> RunnerPoolSettings | None:
-        """Return the factory's own pool named `name` (not keyed); None when the factory settings define none by it."""
-        return next((p for p in self.pools if p.name == name), None)
 
     def is_dev_environment(self) -> bool:
         return self.env in (AppEnv.LOCAL, AppEnv.TEST, AppEnv.DEV)

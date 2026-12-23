@@ -1,12 +1,13 @@
 """The FastAPI app."""
 
 import asyncio
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Coroutine
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fact.api import analytics
 from fact.api.auth import authenticator, mount, url_signer
+from fact.api.breaking_upgrade import carry_out
 from fact.api.events import Broker, session_class
 from fact.api.factory_versions import record_current
 from fact.api.invitations.inviter import inviter
@@ -27,7 +28,6 @@ from fact.api.routers import (
     experiments,
     exposures,
     gate_chats,
-    github_dispatches,
     github_jobs,
     github_webhook,
     health,
@@ -46,7 +46,6 @@ from fact.api.routers import (
     presigned,
     project_activity,
     project_onboarding,
-    project_repositories,
     project_settings,
     project_task_drop,
     project_task_labels,
@@ -71,6 +70,7 @@ from fact.api.routers import (
     runner_projects,
     runner_runs,
     runner_secrets,
+    runner_upgrade,
     runner_versions,
     runs,
     scheduler,
@@ -81,12 +81,12 @@ from fact.api.routers import (
     stream,
     tasks,
     temporal_tokens,
-    upgrades,
     version,
     versions,
 )
 from fact.api.temporal import TemporalConnection
 from fact.api.temporal_jwt import jwt_signer
+from fact.api.temporal_namespaces import register_active
 from fact.api.ui import UI_DIST, serve_ui
 from fact.api.versions import temporal_drainage
 from fact.core import migrate
@@ -99,6 +99,18 @@ from fact.core.s3_artifacts import open_store
 from fact.core.settings import Settings, get_settings
 from fact.core.version import VERSION
 from fastapi import FastAPI
+
+
+@asynccontextmanager
+async def background(work: Coroutine[None, None, None]) -> AsyncIterator[None]:
+    """Run `work` beside the block, canceled with it."""
+    task = asyncio.create_task(work)
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> FastAPI:
@@ -130,13 +142,15 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         # the task sync reads those issues.
         app.state.issue_deliveries = asyncio.Lock()
         app.state.temporal_jwt = jwt_signer(settings)  # runners' Temporal JWTs (`fact.api.temporal_jwt`)
-        app.state.drainage = temporal_drainage(lambda: app.state.temporal, settings)  # tests replace the connection
+        app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
         app.state.factory_version = (sha := await asyncio.to_thread(factory_sha), VERSION)  # `GET /version`
         if sha != UNKNOWN:
             await record_current(app.state.sessions, sha, VERSION)
+            await carry_out(app.state)  # a breaking upgrade to this version: it is in place now
         try:
             await sync_projects(settings, app.state.sessions)
-            yield
+            async with background(register_active(app.state)):  # beside the start: Temporal may be down
+                yield
         finally:
             analytics.stop()  # what is queued goes out before the process ends
             await engine.dispose()
@@ -160,7 +174,6 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         repository_confirmations,
         onboarding,
         project_onboarding,
-        project_repositories,
         run_start,
         route_holds,
         runs,
@@ -212,13 +225,12 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         runner_ended_runs,
         runner_versions,
         github_jobs,
-        github_dispatches,
         runner_projects,
         runner_secrets,
         runner_bases,
         temporal_tokens,
         version,
-        upgrades,
+        runner_upgrade,
         breaking_upgrades,
         versions,
         insights,

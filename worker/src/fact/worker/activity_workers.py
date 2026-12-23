@@ -2,7 +2,7 @@
 The activity workers of one project version: each activity on the queue of its zone, heartbeating, versioned.
 
 Every registered activity needs an `ActivitySpec` in `fact.core.activity_contract` (`by_zone` raises otherwise). A
-`control` activity runs on the control queue (the control worker's); a `workspace` one on the queue of the runner
+`control` activity runs on the control queue (any runner of the project's); a `workspace` one on the queue of the runner
 machine its run's handle names (`runner-<pool>-<machine id>`), and `prepare_workspace` also on its pool's queue
 (`runner-<pool>`), which the runner polls only while it has a free slot (`slots.py`), and on its past-cap queue
 (`past-cap-<pool>`), which it polls always. Every worker joins the project's
@@ -73,7 +73,7 @@ def activity_workers(  # noqa: PLR0913 - the queues are keyword-only
     """
     Return the activity workers of `project`'s version, each joining its deployment version.
 
-    `control`: the control activities on the control queue (the control worker's). `workspace_queue`: every workspace
+    `control`: the control activities on the control queue of the project's namespace. `workspace_queue`: every workspace
     activity on the runner machine's queue; `pool_queue`: `prepare_workspace` alone on its pool's queue, polled only
     while `slots` has one free (the runner's); `past_cap_queue`: `prepare_workspace` alone again, on the pool's
     past-cap queue, polled whatever the slots (a light workspace a person waits on), with `prepare_chat` (a chat's

@@ -450,12 +450,6 @@
     "policy": "project(read, by_project(project), anonymous)"
   },
   {
-    "method": "PUT",
-    "path": "/api/v1/projects/{project}/repositories",
-    "class": "service",
-    "policy": "service"
-  },
-  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm",
     "class": "user",
@@ -478,12 +472,6 @@
     "path": "/api/v1/projects/{project}/resume",
     "class": "user",
     "policy": "project(admin, by_project(project))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/route-holds/release",
-    "class": "service",
-    "policy": "service"
   },
   {
     "method": "GET",
@@ -598,12 +586,6 @@
     "path": "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/refusals/resolve",
-    "class": "service",
-    "policy": "service"
   },
   {
     "method": "POST",
@@ -757,6 +739,12 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/runner/upgrade/served",
+    "class": "runner",
+    "policy": "runner(pool)"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/runner/versions-in-use",
     "class": "runner",
     "policy": "runner(pool)"
@@ -832,12 +820,6 @@
     "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare",
     "class": "user",
     "policy": "project(write, by_gate(gate_id, run_id))"
-  },
-  {
-    "method": "PUT",
-    "path": "/api/v1/runs/{run_id}/github-dispatch",
-    "class": "service",
-    "policy": "service"
   },
   {
     "method": "POST",
@@ -1046,8 +1028,8 @@
   {
     "method": "POST",
     "path": "/api/v1/tasks/{key:path}/fire",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(pool)"
   },
   {
     "method": "POST",
@@ -1084,30 +1066,6 @@
     "path": "/api/v1/upgrade/breaking",
     "class": "runner",
     "policy": "deploy_job"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/upgrade/breaking/served",
-    "class": "service",
-    "policy": "service"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/upgrade/runs",
-    "class": "service",
-    "policy": "service"
-  },
-  {
-    "method": "PATCH",
-    "path": "/api/v1/upgrade/runs/{run_id}/restart",
-    "class": "service",
-    "policy": "service"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/upgrade/runs/{run_id}/restart",
-    "class": "service",
-    "policy": "service"
   },
   {
     "method": "GET",

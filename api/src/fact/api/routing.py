@@ -3,8 +3,8 @@ Route a start: ask the project's `route` hook which workflow the task's run take
 
 See `docs/spec/workflow-routing.md`, Choosing a workflow.
 
-`route` runs the framework workflow `fact.hook` (`fact.core.hooks`) on the project's workflow queue (`wf-<project>`,
-`wf-_factory` for the factory project) in its namespace, with the task as a `TaskInfo` (`task_info`: the task as its
+`route` runs the framework workflow `fact.hook` (`fact.core.hooks`) on the project's workflow queue (`wf-<project>`)
+in its namespace, with the task as a `TaskInfo` (`task_info`: the task as its
 source read it, its parent from its mirror row, and what started the run), and waits at most `ROUTE_TIMEOUT`. It
 answers the workflow's name and the build id of the version that answered, to which the run is then pinned, so routing
 and running read the same `.fact/`. A raise in the hook, a result that is not a workflow of the version (both a

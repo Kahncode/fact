@@ -30,18 +30,13 @@ ui:
 api:
   host: "::" # Railway's private network is IPv6; "::" takes IPv4 too
   port: 8000
-  url: http://api.railway.internal:8000 # how the control worker and the task sync reach the API
+  url: http://api.railway.internal:8000 # how the task sync reaches the API
 # Webhooks keep the mirror current, wake waiting runs to poll at once and record config pushes; the runs' polls keep
 # their pace (`docs/guides/deploy-accounts.md`, The GitHub App)
 github_webhooks: true
 # The hourly Railway cron runs one pass stopping after 55 minutes, so two never overlap
 task_sync:
   max_seconds: 3300
-# The factory's own runner pool (`factory.runner_pool`), serving `_factory` alone, by `fact runner` on the PC with a
-# token of `_factory/docker`; every other project's pools are in its own .fact/project.yaml.
-pools:
-  - name: docker # how the PC's runner runs it is its own (`runner.pools`, docs/guides/deploy.md)
-    max_concurrent_runs: 3
 worker:
   keep_awake: false # no Windows machine in the cloud
 # fact's own errors to Sentry once `FACT_SENTRY__DSN` is set (`docs/guides/deploy-railway-variables.md`, Sentry and

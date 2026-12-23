@@ -130,8 +130,6 @@ function seed(): { finished: string[]; inbox: (string | null)[] } {
       response(200).json([
         project({}),
         project({ id: 2, name: "shop", home_repo: "example/shop" }),
-        // the factory project, listed to a factory admin: the switcher's, never a card on Home
-        project({ id: 3, name: "_factory", home_repo: "example/fact" }),
       ]),
     ),
     http.get("/api/v1/notifications", ({ query, response }) => {

@@ -3,9 +3,7 @@
 from http import HTTPStatus
 
 import pytest
-from fact.api import organizations
 from fact.core.enums import ProjectVisibility
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Project
 from fact.core.settings import Settings
 from fastapi import FastAPI
@@ -88,7 +86,7 @@ async def test_only_a_factory_admin_gets_the_temporal_link(
     async with app.state.sessions() as session, session.begin():  # public, so a signed-out visitor reads it
         row = await session.scalar(select(Project).where(Project.name == "fact"))
         assert row is not None
-        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        row.internal = False
         row.visibility = ProjectVisibility.PUBLIC
     cookie = {
         "factory admin": await admin_cookie(app),

@@ -13,7 +13,6 @@ flowchart LR
     subgraph control["Control plane"]
         API["API, start_next inside"]
         SYNC["Task sync"]
-        CW["Control worker"]
         T["Temporal server"]
         DB[("Factory database")]
         ART[("Artifact store")]
@@ -32,8 +31,6 @@ flowchart LR
     SYNC -->|"reads tasks and PRs"| GH
     SYNC --> DB
     SYNC -->|"change hints"| API
-    CW -->|"polls the factory's tasks"| T
-    CW -->|reports| API
     R -->|"polls its projects' tasks"| T
     R -->|"reports, asks for tokens and URLs"| API
     R -->|"presigned uploads"| ART
@@ -47,17 +44,16 @@ flowchart LR
 | --- | --- | --- |
 | API | `python -m fact.api` | Serves the UI and `/api/v1`, owns the database, mints GitHub and Temporal credentials, runs `start_next` ([scheduler](scheduler.md)) and takes webhooks. It migrates the database at start. |
 | Task sync | `python -m fact.api.sync` | A service: a time-boxed full pass over the trackers, the open runs and the pull requests on its interval, and each new project's first sync ([task mirror](task-mirror.md)). |
-| Control worker | `python -m fact.worker --role control` | Hosts the factory project's workflows and control activities, and `fire_schedule` ([workers](workers.md)). |
-| Runner | `python -m fact.worker --role runner` | Hosts its pools' projects: their workflows, their control activities and every workspace activity ([runners](runners.md)). |
+| Runner | `python -m fact.worker --role runner` | Hosts its pools' projects: their workflows, fact's built-in ones, the fires of their scheduled tasks, their control activities and every workspace activity ([runners](runners.md)). |
 | Temporal server | dev server locally, fact's own build hosted | Keeps workflow state and task queues ([runner credentials](runner-access.md)). |
 
-A project's code runs only on its runners: the control worker hosts nothing but the factory project's. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
+A project's code runs only on its runners, and fact has no Temporal worker of its own. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
 
 The worker process and the agent are separate: a runner starts commands and agent sessions in the run's workspace, and the runner itself never runs there. Why: [The worker never runs where the agent runs](../adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md).
 
 Locally, `fact dev` starts all of it on one machine ([Local Process Model](#local-process-model)).
 
-Hosted, the control plane is Railway services: `api`, `control-worker`, `sync` (the always-on task sync service), `temporal` with its Postgres, `temporal-ui` and `cloudflared`. The factory database and the artifact store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in [deploy](../guides/deploy.md). Why: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
+Hosted, the control plane is Railway services: `api`, `sync` (the always-on task sync service), `temporal` with its Postgres, `temporal-ui` and `cloudflared`. The factory database and the artifact store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in [deploy](../guides/deploy.md). Why: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
 
 Locally the factory database is the SQLite file `fact.db` and the artifact store a folder; hosted they are Postgres and an S3 bucket. Both choices are one setting each ([configuration](configuration.md)).
 
@@ -78,13 +74,12 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | `fact.core` | `core/` | The shared foundation: settings, database models and migrations, the types and contracts that cross processes, task sources, GitHub access, artifacts, secrets. |
 | `fact.api` | `api/` | The FastAPI app, the scheduler, the task mirror and its sync, sign-in and access, Insights, the demo server. |
 | `fact.sdk` | `sdk/` | What a project's workflow code imports: workflows, stages, steps, harness values, and the `.fact/` checker. |
-| `fact.worker` | `worker/` | The control worker, the runner and the GitHub runners job: loading project versions and running activities. |
+| `fact.worker` | `worker/` | The runner and the GitHub runners job: loading project versions and running activities. |
 | `fact.harness` | `harness/` | `fact-harness`, run in the sandbox: one agent session with Claude Code, Codex or Pi. |
 | `fact.cli` | `cli/` | The `fact` command: runs and operates the factory's machine and the runners, nothing else. |
 | Web UI | `web/` | The React app; the API serves its build. |
 | Site | `site/` | The public website `sofact.dev`; see `site/README.md`. |
 | fact's project config | `.fact/` | fact's own workflows, prompts, hooks, schedules, scorers and sandbox, and the stock base projects extend. |
-| Factory project | `factory/.fact/` | The project of the factory's own work, with no workflow today ([factory project](factory-project.md)). |
 | Built-in workflows | `builtin/.fact/` | AI edit, experiment analysis and a gate's chat, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
 | Factory settings | `fact.yaml`, `fact.production.yaml` | The `fact dev` settings and the hosted factory's overlay. |
 | Scripts | `scripts/` | Development, snapshot, seeding, demo and deploy scripts, all Python. |
@@ -142,7 +137,7 @@ A status is retried only for a body that can be sent again. A streamed upload is
 
 ## Local Process Model
 
-`uv run fact dev` starts and supervises a Temporal dev server, the API, a control worker and a runner, the task sync service with a full pass every 2 minutes, and beside them the UI's Vite dev server. Temporal's UI is on port 8233 and fact's on 5173. The commands are in [factory CLI](factory-cli.md).
+`uv run fact dev` starts and supervises a Temporal dev server, the API and a runner, the task sync service with a full pass every 2 minutes, and beside them the UI's Vite dev server. Temporal's UI is on port 8233 and fact's on 5173. The commands are in [factory CLI](factory-cli.md).
 
 The supervised processes run detached and outlive `fact dev`: each has a record in `run/`, and the next `fact dev` adopts the ones still alive. Restarting `fact dev` therefore touches no running work.
 
@@ -238,5 +233,4 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Web app](web-app.md): stack, routing, live updates, session, tests.
 - [Web pages](web-pages.md): what each page shows and reads.
 - [Demo and seeded data](demo-and-seeded-data.md): the public demo and the seeded API.
-- [Factory project](factory-project.md): `_factory`, how it is registered and loaded.
 - [Built-in workflows](builtin-workflows.md): `edit`, `analyze` and `chat`, the project's own runs on its runner.

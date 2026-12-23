@@ -9,7 +9,6 @@ import { Menu, MenuItem } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { allowed, useReadOnly } from "@/lib/access";
 import { NEW_CHAT } from "@/lib/chats";
-import { FACTORY_PROJECT } from "@/lib/factory";
 import { useShortcuts } from "@/lib/shortcuts";
 
 // New chat (docs/spec/ui-chats.md, Chats): it opens an empty chat in the project, where the first message
@@ -70,9 +69,7 @@ export function NewChatPicker() {
   ]);
   const writable = (projects.data ?? []).filter(
     (project) =>
-      project.status === "active" &&
-      allowed({ access: project.access, signedIn: true }).write &&
-      project.name !== FACTORY_PROJECT,
+      project.status === "active" && allowed({ access: project.access, signedIn: true }).write,
   );
   return (
     <Popover

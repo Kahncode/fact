@@ -20,16 +20,16 @@ const RunnerQueuePrefix = "runner-"
 const PastCapQueuePrefix = "past-cap-"
 
 // ProjectNamespacePrefix starts the name of each project's namespace, `fact-<project>`
-// (`fact.core.temporal_namespaces`): a namespace holding one project's work alone. The factory's own (`default`) does
-// not start with it.
+// (`fact.core.temporal_namespaces`): a namespace holding one project's work alone. The server's `default`
+// does not start with it.
 const ProjectNamespacePrefix = "fact-"
 
 // ControlQueue is the queue of a project's control activities (`fact.core.activity_contract.CONTROL_QUEUE`).
 const ControlQueue = "control"
 
 // workerAPIs are the calls an activity worker makes: validate its namespace, poll, heartbeat, complete (by task token
-// only, never by workflow and activity id) and say it is shutting down. Workflow tasks are not in it: they belong to the
-// control worker, and a workflow task's commands can start, signal or cancel other workflows.
+// only, never by workflow and activity id) and say it is shutting down. Workflow tasks are not in it: a
+// workflow task's commands can start, signal or cancel other workflows.
 var workerAPIs = map[string]bool{
 	"DescribeNamespace":            true,
 	"PollActivityTaskQueue":        true,

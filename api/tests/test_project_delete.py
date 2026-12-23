@@ -1,19 +1,15 @@
 """Deleting a project: everything fact holds of it goes at once, other projects keep theirs, open runs refuse it."""
 
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http import HTTPStatus
 
-import pytest
 from fact.api.events import Topic
-from fact.api.project_delete import delete_schedules
 from fact.core.access_models import User
 from fact.core.artifacts import STEP_LOGS, run_prefix
 from fact.core.audit_models import AuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Notification, Project, Repository, Run, RunOutputRow, Step
 from fact.core.score_models import RunScore
 from fact.core.settings import Settings
@@ -21,7 +17,6 @@ from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from sqlalchemy import func, select
-from structlog.testing import capture_logs
 
 GONE, KEPT = "remote", "fact"  # the two projects the test fact.yaml lists
 
@@ -129,8 +124,7 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
     project_id = (await client.get(f"/api/v1/projects/{GONE}")).json()["id"]
     hints = app.state.broker.subscribe([Topic.parse(f"project:{GONE}")])
 
-    with capture_logs() as logs:
-        answer = await _delete(client, GONE)
+    answer = await _delete(client, GONE)
 
     assert answer.status_code == HTTPStatus.NO_CONTENT, answer.text
     assert await _counts(app, GONE) == dict.fromkeys(before, 0)
@@ -141,72 +135,16 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
         if (hint := hints.queue.get_nowait()) is not None:
             published.add((hint.type, hint.id))
     assert {("project", str(project_id)), ("run", gone)} <= published
-    assert any(e["event"] == "project_delete_schedules_failed" for e in logs)  # no Temporal: logged, not failed
     assert (await client.get(f"/api/v1/projects/{GONE}")).status_code == HTTPStatus.NOT_FOUND
 
 
-async def test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_an_open_run_and_factory(
+async def test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_and_an_open_run(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    await _seed(app, GONE, RunStatus.WAITING)  # the API's start registered `_factory`
+    await _seed(app, GONE, RunStatus.WAITING)
 
     assert (await _delete(client, GONE, "remot")).status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert (await _delete(client, "nope")).status_code == HTTPStatus.NOT_FOUND
     assert (await client.get(f"/api/v1/projects/{GONE}")).json()["open_runs"] == 1
     assert (await _delete(client, GONE)).status_code == HTTPStatus.CONFLICT
-    assert (await _delete(client, FACTORY_PROJECT)).status_code == HTTPStatus.CONFLICT
     assert (await _counts(app, GONE))["runs"] == 1
-
-
-@dataclass
-class _Handle:
-    schedule_id: str
-    deleted: list[str]
-
-    async def delete(self) -> None:
-        self.deleted.append(self.schedule_id)
-
-
-@dataclass
-class _Listed:
-    id: str
-
-
-@dataclass
-class _Schedules:
-    """A Temporal client with Schedules: lists them, deletes one through its handle."""
-
-    ids: list[str]
-    deleted: list[str] = field(default_factory=list)
-
-    async def list_schedules(self) -> object:
-        async def listed() -> object:
-            for schedule_id in self.ids:
-                yield _Listed(schedule_id)
-
-        return listed()
-
-    def get_schedule_handle(self, schedule_id: str) -> _Handle:
-        return _Handle(schedule_id, self.deleted)
-
-
-@dataclass
-class _Connection:
-    temporal: _Schedules
-    address: str = "fake"
-
-    async def client(self, namespace: str | None = None) -> _Schedules:  # noqa: ARG002 - every namespace alike
-        return self.temporal
-
-
-@pytest.mark.usefixtures("client")
-async def test_its_schedules_are_deleted_and_one_another_project_asks_for_is_kept(app: FastAPI) -> None:
-    async with app.state.sessions() as session:  # project `remote-x`'s `nightly` has the id `remote` + `x-nightly` has
-        session.add(MirroredTask(key="fact:remote-x/nightly", project="remote-x", cron="0 3 * * *", labels=[]))
-        await session.commit()
-    ids = ["fact-schedule-remote-weekly", "fact-schedule-remote-x-nightly", "fact-schedule-fact-weekly"]
-    temporal = _Schedules(ids)
-
-    deleted = await delete_schedules(_Connection(temporal), app.state.sessions, GONE)  # type: ignore[arg-type]
-
-    assert deleted == temporal.deleted == ["fact-schedule-remote-weekly"]

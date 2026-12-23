@@ -2,14 +2,13 @@
 Every activity one project version's workers register (`factory_activities`), each on its spec's zone's queue.
 
 The control activities of a project's version run on that run's credentials (`control`, `ControlCredentials`: the
-run-scoped API client and GitHub access of `fact.worker.run_scope`), never the GitHub App key or the service token
-(`docs/spec/project-isolation.md`, A project's control activities use the project's credentials). The factory project's
-(`_factory`: AI edit's) and a version given no `control` keep the process's: the App and its own credential, the
-factory's code. A
-`github` pool's dispatch (`dispatch_github_runner`, `cancel_github_runner`) of a project's version asks the API's
-`github-job` routes with the run's own token, and the API dispatches with its App and records the dispatch a GitHub
-runners job's OIDC exchange trusts (`fact.api.github_jobs`) itself, so a run's own credential never writes it
-(`fact.api.routers.runner_github_jobs`); the factory project's dispatches with the App.
+run-scoped API client and GitHub access of `fact.worker.run_scope`), never the GitHub App key or the runner's own
+credential (`docs/spec/project-isolation.md`, A project's control activities use the project's credentials). A `github`
+pool's dispatch (`dispatch_github_runner`, `cancel_github_runner`) asks the API's `github-job` routes with the run's
+own token, and the API dispatches with its App and records the dispatch a GitHub runners job's OIDC exchange trusts
+(`fact.api.github_jobs`) itself, so a run's own credential never writes it (`fact.api.routers.runner_github_jobs`). The
+one control activity that acts for no run is the built-in workflows' `fire_scheduled_task`: it sends the runner's pool
+tokens (`fire_schedule.py`).
 """
 
 from collections.abc import Mapping
@@ -17,8 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
-from fact.core.factory_project import is_factory
-from fact.core.github import GitHubAccess, GitHubApp
+from fact.core.github import GitHubAccess
 from fact.core.held_secrets import held_from_settings
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
@@ -36,7 +34,7 @@ from fact.worker.activities.describe import DescribeActivities
 from fact.worker.activities.experiments import ExperimentActivities
 from fact.worker.activities.follow_ups import FollowUpActivities
 from fact.worker.activities.gates import GateActivities
-from fact.worker.activities.github_runner import ApiGitHubJobs, AppGitHubJobs, GitHubRunnerActivities
+from fact.worker.activities.github_runner import ApiGitHubJobs, GitHubRunnerActivities
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
@@ -53,8 +51,9 @@ from fact.worker.activities.steering import SteeringActivities
 from fact.worker.activities.task_status import TaskStatusActivities
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.activity_workers import Activity
+from fact.worker.fire_schedule import FireActivities
 from fact.worker.loader import ProjectWorkflows
-from fact.worker.registry import ApiRegistry, Registry, StaticRegistry
+from fact.worker.registry import Registry, StaticRegistry
 from fact.worker.reporting import StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.run_scope import for_merge
@@ -187,17 +186,22 @@ def _workspace_activities(
     ]
 
 
+def _dispatch_activities(c: _Control) -> list[Activity]:
+    """Return a `github` pool's dispatch and cancel, which ask the API with the run's own token."""
+    jobs = ApiGitHubJobs(c.settings.api_url, c.http)
+    dispatch = GitHubRunnerActivities(jobs, c.project.home_sha if c.project else None)
+    return [dispatch.dispatch_github_runner, dispatch.cancel_github_runner]
+
+
 def factory_activities(  # noqa: PLR0913 - what one version's activities are built from
     settings: Settings,
     http: httpx.AsyncClient,
     runner: Runner,
-    github: GitHubApp | None,
     project: ProjectWorkflows | None = None,
     *,
     slots: Slots | None = None,
     on_usage: OnUsage | None = None,
     run_github: RunGitHub | None = None,
-    registry: Registry | None = None,
     secrets: Secrets = runner_secrets,
     held: Mapping[str, str] | None = None,
     control: ControlCredentials | None = None,
@@ -207,15 +211,13 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
 
     `project` is that version: its `default_sandbox` serves a workflow naming no sandbox. `slots`: the runner's on the
     version's pool, which `prepare_workspace` claims and `teardown_workspace` frees. `on_usage`: the runner's
-    `Advertiser.after_step`, which each agent step hands the windows it saw. `github` is the App (the control
-    worker's): the factory project's control activities and its `github` pool's dispatch use it, with `http`, the
-    process's credential; `control`: the run-scoped credentials every other control activity of a project's version
-    uses instead (the module's docstring). `run_github` the runner's GitHub through the API, which the push asks its
-    write token of. `registry`: where `classify_signals` reads projects (default: the API's, a runner's when `slots`;
-    with `control`, none: the version's own checkout). `secrets`: the pool's environment the harnesses' secrets are
-    filled from (default: the runner's `.env` and environment; a GitHub runners job's, the project's Actions secrets).
-    What the activities upload is scrubbed of the secrets the settings hold, `held` (a GitHub job's run token) and
-    every token `run_github` (and `control.run_github`) gave.
+    `Advertiser.after_step`, which each agent step hands the windows it saw. `control`: the run-scoped credentials of
+    the control activities (the module's docstring); None: the workspace activities alone. `http`: the process's
+    credential, which the workspace activities report with. `run_github`: the runner's GitHub through the API, which the
+    push asks its write token of. `secrets`: the pool's environment the harnesses' secrets are filled from (default:
+    the runner's `.env` and environment; a GitHub runners job's, the project's Actions secrets). What the activities
+    upload is scrubbed of the secrets the settings hold, `held` (a GitHub job's run token) and every token `run_github`
+    (and `control.run_github`) gave.
     """
     own = held_from_settings(settings) | dict(held or {})
     givers = [g for g in (run_github, control.run_github if control else None) if g is not None]
@@ -226,34 +228,20 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     def reporter_on(client: httpx.AsyncClient) -> StepReporter:
         return StepReporter(settings.api_url, client, log_dir=settings.data_dir / "step-logs", held=runner_held)
 
-    reporter = reporter_on(http)
     default_sandbox = project.default_sandbox if project else None
     extra = {"on_usage": on_usage, "secrets": secrets, "run_github": run_github, "held": runner_held}
     extra["settings"] = settings
-    # a version extending a base: a prompt or template its home's clone lacks comes from the combined `.fact/`; the
-    # factory project's, and fact's built-in workflows': their runs' prompts come from the folder it was loaded from
-    own_folder = project is not None and (project.base is not None or project.built_in or is_factory(project.project))
+    # a version extending a base: a prompt or template its home's clone lacks comes from the combined `.fact/`; fact's
+    # built-in workflows': their runs' prompts come from the folder they were loaded from
+    own_folder = project is not None and (project.base is not None or project.built_in)
     extra["base_root"] = project.checkout if own_folder else None
+    workspace = _workspace_activities(runner, reporter_on(http), default_sandbox, slots, extra)
+    if control is None:
+        return workspace
     # for a project registered without a path; never the built-ins' folder, which holds no `.fact/` of the project's
     checkouts = {project.project: project.checkout} if project and not project.built_in else {}
-    if control is None:
-        registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's
-        side = _Control(settings, http, github, reporter, registry, checkouts, project)
-    else:
-        side = _Control(
-            settings, control.http, control.github, reporter_on(control.http), StaticRegistry(), checkouts, project
-        )
-    # the dispatch: a project's version asks the API to dispatch with the run's own token (its runners hold no App);
-    # the factory project's, and a version given no `control`, use the App and the process's credential
-    jobs = (
-        AppGitHubJobs(github, settings.api_url, http)
-        if control is None
-        else ApiGitHubJobs(settings.api_url, control.http)
+    side = _Control(
+        settings, control.http, control.github, reporter_on(control.http), StaticRegistry(), checkouts, project
     )
-    dispatch = GitHubRunnerActivities(jobs, project.home_sha if project else None)
-    return [
-        *_workspace_activities(runner, reporter, default_sandbox, slots, extra),
-        *_control_activities(side),
-        dispatch.dispatch_github_runner,
-        dispatch.cancel_github_runner,
-    ]
+    fire = [FireActivities(settings.api_url, http).fire_scheduled_task] if project and project.built_in else []
+    return [*workspace, *_control_activities(side), *_dispatch_activities(side), *fire]

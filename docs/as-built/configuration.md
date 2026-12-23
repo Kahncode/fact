@@ -44,9 +44,8 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `github_app_id`, `github_app_private_key_path`, `github_app_private_key`, `github_api_url` | The GitHub App ([GitHub](github.md)). |
 | `github_webhooks`, `github_webhook_secret` | Whether deliveries are accepted, and the secret signing them. |
 | `session_secret` | Signs the UI's session cookie outside dev. |
-| `service_token` | The credential of the hosted control worker and task sync. |
+| `service_token` | The credential of the hosted task sync. |
 | `temporal_jwt_key` | The RSA key the API signs runners' Temporal JWTs with; unset, it issues none. |
-| `pools` | The factory's own runner pools, serving `_factory` alone. Default: one pool named `local`. |
 | `projects` | Deprecated: imported once into the registry at the API's start, in a dev environment only. |
 
 ### Sections
@@ -60,7 +59,6 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `task_sync` | a full pass every `interval_seconds` 3600 of at most `max_seconds` 3300, a first sync looked for every `first_sync_poll_seconds` 5 and retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500, `hydrate_max_age_seconds` 600, `crawl_interval_seconds` one day, `crawl_pages_per_pass` 5; under `fact dev`, a pass every `dev_interval_seconds` 120 of at most `dev_max_seconds` 60. |
 | `interactive` | `idle_stop` 30 min: a planning session without a message that long ends, keeping its draft. |
 | `access` | `ttl` 15 min and `max_age` 6 h of a stored project role ([auth](auth.md)). |
-| `factory` | `runner_pool`: which of `pools` the factory project runs on. |
 | `worker` | `keep_awake` true, `config_poll_seconds` 30, `config_fallback_seconds` 300. |
 | `upgrade` | `repository`, `poll_seconds` 60, `drain_limit` 24 h, `stop_limit` 10 min, `deploy_environment` `production`, the GitHub environment whose deploy job may prepare a breaking upgrade ([upgrades](upgrades.md)). |
 | `artifact_store` | `s3` (`endpoint_url`, `region`, `bucket`, `access_key_id`, `secret_access_key`) and `presign_seconds` 900. Without `s3`, the local folder. |
@@ -77,13 +75,13 @@ Two pools of one name are refused, in the factory settings and in a project's co
 
 ### Runner-local settings
 
-`runner.*`, `claude.*`, `worker.keep_awake` and `sentry.report_errors` are read only by `fact runner`, from the configuration of the machine it runs on. The API and the control worker never read them, so the hosted factory's values do nothing for a runner elsewhere.
+`runner.*`, `claude.*`, `worker.keep_awake` and `sentry.report_errors` are read only by `fact runner`, from the configuration of the machine it runs on. The API never reads them, so the hosted factory's values do nothing for a runner elsewhere.
 
 How a machine runs a pool is the runner's own choice, so a project's config never reaches into another person's machine.
 
 ### The API's address
 
-`Settings.api_url` is the base URL every client uses. It is `api.url` when set (the hosted control worker's private address, a remote runner's public one), else `http://<host>:<port>`.
+`Settings.api_url` is the base URL every client uses. It is `api.url` when set (the hosted task sync's private address, a remote runner's public one), else `http://<host>:<port>`.
 
 A wildcard host becomes loopback there (`0.0.0.0` becomes `127.0.0.1`, `::` becomes `::1`) and an IPv6 literal is bracketed: an address the server can bind to is not one a client can call.
 
@@ -180,9 +178,3 @@ The stage settings and `step_defaults` travel in the run's input, so workflow co
 `schedules/<name>.yaml` is one scheduled task, named by the file. It has a `title`, a 5-field `cron` read in UTC, the `workflow` to run, and exactly one of `prompt` (a file of `prompts/`) or `body`.
 
 `priority` (`low`), `type` (`chore`), `complexity` (`standard`) and `enabled` (true) are optional. The low default lets maintenance yield to tracker work. Firing is in [internal tasks](internal-tasks.md).
-
-### The factory project's config
-
-`factory/.fact/project.yaml` names only the project and its `fact` range. It is parsed by a model of its own, which needs no repositories, and its pools are the factory settings' `pools`.
-
-The separate model keeps the published `project.yaml` schema strict for every other project. The caller picks it by where the file is loaded from, never by the name written in it, so a home cannot opt out of the required fields.

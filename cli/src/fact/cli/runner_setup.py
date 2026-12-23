@@ -13,7 +13,6 @@ from fact.cli import harness_setup, machine_size, runner_docker
 from fact.cli.harness_setup import CLAUDE, CLAUDE_TOKEN, CODEX, CODEX_KEY, HARNESSES, PI, PI_PROVIDERS, Harness
 from fact.cli.prompts import Option, Prompts
 from fact.cli.runner_home import Home, HomeError
-from fact.core.factory_project import is_factory
 from fact.core.machine_docker import MachineDocker
 from fact.core.pools import pool_owner
 from fact.core.runner_home import pool_env_file
@@ -70,8 +69,6 @@ class RunnerSetup:
         return next((e for e in entries if e.get("pool") == self.pool), {})
 
     def _run_type(self, given: RunType | None) -> RunType:
-        if given is None and is_factory(self.project):
-            given = "docker"  # a factory pool never runs without a sandbox
         if given is None:
             current: RunType = "local" if self._entry().get("type") == "local" else "docker"
             given = self.prompts.select("How should this machine run tasks?", RUN_TYPES, current)
@@ -103,7 +100,7 @@ class RunnerSetup:
                 problem = "git LFS is missing, which tasks without a sandbox need: https://git-lfs.com"
             hint = f"{self.pool} is not set up" if refused else "no task runs until it is there"
             options = [Option(AGAIN, "Check again"), Option(ANYWAY, "Finish anyway", hint)]
-            if run_type == "docker" and not is_factory(self.project):
+            if run_type == "docker":
                 options.insert(1, Option(LOCAL, "Run without a sandbox", RUN_TYPES[1].hint))
             answer = self.prompts.select(f"{problem}. Then:", options, AGAIN)
             if answer == ANYWAY and refused:

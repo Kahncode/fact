@@ -20,7 +20,6 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import AGENT_STEP, RECORD_STEP_INSTRUCTIONS
     from fact.core.enums import HumanNeed, StepOutcome
-    from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
     from fact.core.harness_spec import LIVE_SESSION, RESUME, STEER, Harness
     from fact.core.step_inputs import AgentStepInput, StepInstructionsInput
@@ -248,7 +247,7 @@ class AgentSteps(Component):
             message=options.message,
             output_schema=options.turn.output_schema if options.turn else None,
             message_at=options.turn.message_at if options.turn else None,
-            factory_prompts=run.built_in or is_factory(run.project),
+            factory_prompts=run.built_in,
             keep_alive_s=run.idle_stop.total_seconds() if live else None,
             steering=steering,
             instructions=[*([] if resume else received(run.instructions)), *steered],

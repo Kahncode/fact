@@ -106,7 +106,7 @@ Never start, stop or re-pin the running factory while developing, unless the per
 
 | Do | Command |
 | --- | --- |
-| Run Temporal, the API, the workers and the UI from the source tree | `uv run fact dev` |
+| Run Temporal, the API, the runner and the UI from the source tree | `uv run fact dev` |
 | Pin a version | `uv run fact use <ref>` |
 | Run the pinned version | `uv run fact dev --pinned` |
 | Run pinned, and upgrade each time `main` moves | `uv run fact dev --follow main` |
@@ -141,7 +141,6 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | Update the installed `fact` command to the factory's version, runs going on | `fact runner update` |
 | Remove the runner, its tokens and its home | `fact runner uninstall` (`--yes`, `--force`) |
 | Run a runner in the foreground | `uv run fact runner` (`--pool` and `--token` in pairs, `--api`, `--slots`, `--machine-id`, `--no-follow`) |
-| Run the hosted control worker's supervisor | `uv run fact control` |
 
 `leave` and `uninstall` refuse while a pool has runs going on; `--force` goes ahead, and those runs fail.
 
@@ -175,7 +174,7 @@ What the seeded API holds is in [Demo and seeded data](../as-built/demo-and-seed
 
 `seeded_factory.py` serves the API on 8766 and its own Vite on `http://127.0.0.1:5175`, beside a running `fact dev`. It opens the admin's one-time sign-in link; a private window shows `demo`'s public view. It never touches the running factory's data, and Ctrl-C removes its own.
 
-`--bare` seeds no project but `_factory`.
+`--bare` seeds no project.
 
 ## Housekeeping
 

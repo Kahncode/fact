@@ -10,7 +10,6 @@ Secrets are scrubbed where text is written, and nothing is scrubbed on read. Why
 | --- | --- |
 | API | The GitHub App key, the database password, the storage credentials, the service token, the session secret, the webhook secret, the Temporal JWT key, the Supabase secret key, the Resend API key. |
 | Task sync | The GitHub App key, the database password, the service token. |
-| Control worker | The GitHub App key, the service token. |
 | Runner | Its pools' tokens and its harnesses' secrets. It gets every GitHub and Temporal token it uses from the API. |
 
 A runner refuses to start while its settings or environment hold the GitHub App key or the service token.

@@ -74,7 +74,6 @@ test("a project refusal leads with Fix with AI: AI edit opens with the whole err
   const item = refused(
     {
       class: "project",
-      worker: "control",
       home_sha: SHA,
       file: ".fact/workflows/standard.py",
       line: 12,
@@ -107,7 +106,7 @@ test("a project refusal leads with Fix with AI: AI edit opens with the whole err
 
 test("a member who is not an admin sees Fix with AI off, saying why", async () => {
   serveProjects();
-  const item = refused({ class: "project", worker: "control", home_sha: SHA });
+  const item = refused({ class: "project", home_sha: SHA });
   renderWithRouter(asSignedIn("write", <NeedsYou need={needOf(item)} project="acme" />));
   const card = await screen.findByRole("region", { name: "Needs you" });
   await expectReadOnly(
@@ -120,7 +119,6 @@ test("a project refusal leads to its file at its line at the refused SHA, at the
   const card = await show(
     refused({
       class: "project",
-      worker: "control",
       home_sha: SHA,
       file: ".fact/workflows/standard.py",
       line: 12,
@@ -140,7 +138,7 @@ test("a project refusal leads to its file at its line at the refused SHA, at the
 });
 
 test("a project refusal with no file known opens the .fact/ folder at the refused SHA", async () => {
-  const card = await show(refused({ class: "project", worker: "control", home_sha: SHA }), "acme");
+  const card = await show(refused({ class: "project", home_sha: SHA }), "acme");
   expect(await within(card).findByRole("link", { name: /Open \.fact\// })).toHaveAttribute(
     "href",
     `https://github.com/example/acme/tree/${SHA}/.fact`,
@@ -148,63 +146,49 @@ test("a project refusal with no file known opens the .fact/ folder at the refuse
 });
 
 test("an access refusal leads to the project's Settings", async () => {
-  const card = await show(refused({ class: "access", worker: "control" }), "acme");
+  const card = await show(refused({ class: "access" }), "acme");
   expect(within(card).getByRole("link", { name: "Check access" })).toHaveAttribute(
     "href",
     "/projects/acme/settings",
   );
 });
 
-test("a missing pool is the factory's: no project fixes it, both fixes, and the project's config as a second link", async () => {
+test("a missing harness is the factory's: no project fixes it, both fixes, and the project's config as a second link", async () => {
   const item = refused(
     {
       class: "factory",
-      worker: "control",
       home_sha: SHA,
       file: ".fact/project.yaml",
       project: "acme",
     },
-    { project_id: null, dedupe_key: "factory_refused:pool:gpu" },
+    { project_id: null, dedupe_key: "factory_refused:harness:codex" },
   );
   const card = await show(item);
   expect(card).toHaveTextContent(
-    "Runner pool `gpu` is not in the factory's settings. It is in the factory: no change in a project fixes it.",
+    "Harness `codex` is not in the factory's settings. It is in the factory: no change in a project fixes it.",
   );
   expect(card).toHaveTextContent(
-    "Whoever runs the factory fixes it: provide runner pool `gpu` in the factory's settings, or name one the factory has in the project's `.fact/project.yaml`.",
+    "Whoever runs the factory fixes it: provide harness `codex` in the factory's settings, or name one the factory has in the project's `.fact/project.yaml`.",
   );
   expect(
     await within(card).findByRole("link", { name: /Open \.fact\/project\.yaml/ }),
   ).toHaveAttribute("href", `https://github.com/example/acme/blob/${SHA}/.fact/project.yaml`);
-  expect(within(card).getByRole("link", { name: "Open Pools" })).toHaveAttribute(
-    "href",
-    "/admin/pools",
-  );
 });
 
-test("a machine refusal names the runner and its pool, gives the fix on it, and links to Admin's Pools", async () => {
+test("a machine refusal names the runner and its pool, gives the fix on it, and opens the project's Runners", async () => {
   const item = refused(
-    { class: "machine", worker: "runner", machine_id: "kryopc", pool: "docker" },
-    { project_id: null, dedupe_key: "machine_refused:runner:kryopc:docker" },
+    { class: "machine", machine_id: "kryopc", pool: "docker" },
+    { dedupe_key: "machine_refused:acme:kryopc:docker" },
   );
-  const card = await show(item);
+  const card = await show(item, "acme");
   expect(card).toHaveTextContent(
-    "Runner `kryopc` of pool `docker`: Docker is not available. It is in the factory: no change in a project fixes it.",
+    "Runner `kryopc` of pool `docker`: Docker is not available. No change in `.fact/` fixes it.",
   );
   expect(card).toHaveTextContent("on that machine: start Docker Desktop on `kryopc`.");
-  expect(within(card).getByRole("link", { name: "Open Pools" })).toHaveAttribute(
+  expect(within(card).getByRole("link", { name: "Open Runners" })).toHaveAttribute(
     "href",
-    "/admin/pools",
+    expect.stringContaining("/projects/acme/settings"),
   );
-});
-
-test("a control worker's machine refusal gives the fix on worker `control`, never a host", async () => {
-  const item = refused(
-    { class: "machine", worker: "control" },
-    { project_id: null, dedupe_key: "machine_refused:control:docker" },
-  );
-  const card = await show(item);
-  expect(card).toHaveTextContent("on that machine: start Docker Desktop on worker `control`.");
 });
 
 test("a refusal sent before refusals had a class keeps the card that opens what to fix", async () => {
@@ -220,20 +204,20 @@ test("a refusal sent before refusals had a class keeps the card that opens what 
 
 test("Home's inbox lists the factory's own problems under Factory, apart from the projects' items", async () => {
   serveProjects();
-  const machine = refused(
-    { class: "machine", worker: "control" },
+  const shared = refused(
+    { class: "factory" },
     {
       id: 2,
       project_id: null,
-      title: "Worker `control`: Docker is not available",
-      dedupe_key: "machine_refused:control:docker",
+      title: "Two projects share the home `example/acme`",
+      dedupe_key: "factory_refused:shared_home:example/acme",
     },
   );
   const gate = notification({ id: 1, title: "acme waits", created_at: "2026-11-29T08:00:00Z" });
   server.use(
     http.get("/api/v1/notifications", ({ request, response }) => {
       const open = new URL(request.url).searchParams.get("resolved") !== "true";
-      const items = open ? [machine, gate] : [];
+      const items = open ? [shared, gate] : [];
       return response(200).json({ items, count: items.length });
     }),
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
@@ -242,10 +226,10 @@ test("Home's inbox lists the factory's own problems under Factory, apart from th
 
   const factory = await screen.findByRole("list", { name: "Factory items" });
   expect(within(factory).getByRole("button")).toHaveTextContent(
-    "Worker `control`: Docker is not available",
+    "Two projects share the home `example/acme`",
   );
   expect(
     within(screen.getByRole("region", { name: "Factory" })).getByRole("heading"),
   ).toHaveTextContent("Factory");
-  expect(screen.getByRole("list", { name: "Items" })).not.toHaveTextContent("Docker");
+  expect(screen.getByRole("list", { name: "Items" })).not.toHaveTextContent("share the home");
 });

@@ -78,13 +78,6 @@ def test_quitting_keeps_the_secrets_given_and_joins_nothing(
     assert service.calls == []
 
 
-@pytest.mark.usefixtures("api")
-def test_a_factory_pool_is_never_offered_to_run_without_a_sandbox(home: Path, person: Person) -> None:
-    _join("--pool", "_factory/docker", "--token", "tok-factory")
-    assert not any("How should this machine run" in q for q in person.asked)
-    assert _config(home)["runner"]["pools"][0]["type"] == "docker"
-
-
 @pytest.mark.parametrize(
     ("run_type", "offered"),
     [("local", ["Claude Code", "Codex"]), ("docker", ["Claude Code"])],

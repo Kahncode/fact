@@ -26,7 +26,7 @@ A credential that is not valid is never taken as anonymous, except on a public r
 
 Three routes are public: `GET /health`, `GET /api/v1/version` and `GET /api/v1/temporal/jwks`. They only read and have no side effect.
 
-The service credential is the factory itself: the control worker and the task sync. It also passes `user` and `runner` routes, because the factory's processes read the same runs and projects as the UI. This keeps one class per route without doubling routes.
+The service credential is the factory itself: the task sync. It also passes `user` and `runner` routes, because the factory's processes read the same runs and projects as the UI. This keeps one class per route without doubling routes.
 
 A person's session passes only `user` and `pool` routes. A write it authenticates must carry the API's own `Origin`, else 403. An API token is no cookie, so no `Origin` is asked of it.
 
@@ -137,9 +137,9 @@ Every response about a public project carries `Cache-Control: no-store`, signed 
 
 ## Organizations
 
-The table `organizations` holds two rows, `_factory` and `default`, ensured at each API start. No route reads or returns them.
+The table `organizations` holds one row, `default`, which owns every project and is ensured at each API start. No route reads or returns it.
 
-A project of `_factory` is internal: hidden from all but factory admins, and never public. The factory project is one, and so is every project of a development environment. Every other project is in `default`.
+Every project of a development environment is internal (`Project.internal`): hidden from all but factory admins, and never public. No project of any other environment is.
 
 A project gets its organization when it is registered, and each start gives one to any project without.
 
@@ -237,7 +237,7 @@ Both routes exist only in those environments.
 
 ## The service token
 
-Hosted, `FACT_SERVICE_TOKEN` is the service credential. `fact.core.local_auth.auth_headers` sends it instead of the local token when it is set, so the control worker and the task sync use it.
+Hosted, `FACT_SERVICE_TOKEN` is the service credential. `fact.core.local_auth.auth_headers` sends it instead of the local token when it is set, so the task sync uses it.
 
 A runner never holds it ([runner credentials](runner-access.md)).
 

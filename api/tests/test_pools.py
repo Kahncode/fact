@@ -73,9 +73,7 @@ async def test_a_project_never_read_is_on_no_pool(settings: Settings, home: _Hom
     assert got.incompatible
 
 
-def test_the_catalog_holds_the_factorys_pool_and_each_projects_own_and_a_pool_counts_its_owner_alone(
-    settings: Settings,
-) -> None:
+def test_the_catalog_holds_each_projects_pools_and_a_pool_counts_its_owner_alone() -> None:
     docker = parse_project_config(
         PROJECT_YAML.replace("runner_pool: local\n", "pools: [{name: docker}]\nrunner_pool: docker\n"),
         "project.yaml",
@@ -84,5 +82,5 @@ def test_the_catalog_holds_the_factorys_pool_and_each_projects_own_and_a_pool_co
     b = pools.Member("b", "b/docker", pools=tuple(project_pools("b", docker)))
     found = [a, b, pools.Member("c", pools.UNKNOWN, "unread")]
 
-    assert [p.name for p in pools.catalog(settings, found)] == ["_factory/local", "a/docker", "b/docker"]
+    assert [p.name for p in pools.catalog(found)] == ["a/docker", "b/docker"]
     assert [m.project for m in pools.counted(found, "a/docker")] == ["a"]  # one owner each, the same pool name
