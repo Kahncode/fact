@@ -828,6 +828,12 @@
     "policy": "project(write, by_gate(gate_id, run_id))"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare",
+    "class": "user",
+    "policy": "project(write, by_gate(gate_id, run_id))"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/github-dispatch",
     "class": "service",
