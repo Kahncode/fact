@@ -204,7 +204,7 @@ async def _serve(settings: Settings, credentials: JobCredentials, options: GitHu
         job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
         held = held_from_settings(settings) | job_held(credentials)
         copy = ScrubbedCopy(job_log, lambda: held)
-        live = LiveOutput(http, base, {LOG_KEY.format(run_id=options.run_id): copy}, LOG_INTERVAL_S)
+        live = LiveOutput(http, base, {LOG_KEY.format(run_id=options.run_id): copy}, LOG_INTERVAL_S, followable=False)
         code, reason = 1, "cancelled"
         try:
             code, reason = 0, await _serve_run(settings, credentials, options, jwts, http, live)

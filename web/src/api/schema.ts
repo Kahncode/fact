@@ -126,8 +126,10 @@ export interface paths {
          * Artifact Written
          * @description Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.
          *
-         *     Sent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at
-         *     storage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).
+         *     Sent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would find it
+         *     only at its slow fallback look. Stores nothing. Another pool's run is refused (403), any other file (400).
+         *
+         *     `followed` tells whether a stream of this API process follows any of the step's live outputs.
          */
         post: operations["artifact_written_api_v1_artifact_writes_post"];
         delete?: never;
@@ -3563,6 +3565,14 @@ export interface components {
         ArtifactWrite: {
             /** Key */
             key: string;
+        };
+        /**
+         * ArtifactWritten
+         * @description Whether an output stream follows the step now: its runner uploads live output less often while none does.
+         */
+        ArtifactWritten: {
+            /** Followed */
+            followed: boolean;
         };
         /**
          * AttemptRuns
@@ -8520,11 +8530,13 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ArtifactWritten"];
+                };
             };
             /** @description Validation Error */
             422: {

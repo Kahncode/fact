@@ -3,10 +3,11 @@ Artifacts (`docs/spec/secrets.md`, Credentials stay where they belong).
 
 A runner asks for presigned URLs of its own runs' artifacts (`POST /artifact-urls`) and uploads and downloads through
 them, straight to the store: Supabase Storage hosted, the API's own `/presigned` routes on the local folder
-(`fact.api.routers.presigned`). After a live upload that should not wait a second to be seen (an interactive turn's
-transcript events) it says so (`POST /artifact-writes`), which wakes the output streams reading that file at once,
-whatever the store. The UI reads through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes go
-through the API: `PUT` stores a text scrubbed (`fact.core.artifacts`), a run's handoff note with its run token, while a runner's presigned upload and live append hold what it scrubbed itself.
+(`fact.api.routers.presigned`). After each live upload it says so (`POST /artifact-writes`), which wakes the output
+streams reading that file at once, whatever the store, and is told whether anyone follows the step. The UI reads
+through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes go through the API: `PUT` stores a text scrubbed
+(`fact.core.artifacts`), a run's handoff note with its run token, while a runner's presigned upload and live append
+hold what it scrubbed itself.
 """
 
 import asyncio
@@ -20,6 +21,7 @@ from fact.api.auth.policy import project, runner
 from fact.api.auth.resolvers import by_artifact
 from fact.api.auth.scope import require_artifact_pool
 from fact.api.deps import get_artifacts, get_session
+from fact.api.events import Broker
 from fact.core.artifacts import (
     AppendOffsetError,
     ArtifactStore,
@@ -67,6 +69,12 @@ class ArtifactWrite(BaseModel):
     """A running step's live output a runner just uploaded through a presigned URL."""
 
     key: str
+
+
+class ArtifactWritten(BaseModel):
+    """Whether an output stream follows the step now: its runner uploads live output less often while none does."""
+
+    followed: bool
 
 
 def _key(key: str) -> str:
@@ -136,18 +144,22 @@ async def presign_artifact(body: ArtifactUrlRequest, request: Request, store: St
     return ArtifactUrl(url=url, method=body.method, expires_at=expires_at)
 
 
-@router.post("/artifact-writes", dependencies=[RUNNER, runner(run=True)], status_code=status.HTTP_204_NO_CONTENT)
-async def artifact_written(body: ArtifactWrite, request: Request, session: Session) -> Response:
+@router.post("/artifact-writes", dependencies=[RUNNER, runner(run=True)], response_model=ArtifactWritten)
+async def artifact_written(body: ArtifactWrite, request: Request, session: Session) -> ArtifactWritten:
     """
     Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.
 
-    Sent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at
-    storage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).
+    Sent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would find it
+    only at its slow fallback look. Stores nothing. Another pool's run is refused (403), any other file (400).
+
+    `followed` tells whether a stream of this API process follows any of the step's live outputs.
     """
     key = _live_key(body.key)
     await require_artifact_pool(request, session, key)
-    request.app.state.broker.touch(key)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    broker: Broker = request.app.state.broker
+    broker.touch(key)
+    step = PurePosixPath(key).parent
+    return ArtifactWritten(followed=broker.watched(*(str(step / name) for name in LIVE_NAMES)))
 
 
 @router.put("/artifacts/{key:path}", dependencies=[RUNNER, runner(run=True)], status_code=status.HTTP_204_NO_CONTENT)

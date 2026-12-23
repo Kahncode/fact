@@ -72,16 +72,23 @@ async def test_no_url_is_issued_for_another_pools_run_or_outside_runs(app: FastA
 async def test_a_runner_saying_it_uploaded_a_live_output_wakes_its_streams(app: FastAPI, client: AsyncClient) -> None:
     """On S3 the API never sees a presigned upload: the runner's word wakes the streams reading the file at once."""
     run_id = await _run(client)
-    key = f"runs/{run_id}/implement/1/events.jsonl"
+    step = f"runs/{run_id}/implement/1"
+    key = f"{step}/events.jsonl"
     own, other = await _runner(app, "fact/docker"), await _runner(app, "remote/docker")
     with app.state.broker.watch(key) as woken:
         said = await client.post("/api/v1/artifact-writes", json={"key": key}, headers=own)
-        assert said.status_code == HTTPStatus.NO_CONTENT, said.text
+        assert (said.status_code, said.json()) == (HTTPStatus.OK, {"followed": True}), said.text
         assert woken.is_set()
         woken.clear()
+        for name, followed in ((f"{step}/output.log", True), (f"runs/{run_id}/implement/2/output.log", False)):
+            answer = await client.post("/api/v1/artifact-writes", json={"key": name}, headers=own)
+            assert answer.json() == {"followed": followed}, name  # by step attempt, whichever of its outputs is read
+        assert not woken.is_set()
         refused = await client.post("/api/v1/artifact-writes", json={"key": key}, headers=other)
         assert refused.status_code == HTTPStatus.FORBIDDEN
-        not_live = f"runs/{run_id}/implement/1/answer.json"
+        not_live = f"{step}/answer.json"
         bad = await client.post("/api/v1/artifact-writes", json={"key": not_live}, headers=own)
         assert bad.status_code == HTTPStatus.BAD_REQUEST
         assert not woken.is_set()
+    after = await client.post("/api/v1/artifact-writes", json={"key": key}, headers=own)
+    assert after.json() == {"followed": False}  # its reader left
