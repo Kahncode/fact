@@ -71,7 +71,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 
 There is no factory-wide cap on runs. Concurrency is each pool's `max_concurrent_runs` (default 2), and a pool belongs to one project.
 
-Two pools of one name are refused, in the factory settings and in a project's config alike, and so is a `runner_pool` that names no declared pool.
+A project's config that declares two pools of one name, or whose `runner_pool` names no declared pool, is refused. So are two `runner.pools` entries for one pool.
 
 ### Runner-local settings
 

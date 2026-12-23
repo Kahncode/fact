@@ -77,7 +77,7 @@ Some of its routes reach a little wider, never outside the run's project:
 - `GET /api/v1/projects/{project}/open-tasks` and `/started-tasks` take its own project;
 - `PUT /api/v1/runs/{run_id}/scores` takes any run of its project, ended or not, since a scoring run scores others. The token's run is recorded as the scoring run.
 
-A dry run's token writes no task. `POST /api/v1/tasks/{key}/fire` takes the service credential only.
+A dry run's token writes no task. No run token passes `POST /api/v1/tasks/{key}/fire`, which takes a pool token.
 
 ## GitHub tokens for a run
 
@@ -123,9 +123,9 @@ Each project's runs live in a Temporal namespace of their own, `fact-<project>`.
 
 A run's namespace is not stored: it follows from the run's project.
 
-The API registers the namespace with the project, again at its activation, and whenever it issues a JWT to a runner of the project's pools. A process that serves the project without a JWT registers it too ([workers](workers.md#connection-and-namespaces)).
+The API registers the namespace with the project, again at its activation, at each API start for every active project (`register_active`, tried again for about 80 s beside the start), and whenever it issues a JWT to a runner of the project's pools. A process that serves the project without a JWT registers it too ([workers](workers.md#connection-and-namespaces)).
 
-Registering is idempotent and uses the factory namespace's retention, so an emptied Temporal gets its namespaces back. The API's is best effort, since Temporal may be down while the API is up.
+Registering is idempotent and uses the factory's retention (`temporal.retention_days`), so an emptied Temporal gets its namespaces back. The API's is best effort, since Temporal may be down while the API is up.
 
 Deleting a project deletes its namespace.
 

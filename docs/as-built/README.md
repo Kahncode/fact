@@ -141,7 +141,7 @@ A status is retried only for a body that can be sent again. A streamed upload is
 
 The supervised processes run detached and outlive `fact dev`: each has a record in `run/`, and the next `fact dev` adopts the ones still alive. Restarting `fact dev` therefore touches no running work.
 
-`uv run fact dev --pinned` runs the API and the workers from the pinned checkouts under `pinned/factory/` instead of the source tree, one pair of workers per version still holding runs ([upgrades](upgrades.md)). Agents editing fact then never edit the factory that runs them.
+`uv run fact dev --pinned` runs the API and the runner from the pinned checkouts under `pinned/factory/` instead of the source tree, one runner per version still holding runs ([upgrades](upgrades.md)). Agents editing fact then never edit the factory that runs them.
 
 A record is a process only while its pid is alive with the start time recorded, so a reused pid is never taken for it. `fact.core.process_records.process_alive` is the one liveness check.
 
@@ -157,13 +157,13 @@ On Windows that check waits on the process's own handle. An exited process stays
 | `artifacts/` | The local artifact store. |
 | `step-logs/<run>/` | The raw step logs a runner kept. |
 | `workspaces/` | Run workspaces and chat session folders, and the lock files of shared Docker volumes. |
-| `repos/` | Clones: the repository cache (`cache/`), bases (`bases/`) and the factory clone (`factory/`). |
+| `repos/` | Clones: the repository cache (`cache/`) and bases (`bases/`). |
 | `pinned/` | Pinned versions: `factory/<sha>/`, `projects/<project>/<sha>/`, and `current`. |
 | `versions/` | The versions an installed runner runs, one environment each. |
 | `run/` | Process records, logs and stop files, worker generations, slots, the runners' last heartbeats, the sandbox images' background builds (`sandbox-builds/`), and an upgrade in progress. |
 | `tools/` | The betterleaks binary, where no image provides it. |
 | `github-job/` | The log of a GitHub runners job. |
-| `local-token`, `dev-pool-tokens.json` | The local credential of the API's clients, and the pool tokens of `fact dev`'s runner. |
+| `local-token` | The local service credential, which the task sync and the CLI send to the API. |
 | `fact-dev.lock`, `fact-dev.pin` | The lock allowing one `fact dev` per data folder, and the pin that one runs from. |
 
 `fact cleanup` removes the files of old versions and ended runs; `fact reset` empties the folder ([factory CLI](factory-cli.md)).

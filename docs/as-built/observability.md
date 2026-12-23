@@ -55,8 +55,7 @@ An error is an exception fact's code did not expect. A refusal (a 4xx, an `Appli
 | Source | Reports |
 | --- | --- |
 | API, task sync | Unhandled exceptions, and `error` log lines with an exception. |
-| Runner | An exception escaping an activity, a failed workflow task, and `error` lines with an exception. |
-| Runner | The same, only when the innermost in-app frame is a `fact.*` module: never a project's workflow code, its commands or its agents. |
+| Runner | An exception escaping an activity, a failed workflow task, and `error` lines with an exception, only when the innermost in-app frame is a `fact.*` module: never a project's workflow code, its commands or its agents. |
 | Web UI | Uncaught errors, unhandled rejections, and API calls that failed with a 5xx or a network error. |
 
 Events carry the release (fact's version and SHA), the environment (`sentry.environment`, else the factory's `env`) and, where known, the run, step, request, project, workflow and activity as tags.

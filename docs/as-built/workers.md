@@ -54,7 +54,7 @@ Each project's workers run in its own Temporal namespace, `fact-<project>`, `fir
 
 A process connects to Temporal once and takes a client per namespace from that connection, so one refresh of its JWT reaches every namespace.
 
-A process connected without a JWT registers a project's namespace, with the factory's retention, before it serves it. A runner connected with a JWT cannot: the API registers the missing ones when it issues the JWT ([runner access](runner-access.md)).
+A process connected without a JWT registers a project's namespace, with the factory's retention, before it serves it. A runner connected with a JWT cannot: the API registers the missing ones at its start and when it issues the JWT ([runner access](runner-access.md)).
 
 A runner that starts while a project's namespace is missing refuses that project, tries it again each config round, and serves the others.
 

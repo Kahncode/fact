@@ -68,13 +68,13 @@ A worker that cannot load a project's version sends a notification with a typed 
 | `project` | the project's repository | the project |
 | `access` | GitHub, which refuses fact a repository | the project |
 | `factory` | the factory's settings or version | the factory |
-| `machine` | the machine whose worker refused | the factory, or the projects of that runner's pools |
+| `machine` | the machine whose worker refused | the projects of that runner's pools |
 
-A refusal of a project's version is keyed `version_refused:<project>:...`. A factory problem is keyed by where and why: `factory_refused:<cause>:<subject>`, `machine_refused:control:<cause>` or `machine_refused:runner:<machine id>:<cause>`.
+A refusal of a project's version is keyed `version_refused:<project>:...`. A `factory` or `machine` one is sent keyed by where and why: `factory_refused:<cause>:<subject>` or `machine_refused:runner:<machine id>:<cause>`.
 
-Why by cause: one cause is one card, however many projects it holds.
+Why by cause: one cause is one card, however many projects it holds, and a machine's is one per project.
 
-A factory problem, or an `access` refusal, sent again after it was resolved goes back in the Inbox with its new text. Otherwise Docker stopping twice would notify once.
+A `factory`, `machine` or `access` refusal sent again after it was resolved goes back in the Inbox with its new text. Otherwise Docker stopping twice would notify once.
 
 ### What a runner sends
 

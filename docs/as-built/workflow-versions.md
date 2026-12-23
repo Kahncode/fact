@@ -151,9 +151,7 @@ A refused new version of a project that has a current one holds nothing, as the 
 
 A `project` or `access` refusal is addressed to the project (`version_refused:<project>:...`). A newer refusal of a project resolves its older ones, and a version made current resolves them all.
 
-A `factory` or `machine` refusal is addressed to the factory and keyed by where and why (`factory_refused:...`, `machine_refused:...`), so one broken machine sends one notification however many projects it refuses.
-
-A `machine` refusal from a runner of a project's pool is recorded as that project's `runner_problem` instead ([project problems](project-problems.md)).
+A `factory` refusal is addressed to the factory, and it and a `machine` one are keyed by where and why (`factory_refused:...`, `machine_refused:...`), so one broken machine sends one notification however many projects it refuses. The API records a `machine` refusal as a `runner_problem` of the project it concerns, or of each project of the runner's pools ([project problems](project-problems.md)).
 
 The worker that sent a keyed refusal resolves it once no project fails on it any more. A restarted worker remembers nothing it sent, so after its first round it resolves those that nothing fails on now.
 

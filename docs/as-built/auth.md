@@ -223,7 +223,7 @@ The email's layout (`fact.api.invitations.emails`) is tables and inline styles i
 
 ## Local sign-in
 
-In `local`, `test` and `dev`, `<data_dir>/local-token` is a service credential. `fact dev` creates it, or the API when it starts first; the local workers, the task sync and the CLI send it on every call.
+In `local`, `test` and `dev`, `<data_dir>/local-token` is a service credential. `fact dev` creates it, or the API when it starts first; the task sync and the CLI send it on every call, and the runner never does.
 
 It is a file, not an environment variable, so the environment that agents' processes inherit does not hold it.
 
