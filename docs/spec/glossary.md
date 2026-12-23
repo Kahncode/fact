@@ -149,7 +149,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Paused**: said of a pool that starts no new task, until a time or until a person resumes it.
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
 - **Runner configuration error**: a machine of a pool not set up for the work it was given, such as a missing secret. A project error that pauses the pool until a person resumes it ([runner pools](runner-pools.md#a-runner-configuration-error-pauses-its-pool)).
-- **Project code error**: an exception a project's own workflow code raises. A project error that ends the run and pauses the project until a person resumes it ([project problems](project-problems.md#project-code-errors)).
+- **Workflow code error**: an error a workflow's code raises. A configuration error of the project that ends the run and pauses its pool until a person resumes it ([project problems](project-problems.md#workflow-code-errors)).
 - **Pool priority**: the integer that orders a project's pools, the highest taking runs first ([runner pools](runner-pools.md#a-projects-pools-have-priorities)).
 - **Workspace**: the folder of one run, with a git clone per repository.
 - **Sandbox**: where a run's coding work happens. Nothing in it is trusted.
