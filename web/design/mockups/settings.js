@@ -68,7 +68,7 @@
   function sections(state, n) {
     const f = state === "Factory project";
     if (state === "Config unreadable") {
-      const noPool = P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, btn("Fix with AI", { size: "sm", icon: "ai", to: ["chat"] }));
+      const noPool = P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"] }));
       return errorBox(`Could not read ${P.FILE}: line 14: mapping values are not allowed here`) + workflows("Workflows error", n, false) + P.runnersSection(noPool) + P.dangerZone({}, n);
     }
     const runners = f ? factoryPool(n) : P.runnersSection(P.poolCard("docker", { keys: ["mbp", "build"] }, n));

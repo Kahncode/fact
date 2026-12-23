@@ -244,7 +244,7 @@ test("a commit's steps read again from its run once the page reloads after it en
     "placeholder",
     "Ask for a follow-up…",
   );
-  expect(screen.getByRole("link", { name: "New chat" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "New chat" })).toBeInTheDocument();
 });
 
 test("a commit the API refuses says why in the conversation", async () => {

@@ -100,6 +100,7 @@ noscript { display: block; padding: 24px; }
   <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 6V2H8"/><path d="m8 18-4 4V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2Z"/><path d="M2 12h2M9 11v2M15 11v2M20 12h2"/></symbol>
+  <symbol id="i-your-agent" viewBox="0 0 24 24"><path d="m15 11-3 3 3 3M16 4h2a2 2 0 0 1 2 2v4M20 14h-8M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
   <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
   <symbol id="i-question" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
@@ -113,7 +114,7 @@ noscript { display: block; padding: 24px; }
   <h1>fact web app · design system</h1>
   <nav aria-label="Sections">
     <a href="#principles">Principles</a><a href="#color">Colour</a><a href="#type">Type</a><a href="#shape">Shape &amp; space</a><a href="#layout">Layout</a>
-    <a href="#actions">Actions</a><a href="#status">Status &amp; labels</a><a href="#setup-checklist">Setup checklist</a><a href="#onboarding-steps">Onboarding steps</a><a href="#forms">Forms</a><a href="#insets">Fields on surfaces</a><a href="#menus">Menus</a><a href="#nav">Navigation</a><a href="#data">Tables</a>
+    <a href="#actions">Actions</a><a href="#status">Status &amp; labels</a><a href="#setup-checklist">Setup checklist</a><a href="#onboarding-steps">Onboarding steps</a><a href="#agent-split-button">In fact or your agent</a><a href="#forms">Forms</a><a href="#insets">Fields on surfaces</a><a href="#menus">Menus</a><a href="#nav">Navigation</a><a href="#data">Tables</a>
     <a href="#surfaces">Surfaces</a><a href="#tips">Tooltips</a><a href="#feedback">Feedback</a><a href="#refs">Links</a><a href="#patterns">Patterns</a><a href="#charts">Charts</a><a href="mockups.html">Master mockup →</a>
   </nav>
   <div class="view" role="group" aria-label="Themes shown">
@@ -262,7 +263,7 @@ noscript { display: block; padding: 24px; }
       <li><div class="h"><i class="fx-dot passed"></i><span>fact reaches <span style="font-family:var(--font-mono)">acme/widgets</span></span></div></li>
       <li aria-current="step"><div class="h"><i class="fx-dot running"></i><span><span style="font-family:var(--font-mono)">.fact/project.yaml</span> reads on <span style="font-family:var(--font-mono)">main</span></span></div>
         <div class="body">
-          <div class="fx-agentprompt"><div class="top"><span>Paste this into your coding agent, in your checkout of <span style="font-family:var(--font-mono)">acme/widgets</span>.</span><button class="fx-btn sm">Copy prompt</button></div><pre>You are setting up fact on `acme/widgets`, in this checkout. fact is a software factory: it turns a repository's tasks into reviewed pull requests, running coding agents through the workflows its `.fact/` folder names. Your job is to write that folder so fact can run this project's tasks.
+          <div class="fx-agentprompt"><div class="paste"><span>Paste this into your coding agent, in your checkout of <span style="font-family:var(--font-mono)">acme/widgets</span>.</span><button class="fx-btn sm">Copy prompt</button></div><pre>You are setting up fact on `acme/widgets`, in this checkout. fact is a software factory: it turns a repository's tasks into reviewed pull requests, running coding agents through the workflows its `.fact/` folder names. Your job is to write that folder so fact can run this project's tasks.
 
 fact's docs for agents, at the version this factory runs (fact 0.28.0):
 
@@ -277,6 +278,27 @@ fact's docs for agents, at the version this factory runs (fact 0.28.0):
       </li>
       <li><div class="h"><i class="fx-dot queued"></i><span>Connect a runner</span></div></li>
     </ol>
+  </div></div>
+</section>
+
+<section id="agent-split-button">
+  <header>
+    <h2>In fact or with your agent</h2>
+    <p><code>AgentSplitButton</code> (<code>agent-prompt/agent-split-button</code>): every button that starts a chat. Its main part does the choice remembered in the browser, its arrow opens the two. While fact cannot run the chat, the main part gives the prompt and <b>In fact</b> is off with its reason, the tick where it was. The menu is a sheet in the narrow layout; in a sheet of actions the button is a row per choice. <code>AgentPromptDialog</code>: the <code>AgentPrompt</code> With your agent opens.</p>
+  </header>
+  <div class="pair"><div class="specimen">
+    <div class="stack" style="gap:6px"><span class="fx-label">In the caller's variant and size</span><div class="row"><span class="fx-agentsplit"><button class="fx-btn default "><svg class="fx-icon"><use href="#i-ai"/></svg>New chat</button><button class="fx-btn default " aria-label="Where this chat runs"><svg class="fx-icon"><use href="#i-chev"/></svg></button></span><span class="fx-agentsplit"><button class="fx-btn secondary sm"><svg class="fx-icon"><use href="#i-ai"/></svg>Chat</button><button class="fx-btn secondary sm" aria-label="Where this chat runs"><svg class="fx-icon"><use href="#i-chev"/></svg></button></span><span class="fx-agentsplit"><button class="fx-btn destructive sm"><svg class="fx-icon"><use href="#i-ai"/></svg>Fix with AI</button><button class="fx-btn destructive sm" aria-label="Where this chat runs"><svg class="fx-icon"><use href="#i-chev"/></svg></button></span><span class="fx-agentsplit"><button class="fx-btn default sm" disabled><svg class="fx-icon"><use href="#i-ai"/></svg>AI edit</button><button class="fx-btn default sm" aria-label="Where this chat runs" disabled><svg class="fx-icon"><use href="#i-chev"/></svg></button></span></div></div>
+    <div class="stack" style="gap:6px"><span class="fx-label">With your agent remembered</span><div class="row"><span class="fx-agentsplit"><button class="fx-btn default "><svg class="fx-icon"><use href="#i-your-agent"/></svg>New chat with your agent</button><button class="fx-btn default " aria-label="Where this chat runs"><svg class="fx-icon"><use href="#i-chev"/></svg></button></span><span class="fx-agentsplit"><button class="fx-btn secondary sm"><svg class="fx-icon"><use href="#i-your-agent"/></svg>Chat with your agent</button><button class="fx-btn secondary sm" aria-label="Where this chat runs"><svg class="fx-icon"><use href="#i-chev"/></svg></button></span></div></div>
+    <div class="stack" style="gap:6px"><span class="fx-label">The menu, then the same with no runner connected</span><div class="row" style="align-items:flex-start"><div class="fx-popover fx-menu" role="menu" aria-label="Where this chat runs" style="width:288px"><div class="item place" role="menuitemradio" aria-checked="true"><svg class="fx-icon"><use href="#i-ai"/></svg><span class="t">In fact<small>The project's runner runs it.</small></span><svg class="fx-icon"><use href="#i-tick"/></svg></div><div class="item place" role="menuitemradio" aria-checked="false"><svg class="fx-icon"><use href="#i-your-agent"/></svg><span class="t">With your agent<small>A prompt to paste into your own coding agent.</small></span></div></div><div class="fx-popover fx-menu" role="menu" aria-label="Where this chat runs" style="width:288px"><div class="item place off" role="menuitemradio" aria-checked="true" aria-disabled="true"><svg class="fx-icon"><use href="#i-ai"/></svg><span class="t">In fact<small>No runner of the project is connected.</small></span><svg class="fx-icon"><use href="#i-tick"/></svg></div><div class="item place" role="menuitemradio" aria-checked="false"><svg class="fx-icon"><use href="#i-your-agent"/></svg><span class="t">With your agent<small>A prompt to paste into your own coding agent.</small></span></div></div></div></div>
+    <div class="stack" style="gap:6px"><span class="fx-label">The dialog</span>
+      <div class="fx-popover fx-dialog wide" role="dialog" aria-label="New chat with your agent"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h4 style="font-size:18px;line-height:28px">New chat with your agent</h4><button class="fx-btn ghost icon-sm" aria-label="Close"><svg class="fx-icon"><use href="#i-close"/></svg></button></div>
+        <div class="fx-agentprompt"><div class="paste"><span>Paste this into your coding agent, in your checkout of <span style="font-family:var(--font-mono)">acme/atlas</span>.</span><button class="fx-btn default sm"><svg class="fx-icon"><use href="#i-copy"/></svg>Copy prompt</button></div><pre>You are in my checkout of `acme/atlas`, the home repository of the project `atlas` on fact (https://fact.acme.dev/projects/atlas). fact is a software factory: it turns a project's tasks into reviewed pull requests. Your job is to plan a change with me: its design, then the tasks that build it.
+
+Read these pages of fact's docs for agents first, at the version this factory runs (fact 0.28.0):
+
+- What fact is, and its terms: https://fact.acme.dev/docs/agents/0.28.0-3f9c1b7a2e/fact.md
+- How to plan, and how to write and label a task: https://fact.acme.dev/docs/agents/0.28.0-3f9c1b7a2e/planning.md</pre></div>
+        <p class="cap">fact runs nothing for this chat and records nothing of it.</p></div></div>
   </div></div>
 </section>
 

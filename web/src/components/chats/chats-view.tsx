@@ -132,7 +132,7 @@ export function ChatsView({
             onOpen={(chat) => {
               onOpen({ project: chat.project, key: chat.key });
             }}
-            newChat={home ? <NewChatPicker /> : <NewChatButton project={project} />}
+            newChat={home ? <NewChatPicker /> : <NewChatButton project={project} shortcut />}
             empty={
               none ? (
                 opened && <p className="py-6 text-sm text-muted-foreground">So quiet in here.</p>

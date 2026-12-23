@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { CopyBox } from "@/components/ui/copy-button";
 
 // A prompt for the person's own coding agent (docs/design/components-product.md, AgentPrompt): where to paste it, then
-// the prompt in a sunken box of at most 12 lines that scrolls past them, and Copy prompt, which copies it whole.
+// the prompt in a sunken `CopyBox` of at most 12 lines that scrolls past them, and Copy prompt, which copies it whole.
 
 const COPIED_MS = 1500;
 
@@ -36,13 +37,19 @@ export function AgentPrompt({ repository, prompt }: { repository: string; prompt
           {copied ? "Copied" : "Copy prompt"}
         </Button>
       </div>
-      <pre
-        aria-label="The prompt"
-        tabIndex={0}
-        className="max-h-60 overflow-y-auto rounded-md border bg-paper-sunken p-3 font-mono text-xs leading-5 wrap-anywhere whitespace-pre-wrap"
+      <CopyBox
+        text={prompt}
+        label="Copy the prompt"
+        scroll="max-h-60"
+        className="rounded-md border bg-paper-sunken"
       >
-        {prompt}
-      </pre>
+        <pre
+          aria-label="The prompt"
+          className="p-3 font-mono text-xs leading-5 wrap-anywhere whitespace-pre-wrap"
+        >
+          {prompt}
+        </pre>
+      </CopyBox>
     </div>
   );
 }

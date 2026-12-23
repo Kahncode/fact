@@ -44,12 +44,12 @@ export function ChatList({
   const shown = sortChats(filterChats(chats, filter));
   return (
     <section aria-labelledby="chats-heading" className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {/* the page's h1 while no chat is open; an open chat's title is then */}
         <Heading id="chats-heading" level="section" as={opened === undefined ? "h1" : "h2"}>
           Chats
         </Heading>
-        <span className="ml-auto">{newChat}</span>
+        <span className="ml-auto max-w-full min-w-0">{newChat}</span>
       </div>
       <Segmented
         label="Show"

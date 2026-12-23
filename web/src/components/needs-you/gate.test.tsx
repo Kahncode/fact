@@ -29,6 +29,7 @@ function Gate({
       question="Ship it?"
       need={need}
       details={details}
+      project="acme"
       runId={undefined}
       gateId={undefined}
       controls={{
@@ -162,6 +163,7 @@ test.each([
         question="Ship it?"
         need={need}
         details={details}
+        project="acme"
         runId="r1"
         gateId="needs_human-1"
         controls={{

@@ -103,6 +103,11 @@ a { color: var(--sage-ink); }
 .fx-btn.tertiary:disabled { border-color: transparent; }
 .fx-btn.link { color: var(--sage-ink); padding: 0 4px; } .fx-btn.link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .fx-btn.sm { height: 32px; padding: 0 12px; } .fx-btn.lg { height: 40px; padding: 0 24px; }
+/* a button that starts a chat: its main part and the arrow joined to it (AgentSplitButton) */
+.fx-agentsplit { position: relative; display: inline-flex; max-width: 100%; } .fx-agentsplit > .fx-btn:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.fx-agentsplit > .fx-btn + .fx-btn { padding: 0 8px; border-radius: 0 var(--radius) var(--radius) 0; } .fx-agentsplit > .fx-btn.secondary + .fx-btn { margin-left: -1px; }
+.fx-agentsplit > .fx-btn.default + .fx-btn { border-left-color: color-mix(in oklab, var(--primary-foreground) 25%, transparent); }
+.fx-agentsplit > .fx-btn.destructive + .fx-btn { border-left-color: color-mix(in oklab, var(--destructive-foreground) 25%, transparent); }
 .fx-btn.icon { width: 36px; padding: 0; } .fx-btn.icon-sm { width: 32px; height: 32px; padding: 0; } .fx-btn.icon-xs { width: 28px; height: 28px; padding: 0; }
 .fx-spin { animation: fx-spin 1s linear infinite; } @keyframes fx-spin { to { transform: rotate(360deg); } }
 .fx-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-weight: 500; white-space: nowrap; }
@@ -172,7 +177,11 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-menu { width: 280px; padding: 4px; display: flex; flex-direction: column; gap: 2px; }
 .fx-menu .item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius); cursor: pointer; }
 .fx-menu .item:hover, .fx-menu .item.active { background: var(--accent); } .fx-menu .item .cap { margin-left: auto; font-family: var(--font-mono); }
+.fx-menu .item.place { align-items: flex-start; } .fx-menu .item.place .t { flex: 1; display: flex; flex-direction: column; } .fx-menu .item.place small { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-menu .item.place > .fx-icon:last-child:not(:first-child) { color: var(--sage-ink); } .fx-menu .item.place[aria-checked="true"] { font-weight: 500; }
+.fx-menu .item.place small { font-weight: 400; } .fx-menu .item.off { color: var(--muted-foreground); pointer-events: none; }
 .fx-dialog { max-width: 420px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow-modal); }
+.fx-dialog.wide { max-width: 672px; }
 .fx-callout { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; }
 .fx-callout.attention { border-color: color-mix(in oklab, var(--status-waiting) 50%, transparent); background: color-mix(in oklab, var(--status-waiting) 15%, transparent); }
 .fx-callout.error { border-color: color-mix(in oklab, var(--status-failed) 40%, transparent); background: color-mix(in oklab, var(--status-failed) 10%, transparent); }

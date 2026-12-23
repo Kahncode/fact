@@ -1,11 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 
+import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
+import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { CodeSpans } from "@/components/home/banners";
 import { LiftBudget, Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
-import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import type { Need } from "@/components/needs-you/need";
-import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
 import { NEW_CHAT } from "@/lib/chats";
 
@@ -27,24 +27,28 @@ function pauseOf(key: string): { pool: string; paused: Paused } {
 
 /**
  * The red branch's card. Plan opens a new chat with its failed checks prefilled in the composer, editable, and starts
- * nothing: the person's Send does (docs/spec/ui-chats.md, A chat on a task or a gate).
+ * nothing: the person's Send does (docs/spec/ui-chats.md, A chat on a task or a gate). With the person's agent, its
+ * prompt holds them.
  */
 function RedBranchCard({ need, project }: { need: Need; project: string }) {
   const navigate = useNavigate();
   const checks = need.body.replace(/\s*This item leaves the inbox[^\n]*$/, "");
-  const plan = () => {
-    void navigate({
-      to: "/projects/$project/chats/$key",
-      params: { project, key: NEW_CHAT },
-      state: { message: `${need.title}. Find the cause and plan the fix.\n\n${checks}` },
-    });
-  };
+  const message = `${need.title}. Find the cause and plan the fix.`;
+  const plan = useAgentStart({
+    label: "Plan",
+    project,
+    chat: { chat: "plan", message, attached: { source: "the failed checks", text: checks } },
+    inFact: () => {
+      void navigate({
+        to: "/projects/$project/chats/$key",
+        params: { project, key: NEW_CHAT },
+        state: { message: `${message}\n\n${checks}` },
+      });
+    },
+  });
   return (
     <NeedsYouCard reason="The default branch is red.">
-      <Button writes size="sm" variant="secondary" onClick={plan}>
-        <Icon name="ai" />
-        Plan
-      </Button>
+      <AgentSplitButton label="Plan" start={plan} size="sm" variant="secondary" />
     </NeedsYouCard>
   );
 }

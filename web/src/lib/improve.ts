@@ -100,6 +100,22 @@ export const NEW_SCORER_PROMPT = `Add a scorer to this project: <what it scores>
 Write it in .fact/scorers/<name>.py, marked @fact.sdk.scorer(name, sample=0, batch=10): a Script for static \
 analysis, an Agent judging with a rubric in .fact/prompts/, or both, returning the scores of each run it is given.`;
 
+/** What Ship asks of an agent, as the API's own seed does (`fact.api.experiment_edits`). */
+export function shipMessage(name: string, variant: string): string {
+  return `Ship experiment \`${name}\` of this project: keep its variant \`${variant}\` as the project's code. In \
+\`.fact/\`, make the code of the \`${variant}\` branch the only path wherever it calls \
+\`self.experiment("${name}")\` (remove the call, the default's path and any other variant's), then remove \
+\`${name}\` from \`experiments\` in \`.fact/project.yaml\`.`;
+}
+
+/** What Stop asks of an agent, as the API's own seed does (`fact.api.experiment_edits`). */
+export function stopMessage(name: string): string {
+  return `Stop experiment \`${name}\` of this project: remove every branch on \`self.experiment("${name}")\` from \
+\`.fact/\`, keeping the default's path as the code was before the experiment, and remove \`${name}\` from \
+\`experiments\` in \`.fact/project.yaml\`. A file of \`.fact/\` that overrides a base's file at its path and no \
+longer differs from the base's once the branch is gone is removed, so the project takes the base's again.`;
+}
+
 export const DEFAULT_ARM = "default";
 
 /** Fewer exposed runs than this in an arm, and its medians say nothing yet. */

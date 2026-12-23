@@ -5,7 +5,7 @@
   const { needsCard, noteField, tile } = INBOX;
   const DO_THE_TASK = "Do what the task says, then choose Done.";
   const instructions = (o) => noteField("Instructions (optional)", "What you did or found, and what the agent should do next.", { disabled: o.readOnly });
-  const chat = (o, label = "Chat") => btn(label, { size: "sm", icon: "ai", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
+  const chat = (o, label = "Chat") => split(label, { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
 
   /** `DropForm`, under the buttons: an optional reason, then Drop. */
   const dropForm = () =>
@@ -57,12 +57,12 @@
         look: "default_branch_red",
         reason: "The default branch is red.",
         message: "Commit 85c997c on main of acme/atlas failed these checks (<a href=\"#\">https://github.com/acme/atlas/commit/85c997c</a>):\n\n- test (2/2): <a href=\"#\">https://github.com/acme/atlas/actions/runs/1290</a>\n- lint: <a href=\"#\">https://github.com/acme/atlas/actions/runs/1291</a>",
-        actions: btn("Plan", { size: "sm", icon: "ai", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] }),
+        actions: split("Plan", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] }),
       }),
 
     /** `RefusalCard` of a project's problem: the error as sent, Fix with AI (an admin's) and the file at the refused SHA. */
     refusal: (o) => {
-      const fix = btn("Fix with AI", { variant: "destructive", size: "sm", icon: "ai", disabled: o.readOnly || o.admin === false, to: o.readOnly ? undefined : ["chat"] });
+      const fix = split("Fix with AI", { variant: "destructive", size: "sm", disabled: o.readOnly || o.admin === false, to: o.readOnly ? undefined : ["chat"], ...o.start });
       return needsCard({
         look: "error",
         reason: "Fix `.fact/` in acme/atlas. This ends once a fixed version loads.",
@@ -75,7 +75,7 @@
     idea: (o) => {
       const line = `<p class="fx-nline">${tile("task_filed", true)}<span><b>Idea.</b> A run left this for later.</span></p>`;
       const text = `<p class="fx-reading">Scrubbing a long transcript blocks the API's event loop for up to a second. Move it to a thread.</p>`;
-      const actions = `<div class="row" style="gap:8px">${btn("Plan", { size: "sm", icon: "ai", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] })}${btn("Drop", { variant: "destructive", size: "sm", icon: "drop", disabled: o.readOnly })}</div>`;
+      const actions = `<div class="row" style="gap:8px">${split("Plan", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] })}${btn("Drop", { variant: "destructive", size: "sm", icon: "drop", disabled: o.readOnly })}</div>`;
       return `<section aria-label="Idea" class="fx-callout success fx-ncard">${line}${text}${actions}</section>`;
     },
   };

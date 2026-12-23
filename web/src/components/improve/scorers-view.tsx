@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import type { Schemas } from "@/api/client";
 import { scorersQuery, useScorePastRuns } from "@/api/improve-queries";
 import { DataTable } from "@/components/data-table";
-import { AiEditButton, ActionError, ChoiceButton } from "@/components/improve/improve-actions";
+import { ActionError, ChoiceButton } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { Page } from "@/components/page";
+import { EditButton } from "@/components/settings/edit-button";
 import { Empty, LiveQuery } from "@/components/states";
 import { Tag } from "@/components/ui/chip";
 import { formatUsd } from "@/lib/format";
@@ -145,11 +146,7 @@ export function ScorersView({ project }: { project: string }) {
       title="Scorers"
       subtitle="Project code in .fact/scorers/ that scores finished runs. Built-in measures need none."
       sidebar={<ImproveNav project={project} view="scorers" />}
-      actions={
-        <AiEditButton project={project} message={NEW_SCORER_PROMPT}>
-          New scorer
-        </AiEditButton>
-      }
+      actions={<EditButton project={project} label="New scorer" message={NEW_SCORER_PROMPT} />}
     >
       <LiveQuery
         query={scorers}
