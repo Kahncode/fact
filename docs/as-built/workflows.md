@@ -207,6 +207,8 @@ The same check runs in three places: a project's CI (`.github/actions/check`), a
 
 In fact's own repository a run checks with the workspace's SDK, so the SDK and its workflows change together. Any other project runs it through `uvx` from fact's `main`. The role `factory` in `project.yaml` tells the two apart.
 
+A person's own coding agent runs it with only `uv`, at the factory's commit: `GET /api/v1/version` gives the exact command ([upgrades](upgrades.md#get-version)).
+
 ## SDK snapshot
 
 `sdk/api-snapshot.json` holds what fact promises to projects at its version: the public `fact.sdk` names and signatures, the schemas of `project.yaml` and of a schedule file, the step protocol, the harness protocol, and the sandbox contract (`fact.core.sandbox_contract`: the build arguments a project's Dockerfile gets and each requirement of its image).
