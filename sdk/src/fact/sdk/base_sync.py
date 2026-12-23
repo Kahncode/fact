@@ -15,6 +15,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import SYNC_BASE
     from fact.core.enums import RunEndCause, StepOutcome
     from fact.core.git_inputs import SyncBaseInput
+    from fact.core.harness_spec import Harness
     from fact.core.types import StepResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end
@@ -109,12 +110,14 @@ class BaseSyncSteps(Component):
         *,
         stage_id: str = SYNC_STAGE,
         fix_stage: str = RESOLVE_STAGE,
+        harness: Harness | None = None,
     ) -> BaseSync:
         """
         Merge the base branch; on conflicts, a `fix_stage` session resolves them, then merge again to check.
 
         `max_attempts` caps the sessions. Returns `up_to_date`, `merged`, `resolved` (run the checks again: an agent
         changed code), or `needs_human` once the sessions are exhausted or one does not pass. Nothing is pushed.
+        `harness` is the resolve sessions' (a `ChangeSet` call's); None, the workflow's.
         """
         resolved = False
         for sessions in range(max_attempts + 1):
@@ -126,7 +129,7 @@ class BaseSyncSteps(Component):
             if sessions == max_attempts:
                 break
             fixed = await self.run.agents.session(
-                fix_stage, fix_prompt, context=conflict_context(result), pr_text=False
+                fix_stage, fix_prompt, context=conflict_context(result), pr_text=False, harness=harness
             )
             if fixed.outcome != StepOutcome.PASSED:
                 break

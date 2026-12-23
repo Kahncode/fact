@@ -17,6 +17,7 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.enums import RunEndCause, StepOutcome
+    from fact.core.harness_spec import Harness
     from fact.core.review_inputs import ReviewEvent
     from fact.core.types import PRRef, StepResult
     from fact.sdk.base_sync import SYNC_STAGE, unresolved
@@ -28,6 +29,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.pull_requests import CI_STAGE
     from fact.sdk.review import Review
     from fact.sdk.stages import declarations
+    from fact.sdk.steps import Agent
 
 if TYPE_CHECKING:
     from fact.sdk.change_set_step import ChangeSet
@@ -42,13 +44,37 @@ def heads(prs: list[PRRef]) -> dict[tuple[str, int], str]:
     return {(pr.repo, pr.number): pr.head_sha for pr in prs}
 
 
-class ChangeSetCI:
-    """One call of a `ChangeSet` step on a run: its push and its CI loop, which `ChangeSetFlow` builds on."""
+async def fix_ci_with_agent(change_set: ChangeSet, run: Run, context: str, *, harness: Harness | None = None) -> bool:
+    """
+    Run a fresh session at the `ci_fix` agent's stage with the failing jobs (the default `ci_fix` slot).
 
-    def __init__(self, step: ChangeSet, run: Run, review: Review | None) -> None:
+    A question answered after the branch took the base is not resumed (`supersede_on_base_merge`): it asked about CI
+    on the old head, so the CI loop pushes and reads CI on the new one instead. A blocked answer naming a temporary
+    cause goes to `run.ci_reruns.hand_back`, which re-runs the failed jobs instead of asking (`fact.sdk.ci_reruns`).
+    `harness` is the `ChangeSet` call's, over the `ci_fix` agent's own.
+    """
+    fix = change_set.ci_fix
+    if not isinstance(fix, Agent):
+        return False
+    hand_back = run.ci_reruns.hand_back
+    fixed = await fix.session(
+        run, context, pr_text=False, supersede_on_base_merge=True, hand_back=hand_back, harness=harness
+    )
+    return fixed.passed
+
+
+class ChangeSetCI:
+    """
+    One call of a `ChangeSet` step on a run: its push and its CI loop, which `ChangeSetFlow` builds on.
+
+    `harness` is the call's (None: each agent's own): every agent session the call starts runs on it.
+    """
+
+    def __init__(self, step: ChangeSet, run: Run, review: Review | None, harness: Harness | None = None) -> None:
         self.step = step
         self.run = run
         self.review = review
+        self.harness = harness
         self.reasons: Sequence[str] = ()  # why a person reviews, from classify: told again on every ask
         self.ci_timeout = ""  # what the last wait for CI that timed out said: the checks still running
         self.asks = 0  # the review rounds asked of a person, each its own `prs_ready`
@@ -154,16 +180,20 @@ class ChangeSetCI:
         """
         logs = await write_ci_logs(self.run, failed)  # the whole logs, for the session to search
         context = "\n\n".join(p for p in (ci_failure_context(failed, logs), self.run.ci_reruns.arm(failed)) if p)
-        if not await self.step.ci_fix_slot(self.step, self.run, context):
+        if self.step.ci_fix_slot is fix_ci_with_agent:  # the default slot runs on the call's harness
+            fixed = await fix_ci_with_agent(self.step, self.run, context, harness=self.harness)
+        else:  # a slot of the workflow's picks its own
+            fixed = await self.step.ci_fix_slot(self.step, self.run, context)
+        if not fixed:
             return None
         return await self.push()
 
     async def take_base(self) -> None:
         """Merge the base branch (conflicts resolved, then the checks looped again) and push it."""
-        synced = await self.run.base_sync.sync_with_base()
+        synced = await self.run.base_sync.sync_with_base(harness=self.harness)
         if synced == "needs_human":
             raise unresolved(self.run, "conflicts with the base branch still unresolved after the resolve sessions")
         if synced == "resolved":  # an agent changed code: the workflow's checks again
             for checks in [d for d in declarations(type(self.run.workflow)) if isinstance(d, Checks)]:
-                await checks.run_on(self.run)
+                await checks.run_on(self.run, harness=self.harness)
         await self.push()

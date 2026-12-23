@@ -215,6 +215,8 @@ class RunInput(_Model):
     # ended uncommitted (abandoned, expired); its interactive step starts from it
     proposal: dict[str, Any] | None = None
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
+    # the experiments its project declares, the defaults included: only these record an exposure (`self.experiment`)
+    declared_experiments: list[str] = Field(default_factory=list)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     # the key of the pool it runs on (`<project>/<pool>`, its project's `runner_pool`, or an AI edit's subject's): its
     # runners poll `runner-<project>.<pool>` for the workspace

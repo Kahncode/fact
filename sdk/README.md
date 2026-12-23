@@ -50,7 +50,8 @@ These hold for fact's own workflows and for every project's.
 - A step that resumes its session (`Interactive`, or an `Agent` that asks) needs a harness that declares `resume`.
 - A `Script` with an effect outside its sandbox declares `external=True` and how it runs dry (`dry=`).
 - A project has exactly one `@route` function, in `hooks/route.py`, its own or its base's. There is no fallback workflow. A hook is a pure function.
-- Read an experiment only with `await self.experiment(name)`, where the code branches. A base never reads one, and no activity input or harness carries one.
+- Read an experiment only with `await self.experiment(name)`, where the code branches. A base may read one: a project that does not declare it gets None and records no exposure. No activity input or harness carries one: the workflow passes a step what the variant means, such as `await self.implement(harness=codex())`.
+- A step's call may name its harness (`harness=`, keyword only, on `Agent`, `Checks` and `ChangeSet`), over the declared one, for every session that call starts; the next call starts from the declared one again. Only declared harnesses are required for a version to load: a harness named only in `steps()` whose secret the runner lacks ends its session `credential_error`.
 
 ## Designing a workflow
 

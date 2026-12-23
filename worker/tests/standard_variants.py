@@ -3,7 +3,7 @@
 import copy
 from typing import Any
 
-from fact.sdk import Agent, ChangeSet, ClassifyRules, workflow
+from fact.sdk import Agent, ChangeSet, ClassifyRules, codex, workflow
 from standard_env import load_standard
 
 Standard = load_standard().Standard
@@ -38,3 +38,14 @@ class Reviewed(Standard):
 @workflow("standard_reviews_ambiguous")
 class ReviewsAmbiguous(Standard):
     ship = _ship(classify=ClassifyRules(review_spec_ambiguous=True))
+
+
+@workflow("standard_codex_once")
+class CodexOnce(Standard):
+    """Implements on Codex (a call's `harness`), then once more without naming one."""
+
+    ship = _ship()
+
+    async def steps(self) -> None:
+        await self.implement(harness=codex())
+        await self.implement()

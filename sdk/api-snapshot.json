@@ -1174,8 +1174,8 @@
             "type": "object"
           },
           "probability": {
-            "exclusiveMinimum": 0,
             "maximum": 1,
+            "minimum": 0,
             "type": "number"
           }
         },
@@ -1436,8 +1436,8 @@
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> AgentResult[A]",
         "prompt": "property -> str",
-        "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None) -> AgentResult[A]",
-        "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None) -> AgentResult[A]",
+        "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None, harness: Harness | None = None) -> AgentResult[A]",
+        "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None, harness: Harness | None = None) -> AgentResult[A]",
         "shares_stages": "attribute: bool"
       },
       "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | None = None) -> None"
@@ -1534,7 +1534,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None) -> RunOutput | None",
+        "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None, harness: Harness | None = None) -> RunOutput | None",
         "shares_stages": "attribute: bool"
       },
       "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None"
@@ -1586,7 +1586,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run) -> list[CheckResult]",
+        "run_on": "async def (self, run: Run, *, harness: Harness | None = None) -> list[CheckResult]",
         "shares_stages": "attribute: bool"
       },
       "signature": "(checks: Sequence[Check] = (), *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True) -> None"
@@ -2500,5 +2500,5 @@
       "passed": 0
     }
   },
-  "version": "0.27.6"
+  "version": "0.27.7"
 }

@@ -178,6 +178,7 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
     assert run["started_by"] == "person"
     always = {"always": {"variant": "on", "payload": {"key": "value"}}}  # `rare` gave the default: absent
     assert dump(got.experiments) == always
+    assert got.declared_experiments == ["always", "rare"]  # each records an exposure once workflow code reads it
     async with app.state.sessions() as session:
         assert (await session.get(Run, started["run_id"])).experiments == always  # type: ignore[union-attr]
 

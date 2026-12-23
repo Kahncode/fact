@@ -5,7 +5,9 @@ Workflow code reads an experiment only through `self.experiment(name)` (`Experim
 branches: it returns the run's `Assignment` (variant and payload) or None for the default, from `RunInput.experiments`.
 The first call per experiment records the run's *exposure*, its arm and the stage it had reached, through the
 `record_exposure` control activity (best effort, as all bookkeeping): the experiment names it has seen are workflow
-state, so a replay records nothing twice, and a second call records nothing. Nothing outside workflow code reads a
+state, so a replay records nothing twice, and a second call records nothing. A base's code may read an experiment
+(fact's own `standard` reads `coder`): in a project that does not declare it (`RunInput.declared_experiments`), the
+call returns None and records no exposure, so the experiment never shows in that project's Experiments view. Nothing outside workflow code reads a
 run's experiments: a step, a harness or a `Script` gets what the workflow passes it.
 
 The factory's `analyze` workflow reads what it analyses (`analysed`, the `read_experiment` control activity: the
@@ -37,8 +39,14 @@ class ExperimentSteps(Component):
         self.exposed: set[str] = set()  # the experiments whose exposure the run recorded (or tried to)
 
     async def experiment(self, name: str) -> Assignment | None:
-        """Return the run's variant of experiment `name` (None: the default); the first call records the exposure."""
+        """
+        Return the run's variant of experiment `name` (None: the default); the first call records the exposure.
+
+        An experiment the project does not declare gives the default and records nothing.
+        """
         run_input = self.run.input
+        if name not in run_input.declared_experiments:
+            return None
         if name not in self.exposed:
             self.exposed.add(name)
             stage, _ = self.run.human.position()

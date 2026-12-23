@@ -52,7 +52,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.classification import approval_reasons
     from fact.sdk.converse import Conversation
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
-    from fact.sdk.review_wait import REVIEW_REPLY_STAGE, rework_context
+    from fact.sdk.review_contexts import rework_context
+    from fact.sdk.review_wait import REVIEW_REPLY_STAGE
 
 MAX_BASE_SYNCS = 2  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
 MAX_APPROVED_SYNCS = 5  # merges of the base after an approval, as `main` moves on, before the run ends `needs_human`
@@ -76,7 +77,9 @@ class ChangeSetFlow(ChangeSetCI):
         await self.ci_loop(prs)
         if self.step.on_green != "wait":
             await self.merge_or_review(
-                await run.classifier.classify(run.prs, self.review, rules=self.step.classify_on(run))
+                await run.classifier.classify(
+                    run.prs, self.review, rules=self.step.classify_on(run), harness=self.harness
+                )
             )
         else:
             reasons = approval_reasons(run.pull_requests.approvals(run.prs))
@@ -111,7 +114,9 @@ class ChangeSetFlow(ChangeSetCI):
             await self.take_base()
             await self.ci_loop(list(run.prs))
             if heads(run.prs) != heads(prs):  # the merge, a resolution or a CI fix changed what would merge
-                classification = await run.classifier.classify(run.prs, self.review, rules=self.step.classify_on(run))
+                classification = await run.classifier.classify(
+                    run.prs, self.review, rules=self.step.classify_on(run), harness=self.harness
+                )
             prs = list(run.prs)
             after, classification = await self.route_on_green(prs, classification, after)
         await self.until_closed(prs, reasons=classification.reasons)
@@ -224,7 +229,7 @@ class ChangeSetFlow(ChangeSetCI):
 
     async def reply_to(self, event: ReviewEvent) -> Conversation:
         """Run the review's `review_reply` session and post its replies; end the run if it gave no usable answer."""
-        reply = await self.run.reviews.review_reply(event)
+        reply = await self.run.reviews.review_reply(event, harness=self.harness)
         if reply.answer is None:
             raise RunEnded(step_ended(REVIEW_REPLY_STAGE, reply.step))
         return reply

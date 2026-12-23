@@ -84,6 +84,12 @@ A required step that does not pass ends the run: `needs_human` when it needs a p
 | `needs_change` | off | skipped in a run without a change |
 | `harness` | the workflow's | its sessions' harness |
 
+A call may name another harness, keyword only: `await self.implement(harness=codex())`. It holds for every session that call starts (its resumes after a question, and the step it runs as `then`), and the next call starts from the declared one again. `Checks` and `ChangeSet` take it too: a `Checks` call's fix sessions, and a `ChangeSet` call's CI fix, classify, review reply and conflict resolve sessions with the checks a base merge runs again, run on it. The `rework` a `ChangeSet` calls is workflow code and passes its own, as a slot of the project's own does; only the default slots get the call's harness. A value that is not a `Harness` is a `TypeError` naming the step.
+
+Nothing of it is kept on the declaration, which every run of the workflow shares: the harness travels with the call (`ChangeSetFlow` holds a `ChangeSet` call's).
+
+Only declared harnesses are required for a version to load (`check_secrets`). One named only inside `steps()`, whose secret the runner lacks, ends its session `credential_error` when it starts, and the step fails as any other.
+
 A writing step checkpoints at its end, whatever its outcome, a stop included ([pushes.md](pushes.md)). Path limits are in [agent-sessions.md](agent-sessions.md).
 
 A session writes the PR text only when it passed and answered a non-empty `title`; its summary then comes with it. Until one does, the first passed session's summary is the fallback. Fix sessions never write it, since they describe a delta and not the change.
@@ -194,7 +200,6 @@ When a start routes, and what happens when routing fails, is in [run-start.md](r
 - every step declaration is valid, a harness that must resume included;
 - `workflows.plan`, the workflow files and the schedule files name things that exist;
 - there is one `route` hook, and it returns a workflow for each of a set of sample tasks;
-- a base's files read no experiment.
 
 A `.fact/` that extends a base is checked laid over it. Imports from outside fact are allowed, since a `Script` needs pydantic models.
 
@@ -208,7 +213,7 @@ In fact's own repository a run checks with the workspace's SDK, so the SDK and i
 
 A change that does not move fact's version fails the tests, and so does a breaking change that moves only the patch. Before 1.0 a breaking change needs the minor.
 
-Signatures are compared as text, so any change to one is breaking, which errs toward the larger bump. Adding keyword-only parameters with defaults is the exception: every existing call still works. The image's requirements are compared the other way round: one added is breaking, since every image lacking it is refused, and one dropped is compatible.
+Signatures are compared as text, so any change to one is breaking, which errs toward the larger bump. Adding keyword-only parameters with defaults is the exception: every existing call still works. So is a numeric bound relaxed in the schema of `project.yaml` or of a schedule file (`fact.sdk.schema_bounds`, such as a variant's `probability` going from over 0 to 0 or more): a project writes those files and fact reads them, so every file that loaded still loads. The image's requirements are compared the other way round: one added is breaking, since every image lacking it is refused, and one dropped is compatible.
 
 fact has one version, in the root `pyproject.toml`, which every package takes. The API checks a project's range itself, from the `project.yaml` it already reads, so refusing an incompatible project needs no state from the worker.
 

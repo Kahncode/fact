@@ -7,7 +7,8 @@ run starts, `assign` gives it a variant or the default of each one, by hashing t
 the run's *experiments* keep only those that gave a variant (`RunExperiments`). They are stored on the run
 (`runs.experiments`) and passed in `RunInput.experiments`, which only the SDK reads: workflow code asks for one with
 `self.experiment(name)`, whose first call per experiment records the run's *exposure* (`RecordExposureInput`, table
-`run_exposures`, `fact.core.exposures`). Nothing outside workflow code reads them.
+`run_exposures`, `fact.core.exposures`), of an experiment its project declares (`RunInput.declared_experiments`): a base's
+code may read one its project does not declare, which gives the default and records nothing. Nothing outside workflow code reads them.
 """
 
 import hashlib
@@ -33,7 +34,8 @@ class _Model(BaseModel):
 
 
 class VariantConfig(_Model):
-    probability: float = Field(gt=0, le=1)  # the share of runs that get this variant
+    # the share of runs that get this variant; 0: none is assigned it, and it can still be forced (Compare)
+    probability: float = Field(ge=0, le=1)
     payload: dict[str, Any] = {}  # handed to the code as is
 
 

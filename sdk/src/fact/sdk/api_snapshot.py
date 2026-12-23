@@ -13,6 +13,8 @@ the snapshot left it fails, and so does a breaking change (a name, member or fie
 changed, a field made required, a build argument removed, a requirement added to the image) that moved only the patch,
 where before 1.0 it needs the minor; a requirement dropped is compatible. A signature that only
 adds keyword-only parameters with defaults (`Agent(..., writes=True)`) is an addition: every existing call still works.
+So is a numeric bound relaxed in a file schema a project writes (`project.yaml`, a schedule: `fact.sdk.schema_bounds`):
+every file that loaded still loads.
 Once the version moved
 far enough, regenerate the snapshot: `uv run python scripts/sdk_snapshot.py`, which refuses to write it otherwise.
 """
@@ -29,6 +31,7 @@ from fact.core import harness_protocol, sandbox_contract, schema_diff, step_prot
 from fact.core.project_config import ProjectConfig
 from fact.core.schedule_config import ScheduleConfig
 from fact.core.version import VERSION, Bump, breaking_bump, bump
+from fact.sdk.schema_bounds import relaxed
 
 SNAPSHOT_PATH = Path(__file__).resolve().parents[3] / "api-snapshot.json"
 REGENERATE_COMMAND = "uv run python scripts/sdk_snapshot.py"
@@ -36,6 +39,10 @@ VERSION_KEY = "version"
 _RANK: dict[Bump, int] = {"patch": 0, "minor": 1, "major": 2}
 _PROSE = frozenset({"description", "title"})
 SANDBOX_KEY = "sandbox_contract"
+FILE_SCHEMAS = (
+    "project_yaml",
+    "schedule_yaml",
+)  # the files a project writes and fact reads: a bound relaxed is compatible
 REQUIRES_KEY = "image_requires"  # compared the other way round: a requirement added breaks, one dropped does not
 
 type Json = Any
@@ -167,6 +174,7 @@ def _differences(published: dict[str, Json], live: dict[str, Json]) -> schema_di
     new, new_requires = _split_requirements(_content(live))
     if SANDBOX_KEY not in old:
         old_requires = new_requires
+    old = {key: relaxed(value, new.get(key)) if key in FILE_SCHEMAS else value for key, value in old.items()}
     differences = schema_diff.compare(_extended(old, new), new)
     path = f"/{SANDBOX_KEY}/{REQUIRES_KEY}"
     differences.breaking += [f"added {path}: {item}" for item in sorted(new_requires - old_requires)]

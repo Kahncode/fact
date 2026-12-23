@@ -26,6 +26,11 @@ fails. A run whose implement changed nothing (a design or an investigation, deli
 `review`, `address`, `learn` or `ship` (`needs_change`, `fact.sdk.changes`): it pushes nothing, opens no PR and ends
 once its follow-ups are filed. The framework runs the lifecycle around `steps()`: the start and end,
 task reporting, stop, teardown, and the run-end notifications (`fact.sdk.lifecycle`).
+
+The `coder` experiment (`.fact/project.yaml`) writes the code on another harness: its variant's harness runs
+implement, the checks' fixes, address and every session of `ship` (its CI fixes among them), in `rework` too; review
+and learn stay on the workflow's. The default, and every project that does not declare `coder` (one extending
+`stock`), runs every step on the workflow's harness, as without it.
 """
 
 from fact.sdk import (
@@ -33,16 +38,22 @@ from fact.sdk import (
     ChangeSet,
     Checks,
     ClassifyRules,
+    Harness,
     Review,
     RunResult,
     Workflow,
     claude_code,
+    codex,
+    pi,
     review_context,
     workflow,
 )
 
 MAX_FIX_ATTEMPTS = 3
 MAX_CI_FIX_ATTEMPTS = 2
+CODER = "coder"  # the experiment on the harness that writes the code
+# each `coder` variant's harness; the default runs on the workflow's
+CODERS: dict[str, Harness] = {"codex": codex(), "pi": pi(provider="openrouter", model="z-ai/glm-5.4")}
 
 
 @workflow("standard")
@@ -74,22 +85,28 @@ class Standard(Workflow):
     )
 
     async def steps(self) -> RunResult | None:
-        review = await self._implemented()
+        coder = await self._coder()
+        review = await self._implemented(coder=coder)
         await self.learn()
-        await self.ship(review=review)
+        await self.ship(review=review, harness=coder)
         return None
 
     async def rework(self, context: str) -> Review:
         """Run the chain again from implement, with the review that asked for changes as its steering."""
-        review = await self._implemented(context)
+        review = await self._implemented(context, coder=await self._coder())
         await self.learn()
         return review
 
-    async def _implemented(self, context: str = "") -> Review:
-        """Implement (with `context`), loop the checks, review and address it; return the review."""
-        await self.implement(context)
-        await self.checks()
+    async def _coder(self) -> Harness | None:
+        """Return the harness the run's `coder` variant writes the code on; None: the workflow's, as by default."""
+        assignment = await self.experiment(CODER)  # the exposure is recorded once, on the first read
+        return CODERS[assignment.variant] if assignment is not None else None
+
+    async def _implemented(self, context: str = "", *, coder: Harness | None = None) -> Review:
+        """Implement (with `context`) on `coder`, loop the checks, review and address it; return the review."""
+        await self.implement(context, harness=coder)
+        await self.checks(harness=coder)
         review = (await self.review()).answer
         if review is not None and review.needs_changes:  # one round in v0; `address` loops the checks again
-            await self.address(review_context(review))
+            await self.address(review_context(review), harness=coder)
         return review or Review()

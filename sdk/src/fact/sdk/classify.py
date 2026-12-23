@@ -24,6 +24,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.change_set_inputs import ClassifySignalsInput, LabelChangeSetInput
     from fact.core.classification import Classification, ClassifyRules, ClassifySignal
     from fact.core.enums import StepOutcome
+    from fact.core.harness_spec import Harness
     from fact.core.types import PRRef
     from fact.sdk.classification import ClassifyAnswer, classify_context, decide, parse_classify
     from fact.sdk.component import Component
@@ -34,7 +35,7 @@ LABEL_STAGE = "label_prs"
 
 
 class ClassifySteps(Component):
-    async def classify(
+    async def classify(  # noqa: PLR0913 - what to classify, and the session's options, each a keyword
         self,
         prs: Sequence[PRRef],
         review: Review | None = None,
@@ -42,15 +43,21 @@ class ClassifySteps(Component):
         rules: ClassifyRules | None = None,
         prompt: str = "classify",
         stage_id: str = CLASSIFY_STAGE,
+        harness: Harness | None = None,
     ) -> Classification:
-        """Classify the open change set from the rules' signals and one read-only session, then label its PRs."""
+        """
+        Classify the open change set from the rules' signals and one read-only session, then label its PRs.
+
+        `harness` is the session's (a `ChangeSet` call's); None, the workflow's.
+        """
         rules = rules or ClassifyRules()
         signals, problems = await self._classify_signals(prs, rules)
         run = self.run
         context = classify_context(review, signals, run.assumptions, spec_ambiguous=run.spec_ambiguous)
         answer: ClassifyAnswer | str
         try:
-            answer = parse_classify(await run.agents.session(stage_id, prompt, context, pr_text=False, ask=False))
+            step = await run.agents.session(stage_id, prompt, context, pr_text=False, ask=False, harness=harness)
+            answer = parse_classify(step)
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             answer = f"the classify session failed: {exc.cause or exc}"
         forced = run.spec_ambiguous and rules.review_spec_ambiguous  # else only the session weighs it
