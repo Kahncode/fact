@@ -49,7 +49,15 @@ A project hook is project code the factory calls outside a run: a typed decorato
 
 Routing fails when the hook raises or returns something that is not a workflow of its version. There is no fallback workflow, because a silent default would hide a bug in the project's code.
 
-A hook that a worker took and did not answer in time is not a failure of the project's: the start is put off. A scheduled start leaves the task in the queue and tries it again on the scheduler's next pass, nothing held; a person's start says the runner was too slow to answer and to try again. Why: the [check](workflow-versions.md) already called the hook over sample tasks and got a workflow for each, and a hook is pure, so a late answer is the runner's load, not the code. Holding the task sends a person to fix code that works.
+A hook that a worker took and did not answer in time is not a failure of the project's: the start is put off, and its answer is kept for when it comes.
+
+- **A scheduled start** keeps the call going and records it with the task in the database. The task stays in the queue, nothing held, and the scheduler's next pass reads that call's answer instead of calling the hook again: a late answer starts the task one pass later. A call that fails is a routing failure as above; one older than the config version now current is dropped, and the next pass calls the hook again.
+- **A person's start** waits the same 10 s, then says the runner was too slow to answer and to try again.
+- **While a call waits**, the scheduler's preview gives it as the reason the task waits (`waiting for its route answer, since <time>`), next to the runner that took it.
+
+Why: the [check](workflow-versions.md) already called the hook over sample tasks and got a workflow for each, and a hook is pure, so a late answer is the runner's load, not the code. Holding the task sends a person to fix code that works. Calling again on each pass would never finish on a runner slower than the wait, and would load it with calls whose answers nobody reads.
+
+Why the call is kept in the database: the scheduler's passes run in any API process, and one may restart between two passes.
 
 - **At a scheduled start**: no run is made. The task is held with `routing failed: <error>`, once per error message, and the scheduler takes its next candidate. A new config version made current releases these holds by itself.
 - **When a person starts the task**: the form shows the error, and nothing is held.
