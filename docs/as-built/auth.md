@@ -24,7 +24,7 @@ A credential that is not valid is never taken as anonymous, except on a public r
 | `PRESIGNED` | the URL's own signature |
 | `PUBLIC` | anyone |
 
-Three routes are public: `GET /health`, `GET /api/v1/version` and `GET /api/v1/temporal/jwks`. They only read and have no side effect.
+Public are `GET /health`, `GET /api/v1/version`, `GET /api/v1/temporal/jwks` and the [docs for agents](api.md#the-docs-for-agents). They only read and have no side effect.
 
 The service credential is the factory itself: the control worker and the task sync. It also passes `user` and `runner` routes, because the factory's processes read the same runs and projects as the UI. This keeps one class per route without doubling routes.
 

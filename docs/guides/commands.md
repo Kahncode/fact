@@ -34,7 +34,7 @@ fact's sandbox image already has the last three. A test never downloads them: wi
 `scripts/check.py` is what a run's `Checks` step runs (`.fact/repo.yaml`). It reads the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files, and chooses as CI's `paths` job does:
 
 - A change of only docs runs nothing, but `agents_size.py` for a changed `AGENTS.md`.
-- Python paths run ruff, the formatter, `lint-imports`, `docs_inert.py` and `process_liveness.py`; `.fact/`, `factory/.fact/`, `builtin/.fact/` and `sdk/` also run `fact.sdk.check` and `agent_docs.py --check`.
+- Python paths run ruff, the formatter, `lint-imports`, `docs_inert.py` and `process_liveness.py`; `.fact/`, `factory/.fact/`, `builtin/.fact/` and `sdk/` also run `fact.sdk.check`; what the docs for agents are written from (`core/`, `api/`, `sdk/`, the authoring rules, their sources) also runs `agent_docs.py --check`.
 - A package runs its own tests and its dependents': `core` runs all six, `sdk` also runs `worker`. A changed test file runs itself, and `scripts/` its own tests.
 - Anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) runs the full suite.
 - `web/` and `api/openapi.json` run `pnpm lint:fix`, `format`, `typecheck` and `test` in `web/`.
@@ -93,10 +93,10 @@ CI fails on a stale generated file, the site's figures aside. Never edit one by 
 | `deploy/supabase/emails/` | The layout of fact's emails (`fact.api.invitations.emails`) changed | `uv run python scripts/supabase_emails.py`, then commit them: the next deploy sets them on Supabase ([Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)) |
 | `site/src/styles/tokens.css` | The same | `uv run python scripts/site_tokens.py` (`--check`) |
 | `site/src/data/facts.json`, the site's figures | When they are refreshed | `uv run python scripts/site_facts.py` |
-| `site/src/agents/<version>/`, the docs for agents of fact's version | A change to `fact.sdk` (a docstring too), a schema or protocol in the SDK snapshot, the authoring rules (`builtin/.fact/prompts/shared/authoring.md`), `site/agents/`, or fact's version | `uv run python scripts/agent_docs.py` (`--check`) |
+| `core/src/fact/core/agent_docs_pages/`, the docs for agents | A change to `fact.sdk` (a docstring too), a schema or protocol in the SDK snapshot, `api/openapi.json` or `api/route-policies.json`, the authoring rules (`builtin/.fact/prompts/shared/authoring_*.md`), `scripts/agent_docs_sources/`, or fact's version | `uv run python scripts/agent_docs.py` (`--check`) |
 | The pencil images' masks in `web/` and `site/` | A source in `brand/pencil/` changed | `uv run scripts/pencil_masks.py` (`--check`) |
 
-Move fact's [version](development.md#versions) before `sdk_snapshot.py`: it refuses while the version has not moved far enough. Run `agent_docs.py` after both: it writes the folder of the current version and leaves the others as they were published.
+Move fact's [version](development.md#versions) before `sdk_snapshot.py`: it refuses while the version has not moved far enough. Run `agent_docs.py` last, after the other snapshots, which it reads.
 
 The pre-commit hook runs `pencil_masks.py` when a source or the script changes, and fails when a mask changed: commit again with the masks.
 

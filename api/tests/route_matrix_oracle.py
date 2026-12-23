@@ -29,7 +29,7 @@ class ProjectCase(StrEnum):
 
 
 class Rule(StrEnum):
-    OPEN = "open"  # anyone: health, version, the JWKS
+    OPEN = "open"  # anyone: health, version, the JWKS, the docs for agents
     WEBHOOK = "webhook"  # a signed GitHub delivery only
     PRESIGNED = "presigned"  # the URL's signature only: sent unsigned, refused to all
     SIGN_IN = "sign_in"  # a sign-in's own credential only (its one-time code, a Supabase JWT): none sent, all refused

@@ -13,8 +13,9 @@ Server push over SSE: open pages learn about changes without polling (`docs/spec
   text from byte `offset`, then each chunk as it is appended, and `end` once the step has ended and the file is
   complete. The transcript is fact's transcript events (`events.jsonl`), the raw transcript the harness's own output
   (`transcript.jsonl`). A write through the API wakes it (the local store's presigned uploads), and so does a runner
-  saying it uploaded (`POST /artifact-writes`, an interactive turn's transcript about every 100 ms); with the S3 store
-  the runner writes straight to storage, so it also looks every second. The one path the UI reads output through: an
+  saying it uploaded (`POST /artifact-writes`, after each live upload) and the step's own commits; it reads the store
+  only then. With the S3 store the runner writes straight to storage, so it also looks every `STORAGE_POLL_SECONDS`,
+  for a write whose notice was lost. The one path the UI reads output through: an
   anonymous visitor of a public project reads it too, the stored bytes as a member does, as the runner scrubbed them
   before uploading (`docs/spec/access.md`, Auth: Views, not files; Secrets are scrubbed on write).
 - `GET /steps/{id}/output/{log|transcript|raw_transcript}/stream`: the same by step id, signed in only.
@@ -49,7 +50,7 @@ router = APIRouter(prefix="/api/v1")
 
 PING_SECONDS = 15  # a comment line, so proxies keep an idle stream open
 CHUNK = 64 * 1024
-STORAGE_POLL_SECONDS = 1.0  # how often a stream looks at a store the API does not see written (S3)
+STORAGE_POLL_SECONDS = 30.0  # how often a stream looks at S3 unwoken, for a write whose notice was lost
 
 
 class OutputName(StrEnum):
@@ -219,7 +220,7 @@ class _OutputReader:
         self.sessions: async_sessionmaker[AsyncSession] = state.sessions
         self.store: ArtifactStore = state.artifacts
         self.step_id, self.key = step_id, key
-        # the API sees every write to the local store; S3 is written straight by the runner, so it is polled
+        # the API sees every write to the local store; of S3 it knows what runners say, and a notice can be lost
         self.poll = None if isinstance(self.store, LocalArtifactStore) else STORAGE_POLL_SECONDS
         self.decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self.position = 0  # bytes read; the decoder may hold the start of a character back
@@ -241,11 +242,16 @@ class _OutputReader:
                     await asyncio.wait_for(woken.wait(), self.poll)
 
     async def _new_output(self) -> AsyncIterator[ServerSentEvent]:
-        if await asyncio.to_thread(self.store.size, self.key) < self.position:  # emptied for a retried attempt
+        size = await asyncio.to_thread(self.store.size, self.key)
+        if size < self.position:  # emptied for a retried attempt
             self.position = 0
             self.decoder.reset()
             yield ServerSentEvent(data='{"offset": 0}', event="reset")
-        while data := await asyncio.to_thread(self.store.read, self.key, self.position, CHUNK):
+        while self.position < size:  # never past the end: S3 answers that with an error, which its logs keep
+            length = min(CHUNK, size - self.position)
+            data = await asyncio.to_thread(self.store.read, self.key, self.position, length)
+            if not data:  # emptied since it was sized: that write wakes the next look
+                return
             self.position += len(data)
             if text := self.decoder.decode(data):
                 yield self._output(text)
