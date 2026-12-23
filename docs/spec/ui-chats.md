@@ -23,7 +23,7 @@ Rows are ordered by their latest message, newest first, so a chat moves up whene
 | **In review** | The AI edit's PR is open on GitHub |
 | **Draft** | Its run ended; a message resumes it |
 
-- The filters are **All** and **Your turn**, with their counts. The tab shows the Your turn count.
+- The filters are **All** and **Your turn**, with their counts. The tab shows the Your turn count, and the header's chats icon every project's ([ui.md](ui.md#navigation)).
 - `j` and `k` move in the list, `c` opens a new chat.
 - Unread is per person.
 

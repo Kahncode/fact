@@ -34,11 +34,11 @@ const addIcons = (more) => Object.assign(ICONS, more);
 const PROJECT_TABS = [["Home", "home", "project-home"], ["Inbox", "inbox", "inbox"], ["Chats", "ai", "chats"], ["Tasks", "tasks", "tasks"], ["Runs", "runs", "runs"], ["Insights", "insights", "insights"], ["Improve", "improve", "improve"], ["Settings", "settings", "settings"]];
 const HOME_TABS = [["Overview", "home", "home"], ["Inbox", "inbox", "home-inbox"], ["Chats", "ai", "home-chats"]];
 const BAR_TABS = ["Home", "Inbox", "Chats", "Tasks"];
-// What needs you in the project (its Inbox tab, the switcher), in every project (the bell, Home's Inbox tab), and the
-// chats that are your turn.
-const COUNTS = { Inbox: 4, everyProject: 6, Chats: 2 };
-/** A tab's count: Inbox and Chats carry theirs, Home's Inbox every project's; a public visitor sees none. */
-const tabCount = (s, f, label) => (f.visitor ? 0 : label === "Inbox" && s.frame === "home" ? COUNTS.everyProject : (COUNTS[label] ?? 0));
+// What waits on you in the project (its Inbox and Chats tabs; the switcher's is Inbox), and in every project (the
+// header's inbox and chats icons, Home's tabs).
+const COUNTS = { Inbox: 4, Chats: 2, everyProject: { Inbox: 6, Chats: 2 } };
+/** A tab's count: Inbox and Chats carry theirs, Home's every project's; a public visitor sees none. */
+const tabCount = (s, f, label) => (f.visitor ? 0 : s.frame === "home" ? (COUNTS.everyProject[label] ?? 0) : (COUNTS[label] ?? 0));
 
 function sprite() {
   const symbols = Object.entries(ICONS).map(([name, paths]) => `<symbol id="i-${name}" viewBox="0 0 24 24">${paths}</symbol>`);
@@ -67,7 +67,9 @@ function wideHeader(s, f) {
   const where = s.frame === "project" || s.frame === "setup" ? s.project ?? DATA.project : "Home";
   const switcher = f.visitor ? `<span class="mk-switcher"><b>${where}</b></span>` : `<button class="fx-btn ghost mk-switcher"${go("projects")}><b>${where}</b>${icon("navGroup")}</button>`;
   const search = `<span class="fx-search"><input class="fx-field sm" placeholder="Search or run a command"><kbd class="fx-kbd">/</kbd></span>`;
-  const inbox = `<span class="mk-bell"><button class="fx-btn ghost icon-sm" aria-label="Inbox"${go("home-inbox")}>${icon("inbox", "lg")}</button><span class="mk-bell-n">${badge(COUNTS.everyProject)}</span></span>`;
+  /** The header's icons: what waits on you in every project, from every page. */
+  const counter = (label, name, to) => `<span class="mk-bell"><button class="fx-btn ghost icon-sm" aria-label="${label}"${go(to)}>${icon(name, "lg")}</button>${COUNTS.everyProject[label] ? `<span class="mk-bell-n">${badge(COUNTS.everyProject[label])}</span>` : ""}</span>`;
+  const inbox = counter("Inbox", "inbox", "home-inbox") + counter("Chats", "ai", "home-chats");
   const you = f.visitor ? signIn(false) : inbox + avatar(DATA.me.initials);
   const top = `<div class="toprow">${switcher}<span style="margin-left:auto"></span>${search}<button class="fx-btn ghost icon-sm" style="font-family:var(--font-mono)">?</button>${you}</div>`;
   return `<header class="fx-header"><div class="logo"${go("home")}>${pencil("logomark")}</div><div class="main">${top}${tabRow(s, f)}</div></header>`;

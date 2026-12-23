@@ -87,9 +87,16 @@ A project's tabs are Home, Inbox, Chats, Tasks, Runs, Insights and Improve, with
 
 Why both: with a count on Chats alone, an Inbox without one read as empty.
 
-On a window from 1024 px, the header is as tall on every page, its tab row empty where there is no project, so the page below never moves. It holds, in order: the logo, the project switcher, the search box, the inbox icon with its count, and the avatar.
+On a window from 1024 px, the header is as tall on every page, its tab row empty where there is no project, so the page below never moves. It holds, in order: the logo, the project switcher, the search box, the inbox and chats icons with their counts, and the avatar.
 
-**The inbox icon** opens Home's Inbox (`/inbox`) from every page, as its count is of every project. A project's own inbox is its Inbox tab.
+**The tabs count one project; the header's icons count every project.** From every page:
+
+- **the inbox icon** opens Home's Inbox (`/inbox`), with how many tasks need you in every project. A project's own inbox is its Inbox tab.
+- **the chats icon** (`ai`) opens Home's Chats (`/chats`), with every project's Your turn count. A project's own chats are its Chats tab.
+
+Each count is a `CountBadge`, gone at 0. A public visitor sees neither icon.
+
+Why two icons: a chat waits on you as an Inbox item does, and can hold a ready task while it is open, so a reply waiting in another project is shown from every page, not only from Home. Folding both into one count would hide which of the two waits.
 
 **The project switcher** names where you are: Home on `/`, else the project with how many of its tasks need you.
 
@@ -176,3 +183,7 @@ Why not Next.js: there is one API, nothing to index for search engines, and no n
 - A step's hint refetches only its run's reads, and a run's hint only the open task's page when the run is of that task.
 
 `fact dev` serves the UI with a development server that reloads on change; a pinned factory serves a built bundle, which is never committed. [web-app](../as-built/web-app.md) describes both.
+
+## Still open
+
+- The narrow layout shows what waits across projects only on Home: its header has no inbox or chats icon, and a project's bottom bar counts that project alone. Whether the narrow header gets the two icons, in its tight space, is not decided.
