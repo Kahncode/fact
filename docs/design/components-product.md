@@ -57,7 +57,9 @@ Its buttons are always on a line of their own, at its left, and the action it as
 | A red default branch | **Plan** (secondary, `ai`) |
 | A refused project version | **Fix with AI**, an `AgentSplitButton` (destructive); **Open** the file (secondary, `external`) |
 
-Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats.
+Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat**, in Chat's place once a held task's chat started, is a plain `Button`.
+
+Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats, or gives its prompt.
 
 When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
 
@@ -350,7 +352,7 @@ A dashed `muted-foreground` mark, its label above, shows where the config, fact,
 
 ### ChoiceButton
 
-A secondary `Button` opening a `Menu` of choices: Compare's experiments, Score past runs' ranges, Ship's variants.
+A secondary `Button` opening a `Menu` of choices: Compare's experiments, Score past runs' ranges. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
 
 ### Recommendation
 

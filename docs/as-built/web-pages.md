@@ -44,7 +44,7 @@ Plan and Chat, on every card, only open the chat's page, or give its prompt ([In
 
 The card of a refused version says whose problem it is, by the refusal's class. The cause and its subject are read from the notification's key, so the error's text is never parsed.
 
-- `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. It opens AI edit with a first message holding the whole error, the commit and the factory's fact version. Nothing starts before Send.
+- `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. In fact, it opens AI edit with a first message holding the whole error, the commit and the factory's fact version, and nothing starts before Send. With the person's agent, the prompt holds the same.
 - `access` leads to the project's Settings.
 - `factory` and `machine` say that no change in a project fixes it, what whoever runs the factory must do, and link to Admin's Pools. A missing harness or pool also links the project's config, which could name another.
 
@@ -174,13 +174,13 @@ A benchmark's timeline marks the points before which something changed: the conf
 
 An experiment compares its default arm with its first variant, and shows "too few" instead of a change while either arm has fewer than 5 exposed runs.
 
-New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send.
+New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
 
 ## Settings
 
 Settings shows a project's config read-only, because it is code in the home's `.fact/`. Each section's pencil opens its file on GitHub at its lines, and the header edits `.fact/project.yaml` there or starts AI edit. A config fact cannot read shows its error.
 
-AI edit's button starts or continues the project's edit, then opens its chat; a running edit is only opened.
+In fact, AI edit's button starts or continues the project's edit, then opens its chat; a running edit is only opened. With the person's agent it gives a prompt and touches no edit.
 
 A repository named by the config but confirmed by no admin shows first. Confirm is on only for someone GitHub says is an admin of that repository.
 

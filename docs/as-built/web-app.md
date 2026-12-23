@@ -77,7 +77,7 @@ The header's box finds projects, tasks and runs through `GET /api/v1/search`, an
 
 With no text it lists the last 8 tasks and runs opened in this browser, the page's actions, then the pages. With text it lists the actions and pages that match, then what the search found. Results show only for the text they answer, sent 150 ms after typing stops.
 
-A page registers its actions with the function its own button calls, so the box has no path of its own. It never offers anything that starts work, stops a run or answers a gate, even behind a form: a stray Enter must do no harm. New task is allowed because it only opens an empty chat.
+A page registers its actions with the function its own button calls, so the box has no path of its own. It never offers anything that starts work, stops a run or answers a gate, even behind a form: a stray Enter must do no harm. New task is allowed because it only opens an empty chat or its prompt.
 
 **Sync from GitHub** is offered when the text names an issue, because a new issue is not in fact's copy until the next sync pass and search alone cannot find it. It reads the tracker and opens the task's page.
 
