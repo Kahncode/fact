@@ -179,3 +179,44 @@ test("A human task's card offers Done, Drop and Chat, and Done sends no instruct
 
   await expect.poll(() => released).toEqual([{ instructions: "" }]);
 });
+
+// A chat never releases a hold: its card stays while the chat goes, its Chat reading Open chat, which opens the chat
+// and starts nothing (docs/spec/ui-inbox.md, A held task).
+test("A held task whose chat started keeps its card, and Open chat opens the chat", async () => {
+  const planned: string[] = [];
+  const chat = runDetail({ id: "p1", task_key: KEY, trigger: "plan", status: "waiting" });
+  const detail = {
+    ...task({ key: KEY, state: "needs_human", labels: ["fact:needs-human"] }),
+    body: "Do it.",
+    acceptance_criteria: [],
+    needs: null,
+    runs: [chat],
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json(detail),
+    ),
+    http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
+      planned.push(params.key);
+      return response(201).json({
+        key: params.key,
+        run: { run_id: "p2", project: "fact", workflow_id: "wf", workflow_type: "plan" },
+      });
+    }),
+  );
+  const { router } = renderWithRouter(
+    <>
+      <NeedsYou need={heldNeed(KEY)} project="fact" />
+      <TaskLoaded />
+    </>,
+  );
+  const open = await screen.findByRole("button", { name: "Open chat" });
+
+  expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
+  fireEvent.click(open);
+
+  await expect
+    .poll(() => router.state.location.pathname)
+    .toBe(`/projects/fact/chats/${encodeURIComponent(KEY)}`);
+  expect(planned).toEqual([]);
+});

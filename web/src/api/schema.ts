@@ -4775,7 +4775,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted" | "upgrading";
+        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "chat_open" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted" | "upgrading";
         /**
          * HumanNeed
          * @description What a gate needs from a person: a blocked agent session's `action` or `instruction`, or fact's own `retry`.
@@ -5127,7 +5127,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
          * @description Where a project's setup stands, beside its edit (`GET /projects/{project}/edit`).
@@ -7748,6 +7748,7 @@ export interface components {
             /** Labels */
             labels: string[];
             last_run?: components["schemas"]["TaskRun"] | null;
+            last_work_run?: components["schemas"]["TaskRun"] | null;
             /** Max Failed Runs */
             max_failed_runs?: number | null;
             needs?: components["schemas"]["TaskNeeds"] | null;
@@ -7871,6 +7872,7 @@ export interface components {
             /** Labels */
             labels: string[];
             last_run?: components["schemas"]["TaskRun"] | null;
+            last_work_run?: components["schemas"]["TaskRun"] | null;
             /** Max Failed Runs */
             max_failed_runs?: number | null;
             /** Parent */
@@ -7910,6 +7912,8 @@ export interface components {
          * @description The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).
          */
         TaskRun: {
+            /** Chat Open */
+            chat_open?: boolean | null;
             /**
              * Created At
              * Format: date-time

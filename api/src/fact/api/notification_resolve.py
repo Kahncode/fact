@@ -10,7 +10,12 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   step's `details.review_event_types`). A Comment review's reply-only round leaves it open: the PRs still wait for a
   review. A round asking for review again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
 - `run_failed`: its run ended `stopped`.
-- `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold).
+- `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold), but for a
+  planning run: a chat never releases a hold (`docs/spec/planning-sessions.md`, Starting), so its start resolves
+  neither, only its `task_filed` and `chat_open`.
+- `chat_open` (`fact.api.chat_open_notifications`): a message recorded in a run of the task (`message_recorded`), a
+  run of it created, its planning run committed (`run_changed`) or its draft discarded (`draft_resolved`); the task no
+  longer ready, or its chat no longer open, by the sweep (`fact.api.chat_open_notifications.resolve_settled`).
 - `draft_saved` (retired 13 Dec 2026: nothing sends it, a draft waits in Chats; one sent before): a later run of the
   same task was created (a message resumed the draft), or its draft was discarded (`draft_resolved`).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
@@ -54,6 +59,7 @@ from fact.core.enums import (
     OutputType,
     RunOutcome,
     RunStatus,
+    RunTrigger,
     StepExecutor,
     StepStatus,
 )
@@ -158,36 +164,54 @@ async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None
 
 
 async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
-    """Resolve an ended run's gates; a stopped run's failure."""
+    """Resolve an ended run's gates; a stopped run's failure; a committed planning run's `chat_open`."""
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED:  # recorded again: nothing new happened
         return
     notification_types: tuple[str, ...] = (NotificationType.GATE_WAITING,)
     if run.outcome == RunOutcome.STOPPED:
         notification_types += (NotificationType.RUN_FAILED,)
     await resolve(session, Notification.run_id == run.id, Notification.notification_type.in_(notification_types))
+    if run.trigger == RunTrigger.PLAN and run.outcome == RunOutcome.SUCCEEDED:  # the chat committed: it is settled
+        await resolve(
+            session,
+            Notification.notification_type == NotificationType.CHAT_OPEN,
+            func.lower(Notification.task_key) == run.task_key.lower(),
+        )
 
 
 async def run_created(session: AsyncSession, run: Run) -> None:
     """
     Resolve what a run starting answers.
 
-    The failures and holds of the task's earlier runs, its run-less hold, and the `task_filed` about it (a task a run
-    filed was triaged once it runs, Plan included).
+    The failures and holds of the task's earlier runs and its run-less hold, but for a planning run, which releases
+    no hold; the `task_filed` about it (a task a run filed was triaged once it runs, Plan included), and its
+    `chat_open` (a message resumed the chat, or the task started).
     """
     earlier = select(Run.id).where(Run.project_id == run.project_id, Run.task_key == run.task_key, Run.id != run.id)
     run_less = and_(Notification.run_id.is_(None), func.lower(Notification.task_key) == run.task_key.lower())
     about = or_(Notification.run_id.in_(earlier), run_less)
-    await resolve(session, about, Notification.notification_type.in_(RELEASED_BY_A_NEW_RUN))
+    released = (NotificationType.DRAFT_SAVED,) if run.trigger == RunTrigger.PLAN else RELEASED_BY_A_NEW_RUN
+    await resolve(session, about, Notification.notification_type.in_(released))
     await resolve(
         session,
-        Notification.notification_type == NotificationType.TASK_FILED,
+        Notification.notification_type.in_((NotificationType.TASK_FILED, NotificationType.CHAT_OPEN)),
         func.lower(Notification.task_key) == run.task_key.lower(),
     )
 
 
 async def draft_resolved(session: AsyncSession, task_key: str) -> None:
-    """Resolve the task's `draft_saved`: its draft was discarded."""
-    await resolve(session, of_task(task_key), Notification.notification_type == NotificationType.DRAFT_SAVED)
+    """Resolve the task's `draft_saved` and `chat_open`: its draft was discarded."""
+    settled = (NotificationType.DRAFT_SAVED, NotificationType.CHAT_OPEN)
+    await resolve(session, of_task(task_key), Notification.notification_type.in_(settled))
+
+
+async def message_recorded(session: AsyncSession, task_key: str) -> None:
+    """Resolve the task's `chat_open`: someone wrote in its chat."""
+    await resolve(
+        session,
+        Notification.notification_type == NotificationType.CHAT_OPEN,
+        func.lower(Notification.task_key) == task_key.lower(),
+    )
 
 
 async def task_released(session: AsyncSession, task_key: str) -> None:

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { taskStatus, waitKeyLabel, type StatusDetail } from "@/lib/task-status";
+import { taskStatus, type StatusDetail } from "@/lib/task-status";
 import { PR, SCHEDULE, ended, type Task } from "@/lib/task-status.fixtures";
 import { task } from "@/test/fixtures";
 
@@ -105,13 +105,4 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
 ])("%s", (_case, input, label, detail) => {
   const status = taskStatus(input);
   expect([status.label, status.detail]).toEqual([label, detail]);
-});
-
-test.each([
-  ["gh:acme/app#12", "#12"],
-  ["gh:ACME/App#12", "#12"],
-  ["gh:acme/docs-site#12", "docs-site#12"],
-  ["fact:acme/nightly", "acme/nightly"],
-])("a waited-on %s reads %s from gh:acme/app#1", (key, label) => {
-  expect(waitKeyLabel(key, "gh:acme/app#1")).toBe(label);
 });
