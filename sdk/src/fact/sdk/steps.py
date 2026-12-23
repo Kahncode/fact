@@ -42,7 +42,9 @@ from it): in a run without a change (`fact.sdk.changes`) it is skipped, not run,
 with no answer. Its sessions called directly (`session`, as a fix does) are never skipped.
 """
 
+import annotationlib
 import functools
+import inspect
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -102,6 +104,12 @@ def call_harness(step: Stage, harness: object) -> Harness | None:
         msg = f"{step.id}: `harness` must be a harness value, such as `claude_code()` or `codex()`, not {harness!r}"
         raise TypeError(msg)
     return harness
+
+
+def takes_harness(step: Step) -> bool:
+    """Whether a step's call takes `harness=` (an `Agent`, `Checks` or `ChangeSet`; a `Script` or `Interactive` not)."""
+    signature = inspect.signature(step.run_on, annotation_format=annotationlib.Format.FORWARDREF)  # type-only names
+    return "harness" in signature.parameters
 
 
 class Step(Stage):
@@ -175,7 +183,8 @@ class Agent[A: BaseModel](Step):
         """
         Run the step: one session, then `then` if it passed. `required` overrides the declaration's.
 
-        `harness` is this call's, over the step's and the workflow's: its session, its resumes and `then` run on it.
+        `harness` is this call's, over the step's and the workflow's: its session, its resumes and `then` (one that
+        takes a harness) run on it.
 
         A step that `needs_change` in a run without one runs nothing and records nothing: its result is `skipped`,
         passed with no answer, and `then` does not run.
@@ -192,7 +201,8 @@ class Agent[A: BaseModel](Step):
             workflow.logger.warning("%s ended %s: %s; the run goes on", self.id, result.outcome, result.summary)
             return result
         if self.then is not None:
-            await (self.then.run_on(run) if harness is None else self.then.run_on(run, harness=harness))
+            on = harness is not None and takes_harness(self.then)
+            await (self.then.run_on(run, harness=harness) if on else self.then.run_on(run))
         return result
 
     async def session(  # noqa: PLR0913 - the session's options, each a keyword
