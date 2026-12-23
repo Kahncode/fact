@@ -1669,8 +1669,9 @@ export interface paths {
          * @description Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
          *
          *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. The task's open chat
-         *     is settled first (`fact.api.chat_answers.settle_chat`). Releasing a task that is not held changes nothing more. A human task is closed as completed instead (`_done_human`). Non-empty `instructions`
-         *     are stored for the task's next run in the same transaction, the signed-in person their author
+         *     is settled first (`fact.api.chat_answers.settle_chat`), but a release that is refused leaves it open. Releasing a
+         *     task that is not held changes nothing more. A human task is closed as completed instead (`_done_human`). Non-empty
+         *     `instructions` are stored for the task's next run in the same transaction, the signed-in person their author
          *     (`fact.api.run_instructions`). The body may be empty.
          */
         post: operations["release_task_api_v1_projects__project__tasks__key__release_post"];

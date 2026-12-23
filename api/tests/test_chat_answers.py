@@ -76,3 +76,17 @@ async def test_drop_from_the_chat_is_still_refused_while_another_run_works(
 
     assert refused.status_code == HTTPStatus.CONFLICT
     assert acme_github.issues[LATER].state == "open"
+
+
+async def test_a_release_that_is_refused_leaves_the_chat_open(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, acme_github: MirrorGitHub
+) -> None:
+    hold(acme_github)
+    acme_github.issues[LATER].labels.append("type:human")
+    run = await chat(app, client, PLAN)
+
+    refused = await client.post(f"{TASK_PATH}/release", json={"instructions": "Retry."})  # no run would take them
+
+    assert refused.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+    assert temporal.cancelled == []
+    assert await proposal_state(app, run["id"]) is None

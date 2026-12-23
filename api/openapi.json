@@ -18708,7 +18708,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/release": {
       "post": {
-        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. The task's open chat\nis settled first (`fact.api.chat_answers.settle_chat`). Releasing a task that is not held changes nothing more. A human task is closed as completed instead (`_done_human`). Non-empty `instructions`\nare stored for the task's next run in the same transaction, the signed-in person their author\n(`fact.api.run_instructions`). The body may be empty.",
+        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. The task's open chat\nis settled first (`fact.api.chat_answers.settle_chat`), but a release that is refused leaves it open. Releasing a\ntask that is not held changes nothing more. A human task is closed as completed instead (`_done_human`). Non-empty\n`instructions` are stored for the task's next run in the same transaction, the signed-in person their author\n(`fact.api.run_instructions`). The body may be empty.",
         "operationId": "release_task_api_v1_projects__project__tasks__key__release_post",
         "parameters": [
           {

@@ -24,11 +24,8 @@ from fact.core.proposal import Proposal
 from fact.core.tasks.base import is_internal
 from pydantic import BaseModel, ConfigDict, Field
 
-STARTED_TASK_ERROR = "TaskStarted"
-_ENDED = {
-    SubjectFate.REPLACED: "replaced",
-    SubjectFate.WAITS: "made to wait",
-}  # for a refusal's words  # the `ApplicationError` type of `apply_proposal`'s refusal
+STARTED_TASK_ERROR = "TaskStarted"  # the `ApplicationError` type of `apply_proposal`'s refusal
+_ENDED = {SubjectFate.REPLACED: "replaced", SubjectFate.WAITS: "made to wait"}  # for a refusal's words
 
 
 class StartedRun(BaseModel):
@@ -70,7 +67,7 @@ def checked_keys(proposal: Proposal, task_key: str | None) -> list[str]:
     """Return the tasks committing `proposal` would edit, replace or make wait: what `started_refusal` needs the runs of."""
     keys = [edit.key for edit in proposal.edit]
     if _ends(proposal, task_key):
-        keys.append(task_key)  # type: ignore[arg-type] - `_supersedes` checked it
+        keys.append(task_key)  # type: ignore[arg-type] - `_ends` checked it
     return list(dict.fromkeys(keys))
 
 
