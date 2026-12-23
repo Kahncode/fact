@@ -4,7 +4,7 @@ How a person brings a machine to a project's pool, what is installed on it, and 
 
 ## Connecting a runner
 
-A project brings its own compute. No project runs on the factory's pools, which serve `_factory` alone.
+A project brings its own compute: the factory has none to lend ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
 
 A project runs only while its own runner is connected, so a new project's first run depends on this step.
 
@@ -38,7 +38,7 @@ Each fact version the runner runs is a virtual environment of its own in the run
 
 A runner started from a checkout of fact runs each version from a pin of that checkout and never clones.
 
-A runner also serves the factory project on its pools, for AI edit. It fetches the factory's commit once per version and loads the factory project's `.fact/` from it.
+A runner also serves fact's [built-in workflows](project-config.md#built-in-workflows) for each project it serves, at the fact version it runs, whether or not the project's own workflows load.
 
 ### The runner home
 
@@ -99,8 +99,6 @@ These commands operate one machine. Everything else is the UI.
 When a runner already runs, `join` waits until it is connected for the pool, up to 15 s, asking or not (`--yes`, no terminal), then shows the status. Past that it says the pool is not connected yet and names the runner's log. A script then sees the same as a person: the pool connected, or why not.
 
 `leave` waits for the runner to drop the pool, within seconds. `configure` says the runner applies the change now, and does not wait.
-
-Joining `_factory` still needs `fact runner stop` and `start`.
 
 ### What `join` asks
 
@@ -177,7 +175,7 @@ It authenticates to the API with a pool token: long-lived, made by a project adm
 
 It exchanges its pool tokens for a short-lived Temporal token that fact's API issues, and refreshes it before it expires. Temporal verifies that token against the keys fact publishes: [hosting](hosting.md).
 
-The Temporal token names the namespaces of the projects whose pools the runner serves, and the factory's while AI edit runs on projects' pools. It allows polling and completing work there, never starting, signalling or terminating a workflow by API call.
+The Temporal token names the namespaces of the projects whose pools the runner serves, and no other. It allows polling and completing work there, never starting, signalling or terminating a workflow by API call.
 
 The runner long-polls its queues on Temporal's public frontend over TLS. Temporal keeps the retries, heartbeats, timeouts and cancellation, so fact builds no polling API of its own.
 
@@ -193,8 +191,8 @@ The authority's private key and the token signing key never leave the factory.
 
 ## Local dev runs the same split
 
-`fact dev` starts a control worker for the factory's own work and a runner serving every local project's pool and hosting those projects' workflows. The runner starts without the App key's and the service token's variables.
+`fact dev` starts a runner serving every local project's pool and hosting those projects' workflows. The runner starts without the App key's and the service token's variables.
 
-The two processes share SQLite, the local artifact folder, the Temporal dev server and the local auth provider.
+It and the API share SQLite, the local artifact folder, the Temporal dev server and the local auth provider.
 
 Nothing in the split is exercised only in the cloud.

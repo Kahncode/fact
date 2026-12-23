@@ -111,7 +111,7 @@ A run's coding work happens in its sandbox, and trusted steps run in the control
 | Control | Workflow code, the classification decision, the tracker, GitHub, merges, notifications | Credentials minted for the run by the API, narrowed to the project |
 | Run sandbox, one per run | Every agent session, lint and tests, and every git step on the run's clone, the push included | Agent credentials, a read token, and a write token for the push command only |
 
-A project's control zone is its own runner, outside the sandbox. The factory project's control zone is the control worker, which holds the GitHub App key.
+A project's control zone is its own runner, outside the sandbox, for its own workflows and fact's built-in ones alike. No control zone holds the GitHub App key.
 
 Agents commit locally and never push. A framework step pushes with a command in the sandbox, and the control zone opens the PRs from the branch on GitHub, never from the clone.
 

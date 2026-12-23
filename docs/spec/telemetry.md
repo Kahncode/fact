@@ -23,7 +23,7 @@ A step's typed outcome is never one: a red check, an agent that failed or was re
 | Source | What it reports |
 | --- | --- |
 | `api` | Unhandled exceptions in a request, with the request's id, and logged errors that carry an exception |
-| `control-worker`, `sync` | Exceptions that escape an activity, a workflow task or a pass, and logged errors that carry an exception |
+| `sync` | Exceptions that escape a pass, and logged errors that carry an exception |
 | Runners, on users' machines | The same, for fact's runner code only. Never anything of the project's code, its commands or its agents |
 | Web UI | Uncaught errors, unhandled rejections, and API calls that failed with a 5xx or a network error. A 4xx is a refusal the page shows, not a bug |
 
@@ -65,7 +65,7 @@ Sentry checks what a person must hear about at once.
 | --- | --- | --- |
 | Uptime: `api` | The API's health on its public URL | It fails or times out |
 | Cron: `sync` | Each full task sync pass, at its start and its end | A pass errors, or none started for 10 minutes |
-| Cron: `control-worker` | A check-in every 5 minutes, sent only after a call to Temporal succeeded, so it also tells that Temporal answers | No check-in for 15 minutes |
+| Cron: `temporal` | A check-in every 5 minutes from the always-on sync job, sent only after a call to Temporal succeeded | No check-in for 15 minutes |
 
 The code that checks in declares the cron monitors, so no one creates them by hand. The uptime monitor and the alert rules are set up once in Sentry.
 

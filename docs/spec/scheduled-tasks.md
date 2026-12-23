@@ -41,9 +41,11 @@ The task sync reads `.fact/schedules/` whole on each pass. So do a project going
 
 ## Firing
 
-Each scheduled task has one Temporal Schedule with its cron. The API creates, updates and deletes it where it upserts or deletes the mirror row: the file is the only source and the Temporal Schedule a derived copy. `fact reset` deletes them with everything else.
+Each scheduled task has one Temporal Schedule with its cron, in its project's namespace. The API creates, updates and deletes it where it upserts or deletes the mirror row: the file is the only source and the Temporal Schedule a derived copy. `fact reset` deletes them with everything else.
 
-A fire starts `fire_schedule`, the one workflow of the factory itself, whose one control activity tells the API the task is due. The API marks it due and calls `start_next` for the project's pool.
+A fire starts `fire_schedule`, a [built-in workflow](project-config.md#built-in-workflows) that the project's runner serves. Its one control activity tells the API, with the runner's pool token, that the task is due. The API marks it due and calls `start_next` for the project's pool.
+
+A project with no runner connected fires nothing. Its tasks could not run anyway, and a fire missed is caught up as any other ([Due](#due)).
 
 Why Temporal: [the API has no timers](scheduling.md#no-timers-in-the-api), the task sync's hourly pass is too coarse. Temporal times it durably.
 

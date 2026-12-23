@@ -40,16 +40,13 @@ How we work with fact rather than a feature, and in 1.0 all the same ([upgrades]
 
 **Model screening of untrusted content (#273) blocks 1.0.** Everything untrusted that reaches an agent (comments, review text, CI logs, fetched pages, dependency files) is screened by a model, Jev first and then Haiku, measured on fact's own inputs ([security](security.md)).
 
-**Project isolation blocks external users** ([project isolation](project-isolation.md)). Two parts are left:
-
-- AI edit still runs in the factory's Temporal namespace, the last path from one project's runner to another's work (#887).
-- The inference proxy and the run token limit for the factory's own sessions, such as onboarding ([sandboxes](sandboxes.md)). They come before onboarding anyone else's project (#1155, #1156).
+**Project isolation blocks external users** ([project isolation](project-isolation.md)). Its last part is that fact computes for no project, so no runner reaches another project's namespace: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
 
 The rest of the bar for a hosted, publicly readable factory that runs maintainers' issues:
 
 | Item | Issue |
 | --- | --- |
-| Egress allowlist for a project's own pools: a proxy with a default list that each project extends in `.fact/project.yaml`, which also refuses host and LAN addresses. The factory's pools have theirs ([sandboxes](sandboxes.md)) | no issue |
+| Egress allowlist for a project's own pools: a proxy with a default list that each project extends in `.fact/project.yaml`, which also refuses host and LAN addresses ([sandboxes](sandboxes.md)) | no issue |
 | Edge protection: rate limits on anonymous traffic, bot management, managed firewall rules, Turnstile on the signup form, caching of anonymous reads of public projects. Research best practices, then spec | no issue |
 | Run Cloudflare's security skills over the site and the deployment before the public release, and fix what they find | no issue |
 | Dependency and secret scanning on fact's repository | no issue |
@@ -171,6 +168,15 @@ None of these has an issue.
 - Use of tools, skills, MCP servers and hooks per session; a person's turns; files by language; commits and PRs per day.
 - Releases marked on duration charts, a split by experiment variant, and insights per organization.
 - Usage windows on Insights, with alerts at 80% and 100%.
+
+### Managed inference
+
+fact sells compute as *managed pools*: runners fact operates and bills, each pool bought by one project and serving it alone, in its namespace, on its per-run credentials and under its budget ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)). It may run on the Daytona pool above. `no issue`
+
+What fact-paid compute on a repository nobody vouched for needs comes with it:
+
+- **The inference proxy.** The sandbox never holds fact's model credential. It holds an inference token, good for one run on one runner while the run is active, and reaches only a proxy container the runner starts, on a Docker network of its own with no route to the internet, the host or another sandbox (`internal`, gateway mode `isolated`, Docker 28). The proxy swaps the token for the credential without intercepting TLS, and opens connections only to fact's allowlist: GitHub and the package registries, never a private, loopback or link-local address. Rejected: the proxy in the sandbox or in the runner's process, and one address with no token.
+- **The run token limit.** `max_tokens_per_run`, 2,000,000 by default, counted by the proxy over a run's sessions: input, output and cache writes, not cache reads. At the limit the run's next request is refused and the run ends `stopped`, saying so, with nothing retried. It protects fact from a run it pays for and a stranger steers, as a budget protects an owner from their own spending.
 
 ## Later
 

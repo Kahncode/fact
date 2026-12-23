@@ -8,7 +8,7 @@ A planning session is a planning run built on the *interactive session*: a durab
 
 Why one primitive: every feature that waits on the planner needs the same thing, so it is built once.
 
-An interactive session runs on its run's runner pool: a project's sessions on the project's pool. A new project's setup runs on the factory's, since the project has no runner yet.
+An interactive session runs on its run's runner pool, which is always its project's: fact runs no session on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
 
 The person talks to the planner in the web UI, never through a comment on the issue: that entry point is a risk. A mention of the App during a planning run gets a reply pointing to the planning view.
 
@@ -18,7 +18,7 @@ The person talks to the planner in the web UI, never through a comment on the is
 
 Why: an agent started by the button spends its first turn guessing what the person wants, while the person's own question waits behind it.
 
-The agent speaks first in two places only, where it has something to say before the person does: a new project's setup, and [AI edit](ui-chats.md#ai-edit) opened from Settings.
+The agent speaks first in one place only, where it has something to say before the person does: [AI edit](ui-chats.md#ai-edit) opened from Settings.
 
 **The workspace is prepared before the first message**: the shared container, the folder with its clone, and the agent process. The first message then takes the prepared session. When that starts depends on how sure it is that a message follows:
 
@@ -41,7 +41,7 @@ Why: talking about a task does not do what it asks. A hold released by the chat 
 
 Plan is off while the task has a run going, as any start is.
 
-A planning run starts and resumes past its pool's cap, as onboarding does, since a person waits on it. This is fine on a machine of one's own; at a larger scale planning needs pools that start compute on demand.
+A planning run starts and resumes past its pool's cap, as AI edit and a gate's chat do, since a person waits on it. This is fine on a machine of one's own; at a larger scale planning needs pools that start compute on demand.
 
 ### Messages
 
@@ -89,13 +89,13 @@ Three targets, measured as acceptance criteria:
 
 Why a clone and not a worktree: on `docker`, runs sharing the cache would take over each other's worktree registrations.
 
-On the `docker` pool the sandbox is fact's [stock image](sandboxes.md#the-stock-image), shared with onboarding, not the project's own.
+On the `docker` pool the sandbox is fact's [stock image](sandboxes.md#the-stock-image), not the project's own.
 
 The agent reads, searches, edits files and runs git, and nothing else.
 
 ## Light sessions share a sandbox per pool, and nothing waits on disk
 
-On `docker`, the runner keeps one long-lived container of the stock image per project pool. It holds every chat of that pool (planning and AI edit), each a folder of its own with its own clone and its own agent process.
+On `docker`, the runner keeps one long-lived container of the stock image per project pool. It holds every chat of that pool (planning, AI edit and a gate's chat), each a folder of its own with its own clone and its own agent process.
 
 On `local`, each session is such a folder on the runner's disk, with no container.
 
@@ -103,7 +103,7 @@ Why: a container per chat costs seconds and memory per session, and a chat nobod
 
 Sessions of one project can read and write each other's folders. This is accepted: they are the same project's, run for its members, and their agents only read, search, edit and run git. It is the one exception to [sandboxes sharing nothing writable](sandboxes.md).
 
-Projects never share a container, and the repository cache stays read-only. A session on the factory's pool (a new project's setup, an AI edit of a config that does not read) keeps a container of its own, since that pool serves every project.
+Projects never share a container, and the repository cache stays read-only.
 
 A run holds its slot and workspace only while the person works: during a turn, and for `interactive.idle_stop` (30 minutes) after its last reply. Then the run ends and the session lives on as its [draft](#drafts).
 

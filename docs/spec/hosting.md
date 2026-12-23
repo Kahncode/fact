@@ -53,17 +53,16 @@ flowchart LR
 | --- | --- | --- |
 | `api` | Railway, `app.sofact.dev` for browsers, `api.sofact.dev` for the webhook, runners and CI, both proxied by Cloudflare | Serves the UI and the API, runs `start_next`, takes GitHub's webhooks. Migrations are its pre-deploy command |
 | `sync` | Railway, private, always on, one instance | The [task sync](task-mirror.md#the-sync-job): a full pass every hour, and the first sync of a new project with an external tracker |
-| `control-worker` | Railway, private | The factory project's workflows and `fire_schedule`, with their control activities, never a project's code |
-| `temporal` | Railway, `temporal.sofact.dev` | The Temporal server: the factory's namespace and one per project |
+| `temporal` | Railway, `temporal.sofact.dev` | The Temporal server: one namespace per project |
 | `temporal-db` | Railway Postgres, private, with backups | Temporal's own database. Nothing else uses it |
 | `temporal-ui` | Railway, private, `temporal-admin.sofact.dev` through a Cloudflare Tunnel and Cloudflare Access | For admins only, by an email allowlist |
 | Factory database, Auth, Storage | Supabase | fact's own data, sign-in, and the artifact store |
 | Email | Resend | [Invitations](access.md#sign-in-is-github-by-invitation), the site's [signup](site.md#signup) and any email Supabase Auth sends. Every email comes from `sofact.dev`, in one look. Notification email waits for user accounts |
-| Runner | A machine the project brings | Its project's workflows, control activities, workspaces, agents and checks |
+| Runner | A machine the project brings | Its project's workflows and fact's built-in ones, control activities, workspaces, agents and checks, the fires of its schedules and its runs' restarts after an upgrade |
 
 Several `api` replicas are safe: `start_next` holds a database lock per pool.
 
-The control worker is stateless and scales by replicas. It is the only worker that holds the GitHub App key.
+There is no worker of the factory's own. Only the API and the task sync hold the GitHub App key. Why: every run is a project's, on its own runners: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
 
 Supabase is reached through its pooler in session mode, because Railway has no outbound IPv6 and Supabase's direct connection is IPv6 only.
 
@@ -103,13 +102,13 @@ fact's own database holds what is kept about runs. Nothing reads Temporal for hi
 
 A waiting workflow holds no worker. Its state is in that database, and any worker on its queue resumes it by replaying its history.
 
-The server's schemas are brought up to date at every start, and the factory's namespace is registered when missing. fact's image does this itself, since Temporal no longer publishes its `auto-setup` image past 1.29. An upgrade goes one minor version at a time.
+The server's schemas are brought up to date at every start, and the API registers each active project's namespace when missing. fact's image does this itself, since Temporal no longer publishes its `auto-setup` image past 1.29. An upgrade goes one minor version at a time.
 
 ### Two frontends
 
 The public frontend serves TLS and checks a JWT whose `permissions` claim is `<namespace>:<role>`, against the keys fact's API publishes.
 
-The internal frontend has neither TLS nor an authorizer. It serves the API, the control worker, the Temporal UI and the server itself on Railway's private network, and is never proxied. The private network is the trust boundary.
+The internal frontend has neither TLS nor an authorizer. It serves the API, the task sync, the Temporal UI and the server itself on Railway's private network, and is never proxied. The private network is the trust boundary.
 
 ### The authorizer is fact's own
 
@@ -134,8 +133,6 @@ Let's Encrypt by DNS would put a Cloudflare token able to edit the domain's DNS 
 ### Limits
 
 A worker token of a namespace may poll any `runner-*` or `past-cap-*` queue in it, another pool of the same project included, until the token names its pool.
-
-Every runner's token names the factory's namespace too, where AI edit runs on projects' pools. It may poll another project's AI edit queue there, until those runs live in their subject's namespace.
 
 A task token is not signed, so a worker token with a forged one could complete an activity it never polled.
 

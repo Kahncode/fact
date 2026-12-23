@@ -71,7 +71,7 @@ A project is `/projects/<project>`, whose default page is its Home. Under it:
 | `insights` | Insights, per project and per workflow |
 | `improve` | Benchmarks, Experiments and Scorers |
 | `settings` | Settings |
-| `onboarding` | The project's setup, which every path of the project opens until it is live |
+| `onboarding` | The project's setup checklist, which every path of the project opens until it is live |
 
 Views and filters are search parameters (`?view=`, `?workflow=`, `?range=`), never path levels beside a parameter.
 

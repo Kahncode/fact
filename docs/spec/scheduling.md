@@ -51,7 +51,7 @@ Priority comes only from the tracker. There is no manual reordering.
 
 Priority only orders which ready task starts next. It never preempts a run and never bypasses a cap or a pool's pause. **Run now** starts anything by hand.
 
-Projects are ordered independently. A [runner pool](runner-pools.md) belongs to one project and serves no other, so projects never compete. The factory's own pool serves only the factory project.
+Projects are ordered independently. A [runner pool](runner-pools.md) belongs to one project and serves no other, so projects never compete. The factory has no pool of its own.
 
 ## Dependencies
 
@@ -102,7 +102,7 @@ A run end that the scheduler does not retry adds the label, keeps `fact:ready`, 
 | --- | --- |
 | `stopped` | Held |
 | `needs_human` | Held |
-| `succeeded`, its change set still open (`pr_opened`) | Held, but an AI edit's or a setup's: its [chat](ui-chats.md#once-the-pr-is-open) waits for the person |
+| `succeeded`, its change set still open (`pr_opened`) | Held, but an AI edit's: its [chat](ui-chats.md#once-the-pr-is-open) waits for the person |
 | `succeeded`, its PR closed without merging (`closed`) | Held |
 | `failed`, below the cap | Retried, and holds nothing |
 | `failed`, reaching `concurrency.max_failed_runs` (default 3) in a row | Held, once |
@@ -157,7 +157,7 @@ A project that has spent its daily budget is held the same way, alone in its poo
 
 A person's start never waits: it ignores the cap, the pool's capacity, its pause and the project's budget. A restart (the run that replaces one an upgrade or a recovery stopped) is not a person's start: the cap, the capacity, the pause and the budget all apply to it, and only the factory's [halt](operations.md#halt) refuses it besides.
 
-A run a person waits on (planning, onboarding: a light workspace) also resumes past the cap, so it gets its slot at once after every wait.
+A run a person waits on (planning, AI edit: a light workspace) also resumes past the cap, so it gets its slot at once after every wait.
 
 ### Background runs
 

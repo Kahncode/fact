@@ -6,9 +6,9 @@ A runner pool is the named capacity a project's runs execute on. This page cover
 
 A pool is configuration, not a process: a name and its cap, `max_concurrent_runs`, in the project's `.fact/project.yaml`.
 
-A pool belongs to one project or one organization and serves no one else, since its owner pays for its compute and usage. Until organizations have config of their own, every pool is a project's or the factory's.
+A pool belongs to one project or one organization and serves no one else, since its owner pays for its compute and usage. Until organizations have config of their own, every pool is a project's.
 
-The factory's own pools serve only the factory project, `_factory`. They are entries of `pools` in the factory settings, each a name and `max_concurrent_runs` and nothing else.
+The factory has no pool of its own: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
 
 A project declares any number of pools by name, for machines in two places for example, and names the one its runs use as `runner_pool`.
 
@@ -54,8 +54,6 @@ Everything about running the pool on a machine is the runner's, in its own setti
 | `type` | `docker` (the default: one hardened container per run) or `local` (on the host, with no sandbox and no sandbox image) |
 | Sandbox limits | `memory`, `cpus`, `pids` and `run_args`, for `docker` |
 
-A factory pool is the exception: a runner always runs it as `docker`, behind the [inference proxy](sandboxes.md#the-inference-proxy).
-
 ### Why the runner
 
 A project's admin approves a machine by making a pool token for it, and withdraws it by revoking the token. That is the whole trust decision, so the factory does not check how the machine runs the pool.
@@ -73,8 +71,6 @@ A runner reads no setting of a pool from the factory, and no route offers one. I
 Its heartbeat says its slots and the free ones, and per pool how it runs the pool and the pool's own runs. Settings shows them in the runner's row. A project sees that other projects use the rest of the slots, never which: its admins may have no access to them.
 
 A runner always presents pool tokens. The factory's own credential is never a runner credential and serves no pool: the factory would otherwise serve projects' pools, against [project isolation](project-isolation.md).
-
-In development only, `fact dev` makes a token for each of the factory's own pools at its start and gives it to the runner it starts, so a fresh checkout runs onboarding with no setup.
 
 A project's pool, fact's own included, is served only by a runner enrolled with that pool's token, on a developer's PC as anywhere.
 
@@ -98,7 +94,7 @@ A step that is running finishes. A pause never interrupts a session, which would
 
 Work that needs no runner goes on: waiting for CI, reading reviews, merging.
 
-Two runs are not held, since a person asked for them knowing of the pause: one a person started while the pool was already paused, and a planning or onboarding session, which a person is waiting on.
+Two runs are not held, since a person asked for them knowing of the pause: one a person started while the pool was already paused, and a chat (planning, AI edit), which a person is waiting on.
 
 A restart is held. It is the run an upgrade, or the recovery of a lost run, starts in place of one it stopped: the factory's own start, so no person chose to spend. It takes its slot as the scheduler's runs do, waits for the pause like any run it holds, and begins once the pause ends, with its branch, PR and handoff note kept. Another pool's restarts are not held by this one.
 
@@ -110,7 +106,7 @@ The end of a pause is caught by the next scheduling pass: a task sync, or a pers
 
 ### Who pauses
 
-A runner of the pool pauses it with its pool token. An admin of the pool's project, or a factory admin, pauses and resumes it. A project admin does so in Settings, a factory admin does so for the factory's pools in Admin.
+A runner of the pool pauses it with its pool token. An admin of the pool's project, or a factory admin, pauses and resumes it, in the project's Settings.
 
 A person's pause has no end: it lasts until a person resumes it. Only a runner's pause has a time.
 
@@ -172,6 +168,6 @@ Compute that fact hosts or pays for, a managed runner or a managed sandbox, serv
 
 Inference on managed compute goes through a proxy fact hosts, with a token per run, or through an egress proxy that adds the key, so the provider's key never enters the sandbox. Each customer's usage is metered and billed to them. The choice of proxy and the metering are not designed.
 
-The factory's own agent sessions, onboarding first, run on the factory's inference, so they go through the runner's [inference proxy](sandboxes.md#the-inference-proxy) already.
+Managed pools, the inference proxy and the run token limit are designed together in the [backlog](backlog.md), Managed inference.
 
 Until billing exists, fact supports self-hosted runners only: compute and keys are the user's own.

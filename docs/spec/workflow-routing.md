@@ -31,7 +31,7 @@ def route(task: TaskInfo) -> type:
 - **Input** (`TaskInfo`, frozen): the task's key, source, title, body, labels, work type, complexity, priority, state and parent, and what started the run: the scheduler, a person, planning or a restart. The body is trusted: every start checks the issue's trust first, except a planning session's, which never routes.
 - **Output**: one workflow class of the same version. There is no "don't run": whether a task is ready is the scheduler's to say.
 - **When**: at every start, so a label changed between two runs moves the next one. A task restarted by fact routes again too.
-- **Never routed**: scheduled tasks, planning, AI edit and onboarding, which name their workflow.
+- **Never routed**: scheduled tasks, planning and the [built-in workflows](project-config.md#built-in-workflows), which name their workflow.
 
 fact's stock hook sends every task to `standard`, and a project replaces it with a file of its own.
 

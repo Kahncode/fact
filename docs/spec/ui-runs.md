@@ -8,6 +8,7 @@ The Runs tab lists every run of the project, those in progress first, one row pe
 
 - Filters: status, outcome, started by, workflow, date, workflow version, stage reached, attempts at a stage, failed stage, needed a person, and how its change set merged (auto merged or human review).
 - It sorts by date, cost or duration.
+- A run of a [built-in workflow](project-config.md#built-in-workflows) (AI edit, an analysis, a gate's chat) is marked **Built in**, and a filter shows or hides them.
 - The filtered list is paged on the server, so any number of runs works.
 - Opened from a count on [Insights](ui-insights.md), it shows that filter as a removable "From Insights" chip row, and its total is the number that was clicked.
 

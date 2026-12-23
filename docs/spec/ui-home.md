@@ -8,9 +8,9 @@ A factory that works well needs no look at single tasks, so both homes lead with
 
 ### Before the first project
 
-Without a project of your own (the factory project does not count), Home opens New project (`/new/project`), titled "Start your first project", with what a project is above the repository picker. Home's tabs are not shown. Once the project is created, its onboarding takes over.
+Without a project of your own, Home opens New project (`/new/project`), titled "Start your first project", with what a project is above the repository picker. Home's tabs are not shown. Once the project is created, its onboarding takes over.
 
-While fact reaches no repository the person is an admin of, the page leads with the four steps to a working project, the first one open: give fact access to a repository (**Install the GitHub App**), pick it and name the project, connect a machine, merge the setup PR. GitHub sends the person back to this page after the install, and the repositories are read again when the page gets the focus.
+While fact reaches no repository the person is an admin of, the page leads with the four steps to a working project, the first one open: give fact access to a repository (**Install the GitHub App**), pick it and name the project, have your coding agent write fact's config and merge it, connect a machine. GitHub sends the person back to this page after the install, and the repositories are read again when the page gets the focus.
 
 Why: a newcomer has not installed the App yet, so the picker would open on an empty list with nothing saying what to do.
 
@@ -36,7 +36,7 @@ Why a short list and not the inbox itself: with many projects, their cards and a
 - its runs going and next up;
 - the change sets merged in the last 7 days, with a 7-day line and when it last merged.
 
-The factory project has no card: it is in the project switcher and on All projects. The heading's **All projects** opens `/projects`.
+The heading's **All projects** opens `/projects`.
 
 ### Home's Inbox
 
@@ -94,19 +94,17 @@ The table is sorted by what needs you. A row shows:
 
 An onboarding project's row says it is onboarding instead of its numbers. The row opens its setup, any other row the project.
 
-The factory project is listed too, with its runs, tasks and cost. Its state is Built in, and it is described by what it does. Its settings are read-only.
-
 ### New project
 
 `/new/project` asks for:
 
-1. the home repository, from those the GitHub App reaches, with a link to install the App on another. One that is already a project's home cannot be picked, and links to that project (the factory project takes no home, so fact's own repository can be picked);
+1. the home repository, from those the GitHub App reaches, with a link to install the App on another. One that is already a project's home cannot be picked, and links to that project;
 2. the project's name;
 3. for a home without `.fact/project.yaml`, **Tasks**, under **Set up the project**.
 
 Nothing is asked about merging or agents, because a new project extends the stock configuration ([onboarding.md](onboarding.md)).
 
-A home that already has `.fact/project.yaml` gets a neutral note that fact uses it as it is: the project is live at once.
+A home that already has `.fact/project.yaml` gets a neutral note that fact uses it as it is: the project is live at once, and its setup opens on Connect a runner.
 
 Creating the project opens its setup.
 
@@ -114,4 +112,4 @@ Creating the project opens its setup.
 
 Every page under `/projects/<project>` opens `/projects/<project>/onboarding` until the project is live: there is no Home, Inbox or tab before then.
 
-It is a chat in which an agent writes fact's config, then the wait for its PR to be merged, then Connect a runner. What it shows at each point is in [onboarding.md](onboarding.md#the-page).
+It is a checklist that ticks itself: the prompt for the person's coding agent and the wait for fact's config on the default branch, then Connect a runner. There is no chat: fact runs nothing before the project has a runner. What it shows at each point is in [onboarding.md](onboarding.md#what-the-page-shows).

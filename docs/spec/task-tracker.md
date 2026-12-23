@@ -14,7 +14,7 @@ A task key carries its source: `gh:acme/app#123`, `lin:APP-123` or `fact:<projec
 
 Ready work is never listed through the source. The scheduler picks from the task mirror.
 
-*Internal tasks* are tasks whose source is fact itself: [scheduled tasks](scheduled-tasks.md), session tasks, and the tasks fact creates, such as a project's onboarding. They never appear in the tracker. Their labels and state live in the factory database, which is their truth.
+*Internal tasks* are tasks whose source is fact itself: [scheduled tasks](scheduled-tasks.md), session tasks, and the tasks fact creates, such as an AI edit's. They never appear in the tracker. Their labels and state live in the factory database, which is their truth.
 
 A project has one tracker beside its internal tasks, told apart by the key's prefix. Several trackers per project wait for the multi-repository design.
 
@@ -104,7 +104,7 @@ A run end leaves the status where it is. A held, stopped or failed task has star
 
 ## Linear
 
-fact picks up only issues labeled `fact:ready`, in a Linear team or project mapped to a factory project. Issues without the label can be written, planned and refined freely.
+fact picks up only issues labeled `fact:ready`, in a Linear team or project mapped to a project of the factory. Issues without the label can be written, planned and refined freely.
 
 Webhooks bring the changes to a hosted factory. One without webhooks polls the Linear API every 30 seconds.
 

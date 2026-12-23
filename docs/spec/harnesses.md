@@ -68,7 +68,7 @@ Why the code lists them, and not the harness: each choice carries its own endpoi
 - **The pick belongs to the chat.** It is kept with the session, so it survives a pause and a resumed draft. A new chat starts on the default again: one expensive choice must not quietly become the norm.
 - **The model changes on any message, the harness never does.** A choice on the same harness as the session applies from the next turn. One on another harness is for a new chat only, because a harness cannot resume another's session.
 - **A choice whose secret the runner lacks is shown disabled**, naming the secret. Only the default's inputs are [required](#required-inputs) for the project's version to load.
-- **Steps of the factory project offer none.** AI edit and a gate's chat run there, on fact's own workflows.
+- **AI edit and a gate's chat offer none.** They are fact's [built-in workflows](project-config.md#built-in-workflows) and run on the project's default harness, with its runner's credentials.
 
 A harness value says how it is shown: its label ("Claude Code") and its icon, which the harnesses fact ships set. A harness with no icon of its own gets a generic one. Nothing in the UI branches on which harness it is.
 
@@ -130,7 +130,7 @@ It starts the agent's CLI in the request's working directory, a folder relative 
 
 That folder is the clone when the workspace holds exactly one repository, so the CLI loads the repository's own setup as a developer's session does: `AGENTS.md`, `.claude/settings.json`, skills and subagents.
 
-It is unset for several repositories, and for the factory project's own runs, which start at the root.
+It is unset for several repositories, which start at the root.
 
 The harness stays at the root and only the agent moves, because fact's own runs take the harness from the branch's clone, which may be older than the worker. An older harness ignores the field and starts the agent at the root, where its session files are still outside the clone.
 

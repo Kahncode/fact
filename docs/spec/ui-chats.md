@@ -59,7 +59,7 @@ Where fact knows what the chat is about, such as a [red default branch](project-
 
 ## What goes where
 
-Every chat (planning, AI edit, a project's setup, a gate's chat) has four parts, and each thing shows in one of them only.
+Every chat (planning, AI edit, a gate's chat) has four parts, and each thing shows in one of them only.
 
 | Part | Shows |
 | --- | --- |
@@ -172,11 +172,13 @@ Search, the error stepper, usage and a subagent's own transcript stay on the ste
 
 ## AI edit
 
-AI edit lets a project's admin change its `.fact/` (workflows, prompts, config) by talking to an agent, which opens a PR the admin reviews and merges on GitHub. The workflow behind it is in [project-config.md](project-config.md).
+AI edit lets a project's admin change its `.fact/` (workflows, prompts, config) by talking to an agent, which opens a PR the admin reviews and merges on GitHub. It is a [built-in workflow](project-config.md#built-in-workflows), `edit`.
 
-Why: editing a workflow by hand needs the SDK in your head; an agent that has its reference does not. It also works on a project whose `.fact/` is refused, which must be fixable from fact.
+Why: editing a workflow by hand needs the SDK in your head; an agent that has its reference does not. Being built in, it also works on a project whose own workflows are refused.
 
-It runs on the project's runner pool. While `.fact/project.yaml` does not parse or validate, it runs on the factory's pool, as a new project's setup does. Why: such a project cannot work yet, and fact knows no pool of it to connect a runner to, so the edit that fixes it cannot wait for one.
+It runs on the project's runner, at the project's cost, like any of its runs. It is offered only while the project's `.fact/project.yaml` reads and a runner of its pool is connected.
+
+**Otherwise every place that opens it offers Copy prompt for your agent instead**: Settings' header, Fix with AI, New experiment, Ship and updating deprecated uses. The prompt holds what the edit would have started from: the whole error with its file and line, the commit with its link, the factory's fact version, the link to fact's [docs for agents](site.md#docs), and what fixed means. The person gives it to their own coding agent, in their own checkout. Why: fact never computes for a project on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)), and without a readable `project.yaml` or a runner the project has none for it.
 
 It opens in Chats, beside the list, at `chats/edit`. It is the same page as planning, a variant of it and never a copy, with these differences:
 
@@ -204,14 +206,14 @@ fact opens no tab by itself. Why: opening the PR takes several seconds after the
 
 There is no Continue button. Why: it looked like the next step, when the next step is to merge the PR, and it did not say what it did.
 
-**Where it starts.** Settings' header has **AI edit**, for the project's admins. A member sees it disabled, with a tooltip. The factory project has none, as its settings are read-only.
+**Where it starts.** Settings' header has **AI edit**, for the project's admins. A member sees it disabled, with a tooltip.
 
 - From the header, the session starts at once and the agent speaks first: what is out of date, and what would you like to change.
 - **Fix with AI** on a refusal, and updating deprecated uses, open it with the first message prefilled and editable. Nothing starts before Send.
 
 **One edit at a time per project.** While a draft or an edit's PR is open, the header shows **Draft edit** or **Edit in review: PR #n** beside the button, and AI edit continues it. A draft resumes. An open PR gets a new session on its work branch, with its conversation, the PR's link and its review comments as context.
 
-A new project's first `.fact/` is written by the same session, on a page of its own ([onboarding](onboarding.md)).
+A new project's first `.fact/` is written by the person's own agent, from the prompt of its [onboarding](onboarding.md) page.
 
 fact never merges that PR, and does not answer its reviews itself. Why: a project's `.fact/` decides what fact runs, so a person reviews every change to it.
 

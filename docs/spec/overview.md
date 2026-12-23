@@ -24,7 +24,6 @@ flowchart LR
     GH["GitHub: issues, PRs, checks"] -->|webhooks| API
     subgraph control["Control plane"]
         API["API"] -->|start, signal, query| T["Temporal"]
-        CW["Control worker"] -->|polls| T
         API --> DB[("Database")]
         API --> ART[("Artifact store")]
     end
@@ -36,8 +35,8 @@ flowchart LR
     SB -->|push| GH
 ```
 
-- **The control plane** is the API, the control worker, Temporal, the database and the artifact store. It does no compute and runs no project's code: the control worker runs the factory project's workflows only.
-- **Runners** give runs their compute. They host their projects' workflows, run every step that touches a workspace, and connect out to the factory, never in ([runners](runners.md)).
+- **The control plane** is the API, the task sync, Temporal, the database and the artifact store. It does no compute and runs no workflow: every run is a project's, on its runners ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
+- **Runners** give runs their compute. They host their projects' workflows and fact's built-in ones, run every step that touches a workspace, and connect out to the factory, never in ([runners](runners.md)).
 - **The UI** is the product: everything fact does for a person happens there, over the API ([ui](ui.md)). The `fact` command only operates the machine a local factory or a runner runs on.
 
 The same parts run hosted ([hosting](hosting.md)) or on one machine for developing fact. The local factory keeps its database in SQLite and the hosted one in Postgres, so the models use only column types both have.

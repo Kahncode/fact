@@ -28,7 +28,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 | Banner | Tone | Action |
 | --- | --- | --- |
-| `ProblemBanner`: the project's most severe problem, a paused project included | By severity: error `error`, warning `attention`, info `neutral` | The problem's own (Fix with AI, Connect a runner, Open Runners, Resume), for an admin only |
+| `ProblemBanner`: the project's most severe problem, a paused project included | By severity: error `error`, warning `attention`, info `neutral` | The problem's own (Fix with AI or Copy prompt for your agent, Connect a runner, Open Runners, Resume), for an admin only |
 | `HaltBanner`: the factory is halted; who, since when, why | `error`, icon `held` | **Release** (secondary, small, `start`) for a factory admin, its reason form opening under it |
 | `UpgradeBanner`, under the halt's: "fact is upgrading to a new version. Work resumes by itself once it is in place.", while a breaking upgrade holds the factory | `attention`, icon `sync` | None: nobody needs to act |
 | `NewVersionBanner`: "A new version of fact is available. Reload to use it.", once the API's commit differs from the first one the page load saw (built UI only) | `neutral` | **Reload** (secondary, small, icon `sync`), which reloads the page; never automatic |
@@ -55,7 +55,7 @@ Its buttons are always on a line of their own, at its left, and the action it as
 | A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
 | A task held by a run's end | **Reschedule** (primary, `retry`), **Open the last run** (secondary, `runs`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
 | A red default branch | **Plan** (secondary, `ai`) |
-| A refused project version | **Fix with AI** (destructive, `ai`), **Open** the file (secondary, `external`) |
+| A refused project version | **Fix with AI** (destructive, `ai`), or **Copy prompt for your agent** while AI edit cannot run (destructive, opening the `AgentPrompt`); **Open** the file (secondary, `external`) |
 
 Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats.
 
@@ -178,7 +178,7 @@ Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is
 
 ### Composer
 
-`plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit, a project's setup and a gate's chat are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
+`plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit and a gate's chat are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
 
 1. A top rule.
 2. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line; no hint says so.
@@ -199,8 +199,6 @@ In a planning chat, `/` at the start of the message opens the **command menu** (
 - Typing filters by name; the arrows move, Enter or Tab puts the command in the field, Escape closes it (`plan/use-command-menu`).
 
 A gate's chat has no Discard and no commit beside Send. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`).
-
-A new project's setup (`onboarding/setup-chat`) is the same conversation and composer alone, centered at the narrow page width: no panel, header facts or Pause, and **Abandon** (secondary, `delete`, its `ConfirmDialog` offering to close the PR) where planning has Discard. The files it writes are folded under the conversation (**Show the files fact writes**). Once the PR is open, the conversation ends with the `PrCard` and a pulsing `running` dot with "Waiting for the PR to be merged".
 
 Once a session ended, what takes the composer's place depends on how:
 
@@ -269,7 +267,7 @@ For a viewer who is not an admin of that repository on GitHub, Confirm is disabl
 
 ### PoolCard
 
-`runners/pool-card`, `runners/runners-section`. Settings' **Runners** is a `Section` with the pencil to `.fact/project.yaml`, then one card per pool. Admin's **Pools** shows the factory's own pools in the same cards, under a `Section` with a one-line description; **Open Pools** (secondary, icon `pools`) leads there.
+`runners/pool-card`, `runners/runners-section`. Settings' **Runners** is a `Section` with the pencil to `.fact/project.yaml`, then one card per pool. 
 
 A card holds:
 
@@ -280,9 +278,21 @@ A card holds:
 
 The table has a row per runner: its machine id over its token's name, Runs as (Docker or Local), slots, the runs it holds as links, last seen, version, its state chip, and **Remove** (destructive, `delete`). A token still waiting has its own row, with **Cancel** (secondary, `close`).
 
+### OnboardingSteps
+
+`onboarding/onboarding-steps`. A new project's setup page, at the narrow page width: its steps in order, each a row with a `StatusDot` (done `passed`, open `running`, to come `queued`) and its title, the open one unfolded under it. What each step shows is in [onboarding](../spec/onboarding.md#what-the-page-shows).
+
+- The config step unfolds to the `AgentPrompt`, then a pulsing `running` dot with "Waiting for `.fact/` on `<branch>`", with **Check again** (secondary, small, `sync`) where the factory has no webhooks. What is wrong with the last config pushed is an `error` `Callout` above the prompt, which then holds it.
+- The runner step unfolds to the `ConnectRunner` card.
+- **Abandon** (secondary, `delete`, with its `ConfirmDialog`) sits under the steps until the project is live.
+
+### AgentPrompt
+
+`agent-prompt/`. A prompt for the person's own coding agent: one line saying where to paste it ("Paste this into your coding agent, in your checkout of `<repository>`."), then the prompt in a sunken `CopyBox` of at most 12 lines, scrolling past them, with **Copy prompt** (primary, small). It is the onboarding page's config step, and the dialog every **Copy prompt for your agent** opens while [AI edit](../spec/ui-chats.md#ai-edit) cannot run.
+
 ### ConnectRunner
 
-`runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and at the end of onboarding (without). It has numbered steps, each a mono number in a bordered square and a subsection title. The first decides the others:
+`runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and at onboarding's last step (without). It has numbered steps, each a mono number in a bordered square and a subsection title. The first decides the others:
 
 1. Where will it run?: `RadioCards`, and a `Checkbox` under them to run tasks without a sandbox.
 2. Which agents will it run?: a `Checkbox` per agent, the project's own disabled, and a `Select` for Pi's provider.
