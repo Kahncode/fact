@@ -5,8 +5,9 @@ from datetime import timedelta
 from typing import Any
 
 from fact.core.enums import OutputType
-from fact.core.proposal import ApplyResult, Proposal, subject_refusal
+from fact.core.proposal import ApplyResult, Proposal
 from fact.core.run_output_keys import PROPOSAL_KEY
+from fact.core.subject_refusal import subject_refusal
 from fact.core.types import RunOutput
 from pydantic import BaseModel, ValidationError
 

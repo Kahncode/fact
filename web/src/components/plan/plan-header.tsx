@@ -6,7 +6,7 @@ import { StatusChip, Tag } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
 import { ShowProjectContext } from "@/lib/chats";
 import { formatUsd } from "@/lib/format";
-import { isDiscarded } from "@/lib/planning-draft";
+import { isAnswered, isDiscarded } from "@/lib/planning-draft";
 import { useSessionCopy, type SessionCopy } from "@/lib/session-variant";
 import type { Status } from "@/lib/status";
 
@@ -33,6 +33,7 @@ function sessionState(
   if (run.status === "finished") {
     if (run.outcome === "succeeded") return { status: "passed", words: copy.done };
     if (isDiscarded(run)) return { status: "queued", words: "Discarded" };
+    if (isAnswered(run)) return { status: "passed", words: "Answered" };
     if (run.outcome === "stopped") return { status: "queued", words: "Draft saved" };
     return { status: "failed", words: `Ended (${run.outcome ?? "finished"})` };
   }

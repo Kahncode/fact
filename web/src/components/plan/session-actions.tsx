@@ -128,13 +128,16 @@ export function PauseButton({
   );
 }
 
-/** The session's commit: Commit plan or Open PR, by the page's variant, at once. */
+/** The session's commit: Commit plan or Open PR, by the page's variant (or `label`: Update task), at once. */
 export function CommitButton({
   why,
   count,
+  label,
   pending = false,
   onCommit,
 }: {
+  /** Its words when the variant's do not fit: Update task, for a plan that only updates the chat's own task. */
+  label?: string | undefined;
   /** Why it is off; undefined when the session may commit and waits. */
   why: string | undefined;
   /** `1 + 3`: the spec files and the tasks it writes. */
@@ -153,7 +156,7 @@ export function CommitButton({
         onClick={onCommit}
       >
         <Icon name={copy.commitIcon} />
-        {copy.commit}
+        {label ?? copy.commit}
         {/* a flex container drops the space from the layout; it keeps the accessible name apart */}
         {!why && count && " "}
         {!why && count && <span className="font-mono">{count}</span>}

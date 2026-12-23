@@ -30,7 +30,7 @@ from fact.core.conversation_models import TaskMessage
 from fact.core.enums import ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY, SESSION_KEY, TASKS_KEY
+from fact.core.run_output_keys import PROPOSAL_KEY, SESSION_KEY, SETTLED_PROPOSALS, TASKS_KEY
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import (
     DROPPED,
@@ -173,10 +173,14 @@ async def _output(session: AsyncSession, run_id: str, key: str) -> dict[str, Any
     return await session.scalar(query)
 
 
-async def proposal_discarded(session: AsyncSession, run_id: str) -> bool:
-    """Whether Discard deleted the draft of run `run_id`: its `proposal` output's state is `discarded`."""
+async def proposal_settled(session: AsyncSession, run_id: str) -> bool:
+    """
+    Whether the draft of run `run_id` is gone: Discard deleted it, or an answer on its task settled the chat.
+
+    Its `proposal` output's state is then `discarded` or `answered` (`SETTLED_PROPOSALS`).
+    """
     query = select(RunOutputRow.state).where(RunOutputRow.run_id == run_id, RunOutputRow.key == PROPOSAL_KEY)
-    return await session.scalar(query) == DISCARDED
+    return await session.scalar(query) in SETTLED_PROPOSALS
 
 
 @dataclass(frozen=True)
@@ -197,7 +201,7 @@ async def latest_draft(session: AsyncSession, project_id: int, task_key: str) ->
     run = await _last_run(session, project_id, task_key)
     if run is None or run.trigger != RunTrigger.PLAN or run.outcome == RunOutcome.SUCCEEDED:
         return None
-    if await proposal_discarded(session, run.id):
+    if await proposal_settled(session, run.id):
         return None
     saved = None
     if (data := await _output(session, run.id, SESSION_KEY)) is not None:

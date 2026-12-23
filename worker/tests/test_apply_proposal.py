@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.core.github import github_client
+from fact.core.plan_subjects import TaskAnswer
 from fact.core.proposal import ApplyProposalInput, Proposal, ProposedTask, TaskEdit
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
@@ -123,6 +124,42 @@ async def test_a_proposal_editing_a_task_a_run_started_meanwhile_writes_nothing(
     assert EDITED in str(err.value)
     assert "impl-1" in str(err.value)
     assert (writer.made, writer.edits) == ({}, [])  # nothing created, nothing edited
+
+
+@pytest.mark.parametrize(
+    ("subject", "answer", "ended"),
+    [
+        ("stays", None, False),
+        ("goes_on", TaskAnswer(action="reschedule", instructions="Use the new API."), True),
+        ("waits", None, True),
+        ("replaced", None, True),
+    ],
+)
+async def test_the_api_ends_the_sessions_task_once_the_tasks_are_written(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    subject: str,
+    answer: TaskAnswer | None,
+    ended: bool,  # noqa: FBT001
+) -> None:
+    writer = NumberingWriter()
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: writer)
+    posted: list[tuple[str, dict[str, object], int]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/plan-ending"):
+            posted.append((request.url.raw_path.decode(), json.loads(request.content), len(writer.made)))
+        return httpx.Response(200, json={"runs": []})
+
+    proposal = Proposal(create=[ProposedTask(ref="a", title="A")], subject=subject, answer=answer)
+    spec = ApplyProposalInput(run_id="r1", project="acme", proposal=proposal, task_key=EDITED)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        await activities.apply_proposal(spec)
+
+    path = "/api/v1/projects/acme/tasks/gh%3Aacme%2Fwidget%231/plan-ending"
+    body = {"run_id": "r1", "subject": subject, "answer": answer and answer.model_dump(mode="json")}
+    assert posted == ([(path, body, 1)] if ended else [])  # after the task it waits for, or is replaced by, exists
 
 
 async def test_a_source_that_cannot_create_tasks_is_refused(tmp_path: Path) -> None:

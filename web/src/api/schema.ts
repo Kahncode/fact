@@ -1497,7 +1497,8 @@ export interface paths {
          * @description Drop the task: close it as not planned (an issue `not_planned` with a comment, an internal task `dropped`).
          *
          *     Refused (409) unless it is an open idea, planned or ready task with no run going and no change set open, and
-         *     neither a scheduled task nor a planning session task. The mirror holds it closed when this answers.
+         *     neither a scheduled task nor a planning session task; from its chat (`chat`), a held one too, the chat's run going.
+         *     Its open chat is settled first. The mirror holds it closed when this answers.
          */
         post: operations["drop_task_api_v1_projects__project__tasks__key__drop_post"];
         delete?: never;
@@ -1544,6 +1545,26 @@ export interface paths {
          *     conversation and the keys it created as its first context.
          */
         post: operations["plan_task_api_v1_projects__project__tasks__key__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/tasks/{key}/plan-ending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Plan Subject
+         * @description Do what the committed plan says of its task beyond the tracker writes (module docstring).
+         */
+        post: operations["end_plan_subject_api_v1_projects__project__tasks__key__plan_ending_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1607,9 +1628,10 @@ export interface paths {
          * Release Task
          * @description Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
          *
-         *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
-         *     is not held changes nothing. A human task is closed as completed instead (`_done_human`). Non-empty `instructions`
-         *     are stored for the task's next run in the same transaction, the signed-in person their author
+         *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. The task's open chat
+         *     is settled first (`fact.api.chat_answers.settle_chat`), but a release that is refused leaves it open. Releasing a
+         *     task that is not held changes nothing more. A human task is closed as completed instead (`_done_human`). Non-empty
+         *     `instructions` are stored for the task's next run in the same transaction, the signed-in person their author
          *     (`fact.api.run_instructions`). The body may be empty.
          */
         post: operations["release_task_api_v1_projects__project__tasks__key__release_post"];
@@ -3398,6 +3420,12 @@ export interface components {
             /** Docs Url */
             docs_url: string;
         };
+        /**
+         * AnswerAction
+         * @description An answer to a held task, as its card gives it: Reschedule, Done or Drop.
+         * @enum {string}
+         */
+        AnswerAction: "reschedule" | "done" | "drop";
         /** ApiTokenCreate */
         ApiTokenCreate: {
             /**
@@ -4118,6 +4146,11 @@ export interface components {
          * @description Why the person drops the task, if they say.
          */
         DropIn: {
+            /**
+             * Chat
+             * @default false
+             */
+            chat: boolean;
             /**
              * Note
              * @default
@@ -5237,6 +5270,28 @@ export interface components {
             home_sha: string | null;
             /** Project */
             project: string;
+        };
+        /**
+         * PlanEnded
+         * @description What the route did: the runs it stopped at their gate, and the PRs it closed (`owner/repo#n`).
+         */
+        PlanEnded: {
+            /** Closed Prs */
+            closed_prs?: string[];
+            /** Stopped */
+            stopped?: string[];
+        };
+        /**
+         * PlanEnding
+         * @description What the API does with a committed plan's task beyond the tracker writes (`fact.api.routers.plan_endings`).
+         *
+         *     `run_id` is the committing planning run; `subject` and `answer` are its proposal's.
+         */
+        PlanEnding: {
+            answer?: components["schemas"]["TaskAnswer"] | null;
+            /** Run Id */
+            run_id: string;
+            subject: components["schemas"]["SubjectFate"];
         };
         /** PlanIn */
         PlanIn: {
@@ -7186,6 +7241,9 @@ export interface components {
         /**
          * StartedRun
          * @description A run that is not a planning run, on `task_key`: `url` its run page (empty without `ui.url`), `open` not ended.
+         *
+         *     `waiting`: it is open and waits at a gate for a person's answer; `in_review`: its change set is open, its PRs
+         *     neither merged nor closed.
          */
         StartedRun: {
             /**
@@ -7193,6 +7251,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * In Review
+             * @default false
+             */
+            in_review: boolean;
             /** Open */
             open: boolean;
             /** Run Id */
@@ -7204,6 +7267,11 @@ export interface components {
              * @default
              */
             url: string;
+            /**
+             * Waiting
+             * @default false
+             */
+            waiting: boolean;
         };
         /**
          * StartedTasks
@@ -7473,6 +7541,12 @@ export interface components {
             run_id: string;
         };
         /**
+         * SubjectFate
+         * @description What a planning session's commit does with the tracker task the session is on.
+         * @enum {string}
+         */
+        SubjectFate: "stays" | "goes_on" | "waits" | "updated" | "replaced";
+        /**
          * TargetResult
          * @description Where a scored run's result is in one repository.
          *
@@ -7533,6 +7607,20 @@ export interface components {
             transcript?: string | null;
             /** Turns */
             turns?: number | null;
+        };
+        /**
+         * TaskAnswer
+         * @description The answer a chat on a task proposes for it: the person edits the instructions and sends it in one click.
+         */
+        TaskAnswer: {
+            /** @description reschedule, done or drop, as the task's card offers them */
+            action: components["schemas"]["AnswerAction"];
+            /**
+             * Instructions
+             * @description What the task's next run should do, agreed with the person, whole: for reschedule (or done)
+             * @default
+             */
+            instructions: string;
         };
         /**
          * TaskDetail
@@ -11123,6 +11211,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanningStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_plan_subject_api_v1_projects__project__tasks__key__plan_ending_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanEnding"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanEnded"];
                 };
             };
             /** @description Validation Error */

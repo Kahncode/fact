@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { LIMITS } from "@/api/limits";
 import { useDropTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
+import { DiscardPlan } from "@/components/needs-you/discard-plan";
 import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
@@ -13,7 +14,8 @@ import { cn } from "@/lib/utils";
 
 // Drop (docs/spec/ui-tasks.md, Drop): a person closes a task they will not do, as not planned, from its
 // page or a filed idea's inbox item. The destructive button opens a form under it, as Stop does: an optional note and
-// Drop (Enter drops). No confirmation dialog: nothing is deleted, and the tracker can reopen it.
+// Drop (Enter drops). No confirmation dialog: nothing is deleted, and the tracker can reopen it; but
+// on the card of a task whose chat holds a plan, which dropping discards (`discardsPlan`).
 
 /** The Drop button: it opens the form (`DropForm`); a reader sees it disabled with the read-only tooltip. */
 export function DropButton({ onClick, size }: { onClick: () => void; size?: "sm" }) {
@@ -29,27 +31,43 @@ export function DropButton({ onClick, size }: { onClick: () => void; size?: "sm"
 export function DropForm({
   project,
   taskKey,
+  discardsPlan = false,
   onDone,
   onCancel,
 }: {
   project: string;
   taskKey: string;
+  /** The task's chat holds a plan, which dropping discards: Drop asks to confirm first. */
+  discardsPlan?: boolean;
   onDone: () => void;
   onCancel: () => void;
 }) {
   const drop = useDropTask(project);
   const [note, setNote] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const send = () => {
+    drop.mutate(
+      { key: taskKey, note: note.trim() },
+      {
+        onSuccess: onDone,
+        onSettled: () => {
+          setConfirming(false);
+        },
+      },
+    );
+  };
   const submit = (event?: SyntheticEvent) => {
     event?.preventDefault();
     if (overLimit(note, LIMITS.DropIn.note) || drop.isPending) return;
-    drop.mutate({ key: taskKey, note: note.trim() }, { onSuccess: onDone });
+    if (discardsPlan) setConfirming(true);
+    else send();
   };
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
     submit();
   };
-  return (
+  const form = (
     <form aria-label="Drop task" onSubmit={submit} className={cn(CARD, "flex flex-col gap-2 p-3")}>
       <Field
         label="Reason (optional)"
@@ -94,5 +112,21 @@ export function DropForm({
         </Button>
       </div>
     </form>
+  );
+  return (
+    <>
+      {form}
+      {confirming && (
+        <DiscardPlan
+          action="Drop"
+          runFollows={false}
+          pending={drop.isPending}
+          onConfirm={send}
+          onCancel={() => {
+            setConfirming(false);
+          }}
+        />
+      )}
+    </>
   );
 }

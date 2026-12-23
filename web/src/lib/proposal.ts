@@ -33,13 +33,30 @@ export interface TaskEdit {
   ready?: boolean | null;
 }
 
-/** What a commit does with the tracker task the session is on: edits it into its plan, or closes it as not planned. */
-export type SubjectFate = "edit" | "supersede";
+/**
+ * What a commit does with the tracker task the session is on (`fact.core.plan_subjects.SubjectFate`;
+ * docs/spec/planning-sessions.md, A plan): nothing, gives the answer, makes it wait for the tasks created, updates it,
+ * or replaces it.
+ */
+export type SubjectFate = "stays" | "goes_on" | "waits" | "updated" | "replaced";
+
+const SUBJECTS: readonly SubjectFate[] = ["stays", "goes_on", "waits", "updated", "replaced"];
+
+/** An answer to a held task, as its card gives it. */
+export type AnswerAction = "reschedule" | "done" | "drop";
+
+/** The answer the chat proposes for its task (`fact.core.plan_subjects.TaskAnswer`). */
+export interface TaskAnswer {
+  action: AnswerAction;
+  instructions: string;
+}
 
 export interface Proposal {
   create: ProposedTask[];
   edit: TaskEdit[];
   subject?: SubjectFate | null;
+  /** The answer for the task: alone, the person sends it; with a plan, it goes with `goes_on` or `waits`. */
+  answer?: TaskAnswer | null;
   /** The subject of the commit that lands the spec, the planner's. */
   commit_title?: string | null;
 }
@@ -59,16 +76,48 @@ export function asProposal(output: unknown): Proposal | undefined {
   if (!isRecord(output)) return undefined;
   const create = Array.isArray(output.create) ? (output.create as ProposedTask[]) : [];
   const edit = Array.isArray(output.edit) ? (output.edit as TaskEdit[]) : [];
-  const subject =
-    output.subject === "edit" || output.subject === "supersede" ? output.subject : undefined;
+  const subject = SUBJECTS.find((fate) => fate === output.subject);
   const title = typeof output.commit_title === "string" ? output.commit_title : undefined;
-  // an edit sends the whole proposal back: what becomes of the session's task and the commit's title go with it
+  const answer = asAnswer(output.answer);
+  // an edit sends the whole proposal back: what becomes of the session's task, its answer and the title go with it
   return {
     create,
     edit,
     ...(subject && { subject }),
+    ...(answer && { answer }),
     ...(title && { commit_title: title }),
   };
+}
+
+function asAnswer(value: unknown): TaskAnswer | undefined {
+  if (!isRecord(value)) return undefined;
+  const { action, instructions } = value;
+  if (action !== "reschedule" && action !== "done" && action !== "drop") return undefined;
+  return { action, instructions: typeof instructions === "string" ? instructions : "" };
+}
+
+/**
+ * The answer the person sends on its own (docs/spec/planning-sessions.md, An answer): the proposal's, when it has no
+ * plan to commit, no task to write and no spec change; with a plan, the commit gives it.
+ */
+export function answerAlone(
+  proposal: Proposal | undefined,
+  specFiles: number,
+): TaskAnswer | undefined {
+  if (!proposal?.answer) return undefined;
+  const planned = specFiles > 0 || proposal.create.length + proposal.edit.length > 0;
+  return planned ? undefined : proposal.answer;
+}
+
+/** Whether the plan only updates the chat's own task: Commit plan then reads Update task. */
+export function onlyUpdates(
+  proposal: Proposal | undefined,
+  taskKey: string,
+  specFiles: number,
+): boolean {
+  if (!proposal || specFiles > 0 || proposal.create.length > 0 || proposal.edit.length === 0)
+    return false;
+  return proposal.subject === "updated" && proposal.edit.every((edit) => edit.key === taskKey);
 }
 
 export function asApplied(value: unknown): Applied | undefined {

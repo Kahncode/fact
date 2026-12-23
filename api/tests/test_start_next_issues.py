@@ -20,7 +20,8 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
-from mirror_github import FakeApp, HomeGitHub, MirrorGitHub
+from mirror_github import FakeApp, MirrorGitHub
+from mirror_github_home import HomeGitHub
 from scheduler_env import FakeTemporal, connect_runner
 from sqlalchemy import update
 

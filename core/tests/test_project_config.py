@@ -97,7 +97,7 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.28'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\n",
+        "name: p\nfact: '~0.29'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
@@ -114,7 +114,7 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.28'\nrepositories: [{full_name: a/b, role: x}]\n"
+BASE = "name: p\nfact: '~0.29'\nrepositories: [{full_name: a/b, role: x}]\n"
 
 
 @pytest.mark.parametrize(

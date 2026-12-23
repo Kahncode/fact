@@ -10,18 +10,25 @@ complete (`fact:ready`, status Todo), `idea` one not planned yet (`fact:idea` al
 person can take (`type:human` and `fact:needs-human`, status Todo): never ready, an idea, nor given a work type or a
 complexity.
 
-A planning session on a tracker task (its *subject*) says what becomes of it in `subject`: `edit`, the proposal edits
-it into its plan (an edit of its key marking it planned or ready), or `supersede`, it is closed as not planned with a
-comment linking the tasks created. `subject_refusal` refuses a proposal that would leave that task an idea; a session
-on an internal task (a session task) needs neither.
+A planning session on a tracker task (its *subject*) says what becomes of it in `subject` (`SubjectFate`,
+`docs/spec/planning-sessions.md`, A plan): it stays as it is, goes on with the proposal's `answer` given in the same
+click, waits for the tasks created (it depends on them, its hold released), is updated (an edit of its key marking it
+planned or ready) or is replaced (closed as not planned with a comment linking the tasks created).
+`fact.core.subject_refusal` refuses a proposal whose subject does not fit, or that would leave an idea one; a session on an
+internal task (a session task) needs none.
+
+`answer` (`TaskAnswer`) is the answer the chat proposes for its task (`docs/spec/planning-sessions.md`, An answer):
+Reschedule with instructions for its next run, Done or Drop. Alone, with nothing to commit, the person sends it through
+the routes the task's card uses; with a plan, it goes with `goes_on` (or carries the instructions of a task that
+`waits`), and the commit gives it.
 """
 
 import graphlib
 from datetime import datetime
-from enum import StrEnum
 from typing import Annotated
 
-from fact.core.tasks.base import is_internal, parse_key
+from fact.core.plan_subjects import SubjectFate, TaskAnswer
+from fact.core.tasks.base import parse_key
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, HUMAN_TYPE, WORK_TYPES, Priority
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -97,13 +104,6 @@ class TaskEdit(BaseModel):
     ready: bool | None = None  # True: `fact:ready` and Todo; False: `fact:planned` and Backlog; None: unchanged
 
 
-class SubjectFate(StrEnum):
-    """What a planning session's commit does with the tracker task the session is on."""
-
-    EDIT = "edit"  # the proposal edits it into its plan, marking it planned or ready
-    SUPERSEDE = "supersede"  # closed as not planned, with a comment linking the tasks created
-
-
 class Proposal(BaseModel):
     """The tasks to create and the edits to existing ones; every ref it names is one of its tasks, with no cycle."""
 
@@ -114,8 +114,16 @@ class Proposal(BaseModel):
     subject: SubjectFate | None = Field(
         default=None,
         description=(
-            "On a tracker task: edit (an edit of its key marks it planned or ready) or supersede (closed as not "
-            "planned, linking the tasks created). Left out on a session task."
+            "On a tracker task, what the commit does with it: stays (nothing), goes_on (gives `answer`), waits (it "
+            "depends on the tasks created, its hold released), updated (an edit of its key marks it planned or ready) "
+            "or replaced (closed as not planned, linking the tasks created). Left out on a session task."
+        ),
+    )
+    answer: TaskAnswer | None = Field(
+        default=None,
+        description=(
+            "The answer for the task agreed in the conversation: alone, the person sends it; with a plan, it goes "
+            "with subject goes_on, or gives a task that waits the instructions for its next run (reschedule)."
         ),
     )
     commit_title: str | None = Field(
@@ -178,28 +186,6 @@ class Proposal(BaseModel):
         return ordered
 
 
-def subject_refusal(proposal: Proposal, task_key: str) -> str | None:
-    """
-    Say why committing `proposal` in a session on `task_key` would leave that task an idea; None when it would not.
-
-    An internal task (a session task) is not in the tracker and needs nothing. A tracker task needs `subject`: `edit` with an
-    edit of its key that sets `ready` (planned or ready), or `supersede` with at least one task created to link.
-    """
-    if is_internal(task_key):
-        return None
-    edits = [edit for edit in proposal.edit if edit.key == task_key]
-    if proposal.subject is None:
-        return f"the proposal does not say what becomes of {task_key}: set subject to edit or supersede"
-    if proposal.subject == SubjectFate.EDIT and not any(edit.ready is not None for edit in edits):
-        return f"the proposal edits {task_key} but leaves it an idea: its edit must mark it planned or ready"
-    if proposal.subject == SubjectFate.SUPERSEDE:
-        if edits:
-            return f"the proposal supersedes {task_key} and also edits it: do one or the other"
-        if not proposal.create:
-            return f"the proposal supersedes {task_key} with no task to link: create the tasks that replace it"
-    return None
-
-
 def _check_reference(name: str, refs: list[str]) -> None:
     """Check a parent or dependency names a task of the proposal by its ref, or an existing task by its key."""
     if name in refs:
@@ -216,8 +202,10 @@ class ApplyProposalInput(BaseModel):
     Apply `proposal` to the project's task source; `run_id` (the planning run) marks what it creates.
 
     `notify` sends a `task_filed` notification per task created, for a run nobody watches (`report`); a person's Apply
-    (a planning Commit plan, an interactive Apply) sends none. The `follow_ups` step always sends them, on its own. `task_key` is the planning session's own task: a proposal that supersedes it closes it as not planned,
-    with a comment linking the tasks created, once they are.
+    (a planning Commit plan, an interactive Apply) sends none. The `follow_ups` step always sends them, on its own.
+    `task_key` is the planning session's own task, which the proposal's `subject` says what becomes of (`idea`: it is
+    one, and must not stay one; `human`: it is a person's, which no run follows): replaced, it closes as not planned with a comment linking the tasks created; waits, it
+    is blocked by them; replaced, waits and goes_on then end it through the API (`fact.api.routers.plan_endings`).
     """
 
     model_config = ConfigDict(frozen=True)
@@ -227,6 +215,8 @@ class ApplyProposalInput(BaseModel):
     proposal: Proposal
     notify: bool = False
     task_key: str | None = None
+    idea: bool = False  # `task_key` is an idea (`fact:idea`)
+    human: bool = False  # `task_key` is a human task (`type:human`)
     # when the commit began writing tasks: a run created since is one its own writes may have started, never counted
     # by the started-task check (`fact.core.started_tasks`)
     writing_since: datetime | None = None
@@ -246,7 +236,7 @@ class ApplyResult(BaseModel):
     created: dict[str, str] = Field(default_factory=dict)
     edited: list[str] = Field(default_factory=list)
     dropped_labels: dict[str, list[str]] = Field(default_factory=dict)
-    superseded: str | None = None  # the session's task, closed as not planned in favour of the tasks created
+    replaced: str | None = None  # the session's task, closed as not planned in favour of the tasks created
 
     def dropped_text(self) -> str | None:
         """Say which labels were not written and why, for a person and the agent; None when none was dropped."""

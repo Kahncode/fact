@@ -1,6 +1,6 @@
 # The project's fact config, on fact's stock workflows, with a workflow, a route hook and a schedule of its own.
 name: billing
-fact: "~0.28"
+fact: "~0.29"
 extends: stock
 repositories:
   - full_name: acme/billing
