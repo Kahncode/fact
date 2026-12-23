@@ -9,16 +9,13 @@ The rules are the GitHub Issues source's (`fact.core.tasks.github_issues`), read
 - A task's effective priority is the highest of its own and that of every ready task (open, `fact:ready`) of its
   project waiting on it, directly or through other tasks (`fact.core.scheduler.effective_priorities`).
 
-`refresh` recomputes every row after a change, writing only what moved, and drops the minimal rows no full row
-references any more.
+`recompute` applies them to the rows given; `fact.api.mirror.derived.refresh` decides which rows those are.
 """
 
 from collections.abc import Iterator
 
 from fact.api.mirror.issue import TRUSTED
-from fact.api.mirror.store import delete
 from fact.core.benchmarks import is_benchmark_task
-from fact.core.models import Run
 from fact.core.scorers import is_scorer_task
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_analyze_task, is_gate_chat_task, is_internal, is_issue, is_session_task
@@ -133,13 +130,13 @@ def dependencies(row: MirroredTask, rows: Rows) -> list[str]:
     return [d for d in deps if d.lower() != row.key.lower()]
 
 
-def _waiting_on(row: MirroredTask, rows: Rows) -> list[str]:
+def computed_waiting_on(row: MirroredTask, rows: Rows) -> list[str]:
     if not is_issue(row.key):
         return list(row.waiting_on or [])  # an internal task's, as stored
     return [d for d in dependencies(row, rows) if not is_done(rows.get(d.lower()))]
 
 
-def _effective(full: list[MirroredTask], waiting: dict[str, list[str]], rows: Rows) -> dict[str, str]:
+def effective_priorities(full: list[MirroredTask], waiting: dict[str, list[str]], rows: Rows) -> dict[str, str]:
     rank = {r.key.lower(): PRIORITIES.index(r.priority) for r in full}
     for waiter in (r for r in full if is_ready(r)):
         own, seen = rank[waiter.key.lower()], {waiter.key.lower()}
@@ -158,8 +155,8 @@ def _effective(full: list[MirroredTask], waiting: dict[str, list[str]], rows: Ro
 def recompute(rows: Rows) -> None:
     """Set every full row's `waiting_on` and `effective_priority`, assigning only values that changed."""
     full = [r for r in rows.values() if not r.minimal]
-    waiting = {r.key.lower(): _waiting_on(r, rows) for r in full}
-    effective = _effective(full, waiting, rows)
+    waiting = {r.key.lower(): computed_waiting_on(r, rows) for r in full}
+    effective = effective_priorities(full, waiting, rows)
     for row in full:
         if row.waiting_on != waiting[row.key.lower()]:
             row.waiting_on = waiting[row.key.lower()]
@@ -167,28 +164,5 @@ def recompute(rows: Rows) -> None:
             row.effective_priority = effective[row.key.lower()]
 
 
-def _referenced(rows: Rows) -> set[str]:
-    found: set[str] = set()
-    for row in rows.values():
-        if not row.minimal:
-            found.update(k.lower() for k in [*row.sub_issues, *row.blockers, *row.depends_on, row.parent or ""] if k)
-    return found
-
-
 async def load(session: AsyncSession) -> Rows:
     return {r.key.lower(): r for r in await session.scalars(select(MirroredTask))}
-
-
-async def refresh(session: AsyncSession) -> Rows:
-    """Recompute every row and drop unreferenced minimal rows no run references; return the rows left."""
-    await session.flush()
-    rows = await load(session)
-    referenced = _referenced(rows)
-    with_runs = set(await session.scalars(select(Run.task_id).where(Run.task_id.is_not(None)).distinct()))
-    for key, row in list(rows.items()):
-        if row.minimal and key not in referenced and row.id not in with_runs:
-            await delete(session, row)
-            del rows[key]
-    recompute(rows)
-    await session.flush()
-    return rows
