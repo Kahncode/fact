@@ -2082,7 +2082,7 @@ export interface paths {
         get?: never;
         /**
          * Runner Heartbeat
-         * @description Record the runner's free slots on each pool it serves; fill each project a pool's capacity came back for.
+         * @description Record the runner's free slots on each pool it serves; fill each project whose capacity came back or hold ended.
          */
         put: operations["runner_heartbeat_api_v1_runner_heartbeat_put"];
         post?: never;
