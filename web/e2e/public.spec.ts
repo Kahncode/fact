@@ -17,13 +17,14 @@ test("signed out, a public project opens read only", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Project" }).getByRole("link")).toHaveText([
     "Home",
     "Inbox",
-    /^Chats\d*$/, // its Your turn count beside it: `demo` has a chat waiting on a person
+    "Chats", // no count, though `demo` has a chat waiting on a person
     "Tasks",
     "Runs",
     "Insights",
     "Improve",
   ]);
   await expect(page.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
+  await expect(page.getByRole("banner").getByRole("link", { name: /^Chats/ })).toHaveCount(1); // the tab alone
   await page.goto("/projects/demo/tasks");
   await expect(page.getByRole("button", { name: "New task" })).toBeDisabled();
   await page.goto("/projects/demo/runs");

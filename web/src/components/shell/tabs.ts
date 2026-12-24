@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { chatsQuery } from "@/api/chat-queries";
 import { projectsQuery, unresolvedCountQuery } from "@/api/queries";
 import { isYourTurn } from "@/components/chats/model";
+import { useProjectSummaries } from "@/components/projects/summary";
 import { useAllowed, type Allowed } from "@/lib/access";
 import type { IconName } from "@/lib/icons";
 
@@ -75,6 +76,12 @@ export function useHomeTabs(): readonly HomeTab[] {
 export function useYourTurnCount(project: string | undefined): number {
   const chats = useQuery(chatsQuery(project));
   return (chats.data ?? []).filter(isYourTurn).length;
+}
+
+/** How many of the project's tasks need you: the switcher's count, on its Inbox tab at every width. */
+export function useNeedsYou(project: string): number {
+  const { summaries } = useProjectSummaries();
+  return summaries.find((summary) => summary.project.name === project)?.needsYou ?? 0;
 }
 
 /** What is open in every project's inbox: Home's Inbox tab and the header's inbox icon count the same. */

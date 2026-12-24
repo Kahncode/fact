@@ -52,7 +52,7 @@ A field shows a counter from 90% of its limit, and past it an error, with its fo
 
 ## The shell
 
-From `lg` the header holds the project switcher, the command box, the `?` button, the inbox badge with its unresolved count across projects, which opens `/inbox`, and the user menu. Under them are a project's tabs, or Home's.
+From `lg` the header holds the project switcher, the command box, the `?` button, the inbox icon with its unresolved count across projects, which opens `/inbox`, the chats icon with every project's Your turn count, which opens `/chats`, and the user menu. Under them are a project's tabs, or Home's.
 
 The two login pages have no frame around them. An onboarding project shows no tabs, since it has one page.
 
@@ -68,7 +68,7 @@ Below `lg` (1024 px) the shell takes the [narrow layout](../design/patterns.md#t
 - **Menus** (the switcher, the avatar's, which ends with fact's version there) open in a `Sheet`. A sidebar is one button under the title (`SideNav` in `SideNavInSheetContext`, set by `WithSidebar`), and a header's other actions (`more` of `PageTitle` and `DetailHeader`) sit in a `⋯` sheet where each `Button` is a row (`SheetRowsContext`, reset inside a `Dialog`, so a confirmation an action opens keeps a dialog's buttons). The sheet closes on a pick and stays mounted hidden, so an action's error is drawn through `OutsideSheet`, in the header beside `⋯`.
 - **A list's Filters button** (`FiltersSheet`) is rendered by the list, which owns the filters, and drawn through a portal in the place `Page` keeps for it (`NarrowToolbarContext`): beside the sidebar's button, else beside the title.
 
-The Your turn count of the Chats tabs is the inbox icon's `CountBadge`, at every width.
+The Inbox and Chats tabs carry their counts in the inbox icon's `CountBadge`, at every width: a project's Inbox tab the switcher's count (`useNeedsYou`), Home's the inbox icon's (`useInboxCount`), and the Chats tabs Your turn (`useYourTurnCount`), all in `shell/tabs.ts`. A signed-out visitor sees none, and neither header icon.
 
 While the kill switch holds, a banner tops every page for anyone signed in. So does one while a breaking upgrade holds the factory (`UpgradeBanner`, read from the session's `upgrade`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing new starts, and work resumes by itself. A project's most severe problem tops each of its pages ([project problems](project-problems.md)).
 
