@@ -3,7 +3,7 @@ A runner's connection (`runner` routes): its heartbeat, and revoking its own tok
 
 `PUT /api/v1/runner/heartbeat`: a runner advertises its live capacity, every `HEARTBEAT_S`. The body names its machine
 and, for each pool it serves, its machine's slots and how many are free, the ids of the runs holding its slots, its fact version
-and the names of the secrets its project's harnesses reference that it lacks (never a value): no usage, as usage pauses
+and how each harness the machine runs signs in (`subscription`, `api key` or `missing`, never a value): no usage, as usage pauses
 a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
 some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass; for each pool that had

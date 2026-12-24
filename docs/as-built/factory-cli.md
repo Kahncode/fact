@@ -150,10 +150,10 @@ A pass that fails is logged, and the next one tries again. A removal renames fir
 
 The runner home is `FACT_DATA_DIR`, else `%LOCALAPPDATA%\fact` on Windows, `~/Library/Application Support/fact` on macOS, and `$XDG_DATA_HOME/fact` or `~/.local/share/fact` on Linux. An installed `fact` takes it as its data folder.
 
-- `fact.yaml`: the API's URL, `runner.slots` for the whole machine, and `runner.pools`, each entry naming the variable of its token. It never holds a token.
+- `fact.yaml`: the API's URL, `runner.slots` and `runner.harnesses` for the whole machine, and `runner.pools`, each entry naming the variable of its token. It never holds a token.
 - `.env`: the pool tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares.
 - `pools/<project>.<pool>.env`: a pool's own secrets.
-- `codex/auth.json`, or `pools/<project>.<pool>/codex/auth.json` for one pool alone: a Codex login, which nothing creates yet ([harness adapters](harness-adapters.md#sign-in-and-configuration-1)).
+- `codex/auth.json`, or `pools/<project>.<pool>/codex/auth.json` for one pool alone: a Codex login, which `join` does not make yet: it says how to make it by hand ([harness adapters](harness-adapters.md#sign-in-and-configuration-1)).
 
 A harness's secret is read from the pool's file, then `.env`, then the environment.
 
@@ -163,7 +163,13 @@ The runner reads the home again within a second of a change to `fact.yaml`, `.en
 
 `fact runner join` checks that the API takes the token for the pool's project, and that this machine reaches Temporal over TLS, before it writes anything. The API does not say which pool of the project a token is for: a token of another of its pools passes here, and the runner's calls are refused later.
 
-With a person at the terminal, and no `--yes`, it then asks how the machine runs the pool, its slots, its harnesses and their secrets (`runner_setup.py`; the prompts are Questionary's, `prompts.py`). The names of the secrets come from `GET /runner/projects/{project}/secrets`. Each secret is written as it is given; the pool only at the end, so Ctrl-C joins nothing.
+With a person at the terminal, and no `--yes`, it then asks how the machine runs the pool, its slots, which harnesses it runs and how each signs in (`runner_setup.py`, `runner_sign_in.py`; the prompts are Questionary's, `prompts.py`). Each secret is written as it is given; the pool and the harnesses (`runner.harnesses`) only at the end, so Ctrl-C joins nothing.
+
+No harness is ticked on a machine's first `join`; later, those it runs are. `configure` on a machine never asked ticks those it can sign in.
+
+For each harness ticked it asks a subscription or an API key, saying which suits which machine. A sign-in the machine has is named, and kept unless the person says no. Pi has no subscription: it asks for the model provider, then its key. The API names no secret a project needs, because a workflow picks its harness from what the machine has.
+
+A session signs in with the subscription when the machine holds both, so a Claude Code API key given in a token's place ends the token's use: it is removed from `.env`, or, for a key given to one project alone, set empty in the pool's own file, which leaves the other pools the shared token. A Codex login is never removed: `join` names the file to remove.
 
 For Claude Code it runs `claude setup-token` in the same terminal, and the person pastes the token. Why not read it from the command: it draws its own screen, which another program reads badly, on Windows above all.
 
@@ -181,7 +187,7 @@ It removes the entry first, waits up to 150 s until no heartbeat lists the pool 
 
 `leave` keeps the pool's env file, which may hold secrets a person wrote.
 
-`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, the secrets it lacks, with the file to add them to, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
+`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, how each harness signs in, with the command that fixes a missing one, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 
 ### The user service
 

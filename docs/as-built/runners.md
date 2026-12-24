@@ -114,7 +114,9 @@ Each generation's runner has the whole number of slots, so during an upgrade a m
 
 ### What the runner advertises
 
-Every 30 s, and after each agent step, a runner sends a heartbeat: its machine id, and per pool how it runs it, the machine's slots, the free ones, whether other pools share them (never which), the ids of the pool's runs holding them, its fact version and the names of the secrets it lacks.
+Every 30 s, and after each agent step, a runner sends a heartbeat: its machine id, and per pool how it runs it, the machine's slots, the free ones, whether other pools share them (never which), the ids of the pool's runs holding them, its fact version and how each harness the machine runs signs in for the pool (`harness_sign_ins`: `subscription`, `api key` or `missing`, never a value).
+
+The harnesses are `runner.harnesses` of its `fact.yaml`, the ones ticked in `fact runner join`. A machine never asked (joined with `--yes`) names each harness fact ships that it can sign in, and none as missing. The sign-in is the one a session would use, the subscription first (`fact.worker.secrets.sign_ins_held`), so a pool with secrets of its own may differ from the others.
 
 A pool on hold advertises no free slot, with the reason. Its slots then poll for no run, past-cap claims included.
 

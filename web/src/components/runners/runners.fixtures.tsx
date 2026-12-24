@@ -22,7 +22,7 @@ export const KRYOPC: Runner = {
   last_seen: new Date().toISOString(),
   version: "0.15.0",
   hold: null,
-  missing_secrets: [],
+  harness_sign_ins: { "claude-code": "subscription" },
   runs: [{ id: "8f2c41d0aaaa", task_key: "gh:acme/home#3", title: "Retry a failed push once" }],
 };
 
@@ -34,7 +34,7 @@ export const STUDIO: Runner = {
   type: "local",
   free: 1,
   shared: false,
-  missing_secrets: ["CODEX_API_KEY"],
+  harness_sign_ins: { "claude-code": "api key", codex: "missing" },
   runs: [],
 };
 
@@ -78,7 +78,7 @@ export function serve(state: State) {
   server.use(
     http.get("/api/v1/pools/{project}", ({ response }) => response(200).json(state.pools)),
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
-      response(200).json({ workflows: [], secrets: ["CLAUDE_CODE_OAUTH_TOKEN"] }),
+      response(200).json({ workflows: [] }),
     ),
     http.get("/api/v1/version", ({ response }) =>
       response(200).json({

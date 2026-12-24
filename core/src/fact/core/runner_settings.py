@@ -12,6 +12,7 @@ from typing import Literal, Self
 
 from fact.core.pools import KEY_SEPARATOR, POOL_NAME
 from fact.core.sandbox_args import RefusedArg, SandboxLimits, refused_sandbox_args
+from fact.core.sandbox_contract import HARNESS_CLIS
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 RunType = Literal["docker", "local"]  # how a runner runs a pool: one hardened container per run, or on the host
@@ -97,13 +98,23 @@ class RunnerSettings(BaseModel):
 
     `slots`: how many runs the machine takes at once, shared fairly by every pool it serves
     (`fact.worker.machine_slots`). `pools`: the pools it serves, each with its token. It serves exactly these (and those
-    `fact runner --pool` names): empty, it serves none.
+    `fact runner --pool` names): empty, it serves none. `harnesses`: those fact ships that it runs, as ticked in
+    `fact runner join`, whose sign-ins its heartbeat says (`fact.worker.secrets.sign_ins_held`).
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     slots: int | None = Field(default=None, ge=1)  # None: 1; `fact runner --slots` wins
     pools: list[RunnerPool] = []
+    harnesses: list[str] | None = None  # by name (`claude-code`); None: never asked, so those it can sign in
+
+    @field_validator("harnesses")
+    @classmethod
+    def _shipped(cls, harnesses: list[str] | None) -> list[str] | None:
+        if unknown := sorted({*(harnesses or [])} - HARNESS_CLIS.keys()):
+            msg = f"unknown harness {', '.join(unknown)}: fact ships {', '.join(HARNESS_CLIS)}"
+            raise ValueError(msg)
+        return harnesses
 
     def entry(self, pool: str) -> RunnerPool | None:
         """Return the entry of `pool` (`<project>/<pool>`); None when it has none (a bare `--pool` of the worker)."""

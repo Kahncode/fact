@@ -5,18 +5,20 @@
   const P = SETTINGS_PARTS;
   const SINCE = "Dec 23, 2026, 10:42:05 AM";
   const run = (id, title) => `<li><a class="fx-link-mono" href="#"${go("run")}>${id.slice(0, 8)}</a> ${title}</li>`;
-  /** atlas's runners: [machine, name, runs as, slots, free, shared, runs, last seen, version, state, status]. */
+  /** atlas's runners: [machine, name, runs as, slots, free, shared, runs, last seen, version, state, status, how each harness signs in]. */
   const RUNNERS = {
-    mbp: ["ada-mbp", "Runner 1", "Docker", 2, 1, false, [run("run_01JF3Q8Z", "Wire the settings form to the API")], "12 s ago", "0.28.3", "Connected", "passed"],
-    build: ["build-01", "Runner 2", "Docker", 4, 3, true, [run("run_01JF3K7P", "Show merged PRs per day on Insights")], "8 s ago", "0.28.3", "Connected", "passed"],
-    studio: ["studio-mac", "Runner 3", "Local", 2, 2, false, [], "30 s ago", "0.28.1", "Missing CODEX_API_KEY", "waiting"],
-    ci: ["ci-box", "Runner 4", "Docker", 2, 2, false, [], "5 s ago", "0.28.3", "Docker is not running", "waiting"],
-    old: ["old-laptop", "Runner 5", "Docker", 2, 0, false, [], "3 days ago", "0.27.4", "Disconnected", "queued"],
+    mbp: ["ada-mbp", "Runner 1", "Docker", 2, 1, false, [run("run_01JF3Q8Z", "Wire the settings form to the API")], "12 s ago", "0.28.3", "Connected", "passed", ["Claude Code: subscription"]],
+    build: ["build-01", "Runner 2", "Docker", 4, 3, true, [run("run_01JF3K7P", "Show merged PRs per day on Insights")], "8 s ago", "0.28.3", "Connected", "passed", ["Claude Code: api key", "Codex: api key"]],
+    studio: ["studio-mac", "Runner 3", "Local", 2, 2, false, [], "30 s ago", "0.28.1", "Connected", "passed", ["Claude Code: api key", "Codex: missing"]],
+    ci: ["ci-box", "Runner 4", "Docker", 2, 2, false, [], "5 s ago", "0.28.3", "Docker is not running", "waiting", ["Claude Code: api key"]],
+    old: ["old-laptop", "Runner 5", "Docker", 2, 0, false, [], "3 days ago", "0.27.4", "Disconnected", "queued", ["Claude Code: subscription"]],
   };
   const TOKEN = "Runner 6";
+  const isMissing = (signIn) => signIn.endsWith(": missing");
+  const signInList = (signIns) => `<ul class="fx-held-runs">${signIns.map((s) => `<li>${isMissing(s) ? chip("waiting", s) : s}</li>`).join("")}</ul>`;
 
   function tableRow(key, o) {
-    const [machine, name, as, slots, free, shared, runs, seen, version, state, status] = RUNNERS[key];
+    const [machine, name, as, slots, free, shared, runs, seen, version, state, status, signIns] = RUNNERS[key];
     const off = state === "Disconnected";
     const who = off ? `<button class="fx-btn link" style="height:auto;padding:0;font-family:var(--font-mono)">${machine}</button>` : mono(machine);
     const slotText = (off ? String(slots) : `${slots} · ${free} free`) + (shared ? `<div class="fx-help">shared with other projects</div>` : "");
@@ -24,15 +26,15 @@
     const remove = btn("", { variant: "ghost", size: "icon-sm", icon: "delete", aria: `Remove ${machine}`, pending: o.removing === key });
     const action = `<div class="stack" style="gap:4px;align-items:flex-end">${remove}${o.removeError === key ? errorBox("Could not do it: the API did not answer.") : ""}</div>`;
     const about = `${name} · ${version} · seen ${seen}`;
-    return { cells: [`<div class="fx-runner">${who}<small>${about}</small></div>`, as, slotText, held, chip(status, state), action], to: off ? ["settings-runners", "Reconnect a runner"] : undefined };
+    return { cells: [`<div class="fx-runner">${who}<small>${about}</small></div>`, as, slotText, held, signInList(signIns), chip(status, state), action], to: off ? ["settings-runners", "Reconnect a runner"] : undefined };
   }
-  const tokenRow = { cells: [`<button class="fx-btn link" style="height:auto;padding:0">${TOKEN}</button>`, P.unset, P.unset, P.unset, chip("queued", "Waiting to connect"), `<div style="text-align:right">${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: `Cancel ${TOKEN}` })}</div>`], to: ["settings-connect", "Replacing a token"] };
+  const tokenRow = { cells: [`<button class="fx-btn link" style="height:auto;padding:0">${TOKEN}</button>`, P.unset, P.unset, P.unset, P.unset, chip("queued", "Waiting to connect"), `<div style="text-align:right">${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: `Cancel ${TOKEN}` })}</div>`], to: ["settings-connect", "Replacing a token"] };
 
   function listRow(key) {
-    const [machine, name, as, slots, free, , runs, seen, version, state, status] = RUNNERS[key];
+    const [machine, name, as, slots, free, , runs, seen, version, state, status, signIns] = RUNNERS[key];
     const end = state === "Disconnected" ? icon("more") : btn("", { variant: "ghost", size: "icon-xs", icon: "delete", aria: "Remove" });
     const to = state === "Disconnected" ? ["settings-runners", "Reconnect a runner"] : undefined;
-    return { title: `${mono(machine)} <span class="cap">${name}</span>`, facts: [dot(status), state, `${as} · ${slots} slots, ${free} free`, `${runs.length} ${runs.length === 1 ? "run" : "runs"}`, seen, version], end, to };
+    return { title: `${mono(machine)} <span class="cap">${name}</span>`, facts: [dot(status), state, `${as} · ${slots} slots, ${free} free`, `${runs.length} ${runs.length === 1 ? "run" : "runs"}`, ...signIns.map((s) => (isMissing(s) ? `${dot("waiting")} ${s}` : s)), seen, version], end, to };
   }
   const tokenItem = { title: `<span class="cap" style="font-size:inherit">${TOKEN}</span>`, facts: [dot("queued"), "Waiting to connect"], to: ["settings-connect", "Replacing a token"] };
 
@@ -40,7 +42,7 @@
   function runners(keys, token, o, n) {
     const shown = n
       ? list([...keys.map(listRow), ...(token ? [tokenItem] : [])])
-      : table(["Runner", "Runs as", "Slots", "Runs", "State", ""], [...keys.map((k) => tableRow(k, o)), ...(token ? [tokenRow] : [])]);
+      : table(["Runner", "Runs as", "Slots", "Runs", "Harnesses", "State", ""], [...keys.map((k) => tableRow(k, o)), ...(token ? [tokenRow] : [])]);
     return shown + `<p class="fx-help">The bin removes a runner from this pool: its token stops working, and the runner drops the pool within seconds.</p>`;
   }
 

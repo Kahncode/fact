@@ -5392,6 +5392,24 @@
             "title": "Free",
             "type": "integer"
           },
+          "harness_sign_ins": {
+            "maxProperties": 20,
+            "patternProperties": {
+              "^[a-z][a-z0-9-]*$": {
+                "enum": [
+                  "subscription",
+                  "api key",
+                  "missing"
+                ],
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 50
+            },
+            "title": "Harness Sign Ins",
+            "type": "object"
+          },
           "hold": {
             "anyOf": [
               {
@@ -5403,16 +5421,6 @@
               }
             ],
             "title": "Hold"
-          },
-          "missing_secrets": {
-            "items": {
-              "maxLength": 200,
-              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-              "type": "string"
-            },
-            "maxItems": 100,
-            "title": "Missing Secrets",
-            "type": "array"
           },
           "pool": {
             "maxLength": 200,
@@ -6334,14 +6342,6 @@
               }
             ],
             "title": "Error"
-          },
-          "secrets": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets",
-            "type": "array"
           },
           "workflows": {
             "default": [],
@@ -8669,6 +8669,18 @@
             "title": "Free",
             "type": "integer"
           },
+          "harness_sign_ins": {
+            "additionalProperties": {
+              "enum": [
+                "subscription",
+                "api key",
+                "missing"
+              ],
+              "type": "string"
+            },
+            "title": "Harness Sign Ins",
+            "type": "object"
+          },
           "hold": {
             "anyOf": [
               {
@@ -8695,13 +8707,6 @@
           "machine_id": {
             "title": "Machine Id",
             "type": "string"
-          },
-          "missing_secrets": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing Secrets",
-            "type": "array"
           },
           "name": {
             "anyOf": [
@@ -9004,28 +9009,24 @@
         "title": "RunnerRunStatus",
         "type": "object"
       },
-      "RunnerSecrets": {
-        "properties": {
-          "secrets": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets",
-            "type": "array"
-          }
-        },
-        "required": [
-          "secrets"
-        ],
-        "title": "RunnerSecrets",
-        "type": "object"
-      },
       "RunnerSeen": {
         "description": "A connected runner of a pool, as its last heartbeat advertised it.",
         "properties": {
           "free": {
             "title": "Free",
             "type": "integer"
+          },
+          "harness_sign_ins": {
+            "additionalProperties": {
+              "enum": [
+                "subscription",
+                "api key",
+                "missing"
+              ],
+              "type": "string"
+            },
+            "title": "Harness Sign Ins",
+            "type": "object"
           },
           "hold": {
             "anyOf": [
@@ -9046,13 +9047,6 @@
           "machine_id": {
             "title": "Machine Id",
             "type": "string"
-          },
-          "missing_secrets": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing Secrets",
-            "type": "array"
           },
           "runs": {
             "items": {
@@ -19909,46 +19903,6 @@
           }
         },
         "summary": "Runner Release Route Holds"
-      }
-    },
-    "/api/v1/runner/projects/{project}/secrets": {
-      "get": {
-        "description": "Name the secrets a project of the caller's pools needs on its runner.",
-        "operationId": "runner_secrets_api_v1_runner_projects__project__secrets_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunnerSecrets"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Runner Secrets"
       }
     },
     "/api/v1/runner/refusals/resolve": {

@@ -21,7 +21,7 @@ const KRYOPC: Schemas["RunnerOut"] = {
   last_seen: new Date().toISOString(),
   version: "0.15.0",
   hold: null,
-  missing_secrets: [],
+  harness_sign_ins: {},
   runs: [],
 };
 
@@ -51,7 +51,7 @@ function serve(factoryAdmin: boolean, canInvite = false) {
       return response(200).json([DOCKER]);
     }),
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
-      response(200).json({ workflows: [], secrets: [] }),
+      response(200).json({ workflows: [] }),
     ),
   );
   return asked;
