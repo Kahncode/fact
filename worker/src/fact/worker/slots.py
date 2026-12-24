@@ -19,8 +19,9 @@ that needs the runner (`fact.sdk.pool_holds`).
 
 The workspaces held are on disk (`<data_dir>/run/slots/<generation>-<pool>.json`, run id to workflow id), so a
 restarted runner still counts the runs it holds; the polls are only calls in flight, which a restart ends. A
-run that ended without a teardown (failed, or left for a person) keeps its files but not its slot: while every slot
-is held, the runner asks Temporal every `RECONCILE_S` which held runs are closed and frees theirs.
+run that ended without a teardown (failed, or left for a person) keeps its files but not its slot: the runner asks
+Temporal which held runs are closed and frees theirs, every `RECONCILE_S` while every slot is held, else every
+`RECONCILE_OPEN_S`.
 """
 
 import asyncio
@@ -117,11 +118,11 @@ class Slots:
         return 0 if self.on_hold() else self.machine.free()
 
     async def reserve(self, gate: Gate) -> Poll:
-        """Wait for the worker's turn to poll the pool's queue; while every slot is held, reconcile."""
+        """Wait for the worker's turn to poll the pool's queue; meanwhile, free the slots of closed runs."""
         gate.asking += 1
         try:
             while not self.machine.may_poll(self, gate):
-                await self.machine.reconcile_when_full()
+                await self.machine.reconcile_when_due()
                 await asyncio.sleep(POLL_S)
         finally:
             gate.asking -= 1

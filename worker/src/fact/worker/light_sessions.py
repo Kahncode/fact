@@ -21,8 +21,9 @@ from pathlib import Path
 from fact.core.light_sandbox import SESSION_MARKER
 from fact.core.live_sessions import end_all
 from fact.core.logging import get_logger
+from fact.core.runner_home import SLOTS_SUBDIR
 from fact.core.settings import Settings
-from fact.worker.runner_pools import SLOTS_SUBDIR, RunnerPools
+from fact.worker.runner_pools import RunnerPools
 from fact.worker.runners import docker_light
 from fact.worker.runners.base import RunnerError
 from fact.worker.runners.workspace_files import is_run_id, make_writable_and_retry, run_lock

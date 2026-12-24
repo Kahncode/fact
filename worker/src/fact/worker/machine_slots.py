@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 
 HEAD_START_S = 1.0  # how long a pool's poll is out before a less fair pool polls for the same slot
 RECONCILE_S = 30.0  # how often, while full, the runner asks Temporal which held runs are closed
+RECONCILE_OPEN_S = 3600.0  # and while a slot is free: a run kept as held keeps its sandbox (`fact.cli.kept_sandboxes`)
 
 
 class Poll(SlotPermit):
@@ -68,7 +69,7 @@ class MachineSlots:
     def __init__(self, size: int, *, clock: Callable[[], float] = time.monotonic) -> None:
         self.size, self.clock = size, clock
         self.pools: list[Slots] = []  # every pool served since the start: one left still holds its runs' slots
-        self._next_reconcile = 0.0
+        self._reconciled = float("-inf")
 
     def held(self) -> int:
         return sum(len(p.held) for p in self.pools)
@@ -88,10 +89,11 @@ class MachineSlots:
         now, turn = self.clock(), pool.turn()
         return not any(other.turn() < turn and other.has_turn(now) for other in self.pools if other is not pool)
 
-    async def reconcile_when_full(self) -> None:
-        """While every slot is held, free those of the runs whose workflow is closed, every `RECONCILE_S`."""
-        if self.held() < self.size or self.clock() < self._next_reconcile:
+    async def reconcile_when_due(self) -> None:
+        """Free the slots of the runs whose workflow is closed: every `RECONCILE_S` while full, else `RECONCILE_OPEN_S`."""
+        every = RECONCILE_S if self.held() >= self.size else RECONCILE_OPEN_S
+        if self.clock() < self._reconciled + every:
             return
-        self._next_reconcile = self.clock() + RECONCILE_S
+        self._reconciled = self.clock()
         for pool in self.pools:
             await pool.reconcile()

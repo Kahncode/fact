@@ -125,6 +125,8 @@ Every hour the newest generation's runner looks at each image its versions use (
 
 A build that fails leaves the current image in use, is logged and notifies nobody. When it failed is a file in `<data_dir>/run/sandbox-builds/failed/`, so the image is tried again a day later, a restart of the runner included, even when what made it due was a new stock image and neither image is a week old by then. The image a build replaced is named in `replaced/` there and removed, never by force, once no container uses it. The weekly build runs no requirements check: its Dockerfile passed it already.
 
+After a load that built an image, and after each check that built one again, the worker prunes Docker's build cache on rootless Docker alone (`worker/src/fact/worker/build_cache.py`), by the rules of the runner's cleanup pass ([factory CLI](factory-cli.md#what-a-runner-removes-by-itself)). A prune that fails is logged and never fails the build.
+
 In a GitHub runners job every image comes from GitHub's cache. One whose layers are a week old is built again at once without the cache, which writes fresh layers there.
 
 ## Without Docker

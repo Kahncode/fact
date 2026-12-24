@@ -9,7 +9,8 @@ the next load builds and checks it again.
 
 In a GitHub runners job (`cache="gha"`) every image comes from GitHub's cache, so one whose layers are more than a week
 old (`MAX_AGE`, by Docker's `.Created`) is built again at once without the cache, which writes fresh layers there. On a
-runner the weekly build goes on in the background instead (`sandbox_refresh`). The name-to-tag map lives in the
+runner the weekly build goes on in the background instead (`sandbox_refresh`), and a load that built an image then prunes
+the build cache where Docker is fact's alone (`build_cache`). The name-to-tag map lives in the
 worker process: every load computes it again, so losing it costs only the `docker image inspect` calls.
 """
 
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from fact.core.logging import get_logger
 from fact.core.sandboxes import SANDBOXES_SUBDIR
+from fact.worker.build_cache import prune_build_cache
 from fact.worker.sandbox_bake import bake
 from fact.worker.sandbox_needs import missing_requirements, requirements_message
 from fact.worker.sandboxes import (
@@ -71,15 +73,17 @@ async def _renew_if_old(build: SandboxBuild, cache: str, now: datetime) -> None:
         await build_image(build, cache, no_cache=True)
 
 
-async def _ensure(build: SandboxBuild, clis: Collection[str], cache: str | None) -> None:
+async def _ensure(build: SandboxBuild, clis: Collection[str], cache: str | None) -> bool:
+    """Build `build` and check it, unless its image exists; return whether it was built."""
     if await image_id(build.tag, build.folder) is not None:
         log.info("sandbox_reused", project=build.owner, sandbox=build.name, tag=build.tag)
-        return
+        return False
     await build_image(build, cache)
     if not build.is_stock:
         await _check(build, clis)
     if cache is not None:
         await _renew_if_old(build, cache, datetime.now(UTC))
+    return True
 
 
 async def build_sandboxes(
@@ -102,6 +106,7 @@ async def build_sandboxes(
     if not builds:
         return {}
     await check_docker(checkout)
-    for build in builds:
-        await _ensure(build, needs.get(build.name, ()), cache)
+    built = [await _ensure(build, needs.get(build.name, ()), cache) for build in builds]
+    if any(built) and cache is None:  # a GitHub runners job's machine is thrown away
+        await prune_build_cache(checkout)
     return {build.name: build.tag for build in builds if build.name in needs}

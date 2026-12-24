@@ -24,6 +24,7 @@ from pathlib import Path
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from fact.worker import sandboxes
+from fact.worker.build_cache import prune_build_cache
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.generation import Served, still_newest
 from fact.worker.project_version import ProjectWorkflows
@@ -55,6 +56,9 @@ class DockerImages:
 
     async def remove(self, ref: str) -> bool:
         return await sandboxes.remove_image(ref, self.cwd)
+
+    async def prune_cache(self) -> None:
+        await prune_build_cache(self.cwd)
 
 
 def served_builds(versions: Iterable[ProjectWorkflows]) -> list[SandboxBuild]:
@@ -102,14 +106,17 @@ class SandboxRefresh:
             await asyncio.sleep(interval)
 
     async def check(self) -> None:
-        """Build again each image a week old (the stock image first), then remove the replaced ones no container uses."""
+        """Build again each image a week old (the stock image first), then remove the replaced ones and prune the cache."""
         unique = {build.tag: build for build in self._builds()}
-        stock_built = False
+        stock_built = any_built = False
         for build in sorted(unique.values(), key=lambda b: not b.is_stock):
             if await self._due(build, stock_built=stock_built):
                 built = await self._build(build)
+                any_built = any_built or built
                 stock_built = stock_built or (built and build.is_stock)
         await self._remove_replaced()
+        if any_built:
+            await self._docker.prune_cache()
 
     async def _due(self, build: SandboxBuild, *, stock_built: bool) -> bool:
         created = await self._docker.created(build.tag)

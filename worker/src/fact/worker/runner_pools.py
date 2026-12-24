@@ -29,6 +29,7 @@ from pathlib import Path
 from fact.core.logging import get_logger
 from fact.core.pools import pool_owner, pool_slug
 from fact.core.runner_auth import NO_POOL
+from fact.core.runner_home import SLOTS_SUBDIR, SOURCE_OWNER
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.worker.machine_slots import MachineSlots
@@ -37,8 +38,6 @@ from fact.worker.slots import Slots
 from temporalio.client import Client
 
 log = get_logger(__name__)
-
-SLOTS_SUBDIR = "run/slots"  # `<data_dir>/run/slots/<generation>-<project>.<pool>.json`: the workspaces each holds
 
 
 def wanted(settings: Settings, named: tuple[str, ...]) -> dict[str, RunnerPool]:
@@ -91,7 +90,7 @@ class RunnerPools:
         self._clients = clients
         self._size = slots
         self._folder: Path = settings.data_dir / SLOTS_SUBDIR
-        self._owner, self._on_hold = generation or "source", on_hold
+        self._owner, self._on_hold = generation or SOURCE_OWNER, on_hold
         self._named = named
         self._left: dict[str, tuple[Slots, RunnerPool]] = {}  # no longer served: taken back if joined again
         self.settings = settings  # as last read (`reread`)

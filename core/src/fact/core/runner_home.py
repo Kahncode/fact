@@ -26,6 +26,9 @@ from fact.core.pools import pool_slug
 DATA_DIR_VAR = "FACT_DATA_DIR"
 APP_FOLDER = "fact"
 POOLS_DIR = "pools"  # `pools/<project>.<pool>.env`, beside `fact.yaml`
+# in `data_dir`, `<generation, or SOURCE_OWNER>-<project>.<pool>.json`: the workspaces each runner process holds
+SLOTS_SUBDIR = "run/slots"
+SOURCE_OWNER = "source"  # a runner process of no generation, run from the source tree
 HEARTBEATS_SUBDIR = "run/heartbeats"  # in `data_dir`, `<generation>.json`: each runner process's last heartbeat
 
 

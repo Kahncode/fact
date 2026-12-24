@@ -12,11 +12,14 @@ workspace folder, `<workspaces_dir>/<run_id>`. Either holds `SESSION_MARKER`, wh
 live processes' relay records (`fact.core.live_sessions`, a relay ends on its record's removal), kills every process
 whose working directory is in the folder (the relay, its `claude` and what they started there: never a process of
 another session, whose folder is another), prints their pids, then deletes the folder.
+
+On the runner's disk, `<workspaces_dir>/.light/<container>` holds when a session last used the container (`last_used`), and
+the lock beside it (`lock_file`) makes its start, its idle stop and its removal by the runner's cleanup take turns.
 """
 
 import hashlib
 from collections.abc import Iterable
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from fact.core.pools import pool_slug
 from fact.core.sandboxes import HASH_CHARS
@@ -24,6 +27,7 @@ from fact.core.sandboxes import HASH_CHARS
 LIGHT_PREFIX = "fact-light-"  # a pool's shared light container and its volume
 LABEL_LIGHT = "fact.light"  # the pool key, on a shared light container and its volume
 SESSIONS = PurePosixPath("/workspace")  # in a shared light container: one folder per session, `<run_id>`
+USED_DIR = ".light"  # under `workspaces_dir`: when each shared container was last used, and its lock
 SESSION_MARKER = ".fact-session"  # in a session folder: a chat's, deleted at its run's end
 END_SESSION = (
     'rm -f "$0"/.fact-harness/live/relay-*.json; '
@@ -43,3 +47,23 @@ def light_container(pool: str, parts: Iterable[str]) -> str:
 def session_root(run_id: str) -> PurePosixPath:
     """Return a session's folder in its shared light container."""
     return SESSIONS / run_id
+
+
+def used_file(workspaces_dir: Path, container: str) -> Path:
+    """Return the file holding when a session last used the container (epoch seconds)."""
+    return workspaces_dir / USED_DIR / container
+
+
+def lock_file(workspaces_dir: Path, container: str) -> Path:
+    """Return the container's lock file, its folder made."""
+    used = used_file(workspaces_dir, container)
+    used.parent.mkdir(parents=True, exist_ok=True)
+    return used.with_name(f".{container}.lock")
+
+
+def last_used(workspaces_dir: Path, container: str) -> float | None:
+    """Return when a session last used the container; None when the runner has no record of it."""
+    try:
+        return float(used_file(workspaces_dir, container).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None

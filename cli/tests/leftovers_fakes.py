@@ -2,12 +2,13 @@
 
 import json
 import os
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
 from fact.cli import version_venvs
-from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Volume
+from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, LabeledContainer, Volume
 from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.sandboxes import image_tag, stock_tag
@@ -44,6 +45,21 @@ class FakeDocker(DockerCli):
     def created_images(self, prefix: str) -> list[tuple[str, datetime]]:
         refs = [i.ref for i in self.images_ if i.ref.startswith(prefix)]
         return [(ref, datetime.fromtimestamp(self.created.get(ref, LONG_AGO), UTC)) for ref in refs]
+
+    def labeled_containers(self) -> list[LabeledContainer]:
+        """Return every run's container as changed just now: none is idle (`test_kept_sandboxes.py` has those)."""
+        now = datetime.fromtimestamp(NOW, UTC)
+        return [
+            LabeledContainer(c.name, c.run_label, "", running=True, changed=now)
+            for c in self.containers_
+            if c.run_label
+        ]
+
+    def volumes_created(self, names: Iterable[str]) -> dict[str, datetime]:
+        return dict.fromkeys(names, datetime.fromtimestamp(NOW, UTC))
+
+    def output(self, args: Sequence[str]) -> str:  # noqa: ARG002 - `docker info` of no rootless daemon
+        return ""
 
     def remove_image(self, ref: str) -> None:
         self.images_ = [i for i in self.images_ if i.ref != ref]

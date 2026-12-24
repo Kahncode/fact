@@ -33,6 +33,7 @@ class FakeImages(DockerImages):
         self.in_use: set[str] = set()
         self.built: list[str] = []
         self.removed: list[str] = []
+        self.prunes = 0
 
     async def created(self, tag: str) -> datetime | None:
         return self.tags[tag][1] if tag in self.tags else None
@@ -53,6 +54,9 @@ class FakeImages(DockerImages):
         self.removed.append(ref)
         return True
 
+    async def prune_cache(self) -> None:
+        self.prunes += 1
+
 
 def _refresh(tmp_path: Path, images: FakeImages, clock: Clock) -> SandboxRefresh:
     return SandboxRefresh(tmp_path, lambda: [PLAIN, ON_STOCK, STOCK], docker=images, now=clock)
@@ -68,6 +72,7 @@ async def test_an_image_a_week_old_is_built_again_the_stock_image_first_then_tho
 
     assert images.built == [STOCK_SANDBOX, "box"]  # `plain` starts from another image, and is two days old
     assert images.removed == ["sha256:0", "sha256:1"]  # the images they replaced, no container using them
+    assert images.prunes == 1  # once for the pass
 
 
 async def test_a_failed_build_keeps_the_image_and_is_tried_again_a_day_later_after_a_restart_too(

@@ -12,8 +12,10 @@ part shares its rules with `fact cleanup`:
 - their project versions' checkouts (`pinned/projects/<project>/<sha>`, `fact.cli.cleanup_pins`);
 - the logs of the generations that are gone (`fact.cli.cleanup_logs`);
 - what uv's cache holds for the commits no installed version is (`fact.cli.version_cache`);
-- in Docker: the workspaces of runs that ended over 7 days ago (`fact.cli.ended_workspaces`), then the
-  harness and betterleaks volumes and sandbox images no remaining version uses (`fact.cli.sandbox_versions`).
+- in Docker: the workspaces of runs that ended over 7 days ago (`fact.cli.ended_workspaces`), an installed runner's
+  sandboxes idle 3 days that no run holds (`fact.cli.kept_sandboxes`), then the harness and betterleaks volumes and
+  sandbox images no remaining version uses (`fact.cli.sandbox_versions`), and last, where Docker is rootless, the old
+  build cache (`fact.cli.build_cache`).
 
 A version, pin or checkout no record names yet is kept while it is recent (`cleanup_pins.ORPHAN_GRACE_S`): a version
 being installed, or prepared again for a rollback, is touched, so it is never taken for a drained one. A sandbox image
@@ -32,10 +34,12 @@ from pathlib import Path
 import httpx
 from fact.cli import sandbox_docker, version_venvs
 from fact.cli.api_client import HTTP_TIMEOUT_S
+from fact.cli.build_cache import prune_build_cache
 from fact.cli.cleanup_logs import clean_logs
 from fact.cli.cleanup_pins import ORPHAN_GRACE_S, Decision, State, recent, sweep_pins
 from fact.cli.drainage import CannotTell
 from fact.cli.ended_workspaces import AskEnded, asker, clean_ended_workspaces
+from fact.cli.kept_sandboxes import clean_kept_sandboxes
 from fact.cli.processes import RunDir
 from fact.cli.removal import Report, delete, is_trash, prune_worktrees, remove_checkout
 from fact.cli.sandbox_cleanup import find_sandboxes
@@ -115,7 +119,8 @@ def sweep(  # noqa: PLR0913
     clean_logs(settings, run_dir, report)
     if machine.packaged:
         bound_cache(version_venvs.cache_dir(settings), lambda: _installed(settings), report)
-    _clean_docker(settings, machine, report, docker=docker, ask=ask_ended, now=now)
+    held_by = [g.id for g in remaining]
+    _clean_docker(settings, machine, report, docker=docker, ask=ask_ended, held_by=held_by, now=now)
 
 
 def _versions(settings: Settings) -> list[Path]:
@@ -144,19 +149,33 @@ def _installed(settings: Settings) -> set[str]:
 
 
 def _clean_docker(  # noqa: PLR0913
-    settings: Settings, machine: Machine, report: Report, *, docker: DockerCli, ask: AskEnded, now: float
+    settings: Settings,
+    machine: Machine,
+    report: Report,
+    *,
+    docker: DockerCli,
+    ask: AskEnded,
+    held_by: Collection[str],
+    now: float,
 ) -> None:
-    """Remove the ended runs' workspaces, then the tools volumes and images no remaining version uses."""
+    """
+    Remove the ended runs' workspaces and old kept sandboxes, what no remaining version uses, and old build cache.
+
+    `held_by`: the generations left, whose runs keep their sandboxes.
+    """
     found = find_sandboxes(docker, report)
     containers = clean_ended_workspaces(settings, report, ask, docker, found)
     if found is None:
         return  # Docker is not running: the next pass removes the rest
+    if machine.packaged:
+        clean_kept_sandboxes(settings, report, docker, held_by, now)
     kept = _kept_by_versions(settings, machine, report)
     clean_harness(report, docker, found.harness, kept.factory)
     if found.betterleaks:
         clean_betterleaks(report, docker, found.betterleaks, kept.betterleaks)
     if kept.tags is not None and (young := _young_images(docker, report, now)) is not None:
         clean_images(report, docker, found.images, kept.tags | young, [*containers, *found.others])
+    prune_build_cache(report, docker)
 
 
 def _kept_by_versions(settings: Settings, machine: Machine, report: Report) -> Kept:
