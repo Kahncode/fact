@@ -190,6 +190,13 @@ def authenticator(settings: Settings, sessions: async_sessionmaker[AsyncSession]
     return auth
 
 
+def signing_secret(settings: Settings) -> str | None:
+    """Return the secret that signs the sessions: `fact dev`'s token in dev, else `session_secret`, None without one."""
+    if settings.is_dev_environment():
+        return ensure_local_token(settings)
+    return settings.session_secret.get_secret_value() if settings.session_secret is not None else None
+
+
 def url_signer(settings: Settings) -> URLSigner:
     """
     Sign the local artifact store's presigned URLs with the API's secret.
@@ -197,8 +204,4 @@ def url_signer(settings: Settings) -> URLSigner:
     That is `fact dev`'s token in dev, else `session_secret`, else a key of this process (its URLs then end with it,
     and the runner asks again).
     """
-    if settings.is_dev_environment():
-        return URLSigner(ensure_local_token(settings))
-    if settings.session_secret is not None:
-        return URLSigner(settings.session_secret.get_secret_value())
-    return URLSigner(secrets.token_hex(32))
+    return URLSigner(signing_secret(settings) or secrets.token_hex(32))

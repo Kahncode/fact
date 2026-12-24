@@ -30,7 +30,7 @@ Any header, query parameter or JSON key whose name looks secret is masked, howev
 
 Numbers under a name holding `tokens` stay readable, since `input_tokens` is a count. A validation error's rejected value is masked when its field is secret or when the whole body was refused as text.
 
-The byte paths log at debug level without headers or bodies: the presigned and artifact routes, every runner route (the heartbeat included) and the step output streams. They are thousands of requests a day whose bodies are files, and at INFO their lines are not written at all.
+The byte paths log at debug level without headers or bodies: the presigned and artifact routes, every runner route (the heartbeat included) and the step output streams. They are thousands of requests a day whose bodies are files, and at INFO their lines are not written at all. An open tab's word of what it shows (`/account/views/`), sent twice a minute, logs the same way.
 
 `FACT_LOG_LEVEL=DEBUG` shows them with their timings.
 

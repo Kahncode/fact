@@ -45,5 +45,6 @@ export const LIMITS = {
   StepUpdate: { harness_version: 100, served_model: 100 },
   StopIn: { reason: 4000 },
   "VersionRepositories-Input": { config_version: 64 },
+  ViewIn: { chat_run_id: 64 },
   fact__api__run_schemas__OutputIn: { state: 20 },
 } as const;

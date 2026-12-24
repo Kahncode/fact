@@ -58,7 +58,7 @@ Generate three secrets, each with `python -c "import secrets; print(secrets.toke
 
 | Secret | Variable | What it does |
 | --- | --- | --- |
-| Session secret | `FACT_SESSION_SECRET` | Signs the UI's session cookie; replacing it signs everyone out |
+| Session secret | `FACT_SESSION_SECRET` | Signs the UI's session cookie; replacing it signs everyone out, and each notified device subscribes again at its next visit |
 | Service token | `FACT_SERVICE_TOKEN` | What the task sync sends to the API. Anyone holding it can act as the factory: never put it in the UI or a log |
 | Webhook secret | `FACT_GITHUB_WEBHOOK_SECRET` | Signs the GitHub App's deliveries |
 

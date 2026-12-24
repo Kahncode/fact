@@ -1716,6 +1716,31 @@
         "title": "DemoOut",
         "type": "object"
       },
+      "DeviceIn": {
+        "properties": {
+          "credentials": {
+            "$ref": "#/components/schemas/PushCredentials"
+          }
+        },
+        "required": [
+          "credentials"
+        ],
+        "title": "DeviceIn",
+        "type": "object"
+      },
+      "DeviceOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "DeviceOut",
+        "type": "object"
+      },
       "DraftDiscarded": {
         "properties": {
           "cancelled": {
@@ -6357,6 +6382,46 @@
           "ca_cert"
         ],
         "title": "PublicTemporalOut",
+        "type": "object"
+      },
+      "PushCredentials": {
+        "description": "A browser's `PushSubscription`: where to send, and the keys that encrypt for it.",
+        "properties": {
+          "auth_secret": {
+            "maxLength": 100,
+            "title": "Auth Secret",
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 2000,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 200,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth_secret"
+        ],
+        "title": "PushCredentials",
+        "type": "object"
+      },
+      "PushKeyOut": {
+        "properties": {
+          "public_key": {
+            "title": "Public Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "title": "PushKeyOut",
         "type": "object"
       },
       "QueuedMessage": {
@@ -13322,6 +13387,31 @@
         "title": "VersionsOut",
         "type": "object"
       },
+      "ViewIn": {
+        "properties": {
+          "chat_run_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Run Id"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "in_use"
+        ],
+        "title": "ViewIn",
+        "type": "object"
+      },
       "VisibilityChange": {
         "properties": {
           "visibility": {
@@ -13918,6 +14008,219 @@
           }
         },
         "summary": "Revoke Api Token"
+      }
+    },
+    "/api/v1/account/devices": {
+      "post": {
+        "operationId": "add_device_api_v1_account_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Device"
+      }
+    },
+    "/api/v1/account/devices/{device_id}": {
+      "delete": {
+        "operationId": "remove_device_api_v1_account_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Device"
+      },
+      "put": {
+        "operationId": "update_device_api_v1_account_devices__device_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Device"
+      }
+    },
+    "/api/v1/account/push-key": {
+      "get": {
+        "operationId": "push_key_api_v1_account_push_key_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKeyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Push Key"
+      }
+    },
+    "/api/v1/account/views/{view_id}": {
+      "delete": {
+        "operationId": "close_view_api_v1_account_views__view_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "view_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "View Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close View"
+      },
+      "put": {
+        "operationId": "set_view_api_v1_account_views__view_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "view_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "View Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set View"
       }
     },
     "/api/v1/admin/halt": {
@@ -19068,6 +19371,17 @@
         "summary": "Get Workflow Insights"
       }
     },
+    "/api/v1/push/deliveries": {
+      "post": {
+        "operationId": "deliver_due_api_v1_push_deliveries_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Deliver Due"
+      }
+    },
     "/api/v1/run-records": {
       "post": {
         "operationId": "create_run_api_v1_run_records_post",
@@ -21057,7 +21371,7 @@
     },
     "/api/v1/runs/{run_id}/messages/{key}": {
       "put": {
-        "description": "Add a message to the run's task's conversation, once per key: recording it again returns the first.\n\nA new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it\nonce the session waits).",
+        "description": "Add a message to the run's task's conversation, once per key: recording it again returns the first.\n\nA new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it\nonce the session waits). It is on the devices of who wrote in the chat at once (`fact.api.push`).",
         "operationId": "record_message_api_v1_runs__run_id__messages__key__put",
         "parameters": [
           {
@@ -22414,7 +22728,7 @@
     },
     "/api/v1/stream": {
       "get": {
-        "description": "Change hints of the topics named, one `message` event per changed row: data `{\"type\", \"id\", \"project\", \"run\"}`.\n\nA topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every\nproject's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,\nfor the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.\n\nWithout signing in, name exactly one topic, `project:<name>` of a public project (else 401, or 404 for a private,\ninternal or unknown one); the stream ends at the first hint after the project stops being public, and past\n`api.anonymous_stream_limit` anonymous streams open at once the next is refused (429).",
+        "description": "Change hints of the topics named, one `message` event per changed row: data `{\"type\", \"id\", \"project\", \"run\"}`.\n\nA topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every\nproject's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,\nfor the shell's badge on any page); no topic, or an unknown one, is refused (400).\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.\n\nWithout signing in, name exactly one topic, `project:<name>` of a public project (else 401, or 404 for a private,\ninternal or unknown one); the stream ends at the first hint after the project stops being public, and past\n`api.anonymous_stream_limit` anonymous streams open at once the next is refused (429).",
         "operationId": "change_stream_api_v1_stream_get",
         "parameters": [
           {

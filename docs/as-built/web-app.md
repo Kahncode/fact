@@ -16,7 +16,7 @@ The fonts are npm packages bundled into the build, so no request goes to a font 
 
 `pnpm dev:hosted` (`web/vite.hosted.ts`) proxies `/api` to `app.sofact.dev` instead, with the person's API token as the Bearer token. It drops cookies both ways, since a browser shares them between the ports of a host, and refuses calls from another origin, which the token would otherwise authenticate.
 
-A pinned factory and the `api` image serve the built UI from `web/dist`, which is never committed. The API answers `index.html` for any path no route takes outside `/api`, so a reload or a shared link opens the app there. An unknown API path still answers 404 JSON. `index.html` is sent with `Cache-Control: no-cache`, both at `/` and as the fallback for a UI route, so a browser asks for it again on every load and a reload after a deploy gets the new bundles it names; the other files keep their headers.
+A pinned factory and the `api` image serve the built UI from `web/dist`, which is never committed. The API answers `index.html` for any path no route takes outside `/api`, so a reload or a shared link opens the app there. An unknown API path still answers 404 JSON. `index.html` is sent with `Cache-Control: no-cache`, both at `/` and as the fallback for a UI route, so a browser asks for it again on every load and a reload after a deploy gets the new bundles it names; so are the service worker (`sw.js`) and the manifest, by Vite's servers too, so a deploy's worker replaces the last one at the next visit. The other files keep their headers.
 
 The UI speaks to the API only over HTTP.
 
@@ -137,7 +137,7 @@ Until the API answers, the viewer may only read, so nothing is offered that they
 
 `read` shows every page but Settings, AI edit and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read. `write` enables the actions and the setup page. `admin` adds Settings, the Danger zone, AI edit and the actions on a project's problems.
 
-Signed out, the switcher, the notifications and desktop notifications are gone too.
+Signed out, the switcher, the notifications and Notify this device are gone too.
 
 An admin page shows "not found" to anyone who is not a factory admin, and the API refuses them its reads anyway.
 
@@ -159,11 +159,19 @@ The image's build uploads source maps when it has `SENTRY_AUTH_TOKEN` and delete
 
 PostHog gets pageviews alone, by route template, so no project, task or run name leaves the browser. Every other event is the API's ([observability](observability.md)). The person is fact's user id; a signed-out visitor is counted without cookies.
 
-## Desktop notifications
+## Notify this device
 
-While the app is open, each new notification shows as a desktop notification, and clicking it opens the item. Permission is asked once, at the first click or key press, because browsers ignore a request no gesture made.
+The user menu's switch (`components/shell/notify-device.tsx`, over `lib/notified-device.ts`) asks the browser's permission, registers the service worker, subscribes the browser to push with the API's public key and sends the subscription to the API. Turning it off, or signing out, removes both. What is sent and when is the API's ([On a device](gates-and-notifications.md#on-a-device)).
 
-The app reads the newest 20 on each hint and shows those whose id is above the newest it has seen; ids only grow, so nothing is stored. What was there when the app opened is not news. A burst is paged back, up to 50 pages, until it meets a known one.
+- **At each load** the app compares its subscription's key with the API's, and subscribes again when the key changed or the API no longer has the device.
+- **No switch** shows when `GET /account/push-key` is refused: signed out, with an API token (`pnpm dev:hosted`), on a factory with no session secret. The demo has none either.
+- **In view**: each open tab says every 30 seconds, and as soon as it changes, whether it is visible and was used in the last 2 minutes, and which chat it shows (`lib/in-view.ts`). A tab that closes or is hidden takes its word back.
+
+The service worker, `web/public/sw.js`, shows, replaces and closes the one notification, whose tag is always `fact`, and opens its target. An open window goes there through the router, never by a reload, which would lose a message half written. The worker caches nothing.
+
+At zero it shows the notification once more, silently, before it closes it. Why: Safari ends the subscription of a site whose push messages show nothing.
+
+`web/public/manifest.webmanifest` and the worker make fact installable. Browsers offer push and installing only over HTTPS or on localhost.
 
 ## Tests
 

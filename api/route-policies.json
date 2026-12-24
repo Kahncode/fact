@@ -18,6 +18,42 @@
     "policy": "account"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/account/devices",
+    "class": "user",
+    "policy": "account"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/account/devices/{device_id}",
+    "class": "user",
+    "policy": "account"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/account/devices/{device_id}",
+    "class": "user",
+    "policy": "account"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/account/push-key",
+    "class": "user",
+    "policy": "account"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/account/views/{view_id}",
+    "class": "user",
+    "policy": "account"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/account/views/{view_id}",
+    "class": "user",
+    "policy": "account"
+  },
+  {
     "method": "DELETE",
     "path": "/api/v1/admin/halt",
     "class": "user",
@@ -592,6 +628,12 @@
     "path": "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/push/deliveries",
+    "class": "service",
+    "policy": "service"
   },
   {
     "method": "POST",

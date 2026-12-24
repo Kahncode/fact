@@ -48,7 +48,7 @@ A policy (`api/src/fact/api/auth/policy.py`) is a dependency that carries its da
 | `home_admin()` | a person who is `admin` on the home repository on GitHub now |
 | `pool_writer()` | a runner of the path's pool, an admin of its project, or a factory admin |
 | `factory_admin()` | a factory admin or the service |
-| `account()` | a person's own session: their API tokens' routes; never an API token or the service |
+| `account()` | a person's own session: the routes of their API tokens, devices and open tabs; never an API token or the service |
 | `project(action, resolver)` | whoever may `read`, `write` or `admin` the project the resolver finds |
 
 A `user` route that names a project, run, task, gate, step or artifact declares `project(...)`: `read` or `admin` on a GET, `write` or `admin` otherwise.

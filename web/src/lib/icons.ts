@@ -5,6 +5,7 @@ import {
   Menu,
   Ban,
   CalendarClock,
+  Bell,
   BotMessageSquare,
   ChartNoAxesCombined,
   CirclePlay,
@@ -131,6 +132,7 @@ export const Icons = {
   signOut: LogOut,
   user: User, // a session without an account: local `fact dev`
   apiTokens: Key, // a person's API tokens (`/account/api-tokens`), the user menu's API tokens
+  notify: Bell, // the user menu's Notify this device
   admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin
   dangerZone: OctagonAlert, // the factory's halt and Stop all: Admin's Danger zone
   // actions: a button that does something gets its verb's icon before its label (navigation and Cancel get none)

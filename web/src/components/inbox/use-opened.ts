@@ -52,7 +52,7 @@ export function useOpened(
   const keptRead = readHere?.id === selected ? readHere : undefined;
   const inList = items.find((item) => item.id === selected);
   const listed = keptRead ?? (inList && shown(inList.id) ? inList : undefined);
-  // An item outside the shown list (another filter's, another project's, or opened from a desktop notification)
+  // An item outside the shown list (another filter's, another project's, or opened from a device's notification)
   // is read on its own.
   const single = useQuery({
     ...notificationQuery(selected ?? 0, project),

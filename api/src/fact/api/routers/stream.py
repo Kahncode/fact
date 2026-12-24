@@ -88,7 +88,7 @@ async def change_stream(
 
     A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every
     project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,
-    for the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).
+    for the shell's badge on any page); no topic, or an unknown one, is refused (400).
     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
     the client refetches what it shows.
 
