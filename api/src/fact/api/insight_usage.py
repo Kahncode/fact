@@ -15,7 +15,11 @@ from fact.core.step_usage import StepCost, route, total
 
 
 def step_cost(step: Step) -> StepCost:
-    """Read one step row's usage; its duration does not count here (Insights count machine time apart)."""
+    """
+    Read what Insights count of one step row's usage: its tokens and its cost.
+
+    Its duration counts apart, as machine time; its turns, peak context and name are not read (`insights.STEP_COLUMNS`).
+    """
     return StepCost(
         stage=step.stage_id,
         attempt=step.attempt,
@@ -26,10 +30,6 @@ def step_cost(step: Step) -> StepCost:
         cache_read=step.cache_read_tokens or 0,
         cache_write=step.cache_write_tokens or 0,
         cost=None if step.cost_usd is None else Decimal(step.cost_usd),
-        partial=bool(step.usage_partial),
-        turns=step.turns,
-        peak_context=step.peak_context_tokens,
-        name=step.name,
     )
 
 
