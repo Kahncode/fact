@@ -151,7 +151,7 @@ def test_a_breaking_deploy_stops_every_run_before_it_deploys(api: FakeApi) -> No
     assert breaking_deploy.held(NEW, OLD, VERSION_URL, step) == 0
 
     assert seen == [["POST", "GET", "GET"]]  # prepared, then waited until no run is open
-    assert api.open  # a runner carries it out once it serves the new version
+    assert api.open  # never withdrawn: the new API carries it out at its start
     assert api.calls == ["POST", "GET", "GET"]
 
 
