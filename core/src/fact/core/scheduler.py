@@ -3,7 +3,7 @@ The scheduler's contract: the candidates `start_next` reads from the task mirror
 
 `start_next(project)` (`fact.api.scheduler`, in the API process) picks the project's pool that takes its next run
 (`fact.core.pool_choice`), reads the project's ready tasks from the task mirror,
-orders them with `start_order` (`fact.core.start_queue`: effective priority, stored in the mirror, then id), re-reads
+orders them with `start_order` (`fact.core.start_queue`: priority, then id), re-reads
 each candidate in turn and starts the first still valid through the same code as `POST /runs` with
 `scheduled: true`. No Temporal workflow or activity is involved: Temporal runs only project workflows.
 
@@ -58,7 +58,6 @@ class ReadyTask(_Model):
     task_key: str
     task_id: str
     priority: Priority = "medium"
-    effective_priority: Priority = "medium"  # the highest of its own and that of every ready task waiting on it
     waiting_on: list[str] = Field(default_factory=list)  # dependencies not done yet
     gated_by: str | None = None  # the nearest ancestor not marked ready
     failed_runs: int = 0  # failed runs in a row, counted since the last run a person started

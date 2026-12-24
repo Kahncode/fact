@@ -43,7 +43,7 @@ async def hydrate(
             issue = await judge(client, app, issue)
     now = now or datetime.now(UTC)
     row = await find(session, key)
-    before = references(row)  # what it named before: a row it no longer names may lose its priority, or go
+    before = references(row)  # what it named before: a row it no longer names may go
     if issue is None:
         kept = row is not None and not await remove(session, row)  # a task a run references stays, closed
         log.info("task_hydrated_gone", task_key=key, kept=kept)

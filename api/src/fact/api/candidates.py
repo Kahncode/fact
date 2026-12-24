@@ -12,7 +12,7 @@ with a run in progress and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`), and holds one a chat is open on
 (CHAT_OPEN, `fact.api.open_chats`) when nothing else holds the task itself.
 
-`candidates` is a project's first `CANDIDATES` tasks nothing holds, in start order (`fact.core.start_queue.start_order`: effective priority, then id). It reads them a page
+`candidates` is a project's first `CANDIDATES` tasks nothing holds, in start order (`fact.core.start_queue.start_order`: priority, then id). It reads them a page
 at a time (`fact.api.mirror.reads.candidate_rows`, which leaves out in SQL what holds a task by itself), a few pages at
 most, so a pass costs the same however many tasks are ready. The preview (`ready_tasks`) reads its first `PREVIEWED`
 ready tasks the same way, held ones included, and counts the others. The mirror may be stale: `start_next` re-reads each
@@ -81,7 +81,6 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         task_key=row.key,
         task_id=parse_key(row.key).id,
         priority=row.priority,  # type: ignore[arg-type]
-        effective_priority=row.effective_priority,  # type: ignore[arg-type]
         waiting_on=list(row.waiting_on or []),
         gated_by=gated_by,
         hold=project_hold(member) or own,

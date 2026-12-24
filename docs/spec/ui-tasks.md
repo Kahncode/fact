@@ -33,7 +33,7 @@ Every view uses one table with the same columns:
 | --- | --- |
 | Task | Its key and title |
 | Status | Its [state](#task-state) and, under it, what holds it or what its run does |
-| Priority | Its priority, with the effective one beside it when higher |
+| Priority | Its priority |
 | Type | Work type and complexity |
 | Runs | The task's runs added up: count, machine time and known cost, "+?" when some cost is unknown, what waited on a person in a tooltip. It sorts by cost |
 

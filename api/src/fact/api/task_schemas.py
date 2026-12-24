@@ -61,8 +61,8 @@ class TaskOut(BaseModel):
 
     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its
-    newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
-    queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
+    newest run (None for a task fact never ran, and in Mark ready's answer). Its place in the
+    queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) comes from the mirror and the scheduler's
     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
     None in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are
     the structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`
@@ -85,7 +85,6 @@ class TaskOut(BaseModel):
     last_run: TaskRun | None = None
     # its newest run that is not a chat's, when `last_run` is one: why a held task is held (`fact.api.task_chat_runs`)
     last_work_run: TaskRun | None = None
-    effective_priority: str | None = None  # the highest of its own and that of every ready task waiting on it
     queue: TaskQueue | None = None
     position: int | None = None  # its place in the scheduler's start order, from 1, while `queue` is `next`
     hold: Hold | None = None  # the scheduler's: a paused or incompatible project hides the task's own
@@ -146,7 +145,6 @@ class TaskOut(BaseModel):
 
 # what only the mirror and the scheduler's preview know of a task its tracker shows
 _FROM_MIRROR = (
-    "effective_priority",
     "queue",
     "position",
     "hold",

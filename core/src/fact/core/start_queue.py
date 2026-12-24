@@ -2,7 +2,7 @@
 The order of a scheduler's next starts, and why each waits: `queue`, what `fact scheduler status` shows.
 
 It is pure and deterministic. The runs asking for a slot come first, oldest first, then every candidate in start order.
-Each project's candidates are ordered on their own (`start_order`: effective priority, then id); the projects take
+Each project's candidates are ordered on their own (`start_order`: priority, then id); the projects take
 turns, the one with the fewest active runs first (then by name), each offering its next task to its own pools: the
 pool `fact.core.pool_choice` picks, as `start_next` does, or why none takes it.
 """
@@ -26,9 +26,9 @@ from fact.core.types import PRIORITIES
 
 
 def start_order(task: ReadyTask) -> tuple[int, int, str]:
-    """Effective priority, then the issue number (an internal task after every issue), then id."""
+    """Priority, then the issue number (an internal task after every issue), then id."""
     number = int(task.task_id) if task.task_id.isdigit() else 1 << 30
-    return PRIORITIES.index(task.effective_priority), number, task.task_id
+    return PRIORITIES.index(task.priority), number, task.task_id
 
 
 FACTORY_HELD = "held by a factory problem: see Home"  # the Refusals card, on Home, says what and who fixes it

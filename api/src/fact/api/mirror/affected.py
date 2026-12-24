@@ -2,22 +2,17 @@
 The rows a change to some tasks can move, read a generation at a time: what an incremental `derived.refresh` works on.
 
 A change is given as two sets of keys: the rows that *changed* (any field: a hydrated issue, a created, closed or
-deleted task), and the rows they *referenced* before or after it (parent, sub-issues, blockers, `Depends on`, what
-they waited on), whose state a hydrate writes too and whose priority a changed row may have raised. By the rules of
-`fact.api.mirror.compute`:
-
-- `waiting_on` (with `gated_by` and the `waits_on_*`) moves for a changed row and every descendant (a task inherits its ancestors' blockers and
-  `Depends on`), and for any changed or referenced row's waiters: the rows listing it as a blocker or in `Depends on`
-  with their descendants, and the rows listing it as a sub-issue. Its context is each of those rows' ancestors and
-  what they and their ancestors reference.
-- `effective_priority` moves for every row reachable along `waiting_on` from the rows above, before and after the
-  change; it is recomputed from those rows and every row of their project that waits on them, directly or not.
+deleted task), and the rows they *referenced* before or after it (parent, sub-issues, blockers, `Depends on`), whose
+state a hydrate writes too. By the rules of `fact.api.mirror.compute`, what blocks a task (`waiting_on`, `gated_by`, the
+`waits_on_*`) moves for a changed row and every descendant (a task inherits its ancestors' blockers and `Depends on`),
+and for any changed or referenced row's waiters: the rows listing it as a blocker or in `Depends on` with their
+descendants, and the rows listing it as a sub-issue. Its context is each of those rows' ancestors and what they and
+their ancestors reference.
 
 A reverse lookup ("who lists X as a blocker") is a SQL filter on a list's JSON text, a superset the rows read then
 confirm, never a read of every row.
 """
 
-from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
@@ -28,8 +23,6 @@ from sqlalchemy import ColumnElement, String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 CHUNK = 100  # keys per query: a filter of a few hundred `LIKE`s stays cheap to plan
-
-LISTS = ("sub_issues", "blockers", "depends_on", "waiting_on")
 
 
 def lowered(keys: Iterable[str | None]) -> set[str]:
@@ -49,10 +42,10 @@ def lists_any(column: ColumnElement[object], keys: Iterable[str]) -> ColumnEleme
 
 
 def references(row: MirroredTask | None) -> set[str]:
-    """Keys the row names: its parent, sub-issues, blockers, `Depends on` and what it waits on, lower-cased."""
+    """Keys the row names: its parent, sub-issues, blockers and `Depends on`, lower-cased."""
     if row is None:
         return set()
-    return lowered([row.parent, *(row.sub_issues or []), *row.blockers, *row.depends_on, *(row.waiting_on or [])])
+    return lowered([row.parent, *(row.sub_issues or []), *row.blockers, *row.depends_on])
 
 
 def _names(row: MirroredTask, lists: Iterable[str], keys: set[str]) -> bool:
@@ -132,50 +125,3 @@ async def _context(reader: Reader, rows: list[MirroredTask]) -> None:
             break
         chain += generation
     await reader.rows(k for r in chain for k in [*(r.sub_issues or []), *r.blockers, *r.depends_on])
-
-
-async def reachable(reader: Reader, seeds: set[str], before: dict[str, list[str]]) -> set[str]:
-    """
-    Keys reachable along `waiting_on` from `seeds`, through what they waited on `before` the change too.
-
-    Past a row that did not change, the walk goes only where a waiter's priority can: full rows of the same project.
-    """
-    reached, frontier = set(seeds), set(seeds)
-    while frontier:
-        steps: list[tuple[MirroredTask | None, str]] = []
-        for key in frontier:
-            row = reader.found.get(key)
-            if key in seeds:
-                steps += [(None, k) for k in lowered([*before.get(key, []), *(row.waiting_on if row else [])])]
-            elif row is not None and not row.minimal:
-                steps += [(row, k) for k in lowered(row.waiting_on or [])]
-        await reader.rows(k for _, k in steps)
-        frontier = set()
-        for source, key in steps:
-            target = reader.found.get(key)
-            if key in reached or target is None or target.minimal:
-                continue
-            if source is None or target.project == source.project:
-                reached.add(key)
-                frontier.add(key)
-    return reached
-
-
-async def waiters(reader: Reader, targets: set[str]) -> set[str]:
-    """Keys of every full row waiting on one of `targets` of its own project, directly or through others."""
-    found: set[str] = set()
-    frontier = targets
-    while frontier:
-        by_project: dict[str, set[str]] = defaultdict(set)
-        for key in frontier:
-            row = reader.found.get(key)
-            if row is not None and not row.minimal and row.project is not None:
-                by_project[row.project].add(key)
-        frontier = set()
-        for project, keys in sorted(by_project.items()):
-            rows = await reader.listing(
-                keys, ("waiting_on",), MirroredTask.project == project, MirroredTask.minimal.is_(False)
-            )
-            frontier |= lowered(r.key for r in rows) - targets - found
-        found |= frontier
-    return found

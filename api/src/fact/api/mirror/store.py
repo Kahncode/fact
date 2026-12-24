@@ -98,7 +98,6 @@ def _new(key: str) -> MirroredTask:
         title="",
         labels=[],
         priority="medium",
-        effective_priority="medium",
         sub_issues=[],
         blockers=[],
         depends_on=[],

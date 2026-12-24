@@ -37,7 +37,7 @@ export function InboxRowView({
   const quiet = INFORMS.has(item.notification_type);
   const resolved = item.resolved_at !== null;
   const title = [task?.title, row.taskKey].find(Boolean) ?? item.title; // an untitled task shows its key
-  const priority = task && (task.effective_priority ?? task.priority);
+  const priority = task?.priority;
   return (
     <li>
       <button

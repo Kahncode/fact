@@ -9,7 +9,7 @@ import { stubScrolling } from "@/test/scrolling";
 
 // As the API lists them: the queue in start order, then held, then not ready.
 const SECOND = task({ key: "gh:acme/app#4", id: "4", title: "Second in line", position: 2 });
-const FIRST = task({ title: "First in line", priority: "low", effective_priority: "high" });
+const FIRST = task({ title: "First in line", priority: "high" });
 const BLOCKED = task({
   key: "gh:acme/app#2",
   id: "2",
@@ -64,7 +64,7 @@ test("the queue lists what starts next in order, then what would join it", async
   const next = await screen.findByRole("table", { name: "Next up" });
   const rows = within(next).getAllByRole("row").slice(1);
   expect(rows.map((each) => each.textContent)).toEqual([
-    expect.stringMatching(/^1gh:acme\/app#1.*First in line.*Ready#1 in queue.*low→ high/),
+    expect.stringMatching(/^1gh:acme\/app#1.*First in line.*Ready#1 in queue.*high/),
     expect.stringMatching(/^2gh:acme\/app#4.*Second in line.*Ready#2 in queue/),
     expect.stringMatching(/^3gh:acme\/app#5.*Chained task.*Readyafter#4/), // once #4 is done
   ]);

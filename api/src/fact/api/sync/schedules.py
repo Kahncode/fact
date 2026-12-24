@@ -45,9 +45,7 @@ def _fill(row: MirroredTask, file: ScheduleFile, config: ScheduleConfig, project
 
 
 def _new(key: str) -> MirroredTask:
-    return MirroredTask(
-        key=key, labels=[], sub_issues=[], blockers=[], depends_on=[], waiting_on=[], effective_priority="low"
-    )
+    return MirroredTask(key=key, labels=[], sub_issues=[], blockers=[], depends_on=[], waiting_on=[])
 
 
 async def _scheduled_rows(session: AsyncSession, project: str) -> dict[str, MirroredTask]:

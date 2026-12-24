@@ -24,7 +24,6 @@ SHOWN = (
     "sub_issues",
     "blockers",
     "depends_on",
-    "effective_priority",
     "waiting_on",
     "gated_by",
     "trust",

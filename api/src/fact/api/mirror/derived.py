@@ -14,8 +14,8 @@ Both write only the values that moved.
 
 from collections.abc import Iterable
 
-from fact.api.mirror.affected import Reader, chunks, lists_any, lowered, reachable, waiters, waiting_set
-from fact.api.mirror.compute import Rows, effective_priorities, load, recompute, set_blocking
+from fact.api.mirror.affected import Reader, chunks, lists_any, lowered, waiting_set
+from fact.api.mirror.compute import Rows, load, recompute, set_blocking
 from fact.api.mirror.store import delete
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
@@ -65,25 +65,10 @@ async def _some(session: AsyncSession, changed: set[str], referenced: set[str]) 
     await _prune(reader, changed | referenced)
     waiting = await waiting_set(reader, changed, referenced)
     rows = reader.found
-    before = {k: list(rows[k].waiting_on or []) for k in waiting}
     for key in waiting:
         set_blocking(rows[key], rows)
-    await session.flush()  # the reverse lookups of `waiters` read what each row waits on now
-    reached = await reachable(reader, changed | referenced | waiting, before)
-    scope = reached | await waiters(reader, reached)
-    _prioritize({k: rows[k] for k in scope if k in rows}, reached)
     await session.flush()
     return rows
-
-
-def _prioritize(scope: Rows, keys: set[str]) -> None:
-    """Set the `effective_priority` of the full rows of `keys`, computed over `scope`: every row their waiters reach."""
-    full = [r for r in scope.values() if not r.minimal]
-    effective = effective_priorities(full, {r.key.lower(): list(r.waiting_on or []) for r in full}, scope)
-    for key in keys:
-        row = scope.get(key)
-        if row is not None and not row.minimal and row.effective_priority != effective[key]:
-            row.effective_priority = effective[key]
 
 
 async def _prune(reader: Reader, keys: set[str]) -> None:

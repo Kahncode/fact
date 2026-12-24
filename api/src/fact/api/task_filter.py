@@ -55,7 +55,7 @@ class QueueGroup(StrEnum):
 
 class TaskSort(StrEnum):
     queue = "queue"  # running, next up in start order, held, not ready, closed
-    priority = "priority"  # the scheduler's start order: effective priority, then number
+    priority = "priority"  # the scheduler's start order: priority, issues first, then number
     newest = "newest"
     oldest = "oldest"
     title = "title"

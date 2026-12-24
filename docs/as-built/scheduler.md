@@ -97,7 +97,7 @@ A ready parent without a work type is not offered; the task sync closes it.
 
 ### Order
 
-Tasks are ordered by effective priority, then by issue number, then by id. Internal tasks come after every issue of the same priority.
+Tasks are ordered by priority, then by issue number, then by id. Internal tasks come after every issue of the same priority. The priority is the task's own: one an urgent task waits on starts in its own turn ([why](../spec/scheduling.md#order)).
 
 In SQL the issue number is the key's length, then its text (`start_order_sql`): the same order within a repository. Across a project's repositories the pages are close to start order, and the candidates read are put in start order again.
 

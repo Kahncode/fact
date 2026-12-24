@@ -20,14 +20,13 @@ RUN_NEXT = [
 ]
 
 
-def _task(task_id: str, priority: str = "medium", effective: str = "medium") -> dict[str, object]:
+def _task(task_id: str, priority: str = "medium") -> dict[str, object]:
     key = f"gh:Kahncode/fact#{task_id}"
     return {
         "project": "fact",
         "task_key": key,
         "task_id": task_id,
         "priority": priority,
-        "effective_priority": effective,
     }
 
 
@@ -37,7 +36,7 @@ PREVIEW = {
     "requests": [{"request": REQUEST, "hold": None, "detail": "", "pool": "fact/docker"}],
     "tasks": [
         {
-            "task": _task("12", "low", "high"),
+            "task": _task("12", "low"),
             "hold": "pool_paused",
             "detail": PAUSED,
         },
@@ -152,7 +151,7 @@ def test_status_previews_what_start_next_would_do(settings: Settings, monkeypatc
     lines = [line for line in out.splitlines() if "gh:Kahncode/fact#" in line and "waits" in line]
     assert ["#12" in lines[0], "#13" in lines[1], "#14" in lines[2]] == [True, True, True]  # start order
     assert "failure_cap" in lines[1]
-    assert "low (eff. high)" in lines[0]
+    assert "low" in lines[0]
     assert "medium" in lines[1]
     assert "eff." not in lines[1]
 

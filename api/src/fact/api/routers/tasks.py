@@ -67,7 +67,6 @@ class MirroredTaskOut(BaseModel):
     sub_issues: list[str]
     blockers: list[str]
     depends_on: list[str]
-    effective_priority: str
     waiting_on: list[str]
     updated_at: datetime | None
     synced_at: datetime | None

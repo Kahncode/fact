@@ -111,7 +111,7 @@ export function InboxNeedsRow({
       ask={askOf(item)}
       project={project}
       taskKey={row.taskKey}
-      priority={task && (task.effective_priority ?? task.priority)}
+      priority={task?.priority}
       at={item.created_at}
       unread={row.items.some((each) => each.read_at === null)}
     />

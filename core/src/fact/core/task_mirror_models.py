@@ -23,8 +23,8 @@ class MirroredTask(Base):
 
     A full row is an issue carrying a `fact:*` label in a project's task repository (or an internal task); a
     `minimal` row is an issue a full row references (parent, sub-issue, blocker, `Depends on`), kept for its state.
-    Keys are compared case-insensitively. `effective_priority`, `waiting_on`, `gated_by` and the `waits_on_*` are stored,
-    recomputed whenever a task or one it depends on changes (`fact.api.mirror.compute`).
+    Keys are compared case-insensitively. `waiting_on`, `gated_by` and the `waits_on_*` are stored, recomputed
+    whenever a task or one it depends on changes (`fact.api.mirror.compute`).
     """
 
     __tablename__ = "tasks"
@@ -52,6 +52,7 @@ class MirroredTask(Base):
     sub_issues: Mapped[list[str]] = mapped_column(JSON, default=list)  # every sub-issue's key, closed ones too
     blockers: Mapped[list[str]] = mapped_column(JSON, default=list)  # blocked-by links
     depends_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # parsed `Depends on` lines
+    # unused, never read or written beyond its default: a task is ordered by its own `priority`; dropping it would break
     effective_priority: Mapped[str] = mapped_column(String(10), default="medium")
     depth: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # unused, kept: dropping it would break
     waiting_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # dependencies not done, in order
