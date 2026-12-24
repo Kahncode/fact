@@ -42,6 +42,11 @@ def _lines(path: Path) -> list[str] | None:
         return None
 
 
+def lines_since(path: Path, earlier: Earlier | None) -> list[str]:
+    """Return the lines of a session's file this invocation wrote: those after the ones `earlier` counted."""
+    return (_lines(path) or [])[earlier.lines if earlier is not None else 0 :]
+
+
 def earlier_of(path: Path | None) -> Earlier | None:
     """
     Return what the file of a session about to resume already holds, None without one.

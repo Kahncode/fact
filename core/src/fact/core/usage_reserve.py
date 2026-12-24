@@ -1,9 +1,10 @@
 """
-A harness account's reserve: the share of each Claude usage window left to the person, and until when it pauses.
+A harness account's reserve: the share of each subscription usage window left to the person, and until when it pauses.
 
-A window is full when its utilization is at or above `1 - reserve` (`claude.reserve.five_hour` for `five_hour`,
-`claude.reserve.weekly` for the three weekly windows), or when it is rejecting. The runner holding the account
-(`fact.worker.usage_watch`) pauses every pool it serves once a window is full, until `paused_until`, the last full
+A window is full when its utilization is at or above `1 - reserve` (`claude.reserve.five_hour` for a five-hour window,
+`claude.reserve.weekly` for a weekly one, Claude's and Codex's alike), or when it is rejecting. A plan has the windows
+its provider gives it, and only those are looked at: one with weekly windows alone is held to them. The runner
+holding the account (`fact.worker.usage_watch`) pauses every pool it serves once a window is full, until `paused_until`, the last full
 window's reset plus `RESET_MARGIN`, with `full_reason` as the pause's reason (`docs/spec/runner-pools.md`, A runner pool
 can be paused). The factory stores no window: the reserve is the runner's business.
 """
@@ -15,6 +16,10 @@ from fact.core.settings_sections import ClaudeSettings
 from pydantic import BaseModel, ConfigDict
 
 WEEKLY_WINDOWS = ("seven_day", "seven_day_opus", "seven_day_sonnet")
+# Codex's windows start with its name, so they never replace Claude's of the same length: the plan's own two, and those
+# of a limit Codex keeps apart, `codex_<limit>_five_hour` and `codex_<limit>_weekly`
+CODEX = "codex"
+CODEX_FIVE_HOUR, CODEX_WEEKLY = f"{CODEX}_five_hour", f"{CODEX}_weekly"
 RESET_MARGIN = timedelta(seconds=90)  # a window is read as reset this long after its `resets_at`
 
 
@@ -28,24 +33,28 @@ class ReserveWindow(BaseModel):
     full: bool = False
 
 
-def reserves(claude: ClaudeSettings) -> dict[str, float]:
-    """Return the reserve of each known window."""
-    return {"five_hour": claude.reserve.five_hour, **dict.fromkeys(WEEKLY_WINDOWS, claude.reserve.weekly)}
+def is_codex(window: str) -> bool:
+    """Whether a window is a Codex account's; every other is Claude's."""
+    return window.startswith(f"{CODEX}_")
 
 
-def thresholds(claude: ClaudeSettings) -> dict[str, float]:
-    """Utilization at which each window is full: `1 - reserve`."""
-    return {name: 1 - reserve for name, reserve in reserves(claude).items()}
+def reserve_of(window: str, claude: ClaudeSettings) -> float:
+    """Return a window's reserve, by its length; 0 for one that is neither five-hour nor weekly."""
+    if window == "five_hour" or (is_codex(window) and window.endswith("_five_hour")):
+        return claude.reserve.five_hour
+    if window in WEEKLY_WINDOWS or (is_codex(window) and window.endswith("_weekly")):
+        return claude.reserve.weekly
+    return 0.0
 
 
 def reserve_windows(usage: ClaudeUsage, claude: ClaudeSettings) -> list[ReserveWindow]:
-    full = {w.name for w in usage.full(thresholds(claude))}
-    held = reserves(claude)
+    held = {w.name: reserve_of(w.name, claude) for w in usage.windows}
+    full = {w.name for w in usage.full({name: 1 - reserve for name, reserve in held.items()})}
     return [
         ReserveWindow(
             name=w.name,
             utilization=w.utilization,
-            reserve=held.get(w.name, 0.0),
+            reserve=held[w.name],
             resets_at=w.resets_at,
             full=w.name in full,
         )
