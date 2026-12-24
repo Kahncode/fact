@@ -22,6 +22,7 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | The first heartbeat on a pool after its pause reached its end | that pool's project |
 | The first heartbeat on a project's pools after 00:00 UTC, which ends a [daily budget](runner-pools.md#daily-budget) hold | that project |
 | A scheduled task fires | its project |
+| Score past runs, a benchmark's Run or Compare, or an Analyze whose runs are scored first | its project |
 | A runner makes a version of a project current, and that released routing holds, a [start waits for a runner](run-start.md#a-start-in-a-quiet-project), or its runners had left the project out while it was [quiet](#a-quiet-project) | its project |
 | A person's start waits for a runner | its project |
 | A project is resumed | that project |
@@ -38,7 +39,7 @@ A hold that ends by itself has no event, so a heartbeat finds it (`api/src/fact/
 
 Why the last heartbeat of any runner and not of this one: with several machines on a pool, each would call `start_next` for the same end.
 
-A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap).
+A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap), then starts the project's [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, before its slot is filled.
 
 ## One call
 

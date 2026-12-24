@@ -19,8 +19,8 @@ import { change, comparedArms, formatChange } from "@/lib/improve";
 import { useNarrowFrame } from "@/lib/narrow";
 
 // An experiment's page (docs/spec/experiments.md, Experiments), `improve/experiments/<name>`: its
-// description, Run on a task (a live run of a variant on a task a person picks, its form under the header), Analyze (a
-// run of fact's built-in `analyze`), Ship and Stop (`ExperimentActions`), its
+// description, Run on a task (a live run of a variant on a task a person picks, its form under the header), Analyze (its
+// runs scored first, then a run of fact's built-in `analyze`), Ship and Stop (`ExperimentActions`), its
 // headline numbers, its latest report, the By arm table and the forced runs.
 
 type Detail = Schemas["ExperimentDetail"];

@@ -232,6 +232,31 @@
         "title": "AgentsOut",
         "type": "object"
       },
+      "AnalysisAsked": {
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "runs_left_to_score": {
+            "default": 0,
+            "title": "Runs Left To Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "AnalysisAsked",
+        "type": "object"
+      },
       "AnswerAction": {
         "description": "An answer to a held task, as its card gives it: Reschedule, Done or Drop.",
         "enum": [
@@ -2012,6 +2037,13 @@
             "title": "Transcripts",
             "type": "array"
           },
+          "unscored": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unscored",
+            "type": "object"
+          },
           "variants": {
             "additionalProperties": {
               "type": "number"
@@ -2094,6 +2126,17 @@
             },
             "title": "Runs",
             "type": "array"
+          },
+          "runs_left_to_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs Left To Score"
           },
           "scorers": {
             "default": [],
@@ -17046,7 +17089,7 @@
     },
     "/api/v1/projects/{project}/experiments/{name}/analyze": {
       "post": {
-        "description": "Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs.",
+        "description": "Have the experiment's scorers score the ended runs they never did, then analyse it; 409 while one is going.",
         "operationId": "analyze_experiment_api_v1_projects__project__experiments__name__analyze_post",
         "parameters": [
           {
@@ -17074,7 +17117,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunStarted"
+                  "$ref": "#/components/schemas/AnalysisAsked"
                 }
               }
             },
