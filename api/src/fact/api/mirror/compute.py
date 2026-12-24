@@ -1,5 +1,5 @@
 """
-What the mirror stores of each task beyond the tracker's fields: what it waits on, its gate, its effective priority.
+What the mirror stores of each task beyond the tracker's fields: what it waits on and its gate.
 
 The rules are the GitHub Issues source's (`fact.core.tasks.github_issues`), read from the mirror instead of GitHub:
 
@@ -9,8 +9,6 @@ The rules are the GitHub Issues source's (`fact.core.tasks.github_issues`), read
 - An issue's `gated_by` is its nearest ancestor not marked ready (`not_ready_ancestor`): its label gates the issue.
 - `waits_on_open` and `waits_on_sub_issues` say of `waiting_on` what a query cannot read of a JSON list: whether one of
   them is still open, and whether all are the task's own open sub-issues.
-- A task's effective priority is the highest of its own and that of every ready task (open, `fact:ready`) of its
-  project waiting on it, directly or through other tasks (`fact.core.scheduler.effective_priorities`).
 
 `recompute` applies them to the rows given; `fact.api.mirror.derived.refresh` decides which rows those are. What a task
 is by the rows' columns (marked ready, blocked, its state) is written in SQL in `fact.api.mirror.conditions`.
@@ -25,7 +23,6 @@ from fact.core.scorers import is_scorer_task
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_analyze_task, is_gate_chat_task, is_internal, is_issue, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task, unique_keys
-from fact.core.types import PRIORITIES
 from sqlalchemy import ColumnElement, String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -140,22 +137,6 @@ def computed_waiting_on(row: MirroredTask, rows: Rows) -> list[str]:
     return [d for d in dependencies(row, rows) if not is_done(rows.get(d.lower()))]
 
 
-def effective_priorities(full: list[MirroredTask], waiting: dict[str, list[str]], rows: Rows) -> dict[str, str]:
-    rank = {r.key.lower(): PRIORITIES.index(r.priority) for r in full}
-    for waiter in (r for r in full if is_ready(r)):
-        own, seen = rank[waiter.key.lower()], {waiter.key.lower()}
-        stack = list(waiting[waiter.key.lower()])
-        while stack:
-            key = stack.pop().lower()
-            blocker = rows.get(key)
-            if key in seen or blocker is None or blocker.minimal or blocker.project != waiter.project:
-                continue
-            seen.add(key)
-            rank[key] = min(rank[key], own)
-            stack.extend(waiting[key])
-    return {key: PRIORITIES[r] for key, r in rank.items()}
-
-
 def open_subs(row: MirroredTask, rows: Rows) -> list[str]:
     """Return the row's sub-issues not closed; one the mirror lacks counts as open."""
     return [k for k in row.sub_issues or [] if (sub := rows.get(k.lower())) is None or sub.state != "closed"]
@@ -177,14 +158,10 @@ def set_blocking(row: MirroredTask, rows: Rows) -> None:
 
 
 def recompute(rows: Rows) -> None:
-    """Set what blocks every full row and its `effective_priority`, assigning only values that changed."""
-    full = [r for r in rows.values() if not r.minimal]
-    for row in full:
-        set_blocking(row, rows)
-    effective = effective_priorities(full, {r.key.lower(): list(r.waiting_on or []) for r in full}, rows)
-    for row in full:
-        if row.effective_priority != effective[row.key.lower()]:
-            row.effective_priority = effective[row.key.lower()]
+    """Set what blocks every full row, assigning only values that changed."""
+    for row in rows.values():
+        if not row.minimal:
+            set_blocking(row, rows)
 
 
 def labels_name(label: str) -> ColumnElement[bool]:

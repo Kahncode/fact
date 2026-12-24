@@ -3,7 +3,6 @@ import { useSetTaskLabels, type LabelsChange } from "@/api/task-label-queries";
 import { useMarkPlanned, useMarkReady } from "@/api/task-queries";
 import { Writes } from "@/components/read-only";
 import { None, Section } from "@/components/tasks/sidebar-section";
-import { Priority } from "@/components/tasks/task-bits";
 import { Tag } from "@/components/ui/chip";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -145,23 +144,16 @@ function EditableFields({ project, task }: { project: string; task: Detail }) {
         />
       </Section>
       <Section term="Priority">
-        <span className="flex flex-col gap-1">
-          <Choice
-            name="Priority"
-            value={task.priority}
-            options={PRIORITIES}
-            disabled={busy}
-            urgent={task.priority === "urgent" || task.priority === "high"}
-            onChange={(priority) => {
-              change({ priority });
-            }}
-          />
-          {task.effective_priority && task.effective_priority !== task.priority && (
-            <span className="text-xs text-muted-foreground">
-              → {task.effective_priority} from a task waiting on it
-            </span>
-          )}
-        </span>
+        <Choice
+          name="Priority"
+          value={task.priority}
+          options={PRIORITIES}
+          disabled={busy}
+          urgent={task.priority === "urgent" || task.priority === "high"}
+          onChange={(priority) => {
+            change({ priority });
+          }}
+        />
       </Section>
       <Section term="Type">
         {isHumanTask(task) ? (
@@ -229,9 +221,7 @@ export function TaskFields({ project, task }: { project: string; task: Detail })
   return (
     <>
       {task.schedule && <ScheduleReady project={project} task={task} />}
-      <Section term="Priority">
-        <Priority task={task} />
-      </Section>
+      <Section term="Priority">{task.priority}</Section>
       <Section term="Type">{shownType(task)}</Section>
       <Section term="Complexity">{task.complexity}</Section>
       <OtherLabels labels={task.labels} />

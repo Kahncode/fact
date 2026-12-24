@@ -67,7 +67,6 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
         blockers=[],
         depends_on=[],
         waiting_on=[],
-        effective_priority=priority,
         synced_at=now,
         relations_synced_at=now,
     )

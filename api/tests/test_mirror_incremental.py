@@ -34,8 +34,6 @@ def _issue(n: int, *, project: str = "fact", repo: str = "fact/app", **fields: A
         "labels": ["fact:ready"],
         "state": "open",
         "trust": TRUSTED,
-        "priority": "medium",
-        "effective_priority": "medium",
         "sub_issues": [],
         "blockers": [],
         "depends_on": [],
@@ -54,23 +52,21 @@ def _minimal(n: int) -> MirroredTask:
 
 
 def _graph() -> list[MirroredTask]:
-    """Build an epic four levels deep beside a closed branch, a cycle, a chain, a second parent, another project."""
+    """Build an epic four levels deep beside a closed branch, a chain, a second parent, another project."""
     return [
         _issue(1, sub_issues=[2, 9]),
         _issue(2, parent=1, sub_issues=[3]),
         _issue(3, parent=2, sub_issues=[4]),
-        _issue(4, parent=3, priority="urgent", depends_on=[30, 31]),
+        _issue(4, parent=3, depends_on=[30, 31]),
         _issue(9, parent=1, sub_issues=[10], state="closed", close_reason="completed"),
-        _issue(10, parent=9, priority="low"),
-        _issue(5, priority="low"),
-        _issue(7, blockers=[8]),
-        _issue(8, blockers=[7], priority="low"),
+        _issue(10, parent=9),
+        _issue(5),
         _issue(11, blockers=[12]),
-        _issue(12, priority="low"),
-        _issue(13, priority="urgent", blockers=[14]),
-        _issue(14, priority="low", blockers=[15]),
-        _issue(15, priority="low"),
-        _issue(16, priority="low"),
+        _issue(12),
+        _issue(13, blockers=[14]),
+        _issue(14, blockers=[15]),
+        _issue(15),
+        _issue(16),
         _issue(20, project="other", repo="other/app", blockers=[5]),
         _minimal(30),
         _minimal(31),
@@ -82,7 +78,7 @@ Snapshot = dict[str, tuple[object, ...]]
 
 async def _snapshot(session: AsyncSession) -> Snapshot:
     return {
-        r.key: (r.minimal, list(r.waiting_on), r.effective_priority, r.gated_by, r.waits_on_open, r.waits_on_sub_issues)
+        r.key: (r.minimal, list(r.waiting_on), r.gated_by, r.waits_on_open, r.waits_on_sub_issues)
         for r in (await load(session)).values()
     }
 
@@ -99,14 +95,12 @@ async def _change(session: AsyncSession, n: int, **fields: Any) -> None:  # noqa
 
 
 STEPS: list[tuple[int, dict[str, Any]]] = [
-    (1, {"blockers": [5]}),  # every descendant inherits it; #4's urgent priority reaches #5
+    (1, {"blockers": [5]}),  # every descendant inherits it
     (5, {"state": "closed", "close_reason": "completed"}),  # the blocker done: no one waits, across projects too
     (5, {"state": "open", "close_reason": None}),  # reopened
-    (4, {"priority": "low"}),  # the priority it raised drops
     (3, {"depends_on": [10]}),  # waits on a task of the closed branch
-    (7, {"priority": "urgent"}),  # a cycle
-    (15, {"blockers": [16]}),  # #13's urgent priority reaches #16 through rows that did not change
-    (13, {"blockers": []}),  # and leaves the whole chain
+    (15, {"blockers": [16]}),
+    (13, {"blockers": []}),
     (3, {"parent": 11}),  # leaves its parent for another, its sub-issue with it
     (2, {"sub_issues": []}),
     (11, {"sub_issues": [3]}),
@@ -166,7 +160,8 @@ async def test_a_hydrate_reads_only_the_rows_linked_to_its_issue(app: FastAPI) -
         _issue(2, project=PROJECT, repo=REPO, sub_issues=[1, 3]),
         _issue(3, project=PROJECT, repo=REPO, parent=2, sub_issues=[4], state="closed", close_reason="completed"),
         _issue(4, project=PROJECT, repo=REPO, parent=3, state="closed", close_reason="completed"),  # another branch
-        _issue(5, project=PROJECT, repo=REPO),
+        _issue(5, project=PROJECT, repo=REPO, blockers=[8]),
+        _issue(8, project=PROJECT, repo=REPO),  # what its blocker waits on says nothing of it
         _issue(6, project=PROJECT, repo=REPO),  # unrelated
         _issue(7, project="other", repo="other/app"),
     ]

@@ -140,7 +140,6 @@ export function task(fields: Partial<Schemas["TaskOut"]>): Schemas["TaskOut"] {
     type: "feature",
     complexity: "standard",
     priority: "medium",
-    effective_priority: "medium",
     depends_on: [],
     parent: null,
     sub_issues: [],

@@ -6,7 +6,7 @@ import { DataTable } from "@/components/data-table";
 import { LoadMore } from "@/components/load-more";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading, NoMatch } from "@/components/states";
-import { Priority, TaskCell } from "@/components/tasks/task-bits";
+import { TaskCell } from "@/components/tasks/task-bits";
 import { keyItem, runTotalsText } from "@/components/tasks/task-item-columns";
 import { TaskItemTitle } from "@/components/tasks/task-item-title";
 import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
@@ -70,7 +70,7 @@ function columns(across: boolean): Column<Finished>[] {
     {
       id: "priority",
       header: "Priority",
-      cell: (entry) => <Priority task={entry.task} />,
+      cell: (entry) => entry.task.priority,
       item: 3,
     },
     {

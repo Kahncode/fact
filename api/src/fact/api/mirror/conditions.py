@@ -125,11 +125,11 @@ def task_state() -> ColumnElement[str]:
 
 def start_order_sql() -> list[ColumnElement[object]]:
     """
-    `fact.core.start_queue.start_order` in SQL: effective priority, an internal task after every issue, then the key.
+    `fact.core.start_queue.start_order` in SQL: priority, an internal task after every issue, then the key.
 
     Within a repository a key's length then its text is the issue number's order; across repositories it is close
     enough, as the candidates are put in `start_order` again once read.
     """
-    rank = case({p: i for i, p in enumerate(PRIORITIES)}, value=MirroredTask.effective_priority, else_=len(PRIORITIES))
+    rank = case({p: i for i, p in enumerate(PRIORITIES)}, value=MirroredTask.priority, else_=len(PRIORITIES))
     internal = case((is_internal(), 1), else_=0)
     return [rank, internal, func.length(MirroredTask.key), MirroredTask.key]

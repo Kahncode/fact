@@ -20,7 +20,6 @@ async def _minimal_task_with_a_run(session: AsyncSession, number: int, *, run: b
         title="",
         labels=[],
         priority="medium",
-        effective_priority="medium",
         sub_issues=[],
         blockers=[],
         depends_on=[],

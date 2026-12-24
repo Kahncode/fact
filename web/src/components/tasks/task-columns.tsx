@@ -1,5 +1,5 @@
 import type { Task } from "@/api/task-queries";
-import { OtherLabels, Priority, TaskCell } from "@/components/tasks/task-bits";
+import { OtherLabels, TaskCell } from "@/components/tasks/task-bits";
 import { keyItem, runTotalsText } from "@/components/tasks/task-item-columns";
 import { TaskItemTitle } from "@/components/tasks/task-item-title";
 import { TaskStatusCell, TaskStatusItem } from "@/components/tasks/task-status";
@@ -49,7 +49,7 @@ export function taskColumns(
     {
       id: "priority",
       header: "Priority",
-      cell: (task) => <Priority task={task} />,
+      cell: (task) => task.priority,
       item: 3,
     },
     {

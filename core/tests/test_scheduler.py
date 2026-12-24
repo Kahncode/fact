@@ -15,7 +15,6 @@ def _task(task_id: str, project: str = "a", priority: Priority = "medium") -> Re
         task_key=f"gh:acme/{project}#{task_id}",
         task_id=task_id,
         priority=priority,
-        effective_priority=priority,
     )
 
 

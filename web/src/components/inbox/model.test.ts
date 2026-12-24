@@ -21,15 +21,15 @@ test("one row per task, newest item first; a factory item is a row of its own", 
   ]);
 });
 
-test("rows sort by their task's effective priority, then newest; or newest alone", () => {
+test("rows sort by their task's priority, then newest; or newest alone", () => {
   const rows = groupRows([
     notification({ id: 3, task_key: "gh:o/r#1", created_at: at(29, 9) }),
     notification({ id: 2, task_key: "gh:o/r#2", created_at: at(28, 9) }),
     notification({ id: 1, task_key: null, run_id: null, created_at: at(29, 10) }),
   ]);
   const priorities: Record<string, Partial<Schemas["TaskOut"]>> = {
-    "gh:o/r#1": { priority: "low", effective_priority: "low" },
-    "gh:o/r#2": { priority: "medium", effective_priority: "urgent" },
+    "gh:o/r#1": { priority: "low" },
+    "gh:o/r#2": { priority: "urgent" },
   };
   const taskOf = (row: (typeof rows)[number]) =>
     row.taskKey ? (priorities[row.taskKey] as Schemas["TaskOut"]) : undefined;

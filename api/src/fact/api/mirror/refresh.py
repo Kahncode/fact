@@ -30,7 +30,7 @@ def seen(row: MirroredTask | None) -> tuple[object, ...] | None:
     if row is None:
         return None
     labels = sorted(row.labels or [])
-    return row.project, row.state, labels, list(row.waiting_on or []), row.gated_by, row.effective_priority, row.trust
+    return row.project, row.state, labels, list(row.waiting_on or []), row.gated_by, row.priority, row.trust
 
 
 async def rehydrate(session: AsyncSession, app: GitHubApp, synced: SyncedRepos, key: str) -> Refreshed:

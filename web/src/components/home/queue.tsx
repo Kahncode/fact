@@ -82,7 +82,7 @@ function NextRow({ task, index, project }: { task: Task; index: number; project:
           )}
         </>
       }
-      right={task.effective_priority ?? task.priority}
+      right={task.priority}
     />
   );
 }
