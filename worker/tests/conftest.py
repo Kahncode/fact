@@ -13,6 +13,7 @@ from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings import CONFIG_VAR, ENV_VAR, REPO_ROOT, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from starlette.datastructures import State
 
 # Test modules import shared harnesses (such as `standard_harness`) by name; `--import-mode=importlib` adds no path.
 if str(Path(__file__).parent) not in sys.path:
@@ -82,12 +83,28 @@ def migrated_db(sqlite_at_head: Path) -> Path:
     return sqlite_at_head
 
 
+class NoTemporal:
+    """The API's `app.state.temporal`: never the developer's `localhost:7233`, which Windows takes 2 s to refuse."""
+
+    address = "no-temporal-in-tests"
+
+    async def client(self, namespace: str | None = None) -> None:  # noqa: ARG002 - every namespace alike
+        msg = "no Temporal in tests"
+        raise RuntimeError(msg)
+
+
+async def _registers_none(_state: State) -> None:
+    """Stand in for the API start's registration of every active project's namespace."""
+
+
 @pytest.fixture
-async def app(settings: Settings, migrated_db: Path) -> AsyncIterator[FastAPI]:
+async def app(settings: Settings, migrated_db: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FastAPI]:
     settings.db_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(migrated_db, settings.db_path)
+    monkeypatch.setattr("fact.api.app.register_active", _registers_none)
     application = create_app(settings)
     async with application.router.lifespan_context(application):
+        application.state.temporal = NoTemporal()
         async with application.state.sessions() as session, session.begin():  # the registry: project `fact`
             session.add(Project(name="fact", home_repo="Kahncode/fact", path=REPO_ROOT.as_posix()))
         yield application

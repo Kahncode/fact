@@ -140,6 +140,22 @@ The chosen card is `sage-soft` with a `sage-ink` border, as a pressed `FilterChi
 
 In a row that leads somewhere, the smaller links and buttons inside still work on their own.
 
+**List** (`data-list`). Below `lg`, a table whose columns say where an item shows them is a list, as the [narrow layout](patterns.md#the-narrow-layout) asks. `Column.item` is `"title"` or the column's place on the muted line, `itemCell` what the item shows when not the table's cell, and `itemOnly` a piece the table has no column for. A column without `item` is left out.
+
+- An item is at least 56 px high with 12 px padding: its title whole, `text-sm` and `font-medium`, over one muted 12 px line that wraps. The items share one card, a rule between them, a group's heading row above its own.
+- The whole item follows its title's link, and the other links in it work on their own.
+- It has no headers, so its page sorts it, in the [filters' sheet](#filters).
+
+A table whose columns say nothing stays a table there, scrolling sideways in its own box.
+
+### Filters
+
+`filters` (`FilterSelect`, `FiltersSheet`, `FilterChips`). From `lg` a list's filters are a row of fields above it. Below it they are one **Filters** button with how many are on, in mono, beside the view's button, or beside the title on a page with no sidebar.
+
+- It opens the filters, then the order, in a [Sheet](#sheet), each field the full width. A pick applies at once, to the address and the list; the sheet's main button, **Show results**, closes it. **Clear filters** shows while one is on.
+- Those that are on show above the list as pressed `FilterChip`s with the close icon, each removing its own. An order that is not the usual one is a muted line at their right, and counts as no filter.
+- The search is not in the sheet: its field is above the list, the full width.
+
 ### Callout
 
 `ui/callout`. The one banner, note and error box: an icon, a line, optional actions.
@@ -189,7 +205,7 @@ One list is not a `Popover`: a combobox's results (the command box), whose focus
 - A row (`SheetItem`, or a link with `SHEET_ROW`) is 44 px: its icon, its label, a mono count or a control at its right. The current one is `sage-soft` with `font-medium` and `aria-current`; a group's title (`SheetTitle`) is in the Label style. A menu's own rows (`MenuItem`) grow to 44 px inside it.
 - Picking a row closes it.
 
-Four variants: a menu (Go to, the account's), a list of tabs (More), a sidebar's views ([SideNav](#sidenav)), a page's or a card's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet stays mounted while closed, so an action's confirmation outlives the pick; that confirmation keeps a dialog's buttons, and an action's error shows in the header beside `⋯`, never in the closed sheet.
+Five variants: the [filters](#filters) of a list, a menu (Go to, the account's), a list of tabs (More), a sidebar's views ([SideNav](#sidenav)), a page's or a card's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet stays mounted while closed, so an action's confirmation outlives the pick; that confirmation keeps a dialog's buttons, and an action's error shows in the header beside `⋯`, never in the closed sheet.
 
 ### Tooltip
 

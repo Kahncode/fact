@@ -13,7 +13,7 @@ Run the CLI through `scripts/railway_config.py`, which gives it this repository'
 3. **Plan**: `uv run --group deploy python scripts/railway_config.py plan`. It changes nothing and lists what an apply would create, change and delete. Read every `Delete` line: an apply deletes whatever the file leaves out, a service, a volume or a variable.
 4. **Add the custom domains.** Railway does not register one from its configuration, and the plan fails on one it does not know. Add `app.sofact.dev` and `api.sofact.dev`, port 8000, on the `api` service's **Settings > Networking** first; the file's `domains` then match them.
 5. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates every service and volume, and deploys no code.
-6. **Deploy each service once** at a commit of `main`, for `temporal`, `api`, `sync`, `control-worker`, `temporal-ui` and `cloudflared`: `railway redeploy --service <service> --commit <sha> --yes`. From then on CI does it.
+6. **Deploy each service once** at a commit of `main`, for `temporal`, `api`, `sync`, `temporal-ui` and `cloudflared`: `railway redeploy --service <service> --commit <sha> --yes`. From then on CI does it.
 7. **Set the secrets** listed in [Service variables](deploy-railway-variables.md), on the dashboard (**Variables**) or with `railway variables --service <service> --set "NAME=value"`. Each change redeploys the service.
 8. **Back up `temporal-db`**: turn on Railway's daily backups (**Backups**, daily) and nothing more, no other schedule and no copy elsewhere. Recovery never depends on them ([Backup and recovery](operate-hosted.md#backup-and-recovery)).
 
@@ -26,8 +26,7 @@ Once the variables are set, the services come up in this order by themselves:
 1. `temporal-db`;
 2. `temporal`, whose log ends with the `default` namespace registered;
 3. `api`, its migrations first, then `/health` answers;
-4. `control-worker`, with `worker_started` in its log;
-5. `sync`, the always-on task sync service, whose first full pass starts as soon as it is up (`task_sync_done` in its log).
+4. `sync`, the always-on task sync service, whose first full pass starts as soon as it is up (`task_sync_done` in its log).
 
 ### A new service
 
@@ -51,9 +50,9 @@ When that step fails, the new version is live and the job is red, with the HTTP 
 
 The commit is deployed explicitly because an apply never moves one: Railway's Infrastructure as Code holds configuration only. An apply also keeps a key the file no longer names, a branch trigger included. Railway's own deploys on a push were rejected, as they would neither wait for CI nor keep pushes in order.
 
-`sync` is an always-on service like `control-worker`, and its deploy is judged the same way: `railway redeploy` succeeds, and the job then waits for the API alone. While Railway replaces it, the old and the new instance share the full pass's lease in the database, so their passes never overlap; the old one stops at its next safe point on SIGTERM, and a pass it had to cut starts again in the new one.
+`sync` is an always-on service with no healthcheck: its deploy counts once `railway redeploy` succeeds, and the job then waits for the API alone. While Railway replaces it, the old and the new instance share the full pass's lease in the database, so their passes never overlap; the old one stops at its next safe point on SIGTERM, and a pass it had to cut starts again in the new one.
 
-`control-worker` is redeployed only when its supervisor changed, since it follows the API's version by itself. `temporal` is redeployed only when its image changed, since its restart drops every worker's connection.
+`temporal` is redeployed only when its image changed, since its restart drops every worker's connection.
 
 A push that keeps the version deploys nothing until the hour, and a red CI deploys nothing at all. After a version bump whose CI was red, fix the job and use **Re-run failed jobs** on the bump's CI run, or let the hour deploy the green fix that follows.
 
@@ -74,7 +73,7 @@ There is no setting for the hour and no switch to pause it; to keep a commit out
 
 ### A breaking deploy
 
-A deploy whose upgrade is breaking (`API_COMPAT` differs from the running commit's, or a migration between them says `breaking = True`) stops the factory's runs first, with nobody involved ([upgrades](../as-built/upgrades.md#a-breaking-hosted-deploy)). `scripts/breaking_deploy.py` asks the API to prepare it: nothing new starts, and every open run stops gracefully, or is terminated after `upgrade.stop_limit` (10 minutes). Once no run is open the deploy goes on, and once the control worker serves the new version, the runs' tasks start again. Every page shows that fact is upgrading meanwhile.
+A deploy whose upgrade is breaking (`API_COMPAT` differs from the running commit's, or a migration between them says `breaking = True`) stops the factory's runs first, with nobody involved ([upgrades](../as-built/upgrades.md#a-breaking-hosted-deploy)). `scripts/breaking_deploy.py` asks the API to prepare it: nothing new starts, and every open run stops gracefully, or is terminated after `upgrade.stop_limit` (10 minutes). Once no run is open the deploy goes on, and once a project's runner serves the new version, its runs' tasks start again. Every page shows that fact is upgrading meanwhile.
 
 A deploy that fails before the API runs the new commit withdraws the upgrade, and the tasks start again on the version still running; one that fails after it (the Supabase emails) leaves the upgrade to the new version. One that died part way leaves an upgrade that withdraws itself within the hour. A `railway-apply` prepares the same way when the upgrade to the pushed commit is breaking, since Railway may deploy it, and withdraws it unless the API then runs that commit.
 
@@ -96,7 +95,7 @@ Beside it, the environment `production` holds the secret `SUPABASE_ACCESS_TOKEN`
 
 Use it to go back to an older version, or to deploy a commit before the hour does. It works while the API is down.
 
-On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA, or no SHA for the newest green commit (below). It deploys the services CI's deploy would and, once the API runs the commit, sets Supabase's sign-in emails to the commit's, as CI's deploy does; the control worker and the runners follow within a minute or so. When the API already runs the commit, it only sets the emails: run it again after that step failed.
+On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA, or no SHA for the newest green commit (below). It deploys the services CI's deploy would and, once the API runs the commit, sets Supabase's sign-in emails to the commit's, as CI's deploy does; the runners follow within a minute or so. When the API already runs the commit, it only sets the emails: run it again after that step failed.
 
 It is a GitHub workflow and not a button in fact's admin page: a button would put a way to use the Railway token on the public API, and would be gone when the API is down, which is when it is needed.
 

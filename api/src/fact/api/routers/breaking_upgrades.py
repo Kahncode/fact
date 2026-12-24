@@ -6,19 +6,18 @@ The deploy's routes take its job's GitHub OIDC token alone (`deploy_job()`, `fac
 - `POST /api/v1/upgrade/breaking` (`{factory_sha, reasons}`): prepare an upgrade to that commit. Nothing new starts
   from then on, and every open run is recorded, then asked to stop. A repeat changes nothing but the commit.
 - `GET /api/v1/upgrade/breaking`: its state, after moving it on (`advance`: terminating a run past the stop limit, so a
-  deploy waiting on the runs terminates them with no control worker). The deploy goes on once `open_runs` is 0.
-- `DELETE /api/v1/upgrade/breaking`: withdraw it, the deploy having failed: the tasks start again on this version.
+  deploy waiting on the runs terminates them with no runner answering). The deploy goes on once `open_runs` is 0.
+- `DELETE /api/v1/upgrade/breaking`: withdraw it, the deploy having failed: this version goes on.
 
-`POST /api/v1/upgrade/breaking/served` (`service`, `{factory_sha}`) is the control worker's, at each check of its cloud
-upgrade (`fact.cli.cloud_upgrade`): it serves that version, so an open upgrade to it is carried out; then the upgrade
-moves on, which starts the recorded tasks again once it ended (an hour old, it ends by itself).
+Once it ended, the tasks start again as their projects' runners say they serve the API's version
+(`fact.api.routers.runner_upgrade`).
 """
 
 from typing import Annotated
 
 from fact.api import breaking_upgrade
-from fact.api.auth import RUNNER, SERVICE
-from fact.api.auth.policy import deploy_job, service
+from fact.api.auth import RUNNER
+from fact.api.auth.policy import deploy_job
 from fact.api.breaking_upgrade import UpgradeStateOut
 from fact.api.deps import get_session
 from fastapi import APIRouter, Depends, Request
@@ -34,10 +33,6 @@ SHA = r"^[0-9a-f]{40}$"
 class PrepareIn(BaseModel):
     factory_sha: str = Field(pattern=SHA)  # the commit the deploy puts in place
     reasons: list[str] = Field(min_length=1)  # why the upgrade is breaking (`breaking_between`), one each
-
-
-class ServedIn(BaseModel):
-    factory_sha: str = Field(pattern=SHA)  # the version the control worker serves, through its start
 
 
 @router.post("/breaking", dependencies=DEPLOY)
@@ -59,13 +54,4 @@ async def read(request: Request, session: Session) -> UpgradeStateOut:
 async def withdraw(request: Request, session: Session) -> UpgradeStateOut:
     """Withdraw the open upgrade, the deploy having failed: its tasks start again on this version."""
     await breaking_upgrade.withdraw(request.app.state)
-    await breaking_upgrade.advance(request.app.state)
-    return await breaking_upgrade.state_of(session)
-
-
-@router.post("/breaking/served", dependencies=[SERVICE, service()])
-async def served(body: ServedIn, request: Request, session: Session) -> UpgradeStateOut:
-    """Carry out an open upgrade to the version the control worker serves, then move the upgrade on."""
-    await breaking_upgrade.served(request.app.state, body.factory_sha)
-    await breaking_upgrade.advance(request.app.state)
     return await breaking_upgrade.state_of(session)

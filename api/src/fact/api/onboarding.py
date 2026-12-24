@@ -79,14 +79,16 @@ async def register(  # noqa: PLR0913 - the project's fields, each its own
     """
     Add the project `onboarding` with New project's `choices`, its home its one repository; not committed.
 
-    The home is confirmed by its registration, by `user_id` (the person registering it, `admin` on it). Its organization is `_factory` in a dev environment, else `default` (`fact.api.organizations`).
+    The home is confirmed by its registration, by `user_id` (the person registering it, `admin` on it). It is internal in a dev environment
+    alone (`fact.api.projects`).
     """
-    organization = await organizations.for_new_project(session, settings, name)
+    organization = await organizations.ensure(session)
     project = Project(
         name=name,
         home_repo=home,
         status=ProjectStatus.ONBOARDING,
         organization=organization,
+        internal=settings.is_dev_environment(),
         onboarding_choices=choices.model_dump(mode="json"),
     )
     session.add(project)

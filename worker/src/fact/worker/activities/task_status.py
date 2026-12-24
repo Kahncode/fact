@@ -31,7 +31,6 @@ import httpx
 from fact.core.activity_contract import REPORT_STATUS
 from fact.core.activity_inputs import ReportStatusInput
 from fact.core.config_files import ConfigError
-from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import load_project_config
@@ -133,7 +132,7 @@ class TaskStatusActivities:
         if path is None:
             return None
         try:
-            config = await asyncio.to_thread(load_project_config, path, factory=is_factory(project))
+            config = await asyncio.to_thread(load_project_config, path)
         except ConfigError as exc:
             raise ApplicationError(str(exc), non_retryable=True) from exc
         try:

@@ -60,7 +60,7 @@ Body text
 ---
 
 """
-PROMPT_FOLDERS = [REPO_ROOT / PROMPTS_DIR, REPO_ROOT / "factory" / PROMPTS_DIR, REPO_ROOT / "builtin" / PROMPTS_DIR]
+PROMPT_FOLDERS = [REPO_ROOT / PROMPTS_DIR, REPO_ROOT / "builtin" / PROMPTS_DIR]
 
 
 def test_the_task_block_comes_before_the_steps_own_placeholders(tmp_path: Path) -> None:

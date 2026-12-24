@@ -4,7 +4,7 @@ push devices: a person's browsers to notify, the checks due on what waits on the
 `docs/spec/notifications.md`, On a device. Additive: three new tables.
 
 Revision ID: f7b9d1e3a5c8
-Revises: e6a8c0d2f4b7
+Revises: c5e7a9b1d3f4
 Create Date: 2026-12-24 15:00:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f7b9d1e3a5c8"
-down_revision: str | None = "e6a8c0d2f4b7"
+down_revision: str | None = "c5e7a9b1d3f4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

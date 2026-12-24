@@ -7,9 +7,12 @@ import { DataTable } from "@/components/data-table";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading, NoMatch } from "@/components/states";
 import { Priority, TaskCell } from "@/components/tasks/task-bits";
+import { keyItem, runTotalsText } from "@/components/tasks/task-item-columns";
+import { TaskItemTitle } from "@/components/tasks/task-item-title";
 import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
 import { RunTotalsCell } from "@/components/tasks/task-totals";
 import { Button } from "@/components/ui/button";
+import { StatusDot } from "@/components/ui/status-dot";
 import type { Column } from "@/lib/table";
 import { useReadingTasksContext } from "@/lib/reading-tasks";
 import { labelChoices } from "@/lib/task-labels";
@@ -42,21 +45,43 @@ function columns(across: boolean): Column<Finished>[] {
     id: "project",
     header: "Project",
     cell: (entry) => <span className="text-muted-foreground">{entry.project}</span>,
+    item: 6,
   };
   return [
     {
       id: "task",
       header: "Task",
       cell: (entry) => <TaskCell project={entry.project} task={entry.task} />,
+      item: "title",
+      itemCell: (entry) => <TaskItemTitle project={entry.project} task={entry.task} />,
     },
+    keyItem((entry) => entry.task),
     ...(across ? [project] : []),
     {
       id: "outcome",
       header: "Outcome",
       cell: (entry) => <span className="whitespace-nowrap">{outcome(entry.task)}</span>,
+      item: 1,
+      itemCell: ({ task }) => (
+        <span className="inline-flex items-center gap-1.5">
+          <StatusDot status={taskStatus(task).tone} />
+          {outcome(task)}
+        </span>
+      ),
     },
-    { id: "priority", header: "Priority", cell: (entry) => <Priority task={entry.task} /> },
-    { id: "runs", header: "Runs", cell: (entry) => <RunTotalsCell totals={entry.task.totals} /> },
+    {
+      id: "priority",
+      header: "Priority",
+      cell: (entry) => <Priority task={entry.task} />,
+      item: 3,
+    },
+    {
+      id: "runs",
+      header: "Runs",
+      cell: (entry) => <RunTotalsCell totals={entry.task.totals} />,
+      item: 5,
+      itemCell: (entry) => runTotalsText(entry.task.totals),
+    },
     {
       id: "closed",
       header: "Closed",
@@ -66,6 +91,7 @@ function columns(across: boolean): Column<Finished>[] {
             <RelativeTime value={entry.task.closed_at} />
           </span>
         ),
+      item: 4,
     },
   ];
 }

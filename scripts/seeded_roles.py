@@ -1,7 +1,7 @@
 """
 The seeded API's private project and its people, one of each role, for the UI's role scenarios (`web/e2e/roles.spec.ts`).
 
-`vault` is active, private and of organization `default` (so neither public nor internal), its home `example/vault`
+`vault` is active, private and not internal, its home `example/vault`
 on the fake GitHub (`seeded_github.py`), which serves its `.fact/project.yaml`. A viewer, a member and an admin of it
 are `users` with their `project_access` rows, as their GitHub permissions would give them, and each gets a session
 cookie signed as the API signs one at sign-in, written to `--roles-file` as `{role: cookie value}` for Playwright.
@@ -17,7 +17,6 @@ from fact.api.auth.session import Identity
 from fact.api.project_access.rows import record
 from fact.core.access_models import User
 from fact.core.enums import DEFAULT_SEVERITY, AccessRole, NotificationType, ProjectStatus
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Notification, Project, Repository
 from fastapi import FastAPI
 
@@ -41,7 +40,7 @@ async def seed_roles(app: FastAPI) -> dict[str, str]:
     now = datetime.now(UTC)
     cookies: dict[str, str] = {}
     async with app.state.sessions() as session:
-        organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        organization = await organizations.ensure(session)
         project = Project(name=PROJECT, home_repo=HOME, status=ProjectStatus.ACTIVE, organization=organization)
         session.add(project)
         await session.flush()

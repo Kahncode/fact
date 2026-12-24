@@ -13,7 +13,7 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}", "DELETE"): [
         "test_project_delete.test_a_delete_removes_the_projects_rows_and_files_and_no_others",
-        "test_project_delete.test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_an_open_run_and_factory",
+        "test_project_delete.test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_and_an_open_run",
         "test_projects.test_a_deleted_project_can_be_created_again_with_no_history",
     ],
     ("/api/v1/projects/{project}/problems", "GET"): [
@@ -50,7 +50,7 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/visibility", "PUT"): [
         "test_project_visibility.test_a_project_is_public_only_while_every_repository_is",
         "test_project_visibility.test_making_a_project_private_always_succeeds",
-        "test_project_visibility.test_the_internal_project_is_never_public",
+        "test_project_visibility.test_an_internal_project_is_never_public",
     ],
     ("/api/v1/github/repositories", "GET"): [
         "test_onboarding.test_reachable_repositories_say_which_are_homes_already",
@@ -63,10 +63,6 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/onboarding", "GET"): [
         "test_project_onboarding.test_a_new_project_starts_no_run_and_its_page_gives_what_the_prompt_is_written_from",
         "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_its_home_holds_a_valid_config",
-    ],
-    ("/api/v1/projects/{project}/route-holds/release", "POST"): [
-        "test_start_next_routing.test_a_new_config_version_made_current_releases_the_routing_hold",
-        "test_benchmark_fills.test_a_config_version_made_current_fills_its_point_to_repetitions_and_never_runs_a_full_one_again",
     ],
     ("/api/v1/projects/{project}/benchmarks", "POST"): [
         "test_benchmark_tasks.test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again",
@@ -92,10 +88,6 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/benchmarks/tasks/{key:path}/points", "GET"): [
         "test_benchmark_tasks.test_points_report_medians_of_cost_machine_time_and_each_score_and_the_runtime_versions_seen",
-    ],
-    ("/api/v1/projects/{project}/repositories", "PUT"): [
-        "test_repository_confirmations.test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_adding_none_changes_nothing",
-        "test_start_next_scoring.test_a_versions_scorers_reported_with_its_repositories_are_kept_with_their_tasks",
     ],
     ("/api/v1/projects/{project}/repository-confirmations", "GET"): [
         "test_repository_confirmations.test_only_a_project_admin_who_is_admin_on_the_repository_confirms_it",

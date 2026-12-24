@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 class Organization(Base):
     """
-    The owner of projects: `_factory` (the factory's own) or `default` (every other), rows the API ensures at start.
+    The owner of projects: one row, `default`, owns every project; the API ensures it at start.
 
     No UI or API of its own yet (`docs/spec/access.md`, Organizations are rows, not a UI).
     """

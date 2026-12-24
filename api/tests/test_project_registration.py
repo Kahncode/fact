@@ -4,8 +4,7 @@
 from http import HTTPStatus
 
 import pytest
-from fact.api import organizations
-from fact.core.factory_project import DEFAULT_ORGANIZATION
+from fact.core.settings import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from onboarding_env import HOME, NAME, FakeHome, github, temporal  # noqa: F401 - fixtures
@@ -36,7 +35,7 @@ async def test_registering_needs_admin_on_the_home(
 async def test_the_registrant_reads_lists_and_abandons_their_private_onboarding_project(
     app: FastAPI, github: FakeHome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(organizations, "new_project_organization", lambda _s, _p: DEFAULT_ORGANIZATION)  # hosted
+    monkeypatch.setattr(Settings, "is_dev_environment", lambda _self: False)  # hosted: not internal
     github.permissions["ada"] = "admin"
     async with await _as(app, await person(app, "ada", login="ada")) as ada:
         created = await ada.post("/api/v1/projects", json={"name": NAME, "home": HOME})
@@ -65,7 +64,7 @@ async def test_a_factory_admin_registers_on_any_home_and_sees_every_repository(a
 async def test_a_factory_admin_lists_the_project_they_registered_on_a_home_they_admin(
     app: FastAPI, github: FakeHome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(organizations, "new_project_organization", lambda _s, _p: DEFAULT_ORGANIZATION)  # hosted
+    monkeypatch.setattr(Settings, "is_dev_environment", lambda _self: False)  # hosted: not internal
     github.permissions["root"] = "admin"
     async with await _as(app, await person(app, "root", login="root", factory_admin=True)) as root:
         await root.post("/api/v1/projects", json={"name": NAME, "home": HOME})

@@ -41,7 +41,7 @@ class ChildSpec:
     env: dict[str, str] = field(default_factory=dict)  # added to this process's environment
     unset: tuple[str, ...] = ()  # removed from this process's environment before `env` is added
     # called just before each start, its variables added to `env`; None: not ready, asked again a little later
-    # (`fact dev`'s runner waits for the factory's pool tokens, `fact.cli.dev_pool_tokens`)
+    # (`fact dev`'s runner waits for a pool and its token, `fact.cli.dev_runner`)
     prepare: Callable[[], dict[str, str] | None] | None = field(default=None, compare=False, repr=False)
 
 

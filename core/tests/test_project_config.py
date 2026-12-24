@@ -3,16 +3,14 @@ from pathlib import Path
 import pytest
 from fact.core.classification import ClassifyPaths
 from fact.core.config_files import ConfigError
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import (
-    for_project,
     load_project_config,
     load_repo_config,
     planning_path_allowed,
     project_pools,
 )
-from fact.core.settings import REPO_ROOT, Settings
+from fact.core.settings import REPO_ROOT
 from pydantic import ValidationError
 
 
@@ -26,16 +24,6 @@ def test_committed_config_files_validate() -> None:
     [pool] = project_pools("fact", load_project_config(REPO_ROOT))  # fact's own `docker` pool, in its project.yaml
     assert (pool.name, pool.type) == ("fact/docker", None)  # served by the runners holding its tokens
     load_repo_config(REPO_ROOT)
-
-
-def test_the_factory_project_needs_no_repository_and_runs_on_the_factorys_pools() -> None:
-    config = load_project_config(REPO_ROOT / "factory", factory=True)  # the shipped `factory/.fact/project.yaml`
-    settings = Settings()
-
-    assert config.repositories == []
-    factory = for_project(FACTORY_PROJECT, config, settings)
-    assert factory.pools == settings.pools  # the factory's own pools, which no other project has
-    assert [p.name for p in project_pools(FACTORY_PROJECT, factory)] == [f"_factory/{p.name}" for p in settings.pools]
 
 
 def test_a_projects_pools_come_the_highest_priority_first_then_as_declared(tmp_path: Path) -> None:
@@ -71,9 +59,8 @@ def test_pools_of_one_name_an_unknown_field_and_the_old_runner_pool_are_refused(
         load_project_config(tmp_path)
 
 
-@pytest.mark.parametrize("name", ["acme", FACTORY_PROJECT])  # a home naming itself `_factory` is no factory project
-def test_any_other_project_still_needs_its_repositories(tmp_path: Path, name: str) -> None:
-    _write(tmp_path, "project.yaml", f'name: {name}\nfact: "~0.1"\n')
+def test_a_project_needs_its_repositories(tmp_path: Path) -> None:
+    _write(tmp_path, "project.yaml", 'name: acme\nfact: "~0.1"\n')
     with pytest.raises(ConfigError) as exc:
         load_project_config(tmp_path)
     assert "repositories" in str(exc.value)

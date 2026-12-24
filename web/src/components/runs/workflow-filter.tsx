@@ -17,25 +17,61 @@ function summary(selected: readonly string[]): string {
   return `${String(selected.length)} workflows`;
 }
 
-export function WorkflowFilter({
-  options,
-  value,
-  onChange,
-}: {
+interface WorkflowProps {
   options: readonly string[];
   value: readonly string[] | undefined;
   onChange: (value: string[] | undefined) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const labelId = useId();
-  const selected = value ?? [];
-  const shown = [...new Set([...options, ...selected])].sort();
+}
+
+/** The project's workflows, plus any selected one it no longer declares. */
+function shownNames({ options, value }: WorkflowProps): string[] {
+  return [...new Set([...options, ...(value ?? [])])].sort();
+}
+
+/** A checkbox per workflow. */
+function Choices(props: WorkflowProps) {
+  const { value: selected = [], onChange } = props;
   const toggle = (name: string) => {
     const next = selected.includes(name)
       ? selected.filter((known) => known !== name)
       : [...selected, name];
     onChange(next.length > 0 ? next.sort() : undefined);
   };
+  const shown = shownNames(props);
+  return (
+    <>
+      {shown.length === 0 && <p className="px-2 py-1.5 text-muted-foreground">No workflows</p>}
+      {shown.map((name) => (
+        <Checkbox
+          key={name}
+          className={MENU_ROW}
+          checked={selected.includes(name)}
+          onChange={() => {
+            toggle(name);
+          }}
+        >
+          <span className="truncate">{name}</span>
+        </Checkbox>
+      ))}
+    </>
+  );
+}
+
+/** The same choices listed in place, in the filters' sheet of a narrow window. */
+export function WorkflowChoices(props: WorkflowProps) {
+  return (
+    <fieldset className="flex flex-col text-sm">
+      <legend className="pb-1 text-xs font-medium text-muted-foreground">Workflow</legend>
+      <Choices {...props} />
+    </fieldset>
+  );
+}
+
+export function WorkflowFilter(props: WorkflowProps) {
+  const [open, setOpen] = useState(false);
+  const labelId = useId();
+  const { value: selected = [], onChange } = props;
+  const shown = shownNames(props);
   return (
     <div className="flex flex-col gap-1">
       <span id={labelId} className="text-xs font-medium text-muted-foreground">
@@ -75,19 +111,7 @@ export function WorkflowFilter({
       >
         <fieldset className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
           <legend className="sr-only">Workflows shown</legend>
-          {shown.length === 0 && <p className="px-2 py-1.5 text-muted-foreground">No workflows</p>}
-          {shown.map((name) => (
-            <Checkbox
-              key={name}
-              className={MENU_ROW}
-              checked={selected.includes(name)}
-              onChange={() => {
-                toggle(name);
-              }}
-            >
-              <span className="truncate">{name}</span>
-            </Checkbox>
-          ))}
+          <Choices {...props} />
         </fieldset>
         <MenuFooter className="flex items-center justify-between gap-2">
           <Button

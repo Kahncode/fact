@@ -8,12 +8,11 @@ from http import HTTPStatus
 import httpx
 import pytest
 from analytics_stub import StubPostHog
-from fact.api import organizations
 from fact.api.analytics import AnalyticsEvent
 from fact.api.onboarding_activation import activate_waiting
 from fact.core.access_models import User
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Project
+from fact.core.settings import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from onboarding_env import HOME, NAME, FakeHome, FakeTemporal, temporal  # noqa: F401 - fixtures
@@ -44,7 +43,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> LabelledHome:
     fake = LabelledHome()
     fake.permissions["ada"] = "admin"  # the registrant
     monkeypatch.setattr("fact.core.github.app.shared_app", lambda _settings=None: fake)
-    monkeypatch.setattr(organizations, "new_project_organization", lambda _s, _p: DEFAULT_ORGANIZATION)  # hosted
+    monkeypatch.setattr(Settings, "is_dev_environment", lambda _self: False)  # hosted: not internal
     return fake
 
 

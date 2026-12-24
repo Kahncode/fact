@@ -8,7 +8,7 @@ The CLI operates a machine and nothing more. Everything a person does with tasks
 | --- | --- |
 | `fact dev` | Runs the whole factory on this machine |
 | `fact use <ref>` | Pins the factory version `fact dev --pinned` runs |
-| `fact runner`, `fact control` | Runs a runner, or the control worker, following the API's version |
+| `fact runner` | Runs a runner, following the API's version |
 | `fact shutdown` | Stops the factory's processes, not its runs |
 | `fact versions` | Shows where an upgrade stands ([upgrades](upgrades.md)) |
 | `fact cleanup`, `fact reset` | Removes what is no longer needed, or everything |
@@ -16,13 +16,13 @@ The CLI operates a machine and nothing more. Everything a person does with tasks
 
 ## `fact dev`
 
-`fact dev` starts Temporal's dev server, the API, a control worker and a runner, and keeps them running. The workers start once Temporal's port accepts connections.
+`fact dev` starts Temporal's dev server, the API and a runner, and keeps them running. The runner starts once Temporal's port accepts connections.
 
 It needs `temporal` and `pnpm` on the `PATH` and fails with an install hint without them.
 
 Temporal's port is the one of `temporal.address`, passed with `--port`; its UI is on 8233. Why: without `--port` the dev server always listens on its default, and a changed address would point the workers at nothing.
 
-Once Temporal is up, `fact dev` sets the factory namespace's retention to `temporal.retention_days` (30), as the dev server has no flag for it.
+Once Temporal is up, `fact dev` sets the `default` namespace's retention to `temporal.retention_days` (30), as the dev server has no flag for it. The API registers each project's namespace with the same one.
 
 The factory's processes start without the Python environment `fact dev` itself was started in: `VIRTUAL_ENV` is removed and its folder leaves the `PATH`.
 
@@ -34,13 +34,13 @@ Once the API is up, it prints and opens a one-time link that signs the browser i
 
 What `fact dev` itself says is appended, with the time, to `run/fact-dev.log`.
 
-### Its runner's pool tokens
+### Its runner's pools
 
-The factory's own credential is never a runner credential, so `fact dev` makes a pool token for each of the factory's own pools (`_factory/<pool>`) and gives them to its runner. The runner starts once the API has answered.
+`fact dev`'s runner is like any other: it serves the pools `runner.pools` names, each with its pool token, and nothing else (`dev_runner.py`). The factory's own credential is never a runner credential, so nothing makes a token for it: a person creates one in the project's Settings, Runners, puts it in `.env` and names the pool in `fact.yaml`.
 
-The tokens are kept in `<data_dir>/dev-pool-tokens.json` and reused. One the API no longer takes is replaced.
+Until a pool and its token are there, no runner starts, and `fact dev` says once what is missing. It reads the settings again at each check, so the runner starts by itself once they are.
 
-The runner also serves the pools `runner.pools` names with their tokens, and nothing else. fact's own project is no exception: its pool needs a runner that holds its token.
+Why `fact dev` still counts its generation as started then: with no runner to wait for, an upgrade would never complete.
 
 ### The UI's dev server
 
@@ -68,7 +68,7 @@ Ctrl-C stops every process in that way. Killing `fact dev` otherwise leaves them
 
 ### Stopping the factory
 
-`fact shutdown` stops the processes from their records, with or without a `fact dev`: the workers first, then the API, then Temporal.
+`fact shutdown` stops the processes from their records, with or without a `fact dev`: the runners first, then the API, then Temporal.
 
 It reads only `data_dir` from the settings (`fact.core.settings_data_dir`), so settings this version refuses never keep a factory running.
 
@@ -86,17 +86,17 @@ It then fetches LFS files, copies the source tree's `.env`, runs `uv sync --lock
 
 Why a worktree of the source repository: it has the developer's refs, so any branch, tag or SHA can be pinned.
 
-`fact dev --pinned` runs the API and the workers from that checkout's own `.venv`. Agents that work on fact therefore never edit the running factory ([runners](runners.md), The local runner).
+`fact dev --pinned` runs the API and the runner from that checkout's own `.venv`. Agents that work on fact therefore never edit the running factory ([runners](runners.md), The local runner).
 
 A pinned factory reads its own committed `fact.yaml` and its copy of `.env`. Why: settings must match the code that reads them. A factory pointed at the source tree's older `fact.yaml` once refused to start. Secrets are copied, not pointed at; a relative key path therefore resolves inside the pin.
 
-## `fact runner` and `fact control`
+## `fact runner`
 
-`fact runner` runs the runner role and `fact control` the control worker, in the foreground, each as a supervisor that follows the API's version ([upgrades](upgrades.md)). `fact dev` starts its own, so in development nobody types them.
+`fact runner` runs the runner role in the foreground, as a supervisor that follows the API's version ([upgrades](upgrades.md)). `fact dev` starts its own, so in development nobody types it.
 
 `fact runner --no-follow` runs this checkout's runner as one process. `fact runner --github-run` is a [GitHub runners](github-runners.md) job.
 
-Run from a checkout of fact, `fact runner` runs each version from a pin of that checkout, without its LFS files or UI. `fact control` does too, from a clone of `upgrade.repository` where its image has no checkout.
+Run from a checkout of fact, `fact runner` runs each version from a pin of that checkout, without its LFS files or UI.
 
 ### An installed runner
 
@@ -112,7 +112,7 @@ Before any version is installed, the launcher supervises by itself. Every proces
 
 `join`, `configure` and `status` compare the commit uv recorded (`direct_url.json`) with the one `GET /api/v1/version` names, and say so when they differ (`runner_version.py`). An API that does not answer says nothing.
 
-`fact --help` hides every command but `runner` where fact is installed without a checkout (`main.py`). Hidden commands still run, as the control worker's image needs `fact control`.
+`fact --help` hides every command but `runner` where fact is installed without a checkout (`main.py`).
 
 A version is installed in `.installing-<sha>` and renamed once complete, so a half install is never taken for a version. One install runs at a time, under the file lock `versions/.install.lock`: `fact runner update` installs the factory's version while the service's supervisor may be installing the same one, and a second install would delete the first's `.installing-<sha>` as one a stopped runner left. The folder carries the whole SHA uv installed, so a version named by a build id's 12 characters is found again.
 
@@ -124,15 +124,15 @@ It connects to the Temporal that `GET /api/v1/version` names (address, certifica
 
 ### What a runner removes by itself
 
-A runner and the control worker remove what drained versions and ended runs leave, with nobody at the machine and no database (`drained_cleanup.py`, `leftovers.py`). This works the same in an installed runner, a runner run from a checkout and the control worker, for what each holds.
+A runner removes what drained versions and ended runs leave, with nobody at the machine and no database (`drained_cleanup.py`, `leftovers.py`). This works the same in an installed runner and in one run from a checkout, for what each holds.
 
 Once a generation is drained and none of its workers is alive, the supervisor deletes its record. A pass then removes what no remaining generation names:
 
-- the version's code: an installed runner's venv (`versions/<sha>`), or the factory pin of a checkout or the control worker, followed by `git worktree prune`;
+- the version's code: an installed runner's venv (`versions/<sha>`), or the factory pin of a checkout, followed by `git worktree prune`;
 - its project versions' checkouts (`pinned/projects/<project>/<sha>`);
 - its workers' logs;
 - in uv's cache, the checkout, built wheels and unpacked wheels of each commit no installed version, and no install under way, is;
-- on a runner, the harness and betterleaks volumes and the sandbox images no remaining version uses. An installed runner has no factory pins: what keeps those volumes is the versions installed, their SHAs and the betterleaks version each pins.
+- the harness and betterleaks volumes and the sandbox images no remaining version uses. An installed runner has no factory pins: what keeps those volumes is the versions installed, their SHAs and the betterleaks version each pins.
 
 What stays is what the remaining records name, the current version (`versions/current`, `pinned/current`: a checkout `fact use` made current is never removed), the version the supervisor runs from and the builds of live processes. An image or volume a drained version shares with a remaining one stays. Every rule is `fact cleanup`'s, shared with it (`cleanup_pins.py`, `cleanup_logs.py`, `sandbox_versions.py`).
 
@@ -179,7 +179,7 @@ The command runs in a Codex home of its own inside the runner home, removed afte
 
 It writes the token, then the entry, then installs and starts the user service. A runner already running takes the pool within seconds, and nothing is installed: `join` waits up to 15 s for the pool to be connected, then shows the status, or says it is not connected yet and names the service log. With no runner running, it waits up to 180 s when asking, since a first start installs a version. `--no-service` runs the runner in the foreground.
 
-On Linux, `join`, and `configure` when it asks or is given `--type docker`, take a `docker` pool only on rootless Docker or Docker Desktop (`runner_docker.py`). On a system daemon, both print the steps that set rootless Docker up and refuse the pool: when asking, the person checks again, runs without a sandbox (not offered for the factory's pools) or stops there, which leaves the pool's entry as it was; without questions the command fails. Docker that does not answer is not refused: the pool may be joined, and no task runs until Docker is there. How Docker runs is read from one `docker info` (`fact.core.machine_docker`), and the steps are the text files of `core/src/fact/core/rootless_docker/`. The UI's Connect a runner does not read them: its own commands (`web/src/lib/runner-setup.ts`) put the account in the `docker` group, which `join` then refuses.
+On Linux, `join`, and `configure` when it asks or is given `--type docker`, take a `docker` pool only on rootless Docker or Docker Desktop (`runner_docker.py`). On a system daemon, both print the steps that set rootless Docker up and refuse the pool: when asking, the person checks again, runs without a sandbox or stops there, which leaves the pool's entry as it was; without questions the command fails. Docker that does not answer is not refused: the pool may be joined, and no task runs until Docker is there. How Docker runs is read from one `docker info` (`fact.core.machine_docker`), and the steps are the text files of `core/src/fact/core/rootless_docker/`. The UI's Connect a runner does not read them: its own commands (`web/src/lib/runner-setup.ts`) put the account in the `docker` group, which `join` then refuses.
 
 When that Docker is rootless but cannot apply the CPU, memory or process limit, `join`, `configure` and `status` name the limit and print the `sudo` commands that give the account's own `user@<uid>.service` the controllers.
 

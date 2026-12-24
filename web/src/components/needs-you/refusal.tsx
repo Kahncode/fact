@@ -4,21 +4,22 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { projectQuery } from "@/api/queries";
-import { OpenPools } from "@/components/admin/open-pools";
+import { ToSettings } from "@/components/home/problem-actions";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import { Button } from "@/components/ui/button";
-import { isFactory } from "@/lib/factory";
+import { useAllowed } from "@/lib/access";
 import { sentence } from "@/lib/format";
 import { homeBranch } from "@/lib/github";
 
 // A refused version's card (docs/spec/project-problems.md, Refusals): whose problem it is and how to fix it,
 // by its `refusal.class`. A project's problem leads to the file to fix at the refused SHA; access to the project's
 // Settings. A project's problem leads with Fix with AI (`FixWithAi`): its AI edit, or the prompt for the person's
-// agent, written from the refusal (an admin's, as Settings' AI edit). A factory problem (`factory`, `machine`) says no change in a project fixes it and who does, and never
-// sends a project's maintainers into its `.fact/` for it, but for a pool or harness the project could name another of;
-// it links to Admin's Pools.
+// agent, written from the refusal (an admin's, as Settings' AI edit). A `factory` problem says no change in a project
+// fixes it and who does, and never sends a project's maintainers into its `.fact/` for it, but for a harness the
+// project could name another of. A `machine` problem is a runner's of the project's pool: the fix is on that machine,
+// and an admin opens its Runners.
 
 type Refusal = Schemas["Refusal"];
 type Project = Schemas["ProjectOut"];
@@ -44,17 +45,9 @@ function githubUrl(
   return `https://github.com/${project.home_repo}/blob/${ref}/${path}${line ? `#L${String(line)}` : ""}`;
 }
 
-function External({
-  href,
-  primary,
-  children,
-}: {
-  href: string;
-  primary?: boolean;
-  children: ReactNode;
-}) {
+function External({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Button size="sm" variant={primary ? "destructive" : "secondary"} asChild>
+    <Button size="sm" variant="secondary" asChild>
       <a href={href} target="_blank" rel="noreferrer">
         {children}
         <Icon name="external" />
@@ -63,7 +56,7 @@ function External({
   );
 }
 
-/** The cause and subject of a factory problem, from its key (`factory_refused:<cause>:<subject>`, `machine_refused:...`). */
+/** The cause and subject of a factory's or a machine's problem, from its key (`factory_refused:<cause>:<subject>`, `machine_refused:...`). */
 function refusalCause(key: string | undefined): { cause: string; subject: string } {
   const parts = (key ?? "").split(":");
   if (parts[0] === "factory_refused")
@@ -83,19 +76,15 @@ function ProjectRefusal({
 }) {
   const known = useProject(project);
   const file = refusal.file ?? FACT_DIR;
-  // the factory's own `.fact/` ships with fact: nothing of it is edited from the UI
-  const fix = known && !isFactory(known.name);
   const open = known && (
-    <External href={githubUrl(known, refusal.home_sha, file, refusal.line)} primary={!fix}>
-      Open {file}
-    </External>
+    <External href={githubUrl(known, refusal.home_sha, file, refusal.line)}>Open {file}</External>
   );
   return (
     <NeedsYouCard
-      more={fix && open}
+      more={open}
       reason={`Fix \`.fact/\` in ${known?.home_repo ?? project ?? "its home"}. This ends once a fixed version loads.`}
     >
-      {fix ? <FixWithAi project={known.name} fix={{ refusal, error }} /> : open}
+      {known && <FixWithAi project={known.name} fix={{ refusal, error }} />}
     </NeedsYouCard>
   );
 }
@@ -118,17 +107,14 @@ function AccessRefusal({ project }: { project: string | undefined }) {
 /** A factory setting's problem in a few words, and the fixes whoever runs the factory has. */
 function factoryProblem(cause: string, subject: string): { problem: string; fixes: string[] } {
   switch (cause) {
-    case "pool":
-    case "harness": {
-      const what = cause === "pool" ? "runner pool" : "harness";
+    case "harness":
       return {
-        problem: `${what} \`${subject}\` is not in the factory's settings`,
+        problem: `harness \`${subject}\` is not in the factory's settings`,
         fixes: [
-          `provide ${what} \`${subject}\` in the factory's settings`,
+          `provide harness \`${subject}\` in the factory's settings`,
           `or name one the factory has in the project's \`${PROJECT_YAML}\``,
         ],
       };
-    }
     case "fact_version":
       return {
         problem: `a project needs fact \`${subject}\`, newer than this factory runs`,
@@ -157,8 +143,8 @@ function FactoryRefusal({
   const { cause, subject } = refusalCause(refusalKey);
   const { problem, fixes } = factoryProblem(cause, subject);
   const known = useProject(refusal.project);
-  // only a pool or a harness can the project name another of: its config is then a fix too
-  const other = (cause === "pool" || cause === "harness") && known;
+  // only a harness can the project name another of: its config is then a fix too
+  const other = cause === "harness" && known;
   return (
     <NeedsYouCard
       reason={`${sentence(problem)}. It is in the factory: no change in a project fixes it.`}
@@ -173,7 +159,6 @@ function FactoryRefusal({
           Open {PROJECT_YAML}
         </External>
       )}
-      <OpenPools />
     </NeedsYouCard>
   );
 }
@@ -201,27 +186,23 @@ function machineFix(cause: string, machine: string): string {
 function MachineRefusal({
   refusal,
   refusalKey,
+  project,
 }: {
   refusal: Refusal;
   refusalKey: string | undefined;
+  project: string | undefined;
 }) {
+  const { admin } = useAllowed();
   const { cause } = refusalCause(refusalKey);
-  const runner = refusal.worker === "runner" && refusal.machine_id;
-  const machine = runner ? `\`${refusal.machine_id ?? ""}\`` : "worker `control`";
-  const worker = runner
-    ? `runner \`${refusal.machine_id ?? ""}\`${refusal.pool ? ` of pool \`${refusal.pool}\`` : ""}`
-    : "worker `control`";
+  const machine = `\`${refusal.machine_id ?? ""}\``;
+  const pool = refusal.pool ? ` of pool \`${refusal.pool}\`` : "";
   const problem = MACHINE_PROBLEMS[cause] ?? "a project version cannot be loaded";
   return (
     <NeedsYouCard
-      reason={`${sentence(worker)}: ${problem}. It is in the factory: no change in a project fixes it.`}
-      body={
-        <p>
-          {FIXED_BY} on that machine: {machineFix(cause, machine)}.
-        </p>
-      }
+      reason={`Runner ${machine}${pool}: ${problem}. No change in \`${FACT_DIR}\` fixes it.`}
+      body={<p>Whoever runs it fixes it on that machine: {machineFix(cause, machine)}.</p>}
     >
-      <OpenPools />
+      {project && admin && <ToSettings project={project}>Open Runners</ToSettings>}
     </NeedsYouCard>
   );
 }
@@ -248,6 +229,6 @@ export function RefusalCard({
     case "factory":
       return <FactoryRefusal refusal={refusal} refusalKey={refusalKey} />;
     case "machine":
-      return <MachineRefusal refusal={refusal} refusalKey={refusalKey} />;
+      return <MachineRefusal refusal={refusal} refusalKey={refusalKey} project={project} />;
   }
 }

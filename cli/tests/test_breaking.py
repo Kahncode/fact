@@ -7,7 +7,7 @@ from breaking_fakes import (
     Factory,
     FakeApi,
     MigratingRemote,
-    _factory,
+    _running_factory,
     project_settings,  # noqa: F401 - fixture
     remote,  # noqa: F401 - fixture
     workers,  # noqa: F401 - fixture
@@ -21,11 +21,11 @@ from fact.cli.use import current_pin
 from fact.core import generations
 from fact.core.enums import RunOutcome
 from fact.core.settings import Settings
-from follow_fakes import NEW, OLD, started, worker_specs
+from follow_fakes import NEW, OLD, started, worker_spec
 
 
 def _old_workers(workers: Generations) -> list[str]:
-    return list(generations.worker_names(generations.all_generations(workers.directory)[0]))
+    return [generations.worker_name(generations.all_generations(workers.directory)[0])]
 
 
 @pytest.mark.parametrize(
@@ -38,7 +38,7 @@ def test_a_breaking_upgrade_stops_the_runs_upgrades_and_starts_their_tasks_again
 ) -> None:
     remote.migration, remote.api_compat = migration, api_compat
     api = FakeApi()
-    factory = _factory(project_settings, workers, remote, api)
+    factory = _running_factory(project_settings, workers, remote, api)
     old_workers = _old_workers(workers)
 
     assert factory.tick() is None
@@ -51,7 +51,7 @@ def test_a_breaking_upgrade_stops_the_runs_upgrades_and_starts_their_tasks_again
     newest = generations.newest(workers.directory)
     assert newest is not None
     assert newest.factory == NEW
-    assert changes == Changes([ChildSpec("api", [NEW]), *worker_specs(NEW, newest.id)])
+    assert changes == Changes([ChildSpec("api", [NEW]), worker_spec(NEW, newest.id)])
     assert factory.tick() is None  # until its worker made its versions current
     assert api.started == []
 
@@ -76,7 +76,7 @@ def test_a_run_started_as_the_scheduler_went_off_is_stopped_and_started_again_to
     project_settings: Settings, workers: Generations, remote: MigratingRemote
 ) -> None:
     api = FakeApi()
-    factory = _factory(project_settings, workers, remote, api)
+    factory = _running_factory(project_settings, workers, remote, api)
     factory.tick()
     api.runs.append(OpenRun("r3", "gh:o/acme#3", "acme"))  # a scheduler tick under way started it after the listing
     api.finish()
@@ -97,7 +97,7 @@ def test_a_run_that_ended_otherwise_while_stopping_is_not_started_again(
 ) -> None:
     api = FakeApi()
     api.ended = {"r1": RunOutcome.SUCCEEDED}
-    factory = _factory(project_settings, workers, remote, api)
+    factory = _running_factory(project_settings, workers, remote, api)
     factory.tick()
     api.finish()
     _finish_upgrade(factory, workers)

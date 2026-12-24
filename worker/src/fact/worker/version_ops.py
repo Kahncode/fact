@@ -6,7 +6,6 @@ from dataclasses import dataclass
 
 from fact.worker.generation import Refused
 from fact.worker.loader import ProjectWorkflows
-from fact.worker.refusals import refusal_key
 
 
 @dataclass(frozen=True)
@@ -22,10 +21,10 @@ class VersionOps:
     refused: Callable[[Refused], Awaitable[None]]  # send the `error` notification
     replaced: Callable[[ProjectWorkflows | None, ProjectWorkflows], None]  # record (old, or None for a first, new)
     forgot: Callable[[ProjectWorkflows], None]  # record a drained version gone
+    key: Callable[[Refused], str]  # a refusal's notification key (`refusals.refusal_key`)
     homes: Callable[[], Awaitable[dict[str, str]]] | None = None  # every registered project's home, read now
     drop: Callable[[str], Awaitable[None]] | None = None  # remove what is kept of a deleted project; raise to retry
     kept: Callable[[], Awaitable[set[str]]] | None = None  # the projects the worker still keeps something of on disk
-    key: Callable[[Refused], str] = refusal_key  # a refusal's notification key (`refusals.refusal_key`)
     resolve: Callable[[str], Awaitable[None]] | None = None  # resolve the refusal keyed so: its cause passes now
     before_round: Callable[[], Awaitable[None]] | None = None  # a check of the machine each round (`docker info`)
     sweep: Callable[[set[str]], Awaitable[None]] | None = None  # resolve a past process's factory problems, but these

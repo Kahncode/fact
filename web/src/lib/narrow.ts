@@ -37,6 +37,12 @@ export const SheetErrorsContext = createContext<HTMLElement | null>(null);
 /** Inside a page's sidebar on a narrow window: a `SideNav` is one button opening its items in a sheet. */
 export const SideNavInSheetContext = createContext(false);
 
+/**
+ * Where a list puts its Filters button (`FiltersSheet`): beside the button of the page's view, else beside its title.
+ * null while that place is not mounted yet; undefined outside a narrow `Page`, where the button stays in place.
+ */
+export const NarrowToolbarContext = createContext<HTMLElement | null | undefined>(undefined);
+
 /** The list a detail page goes back to: its name and its route (a list of `routeTree`'s, with its parameters). */
 export interface BackTo {
   label: string;

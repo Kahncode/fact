@@ -1,7 +1,7 @@
 """
 fact's own errors to Sentry (`docs/spec/telemetry.md`, Errors, monitors and alerts).
 
-`init_error_reports` starts the Sentry SDK once at a process's start (the API, the task sync, the control worker, a
+`init_error_reports` starts the Sentry SDK once at a process's start (the API, the task sync, a
 runner) when a DSN is given, and does nothing without one: dev, tests and self-hosted factories send nothing. What
 leaves is the exception's type, message and stack trace, the tags (`TAGS`) and the breadcrumbs of the log lines before
 it: no local variables, no request or response bodies, cookies, headers or user (`DATA_COLLECTION`), and every string
@@ -93,7 +93,7 @@ def report_errors(
     settings: Settings, *, dsn: str | None = None, keep: Keep | None = None, transport: Transport | None = None
 ) -> bool:
     """
-    Start Sentry from the settings' `sentry` section (the API, the task sync, the control worker); return whether it did.
+    Start Sentry from the settings' `sentry` section (the API, the task sync); return whether it did.
 
     `dsn` replaces `sentry.dsn` (a runner's, the one the API answered); the environment is `sentry.environment`, else
     the factory's `env`; the secrets scrubbed are those the settings hold (`process_held`) and those the process was

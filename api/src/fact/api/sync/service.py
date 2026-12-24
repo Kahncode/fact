@@ -1,5 +1,5 @@
 """
-The task sync service: a full pass on its interval, and the first syncs, until it is asked to stop.
+The task sync service: a full pass on its interval, the first syncs and Temporal's check-in, until asked to stop.
 
 Full passes (`full_pass`): the service takes the `full_pass` lease (`fact.api.sync.lease`), so two instances on one
 database never run one at a time, and reads on its row when the last pass started and whether it ended. A pass is due
@@ -10,7 +10,8 @@ checked in `error`; the service stays up, and the next pass is due on the interv
 
 While it reads, the pass names on its lease the task repository it reads, and skips the one a first sync reads
 (`claim`). First syncs (`fact.api.sync.first_sync_run`) are looked for every `task_sync.first_sync_poll_seconds`,
-beside the full pass, one at a time.
+beside the full pass, one at a time. Beside both, it checks in to the `temporal` monitor while Temporal answers
+(`fact.api.sync.temporal_monitor`).
 
 The API has no timers, so what is due on people's devices (`fact.api.push`) is looked for here too, every `PUSH_POLL_S`
 seconds: one read of an index, and a call to the API when a check is due, which sends. A full pass's end asks for a
@@ -33,7 +34,8 @@ from fact.api.sync.budget import Claim, Deadline
 from fact.api.sync.first_sync_run import run_next
 from fact.api.sync.lease import FIRST_SYNC, FULL_PASS, Lease, LostLeaseError, holder_id, live_subject
 from fact.api.sync.run import SyncReport, sync_and_start
-from fact.core.error_monitors import pass_ended, pass_started
+from fact.api.sync.temporal_monitor import check_temporal
+from fact.core.error_monitors import TEMPORAL_CHECK_IN_SECONDS, pass_ended, pass_started
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.push_models import PushCheck
@@ -190,9 +192,16 @@ async def push_deliveries(svc: Service) -> None:
         await _sleep(svc.stop, PUSH_POLL_S)
 
 
+async def temporal_check_ins(svc: Service) -> None:
+    """Check in to the `temporal` monitor on its interval while Temporal answers, until the service stops."""
+    while not svc.stop.is_set():
+        await check_temporal(svc.state.temporal)
+        await _sleep(svc.stop, TEMPORAL_CHECK_IN_SECONDS)
+
+
 async def serve(svc: Service, grace: float = GRACE_S) -> None:
-    """Run the full passes, the first syncs and the devices' checks until `svc.stop` is set, then let them end within `grace` seconds."""
-    work = asyncio.gather(full_passes(svc), first_syncs(svc), push_deliveries(svc))
+    """Run the full passes, the first syncs, the devices' checks and the check-ins until `svc.stop` is set, then let them end within `grace` seconds."""
+    work = asyncio.gather(full_passes(svc), first_syncs(svc), push_deliveries(svc), temporal_check_ins(svc))
     stopping = asyncio.ensure_future(svc.stop.wait())
     try:
         await asyncio.wait({work, stopping}, return_when=asyncio.FIRST_COMPLETED)

@@ -1,4 +1,4 @@
-"""An agent step's prompt and answer schema: rendered from the home repository's `.fact/prompts/`, or the factory's."""
+"""An agent step's prompt and answer schema: rendered from the home repository's `.fact/prompts/`, or fact's own."""
 
 import asyncio
 from pathlib import Path, PurePosixPath
@@ -46,9 +46,9 @@ class Prompts:
     `runner` holds the run's workspace, whose clones the prompts are read from.
 
     `base_root`: the version's combined `.fact/` (its folder) when it extends a base (`extends`): a prompt the home's
-    clone lacks is its base's, read there on the runner, so a project file still replaces the base's. For the factory
-    project's version, the folder it was loaded from: a factory run's prompts (`AgentStepInput.factory_prompts`) are
-    read there alone.
+    clone lacks is its base's, read there on the runner, so a project file still replaces the base's. For fact's
+    built-in workflows, the folder they were loaded from: their runs' prompts (`AgentStepInput.factory_prompts`) are read
+    there alone.
     """
 
     def __init__(self, runner: Runner, reporter: StepReporter, base_root: Path | None = None) -> None:
@@ -68,7 +68,7 @@ class Prompts:
         """
         Return the rendered prompt, the output schema, the values it was made from and the instructions, if any.
 
-        Both files come from the home's `.fact/prompts/`, or, for a factory run, the factory's own (`_read_prompt`).
+        Both files come from the home's `.fact/prompts/`, or, for a built-in run, fact's own (`_read_prompt`).
         A new session's prompt starts with the task block (`first_prompt`); a resumed one already has it. `$sdk_api`
         and each `$shared_<name>` are filled only in a prompt that names them, and recorded as a note: the step's
         `prompt.md` holds the text. An interactive turn on a harness that takes instructions (`instructions_context`)
@@ -131,7 +131,7 @@ class Prompts:
         return texts
 
     async def _read_prompt(self, spec: AgentStepInput, relative: str) -> str | None:
-        """Read a prompt file: the factory's own for a factory run, else the home repository's in the workspace."""
+        """Read a prompt file: fact's own for a built-in run, else the home repository's in the workspace."""
         if spec.factory_prompts:
             return None if self._base_root is None else await read_local(self._base_root, relative)
         name, repo = home(spec)

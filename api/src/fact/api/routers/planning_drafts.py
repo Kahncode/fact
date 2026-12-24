@@ -128,7 +128,7 @@ async def cancel_run(state: State, session: AsyncSession, run: Run, reason: str)
     A checkpoint push under way when the cancel lands is shielded and completes (`fact.sdk.checkpoints`): deleting
     the work branch before the run ends could see that push recreate it.
     """
-    client = await run_client(state.temporal, session, state.settings, run)
+    client = await run_client(state.temporal, session, run)
     handle = client.get_workflow_handle(run.workflow_id)
     try:
         await handle.cancel(reason=reason)

@@ -1,7 +1,7 @@
 """
 The review wait and the CI wait in Temporal on a run's own credentials (`fact.worker.run_scope`).
 
-The control activities run behind `RunScopeInterceptor`, as the control worker runs a project's: the run they act for
+The control activities run behind `RunScopeInterceptor`, as a runner runs a project's: the run they act for
 comes from their input and Temporal's workflow id, its run token from the API (`FakeApi`, which checks both), and
 every GitHub token from the API for that run token, never from an App key.
 """

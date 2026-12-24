@@ -88,7 +88,7 @@ async def _people(session: AsyncSession, checks: Sequence[PushCheck]) -> list[Us
         projects = {check.project_id for check in checks if check.project_id is not None}
         members = select(ProjectAccess.user_id).where(ProjectAccess.project_id.in_(projects))
         asked = User.id.in_({check.user_id for check in checks if check.user_id is not None})
-        # a factory admin has no role on the factory's own projects
+        # a factory admin has no role on the internal projects
         query = query.where(or_(asked, User.id.in_(members), User.factory_admin.is_(True)) if projects else asked)
     return list(await session.scalars(query))
 

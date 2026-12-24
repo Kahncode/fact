@@ -62,7 +62,7 @@ async def test_refused_for_another_pools_run_an_ended_run_and_another_repository
     run_id, own, other = (
         await _run(client),
         await runner_headers(app, "fact/docker"),
-        await runner_headers(app, "_factory/local"),
+        await runner_headers(app, "remote/docker"),
     )
     body = {"access": "write", "repositories": [REPO]}
     assert (await client.post(_url(run_id), json=body, headers=other)).status_code == HTTPStatus.FORBIDDEN
@@ -188,7 +188,7 @@ async def test_a_prepared_chat_gets_a_read_token_for_its_pool_while_it_may_be_ta
         row = PreparedSession(run_id="prep1", project="fact", user_id=1, workflow="plan", created_at=utcnow())
         session.add(row)
         await session.commit()
-    own, other = await runner_headers(app, "fact/docker"), await runner_headers(app, "_factory/local")
+    own, other = await runner_headers(app, "fact/docker"), await runner_headers(app, "remote/docker")
     read = {"access": "read", "repositories": [REPO]}
 
     assert (await client.post(_url("prep1"), json=read, headers=own)).status_code == HTTPStatus.OK

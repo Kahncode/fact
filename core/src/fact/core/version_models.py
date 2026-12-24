@@ -1,13 +1,12 @@
 """
-ORM models of the factory versions the API has run and of the runs a cloud upgrade restarts, apart from `models`.
+ORM models of the factory versions the API has run and of the runs an upgrade restarts, apart from `models`.
 
 `fact.api.factory_versions` writes the first, `fact.api.upgrade_restarts` the second, `fact.api.breaking_upgrade` the
 breaking upgrades a hosted deploy prepares (`BreakingUpgrade`).
 
 The API records its own version at each start: a new factory SHA becomes current and the one before stops being
 current then. When a version stopped being current is kept here, with the version, not on a worker's disk: the drain
-limit counts from it (`docs/spec/upgrades.md`, Upgrades), and a control worker restarted on an empty disk finds it
-again.
+limit counts from it (`docs/spec/upgrades.md`, Upgrades), and a runner started on an empty disk changes nothing of it.
 """
 
 from datetime import datetime
@@ -28,19 +27,21 @@ class FactoryVersion(Base):
 
 class UpgradeRestart(Base):
     """
-    A run the cloud upgrade stopped to start its task again on the current version (`fact.cli.cloud_upgrade`).
+    A run an upgrade stopped to start its task again on the current version (`fact.api.upgrade_restarts`).
 
-    Its progress is kept here, not on the control worker's disk, so a control worker restarted part way (a crash, a
-    redeploy) finds the runs it asked to stop and starts their tasks again; the stop limit counts from `stop_at`.
+    One row per run, so however many runners of its project ask, it is stopped once (its insert decides who stops it)
+    and its task started once (`claimed_at` decides who starts it). The stop limit counts from `stop_at`.
     """
 
     __tablename__ = "upgrade_restarts"
 
     run_id: Mapped[str] = mapped_column(String(32), ForeignKey("runs.id"), primary_key=True)
-    # `drain_limit` (the cloud upgrade's), `breaking` (a breaking upgrade's): why it was stopped
+    # `drain_limit`, `breaking` (a breaking upgrade's): why it was stopped
     cause: Mapped[str] = mapped_column(String(20))
     stop_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it was asked to stop
     forced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # terminated then
+    # a call is starting its task again since then; an old one died part way, and another call takes it over
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # its task started again
     note: Mapped[str | None] = mapped_column(Text, nullable=True)  # why its task was not started again, if it was not
 

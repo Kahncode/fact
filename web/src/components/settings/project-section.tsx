@@ -92,29 +92,6 @@ export function RepositoriesSection({ project }: { project: Project }) {
   );
 }
 
-/** The project's runner pools, the highest priority first, each with its cap and load, from `project.pools`. */
-export function RunnerPoolsSection({ project }: { project: Project }) {
-  const pools = project.pools ?? [];
-  if (!settingsOf(project) || pools.length === 0) return null;
-  return (
-    <FileSection title="Runner pools" project={project} keys={["pools"]}>
-      {pools.map((pool) => (
-        <Fields key={pool.pool}>
-          <Field term="Pool">
-            <code>{pool.pool}</code>{" "}
-            <span className="text-sm text-muted-foreground">{pool.pool_type}</span>
-          </Field>
-          <Field term="Priority">{pool.priority}</Field>
-          <Field term="Max concurrent runs">{pool.max_concurrent_runs}</Field>
-          <Field term="Active runs">
-            {pool.active} of {pool.max_concurrent_runs}
-          </Field>
-        </Fields>
-      ))}
-    </FileSection>
-  );
-}
-
 /** Today's spend, from `project.spend`, as it stands against the budget: whether the budget holds the project. */
 function budgetState(spend: NonNullable<Project["spend"]>): string {
   if (spend.held) return "Reached: no new task starts and runs hold until 00:00 UTC";

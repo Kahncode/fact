@@ -65,25 +65,11 @@ async def test_one_projects_pool_token_gets_no_jwt_for_another_projects_namespac
     runner = {"Authorization": f"Bearer {remote}", "X-Fact-Machine-Id": "machine-1"}
 
     for_remote = await client.post("/api/v1/runner/temporal-token", headers=runner)
-    for_factory = await client.post("/api/v1/runner/temporal-token")  # the factory's own credential serves no pool
+    for_service = await client.post("/api/v1/runner/temporal-token")  # the factory's own credential serves no pool
 
     assert for_remote.status_code == HTTPStatus.OK, for_remote.text
-    assert _permissions(for_remote.json()) == ["fact-remote:worker"]  # never `fact-fact`, nor the factory's `default`
-    assert for_factory.status_code == HTTPStatus.FORBIDDEN
-
-
-async def test_a_factory_pool_token_gets_the_factorys_namespace_alone(
-    app: FastAPI, client: AsyncClient, pem: str
-) -> None:
-    app.state.temporal_jwt = TemporalJwtSigner(pem, timedelta(minutes=10))
-    async with app.state.sessions() as session:
-        token = (await pool_tokens.create(session, "_factory/local", "pc")).token
-    runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
-
-    issued = await client.post("/api/v1/runner/temporal-token", headers=runner)
-
-    assert issued.status_code == HTTPStatus.OK, issued.text
-    assert _permissions(issued.json()) == ["default:worker"]
+    assert _permissions(for_remote.json()) == ["fact-remote:worker"]  # never `fact-fact`, nor the server's `default`
+    assert for_service.status_code == HTTPStatus.FORBIDDEN
 
 
 async def test_without_a_key_no_jwt_is_issued(app: FastAPI, client: AsyncClient) -> None:

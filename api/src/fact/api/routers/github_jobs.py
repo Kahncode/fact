@@ -79,7 +79,7 @@ async def github_job_credentials(request: Request, session: Session) -> GitHubJo
     project = await session.get(Project, run.project_id)
     if project is None:  # the dispatch record keeps its project: never deleted under an active run
         raise HTTPException(HTTPStatus.FORBIDDEN, f"run {run.id} has no project")
-    jwt = signer.issue(f"run:{run.id}", [project_namespace(request.app.state.settings.temporal, project.name)])
+    jwt = signer.issue(f"run:{run.id}", [project_namespace(project.name)])
     token, expires_at = await run_tokens.create(session, run.id)
     log.info("github_job_credentials_issued", run_id=run.id, actions_run_id=job.run_id)
     return GitHubJobCredentials(

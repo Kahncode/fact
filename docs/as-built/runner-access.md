@@ -4,7 +4,7 @@ The credentials a runner and a run use: pool tokens, run tokens, narrowed GitHub
 
 A runner holds its pool tokens and nothing of the factory's: no GitHub App key, no service token, no Temporal admin credential. It refuses to start while its settings or environment hold the App key or the service token. `fact dev` starts its runner without them.
 
-Why: a runner hosts its projects' workflow code, and a machine holding the service token could do anything the control worker can. See [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
+Why: a runner hosts its projects' workflow code, and a machine holding the service token could do anything the factory can. See [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
 
 Tokens and JWTs never go in a Temporal payload or a log.
 
@@ -12,7 +12,7 @@ Tokens and JWTs never go in a Temporal payload or a log.
 
 A pool token (`fact_pool_...`) is the long-lived key of one runner for one pool, `<project>/<pool>`. It is random, shown once when it is created, and stored only as its SHA-256.
 
-A project's admins create and revoke the tokens of its pools in Settings; a factory admin does so for the factory's own pools. The routes are `POST /api/v1/pools/{project}/{pool}/tokens` and `DELETE .../tokens/{id}`. `PATCH .../tokens/{id}` renames one: a token's name is its runner's and is checked nowhere, so the token keeps working.
+A project's admins create and revoke the tokens of its pools in Settings. The routes are `POST /api/v1/pools/{project}/{pool}/tokens` and `DELETE .../tokens/{id}`. `PATCH .../tokens/{id}` renames one: a token's name is its runner's and is checked nowhere, so the token keeps working.
 
 A token is made only for a pool the project declares, 404 otherwise. An onboarding project declares none yet: its runner is connected once it is live.
 
@@ -40,21 +40,25 @@ A pool token passes only `runner` routes, plus its own pool's pause. It reaches 
 
 Why the project and not the pool: a run changes pool at each slot it is given ([choosing the pool](scheduler.md#choosing-the-pool)), and a runner of the project serves the workflows of all its runs. The check compares the token's project with the run's, so changing the project's pools during a run refuses no runner.
 
-A built-in run, as an AI edit is, is its project's own run, so its project's tokens reach it like any other. A factory pool's token reaches the factory project's runs alone.
+A built-in run, as an AI edit is, is its project's own run, so its project's tokens reach it like any other.
 
 Some routes are about the pools a runner serves: its projects, active runs, ended runs, versions in use, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 
-`GET /api/v1/runner/projects` lists the projects that own the runner's pools, the factory project only for a token of the factory's own pools. Each has its `status`. An `onboarding` project is listed so `fact runner join` takes its pool's token while it is set up; the runner loads it once it is active.
+`GET /api/v1/runner/projects` lists the projects that own the runner's pools. Each has its `status`. An `onboarding` project is listed so `fact runner join` takes its pool's token while it is set up; the runner loads it once it is active.
 
 `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of those projects, for the runner's keep-awake. Why all of them rather than the runs it holds: a machine must not sleep with a run of its pool still queued.
 
 `POST /api/v1/runner/ended-runs` takes the ids of the runs the runner holds a workspace of, and names those of its pools that have ended, with when and the API's time, so it removes their workspaces after 7 days ([the factory CLI](factory-cli.md), What a runner removes by itself). Another pool's run, an unknown one or one still open is left out, never refused: the runner keeps what the answer does not name. Why ids it sends rather than a list of its pools' ended runs: the answer stays as small as its disk, whatever the factory's history.
 
-`POST /api/v1/runner/versions-in-use` takes worker deployment versions (deployment and build id, 32 at a time) and names those that still need a worker: current, ramping, draining, or with an open workflow pinned to it ([Upgrades](upgrades.md), When a generation stops). The API asks Temporal, for the registered projects of the runner's pools, their `builtin-<project>` deployments included, and for the factory project. A version of any other project is never asked about and never named, so the answer is the same whether it exists or not. While Temporal cannot tell, it answers 503 and the runner stops nothing. Why the API asks rather than the runner: see Temporal, below; a runner's Temporal rights do not grow for it.
+`POST /api/v1/runner/versions-in-use` takes worker deployment versions (deployment and build id, 32 at a time) and names those that still need a worker: current, ramping, draining, or with an open workflow pinned to it ([Upgrades](upgrades.md), When a generation stops). The API asks Temporal, for the registered projects of the runner's pools, their `builtin-<project>` deployments included. A version of any other project is never asked about and never named, so the answer is the same whether it exists or not. While Temporal cannot tell, it answers 503 and the runner stops nothing. Why the API asks rather than the runner: see Temporal, below; a runner's Temporal rights do not grow for it.
 
 No route gives a runner a pool's settings: it serves the pools its own settings name, each as they say ([runners](runners.md)).
 
-A pool token never acts for the factory project's versions, writes no task, and records a notification only through `/runner/notifications`.
+`POST /api/v1/tasks/{key}/fire` says that a scheduled task of the runner's projects is due ([internal tasks](internal-tasks.md#firing)); any other project's task is 403.
+
+`POST /api/v1/runner/upgrade/served` says which version of fact the runner serves, and the API then moves on the upgrade of its pools' projects alone ([upgrades](upgrades.md#restarting-the-runs-left-behind)).
+
+A pool token writes no task otherwise, and records a notification only through `/runner/notifications`.
 
 ## Run tokens
 
@@ -78,7 +82,7 @@ Some of its routes reach a little wider, never outside the run's project:
 - `GET /api/v1/projects/{project}/open-tasks` and `/started-tasks` take its own project;
 - `PUT /api/v1/runs/{run_id}/scores` takes any run of its project, ended or not, since a scoring run scores others. The token's run is recorded as the scoring run.
 
-A dry run's token writes no task. `POST /api/v1/tasks/{key}/fire` takes the service credential only.
+A dry run's token writes no task. No run token passes `POST /api/v1/tasks/{key}/fire`, which takes a pool token.
 
 ## GitHub tokens for a run
 
@@ -118,17 +122,15 @@ A project's control activities run on its runners, each with the credentials of 
 
 How the worker picks the acting run and keeps its tokens is in [workers](workers.md#credentials-of-a-control-activity).
 
-The factory project's activities and `fire_schedule` run in the control worker, with the App and the service token.
-
 ## Temporal
 
-Each project's runs live in a Temporal namespace of their own, `fact-<project>`. The factory's namespace (`temporal.namespace`) holds the factory project's runs, `fire_schedule` and the Temporal Schedules of scheduled tasks; the run a Schedule starts is in its project's namespace.
+Each project's runs live in a Temporal namespace of their own, `fact-<project>`. The Temporal Schedules of its scheduled tasks and the `fire_schedule` workflow they start live there too. Nothing of fact's runs in the namespace a process connects with (`temporal.namespace`).
 
 A run's namespace is not stored: it follows from the run's project.
 
-The API registers the namespace with the project, again at its activation, and whenever it issues a JWT to a runner of the project's pools. A process that serves the project without a JWT registers it too ([workers](workers.md#connection-and-namespaces)).
+The API registers the namespace with the project, again at its activation, at each API start for every active project (`register_active`, tried again for about 80 s beside the start), and whenever it issues a JWT to a runner of the project's pools. A process that serves the project without a JWT registers it too ([workers](workers.md#connection-and-namespaces)).
 
-Registering is idempotent and uses the factory namespace's retention, so an emptied Temporal gets its namespaces back. The API's is best effort, since Temporal may be down while the API is up.
+Registering is idempotent and uses the factory's retention (`temporal.retention_days`), so an emptied Temporal gets its namespaces back. The API's is best effort, since Temporal may be down while the API is up.
 
 Deleting a project deletes its namespace.
 
@@ -136,7 +138,7 @@ Deleting a project deletes its namespace.
 
 With `temporal.jwt` on, a runner connects with a JWT from `POST /api/v1/runner/temporal-token`, signed RS256 with `FACT_TEMPORAL_JWT_KEY`. The API answers 503 without that key.
 
-The JWT carries `<namespace>:worker` for each project whose pool the caller's tokens serve, and nothing else: a runner of project A cannot poll project B's queues, nor the factory's (built-in workflows run in the project's own namespace, [built-in workflows](builtin-workflows.md)). A factory pool's token names the factory's namespace, as its project's.
+The JWT carries `<namespace>:worker` for each project whose pool the caller's tokens serve, and nothing else: a runner of project A cannot poll project B's queues (built-in workflows run in the project's own namespace, [built-in workflows](builtin-workflows.md)).
 
 It lasts `temporal.jwt_lifetime`, 10 minutes by default. The runner replaces it on the live client once two thirds of its life has passed, which needs no reconnect, and retries a failed refresh every 5 seconds.
 
@@ -152,7 +154,7 @@ With `TEMPORAL_RUNNER_WORKFLOWS=true` it may also run workflow tasks, poll the `
 
 It never starts, signals or terminates a workflow directly. Temporal's default authorizer has no role between reading and writing, and polling counts as a write there.
 
-It may not describe a version in the factory's namespace, nor count workflows in any: a runner asks the API which of its versions still need a worker (What a pool token reaches, above).
+It may not count workflows in any namespace: a runner asks the API which of its versions still need a worker (What a pool token reaches, above).
 
 ## A GitHub runners job
 
@@ -183,7 +185,5 @@ The API takes only the runner workflows of the project's `github` pools (422 oth
 It dispatches only while the run is active. Finding and cancelling also work within 30 minutes of the run's end.
 
 The API writes the dispatch record itself when it finds the job, because the exchange trusts that record: a run's own credential must never write it.
-
-The factory project's dispatch is recorded through `PUT /api/v1/runs/{run_id}/github-dispatch`, with the service credential. Recording the same one again changes nothing; an Actions run recorded as another run's is 409.
 
 How the job runs is in [GitHub runners](github-runners.md).

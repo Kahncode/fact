@@ -15,6 +15,7 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/tasks/{key:path}/fire", "POST"): [
         "test_schedule_firing.test_a_fire_marks_the_task_due_and_a_second_one_coalesces",
+        "test_schedule_firing.test_a_runner_fires_only_its_own_projects_tasks",
         "test_schedule_firing.test_firing_anything_but_a_scheduled_task_is_404",
         "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
     ],

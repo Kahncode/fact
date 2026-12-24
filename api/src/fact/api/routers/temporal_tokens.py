@@ -7,8 +7,7 @@ exchanges a runner's pool tokens for a JWT valid for `temporal.jwt_lifetime`; 50
 `temporal_jwt_key`.
 
 The JWT reaches only the namespaces the caller's runs live in (`fact.core.temporal_namespaces`): each project whose
-pool its tokens serve, its built-in workflows' runs included (`fact.core.builtin_workflows`). Never another project's,
-and the factory's only for a token of the factory's own pools.
+pool its tokens serve, its built-in workflows' runs included (`fact.core.builtin_workflows`). Never another project's.
 
 Those namespaces are registered first when missing, as a runner cannot: a project older than its namespace, and an
 emptied Temporal, get theirs before a runner serves them.
@@ -64,6 +63,6 @@ async def temporal_token(request: Request, session: Session) -> TemporalTokenOut
     for ref in await registered(session, onboarding=True):  # never a deleted project's, whose namespace went with it
         if ref.name in projects:
             await ensure_namespace(request.app.state.temporal, settings, ref.name)
-    reached = namespaces(settings.temporal, projects)
+    reached = namespaces(projects)
     issued = signer.issue(f"pool:{','.join(sorted(pools))}", reached)
     return TemporalTokenOut(token=issued.token, expires_at=issued.expires_at)

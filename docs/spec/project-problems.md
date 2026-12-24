@@ -85,9 +85,9 @@ The worker decides the class from what failed and sends it as data, with the fil
 | `project` | The project's repository | The project |
 | `access` | GitHub's access to one of the project's repositories | The project |
 | `factory` | The factory's settings or version | The factory |
-| `machine` | The machine whose worker refused it | The project for its own pool's runner, else the factory |
+| `machine` | The machine whose worker refused it | The projects of that runner's pools |
 
-Why a class: a message must reach whoever can act on it. A project's people cannot fix a factory without Docker, and nothing in their `.fact/` is wrong.
+Why a class: a message must reach whoever can act on it. A project's people cannot upgrade the factory, and nothing in their `.fact/` is wrong.
 
 ### A `project` refusal
 

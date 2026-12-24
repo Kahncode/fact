@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import type { Schemas } from "@/api/client";
 import { projectActivityQuery, projectsQuery } from "@/api/queries";
+import type { ProjectsSearch } from "@/lib/projects-search";
 import { needsYouRows, useOpenNotifications } from "@/components/home/home-data";
 
 // One project's summary (docs/spec/ui-home.md, Home): what the user home's cards,
@@ -30,6 +31,23 @@ export function needsYouByProject(items: Parameters<typeof needsYouRows>[0]): Ma
 /** Those needing you first, then by name. */
 export function byNeedsYou(a: ProjectSummary, b: ProjectSummary): number {
   return b.needsYou - a.needsYou || a.project.name.localeCompare(b.project.name);
+}
+
+/** The projects in the page's order (`ProjectsSearch.sort`); ties, and none, keep the order they came in. */
+export function sortProjects(
+  rows: readonly ProjectSummary[],
+  sort: ProjectsSearch["sort"],
+): ProjectSummary[] {
+  if (sort === undefined) return [...rows];
+  if (sort === "name") {
+    return [...rows].sort((a, b) => a.project.name.localeCompare(b.project.name));
+  }
+  const value = ({ activity }: ProjectSummary) => {
+    if (!activity) return -1;
+    if (sort === "merged") return mergedCount(activity);
+    return sort === "failed" ? activity.failed_runs : Number(activity.cost_usd);
+  };
+  return [...rows].sort((a, b) => value(b) - value(a));
 }
 
 /** Every project's summary, sorted with those needing you first; the projects' own query decides loading and errors. */

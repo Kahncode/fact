@@ -1,14 +1,13 @@
 """
 A runner's own cleanup (`fact.cli.leftovers`): what drained versions left goes, and nothing a remaining version uses.
 
-An installed runner holds venvs; a runner run from a checkout and the control worker hold factory pins. Each machine
+An installed runner holds venvs; a runner run from a checkout holds factory pins. Each machine
 here has a drained version (OLD, no record), a draining one (MID) and the current one (NEW).
 """
 
 import subprocess
 from pathlib import Path
 
-import pytest
 from fact.cli import leftovers, version_venvs
 from fact.cli.leftovers import Machine, Quiet
 from fact.cli.sandbox_docker import Volume
@@ -29,7 +28,7 @@ from leftovers_fakes import (
 
 OLD, MID, NEW, BUSY = "1" * 40, "2" * 40, "3" * 40, "4" * 40
 P_OLD, P_MID, P_NEW = "a" * 40, "b" * 40, "c" * 40
-INSTALLED = Machine(packaged=True, runner=True, own=NEW)
+INSTALLED = Machine(packaged=True, own=NEW)
 
 
 def _sweep(settings: Settings, machine: Machine, docker: FakeDocker) -> list[str]:
@@ -107,10 +106,7 @@ def test_an_installed_runner_keeps_only_what_its_current_and_draining_versions_u
     }
 
 
-@pytest.mark.parametrize("runner", [True, False], ids=["checkout runner", "control worker"])
-def test_a_checkout_keeps_its_remaining_and_current_pins_and_the_control_worker_leaves_docker(
-    settings: Settings, tmp_path: Path, *, runner: bool
-) -> None:
+def test_a_checkout_keeps_its_remaining_and_current_pins(settings: Settings, tmp_path: Path) -> None:
     repo = tmp_path / "fact clone"
     subprocess.run(["git", "init", "--quiet", str(repo)], check=True)  # noqa: S603, S607 - the pins' repository
     factory = settings.pinned_dir / "factory"
@@ -124,8 +120,8 @@ def test_a_checkout_keeps_its_remaining_and_current_pins_and_the_control_worker_
     old(settings.pinned_dir / "projects" / "acme" / P_OLD)
     docker = FakeDocker(volumes_=_harness(OLD, MID))
 
-    _sweep(settings, Machine(packaged=False, runner=runner, repo=repo, own=NEW), docker)
+    _sweep(settings, Machine(packaged=False, repo=repo, own=NEW), docker)
 
     assert sorted(p.name for p in factory.iterdir()) == [MID, NEW, BUSY]
     assert sorted(p.name for p in (settings.pinned_dir / "projects" / "acme").iterdir()) == [P_MID, P_NEW]
-    assert docker.volume_names == {v.name for v in _harness(*((MID,) if runner else (OLD, MID)))}
+    assert docker.volume_names == {v.name for v in _harness(MID)}

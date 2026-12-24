@@ -4,8 +4,8 @@ Every route a runner calls passes its pool token, scoped to its own pool, and re
 Another pool's token is refused (403) on each route about a run or a project; the runner's project list holds only
 its pool's projects.
 
-Project `fact` of the test settings runs on its own pool `docker` (`fact/docker`, its `.fact/project.yaml`); the
-factory's `_factory/local` is another pool.
+Project `fact` of the test settings runs on its own pool `docker` (`fact/docker`, its `.fact/project.yaml`);
+`remote/docker` is another project's.
 """
 
 from datetime import UTC, datetime
@@ -15,7 +15,6 @@ from typing import Any
 import pytest
 from fact.api.auth import pool_tokens
 from fact.core.auth_models import PoolToken
-from fact.core.factory_project import FACTORY_PROJECT
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -29,7 +28,7 @@ REFUSAL = {
     "dedupe_key": "version_refused:fact:abc:dev",
 }
 Call = tuple[str, str, dict[str, Any] | None]  # method, path, JSON body
-OWN, OTHER = "fact/docker", "_factory/local"
+OWN, OTHER = "fact/docker", "remote/docker"
 
 
 def _scoped(run_id: str, step_id: int) -> list[Call]:
@@ -53,12 +52,14 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
 
 
 def _unscoped() -> list[Call]:
-    """Return the runner's calls naming no pool: its Temporal JWT, the App's identity, its projects."""
+    """Return the runner's calls naming no pool: its Temporal JWT, the App's identity, its projects, what it serves and fires."""
     return [
         ("POST", "/api/v1/runner/temporal-token", None),
         ("GET", "/api/v1/runner/github-identity", None),
         ("GET", "/api/v1/runner/projects", None),
         ("GET", "/api/v1/runner/active-runs", None),
+        ("POST", "/api/v1/runner/upgrade/served", {"factory_sha": "a" * 40}),
+        ("POST", "/api/v1/tasks/fact:fact/nightly/fire", None),
     ]
 
 
@@ -90,9 +91,7 @@ async def test_another_pools_token_is_refused_on_each_route_about_a_run_or_proje
     answered = {(c[0], c[1]): await _send(client, c, other) for c in _scoped(*run_and_step)}
     assert answered == dict.fromkeys(answered, HTTPStatus.FORBIDDEN)
     listed = await client.get("/api/v1/runner/projects", headers=other)
-    assert [p["name"] for p in listed.json()] == [
-        FACTORY_PROJECT
-    ]  # none of its pool's but the factory project, whose own pool it is
+    assert [p["name"] for p in listed.json()] == ["remote"]  # none but its own pool's
     assert (await client.get("/api/v1/runner/active-runs", headers=other)).json() == {"active": 0}
 
 
@@ -115,7 +114,6 @@ async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_
 ) -> None:
     own = await _runner(app, OWN)
     listed = await client.get("/api/v1/runner/projects", headers=own)
-    # not `remote`, whose settings it cannot read, nor the factory's: AI edit is its project's own run, on its pool
     assert [p["name"] for p in listed.json()] == ["fact"]
     assert (await client.get("/api/v1/runner/active-runs", headers=own)).json() == {"active": 1}
     url = "/api/v1/runner/notifications"
@@ -127,7 +125,7 @@ async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_
     assert [(n["dedupe_key"], n["body"]) for n in errors] == [(REFUSAL["dedupe_key"], REFUSAL["body"])]
 
 
-async def test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys(
+async def test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_anothers(
     app: FastAPI, client: AsyncClient
 ) -> None:
     """It serves its pools' projects' versions: their repositories and refusals are its to record and resolve."""
@@ -142,9 +140,9 @@ async def test_a_runner_records_its_projects_versions_and_resolves_their_refusal
     assert resolved.status_code == HTTPStatus.NO_CONTENT
     open_errors = (await client.get("/api/v1/notifications", params={"notification_type": "error"})).json()
     assert open_errors["items"] == []  # resolved
-    factory = f"/api/v1/runner/projects/{FACTORY_PROJECT}/repositories"
-    assert (await client.put(factory, json=version, headers=own)).status_code == HTTPStatus.FORBIDDEN
-    machine_key = {"dedupe_key": "machine_refused:control:git"}
+    remote = "/api/v1/runner/projects/remote/repositories"
+    assert (await client.put(remote, json=version, headers=own)).status_code == HTTPStatus.FORBIDDEN
+    machine_key = {"dedupe_key": "machine_refused:runner:pc:git"}
     refused = await client.post("/api/v1/runner/refusals/resolve", json=machine_key, headers=own)
     assert refused.status_code == HTTPStatus.BAD_REQUEST
 
@@ -160,7 +158,7 @@ async def test_a_runner_notifies_and_resolves_a_factory_refusal_of_its_project_o
     """A `fact` range or a shared home is the factory's to fix: addressed to it, naming the project, which it holds."""
     own, other = await _runner(app, OWN), await _runner(app, OTHER)
     key = "factory_refused:fact_version:~9.0"
-    refusal = {"class": "factory", "worker": "runner", "machine_id": "pc", "project": "fact"}
+    refusal = {"class": "factory", "machine_id": "pc", "project": "fact"}
     body = {"title": "Project fact needs fact `~9.0`", "body": "no", "dedupe_key": key, "refusal": refusal}
     url, resolve = "/api/v1/runner/notifications", "/api/v1/runner/refusals/resolve"
 

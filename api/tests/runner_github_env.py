@@ -36,8 +36,8 @@ class FakeApp:
         return BotIdentity(slug="fact", name="fact[bot]", email="7+fact[bot]@users.noreply.github.com")
 
 
-async def runner_headers(app: FastAPI, pool: str) -> dict[str, str]:
+async def runner_headers(app: FastAPI, pool: str, machine: str = "machine-1") -> dict[str, str]:
     """Return the headers of a runner of `pool`, with a fresh pool token."""
     async with app.state.sessions() as session:
-        token = (await pool_tokens.create(session, pool, "test")).token
-    return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
+        token = (await pool_tokens.create(session, pool, machine)).token
+    return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": machine}

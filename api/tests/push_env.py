@@ -1,6 +1,7 @@
 """A fake push service that reads what each browser is sent, and the helpers that sign people in on browsers of theirs."""
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from http import HTTPStatus
@@ -12,16 +13,14 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from fact.api import organizations
 from fact.api.push.delivery import deliver
 from fact.api.push.web_push import b64url, unb64url
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Notification, Project
 from fact.core.push_models import PushCheck
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
-from sqlalchemy import select
+from sqlalchemy import select, update
 from task_repo import PROJECT
 
 DEVICES = "/api/v1/account/devices"
@@ -91,12 +90,15 @@ def fake_service(app: FastAPI) -> PushService:
     return service
 
 
+async def roles_count(app: FastAPI, projects: Iterable[str]) -> None:
+    """Make `projects` not internal, so a person's role on them counts: each start of a dev environment's API makes them so."""
+    async with app.state.sessions() as session, session.begin():
+        await session.execute(update(Project).where(Project.name.in_(projects)).values(internal=False))
+
+
 async def signed_in(app: FastAPI, name: str, roles: dict[str, str]) -> AsyncClient:
     """Return a client signed in as a new person with `roles`, their GitHub login their name."""
-    async with app.state.sessions() as session, session.begin():  # a role counts on no internal project
-        owner = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
-        for project in await session.scalars(select(Project).where(Project.name.in_(roles))):
-            project.organization = owner
+    await roles_count(app, roles)
     headers = cookie_headers(await person(app, name, roles, login=name), "http://test")
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers)
 

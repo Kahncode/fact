@@ -2,9 +2,8 @@
 A project run's credentials and reads for its control activities (`project-isolation.md`, Control and runners).
 
 `POST /api/v1/runner/runs/{run_id}/run-token` (`runner`; never a run token) issues a run token
-(`fact.api.auth.run_tokens`) to the worker running the run's control activities: the control worker with its service
-credential today, the run's runner with its pool token once they move there (403 for a pool token of another pool,
-`fact.api.auth.scope`). The worker names the project whose version it serves and the workflow id of the activity
+(`fact.api.auth.run_tokens`) to the worker running the run's control activities, its project's runner, with
+its pool token (403 for a pool token of another pool, `fact.api.auth.scope`). The worker names the project whose version it serves and the workflow id of the activity
 asking: a run of another project (403), of another workflow (403: a workflow that lies about its run id in an
 activity's input gets nothing), or ended more than `run_tokens.ENDED_GRACE` ago (409) gets none: within the grace
 the bookkeeping after its end (the task report, the run-end notification) still gets one, after a

@@ -3,7 +3,7 @@ A repository is confirmed once (`docs/spec/hosting.md`): only a confirmed reposi
 
 Registering a project checks `admin` on its home (`fact.api.home_admin`), but its `.fact/project.yaml` may name other
 repositories, which the App may reach though someone else owns them. So every repository a project names is recorded
-(`repositories` rows: activation, the control worker's record of each config version, the API's refresh of a local
+(`repositories` rows: activation, the runner's record of each config version, the API's refresh of a local
 checkout), and one is *confirmed* once a project admin who is `admin` on it on GitHub confirmed it (`confirm`,
 `repositories.confirmed_by` and `confirmed_at`). The home is confirmed by its registration. A config change that adds
 no repository changes no confirmation, and runs never check GitHub: they read the rows.

@@ -17,7 +17,7 @@ def session_folder(spec: AgentStepInput) -> str | None:
     Return the folder the agent starts in, relative to the workspace root: the clone of its one repository.
 
     The agent then loads that repository's own setup (`AGENTS.md`, its settings, skills and subagents). None, the
-    workspace root, for a workspace of several repositories and for the factory project's own runs
+    workspace root, for a workspace of several repositories and for fact's built-in workflows' runs
     (`factory_prompts`: onboarding, AI edit, analysis), and for a clone that is not under the root.
     """
     repos = spec.handle.repos

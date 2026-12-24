@@ -5,9 +5,8 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ec
 from fact.api.push.delivery import deliver
-from fact.api.push.web_push import WebPush, encrypt, private_key_of, unb64url
+from fact.api.push.web_push import WebPush, private_key_of
 from fact.api.sync.service import Service, deliver_due
 from fact.core.enums import NotificationType
 from fact.core.local_auth import ensure_local_token
@@ -17,7 +16,17 @@ from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from planning_env import FakeTemporal, new_task, planner_settings, planning_app
-from push_env import DEVICES, Browser, PushService, after_a_minute, fake_service, notify, signed_in, turn_on
+from push_env import (
+    DEVICES,
+    Browser,
+    PushService,
+    after_a_minute,
+    fake_service,
+    notify,
+    roles_count,
+    signed_in,
+    turn_on,
+)
 from run_start_env import finish
 from sqlalchemy import func, select
 from task_repo import PROJECT
@@ -168,6 +177,7 @@ async def test_what_is_due_when_the_api_restarts_is_sent_once(
     await notify(client, "gate_waiting", "Pick a name")
     app.state.push.transport = None
     async with planning_app(settings, FakeTemporal()) as restarted:  # on the same database
+        await roles_count(restarted, [PROJECT])
         after = fake_service(restarted)
         after.browsers = service.browsers
         await after_a_minute(restarted)
@@ -285,20 +295,3 @@ async def test_the_key_pair_is_the_secrets_own_and_only_its_public_half_is_given
     assert other.public_key != again.public_key
     private = private_key_of(secret).private_numbers().private_value
     assert str(private) not in repr(app.state.push)
-
-
-def test_a_message_is_encrypted_as_rfc_8291_writes_it() -> None:
-    sender = ec.derive_private_key(
-        int.from_bytes(unb64url("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw")), ec.SECP256R1()
-    )
-    sealed = encrypt(
-        b"When I grow up, I want to be a watermelon",
-        "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
-        "BTBZMqHH6r4Tts7J_aSIgg",
-        salt=unb64url("DGv6ra1nlYgDCS1FRnbzlw"),
-        sender=sender,
-    )
-    assert sealed == unb64url(
-        "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl"
-        "7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN"
-    )

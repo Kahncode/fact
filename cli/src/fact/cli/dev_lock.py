@@ -1,5 +1,5 @@
 """
-`<data_dir>/fact-dev.lock`: one `fact dev`, runner or control worker per data directory.
+`<data_dir>/fact-dev.lock`: one `fact dev` or runner per data directory.
 
 An OS file lock, so the OS releases it when its process dies however it dies; the file holds the holder's pid and what
 it is (`fact dev`, `fact runner`), for the message a second one prints. On Windows the lock covers one byte far past the pid, so the pid stays readable.
@@ -18,7 +18,7 @@ from typing import IO
 
 LOCK_NAME = "fact-dev.lock"
 PIN_NAME = "fact-dev.pin"
-FACT_DEV, RUNNER, CONTROL = "fact dev", "fact runner", "fact control"  # what holds the lock
+FACT_DEV, RUNNER = "fact dev", "fact runner"  # what holds the lock
 _WINDOWS_LOCK_OFFSET = 1 << 20
 
 

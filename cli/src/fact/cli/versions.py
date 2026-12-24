@@ -1,9 +1,7 @@
 """
 `fact versions`: the factory's versions, to follow an upgrade while runs go on.
 
-From `GET /versions`: each worker generation, newest first (the current one marked), its worker processes (its
-control worker and its runner), each
-project version's state in Temporal (current, `DRAINING`, `DRAINED`) and its open runs, then the pins on disk no
+From `GET /versions`: each worker generation, newest first (the current one marked), its runner's process, each project version's state in Temporal (current, `DRAINING`, `DRAINED`) and its open runs, then the pins on disk no
 generation uses and `pinned/current`. Then the SHA `origin/<ref>` points at in the source tree, without fetching
 (`fact dev --follow` fetches every 60 s), and whether an upgrade is due. With the API down, the pins on disk and
 `pinned/current` alone.
@@ -33,15 +31,10 @@ def _fetch() -> dict[str, Any] | None:
     return response.json()
 
 
-def _workers(generation: dict[str, Any]) -> list[str]:
-    """One cell per worker process of the generation: its control worker, then its runner."""
-    cells = []
-    for worker in generation["workers"]:
-        state = f"running (pid {worker['pid']})" if worker["running"] else "stopped"
-        cells.append(f"{worker['role']} {state}")
-    if generation["starting"]:
-        cells[0] = f"{cells[0]}, starting"
-    return cells
+def _runner(generation: dict[str, Any]) -> str:
+    """Return the state of the generation's runner process."""
+    state = f"running (pid {generation['worker_pid']})" if generation["worker_running"] else "stopped"
+    return f"{state}, starting" if generation["starting"] else state
 
 
 def _project_cells(version: dict[str, Any]) -> tuple[str, ...]:
@@ -51,21 +44,13 @@ def _project_cells(version: dict[str, Any]) -> tuple[str, ...]:
 
 
 def generation_rows(generations: list[dict[str, Any]]) -> list[tuple[str, ...]]:
-    """
-    One row per generation and project version (or worker process, whichever are more).
-
-    The generation's own cells are on its first row only; its worker processes, one per row.
-    """
+    """One row per generation and project version; the generation's own cells are on its first row only."""
     rows: list[tuple[str, ...]] = []
     for g in generations:
         mark = CURRENT_MARK if g["current"] else " "
-        workers = _workers(g)
+        head = (f"{mark} {g['id']}", g["factory_sha"][:SHORT_SHA], _runner(g))
         versions_ = [_project_cells(v) for v in g["projects"]] or [("-", "-", "-", "-")]
-        for i in range(max(len(workers), len(versions_))):
-            head = (f"{mark} {g['id']}", g["factory_sha"][:SHORT_SHA]) if i == 0 else ("", "")
-            worker = workers[i] if i < len(workers) else ""
-            cells = versions_[i] if i < len(versions_) else ("", "", "", "")
-            rows.append((*head, worker, *cells))
+        rows += [(*(head if i == 0 else ("", "", "")), *cells) for i, cells in enumerate(versions_)]
     return rows
 
 
@@ -73,7 +58,7 @@ def _print_generations(body: dict[str, Any]) -> None:
     if not body["generations"]:
         typer.echo("No worker generations (`fact dev --pinned` records one when it starts a pin's worker).")
     else:
-        header = ("GENERATION", "FACTORY", "WORKERS", "PROJECT", "HOME", "TEMPORAL", "OPEN RUNS")
+        header = ("GENERATION", "FACTORY", "RUNNER", "PROJECT", "HOME", "TEMPORAL", "OPEN RUNS")
         typer.echo(format_table(header, generation_rows(body["generations"])))
         typer.echo(f"{CURRENT_MARK} current: new runs start on it")
     if error := body.get("temporal_error"):
@@ -110,7 +95,7 @@ def versions(
     *,
     ref: Annotated[str, typer.Option(help="The branch whose `origin/<ref>` an upgrade would pin.")] = "main",
 ) -> None:
-    """List the worker generations, their workers, drainage and open runs, the pins on disk and whether to upgrade."""
+    """List the worker generations, their runner, drainage and open runs, the pins on disk and whether to upgrade."""
     settings = get_settings()
     try:
         body = _fetch()

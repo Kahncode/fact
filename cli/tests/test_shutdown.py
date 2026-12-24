@@ -24,12 +24,12 @@ GRACEFUL = [
 SLEEPER = [sys.executable, "-c", "import time; time.sleep(60)"]
 
 
-def test_shutdown_stops_the_control_worker_and_runner_then_the_api_then_temporal(settings: Settings) -> None:
+def test_shutdown_stops_every_generations_runner_then_the_api_then_temporal(settings: Settings) -> None:
     run = run_dir(settings)
     children = [
         processes.start(ChildSpec("temporal", SLEEPER, graceful=False), run),
         processes.start(ChildSpec("api", GRACEFUL), run),
-        processes.start(ChildSpec("worker-1-abcabcabcabc-control", GRACEFUL), run),
+        processes.start(ChildSpec("worker-2-abcabcabcabc-runner", GRACEFUL), run),
         processes.start(ChildSpec("worker-1-abcabcabcabc-runner", GRACEFUL), run),
     ]
     try:
@@ -37,7 +37,7 @@ def test_shutdown_stops_the_control_worker_and_runner_then_the_api_then_temporal
 
         assert result.exit_code == 0, result.output
         lines = result.output.splitlines()
-        workers = "worker-1-abcabcabcabc-control, worker-1-abcabcabcabc-runner"  # a generation's two, together
+        workers = "worker-1-abcabcabcabc-runner, worker-2-abcabcabcabc-runner"  # every generation's, together
         assert lines[:3] == [f"stopping {workers}", "stopping api", "stopping temporal"]
         assert "carry on at the next `fact dev`" in result.output
         assert all(c.exited() for c in children)

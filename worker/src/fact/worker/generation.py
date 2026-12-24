@@ -1,8 +1,7 @@
 """
-The projects a worker serves: every registered project at its head, or a worker generation's recorded home SHAs.
+The projects a runner serves: every registered project at its head, or a worker generation's recorded home SHAs.
 
 The registered projects come from the project registry (`fact.worker.registry`, the API's), never from `fact.yaml`.
-The factory project among them is loaded from the worker's own pin (`factory_loader.py`), never from a home clone.
 
 `python -m fact.worker --generation <id>` serves generation `<id>` (`fact.core.generations`): each project is loaded
 at the home SHA the record holds. A project the record does not hold yet is loaded at its head and recorded, but only
@@ -22,7 +21,6 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from fact.core import generations
-from fact.core.factory_project import is_factory
 from fact.core.generations import Generation
 from fact.core.logging import get_logger
 from fact.core.refusals import RefusalClass
@@ -30,7 +28,6 @@ from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.worker.bases import Bases
 from fact.worker.deployments import set_current_version
-from fact.worker.factory_loader import load_factory_project
 from fact.worker.load_errors import Refused, WorkflowLoadError, refused_of
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.namespaces import TemporalClients
@@ -63,17 +60,12 @@ def check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows) 
     Refuse `project` when a loaded one shares its home (or its build id: one process polls a queue once per build id).
 
     By home, not only build id: when a shared home's `.fact/` moves, the twin's new build id differs from the served
-    project's old one, and whichever a round checks first would otherwise take the home. The factory project is
-    exempt from the home comparison: it loads from the pin's `factory/.fact/`, not its home's `.fact/`, so it shares
-    its home with the project working on the factory's repository without a clash; its build id is still compared.
+    project's old one, and whichever a round checks first would otherwise take the home.
     """
 
-    def same_home(p: ProjectWorkflows) -> bool:
-        exempt = is_factory(p.project) or is_factory(project.project)
-        return not exempt and p.home.lower() == project.home.lower()
-
     def shares(p: ProjectWorkflows) -> bool:
-        return p.project != project.project and (p.version == project.version or same_home(p))
+        same = p.version == project.version or p.home.lower() == project.home.lower()
+        return p.project != project.project and same
 
     clash = next((p for p in loaded if shares(p)), None)
     if clash is not None:
@@ -90,19 +82,16 @@ async def _load(  # noqa: PLR0913 - options are keyword-only
     factory: str,
     what: tuple[str, str, str | None],
     *,
-    build: bool,
     bases: Bases | None = None,
     base_sha: str | None = None,
 ) -> ProjectWorkflows:
     """
-    Load (project, home, SHA or None for its head), its sandbox images built when `build` (a runner).
+    Load (project, home, SHA or None for its head), its sandbox images built.
 
     `base_sha`: the SHA of its repository base the generation recorded for it, so it loads on the same base.
     """
     (project, home, sha), url, pinned = what, runner.remote_url, settings.pinned_dir
-    if is_factory(project):  # from this worker's own pin, whatever the registry or the generation says
-        return await load_factory_project(factory, settings, build_sandboxes=build)
-    options = {"settings": settings, "build_sandboxes": build, "bases": bases, "base_sha": base_sha}
+    options = {"settings": settings, "bases": bases, "base_sha": base_sha}
     return await load_project(project, home, url, pinned, factory, sha=sha, **options)
 
 
@@ -115,7 +104,6 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     *,
     only_pinned: bool = False,
     refused: list[Refused] | None = None,
-    build_sandboxes: bool = True,
     bases: tuple[Bases | None, dict[str, str]] = (None, {}),
 ) -> list[ProjectWorkflows]:
     """
@@ -123,8 +111,8 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
 
     With `only_pinned`, the projects `pins` does not name are skipped. Each failing one is appended to `refused`,
     classified by where its fix is made; `bases`: what resolves the projects' bases, and the SHA of each one's base the
-    generation recorded (by project); a project sharing a loaded one's home (and build id) is a `factory` one,
-    except the factory project, which may share its home (`check_duplicates`).
+    generation recorded (by project); a project sharing a loaded one's home (and build id) is a `factory` one
+    (`check_duplicates`).
     """
     loaded: list[ProjectWorkflows] = []
     pins = pins or {}
@@ -133,47 +121,38 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
         try:
             what = (ref.name, ref.home, sha)
             base_sha = bases[1].get(ref.name)
-            project = await _load(
-                settings, runner, factory, what, build=build_sandboxes, bases=bases[0], base_sha=base_sha
-            )
+            project = await _load(settings, runner, factory, what, bases=bases[0], base_sha=base_sha)
             check_duplicates(loaded, project)
         except (WorkflowLoadError, RunnerError, OSError) as exc:
             log.error("workflow_load_failed", project=ref.name, error=str(exc))  # noqa: TRY400 - the message is enough
             if refused is not None:
                 refused.append(refused_of(ref.name, exc, sha))
             continue
-        if not project.workflows:  # the factory project before its first workflow: loaded, nothing to serve
-            level = log.info if is_factory(ref.name) else log.warning
-            level("no_workflows", project=ref.name, checkout=str(project.checkout))
+        if not project.workflows:
+            log.warning("no_workflows", project=ref.name, checkout=str(project.checkout))
             continue
         loaded.append(project)
     return loaded
 
 
-async def serve(  # noqa: PLR0913 - options are keyword-only
+async def serve(
     settings: Settings,
     runner: LocalRunner,
     generation_id: str | None,
     refs: list[ProjectRef],
     *,
-    records: bool = True,
-    build_sandboxes: bool = True,
     bases: Bases | None = None,
 ) -> Served:
     """
     Load the registered projects to serve: at their heads without a generation, else at its home SHAs.
 
-    Only a runner (`build_sandboxes`) builds a `docker` version's sandbox images (`loader.load_project`). Each process
-    (`records`) records the home SHAs a generation's first start loads of the projects it serves: the control worker
-    the factory project's, the runner, which starts once the control worker is through its start (`wait_started`),
-    its pools' projects'.
+    Its versions' sandbox images are built (`loader.load_project`), and the home SHAs a generation's first start loads
+    are recorded.
     """
     factory = await factory_sha()
     refused: list[Refused] = []
     if generation_id is None:
-        loaded = await load_projects(
-            settings, runner, factory, refs, refused=refused, build_sandboxes=build_sandboxes, bases=(bases, {})
-        )
+        loaded = await load_projects(settings, runner, factory, refs, refused=refused, bases=(bases, {}))
         return Served(loaded, current=True, refused=refused)
     directory = generations.generations_dir(settings.data_dir)
     generation = generations.read(directory, generation_id)
@@ -196,15 +175,11 @@ async def serve(  # noqa: PLR0913 - options are keyword-only
         pins,
         only_pinned=not current,
         refused=refused,
-        build_sandboxes=build_sandboxes,
         bases=(bases, recorded),
     )
-    if records:
-        _record(directory, generation, projects, refused if current else None, {ref.name for ref in refs})
+    _record(directory, generation, projects, refused if current else None, {ref.name for ref in refs})
     homes = {ref.name: ref.home for ref in refs}
-    draining = await _load_draining(
-        settings, runner, factory, generation, projects, homes=homes, build_sandboxes=build_sandboxes, bases=bases
-    )
+    draining = await _load_draining(settings, runner, factory, generation, projects, homes=homes, bases=bases)
     log.info("generation_loaded", generation=generation.id, current=current, projects=[p.project for p in projects])
     return Served(projects, current=current, refused=refused, draining=draining, generation=generation.id)
 
@@ -217,7 +192,6 @@ async def _load_draining(  # noqa: PLR0913
     loaded: list[ProjectWorkflows],
     *,
     homes: dict[str, str],
-    build_sandboxes: bool,
     bases: Bases | None = None,
 ) -> list[ProjectWorkflows]:
     """Load each version the generation recorded as draining (on its recorded base); one failing or served is skipped."""
@@ -228,9 +202,7 @@ async def _load_draining(  # noqa: PLR0913
                 continue
             what, base_sha = (project, homes[project], sha), generation.bases.get(shas[sha])
             try:
-                version = await _load(
-                    settings, runner, factory, what, build=build_sandboxes, bases=bases, base_sha=base_sha
-                )
+                version = await _load(settings, runner, factory, what, bases=bases, base_sha=base_sha)
             except (WorkflowLoadError, RunnerError, OSError) as exc:
                 log.error("draining_version_load_failed", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400
                 continue
@@ -268,8 +240,7 @@ def _record(
 
     With it goes its config version, which makes the version's build id (`Generation.versions`). The newest generation
     (given `refused`) also records the projects it refused as incompatible, as of this start, for the API to hold.
-    `names` are the projects this process loads: the control worker records the factory project's, the runner its
-    pools' projects', both in the one record of a generation, so neither forgets what the other refused.
+    `names` are the projects this start loads: another's refusal (its pool left meanwhile) stays recorded.
     """
     added = {p.project: p.home_sha for p in projects if p.project not in generation.projects}
     configs = {p.project: p.config_version for p in projects if generation.configs.get(p.project) != p.config_version}

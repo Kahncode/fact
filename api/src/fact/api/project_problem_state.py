@@ -2,13 +2,12 @@
 
 from fact.api.budgets import held_spends
 from fact.api.pool_loads import pool_loads
-from fact.api.pools import factory_pools, read_member
+from fact.api.pools import read_member
 from fact.api.project_problem_model import RedBranch
 from fact.api.project_problems import ProblemState, ProjectProblem, is_kept, problems_of
 from fact.api.projects import ref_of
 from fact.core.branch_check_models import BranchChecks
 from fact.core.enums import NotificationType, ProjectStatus
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Notification, Project, Repository
 from fact.core.refusals import FACTORY_REFUSED
 from fact.core.settings import Settings
@@ -44,13 +43,12 @@ async def _red_branches(session: AsyncSession, project: Project) -> list[RedBran
 async def state_of(settings: Settings, session: AsyncSession, project: Project) -> ProblemState:
     """Read what the project's problems come from: its config, its pools' runners and pauses, its open refusals."""
     member = await read_member(settings, ref_of(project), paused=project.paused)
-    pools = factory_pools(settings) if member.project == FACTORY_PROJECT else member.pools
     return ProblemState(
         project=project.name,
         paused=project.paused,
         incompatible=member.incompatible,
         factory_problem=member.factory_problem,
-        pools=await pool_loads(session, pools),
+        pools=await pool_loads(session, member.pools),
         notifications=await _notifications(session, project),
         config_error=member.config_error,
         red_branches=await _red_branches(session, project),

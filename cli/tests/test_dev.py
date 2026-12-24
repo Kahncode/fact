@@ -27,7 +27,7 @@ def ui_sources(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
 
 
 def test_build_commands(settings: Settings, tmp_path: Path) -> None:
-    temporal, api, sync, control, runner = dev_commands.build_commands(settings, "/bin/temporal", environ={})
+    temporal, api, sync, runner = dev_commands.build_commands(settings, "/bin/temporal", environ={})
 
     assert temporal.argv[0] == "/bin/temporal"
     assert Path(temporal.argv[temporal.argv.index("--db-filename") + 1]) == tmp_path / "data" / "temporal.db"
@@ -38,9 +38,8 @@ def test_build_commands(settings: Settings, tmp_path: Path) -> None:
         ["-m", "fact.api.sync", "--interval-seconds", "120.0", "--max-seconds", "60.0"],
     )
     assert sync.wait_for == (settings.api.host, settings.api.port)  # once the API (which migrates the database) is up
-    assert (control.name, control.argv[-4:]) == ("worker-control", ["-m", "fact.worker", "--role", "control"])
     assert (runner.name, runner.argv[-4:]) == ("worker-runner", ["-m", "fact.worker", "--role", "runner"])
-    assert control.wait_for == runner.wait_for == ("localhost", 7300)  # the workers start once Temporal listens
+    assert runner.wait_for == ("localhost", 7300)  # it starts once Temporal listens
 
 
 def test_dev_fails_without_temporal(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
@@ -104,37 +103,20 @@ def test_temporal_endpoint_rejects_missing_port() -> None:
 
 def test_build_commands_from_pinned(settings: Settings, tmp_path: Path) -> None:
     checkout = tmp_path / "pinned" / "abc"
-    (checkout / dev_commands.RUNNER_ROLE).parent.mkdir(parents=True)
-    (checkout / dev_commands.RUNNER_ROLE).touch()
     generation = Generation(id="2-abcabcabcabc", factory="abc")
-    workers = dev_commands.worker_commands(settings, checkout, generation, environ={})
-    temporal, api, sync, *_ = dev_commands.build_commands(settings, "temporal", checkout, environ={}, workers=workers)
+    runner = dev_commands.worker_command(settings, checkout, generation, environ={})
+    temporal, api, sync, *_ = dev_commands.build_commands(settings, "temporal", checkout, environ={}, workers=[runner])
 
     python = str(dev.venv_python(checkout))
     assert api.argv == [python, "-m", "fact.api"]
     assert (sync.argv[:3], sync.build) == ([python, "-m", "fact.api.sync"], "abc")
-    assert [(w.name, w.argv) for w in workers] == [
-        (
-            f"worker-2-abcabcabcabc-{role}",
-            [python, "-m", "fact.worker", "--role", role, "--generation", "2-abcabcabcabc"],
-        )
-        for role in ("control", "runner")
-    ]
-    assert all(w.env == {} and w.build == "abc" for w in workers)  # the checkout reads its own fact.yaml and .env
-    control, runner = workers  # the runner hosts project code: it starts without the factory's secrets
-    assert {"FACT_SERVICE_TOKEN", "FACT_GITHUB_APP_PRIVATE_KEY"} <= set(runner.unset) - set(control.unset)
+    assert runner.name == "worker-2-abcabcabcabc-runner"
+    assert runner.argv == [python, "-m", "fact.worker", "--role", "runner", "--generation", "2-abcabcabcabc"]
+    assert (runner.env, runner.build) == ({}, "abc")  # the checkout reads its own fact.yaml and .env
+    # the runner hosts project code: it starts without the factory's secrets, which the API keeps
+    assert {"FACT_SERVICE_TOKEN", "FACT_GITHUB_APP_PRIVATE_KEY"} <= set(runner.unset) - set(api.unset)
     assert (api.env, api.build) == ({}, "abc")
     assert temporal.env == {}
-
-
-def test_a_pin_from_before_the_split_runs_its_one_worker(settings: Settings, tmp_path: Path) -> None:
-    checkout = tmp_path / "pinned" / "old"  # an older generation still draining its runs
-    generation = Generation(id="1-000000000000", factory="old")
-
-    [worker] = dev_commands.worker_commands(settings, checkout, generation, environ={})
-
-    assert worker.name == "worker-1-000000000000"
-    assert worker.argv == [str(dev.venv_python(checkout)), "-m", "fact.worker", "--generation", generation.id]
 
 
 def test_dev_pinned_without_pin_fails(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
@@ -155,8 +137,6 @@ def _pinned(settings: Settings, sha: str) -> Path:
     (checkout / "pyproject.toml").write_text("", encoding="utf-8")
     dev.venv_python(checkout).parent.mkdir(parents=True)
     dev.venv_python(checkout).write_text("", encoding="utf-8")
-    (checkout / dev_commands.RUNNER_ROLE).parent.mkdir(parents=True)
-    (checkout / dev_commands.RUNNER_ROLE).touch()
     (settings.pinned_dir / "current").write_text(f"{sha}\n", encoding="utf-8")
     return checkout
 
@@ -184,9 +164,8 @@ def test_dev_pinned_runs_current_pin(
     assert generation is not None
     assert generation.factory == sha  # the pin's first start records its generation
     assert started[2][:3] == [str(dev.venv_python(checkout)), "-m", "fact.api.sync"]  # the pin's task sync
-    assert started[3][-4:] == ["--role", "control", "--generation", generation.id]
-    assert started[4][-4:] == ["--role", "runner", "--generation", generation.id]
-    assert len(started) == 5  # noqa: PLR2004 - Temporal, the API, the sync, the two workers (not the UI dev server)
+    assert started[3][-4:] == ["--role", "runner", "--generation", generation.id]
+    assert len(started) == 4  # noqa: PLR2004 - Temporal, the API, the sync, the runner (not the UI dev server)
     assert ui_sources == [dev.REPO_ROOT]  # the launcher runs it, from its own repository
 
 
@@ -209,10 +188,10 @@ def test_children_start_without_the_venv_activation(settings: Settings, tmp_path
     other = tmp_path / "tools"
     environ = {"VIRTUAL_ENV": str(venv), "PATH": os.pathsep.join([str(scripts), str(other)])}
 
-    temporal, api, sync, control, runner = dev_commands.build_commands(settings, "temporal", environ=environ)
+    temporal, api, sync, runner = dev_commands.build_commands(settings, "temporal", environ=environ)
 
-    assert api.env["PATH"] == sync.env["PATH"] == control.env["PATH"] == runner.env["PATH"] == str(other)
-    assert api.unset == sync.unset == control.unset == dev_commands.VENV_VARS
+    assert api.env["PATH"] == sync.env["PATH"] == runner.env["PATH"] == str(other)
+    assert api.unset == sync.unset == dev_commands.VENV_VARS
     assert set(dev_commands.VENV_VARS) <= set(runner.unset)
     assert temporal.unset == ()
 

@@ -63,7 +63,7 @@ class DockerWatch:
             self.holds.pop(pool, None)
         if self._refused or self._past:
             self._refused = self._past = False
-            await resolve_key(self._http, self._api_url, self._key(""), self._who)
+            await resolve_key(self._http, self._api_url, self._key(""))
 
     async def _hold(self, error: str) -> None:
         if not self.down:

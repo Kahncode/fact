@@ -28,6 +28,7 @@ from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from runner_github_env import runner_headers
 from scheduler_env import FakeTemporal, connect_runner, write_config
 from sqlalchemy import select
 from task_repo import PROJECT
@@ -269,12 +270,13 @@ async def test_a_scorer_task_is_never_ready_nor_listed_and_closes_with_its_score
 async def test_a_versions_scorers_reported_with_its_repositories_are_kept_with_their_tasks(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    url = f"/api/v1/projects/{PROJECT}/repositories"
+    url = f"/api/v1/runner/projects/{PROJECT}/repositories"
+    runner = await runner_headers(app, f"{PROJECT}/local")
     scorers = [{"name": SCORER, "sample": 0.25, "batch": 5}, {"name": "other"}]
     version = {"repositories": [{"full_name": "acme/app", "role": "app"}], "scorers": scorers, "config_version": "v1"}
-    assert (await client.put(url, json=version)).status_code == HTTPStatus.OK
+    assert (await client.put(url, json=version, headers=runner)).status_code == HTTPStatus.OK
     assert (
-        await client.put(url, json={**version, "scorers": scorers[:1], "config_version": "v2"})
+        await client.put(url, json={**version, "scorers": scorers[:1], "config_version": "v2"}, headers=runner)
     ).status_code == HTTPStatus.OK
 
     async with app.state.sessions() as session:

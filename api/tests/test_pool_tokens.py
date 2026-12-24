@@ -6,7 +6,7 @@ says (or as waiting to connect), and a runner revokes its own.
 
 A pool is keyed `<project>/<pool>`. Project `fact` of the test settings declares its pool `docker` in its
 `.fact/project.yaml` (`fact/docker`); `acme`, registered here too, declares a pool `docker` of its own
-(`acme/docker`), and the factory's own pool is the settings' `local` (`_factory/local`).
+(`acme/docker`).
 """
 
 from datetime import UTC, datetime, timedelta
@@ -28,7 +28,7 @@ from task_repo import PROJECT_YAML, write
 MACHINE = {"X-Fact-Machine-Id": "machine-1"}
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 STEP = {"stage_id": "implement", "executor": "agent", "attempt": 1, "queued_at": T0.isoformat()}
-FACT_POOL, ACME_POOL, FACTORY_POOL = "fact/docker", "acme/docker", "_factory/local"
+FACT_POOL, ACME_POOL = "fact/docker", "acme/docker"
 
 
 @pytest.fixture
@@ -80,11 +80,9 @@ async def test_a_token_is_shown_once_and_only_its_hash_is_stored(app: FastAPI, c
     assert _tokens(listed.json(), FACT_POOL) == [created.json()["record"]]
     assert _tokens((await client.get("/api/v1/pools/fact")).json(), FACT_POOL) == [created.json()["record"]]
     assert {p["name"] for p in (await client.get("/api/v1/pools/acme")).json()} == {ACME_POOL}  # its own alone
-    for pool in ("nowhere", "local"):  # no such pool, and the factory's pool, which fact does not own
+    for pool in ("nowhere", "local"):  # no such pool, and one fact does not own
         missing = await client.post(f"/api/v1/pools/fact/{pool}/tokens", json={"name": "x"})
         assert missing.status_code == HTTPStatus.NOT_FOUND
-    factory = await client.post("/api/v1/pools/_factory/local/tokens", json={"name": "pc"})  # a factory admin's
-    assert (factory.status_code, factory.json()["record"]["pool"]) == (HTTPStatus.CREATED, FACTORY_POOL)
 
 
 async def test_a_used_token_records_when_and_a_revoked_one_is_refused(app: FastAPI, client: AsyncClient) -> None:
@@ -127,7 +125,7 @@ async def test_a_renamed_token_keeps_working(app: FastAPI, client: AsyncClient) 
 
 async def test_a_token_reaches_only_its_own_pools_runs(app: FastAPI, client: AsyncClient) -> None:
     run_id = await _run(client)
-    other = _as_runner(await _token(app, FACTORY_POOL))
+    other = _as_runner(await _token(app, ACME_POOL))
     own = _as_runner(await _token(app, FACT_POOL))
     refused = await client.post(f"/api/v1/runs/{run_id}/steps", json=STEP, headers=other)
     assert refused.status_code == HTTPStatus.FORBIDDEN

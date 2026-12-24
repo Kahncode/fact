@@ -2,12 +2,13 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { useRevokePoolToken } from "@/api/pool-queries";
-import { DataTable, followRowLink } from "@/components/data-table";
+import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
+import { followRowLink } from "@/lib/row-link";
 import { FOCUSED_ROW } from "@/lib/row-keys";
 import type { Column } from "@/lib/table";
 import { harnessSignIns, runnerState, runTypeLabel, type Pool, type Runner } from "@/lib/runners";

@@ -1,10 +1,12 @@
 import { DataTable } from "@/components/data-table";
 import { FromInsights } from "@/components/runs/from-insights";
 import { runColumns } from "@/components/runs/run-columns";
-import { RunsFilters } from "@/components/runs/runs-filters";
+import { NarrowRunsFilters, RunsFilters } from "@/components/runs/runs-filters";
 import { useRuns, useWorkflowNames } from "@/components/runs/use-runs";
 import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { insightsChips } from "@/lib/insights-chips";
+import { useNarrow } from "@/lib/narrow";
 import { PAGE_SIZE, type RunsSearch } from "@/lib/runs-search";
 import { useNow } from "@/lib/use-now";
 
@@ -73,11 +75,27 @@ export function RunsList({
   const runs = useRuns(search, project);
   const workflows = useWorkflowNames(project);
   const now = useNow();
+  const narrow = useNarrow();
   const { page = 1, ...filters } = search;
+  // the narrow layout's sheet sets the order too: alone, it did not come from Insights
+  const fromInsights = insightsChips(filters).some(
+    (chip) => !["workflow", "sort"].includes(chip.key),
+  );
   return (
     <div className="flex flex-col gap-4">
-      <RunsFilters filters={filters} workflows={workflows} onChange={onSearchChange} />
-      <FromInsights search={filters} onSearchChange={onSearchChange} />
+      {narrow ? (
+        <NarrowRunsFilters
+          filters={filters}
+          workflows={workflows}
+          onChange={onSearchChange}
+          fromInsights={fromInsights}
+        />
+      ) : (
+        <RunsFilters filters={filters} workflows={workflows} onChange={onSearchChange} />
+      )}
+      {(!narrow || fromInsights) && (
+        <FromInsights search={filters} onSearchChange={onSearchChange} />
+      )}
       {runs.isPending && <Loading label="Loading the runs…" />}
       {runs.isError && (
         <ErrorState message="Could not load the runs." onRetry={() => void runs.refetch()} />
@@ -101,7 +119,7 @@ export function RunsList({
       {runs.data && runs.data.rows.length > 0 && (
         <DataTable
           label="Runs"
-          columns={runColumns({ project, now })}
+          columns={runColumns({ project, now, list: true })}
           rows={runs.data.rows}
           rowKey={(run) => run.id}
           rowProps={(run) => ({ "data-run": run.id })}

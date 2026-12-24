@@ -197,7 +197,7 @@ async def _start(
     """Start `fact.prepare_session` on the run's (project, workflow queue); a start that fails removes the row."""
     owner, queue = where
     try:
-        client = await connect_temporal(state.temporal, project_namespace(state.settings.temporal, owner))
+        client = await connect_temporal(state.temporal, project_namespace(owner))
         await client.start_workflow(
             PREPARE_WORKFLOW,
             spec,

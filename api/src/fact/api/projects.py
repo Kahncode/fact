@@ -7,14 +7,11 @@ from `fact.yaml`. At start, in a dev environment only, the API imports the proje
 (a project already registered under that name is left as it is), with a deprecation warning: a deleted project it
 still lists comes back there at the next start.
 
-Each start also ensures the organizations `_factory` and `default` and gives every project without one its organization
-(`fact.api.organizations`): `_factory`, internal, for the factory project and for every project of a dev environment,
-`default` otherwise; a project registered later gets its organization the same way.
-
-The factory project (`_factory`, `fact.core.factory_project`) is registered by the API itself at start, when missing,
-pointing at the `factory/` folder of the checkout the API runs from; each start points it there again, so a pinned
-API names its own pin. No name a person chooses starts with `_` (`check_chosen_name`): `POST /api/v1/projects` refuses
-one, and the import skips a `fact.yaml` entry so named.
+Each start also ensures the organization `default` and gives it to every project without one
+(`fact.api.organizations`), and says which projects are internal (`Project.internal`, `fact.api.auth.access`): every one
+in a dev environment, as it runs alongside the factory, none elsewhere; a project registered later is internal by the
+same rule. No name a person chooses starts with `_` (`check_chosen_name`): `POST /api/v1/projects` refuses one, and the
+import skips a `fact.yaml` entry so named.
 
 A project created by New project is `onboarding` (`fact.core.enums.ProjectStatus`) until its home holds a valid `.fact/`, which activates
 it: a name and a home, nothing of it read. `registered` and `lookup`, which the scheduler, the task sync, the runs'
@@ -27,13 +24,13 @@ from fact.api import organizations
 from fact.core.config_files import ConfigError
 from fact.core.db import byte_order
 from fact.core.enums import ProjectStatus
-from fact.core.factory_project import FACTORY_PROJECT, check_chosen_name, factory_ref, is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
 from fact.core.project_config import RepositoryConfig, load_project_config
+from fact.core.project_names import check_chosen_name
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
@@ -64,13 +61,8 @@ async def registered_ref(session: AsyncSession, name: str, *, onboarding: bool =
 
 
 async def projects_by_home(session: AsyncSession) -> dict[str, str]:
-    """
-    Return the name of the project each home is taken by, by home (lower-cased): a home holds one project's `.fact/`.
-
-    The factory project takes none: it loads `factory/.fact/` from the factory's own version, never its home's
-    `.fact/`, so the project working on fact's repository has that home (`fact.worker.generation.check_duplicates`).
-    """
-    query = select(func.lower(Project.home_repo), Project.name).where(Project.name != FACTORY_PROJECT)
+    """Return the name of the project each home is taken by, by home (lower-cased): a home holds one project's `.fact/`."""
+    query = select(func.lower(Project.home_repo), Project.name)
     return dict((await session.execute(query)).all())
 
 
@@ -124,7 +116,7 @@ async def _import_listed(session: AsyncSession, settings: Settings) -> list[str]
             log.warning("fact_yaml_project_refused", project=ref.name, error=str(exc))
             continue
         path = ref.path.as_posix() if ref.path else None
-        organization = await organizations.for_new_project(session, settings, ref.name)
+        organization = await organizations.ensure(session)
         session.add(Project(name=ref.name, home_repo=ref.home, path=path, organization=organization))
         known.add(ref.name)
         added.append(ref.name)
@@ -138,19 +130,6 @@ async def _import_listed(session: AsyncSession, settings: Settings) -> list[str]
     return added
 
 
-async def _register_factory(session: AsyncSession, settings: Settings) -> bool:
-    """Register the factory project when missing, else point it at this checkout; in `_factory`; True when added."""
-    ref = factory_ref(settings)
-    path = ref.path.as_posix() if ref.path else None
-    organization = await organizations.for_new_project(session, settings, FACTORY_PROJECT)
-    project = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
-    if project is None:
-        session.add(Project(name=ref.name, home_repo=ref.home, path=path, organization=organization))
-        return True
-    project.home_repo, project.path, project.organization = ref.home, path, organization
-    return False
-
-
 async def _refresh_repositories(session: AsyncSession) -> None:
     """Read each active project's repositories from its local checkout; one without a readable config keeps its rows."""
     for project in await session.scalars(select(Project).where(Project.status == ProjectStatus.ACTIVE)):
@@ -158,7 +137,7 @@ async def _refresh_repositories(session: AsyncSession) -> None:
         if path is None:
             continue
         try:
-            config = load_project_config(path, factory=is_factory(project.name))
+            config = load_project_config(path)
         except ConfigError as exc:
             log.warning("project_config_unreadable", project=project.name, error=str(exc))
             continue
@@ -169,16 +148,14 @@ async def sync_projects(settings: Settings, sessions: async_sessionmaker[AsyncSe
     """
     At start: import the projects `fact.yaml` still lists (once each, dev only), then refresh their repositories.
 
-    Before refreshing, it registers the factory project and gives every project without an organization one,
-    ensuring the organizations `_factory` and `default`.
+    Before refreshing, it gives every project without an organization `default` and says which are internal.
 
     Outside a dev environment the deprecated list is ignored: the registry is the database's alone.
     """
     async with sessions() as session, session.begin():
         added = await _import_listed(session, settings) if settings.is_dev_environment() else []
-        if await _register_factory(session, settings) and FACTORY_PROJECT not in added:
-            added.append(FACTORY_PROJECT)
         await session.flush()
-        assigned = await organizations.assign_missing(session, settings)
+        assigned = await organizations.assign_missing(session)
+        await session.execute(update(Project).values(internal=settings.is_dev_environment()))
         await _refresh_repositories(session)
     log.info("projects_synced", imported=added, organization_assigned=assigned)

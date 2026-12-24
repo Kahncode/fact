@@ -9,25 +9,25 @@ is about its run's task unless the sender names another (`task_key`: the task a 
 The inbox is one list filtered by scope (project, resolved, notification type, severity, unread), paginated, carrying the count of
 every notification matching its filters, for its badge. Read and resolved are separate: the API resolves a
 notification once what it asked for no longer applies (`fact.api.notification_resolve`), never because someone asked
-it to. The one resolution a caller asks for is the control worker's of a refusal it sent, once what refused it passes:
-`POST /refusals/resolve`, the service's only, for `error` notifications keyed as refusals and nothing else.
+it to. The one resolution a caller asks for is a runner's of a refusal it sent, once what refused it passes
+(`fact.api.routers.runner_projects`).
 """
 
 from datetime import datetime
 from typing import Annotated
 
-from fact.api.auth import RUNNER, SERVICE
-from fact.api.auth.policy import runner, service
+from fact.api.auth import RUNNER
+from fact.api.auth.policy import runner
 from fact.api.auth.scope import refuse_pool_token, require_run_notification
 from fact.api.deps import get_session
 from fact.api.human_needs import ItemNeed, human_needs
-from fact.api.notification_resolve import key_prefix, notification_created, resolve
+from fact.api.notification_resolve import notification_created
 from fact.core.enums import DEFAULT_SEVERITY, HumanNeed, NotificationSeverity, NotificationType
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Run
-from fact.core.refusals import REFUSAL_PREFIXES, VERSION_REFUSED, Refusal, RefusalClass, is_factory_problem
+from fact.core.refusals import Refusal, RefusalClass, is_factory_problem
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -170,39 +170,3 @@ async def record_notification(
         response.status_code = status.HTTP_200_OK
         return (await _out(session, existing))[0]
     return (await _out(session, notification))[0]
-
-
-class RefusalResolve(BaseModel):
-    """The refusals to resolve: the one keyed `dedupe_key`, or every one of `project` (`version_refused:<project>:`)."""
-
-    dedupe_key: str | None = Field(default=None, min_length=1, max_length=300)
-    project: str | None = Field(default=None, min_length=1, pattern=r"^[^:]+$")
-
-    @model_validator(mode="after")
-    def _one(self) -> RefusalResolve:
-        if (self.dedupe_key is None) == (self.project is None):
-            msg = "give exactly one of dedupe_key and project"
-            raise ValueError(msg)
-        return self
-
-
-@router.post("/refusals/resolve", dependencies=[SERVICE, service()], status_code=status.HTTP_204_NO_CONTENT)
-async def resolve_refusals(body: RefusalResolve, session: Session) -> Response:
-    """
-    Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.
-
-    Only `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other
-    key is 400, and a notification of another type under such a key stays as it is.
-    """
-    if body.project is not None:
-        match = key_prefix(f"{VERSION_REFUSED}{body.project}:")
-    else:
-        key = body.dedupe_key or ""
-        if not key.startswith(REFUSAL_PREFIXES):
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, f"only a refusal resolves here: {', '.join(REFUSAL_PREFIXES)}"
-            )
-        match = Notification.dedupe_key == key
-    await resolve(session, Notification.notification_type == NotificationType.ERROR, match)
-    await session.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

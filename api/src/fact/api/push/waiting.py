@@ -3,7 +3,7 @@ What waits on a person (`docs/spec/notifications.md`, On a device): one function
 
 Two things wait: the unresolved notifications of the types that ask for something (`checks.WAITING_TYPES`), and the chats
 whose turn it is for a person who wrote in them. Both only in the projects the person may act in: those they are at
-least a member of, and for a factory admin the factory's own, with the notifications about no project.
+least a member of, and for a factory admin the internal ones, with the notifications about no project.
 
 A person's own pause, of a project or of a pool, stops the project but waits on no one: its `info` item is left out.
 """

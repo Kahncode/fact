@@ -35,8 +35,7 @@ const SETTINGS_PARTS = (() => {
   const wrap = (html, n) => (n ? html : page(html, "narrow"));
 
   /** The banner of a paused project, an admin's Resume on it. */
-  const pausedBanner = () =>
-    callout("attention", "held", `<b>${DATA.project} is paused</b>: no new task starts; runs going on continue.`, btn("Resume", { size: "sm", icon: "start" }));
+  const pausedBanner = () => HOME_PARTS.BANNERS.paused;
 
   /** A Danger zone row: its words, its outlined red button at the right (under them on a phone), then `extra`. */
   const dangerRow = (title, text, button, n, extra = "") =>

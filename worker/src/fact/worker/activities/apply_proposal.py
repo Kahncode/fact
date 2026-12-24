@@ -1,7 +1,7 @@
 """
 `apply_proposal`: write a planning proposal once a person committed it, or a run nobody watches files it (`report`).
 
-The control worker holds the tracker's write access, the planning agent never does: the activity writes the proposal
+The control zone holds the tracker's write access, the planning agent never does: the activity writes the proposal
 through the project's task source (`fact.core.tasks.proposals.apply`: parents first, sub-issues, blocked-by links,
 statuses, then the edits, then the session's own task as the proposal's `subject` says; labels fact does not define
 are dropped and logged), then asks the API to hydrate every task it wrote, so the mirror has them when it returns. A

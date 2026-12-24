@@ -55,18 +55,6 @@ An unknown hook, a raise, or a result that is not a workflow of the version fail
 
 Scorers (`.fact/scorers/*.py`) load beside the workflows, each served as the workflow `scorer-<name>` ([experiments and benchmarks](experiments-and-benchmarks.md)).
 
-### The factory project
-
-The factory project `_factory` is loaded from `factory/.fact/` at the factory SHA, never from a home clone: from the worker's own checkout, or, for an installed runner, from that commit fetched once from `upgrade.repository` ([factory project](factory-project.md)).
-
-Its config version is the tree hash of `factory/.fact`, so its build id is the same wherever it is served. Its new version comes only with a new worker generation, and no config round watches it. A factory that does not know its SHA refuses it.
-
-A runner that serves it, on the factory's own pools, also builds fact's stock image for it. Without Docker the image is left out, with a log line.
-
-### The built-in workflows
-
-fact's built-in workflows are loaded from `builtin/.fact/` at the factory SHA in the same way, stock image included, and served for each project in a deployment of its own, `builtin-<project>`. No config round of the project moves or stops them ([built-in workflows](builtin-workflows.md#serving)).
-
 ## Extending a base
 
 A home whose `.fact/project.yaml` has `extends` is laid over its base before anything is checked. Why a base and not a copy: [Projects extend a base](../adr/2026-12-13-projects-extend-a-base.md).
@@ -133,7 +121,7 @@ The API not answering counts as a machine failure and is tried again at the next
 
 A version is made current with up to 10 tries, and at start the process exits if it cannot. Temporal is told to ignore the queues the new version does not poll yet (`ignore_missing_task_queues`).
 
-Why: a new generation's runner starts polling only once its control worker is through its start, while the previous runner still polls the same queues. Without the flag Temporal refuses the new version, and the upgrade never completes.
+Why: a new generation's runner may no longer serve a pool the previous one still polls. Without the flag Temporal refuses the new version, and the upgrade never completes.
 
 Each version made current resolves the project's open refusals and releases the routing holds that another version answered ([run start](run-start.md)).
 
@@ -162,19 +150,15 @@ A refused new version of a project that has a current one holds nothing, as the 
 
 A `project` or `access` refusal is addressed to the project (`version_refused:<project>:...`). A newer refusal of a project resolves its older ones, and a version made current resolves them all.
 
-A `factory` or `machine` refusal is addressed to the factory and keyed by where and why (`factory_refused:...`, `machine_refused:...`), so one broken machine sends one notification however many projects it refuses.
+A `factory` refusal is addressed to the factory, and it and a `machine` one are keyed by where and why (`factory_refused:...`, `machine_refused:...`), so one broken machine sends one notification however many projects it refuses. The API records a `machine` refusal as a `runner_problem` of the project it concerns, or of each project of the runner's pools ([project problems](project-problems.md)).
 
-A `machine` refusal from a runner of a project's pool is recorded as that project's `runner_problem` instead ([project problems](project-problems.md)).
-
-The worker that sent a keyed refusal resolves it once no project fails on it any more. A restarted worker remembers nothing it sent, so after its first round it resolves those that nothing fails on now; the control worker leaves the runners' alone.
+The worker that sent a keyed refusal resolves it once no project fails on it any more. A restarted worker remembers nothing it sent, so after its first round it resolves those that nothing fails on now.
 
 ### Two projects sharing a home
 
 Two projects with one home are refused: the second one, in whatever order they are checked, while the first is served. The comparison is made again before any worker of a new version starts, by home and by build id.
 
 Why: the SDK polls a queue once per build id in a process, so one of the two would never get a worker.
-
-The factory project is left out of the home comparison, since it loads from `factory/.fact/` and not from its home's `.fact/`. Its build id is still compared.
 
 ## Projects added and deleted
 

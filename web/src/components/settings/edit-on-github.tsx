@@ -2,13 +2,11 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { AiEdit } from "@/components/settings/ai-edit";
 import { Button } from "@/components/ui/button";
-import { isFactory } from "@/lib/factory";
 import { baseFileUrl, editOnGitHubUrl, viewOnGitHubUrl } from "@/lib/github";
 import { Tooltip } from "@/components/ui/tooltip";
 
 // How Settings reaches the config files, which live in the project's home: the page's header edits the project file
 // on GitHub, or asks an agent to (AI edit); each section's pencil shows the file on GitHub at that section's lines.
-// The factory project's config ships with fact, so its sections have no pencil.
 
 type Project = Pick<Schemas["ProjectOut"], "home_repo" | "repositories">;
 type NamedProject = Project & Pick<Schemas["ProjectOut"], "name">;
@@ -36,8 +34,7 @@ export function SettingsActions({ project }: { project: NamedProject }) {
 }
 
 /**
- * A section's pencil: the file on GitHub at the section's lines, or its editor when the section is not written; none
- * for the factory project. With `base`, the file is the base's the project extends: shown there, never in an editor.
+ * A section's pencil: the file on GitHub at the section's lines, or its editor when the section is not written. With `base`, the file is the base's the project extends: shown there, never in an editor.
  */
 export function ViewOnGitHub({
   project,
@@ -50,7 +47,6 @@ export function ViewOnGitHub({
   lines: { start: number; end: number } | null | undefined;
   base?: Schemas["WorkflowBase"] | null | undefined;
 }) {
-  if (isFactory(project.name)) return null;
   const missing = base ? path : `Add it to ${path}`;
   return (
     <Tooltip

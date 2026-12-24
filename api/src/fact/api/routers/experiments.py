@@ -36,7 +36,6 @@ from fact.api.routers.projects import find_project
 from fact.api.routers.run_start import RunStarted
 from fact.core.experiment_stats import ArmRun, ArmSummary
 from fact.core.experiments import NAME_PATTERN, Confidence, ExperimentConfig, Recommendation
-from fact.core.factory_project import is_factory
 from fact.core.models import Project
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel
@@ -112,11 +111,8 @@ async def _found(request: Request, session: AsyncSession, project: Project, name
 
 
 async def experiment_project(session: AsyncSession, name: str) -> Project:
-    """Return the project whose experiments a route reads; 409 for the factory's, which has none."""
-    row = await find_project(session, name)
-    if is_factory(row.name):
-        raise HTTPException(HTTPStatus.CONFLICT, "The factory project's .fact/ ships with fact: it has no experiment")
-    return row
+    """Return the project whose experiments a route reads."""
+    return await find_project(session, name)
 
 
 @router.get("/projects/{project}/experiments", dependencies=[project_policy("read", by_project(), anonymous=True)])

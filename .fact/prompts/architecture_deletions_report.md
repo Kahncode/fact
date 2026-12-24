@@ -4,7 +4,7 @@ This is an unattended report task. Investigate, report and file what you found; 
 
 Code, data and decisions the project no longer needs. Agents add work and rarely remove any, so this report is the project's clean-up: what can be deleted, what contradicts the spec or an earlier decision and should go or be fixed, what was a one-time hack and stayed.
 
-Run one subagent per axis below, all in parallel, each told to search the whole repository for evidence (`api/`, `worker/`, `sdk/`, `core/`, `cli/`, `web/`, `site/`, `scripts/`, `.fact/`, `factory/`, `docker/`, `deploy/`, `.github/`, the tests), and to return each candidate with the proof that it is unused or wrong: what it searched for and where it found no use.
+Run one subagent per axis below, all in parallel, each told to search the whole repository for evidence (`api/`, `worker/`, `sdk/`, `core/`, `cli/`, `web/`, `site/`, `scripts/`, `.fact/`, `docker/`, `deploy/`, `.github/`, the tests), and to return each candidate with the proof that it is unused or wrong: what it searched for and where it found no use.
 
 1. **Dead code.** Python and TypeScript functions, classes, constants, modules, exports and styles that nothing uses; scripts, config keys, settings, environment variables, workflow files, prompts and Docker or CI steps nothing reads; tests that test code that is gone.
 2. **Unused routes.** API routes no client calls (the web client, the worker, the CLI, scripts, tests, the SDK), compared with `api/openapi.json` and the route policies. A route is used if anything in the project calls it, whatever its name.

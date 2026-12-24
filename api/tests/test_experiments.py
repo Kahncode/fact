@@ -19,7 +19,6 @@ from fact.api.scoring_starts import listing
 from fact.core.enums import OutputType, RunOutcome, RunStatus
 from fact.core.experiments import REPORT_KEY
 from fact.core.exposures import RunExposure
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.scorers import ScorerRow, ScorerSpec
 from fact.core.settings import Settings, reset_settings
@@ -124,7 +123,7 @@ async def _report(app: FastAPI, run_id: str = "r-analysis", *, project: str = PR
 
 async def test_an_experiments_reports_are_only_those_of_its_projects_runs(app: FastAPI) -> None:
     mine = await _report(app)
-    await _report(app, "r-elsewhere", project=FACTORY_PROJECT)
+    await _report(app, "r-elsewhere", project="remote")
 
     async with app.state.sessions() as session:
         found = await reports(session, PROJECT, "always")

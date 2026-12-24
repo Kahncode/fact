@@ -8,6 +8,7 @@ import json
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -27,6 +28,7 @@ from fact.sdk import Workflow, workflow
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.task_status import TaskStatusActivities
+from fact.worker.registry import StaticRegistry
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
@@ -99,8 +101,15 @@ def refused_labels(acme_github: MirrorGitHub, monkeypatch: pytest.MonkeyPatch) -
     return refused
 
 
+@pytest.fixture
+def reports(client: AsyncClient, acme_app: FakeApp, checkout: Path) -> TaskStatusActivities:
+    """Build it as a runner does: the project is the checkout of the version it serves, never read from the API."""
+    github: Any = acme_app
+    return TaskStatusActivities(None, client, StaticRegistry(), {PROJECT: checkout}, github=github)
+
+
 async def _end(
-    client: AsyncClient, env: WorkflowEnvironment, spec: RunInput, app: FakeApp, outcome: RunOutcome
+    client: AsyncClient, env: WorkflowEnvironment, spec: RunInput, reports: TaskStatusActivities, outcome: RunOutcome
 ) -> None:
     """End the run with `outcome` through the SDK's lifecycle, the real activities and the API."""
     spec = spec.model_copy(update={"task": spec.task.model_copy(update={"title": outcome})})
@@ -109,7 +118,7 @@ async def _end(
         control.record_run_started,
         control.record_run_finished,
         NotifyActivities(BASE, client).notify,
-        TaskStatusActivities(http_client=client, github=app).report_status,  # type: ignore[arg-type]
+        reports.report_status,
         write_handoff,
     ]
     async with (
@@ -123,14 +132,14 @@ async def test_a_run_that_needs_a_person_leaves_its_task_held_though_the_label_f
     client: AsyncClient,
     env: WorkflowEnvironment,
     temporal: FakeTemporal,
-    acme_app: FakeApp,
+    reports: TaskStatusActivities,
     acme_github: MirrorGitHub,
     refused_labels: list[str],
 ) -> None:
     spec = temporal.inputs[FIRST][1]
     assert isinstance(spec, RunInput)
 
-    await _end(client, env, spec, acme_app, RunOutcome.NEEDS_HUMAN)
+    await _end(client, env, spec, reports, RunOutcome.NEEDS_HUMAN)
 
     assert len(refused_labels) == 1
     assert NEEDS_HUMAN in acme_github.issues[4].labels
@@ -138,12 +147,12 @@ async def test_a_run_that_needs_a_person_leaves_its_task_held_though_the_label_f
 
 
 async def test_a_run_that_failed_under_the_cap_frees_its_task_at_once(
-    client: AsyncClient, env: WorkflowEnvironment, temporal: FakeTemporal, acme_app: FakeApp
+    client: AsyncClient, env: WorkflowEnvironment, temporal: FakeTemporal, reports: TaskStatusActivities
 ) -> None:
     spec = temporal.inputs[FIRST][1]
     assert isinstance(spec, RunInput)
 
-    await _end(client, env, spec, acme_app, RunOutcome.FAILED)
+    await _end(client, env, spec, reports, RunOutcome.FAILED)
 
     assert temporal.started == [FIRST, AGAIN]  # retried: it is still first in start order
 

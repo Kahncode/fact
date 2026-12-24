@@ -18,7 +18,6 @@ Railway's service ids, in `production`:
 | Service | Id |
 | --- | --- |
 | `api` | `02b68c69-7b36-48d5-8a0c-e8c221588b0f` |
-| `control-worker` | `44e696fc-3d63-42bc-92db-506d2c891bb7` |
 | `sync` | `3d5ac6fa-fc09-4c1f-9909-f8124bf8b36a` |
 | `temporal` | `bf9b0aef-bb44-49a8-acec-c6a3e6947d42` |
 | `temporal-db` | `c6f953c4-52d1-412e-83ef-f5a12cee79e2` |

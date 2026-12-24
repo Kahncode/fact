@@ -2,13 +2,14 @@
 
 The Temporal workers and activities of fact, and the runners that hold a run's sandbox. It runs the project workflows built with `fact-sdk`, and starts the coding agents through `fact-harness`.
 
-One package, three roles of `python -m fact.worker --role <role>`:
+One package, two roles of `python -m fact.worker --role <role>`:
 
-- `control`: the factory's own project and nothing else. It holds the GitHub App key.
 - `runner`: a machine that hosts its pools' projects and their workspaces. `fact runner` starts it.
 - `github-job`: one GitHub Actions job that serves one run.
 
-`fact dev` starts the first two, so you rarely start one by hand. Never start a second worker on the running factory's data folder.
+No role holds the GitHub App key or the service token.
+
+`fact dev` starts the runner once it has a pool to serve, so you rarely start one by hand. Never start a second worker on the running factory's data folder.
 
 ## How it works
 

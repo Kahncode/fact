@@ -55,8 +55,7 @@ An error is an exception fact's code did not expect. A refusal (a 4xx, an `Appli
 | Source | Reports |
 | --- | --- |
 | API, task sync | Unhandled exceptions, and `error` log lines with an exception. |
-| Control worker | An exception escaping an activity, a failed workflow task, a [workflow code error](run-lifecycle.md#workflow-code-errors), and `error` lines with an exception. |
-| Runner | The same, only when the innermost in-app frame is a `fact.*` module, or a file of `stock` or of the built-in workflows: never a project's workflow code, its commands or its agents. |
+| Runner | An exception escaping an activity, a failed workflow task, a [workflow code error](run-lifecycle.md#workflow-code-errors), and `error` lines with an exception, only when the innermost in-app frame is a `fact.*` module, or a file of `stock` or of the built-in workflows: never a project's workflow code, its commands or its agents. |
 | Web UI | Uncaught errors, unhandled rejections, and API calls that failed with a 5xx or a network error. |
 
 Events carry the release (fact's version and SHA), the environment (`sentry.environment`, else the factory's `env`) and, where known, the run, step, request, project, workflow and activity as tags.
@@ -78,9 +77,9 @@ Two Sentry monitors say the hosted services are up. Each check-in declares its m
 | Monitor | Checks in | Down when |
 | --- | --- | --- |
 | `sync` | At the start and end of each full task sync pass, due an hour after the last one started (an interval, not minute 0); a pass a restart cut is closed `ok` when the next takes over; first syncs never | 10 minutes late, over 60 minutes long, or ended in error |
-| `control-worker` | Every 5 minutes, only after Temporal answered a health check | 15 minutes late |
+| `temporal` | Every 5 minutes, only after Temporal answered a health check | 15 minutes late |
 
-Because the control worker asks Temporal first, its monitor also says Temporal answers.
+The task sync sends both (`fact.api.sync`), as it always runs. A missing `temporal` check-in with `sync` on time says Temporal is down; both missing say the task sync is.
 
 ## Product analytics
 

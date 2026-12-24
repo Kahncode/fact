@@ -13,17 +13,17 @@ run's run token for a task of its own project alone (`fact.api.auth.scope.requir
 
 `POST /tasks/{key}/fire` marks a scheduled task due (`due_since`; one already due stays as it is: fires coalesce) and
 fills its project's pool after the response; a task switched off (`fact:planned` on its row, `fact.api.schedule_switch`)
-ignores the fire and says so (`ignored`). `fire_schedule`, the factory workflow its Temporal Schedule starts, calls it
-(`fact.api.schedule_firing`).
+ignores the fire and says so (`ignored`). `fire_schedule`, the built-in workflow its Temporal Schedule starts, calls it
+(`fact.api.schedule_firing`): the project's runner serves it, so only a pool token of the project's own pools passes.
 """
 
 from datetime import UTC, datetime
 from typing import Annotated
 
 import httpx
-from fact.api.auth import RUNNER, SERVICE
-from fact.api.auth.policy import runner, service
-from fact.api.auth.scope import refuse_pool_token, require_run_task
+from fact.api.auth import RUNNER
+from fact.api.auth.policy import runner
+from fact.api.auth.scope import caller_pools, refuse_pool_token, require_run_task
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import internal_source
@@ -34,6 +34,7 @@ from fact.api.schedule_switch import is_off
 from fact.api.scheduler import start_ready
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
+from fact.core.pools import pool_owner
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, is_issue, parse_key
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
@@ -166,16 +167,19 @@ class Fired(BaseModel):
     ignored: bool = False  # the task is switched off: this fire changed nothing and nothing is due
 
 
-@router.post("/tasks/{key:path}/fire", dependencies=[SERVICE, service()])
+@router.post("/tasks/{key:path}/fire", dependencies=[RUNNER, runner(pool=True)])
 async def fire_scheduled_task(key: str, request: Request, session: Session, background: BackgroundTasks) -> Fired:
     """
     Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.
 
-    A task switched off ignores the fire: nothing becomes due.
+    A task switched off ignores the fire: nothing becomes due. A pool token fires its own projects' tasks only (403).
     """
+    owners = {pool_owner(pool) for pool in caller_pools(request)}
     row = await mirror_store.find(session, key) if is_internal(key) else None
     if row is None or row.cron is None or row.project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No scheduled task {key}")
+    if row.project not in owners:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"{row.key} is of project {row.project}, none of your pools'")
     if is_off(row):
         return Fired(key=row.key, due_since=datetime.now(UTC), coalesced=False, ignored=True)
     project = row.project

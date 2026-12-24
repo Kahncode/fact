@@ -23,7 +23,7 @@ def remove_project_pins(pinned_dir: Path, project: str) -> None:
     Delete `pinned_dir/projects/<project>/`: each checkout renamed `.trash-<name>.<pid>` first, then the folder.
 
     The rename keeps a checkout deleted half way from being taken for a pin; another process removing the same
-    folder (the control worker and a runner share `pinned_dir` in dev) is not an error. Raise `OSError` when a
+    folder (two generations' runners share `pinned_dir`) is not an error. Raise `OSError` when a
     checkout cannot be renamed or deleted (a file still held on Windows): the caller tries again later.
     """
     folder = pinned_dir / PROJECTS_SUBDIR / project

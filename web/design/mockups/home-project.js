@@ -27,6 +27,7 @@
     empty: { running: [], next: [], held: [] },
     noRunner: { running: [], next: [["#233"], ["#226"]], held: [] },
     paused: { running: [["#231", "running", "Implement", "6m"]], next: [], held: [["queued", 2, "project paused"]] },
+    pausedQuiet: { running: [], next: [], held: [["queued", 3, "project paused"]] },
   };
   function queue(q) {
     const body = part("runs", "Running", q.running.map(runningRow), "Nothing is running.") + part("queue", "Next up", q.next.map(nextRow), "No task is ready.") + held(q.held);
@@ -68,6 +69,7 @@
     Busy: () => home(),
     Quiet: () => home({ rows: [], q: "quiet", w: "quiet", done: FINISHED.slice(0, 1) }),
     Paused: () => H.BANNERS.paused + home({ rows: mine.slice(0, 2), q: "paused" }),
+    "Paused, nothing open": () => H.BANNERS.pausedQuiet + home({ rows: [], q: "pausedQuiet", w: "quiet", done: FINISHED.slice(0, 1) }),
     "No runner connected": () => H.BANNERS.noRunner + home({ rows: [], q: "noRunner", w: "quiet", done: FINISHED.slice(0, 1) }),
     "Machine not set up": () => H.BANNERS.misconfigured + home({ rows: mine.slice(0, 2), q: "paused" }),
     "Daily budget reached": () => H.BANNERS.budget + home(),

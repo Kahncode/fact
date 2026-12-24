@@ -28,6 +28,7 @@ import {
   Info,
   Lightbulb,
   Keyboard,
+  ListFilter,
   ListOrdered,
   ListChecks,
   LogOut,
@@ -68,7 +69,6 @@ import {
   KeyRound,
   UserCheck,
   OctagonAlert,
-  Server,
   ShieldUser,
   Star,
   type LucideIcon,
@@ -114,6 +114,7 @@ export const Icons = {
   menu: Menu, // the narrow layout's More: the project's other tabs, in a sheet
   actions: Ellipsis, // `⋯`: a page's other actions, in a sheet (the narrow layout)
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
+  filters: ListFilter, // opens a list's filters and order in a sheet
   picker: ChevronDown, // a button opening a list to pick from (the composer's model picker)
   edit: Pencil,
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Chat, Open chat, Continue)
@@ -130,7 +131,6 @@ export const Icons = {
   apiTokens: Key, // a person's API tokens (`/account/api-tokens`), the user menu's API tokens
   notify: Bell, // the user menu's Notify this device
   admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin
-  pools: Server, // runner pools: Admin's Pools
   dangerZone: OctagonAlert, // the factory's halt and Stop all: Admin's Danger zone
   // actions: a button that does something gets its verb's icon before its label (navigation and Cancel get none)
   start: Play, // starts work now: Run now, Resume project

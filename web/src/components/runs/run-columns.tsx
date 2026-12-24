@@ -1,7 +1,14 @@
 import type { Schemas } from "@/api/client";
 import { PullRequestLinks, TaskLink } from "@/components/links";
 import { RelativeTime } from "@/components/relative-time";
-import { RunCost, RunDot, RunHeld, RunLink } from "@/components/runs/run-bits";
+import {
+  RunCost,
+  RunDot,
+  RunHeld,
+  RunItemStatus,
+  RunItemTitle,
+  RunLink,
+} from "@/components/runs/run-bits";
 import { stageOrOutcome } from "@/lib/run-status";
 import { apiDate, elapsedSeconds, formatDuration } from "@/lib/format";
 import type { Column } from "@/lib/table";
@@ -16,10 +23,37 @@ export interface RunColumnsOptions {
   /** The project the runs are of: their link targets. */
   project: string;
   now: Date;
+  /** On a narrow window each run is an item of a list: its task's title, then its status, task, time and cost. */
+  list?: boolean;
 }
 
-export function runColumns({ project, now }: RunColumnsOptions): Column<Run>[] {
-  return [
+/** Where a run's item shows each column; those left out are in the filters and on the run's page. */
+function asItems(columns: Column<Run>[], { project, now }: RunColumnsOptions): Column<Run>[] {
+  const items: Record<string, Pick<Column<Run>, "item" | "itemCell">> = {
+    status: { item: 1, itemCell: (run) => <RunItemStatus run={run} /> },
+    task: { item: "title", itemCell: (run) => <RunItemTitle run={run} project={project} /> },
+    duration: {
+      item: 3,
+      itemCell: (run) => {
+        const seconds = elapsedSeconds(run.started_at, run.ended_at, now);
+        return seconds === null ? null : formatDuration(seconds);
+      },
+    },
+    cost: { item: 4 },
+  };
+  const key: Column<Run> = {
+    id: "key",
+    header: "Key",
+    cell: (run) => <TaskLink project={project} taskKey={run.task_key} url={run.task_url} short />,
+    item: 2,
+    itemOnly: true,
+  };
+  return [...columns.map((column) => ({ ...column, ...items[column.id] })), key];
+}
+
+export function runColumns(options: RunColumnsOptions): Column<Run>[] {
+  const { project, now } = options;
+  const columns: Column<Run>[] = [
     {
       id: "status",
       header: "Status",
@@ -80,4 +114,5 @@ export function runColumns({ project, now }: RunColumnsOptions): Column<Run>[] {
     },
     { id: "prs", header: "PRs", cell: (run) => <PullRequestLinks prs={run.prs} /> },
   ];
+  return options.list ? asItems(columns, options) : columns;
 }

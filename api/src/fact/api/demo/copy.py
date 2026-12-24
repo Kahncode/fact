@@ -2,8 +2,7 @@
 The demo's copy of a bundle, made ready to serve before the API starts on it.
 
 Its project reads its settings and workflows from the bundle's `home/.fact/` (never GitHub), is public, and has no
-organization, so the API's start gives it `default`'s (`fact.api.organizations.assign_missing`): a project of `_factory`
-would be internal, which no visitor reads. Only the copy is written, never the bundle.
+organization, so the API's start gives it its own `default` (`fact.api.organizations.assign_missing`). Only the copy is written, never the bundle.
 """
 
 import sqlite3

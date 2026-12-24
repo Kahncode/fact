@@ -58,10 +58,9 @@
     (paused ? `<p class="cap" role="status" style="font-size:14px">Its tasks are held: project paused. The banner at the top of the page says why.</p>` : "") +
     group("gate", "Needs you", 1, plain(["#228"])) + group("runs", "Running", 2, plain(["#231", "#226"])) + nextUp(paused) + held(paused);
 
-  const PAUSED_BANNER = `<div class="fx-callout banner" role="status">${icon("held")}<span>Paused. No new tasks start in ${DATA.project}; runs in progress continue.</span>${btn("Resume", { size: "sm", icon: "start" })}</div>`;
   const VIEWER = `<div class="fx-callout banner" role="status">${icon("user")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here.</span></div>`;
   const PUBLIC = `<div class="fx-callout banner" role="status">${icon("makePublic")}<span><b>Public view, read only.</b> Sign in to interact.</span><a href="#" style="color:var(--sage-ink)"${go("login")}>Sign in</a></div>`;
-  const BANNERS = { Paused: PAUSED_BANNER, "Read viewer": VIEWER, "Public visitor": PUBLIC };
+  const BANNERS = { Paused: HOME_PARTS.BANNERS.paused, "Read viewer": VIEWER, "Public visitor": PUBLIC };
   const full = (html) => html.replace('class="fx-page"', 'class="fx-page fx-tfull"');
   const READING = loading("Reading tasks from GitHub…");
 
@@ -97,8 +96,8 @@
     const r = ROWS[key];
     const [tone, label, detail] = (paused && PAUSED[key]) || r;
     const facts = [dot(tone), `${label} · ${detail}`, mono(key), r[3]];
-    if (r[5]) facts.push(`${r[5][1]} ${r[5][2]}`);
-    return { title: title(key), facts, to: ["task", r[7]] };
+    if (r[5]) facts.push(`${r[5][0]} run${r[5][0] === 1 ? "" : "s"}, ${r[5][1]}, ${r[5][2]}`);
+    return { title: title(key), facts, end: "", to: ["task", r[7]] };
   };
   const phoneGroup = (label, count, keys, paused) => `<h3 style="font-size:16px">${label} <b style="font-family:var(--font-mono)">${count}</b></h3>${list(keys.map((k) => listRow(k, paused)))}`;
   const viewsSheet = (view) => sheet([{ title: "Tasks" }, ...VIEWS.map(([label, name]) => ({ row: [name, label], current: label === view }))], "Tasks");
@@ -150,8 +149,11 @@
   function scheduledPhone(state) {
     const head = phoneHead("Scheduled", state);
     if (state !== "Scheduled") return head + SCHEDULED_BODY[state]();
-    const facts = (s) => [dot(s[7]), s[8] === "Planned" ? "Planned · off" : `${s[8]}${s[9] ? ` · ${s[9]}` : ""}`, s[4].replace(/<span class="cap"[^>]*>.*<\/span>/, ""), s[3]];
-    return head + list(SCHEDULED.map((s) => ({ title: s[1], facts: facts(s), to: ["task", "Scheduled"] })));
+    const NEXT = { Running: "", Ready: "next in 9 days", Planned: "off" };
+    const next = (s) => (s[9].includes("in queue") ? "due now" : NEXT[s[8]]);
+    const ran = (s) => (s[5] ? (s[5] === "Started" ? "" : `last run ${s[5].toLowerCase()}`) : "never ran");
+    const facts = (s) => [dot(s[7]), `${s[8]}${s[9] ? ` · ${s[9]}` : ""}`, mono(s[0].replace("fact:", "")), "medium", next(s), `${s[3]} (UTC)`, ran(s)].filter(Boolean);
+    return head + list(SCHEDULED.map((s) => ({ title: s[1], facts: facts(s), end: "", to: ["task", "Scheduled"] })));
   }
 
   screen({

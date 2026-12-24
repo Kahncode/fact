@@ -155,7 +155,7 @@ def _database(path: Path, home: Path, checkout: Path) -> None:
     with Session(engine) as session, session.begin():
         fact = Project(name="fact", home_repo="example/fact", path=checkout.as_posix())
         other = Project(name="other", home_repo="example/other")
-        session.add_all([fact, other, Project(name="_factory", home_repo="example/factory")])
+        session.add_all([fact, other])
         session.flush()
         session.add_all(_rows(fact.id, other.id, home))
         session.flush()

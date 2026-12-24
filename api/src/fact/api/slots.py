@@ -51,7 +51,7 @@ async def grant(state: State, request: SlotRequest, pool: RunnerPoolSettings) ->
         if run is None or run.wants_slot_at is None or run.holds_slot or run.status == RunStatus.FINISHED:
             return "no longer asks for a slot"
         try:
-            client = await run_client(state.temporal, session, state.settings, run)  # its project's namespace
+            client = await run_client(state.temporal, session, run)  # its project's namespace
             await client.get_workflow_handle(run.workflow_id).signal(SLOT_GRANTED, GrantedPool.of(pool))
         except (HTTPException, RPCError) as exc:
             detail = exc.detail if isinstance(exc, HTTPException) else str(exc)

@@ -1,14 +1,13 @@
 """
 `POST /api/v1/runner/versions-in-use`: a runner learns which versions of its projects still need a worker.
 
-Project `fact` of the test settings runs on its pool `fact/docker`; the factory project's versions are every runner's.
+Project `fact` of the test settings runs on its pool `fact/docker`.
 Temporal is a fake holding each version's status and the workflows open on it, per namespace.
 """
 
 from http import HTTPStatus
 
 from fact.api.auth import pool_tokens
-from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -77,11 +76,9 @@ def _asked(*versions: tuple[str, str]) -> dict[str, list[dict[str, str]]]:
     return {"versions": [{"deployment": d, "build_id": b} for d, b in versions]}
 
 
-async def test_a_runner_learns_which_of_its_projects_versions_need_a_worker(
-    app: FastAPI, client: AsyncClient, settings: Settings
-) -> None:
+async def test_a_runner_learns_which_of_its_projects_versions_need_a_worker(app: FastAPI, client: AsyncClient) -> None:
     temporal = app.state.temporal = FakeTemporal()
-    own, factory = project_namespace(settings.temporal, "fact"), settings.temporal.namespace
+    own = project_namespace("fact")
     temporal.versions = {
         (own, "wf-fact", "current"): (Status.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT, 0),
         (own, "wf-fact", "draining"): (
@@ -100,7 +97,7 @@ async def test_a_runner_learns_which_of_its_projects_versions_need_a_worker(
             Status.WORKER_DEPLOYMENT_VERSION_STATUS_DRAINING,
             Drainage.VERSION_DRAINAGE_STATUS_DRAINING,
         ),
-        (factory, "wf-_factory", "ramping"): (Status.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING, 0),
+        (own, "wf-fact", "ramping"): (Status.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING, 0),
         ("fact-other", "wf-other", "current"): (Status.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT, 0),
     }
     temporal.open = {(own, "wf-fact:chat"): 1}  # a chat still open on a drained version
@@ -109,7 +106,7 @@ async def test_a_runner_learns_which_of_its_projects_versions_need_a_worker(
         ("wf-fact", "draining"),
         ("wf-fact", "chat"),
         ("builtin-fact", "draining"),
-        ("wf-_factory", "ramping"),
+        ("wf-fact", "ramping"),
     ]
     # another project's version, one that never existed, and one of no project: never named, never asked about
     unanswered = [
@@ -124,7 +121,7 @@ async def test_a_runner_learns_which_of_its_projects_versions_need_a_worker(
 
     assert answer.status_code == HTTPStatus.OK, answer.text
     assert [(v["deployment"], v["build_id"]) for v in answer.json()["in_use"]] == needed
-    assert temporal.asked == {own, factory}
+    assert temporal.asked == {own}
     refused = await client.post(URL, json=_asked(*needed))  # the factory's own credential serves no pool
     assert refused.status_code == HTTPStatus.FORBIDDEN
 

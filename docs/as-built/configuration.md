@@ -44,16 +44,15 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `github_app_id`, `github_app_private_key_path`, `github_app_private_key`, `github_api_url` | The GitHub App ([GitHub](github.md)). |
 | `github_webhooks`, `github_webhook_secret` | Whether deliveries are accepted, and the secret signing them. |
 | `session_secret` | Signs the UI's session cookie outside dev. |
-| `service_token` | The credential of the hosted control worker and task sync. |
+| `service_token` | The credential of the hosted task sync. |
 | `temporal_jwt_key` | The RSA key the API signs runners' Temporal JWTs with; unset, it issues none. |
-| `pools` | The factory's own runner pools, serving `_factory` alone, each with a name, a `priority` and a cap. Default: one pool named `local`. |
 | `projects` | Deprecated: imported once into the registry at the API's start, in a dev environment only. |
 
 ### Sections
 
 | Section | Values and defaults |
 | --- | --- |
-| `temporal` | `address` (`localhost:7233`), `namespace` (`default`, the factory's own), `ui_url`, `retention_days` 30. For a remote runner: `tls`, `ca_cert`, `server_name`, `jwt`. For the API: `jwt_lifetime` 10 min, and `public`, the frontend it tells installed runners to connect to. |
+| `temporal` | `address` (`localhost:7233`), `namespace` (`default`, the one a process connects with, where nothing of fact's runs), `ui_url`, `retention_days` 30. For a remote runner: `tls`, `ca_cert`, `server_name`, `jwt`. For the API: `jwt_lifetime` 10 min, and `public`, the frontend it tells installed runners to connect to. |
 | `ui` | `url`, the UI's public origin. Every run link fact writes outside itself is `<url>/projects/<project>/runs/<run>`; without it there is no link. |
 | `api` | `host`, `port`, `url`, `anonymous_stream_limit` 100. |
 | `concurrency` | `max_failed_runs` 3: failed runs in a row before the scheduler stops retrying a task. |
@@ -72,17 +71,17 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 
 There is no factory-wide cap on runs. Concurrency is each pool's `max_concurrent_runs` (default 2), and a pool belongs to one project.
 
-Two pools of one name are refused, in the factory settings and in a project's config alike.
+A project's config that declares two pools of one name is refused. So are two `runner.pools` entries for one pool.
 
 ### Runner-local settings
 
-`runner.*`, `claude.*`, `worker.keep_awake` and `sentry.report_errors` are read only by `fact runner`, from the configuration of the machine it runs on. The API and the control worker never read them, so the hosted factory's values do nothing for a runner elsewhere.
+`runner.*`, `claude.*`, `worker.keep_awake` and `sentry.report_errors` are read only by `fact runner`, from the configuration of the machine it runs on. The API never reads them, so the hosted factory's values do nothing for a runner elsewhere.
 
 How a machine runs a pool is the runner's own choice, so a project's config never reaches into another person's machine.
 
 ### The API's address
 
-`Settings.api_url` is the base URL every client uses. It is `api.url` when set (the hosted control worker's private address, a remote runner's public one), else `http://<host>:<port>`.
+`Settings.api_url` is the base URL every client uses. It is `api.url` when set (the hosted task sync's private address, a remote runner's public one), else `http://<host>:<port>`.
 
 A wildcard host becomes loopback there (`0.0.0.0` becomes `127.0.0.1`, `::` becomes `::1`) and an IPv6 literal is bracketed: an address the server can bind to is not one a client can call.
 
@@ -181,9 +180,3 @@ The stage settings and `step_defaults` travel in the run's input, so workflow co
 `schedules/<name>.yaml` is one scheduled task, named by the file. It has a `title`, a 5-field `cron` read in UTC, the `workflow` to run, and exactly one of `prompt` (a file of `prompts/`) or `body`.
 
 `priority` (`low`), `type` (`chore`), `complexity` (`standard`) and `enabled` (true) are optional. The low default lets maintenance yield to tracker work. Firing is in [internal tasks](internal-tasks.md).
-
-### The factory project's config
-
-`factory/.fact/project.yaml` names only the project and its `fact` range. It is parsed by a model of its own, which needs no repositories, and its pools are the factory settings' `pools`.
-
-The separate model keeps the published `project.yaml` schema strict for every other project. The caller picks it by where the file is loaded from, never by the name written in it, so a home cannot opt out of the required fields.
