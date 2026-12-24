@@ -7,6 +7,7 @@ its tools in the harness's own names and the capabilities it declares (`resume`,
 `instructions`, `prepare`). The value travels as data on
 `AgentStepInput`: an environment value that is a secret is a `Secret`, its name only, filled by the runner from the
 environment its pool supplies when it starts that command (`fact.worker.secrets`); its value is never in a payload.
+What it signs in with is declared apart (`sign_ins`): the ways it can, of which the machine needs one.
 
 A command starting with `fact-harness` is one of the harnesses fact ships: the runner runs it from the run's own
 factory version (`fact.core.fact_harness`). Any other command runs as it is, from the sandbox's PATH.
@@ -14,6 +15,7 @@ factory version (`fact.core.fact_harness`). Any other command runs as it is, fro
 
 from pathlib import PurePosixPath
 
+from fact.core.sandbox_contract import HARNESS_CLIS
 from pydantic import BaseModel, ConfigDict, Field
 
 FACT_HARNESS = "fact-harness"  # the command of the harnesses fact ships: `fact-harness <name>`
@@ -30,6 +32,9 @@ INSTRUCTIONS = "instructions"
 # person types (`fact.core.harness_protocol.HarnessRequest.prepare`, `fact.core.prepared_sessions`)
 PREPARE = "prepare"
 ENV_NAME = r"^[A-Za-z_][A-Za-z0-9_]*$"  # an environment variable's name
+LOGIN_FILE = (
+    r"^[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$"  # `<folder>/<file>`, never a path out of its home
+)
 ICON_NAME = r"^[a-z][a-z0-9-]*$"  # a harness's icon, which the UI draws by name (an unknown one: its generic icon)
 
 
@@ -41,6 +46,18 @@ class Secret(BaseModel):
     secret: str = Field(pattern=ENV_NAME)
 
 
+class LoginFile(BaseModel):
+    """
+    A login a harness's CLI keeps in a file of the runner home and refreshes itself, such as `codex/auth.json`.
+
+    It has a folder of its own, which holds the CLI's lock beside it (`fact.core.runner_home.login_files`).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    login_file: str = Field(pattern=LOGIN_FILE)
+
+
 class Harness(BaseModel):
     """
     One harness value: `command` (an argument list) run in the sandbox by the harness protocol, with `environment`.
@@ -48,6 +65,8 @@ class Harness(BaseModel):
     `arguments` are added to the agent CLI's own, `model` is the model it asks for (None: its default), `tools` are the
     only tools its sessions get (empty: every tool), and `capabilities` what it declares it can do (`resume`). `label`
     and `icon` say how a chat's model picker shows it ("Claude Code", `claude`); None: its name, and a generic icon.
+    `sign_ins` are the ways it can sign in, the preferred (a subscription) first: a session uses the first the machine
+    holds, a secret given in the variable of its name; empty, its `environment` holds all it needs.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -60,6 +79,7 @@ class Harness(BaseModel):
     capabilities: frozenset[str] = frozenset()
     label: str | None = None
     icon: str | None = Field(default=None, pattern=ICON_NAME)
+    sign_ins: tuple[Secret | LoginFile, ...] = ()
 
     @property
     def name(self) -> str:
@@ -67,6 +87,13 @@ class Harness(BaseModel):
         if self.command[0] == FACT_HARNESS and len(self.command) > 1:
             return self.command[1]
         return PurePosixPath(self.command[0].replace("\\", "/")).name
+
+    @property
+    def cli(self) -> str:
+        """The program a machine needs to run it: the agent's CLI of a harness fact ships, else its command's own."""
+        if self.command[0] == FACT_HARNESS and len(self.command) > 1:
+            return HARNESS_CLIS.get(self.command[1], self.command[1])
+        return self.command[0]
 
     @property
     def shown_as(self) -> str:
@@ -81,5 +108,6 @@ class Harness(BaseModel):
         return capability in self.capabilities
 
     def secret_names(self) -> list[str]:
-        """Return the secrets its environment references, by name, sorted."""
-        return sorted({v.secret for v in self.environment.values() if isinstance(v, Secret)})
+        """Return the secrets it needs, by name, sorted: its environment's, and of its sign-ins the first secret."""
+        sign_in = [s.secret for s in self.sign_ins if isinstance(s, Secret)][:1]  # what a machine with none is told
+        return sorted({v.secret for v in self.environment.values() if isinstance(v, Secret)} | set(sign_in))

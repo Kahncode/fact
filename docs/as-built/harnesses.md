@@ -87,7 +87,7 @@ An install that fails is logged and the step uses `uvx`. The same install is not
 
 A name fact does not ship is an error that is not retried.
 
-A sandbox image needs `uv` and the CLI of each harness it runs. fact's stock `light` image has Claude Code, Codex and Pi; fact's own `python` sandbox has Claude Code and Pi.
+A sandbox image needs `uv` and the CLI of each harness it runs. fact's stock image has Claude Code, Codex and Pi, and so does fact's own `python` sandbox, built on it.
 
 ## The runner's side
 

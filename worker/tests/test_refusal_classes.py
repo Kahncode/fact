@@ -11,7 +11,7 @@ from fact.worker.generation import Refused, load_projects
 from fact.worker.load_errors import git_error
 from fact.worker.loader import load_checkout
 from fact.worker.runners import LocalRunner
-from fact.worker.secrets import harness_secrets
+from fact.worker.secrets import declared_harnesses, lacking
 from home_repo import HELLO, HOME, HomeRepo, _project, with_route
 
 
@@ -99,7 +99,9 @@ async def test_a_runner_lacking_a_harness_secret_serves_the_version(
     (version,) = await load_projects(settings, runner, "f" * 40, refs, refused=refused)
 
     assert (version.home_sha, refused) == (sha, [])
-    assert "ZAI_KEY_FOR_THIS_TEST" in harness_secrets(version.workflows)  # its heartbeat says it lacks it
+    assert "ZAI_KEY_FOR_THIS_TEST" in lacking(
+        declared_harnesses(version.workflows), "acme/local"
+    )  # its heartbeat says it lacks it
 
 
 CHOICES_WORKFLOW = """

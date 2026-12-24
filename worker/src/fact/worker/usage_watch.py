@@ -19,14 +19,13 @@ window's reset plus `RESET_MARGIN`, with the windows and their utilization as th
 ends: it neither reads nor writes meanwhile. A session the account refused (`refused`, a `Refusal` from any harness that
 reports one) pauses them too, until the limit's reset plus `RESET_MARGIN`, else for `REFUSED_PAUSE`; the run waits for
 it and resumes the session (`fact.sdk.pool_holds`). A pause not written to every pool is written again each round. Several runners writing is harmless: a runner only moves a pause's end
-later, never earlier. With `ANTHROPIC_API_KEY` set Claude Code bills the API: no Claude window
+later, never earlier. With `ANTHROPIC_API_KEY` and no `CLAUDE_CODE_OAUTH_TOKEN` Claude Code bills the API: no Claude window
 is read or watched, and a Codex subscription's still are. A Codex session signed in with `CODEX_API_KEY` reports none.
 Pools served by other runners on the same subscription are paused by those runners, which see the same windows in
 their own steps (A runner pool can be paused).
 """
 
 import asyncio
-import os
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -42,6 +41,7 @@ from fact.core.usage_reserve import RESET_MARGIN, full_reason, is_codex, paused_
 log = get_logger(__name__)
 
 API_KEY_VAR = "ANTHROPIC_API_KEY"
+TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - a secret's name, never a value
 API_PREFIX = "/api/v1"
 READ_INTERVAL = timedelta(minutes=5)  # the usage endpoint is read at most this often
 MAX_BACKOFF = timedelta(hours=1)  # the longest wait after refused reads
@@ -72,9 +72,9 @@ def backoff(failures: int, retry_after: float | None) -> timedelta:
     return min(READ_INTERVAL * 2 ** max(failures, 0), MAX_BACKOFF)
 
 
-def bills_api(environ: Mapping[str, str] = os.environ) -> bool:
-    """Whether Claude Code bills the API key (no Claude subscription to watch)."""
-    return bool(environ.get(API_KEY_VAR))
+def bills_api(secrets: Mapping[str, str]) -> bool:
+    """Whether Claude Code bills the API key: held without the subscription's token, which it prefers."""
+    return bool(secrets.get(API_KEY_VAR)) and not secrets.get(TOKEN_VAR)
 
 
 class UsageWatch:

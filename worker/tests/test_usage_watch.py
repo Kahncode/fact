@@ -221,6 +221,7 @@ async def test_an_api_key_runner_neither_reads_nor_writes(api: tuple[httpx.Async
     await api_key.observe(_window("five_hour", 1.0))
 
     assert (endpoint.reads, calls) == ([], [])
+    assert not bills_api({"ANTHROPIC_API_KEY": "sk", "CLAUDE_CODE_OAUTH_TOKEN": "t"})  # the subscription is used
 
 
 @pytest.mark.parametrize(

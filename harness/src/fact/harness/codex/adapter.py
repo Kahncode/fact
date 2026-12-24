@@ -4,7 +4,7 @@
 It runs in the run's sandbox, in the workspace root, and starts `codex` in the request's working directory (the clone
 of a workspace's one repository, whose `AGENTS.md` Codex then reads itself), else in the root, which is no git
 repository (`--skip-git-repo-check`). Codex keeps its state in `CODEX_HOME` under the workspace root, outside every
-clone (`fact.harness.codex.sessions`), so no session reads this machine's own Codex config or another run's, and signs in with `CODEX_API_KEY` (given to this command alone by the runner). The
+clone (`fact.harness.codex.sessions`), so no session reads this machine's own Codex config or another run's, and signs in with its home's `auth.json`, else `CODEX_API_KEY` (given to this command alone by the runner). The
 answer comes through `--output-schema`, in the strict form Codex's model needs (`fact.harness.codex.schema`); a session
 resumes with `codex exec resume <id>`. Nothing waits on an approval (`approval_policy="never"`): Codex's sandbox decides
 what a command may do. Every `--json` line is printed on stdout as it comes (the raw transcript), translated into
@@ -160,6 +160,8 @@ def build_env(home: Path, inherited: Mapping[str, str] | None = None) -> dict[st
     """Return the `codex` command's environment: the harness's own, `CODEX_HOME` the workspace's; `CredentialError`."""
     source = os.environ if inherited is None else inherited
     env = {k: v for k, v in source.items() if k.upper() not in NOT_INHERITED}
+    if not env.get(API_KEY_ENV):
+        env.pop(API_KEY_ENV, None)  # given empty: a login signs in, never a key of the machine's own
     if not env.get(API_KEY_ENV) and not (home / AUTH_FILE).is_file():
         msg = (
             f"{API_KEY_ENV} is not set: make an OpenAI API key and put it in .env (or the repository's Actions secrets)"

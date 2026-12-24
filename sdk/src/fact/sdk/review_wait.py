@@ -54,6 +54,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.converse import Conversation
     from fact.sdk.human import gate_id
     from fact.sdk.review_contexts import reply_context, reply_decisions
+    from fact.sdk.run_machine import HarnessChooser
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -171,7 +172,7 @@ class ReviewWaitSteps(Component):
         stage_id: str = REVIEW_REPLY_STAGE,
         prompt: str = "review_reply",
         *,
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
     ) -> Conversation:
         """
         Answer a review with one read-only session; its replies are posted.

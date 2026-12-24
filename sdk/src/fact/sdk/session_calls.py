@@ -15,6 +15,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import RESUME, Harness
     from fact.core.types import StepResult
     from fact.sdk.pool_holds import CONFIGURED_RESUMED, LIMIT_RESUMED, limit_refused
+    from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.runner_configuration import configuration_error
     from fact.sdk.sessions import HandBack
 
@@ -36,7 +37,8 @@ class Options:
     writes: bool = True
     turn: Turn | None = None
     message: bool = False  # `context` is the person's message to the resumed session
-    harness: Harness | None = None  # the step's own (`Agent(harness=...)`); None: its workflow's, else the SDK's
+    # the step's own (`Agent(harness=...)`), or its chooser; None: its workflow's, else the SDK's
+    harness: Harness | HarnessChooser | None = None
     set_up: bool = True  # False: the checkout without the repositories' setup (`Run.checkout`)
     hand_back: HandBack | None = None  # takes a blocked result back before it is resumed or asked (`fact.sdk.sessions`)
     instructions: str | None = None  # an interactive turn's step context, as the harness's instructions on every turn
@@ -51,15 +53,16 @@ class Call:
     options: Options
 
 
-async def waited(run: Run, stage_id: str, result: StepResult, first_context: str, call: Call) -> Call | None:
+async def waited(  # noqa: PLR0913, PLR0917 - the session's parts
+    run: Run, stage_id: str, harness: Harness, result: StepResult, first_context: str, call: Call
+) -> Call | None:
     """
-    Wait out what stopped the session but is no failure of it, and return the call it goes on with; None: nothing did.
+    Wait out what stopped the session, on `harness`, but is no failure of it, and return the call it goes on with; None: nothing did.
 
     A usage limit waits for its reset, a machine not set up for it for a person's fix; a chat never waits for the
     latter (None: its failed turn tells its person).
     """
     resume, options = call.resume, call.options
-    harness = run.harness(options.harness)
     session = result.session_id if harness.can(RESUME) else None
     if limit_refused(result):
         await run.pool_holds.wait_for_reset(stage_id, result, session)

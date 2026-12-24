@@ -28,7 +28,7 @@ from fact.worker.agent_requests import harness_request
 from fact.worker.light_sessions import held_runs
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.runners.workspace_files import WORKSPACE_MD, workspace_md
-from fact.worker.secrets import fill
+from fact.worker.secrets import MACHINE_LOGINS, Logins, fill
 from fact.worker.step_protocol import root_path
 from fact.worker.workspace_git import WorkspaceGit
 from temporalio import activity
@@ -64,19 +64,21 @@ class PreparedActivities:
     """
     A prepared chat's activities on `runner`: `default_sandbox` is the version's pool default, `agent` its agent steps'.
 
-    `secrets` is the pool's environment the harness's secrets are filled from, as for a turn.
+    `secrets` is the pool's environment the harness's secrets are filled from and `logins` its login files, as for a turn.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - what they are built from
         self,
         runner: Runner,
         settings: Settings,
         agent: AgentActivities,
         secrets: Callable[[], Mapping[str, str]],
         default_sandbox: str | None = None,
+        *,
+        logins: Logins = MACHINE_LOGINS,
     ) -> None:
         self._runner, self._settings, self._agent = runner, settings, agent
-        self._secrets, self._default_sandbox = secrets, default_sandbox
+        self._secrets, self._logins, self._default_sandbox = secrets, logins, default_sandbox
 
     @activity.defn(name=PREPARE_CHAT)
     async def prepare_chat(self, spec: WorkspaceSpec) -> WorkspaceHandle:
@@ -96,7 +98,7 @@ class PreparedActivities:
         if not (spec.harness.can(PREPARE) and spec.harness.can(LIVE_SESSION)) or spec.keep_alive_s is None:
             return False
         try:
-            env, _ = fill(spec.harness, self._secrets())
+            env, _ = fill(spec.harness, self._secrets(), self._logins)
         except MissingSecretError:
             return False  # the turn says so
         request = harness_request(spec, self._runner, prepare=True)

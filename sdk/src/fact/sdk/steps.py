@@ -21,7 +21,7 @@ environment), else its workflow's (`Workflow.harness`), else the SDK's default (
 `Agent("Implement", harness=claude_code(model="opus"))`. A call may name another, keyword only:
 `await self.implement(harness=codex())` runs that call's sessions on it (the resumes after a question, and the step it
 runs as `then`), and the next call starts from the declared one again: nothing is kept on the declaration, which every
-run shares. A harness whose secret the machine lacks pauses the pool when its session starts
+run shares. Each `harness` may be a chooser, called before each session (`fact.sdk.run_machine`). A harness whose secret the machine lacks pauses the pool when its session starts
 (`fact.sdk.runner_configuration`). The tools its sessions get are the harness's
 (`claude_code(tools=["Read", "Edit", "Bash(git:*)"])`): nothing else runs, whatever the permission mode. A step that
 asks a person (`ask`, the default) resumes its session with the answer, so its harness must declare `resume`
@@ -42,9 +42,7 @@ from it): in a run without a change (`fact.sdk.changes`) it is skipped, not run,
 with no answer. Its sessions called directly (`session`, as a fix does) are never skipped.
 """
 
-import annotationlib
 import functools
-import inspect
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -63,9 +61,11 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.changes import skips_without_change
     from fact.sdk.checkpoints import wip_message
     from fact.sdk.outcomes import RunEnded, step_ended
+    from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.runner_configuration import RunnerConfigurationError
     from fact.sdk.sessions import HandBack
     from fact.sdk.stages import Stage
+    from fact.sdk.step_harnesses import call_harness, takes_harness
 
 if TYPE_CHECKING:
     from fact.sdk.base import FactWorkflow
@@ -97,20 +97,6 @@ def session_failed(exc: ActivityError) -> StepResult:
     """Return the `failed_error` step of a session whose activity failed (timed out, interrupted twice, never started)."""
     summary = limit_text(f"the session failed: {exc.cause or exc}", SUMMARY_MAX_BYTES)
     return StepResult(outcome=StepOutcome.FAILED_ERROR, summary=summary)
-
-
-def call_harness(step: Stage, harness: object) -> Harness | None:
-    """Return the harness a step's call names (`harness=`), None when it names none; TypeError naming the step if not one."""
-    if harness is not None and not isinstance(harness, Harness):
-        msg = f"{step.id}: `harness` must be a harness value, such as `claude_code()` or `codex()`, not {harness!r}"
-        raise TypeError(msg)
-    return harness
-
-
-def takes_harness(step: Step) -> bool:
-    """Whether a step's call takes `harness=` (an `Agent`, `Checks` or `ChangeSet`; a `Script` or `Interactive` not)."""
-    signature = inspect.signature(step.run_on, annotation_format=annotationlib.Format.FORWARDREF)  # type-only names
-    return "harness" in signature.parameters
 
 
 class Step(Stage):
@@ -157,7 +143,7 @@ class Agent[A: BaseModel](Step):
         writes: bool = True,
         paths: Sequence[str] | None = None,
         needs_change: bool = False,
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
     ) -> None:
         super().__init__(label, StepExecutor.AGENT, loops_to=then)
         if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
@@ -174,7 +160,7 @@ class Agent[A: BaseModel](Step):
         self.ask = ask
         self.asks = ask
         self.writes = writes  # each session ends with a checkpoint; False: it is not meant to change the workspace
-        self.harness = harness  # its sessions' harness (`fact.sdk.harness`); None: the workflow's
+        self.harness = harness  # its sessions' harness (`fact.sdk.harness`) or its chooser; None: the workflow's
         self.paths = tuple(paths or ())  # the only paths its sessions may change; empty: any
         self.needs_change = needs_change  # it reads the run's change: skipped in a run without one
 
@@ -188,7 +174,12 @@ class Agent[A: BaseModel](Step):
         return self.ask
 
     async def run_on(
-        self, run: Run, context: str = "", *, required: bool | None = None, harness: Harness | None = None
+        self,
+        run: Run,
+        context: str = "",
+        *,
+        required: bool | None = None,
+        harness: Harness | HarnessChooser | None = None,
     ) -> AgentResult[A]:
         """
         Run the step: one session, then `then` if it passed. `required` overrides the declaration's.
@@ -225,7 +216,7 @@ class Agent[A: BaseModel](Step):
         required: bool = True,
         supersede_on_base_merge: bool = False,
         hand_back: HandBack | None = None,
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
     ) -> AgentResult[A]:
         """
         Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.

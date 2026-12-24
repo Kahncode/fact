@@ -10,18 +10,26 @@ fact stores none. A value goes to the command whose step references it and nowhe
 and the step's log and transcripts are scrubbed of it (`fact.core.secrets.scrub_held`). A name the runner cannot supply
 never refuses a project version: its step ends a runner configuration error (`fact.sdk.runner_configuration`), and the
 runner's heartbeat names the ones it lacks (`lacking`).
+
+A harness declares the ways it can sign in (`Harness.sign_ins`): the first the machine holds is used, never another when
+it fails. One may be a login file of the runner home (`holds_login`), which no variable carries.
 """
 
 import json
 import os
-from collections.abc import Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
+from functools import partial
 
-from fact.core.harness_spec import Harness, Secret
+from fact.core.harness_spec import Harness, LoginFile, Secret
+from fact.core.runner_home import login_files
 from fact.core.settings import dotenv_values_here, pool_dotenv_values
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
+from fact.sdk.interactive import Interactive
 from fact.sdk.runner_configuration import MissingSecretError
-from fact.worker.version_choices import version_choices
+from fact.sdk.stages import declarations
+
+type Logins = Callable[[str], bool]  # whether the machine holds a login file, by its path in the runner home
 
 JOB_SECRETS_VAR = "FACT_SECRETS"  # pragma: allowlist secret
 
@@ -48,9 +56,42 @@ def job_secrets(environ: MutableMapping[str, str]) -> dict[str, str]:
     return {str(k): str(v) for k, v in parsed.items() if isinstance(v, str)}
 
 
-def fill(harness: Harness, secrets: Mapping[str, str]) -> tuple[dict[str, str], dict[str, str]]:
-    """Return the harness's environment with each secret filled in, and the secrets it holds by name (to scrub)."""
-    if missing := sorted(n for n in harness.secret_names() if not secrets.get(n)):
+def holds_login(pool: str | None, login_file: str) -> bool:
+    """Whether the runner home holds `login_file`, for `pool` alone or for the machine, read now."""
+    return any(path.is_file() for path in login_files(login_file, pool))
+
+
+MACHINE_LOGINS: Logins = partial(holds_login, None)
+
+
+def _sign_in(harness: Harness, secrets: Mapping[str, str], logins: Logins) -> Secret | LoginFile | None:
+    """Return the first of the harness's sign-ins that is there; None: none is, or it declares none."""
+    for way in harness.sign_ins:
+        if logins(way.login_file) if isinstance(way, LoginFile) else secrets.get(way.secret):
+            return way
+    return None
+
+
+def missing_secrets(harness: Harness, secrets: Mapping[str, str], logins: Logins = MACHINE_LOGINS) -> list[str]:
+    """Return the names the harness lacks, sorted; empty: it can sign in. Without any sign-in, its first secret's."""
+    referenced = {v.secret for v in harness.environment.values() if isinstance(v, Secret)}
+    missing = {name for name in referenced if not secrets.get(name)}
+    if harness.sign_ins and _sign_in(harness, secrets, logins) is None:
+        ways = [s.secret for s in harness.sign_ins if isinstance(s, Secret)]
+        missing.add(ways[0] if ways else str(harness.sign_ins[0].login_file))
+    return sorted(missing)
+
+
+def fill(
+    harness: Harness, secrets: Mapping[str, str], logins: Logins = MACHINE_LOGINS
+) -> tuple[dict[str, str], dict[str, str]]:
+    """
+    Return the harness's environment with each secret filled in, and the secrets it holds by name (to scrub).
+
+    Of its sign-ins it gets the first the machine holds. The variables of the others are empty, so one a command
+    inherits from the runner's own environment (`local`) never wins over it.
+    """
+    if missing := missing_secrets(harness, secrets, logins):
         raise MissingSecretError(missing, f"harness {harness.name}")
     env: dict[str, str] = {}
     held: dict[str, str] = {}
@@ -60,21 +101,29 @@ def fill(harness: Harness, secrets: Mapping[str, str]) -> tuple[dict[str, str], 
             held[value.secret] = env[name]
         else:
             env[name] = value
+    used = _sign_in(harness, secrets, logins)
+    for way in harness.sign_ins:
+        if isinstance(way, Secret):
+            env[way.secret] = secrets[way.secret] if way == used else ""
+    if isinstance(used, Secret):
+        held[used.secret] = env[used.secret]
     return env, held
 
 
-def missing_choice_secrets(workflows: Sequence[type[FactWorkflow]], secrets: Mapping[str, str]) -> list[str]:
-    """Return the secret names the version's chat choices reference that `secrets` lacks, sorted; names only."""
-    named = {name for step in version_choices(workflows) for choice in step.choices for name in choice.secrets}
-    return sorted(name for name in named if not secrets.get(name))
+def missing_choice_secrets(
+    workflows: Sequence[type[FactWorkflow]], secrets: Mapping[str, str], logins: Logins = MACHINE_LOGINS
+) -> list[str]:
+    """Return the secret names the version's chat choices need and the machine lacks, sorted; names only."""
+    chats = [step for cls in workflows for step in declarations(cls) if isinstance(step, Interactive)]
+    return sorted({n for chat in chats for h in chat.choices.values() for n in missing_secrets(h, secrets, logins)})
 
 
-def harness_secrets(workflows: Sequence[type[FactWorkflow]]) -> list[str]:
-    """Return the secret names the version's declared harnesses reference, sorted (of a chat's choices, the default's)."""
-    return sorted({n for cls in workflows for h in check.workflow_harnesses(cls) for n in h.secret_names()})
+def declared_harnesses(workflows: Sequence[type[FactWorkflow]]) -> list[Harness]:
+    """Return the harnesses the version declares (of a chat's choices, the default); none for one a chooser picks."""
+    return [h for cls in workflows for h in check.workflow_harnesses(cls)]
 
 
-def lacking(names: Iterable[str], pool: str) -> list[str]:
-    """Return which of the secret `names` this runner supplies to `pool`'s harnesses nowhere, read now; names only."""
-    held = runner_secrets(pool)
-    return [name for name in names if not held.get(name)]
+def lacking(harnesses: Iterable[Harness], pool: str) -> list[str]:
+    """Return the secret names `harnesses` need and this runner supplies to `pool` nowhere, read now; names only."""
+    held, logins = runner_secrets(pool), partial(holds_login, pool)
+    return sorted({name for harness in harnesses for name in missing_secrets(harness, held, logins)})

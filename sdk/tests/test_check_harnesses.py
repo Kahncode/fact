@@ -60,3 +60,29 @@ def test_a_harness_that_resumes_or_a_step_that_never_asks_passes(tmp_path: Path)
     (fact_dir / "prompts" / "review.md").write_text("Review.\n", encoding="utf-8")
 
     assert check.check(fact_dir) == []
+
+
+CHOOSER = "\n\nasync def either(run):\n    return claude_code()\n\n\n@workflow"
+
+
+@pytest.mark.parametrize(
+    ("source", "before", "after", "found"),
+    [
+        (WORKFLOW, 'Agent("Implement")', 'Agent("Implement", harness=either)', ""),
+        (WORKFLOW, "    async def steps", "    harness = either\n\n    async def steps", ""),
+        (
+            INTERACTIVE,
+            "    async def steps",
+            "    harness = either\n\n    async def steps",
+            "plan: `harness` must be a harness",
+        ),
+    ],
+    ids=["a step's", "the workflow's", "an interactive step's"],
+)
+def test_a_chooser_picks_a_harness_but_never_an_interactive_steps(
+    tmp_path: Path, source: str, before: str, after: str, found: str
+) -> None:
+    code = source.replace(before, after, 1).replace("\n\n@workflow", CHOOSER, 1)
+    messages = _messages(write_project(tmp_path, code.replace("fact.sdk import ", "fact.sdk import claude_code, ", 1)))
+
+    assert found in messages if found else messages == ""
