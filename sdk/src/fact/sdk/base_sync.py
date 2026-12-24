@@ -19,6 +19,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end
+    from fact.sdk.run_machine import HarnessChooser
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -110,7 +111,7 @@ class BaseSyncSteps(Component):
         *,
         stage_id: str = SYNC_STAGE,
         fix_stage: str = RESOLVE_STAGE,
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
     ) -> BaseSync:
         """
         Merge the base branch; on conflicts, a `fix_stage` session resolves them, then merge again to check.

@@ -53,7 +53,7 @@ from fact.worker.refusals import (
 from fact.worker.registry import Registry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http, scoped_github
-from fact.worker.secrets import harness_secrets
+from fact.worker.secrets import declared_harnesses
 from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_ops import VersionOps
 from fact.worker.version_repositories import admit
@@ -261,7 +261,7 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
             bases=bases,
         )
         if workers.machine is not None:  # its heartbeat names those it lacks
-            workers.machine.harness_secrets[version.pool.name] = harness_secrets(version.workflows)
+            workers.machine.harnesses[version.pool.name] = declared_harnesses(version.workflows)
         # the version's repositories, recorded by the API: the one serving it decides
         await admit(workers.http, settings.api_url, version, runner=not control)
         return version

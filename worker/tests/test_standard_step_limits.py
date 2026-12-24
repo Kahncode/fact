@@ -24,7 +24,7 @@ async def test_steps_get_the_workflows_harness_and_the_projects_limits() -> None
     agents = fakes.of(AGENT_STEP)
     assert agents
     sdk = SDK_STEP_DEFAULTS.agent
-    harness = load_standard().Standard.harness
-    assert all(a.harness == harness for a in agents)  # its class's, through each activity's payload
+    harness = load_standard().CLAUDE_CODE
+    assert all(a.harness == harness for a in agents)  # its class's chooser's, through each activity's payload
     assert {(a.max_turns, a.permission_mode) for a in agents} == {(MAX_TURNS, sdk.permission_mode)}
     assert {s.timeout_s for s in fakes.of(SHELL_STEP)} == {SHELL_MINUTES * 60}

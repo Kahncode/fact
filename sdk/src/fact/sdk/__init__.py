@@ -40,6 +40,7 @@ from fact.sdk.hooks import route
 from fact.sdk.interactive import Interactive
 from fact.sdk.pending_gate import PendingGate
 from fact.sdk.review import Review, review_context
+from fact.sdk.run_machine import HarnessChooser, RunMachine
 from fact.sdk.runner_configuration import MissingSecretError, RefusedCredentialError, RunnerConfigurationError
 from fact.sdk.scorers import Score, Scorer, Scores, scorer
 from fact.sdk.script import Script
@@ -59,6 +60,7 @@ __all__ = [
     "ExperimentReport",
     "GateDecision",
     "Harness",
+    "HarnessChooser",
     "Interactive",
     "MissingSecretError",
     "PRDescription",
@@ -67,6 +69,7 @@ __all__ = [
     "ProposedAnswer",
     "RefusedCredentialError",
     "Review",
+    "RunMachine",
     "RunOutcome",
     "RunResult",
     "RunnerConfigurationError",

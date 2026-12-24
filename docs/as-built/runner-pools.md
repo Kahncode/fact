@@ -161,7 +161,7 @@ A session the account refused (any harness ending `rate_limited`) hands the watc
 
 With `stream`, a restarted runner knows nothing until its next agent step.
 
-With `ANTHROPIC_API_KEY` set there is no subscription to watch, and the watch does nothing.
+When every pool has `ANTHROPIC_API_KEY` and no `CLAUDE_CODE_OAUTH_TOKEN` there is no subscription to watch, and the watch does nothing.
 
 Runners that share a subscription each see its windows in their own steps, and each pauses its own pools.
 

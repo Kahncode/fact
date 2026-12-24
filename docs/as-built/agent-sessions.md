@@ -12,15 +12,34 @@ A call's harness wins (`await self.implement(harness=codex())`, on `Agent`, `Che
 
 No workflow file and no `project.yaml` sets a harness or a model, and nothing routes a step to a model by data.
 
+### Chosen from what the machine has
+
+`harness=` also takes a chooser, an async function of the run that returns a harness (`sdk/src/fact/sdk/run_machine.py`): on a call, an `Agent` or the workflow class, never for an `Interactive` step, whose turns resume one session.
+
+It is called before every session, a resume included, once the pool's hold was waited out and the workspace is on the machine that runs the session. It asks that machine:
+
+- `await run.has_secret(name)`: whether the secret is in the pool's env file, the runner's `.env` or its environment. Yes or no, never the value.
+- `await run.can_use_harness(value)`: whether the harness's CLI is there (on `PATH` on `local`, in the run's container on `docker`), one of its sign-ins, and every secret its `env` references.
+
+Both are activities on the workspace's machine (`worker/src/fact/worker/activities/machine.py`), and raise `RuntimeError` while the run holds no workspace.
+
+A session resumes only on the harness that ran it. When the chooser returns another one, as after a wait that moved the run to another machine, the step starts over with its first context (and the person's answer, when it waited for one).
+
+The project check and the runner's heartbeat know nothing of what a chooser may return: no secret of it is named missing, and a project's own sandbox image is not checked for its CLI.
+
+### What a session may do
+
 The only tools a session gets are the harness value's `tools`, in that harness's own names and rules. An empty list means every tool.
 
 A step that resumes its session needs a harness that declares `resume`: an `Interactive` step, or an `Agent` that may ask a person. `fact.sdk.check` and the worker's loader enforce it. Retries on a harness without `resume` start the session over with its first context.
 
 ## Secrets
 
-A harness value references a secret by name only (`secret("CLAUDE_CODE_OAUTH_TOKEN")`), so no value reaches a Temporal payload. The runner fills it when it starts the command, gives it to that command alone, and scrubs it from the step's log, transcripts and result.
+A harness value references a secret by name only (`secret("ZAI_API_KEY")`), so no value reaches a Temporal payload. The runner fills it when it starts the command, gives it to that command alone, and scrubs it from the step's log, transcripts and result.
 
-A secret the runner cannot supply ends the session `credential_error` before it starts, naming the secret, and never refuses the project version. It is a [runner configuration error](runner-pools.md#runner-configuration-errors). Where values come from is in [secrets.md](secrets.md).
+A value also declares its sign-ins in order (`Harness.sign_ins`), the subscription first. The session gets the first the machine holds and never falls back to another. The variables of the others are set empty, and the harness leaves an empty one out, so a key in the worker's own environment never wins over the subscription. Which they are is in [harness-adapters.md](harness-adapters.md).
+
+A secret the runner cannot supply, or no sign-in at all, ends the session `credential_error` before it starts, naming the secret, and never refuses the project version. It is a [runner configuration error](runner-pools.md#runner-configuration-errors). Where values come from is in [secrets.md](secrets.md).
 
 On a `local` runner the command also inherits the worker's environment.
 

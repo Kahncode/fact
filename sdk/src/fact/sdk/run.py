@@ -63,6 +63,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.pool_holds import PoolHoldSteps
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
+    from fact.sdk.run_machine import HarnessChooser, RunMachine
     from fact.sdk.run_workspace import RunWorkspace
     from fact.sdk.slots import SlotSteps, needs_slot
     from fact.sdk.step_defaults import HARNESS
@@ -84,7 +85,7 @@ BookkeepingInput = (
 )
 
 
-class Run(RunWorkspace):
+class Run(RunWorkspace, RunMachine):
     """The framework's state of one run, and its components."""
 
     def __init__(self, owner: FactWorkflow) -> None:
@@ -182,8 +183,21 @@ class Run(RunWorkspace):
         return self.input.stages.get(stage_id) or StageSettings()
 
     def harness(self, own: Harness | None = None) -> Harness:
-        """Return the harness a session runs with: the step's `own`, else its workflow's, else the SDK's default."""
-        return own or type(self.workflow).harness or HARNESS
+        """Return an interactive step's harness: its `own`, else its workflow's, else the SDK's default."""
+        declared = own or type(self.workflow).harness or HARNESS
+        if not isinstance(declared, Harness):
+            msg = "an interactive step needs a harness value, not a chooser: its turns resume one session"
+            raise TypeError(msg)
+        return declared
+
+    async def chosen_harness(self, own: Harness | HarnessChooser | None = None) -> Harness:
+        """Return the harness of the session about to start, chosen as `harness` does, a chooser called for it."""
+        declared = own or type(self.workflow).harness or HARNESS
+        chosen = declared if isinstance(declared, Harness) else await declared(self)
+        if not isinstance(chosen, Harness):
+            msg = f"a `harness` chooser must return a harness value, such as `claude_code()`, not {chosen!r}"
+            raise TypeError(msg)
+        return chosen
 
     def attempts(self, stage_id: str) -> int:
         """Return how many attempts of `stage_id` started so far."""

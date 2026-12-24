@@ -33,6 +33,7 @@ import httpx
 from fact.core.activity_contract import machine_queue, past_cap_queue, runner_queue
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp
+from fact.core.harness_spec import Harness
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings, keyed, pool_owner
 from fact.core.runner_settings import RunnerPool
@@ -47,7 +48,7 @@ from fact.worker.pool_switch import PoolRunner
 from fact.worker.prepare_workflow import prepare_workflow
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
-from fact.worker.secrets import runner_secrets
+from fact.worker.secrets import holds_login, runner_secrets
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import OnUsage
 from fact.worker.version_activities import ControlCredentials, factory_activities
@@ -100,8 +101,8 @@ class Machine:
 
     `pools`: the entry of each pool it serves, by key: how it runs it (`fact.core.runner_settings.RunnerPool`).
     `on_usage`: what an agent step calls with the windows it saw (`fact.worker.capacity.Advertiser.after_step`).
-    `harness_secrets`: by pool, the secret names its project's harnesses reference, from the last load of its version
-    (`fact.worker.secrets.harness_secrets`): its heartbeat names those it lacks.
+    `harnesses`: by pool, those its project declares, from the last load of its version
+    (`fact.worker.secrets.declared_harnesses`): its heartbeat names the secrets it lacks for them.
     `images`: by project and build id, the sandbox images built since for a version loaded while its pool ran `local`.
     """
 
@@ -109,7 +110,7 @@ class Machine:
     slots: Mapping[str, Slots]
     on_usage: OnUsage | None = None
     pools: Mapping[str, RunnerPool] = field(default_factory=dict)
-    harness_secrets: dict[str, list[str]] = field(default_factory=dict)
+    harnesses: dict[str, list[Harness]] = field(default_factory=dict)
     images: dict[tuple[str, str], Mapping[str, str]] = field(default_factory=dict)
 
 
@@ -188,6 +189,7 @@ class VersionWorkers:
             on_usage=machine.on_usage,
             run_github=self.run_github,
             secrets=partial(runner_secrets, pool),  # the pool's env file over the shared `.env`
+            logins=partial(holds_login, pool),
         )
         return activity_workers(
             self.clients.of(project.project),

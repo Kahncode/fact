@@ -6,7 +6,8 @@ import pytest
 from fact.core.enums import StepOutcome
 from fact.core.types import StepResult
 from fact.sdk import Agent, Script, Workflow, codex, workflow
-from fact.sdk.steps import AgentResult, call_harness
+from fact.sdk.step_harnesses import call_harness
+from fact.sdk.steps import AgentResult
 
 
 @workflow("test_call_harness")
@@ -17,8 +18,9 @@ class Implements(Workflow):
 def test_a_call_naming_no_harness_value_raises_naming_the_step() -> None:
     assert call_harness(Implements.implement, None) is None
     assert call_harness(Implements.implement, codex()) == codex()
-    with pytest.raises(TypeError, match=r"^implement: `harness` must be a harness value"):
-        call_harness(Implements.implement, "codex")
+    for named in ("codex", codex):  # `codex` uncalled is no chooser
+        with pytest.raises(TypeError, match=r"^implement: `harness` must be a harness value"):
+            call_harness(Implements.implement, named)
 
 
 class Publish(Script[Any, Any]):

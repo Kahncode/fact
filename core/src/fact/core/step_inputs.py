@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from fact.core.conversation import StepInstruction
 from fact.core.enums import StepOutcome
-from fact.core.harness_spec import Harness
+from fact.core.harness_spec import ENV_NAME, Harness
 from fact.core.turn_timings import TurnTimings
 from fact.core.types import Task, WorkspaceHandle
 from pydantic import BaseModel, ConfigDict, Field
@@ -65,6 +65,22 @@ class AgentStepInput(_Input):
     # session's, given to the harness as the request's `instructions` on every turn; `context` is then the person's
     # message as they wrote it, the whole prompt. None: the prompt holds everything, as for any other step
     instructions_context: str | None = None
+
+
+class HasSecretInput(_Input):
+    """Whether the machine holding `handle` holds the secret `name` (`has_secret`): yes or no, never its value."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    name: str = Field(pattern=ENV_NAME)
+
+
+class CanUseHarnessInput(_Input):
+    """Whether the machine holding `handle` can run `harness` (`can_use_harness`): its CLI there, and a sign-in."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    harness: Harness
 
 
 class DeliverSteeringInput(_Input):

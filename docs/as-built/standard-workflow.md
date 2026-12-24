@@ -6,7 +6,7 @@ The class declares the steps and their order, and the framework runs the rest of
 
 There is no plan gate: the `fact:ready` label is the approval.
 
-fact's route hook sends every task to it. Every agent step runs Claude Code on opus, set in the code (`harness = claude_code(model="opus")`); `standard.yaml` sets only prompts and fix limits. A run forced onto a variant of the `coder` experiment (`.fact/project.yaml`, both at probability 0) runs implement, the checks' fixes, address and `ship`'s sessions on that variant's harness, in `rework` too, and review and learn on opus ([experiments and benchmarks](experiments-and-benchmarks.md)).
+fact's route hook sends every task to it. Every session, the framework's own included, runs Claude Code on opus when the machine that runs it can use it, else Codex (`claude_or_codex`, [a chooser](agent-sessions.md#chosen-from-what-the-machine-has)); `standard.yaml` sets only prompts and fix limits. A run forced onto a variant of the `coder` experiment (`.fact/project.yaml`, both at probability 0) runs implement, the checks' fixes, address and `ship`'s sessions on that variant's harness, in `rework` too, and review and learn on the workflow's ([experiments and benchmarks](experiments-and-benchmarks.md)).
 
 ## The path of a run
 

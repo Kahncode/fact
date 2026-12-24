@@ -44,7 +44,7 @@ from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
 from fact.worker.harness_session import FOLLOW_INTERVAL_S, INTERACTIVE_FOLLOW_INTERVAL_S, HarnessRun, Progress
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
-from fact.worker.secrets import fill, runner_secrets
+from fact.worker.secrets import MACHINE_LOGINS, Logins, fill, runner_secrets
 from fact.worker.step_inputs import record_agent
 from fact.worker.turn_timing import step_timing
 from fact.worker.usage_watch import OnUsage, Refusal
@@ -63,7 +63,8 @@ class AgentActivities:
     `runner` holds the run's workspace: the prompts are read from its clone; the harness runs in its root.
 
     `secrets` reads the environment the runner's pool supplies (default: the runner's `.env` and environment), from
-    which each secret a harness references is filled, for that command alone. `on_usage` is the runner's usage watch.
+    which each secret a harness references is filled, for that command alone; `logins` says which login files the runner
+    home holds. `on_usage` is the runner's usage watch.
     `command` replaces the harness command (tests).
     """
 
@@ -74,6 +75,7 @@ class AgentActivities:
         on_usage: OnUsage | None = None,
         *,
         secrets: Secrets = runner_secrets,
+        logins: Logins = MACHINE_LOGINS,
         command: HarnessCommand | None = None,
         follow_interval: float | None = None,
         base_root: Path | None = None,
@@ -81,7 +83,7 @@ class AgentActivities:
         self._reporter = reporter
         self._runner = runner
         self._on_usage = on_usage
-        self._secrets = secrets
+        self._secrets, self._logins = secrets, logins
         self._command = command or self._fact_harness
         self._follow_interval = follow_interval
         self._prompts = Prompts(runner, reporter, base_root)
@@ -185,7 +187,7 @@ class AgentActivities:
 
     async def _run(self, spec: AgentStepInput, step: StepContext, progress: Progress) -> None:
         try:
-            harness_env, held = fill(spec.harness, self._secrets())
+            harness_env, held = fill(spec.harness, self._secrets(), self._logins)
         except MissingSecretError as exc:  # a runner configuration error: the workflow pauses the pool and waits
             step.log(str(exc))
             outputs = {SESSION_END_OUTPUT: "credential_error", MISSING_SECRETS_OUTPUT: exc.names}

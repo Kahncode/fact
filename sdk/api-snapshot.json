@@ -1437,11 +1437,11 @@
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> AgentResult[A]",
         "prompt": "property -> str",
-        "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None, harness: Harness | None = None) -> AgentResult[A]",
-        "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None, harness: Harness | None = None) -> AgentResult[A]",
+        "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]",
+        "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]",
         "shares_stages": "attribute: bool"
       },
-      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | None = None) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | HarnessChooser | None = None) -> None"
     },
     "AgentResult": {
       "entry_type": "class",
@@ -1536,7 +1536,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None, harness: Harness | None = None) -> RunOutput | None",
+        "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None, harness: Harness | HarnessChooser | None = None) -> RunOutput | None",
         "shares_stages": "attribute: bool"
       },
       "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None"
@@ -1589,7 +1589,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run, *, harness: Harness | None = None) -> list[CheckResult]",
+        "run_on": "async def (self, run: Run, *, harness: Harness | HarnessChooser | None = None) -> list[CheckResult]",
         "shares_stages": "attribute: bool"
       },
       "signature": "(checks: Sequence[Check] = (), *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True) -> None"
@@ -1707,6 +1707,7 @@
       "entry_type": "class",
       "members": {
         "can": "def (self, capability: str) -> bool",
+        "cli": "property -> str",
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
         "dict": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False) -> Dict[str, Any]",
@@ -1740,7 +1741,12 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None) -> None"
+      "signature": "(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None, sign_ins: tuple[fact.core.harness_spec.Secret | fact.core.harness_spec.LoginFile, ...] = ()) -> None"
+    },
+    "HarnessChooser": {
+      "entry_type": "class",
+      "members": {},
+      "signature": "(*args, **kwargs)"
     },
     "Interactive": {
       "entry_type": "class",
@@ -1926,6 +1932,14 @@
       },
       "signature": "(*, criteria: list[fact.core.activity_inputs.CriterionResult] = <factory>, findings: list[fact.sdk.review.Finding] = <factory>) -> None"
     },
+    "RunMachine": {
+      "entry_type": "class",
+      "members": {
+        "can_use_harness": "async def (self, harness: Harness) -> bool",
+        "has_secret": "async def (self, name: str) -> bool"
+      },
+      "signature": "()"
+    },
     "RunOutcome": {
       "entry_type": "enum",
       "values": {
@@ -2027,7 +2041,7 @@
         "fact_steps": "async def (self) -> RunResult | None",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer",
         "github_event": "def (self, event: GitHubEvent) -> None",
-        "harness": "attribute: ClassVar[Harness | None]",
+        "harness": "attribute: ClassVar[Harness | HarnessChooser | None]",
         "input": "property -> RunInput",
         "instruct": "def (self, instruction: SteeringInstruction) -> None",
         "light_workspace": "attribute: ClassVar[bool]",
@@ -2187,7 +2201,7 @@
         "fact_steps": "async def (self) -> RunResult | None",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer",
         "github_event": "def (self, event: GitHubEvent) -> None",
-        "harness": "attribute: ClassVar[Harness | None]",
+        "harness": "attribute: ClassVar[Harness | HarnessChooser | None]",
         "input": "property -> RunInput",
         "instruct": "def (self, instruction: SteeringInstruction) -> None",
         "light_workspace": "attribute: ClassVar[bool]",
@@ -2224,7 +2238,7 @@
     },
     "harness": {
       "entry_type": "function",
-      "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None) -> Harness"
+      "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness"
     },
     "pi": {
       "entry_type": "function",
@@ -2424,5 +2438,5 @@
       "passed": 0
     }
   },
-  "version": "0.29.3"
+  "version": "0.29.4"
 }

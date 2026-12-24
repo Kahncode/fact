@@ -76,9 +76,11 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, OPEN_PR_STAGE
     from fact.sdk.review import Review
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE, REVIEW_STAGE
+    from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.script import Script
     from fact.sdk.stages import ManifestStage, Stage
-    from fact.sdk.steps import Agent, Step, call_harness
+    from fact.sdk.step_harnesses import call_harness
+    from fact.sdk.steps import Agent, Step
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -226,7 +228,7 @@ class ChangeSet(Step):
         *,
         review: Review | None = None,
         criteria: Sequence[CriterionResult] | None = None,
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
     ) -> RunOutput | None:
         """
         Open the change set and take it to its end; return its output.

@@ -23,6 +23,7 @@ served, and its config version is the base's tree and the home's together, so a 
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 from fact.core.factory_project import PROJECT_NAME, is_factory
@@ -46,7 +47,7 @@ from fact.worker.home_git import (
 )
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
 from fact.worker.project_version import ProjectWorkflows
-from fact.worker.secrets import missing_choice_secrets, runner_secrets
+from fact.worker.secrets import holds_login, missing_choice_secrets, runner_secrets
 from fact.worker.version_checks import (
     check_range,
     check_sandbox_args,
@@ -228,7 +229,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         choices_missing: tuple[str, ...] | None = None  # the control worker holds no runner's secrets
         if secrets is not None or build_sandboxes:
             held = runner_secrets(pool.name) if secrets is None else secrets
-            choices_missing = tuple(missing_choice_secrets(workflows, held))
+            choices_missing = tuple(missing_choice_secrets(workflows, held, partial(holds_login, pool.name)))
         images: Mapping[str, str] = {}
         if docker or pool.runner_workflow is not None:  # a `github` pool's job builds its images itself
             names = sandbox_names(project, checkout, default_sandbox, workflows)

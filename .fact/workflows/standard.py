@@ -31,6 +31,10 @@ The `coder` experiment (`.fact/project.yaml`) writes the code on another harness
 implement, the checks' fixes, address and every session of `ship` (its CI fixes among them), in `rework` too; review
 and learn stay on the workflow's. The default, and every project that does not declare `coder` (one extending
 `stock`), runs every step on the workflow's harness, as without it.
+
+The workflow's harness is chosen before each session from what the machine that runs it has (`claude_or_codex`): Claude
+Code when its CLI and a sign-in are there, else Codex. It is the class's, so the framework's own sessions (a question's
+answer, a conflict's resolve, the follow-ups' dedupe) follow the machine too.
 """
 
 from fact.sdk import (
@@ -40,6 +44,7 @@ from fact.sdk import (
     ClassifyRules,
     Harness,
     Review,
+    RunMachine,
     RunResult,
     Workflow,
     claude_code,
@@ -54,11 +59,18 @@ MAX_CI_FIX_ATTEMPTS = 2
 CODER = "coder"  # the experiment on the harness that writes the code
 # each `coder` variant's harness; the default runs on the workflow's
 CODERS: dict[str, Harness] = {"codex": codex(), "pi": pi(provider="openrouter", model="z-ai/glm-5.4")}
+CLAUDE_CODE = claude_code(model="opus")  # every agent step, review included: opus for now, `claude_code()` is sonnet
+CODEX = codex()
+
+
+async def claude_or_codex(run: RunMachine) -> Harness:
+    """Return Claude Code when the session's machine can use it, else Codex."""
+    return CLAUDE_CODE if await run.can_use_harness(CLAUDE_CODE) else CODEX
 
 
 @workflow("standard")
 class Standard(Workflow):
-    harness = claude_code(model="opus")  # every agent step, review included: opus for now, `claude_code()` is sonnet
+    harness = claude_or_codex
 
     implement = Agent("Implement")
     checks = Checks(["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)

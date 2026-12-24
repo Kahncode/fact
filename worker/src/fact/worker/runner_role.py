@@ -83,6 +83,7 @@ from fact.worker.runner_pools import RunnerPools, pools_problem
 from fact.worker.runner_rounds import config_rounds
 from fact.worker.runners import LocalRunner
 from fact.worker.sandbox_refresh import refresh_served
+from fact.worker.secrets import runner_secrets
 from fact.worker.serving_holds import ServingHolds, replaces_older
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fact.worker.usage_watch import UsageWatch, bills_api
@@ -225,7 +226,8 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             pools.served,
             settings.claude,
             newest=lambda: False,
-            enabled=not bills_api(),  # an API key bills the API: no subscription window to watch
+            # an API key alone bills the API: no subscription window to watch
+            enabled=not all(bills_api(runner_secrets(pool)) for pool in (None, *pools.served)),
         )
         advertiser = Advertiser(
             http,
@@ -235,7 +237,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             usage,
             holds=ChainMap(holds, pools.switching, unserved),
             pools=pools.pools,
-            harness_secrets=machine_.harness_secrets,
+            harnesses=machine_.harnesses,
             record=heartbeat_path(settings.data_dir, generation),
             generations=MachineGenerations(settings.data_dir, generation),  # only the newest advertises the machine
         )

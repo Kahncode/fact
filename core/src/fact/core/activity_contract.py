@@ -16,6 +16,7 @@ __all__ = [
     "APP_SLUG",
     "BRANCH_HEADS",
     "CANCEL_GITHUB_RUNNER",
+    "CAN_USE_HARNESS",
     "CHECKOUT_RESULT",
     "CHECKPOINT",
     "CLASSIFY_SIGNALS",
@@ -30,6 +31,7 @@ __all__ = [
     "FILE_FOLLOW_UPS",
     "FIRE_SCHEDULE",
     "FIRE_SCHEDULED_TASK",
+    "HAS_SECRET",
     "LABEL_CHANGE_SET",
     "LAND_PLAN",
     "MERGE_CHANGE_SET",
@@ -107,6 +109,9 @@ TEARDOWN_WORKSPACE = "teardown_workspace"
 SAVE_SESSION = "save_session"  # an agent session's file to the artifact store, before a long wait's teardown
 RESTORE_SESSION = "restore_session"  # and back into the fresh workspace
 AGENT_STEP = "agent_step"
+# what a workflow asks the machine holding its workspace, to choose a session's harness (`fact.sdk.run_machine`)
+HAS_SECRET = "has_secret"  # noqa: S105 - an activity's name
+CAN_USE_HARNESS = "can_use_harness"
 # a person's instruction into an agent step's running session: appended to its `FACT_HARNESS_STEERING`, then waited on
 # until the session took it (True), its harness ended (False) or the workflow cancels it once the step ended
 DELIVER_STEERING = "deliver_steering"

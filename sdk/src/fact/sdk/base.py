@@ -44,6 +44,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.pending_gate import PendingGate
     from fact.sdk.review import Review
     from fact.sdk.run import Run
+    from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.run_workspace import SETUP_STAGE
     from fact.sdk.stages import ManifestStage, Stage, as_data, declarations, derive_manifest
 
@@ -71,8 +72,8 @@ class FactWorkflow:
     # ends with its gate (the person answered it, or its run ended) and leaves the gated run's task alone
     notify_end: ClassVar[bool] = True
     # the harness of every agent session whose step names none (`fact.sdk.harness`); None: the SDK's default,
-    # `fact.sdk.step_defaults.HARNESS`
-    harness: ClassVar[Harness | None] = None
+    # `fact.sdk.step_defaults.HARNESS`. An async function of the run chooses it per session (`fact.sdk.run_machine`)
+    harness: ClassVar[Harness | HarnessChooser | None] = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401
         """Derive the subclass's stage manifest from its stage declarations and the lifecycle stages."""

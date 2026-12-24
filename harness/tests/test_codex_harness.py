@@ -172,3 +172,6 @@ def test_the_environment_sets_the_workspace_s_home_and_needs_a_key(tmp_path: Pat
     assert env == {"CODEX_API_KEY": "k", "CODEX_HOME": str(tmp_path), "PATH": "/bin"}
     with pytest.raises(CredentialError, match="CODEX_API_KEY"):
         build_env(tmp_path, {"PATH": "/bin"})
+
+    (tmp_path / "auth.json").write_text("{}", encoding="utf-8")  # a login: the key the runner gives empty is left out
+    assert "CODEX_API_KEY" not in build_env(tmp_path, {"PATH": "/bin", "CODEX_API_KEY": ""})

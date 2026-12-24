@@ -57,10 +57,12 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.changes import skips_without_change
     from fact.sdk.failures import failure_context
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
+    from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.script import Script
     from fact.sdk.stages import ManifestStage
     from fact.sdk.step_defaults import resolve, timeout_s
-    from fact.sdk.steps import Agent, Step, call_harness, session_failed
+    from fact.sdk.step_harnesses import call_harness
+    from fact.sdk.steps import Agent, Step, session_failed
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -135,7 +137,9 @@ def run_script(script: Script[Any, Any]) -> RunSlot:
     return run
 
 
-async def fix_with_agent(checks: Checks, run: Run, context: str, *, harness: Harness | None = None) -> bool:
+async def fix_with_agent(
+    checks: Checks, run: Run, context: str, *, harness: Harness | HarnessChooser | None = None
+) -> bool:
     """
     Run a fresh session at the `fix` agent's stage with `fix_prompt` (the default `fix` slot); True if it passed.
 
@@ -241,7 +245,7 @@ class Checks(Step):
         """Return the fix prompt: the workflow file's `prompt` for this stage, else the declaration's."""
         return run.stage(self.id).prompt or self.fix_prompt
 
-    async def run_on(self, run: Run, *, harness: Harness | None = None) -> list[CheckResult]:
+    async def run_on(self, run: Run, *, harness: Harness | HarnessChooser | None = None) -> list[CheckResult]:
         """
         Loop until every check passes, and return their results; a person who ends the loop ends the run.
 
@@ -266,7 +270,9 @@ class Checks(Step):
                 stage = self.failed_stage(failures)
                 raise needs_human(stuck(self, failures, fixes), end=stage_end(run, stage, cause, limit))
 
-    async def _until_green(self, run: Run, instructions: str, harness: Harness | None) -> tuple[list[Failure], int]:
+    async def _until_green(
+        self, run: Run, instructions: str, harness: Harness | HarnessChooser | None
+    ) -> tuple[list[Failure], int]:
         """Run the checks, fixing up to `max_fixes` times; return the failures left (none once green) and the fixes."""
         failures: list[Failure] = []
         fixes = 0
@@ -282,7 +288,7 @@ class Checks(Step):
                 break
         return failures, fixes
 
-    async def _fix(self, run: Run, context: str, harness: Harness | None) -> bool:
+    async def _fix(self, run: Run, context: str, harness: Harness | HarnessChooser | None) -> bool:
         """Run the `fix` slot; the default one on the call's `harness`, a slot of the workflow's as it is."""
         if self.fix_slot is fix_with_agent:
             return await fix_with_agent(self, run, context, harness=harness)

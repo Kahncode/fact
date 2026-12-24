@@ -12,7 +12,8 @@ Dockerfile gets and each requirement of its image.
 the snapshot left it fails, and so does a breaking change (a name, member or field removed, a signature or a type
 changed, a field made required, a build argument removed, a requirement added to the image) that moved only the patch,
 where before 1.0 it needs the minor; a requirement dropped is compatible. A signature that only
-adds keyword-only parameters with defaults (`Agent(..., writes=True)`) is an addition: every existing call still works.
+adds keyword-only parameters with defaults (`Agent(..., writes=True)`), or takes one more type for a parameter or a
+class attribute a project sets (`harness: Harness | HarnessChooser | None`), is an addition: every existing call still works.
 So is a numeric bound relaxed in a file schema a project writes (`project.yaml`, a schedule: `fact.sdk.schema_bounds`):
 every file that loaded still loads.
 Once the version moved
@@ -31,6 +32,7 @@ from fact.core import harness_protocol, sandbox_contract, schema_diff, step_prot
 from fact.core.project_config import ProjectConfig
 from fact.core.schedule_config import ScheduleConfig
 from fact.core.version import VERSION, Bump, breaking_bump, bump
+from fact.sdk.api_signatures import only_extends
 from fact.sdk.schema_bounds import relaxed
 
 SNAPSHOT_PATH = Path(__file__).resolve().parents[3] / "api-snapshot.json"
@@ -194,52 +196,12 @@ def _extended(published: Json, live: Json, *, members: bool = False) -> Json:
         return {
             key: (
                 live[key]
-                if (key == "signature" or members) and _only_adds_keywords(value, live.get(key))
+                if (key == "signature" or members) and only_extends(value, live.get(key))
                 else _extended(value, live.get(key), members=key == "members")
             )
             for key, value in published.items()
         }
     return published
-
-
-def _only_adds_keywords(old: Json, new: Json) -> bool:
-    """Whether signature `new` is `old` with keyword-only parameters, each with a default, added at its end."""
-    if not isinstance(old, str) or not isinstance(new, str) or old == new or "(" not in old or "(" not in new:
-        return False
-    old_prefix, old = old[: old.index("(")], old[old.index("(") :]  # a method's `async def ` stays as it was
-    new_prefix, new = new[: new.index("(")], new[new.index("(") :]
-    if old_prefix != new_prefix:
-        return False
-    old_params, old_ret = _split_signature(old)
-    new_params, new_ret = _split_signature(new)
-    if old_ret != new_ret or new_params[: len(old_params)] != old_params:
-        return False
-    star = next((i for i, p in enumerate(new_params) if p.startswith("*") and not p.startswith("**")), None)
-    added = new_params[len(old_params) :]
-    if star is None or star >= len(old_params):  # a `*` added with them is fine; a positional parameter is not
-        added = added[1:] if star == len(old_params) else []
-    return bool(added) and all(" = " in p and not p.startswith("*") for p in added)
-
-
-def _split_signature(signature: str) -> tuple[list[str], str]:
-    """Split `(a: int, *, b: str = 'x') -> None` into its top-level parameters and its return annotation."""
-    depth, params, current, end = 0, [], "", len(signature)
-    for i, char in enumerate(signature[1:], start=1):
-        if char in "([{":
-            depth += 1
-        elif char in ")]}":
-            if depth == 0:
-                end = i
-                break
-            depth -= 1
-        if char == "," and depth == 0:
-            params.append(current.strip())
-            current = ""
-        else:
-            current += char
-    if current.strip():
-        params.append(current.strip())
-    return params, signature[end + 1 :].strip()
 
 
 def refusal(published: dict[str, Json], live: dict[str, Json]) -> list[str]:
