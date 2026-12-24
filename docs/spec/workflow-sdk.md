@@ -135,7 +135,22 @@ deploy = Script(
 result = await self.deploy(DeployIn(env="dev"))  # a DeployOut
 ```
 
-One generic activity runs the command in the run's runner, in the workspace unless the step says otherwise, and never in a factory process. It uses the project's own environment, can be in any language, and gets only the runner's secrets.
+One generic activity runs the command in the run's runner, in the workspace unless the step says otherwise, and never in a factory process. It uses the project's own environment, can be in any language, and gets no secret unless it names one.
+
+A script names the secrets it needs the way a harness does, by name in its `env`:
+
+```python
+check = Script(
+    "Read usage", run=["uv", "run", ".fact/steps/supabase_usage.py"], output=Findings, workspace=False,
+    env={"SUPABASE_READ_TOKEN": secret("SUPABASE_READ_TOKEN")},
+)
+```
+
+The runner fills them when it starts that command, from the same places as a harness's and in the same order: the pool's env file, the runner's `.env`, its environment. Only that command gets them: the workflow, Temporal and every other step see the names alone, and the command's log and result pass the secret scrubber. A script never writes a secret to a file in the workspace, which an agent of the same run could read.
+
+A secret the machine lacks is a [runner configuration error](runner-pools.md#a-runner-configuration-error-pauses-its-pool), as for a harness, and `fact runner status` lists it with the harnesses' missing secrets.
+
+Why secrets on a script: a step that reads a provider's API, such as a [sanity report](telemetry.md#sanity-reports), needs a token the agent after it must never hold. A harness's secrets already reach one command alone; a script's take the same path.
 
 The run context comes from the framework, for every step type. A step's input holds only its own parameters, never the run or the task copied in by the workflow.
 

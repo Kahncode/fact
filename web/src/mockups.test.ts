@@ -2,6 +2,8 @@
 // does not load, a state that throws or prints `undefined`, or a link to a screen that does not exist fails here.
 import { describe, expect, it } from "vitest";
 
+import { prepareServer, serverInstall } from "@/lib/runner-setup";
+
 import page from "../design/mockups.html?raw";
 
 const files = import.meta.glob<string>("../design/mockups/*.js", {
@@ -60,4 +62,17 @@ describe("the master mockup", () => {
       }
     });
   }
+
+  it("draws a server's commands as the app gives them", () => {
+    const screen = mockup.SCREENS.find((each) => each.id === "settings-connect");
+    if (!screen) throw new Error("no settings-connect screen");
+    const frame = document.createElement("div");
+    frame.innerHTML = mockup.desktopFrame(screen, "A Linux server");
+    const shown = (label: string) => frame.querySelector(`pre[aria-label="${label}"]`)?.textContent;
+
+    expect(shown("the server setup")).toBe(prepareServer("fact", "docker"));
+    const command = shown("the command") ?? "";
+    const [install = "", join = ""] = command.split(" &&\n").slice(-2);
+    expect(command).toBe(serverInstall("fact", "docker", install, join));
+  });
 });

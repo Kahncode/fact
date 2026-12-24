@@ -21,7 +21,7 @@ What 1.0 is, and what it leaves out, is in the [overview](overview.md). The big 
 | --- | --- |
 | Three environments: development, staging with a canary project, and production on a release a person cuts by tag ([hosting](hosting.md)) | no issue |
 | Backup and recovery: one recovery drill with a person, another on staging once it exists ([operations](operations.md)) | #838, needs you |
-| Alerting: accounts and variables for the error tracker, then the weekly error report ([telemetry](telemetry.md)) | #1049 (needs you), #1050 |
+| Alerting: accounts and variables for the error tracker, then the error report and the sanity reports ([telemetry](telemetry.md)) | #1049 (needs you), #1050 |
 | Migrations expand, then contract, so a release can be rolled back and nothing stops every run; revisit the cap on draining generations ([upgrades](upgrades.md)) | no issue |
 
 ### fact builds itself on production

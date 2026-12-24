@@ -32,6 +32,7 @@ DEPENDENTS = {"core": ("api", "worker", "sdk", "cli", "harness"), "sdk": ("worke
 DOC_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The web UI and the files it is generated from; site/ has its own CI job and is not set up locally.
 WEB = ("web/", "web/design/", "api/openapi.json")
+WEB_TEXTS = "core/src/fact/core/rootless_docker/"  # shown by the UI word for word
 NOT_PYTHON = ("web/", "site/")
 FACT_DIRS = (".fact/", "builtin/.fact/", "sdk/")
 # What the docs for agents are written from (scripts/agent_docs.py), and the pages themselves (in core/).
@@ -66,7 +67,7 @@ def is_docs(path: str) -> bool:
 
 
 def is_web(path: str) -> bool:
-    return path.startswith(WEB[0]) or path == WEB[2]
+    return path.startswith((WEB[0], WEB_TEXTS)) or path == WEB[2]
 
 
 def is_python(path: str) -> bool:

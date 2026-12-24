@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { startErrorReports } from "@/lib/error-reports";
+import { followInstallOffer } from "@/lib/install-app";
 import { createQueryClient } from "@/lib/query-client";
 import { applyTheme, followSystemTheme } from "@/lib/theme";
 import { router } from "@/router";
@@ -16,6 +17,9 @@ followSystemTheme();
 window.addEventListener("storage", () => {
   applyTheme();
 });
+
+// before the first render: the browser can offer to install fact before the user menu exists
+followInstallOffer();
 
 const queryClient = createQueryClient();
 // Sentry starts once the API said where to report (`GET /api/v1/version`); the page does not wait for it.

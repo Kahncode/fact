@@ -1,8 +1,12 @@
 import type { MachineOs, RunType } from "@/lib/runners";
 
+import accountText from "../../../core/src/fact/core/rootless_docker/account.txt?raw";
+import prepareServerText from "../../../core/src/fact/core/rootless_docker/prepare_server.txt?raw";
+
 // What Connect a runner has a machine run before the runner itself (docs/spec/ui-settings.md, Connect a
 // runner): uv on any OS, and on a Linux server the block that needs sudo, for Debian and
-// Ubuntu. Each can run again without harm.
+// Ubuntu. Each can run again without harm. The rootless Docker steps are the files `fact runner join` prints too
+// (`fact.core.machine_docker`), so the two never differ.
 
 /** The machine a person connects: their computer, a Linux server, or one whose runner joins another pool. */
 export type Where = "computer" | "server" | "existing";
@@ -30,27 +34,27 @@ export function uvInstall(os: MachineOs): string {
   return UV_INSTALL[os];
 }
 
+/** One of the rootless Docker texts, for this account (LF in a Windows checkout too, as it goes to a Linux shell). */
+function rootlessSteps(text: string, account: string): string {
+  return text.replaceAll("\r\n", "\n").trim().replaceAll("<account>", account);
+}
+
 /**
- * What a person with sudo runs on a server: git, git LFS, Docker (but for a
- * `local` pool), the runner's account, and its
- * services from boot. Safe to run again. One `&&` list, which the shell reads whole before it runs any of it: sudo's
- * password prompt cannot swallow pasted lines, and a failure stops the rest.
+ * What a person with sudo runs on a server: git, git LFS, what rootless Docker needs (but for a `local` pool), the
+ * runner's account, and its services from boot. Safe to run again. One `&&` list, which the shell reads whole before it
+ * runs any of it: sudo's password prompt cannot swallow pasted lines, and a failure stops the rest.
  */
 export function prepareServer(account: string, runType: RunType): string {
-  const docker = runType === "docker";
+  if (runType === "docker") return rootlessSteps(prepareServerText, account);
   return [
-    `# git, git LFS${docker ? " and Docker" : ""}, if missing`,
+    "# git, git LFS, if missing",
     "sudo apt-get update &&",
     "sudo apt-get install -y curl git git-lfs &&",
-    ...(docker
-      ? ["{ command -v docker >/dev/null || curl -fsSL https://get.docker.com | sudo sh; } &&"]
-      : []),
     "",
     "# The runner's account, if missing: no password, no admin rights",
     `{ id ${account} >/dev/null 2>&1 || sudo useradd --create-home --shell /bin/bash ${account}; } &&`,
-    ...(docker ? [`sudo usermod -aG docker ${account} &&`] : []),
     "",
-    "# Keep its services running from boot, with nobody signed in",
+    "# Keeps its services running from boot, with nobody signed in",
     `sudo loginctl enable-linger ${account}`,
   ].join("\n");
 }
@@ -61,14 +65,22 @@ export function switchAccount(account: string): string {
 }
 
 /**
- * uv if missing, then the runner; one `&&` list, its last command asking its questions once the rest is done. The shell
- * may have started without their folder in its PATH, which the runner's service keeps: added first, once.
+ * What the account runs: its own rootless Docker (but for a `local` pool), uv if missing, then the runner. One `&&`
+ * list, its last command asking its questions once the rest is done. The shell may have started without their folder in
+ * its PATH, which the runner's service keeps: added first, once.
  */
-export function serverInstall(install: string, join: string): string {
-  return [
-    '{ [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"; }',
-    `{ command -v uv >/dev/null || ${uvInstall("linux")}; }`,
-    install,
+export function serverInstall(
+  account: string,
+  runType: RunType,
+  install: string,
+  join: string,
+): string {
+  const runner = [
+    "# Installs uv, if missing, then the runner, and joins this pool",
+    '{ [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"; } &&',
+    `{ command -v uv >/dev/null || ${uvInstall("linux")}; } &&`,
+    `${install} &&`,
     join,
-  ].join(" &&\n");
+  ].join("\n");
+  return runType === "docker" ? `${rootlessSteps(accountText, account)} &&\n\n${runner}` : runner;
 }

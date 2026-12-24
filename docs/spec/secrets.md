@@ -10,6 +10,7 @@ Where each credential lives, which tokens a run gets, and how fact keeps a secre
 | The service token, the signing keys, the database passwords | The factory's services, as Railway variables |
 | Pool tokens | The runner, in its `.env`; the factory keeps only their hashes |
 | A harness's credentials | The environment the pool supplies: fact stores none |
+| A script step's secrets | The same environment, given to that script's command alone ([workflow SDK](workflow-sdk.md#project-step-types-run-outside-the-factory)) |
 | Storage credentials | The API. A runner never holds them |
 
 Tokens never travel in a Temporal payload.

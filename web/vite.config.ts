@@ -99,7 +99,11 @@ export default defineConfig(({ mode }) => ({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
-  server: { proxy: mode === HOSTED_MODE ? hostedProxy() : proxy },
+  server: {
+    proxy: mode === HOSTED_MODE ? hostedProxy() : proxy,
+    // the dev server serves no file outside web/ unless named: the rootless Docker steps (src/lib/runner-setup.ts)
+    fs: { allow: [".", "../core/src/fact/core/rootless_docker"] },
+  },
   preview: { proxy },
   test: {
     environment: "jsdom",
