@@ -5127,7 +5127,7 @@ export interface components {
         };
         /**
          * ModelUsage
-         * @description The finished steps of one harness and model over the window's runs.
+         * @description The finished steps of one harness and served model over the window's runs.
          */
         ModelUsage: {
             /** Cost Unknown Steps */

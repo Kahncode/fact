@@ -59,6 +59,7 @@ STEP_COLUMNS = (
     Step.status,
     Step.harness,
     Step.model,
+    Step.served_model,
     Step.started_at,
     Step.ended_at,
     Step.wait_seconds,

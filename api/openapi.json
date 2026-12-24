@@ -3879,7 +3879,7 @@
         "type": "object"
       },
       "ModelUsage": {
-        "description": "The finished steps of one harness and model over the window's runs.",
+        "description": "The finished steps of one harness and served model over the window's runs.",
         "properties": {
           "cost_unknown_steps": {
             "title": "Cost Unknown Steps",

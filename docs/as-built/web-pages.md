@@ -105,9 +105,11 @@ Run now appears on the task's newest failed run, under the same rules as on the 
 
 An instruction added to a run shows as queued until a session takes it, then in that step's Instructions tab. Open in Temporal shows to factory admins only: the API gives the link to no one else.
 
-Usage has a row per step attempt that used tokens, then totals per harness and model. The browser computes them from the run it already read, with a copy of the Python code Insights uses (`fact.core.step_usage`). Both are tested on one shared case, so the two pages never disagree; the alternative was another endpoint.
+Usage has a row per step attempt that used tokens, then totals per harness and model. The browser computes them from the run it already read, with a copy of the Python code Insights uses (`fact.core.step_usage`). Both are tested on one shared case, so the two pages count a step's tokens and cost alike; the alternative was another endpoint.
 
 Insights counts finished steps only, so a running step's tokens show here first.
+
+The totals here are per model the code asked for; a row names under it the served models that differ. Insights has [a row per served model](insights.md#cost-and-time).
 
 ### A run on a narrow window
 

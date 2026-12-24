@@ -43,7 +43,9 @@ A cost no harness reported is unknown, counted apart and never as 0. Why: [Unkno
 
 Cost per task done is the window's whole known cost over the tasks done. Cost per run averages only the finished runs whose every agent step reported one.
 
-Stages, tokens and the totals per harness and model count finished steps only.
+Stages, tokens and the totals per harness and served model count finished steps only.
+
+A step counts under the model its harness reported served (`steps.served_model`), else under the one its code asked for. When an alias such as `opus` moves to a new model, each model keeps a row of its own.
 
 Total time is from start to end, machine time the run's steps, waiting time the time spent waiting on a person. A workflow's times and cost per day are the median with the 25th and 75th percentiles, interpolated between the two nearest values.
 

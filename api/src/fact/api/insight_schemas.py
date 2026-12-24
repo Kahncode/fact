@@ -40,10 +40,10 @@ class TokenTotals(BaseModel):
 
 
 class ModelUsage(BaseModel):
-    """The finished steps of one harness and model over the window's runs."""
+    """The finished steps of one harness and served model over the window's runs."""
 
     harness: str | None
-    model: str | None
+    model: str | None  # the served one, else the one asked for; None when neither is known
     steps: int
     tokens: TokenTotals
     cost_usd: Decimal  # known costs only
@@ -141,7 +141,7 @@ class Insights(InsightsWindow):
     auto_merged_share: float | None  # merged change sets merged by fact; None without a merged change set
     stages: list[StageInsight]
     tokens: TokenTotals  # the finished steps' tokens
-    models: list[ModelUsage]  # per harness and model, the most known cost first
+    models: list[ModelUsage]  # per harness and served model, the most known cost first
 
 
 class ProjectInsights(Insights):
