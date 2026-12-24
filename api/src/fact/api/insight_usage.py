@@ -61,10 +61,15 @@ def _model(harness: str | None, model: str | None, steps: Sequence[Step]) -> Mod
 
 
 def model_usage(steps: Iterable[Step]) -> list[ModelUsage]:
-    """One row per harness and model of the finished agent steps, the most known cost first, then the most steps."""
+    """
+    One row per harness and model of the finished agent steps, the most known cost first, then the most steps.
+
+    The model is the one served, else (the harness reported none) the one the step's code asked for.
+    """
     groups: dict[tuple[str | None, str | None], list[Step]] = {}
     for step in finished(steps):
-        if step.harness or step.model:
-            groups.setdefault((step.harness, step.model), []).append(step)
+        model = step.served_model or step.model
+        if step.harness or model:
+            groups.setdefault((step.harness, model), []).append(step)
     rows = [_model(harness, model, group) for (harness, model), group in groups.items()]
     return sorted(rows, key=lambda m: (-m.cost_usd, -m.steps, m.harness or "", m.model or ""))

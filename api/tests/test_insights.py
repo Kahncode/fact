@@ -71,16 +71,25 @@ async def seeded(app: FastAPI) -> None:
         session.add_all(
             [
                 _step("r0", "implement", 999, "9"),
-                _step("r1", "implement", 100, "1", model="sonnet", **R1_TOKENS),
+                _step("r1", "implement", 100, "1", model="opus", served_model="claude-opus-5-5", **R1_TOKENS),
                 _step("r1", "implement", 60, "0.5", attempt=2, hour=1),
                 _classified("r1", "human_review"),
                 _merged("r1", "auto_merged", prs=2),
-                _step("r2", "implement", 200, "2"),
+                _step("r2", "implement", 200, "2", model="opus", served_model="claude-opus-5-6"),
                 _classified("r2", "auto_merge"),
                 _merged("r2", "human_review", day=3),
-                _step("r3", "implement", 50, "1"),
+                _step("r3", "implement", 50, "1", model="claude-opus-5-6"),  # its harness reported no served model
                 _step("r3", "checks", 30, executor="shell", outcome="failed_checks", hour=1),
-                _step("r5", "plan", 10, harness="claude", tokens_in=50, tokens_out=5),
+                _step(
+                    "r5",
+                    "plan",
+                    10,
+                    harness="claude",
+                    model="opus",
+                    served_model="claude-opus-5-6",
+                    tokens_in=50,
+                    tokens_out=5,
+                ),
                 _step(
                     "r5",
                     "implement",
@@ -188,20 +197,22 @@ def _tokens(found: dict[str, Any]) -> tuple[int, ...]:
 
 
 @pytest.mark.usefixtures("seeded")
-async def test_tokens_and_cost_per_harness_and_model(client: AsyncClient) -> None:
+async def test_tokens_and_cost_per_harness_and_served_model(client: AsyncClient) -> None:
     body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
-    # r1's first implement (sonnet) and r5's plan, which reported no cost; r5's running step is not counted
+    # r1's first implement and r5's plan, which reported no cost; r5's running step is not counted
     assert _tokens(body) == (100 + 50, 600, 300, 100 + 5)
     models = [
         (m["harness"], m["model"], m["steps"], _tokens(m), Decimal(m["cost_usd"]), m["cost_unknown_steps"])
         for m in body["models"]
     ]
     assert models == [
-        ("claude", None, 4, (50, 0, 0, 5), Decimal("3.5"), 1),
-        ("claude", "sonnet", 1, (100, 600, 300, 100), Decimal(1), 0),
+        ("claude", "claude-opus-5-6", 3, (50, 0, 0, 5), Decimal(3), 1),
+        ("claude", "claude-opus-5-5", 1, (100, 600, 300, 100), Decimal(1), 0),
+        ("claude", None, 1, (0, 0, 0, 0), Decimal("0.5"), 0),
     ]
     workflow = (await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)).json()
-    assert _tokens(workflow) == _tokens(body)  # every step with tokens is a `task` run's
+    # every agent step is a `task` run's
+    assert (_tokens(workflow), workflow["models"]) == (_tokens(body), body["models"])
     assert [(s["stage_id"], _tokens(s)) for s in workflow["stages"]][::3] == [
         ("implement", (100, 600, 300, 100)),
         ("plan", (50, 0, 0, 5)),
