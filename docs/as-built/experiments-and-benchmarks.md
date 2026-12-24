@@ -91,7 +91,7 @@ An ended run waits for a scorer when something asks for it, until that ask had i
 
 A scoring run is never scored, and a run that never started never waits.
 
-Waiting runs are read from state at each call, oldest ended first, at most 2,000 ended runs per call. Only the ranges and the analyses asked for are stored.
+Waiting runs are read from state at each call, oldest ended first. A `sample` is applied to at most 2,000 ended runs per call, read apart from the runs a benchmark, a range or an analysis asked for, so the runs it leaves out never hide those. Only the ranges and the analyses asked for are stored.
 
 A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs that ended `succeeded` or `nothing_to_do` were given it (`scoring_run_targets`), whatever their version. A range or an analysis counts those started since it was asked, so asking again tries again. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
 

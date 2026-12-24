@@ -5,12 +5,13 @@ Analyze scores first (`fact.api.analysis_requests`): the experiment's scorers, t
 """
 
 from collections.abc import AsyncIterator, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
 
 import pytest
 from experiments_env import BASE, ENDED, experiment_settings, exposed_runs, project_id
+from fact.api import scorer_waits
 from fact.api.analysis_requests import start_scored
 from fact.api.scorer_tasks import keep_scorers
 from fact.api.scorer_waits import waiting_runs
@@ -152,6 +153,26 @@ async def test_a_second_analyze_scores_only_the_runs_ended_since_and_those_left_
     await client.post(f"{BASE}/always/analyze")
 
     assert _last(temporal, f"scorer-{SCORER}").scores_runs == [EXPOSED[0], "r-late"]
+
+
+async def test_runs_a_sample_leaves_out_never_hide_the_runs_an_analysis_asked_for(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(scorer_waits, "SCAN", 1)
+    async with app.state.sessions() as session:
+        scorer = await session.scalar(select(ScorerRow).where(ScorerRow.name == SCORER))
+        assert scorer is not None
+        scorer.sample, scorer.created_at = 1e-12, ENDED - timedelta(days=2)  # a rate that takes none of the runs
+        older = Run(id="r-older", workflow_id="wf-older", project_id=scorer.project_id, task_key="gh:acme/app#5")
+        older.workflow_type, older.status, older.outcome = "standard", RunStatus.FINISHED, RunOutcome.SUCCEEDED
+        older.started_at = older.ended_at = ENDED - timedelta(days=1)  # fills the scan
+        older.holds_slot = False
+        session.add(older)
+        await session.commit()
+
+    await client.post(f"{BASE}/always/analyze")
+
+    assert _last(temporal, f"scorer-{SCORER}").scores_runs == EXPOSED
 
 
 async def test_a_scorer_that_reaches_the_failure_cap_lets_the_analysis_start_with_the_scores_there_are(

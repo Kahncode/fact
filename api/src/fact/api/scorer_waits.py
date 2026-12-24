@@ -23,6 +23,7 @@ it. A scoring run that failed spends no try: the failure cap holds its scorer ta
 """
 
 from datetime import datetime
+from itertools import islice
 from typing import Any
 
 from fact.core.analysis_models import AnalysisRequest
@@ -32,13 +33,13 @@ from fact.core.exposures import RunExposure
 from fact.core.models import Run
 from fact.core.score_models import RunScore, ScoringRunTarget
 from fact.core.scorers import ScorerRow, sampled
-from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, exists, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 MAX_TRIES = 2  # answered scoring runs given a run before it stops waiting
 ANSWERED = (RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO)
-SCAN = 2000  # ended runs read per call at most, oldest first, before the sample is applied
+SCAN = 2000  # ended runs a sample is applied to per call at most, oldest first
 
 
 def _scorable(project_id: int) -> ColumnElement[bool]:
@@ -153,17 +154,23 @@ async def waiting_runs(session: AsyncSession, scorer: ScorerRow, limit: int | No
         _in_ranges(scorer),
         *(_to_analyse(scorer, request) for request in requests),
     )
+    ended = select(Run.ended_at, Run.id).where(_scorable(scorer.project_id)).order_by(Run.ended_at, Run.id)
+    found = {(ended_at, run_id) for ended_at, run_id in await session.execute(ended.where(asked).limit(limit))}
+    if scorer.sample > 0:
+        found.update(await _sampled_runs(session, scorer, ended, limit))
+    return [run_id for _, run_id in sorted(found)[:limit]]
+
+
+async def _sampled_runs(
+    session: AsyncSession, scorer: ScorerRow, ended: Select[tuple[datetime | None, str]], limit: int
+) -> list[tuple[datetime | None, str]]:
+    """
+    Return the first `limit` of the `ended` runs the scorer's sample takes, among the `SCAN` oldest it never scored.
+
+    The runs the sample leaves out are never scored, so they stay in this scan: it is apart from the runs asked for,
+    which they would otherwise hide for good.
+    """
     since = and_(Run.ended_at >= scorer.created_at, _never_scored(scorer), _tries_left(scorer))
-    query = (
-        select(Run.id, asked.label("asked"))
-        .where(_scorable(scorer.project_id), or_(asked, since) if scorer.sample > 0 else asked)
-        .order_by(Run.ended_at, Run.id)
-        .limit(SCAN)
-    )
-    found: list[str] = []
-    for run_id, listed in await session.execute(query):
-        if listed or sampled(scorer.name, run_id, scorer.sample):
-            found.append(run_id)
-            if len(found) >= limit:
-                break
-    return found
+    rows = await session.execute(ended.where(since).limit(SCAN))
+    taken = ((ended_at, run_id) for ended_at, run_id in rows if sampled(scorer.name, run_id, scorer.sample))
+    return list(islice(taken, limit))
