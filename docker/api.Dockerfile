@@ -27,6 +27,8 @@ COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
 COPY --from=lfs /public ./public
+# The rootless Docker steps, which the UI shows as `fact runner join` prints them (web/src/lib/runner-setup.ts)
+COPY core/src/fact/core/rootless_docker /app/core/src/fact/core/rootless_docker
 # fact's version, which vite.config.ts reads for the release the source maps are uploaded for
 COPY pyproject.toml /app/pyproject.toml
 # The commit the UI is built from (vite.config.ts reads it, as the image has no `.git`): the same as the API's below

@@ -114,6 +114,7 @@ def test_a_deleted_test_file_is_not_run() -> None:
         (["web/src/app.tsx"], LENGTHS_AND_WEB_LINT),
         (["web/design/tokens.json"], LENGTHS_AND_WEB_LINT),
         (["api/openapi.json"], LINT + AGENT_DOCS + WEB_LINT + LENGTHS),
+        (["core/src/fact/core/rootless_docker/account.txt"], LINT + AGENT_DOCS + WEB_LINT + LENGTHS),
         (["site/src/pages/index.astro"], LENGTHS),
     ],
 )

@@ -55,6 +55,6 @@ The site is not in it: a page of the site is drawn on its own ([site](../spec/si
 
 ## Checks
 
-`web/src/mockups.test.ts` (Vitest, run by CI's `web` job) loads the page's scripts as the page does. It fails when a script of `mockups/` is not loaded, or loaded twice, when two screens share an id, when a screen has no phone view, when a state throws or prints `undefined`, `NaN` or `[object Object]`, and when a link leads to a screen that does not exist.
+`web/src/mockups.test.ts` (Vitest, run by CI's `web` job) loads the page's scripts as the page does. It fails when a script of `mockups/` is not loaded, or loaded twice, when two screens share an id, when a screen has no phone view, when a state throws or prints `undefined`, `NaN` or `[object Object]`, when a link leads to a screen that does not exist, and when Connect a runner's server commands differ from the app's.
 
 The scripts and the CSS keep the 300-line limit of `scripts/file_lengths.py`; Prettier and ESLint leave `web/design/` alone.

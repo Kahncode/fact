@@ -43,17 +43,75 @@ Change them there when the proxy's port or the CA changes.
 
 4. Check it any time with `fact runner status`: the service, each pool (connected or not), how Docker runs, and how each harness signs in, such as "Codex: missing".
 
-**On a Linux server**, the UI's **Connect a runner** gives these commands for Debian and Ubuntu. From your own account, with sudo; they can run again without harm:
+**On a Linux server**, the UI's **Connect a runner** gives these commands, for Debian 12 and Ubuntu 22.04, or later. There are two blocks: the first, with `sudo`, installs Docker's rootless parts and makes an account for the runner; the second, as that account, starts a Docker of its own, which cannot touch anything outside the account. The steps come from Docker's own guide, [Rootless mode](https://docs.docker.com/engine/security/rootless/). `<account>` is the runner's account, `fact` by default.
 
-```
-id <user> >/dev/null 2>&1 || sudo useradd --create-home --shell /bin/bash <user>
-sudo usermod -aG docker <user>
-sudo loginctl enable-linger <user>
-```
+1. From your own account, one that can use `sudo`. It can run again without harm:
 
-Then `sudo -iu <user>` for the rest: the account has no password, so `su - <user>` cannot open it. Lingering keeps the user's services running from boot with nobody signed in; without it, `join` fails for want of a systemd user session. The user needs no sudo.
+   ```
+   # git, git LFS, and what Docker needs to run without root: user id mapping (uidmap) and a session bus for its service
+   sudo apt-get update &&
+   sudo apt-get install -y curl git git-lfs uidmap dbus-user-session &&
 
-**On Linux, a `docker` pool needs rootless Docker** or Docker Desktop, a server and your own computer alike. The `docker` group is as powerful as root, so `join` and `configure` refuse a `docker` pool on the system's Docker, and print the commands that set rootless Docker up for the account and take it out of the group. Run them, then `join` again. When Docker cannot apply a task's CPU, memory or process limit, `join`, `configure` and `status` print the `sudo` commands that fix it.
+   # Docker, if missing, with its official installer, and its parts for running as an ordinary account
+   { command -v docker >/dev/null || curl -fsSL https://get.docker.com | sudo sh; } &&
+   sudo apt-get install -y docker-ce-rootless-extras &&
+
+   # Ubuntu 24.04 and later only: lets Docker isolate containers without root, which the system blocks by default
+   { [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" != 1 ] || {
+     printf 'abi <abi/4.0>,\ninclude <tunables/global>\n"/usr/bin/rootlesskit" flags=(unconfined) {\n  userns,\n  include if exists <local/usr.bin.rootlesskit>\n}\n' |
+     sudo tee /etc/apparmor.d/usr.bin.rootlesskit >/dev/null && sudo systemctl restart apparmor; }; } &&
+
+   # The runner's account, if missing: no password, no admin rights
+   { id <account> >/dev/null 2>&1 || sudo useradd --create-home --shell /bin/bash <account>; } &&
+
+   # Checks that the account can map the user ids a container needs: useradd gives it a range of them
+   { grep -q '^<account>:' /etc/subuid || { echo '<account> has no range of user ids in /etc/subuid' >&2; false; }; } &&
+
+   # Keeps its services running from boot, with nobody signed in
+   sudo loginctl enable-linger <account>
+   ```
+
+2. Open the account's shell with `sudo -iu <account>`: it has no password, so `su - <account>` cannot. Then start its Docker, install the runner and join the pool, with the command the UI shows or the lines above:
+
+   ```
+   # sudo opens no login session, so tell Docker where the account's runtime folder is
+   export XDG_RUNTIME_DIR=/run/user/$(id -u) &&
+
+   # Starts a Docker of the account's own, now and from boot, and makes it the one its docker commands reach
+   dockerd-rootless-setuptool.sh install &&
+
+   # Checks that Docker now runs without root
+   docker info --format '{{.SecurityOptions}}' | grep -q rootless &&
+
+   # Installs uv, if missing, then the runner, and joins this pool
+   { [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"; } &&
+   { command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh; } &&
+   uv tool install "fact-cli @ git+https://github.com/Kahncode/fact@<SHA>#subdirectory=cli" &&
+   fact runner join --api https://api.sofact.dev --pool <project>/<pool> --token <its token>
+   ```
+
+A server whose pools are all `local` needs no Docker: its first block installs `curl git git-lfs` alone and leaves out Docker, the AppArmor profile and the user ids, and its second starts at the uv lines.
+
+Lingering keeps the account's services running from boot with nobody signed in; without it, `join` fails for want of a systemd user session. The account needs no `sudo`.
+
+Everything on the server still shares one kernel, memory, CPU and disk. Only a server or virtual machine of its own isolates the runner from those.
+
+**On Linux, a `docker` pool needs rootless Docker** or Docker Desktop, a server and your own computer alike. The `docker` group is as powerful as root, so `join` and `configure` refuse a `docker` pool on the system's Docker, and print the same steps. Run them, then `join` again. When Docker cannot apply a task's CPU, memory or process limit, `join`, `configure` and `status` print the `sudo` commands that fix it.
+
+**To move a runner already on the `docker` group** to rootless Docker, keep its account: its pools and tokens stay, so nothing is joined again.
+
+1. As the account, once `fact runner status` shows no runs: `fact runner stop`.
+2. From your own account, run the first block above with the account's name, then take it out of the group:
+
+   ```
+   sudo gpasswd -d <account> docker
+   ```
+
+3. Restart the server: leaving a group applies to new sessions only.
+4. As the account (`sudo -iu <account>`), run the second block down to `docker info`, without the lines that install the runner. `docker context ls` then shows `rootless` as the current one.
+5. Still as the account: `fact runner start`. If the restart started the runner already, run `fact runner stop` first: a runner started before its Docker keeps failing on the system's.
+
+The first run waits for the images, which the new Docker builds again. What the runner left in the system's Docker stays there: [the research page](../research/rootless-docker.md#the-first-setup-liquid-moved-in-place) has the commands that remove it.
 
 `join` checks the token and that the machine reaches Temporal, writes the runner home, then installs and starts the runner's user service. The service starts again at each sign-in and whenever it exits; its output is in `<runner home>/run/runner-service.log`.
 

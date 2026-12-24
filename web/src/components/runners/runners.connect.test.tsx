@@ -152,13 +152,22 @@ test("a Linux server gets the sudo block for the account named, then the install
 
   const setup = within(panel).getByLabelText("The server setup");
   expect(setup.textContent).toContain("useradd --create-home --shell /bin/bash factor;");
-  expect(setup.textContent).toContain("usermod -aG docker factor &&");
+  expect(setup.textContent).toContain("grep -q '^factor:' /etc/subuid");
   expect(setup.textContent).toContain("loginctl enable-linger factor");
   expect(within(panel).getByLabelText("The account switch").textContent).toBe("sudo -iu factor");
   const lines = within(panel).getByLabelText("The command").textContent.split("\n");
-  expect(lines[1]).toContain("astral.sh/uv/install.sh");
-  expect(lines[2]).toContain("uv tool install");
+  const at = (text: string) => lines.findIndex((line) => line.includes(text));
+  expect(at("dockerd-rootless-setuptool.sh install")).toBeGreaterThan(-1);
+  expect(at("astral.sh/uv/install.sh")).toBeGreaterThan(
+    at("dockerd-rootless-setuptool.sh install"),
+  );
+  expect(at("uv tool install")).toBeGreaterThan(at("astral.sh/uv/install.sh"));
   expect(lines.at(-1)).toContain(`--token ${TOKEN}`);
+
+  expect(within(panel).getByRole("link", { name: "Rootless mode" })).toHaveAttribute(
+    "href",
+    "https://docs.docker.com/engine/security/rootless/",
+  );
 
   // a name that is no account never reaches a command run with sudo
   fireEvent.change(account, { target: { value: "x; reboot" } });

@@ -40,8 +40,9 @@ function NothingYet({
             Run <code>docker ps</code>. If it fails,{" "}
             {server ? (
               <>
-                <code>{account}</code> has no access to Docker yet: run the server setup again, then
-                restart the server.
+                the Docker of <code>{account}</code> is not running: type <code>exit</code> to go
+                back to your own account, run the server setup again, then the two commands after
+                it.
               </>
             ) : (
               "start Docker."
