@@ -38,6 +38,8 @@ Every writer goes through `settle` (`api/src/fact/api/mirror/derived.py`): a sav
 - It applies the rules (`fact.api.mirror.compute`) to the rows the change can move (`fact.api.mirror.affected`): the changed rows and their descendants (a task inherits its ancestors' blockers and `Depends on`), the rows naming one of them as a blocker or in `Depends on` with their descendants, and those naming it as a sub-issue. Their ancestors and what they name are read too, as the rules read their states.
 - It drops the minimal rows whose last reference went, unless a run uses them.
 
+The rules are the [GitHub source's](task-sources.md): own blockers and `Depends on` lines, open sub-issues, and every ancestor's blockers and `Depends on` lines. A dependency the mirror lacks or has not read yet is not done.
+
 Every row read for it is locked until the commit (`FOR NO KEY UPDATE`, in key order; on SQLite, its one write lock). Of two writers changing linked tasks, the second waits and computes from what the first left. Why: with no whole recompute behind it, a blocker closed while another transaction links a task to it would leave that task waiting for good.
 
 The scheduler and the Tasks page read only the rows they need too ([scheduler](scheduler.md#candidates)), and a lookup by key compares `lower(key)`, which the index `ix_tasks_key_lower` serves.
@@ -50,8 +52,6 @@ The scheduler and the Tasks page read only the rows they need too ([scheduler](s
 - It marks the batch as read (`synced_at`, `relations_synced_at`) in one statement. A batch where nothing changed writes nothing else to `tasks`.
 - It reads no body. A body is written when the issue's `updated_at` moved, or when the row was last read within 2 seconds of it: GitHub's time counts whole seconds, so an edit later in the same second shows no new time.
 - It settles what the change moves. The caller commits once, so a failure leaves neither the change nor half of its effects.
-
-The rules are the [GitHub source's](task-sources.md): own blockers and `Depends on` lines, open sub-issues, and every ancestor's blockers and `Depends on` lines. A dependency the mirror lacks or has not read yet is not done.
 
 ## Hydrating one task
 
@@ -79,7 +79,7 @@ The time box is checked between pages and batches, so a pass may overrun it by o
 
 The pass commits before it waits on GitHub and after each action, so it never holds SQLite's write lock, or Postgres's row locks, over a network call.
 
-A write conflict with the webhook or a hydrate never ends the pass. A changes or crawl page, or the sweep, that meets one is rolled back and left for the next pass. What an action wrote on GitHub and cannot save is read by the next pass, as its issue changed. Any other database error ends the pass.
+A write conflict with the webhook or a hydrate never ends the pass. A project's schedule files, a changes or crawl page, or the sweep, that meets one is rolled back and left for the next pass. What an action wrote on GitHub and cannot save is read by the next pass, as its issue changed. Any other database error ends the pass.
 
 A repository whose last seen rate budget is under `task_sync.rate_floor` (500) is skipped until that budget resets. Budgets are kept on the cursor, so the next pass knows them.
 
