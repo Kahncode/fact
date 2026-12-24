@@ -57,7 +57,7 @@ A due scheduled task is a candidate like a `fact:ready` issue. The run that star
 
 Fires coalesce. A task is due or not, so the fires during its open run, while it is held, while the project is paused or while the factory is down make one run once it is free.
 
-A paused project holds its scheduled tasks as it holds its other tasks.
+A paused project holds its scheduled tasks as it holds its other tasks, and its Temporal Schedules are paused ([pausing a project](scheduling.md#pausing-a-project)).
 
 ## Runs
 

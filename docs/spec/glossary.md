@@ -146,6 +146,8 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Rootless Docker**: a Docker daemon that runs as the runner's own account, not as root: how a runner on a Linux server runs its sandboxes ([connecting a runner](connecting-a-runner.md#docker-on-a-linux-server)).
 - **Pool token**: the secret a runner joins a pool with, bound to one machine.
 - **Connecting a runner**: joining a machine to a project's pool, with one command made for it.
+- **Paused project**: a project fact starts nothing in by itself. Runs going finish, and a person can still start work ([pausing a project](scheduling.md#pausing-a-project)).
+- **Quiet project**: a paused project with no run or chat open. fact does no background work for it.
 - **Paused**: said of a pool that starts no new task, until a time or until a person resumes it.
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
 - **Runner configuration error**: a machine of a pool not set up for the work it was given, such as a missing secret. A project error that pauses the pool until a person resumes it ([runner pools](runner-pools.md#a-runner-configuration-error-pauses-its-pool)).

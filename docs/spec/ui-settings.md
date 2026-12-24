@@ -121,7 +121,7 @@ Rare, critical settings sit in a red Danger zone at the end of Settings, as on G
 
 ### Pause project
 
-Pausing stops new runs of the project; runs already going continue. Every page of a paused project shows it in the [problem banner](project-problems.md), where an admin can Resume.
+[Pausing](scheduling.md#pausing-a-project) stops fact starting runs of the project by itself; runs already going continue, and a person can still start work. Every page of a paused project shows it in the [problem banner](project-problems.md), where an admin can Resume.
 
 ### Make public
 

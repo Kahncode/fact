@@ -2,9 +2,25 @@
 
 How fact decides which task runs next: which tasks may start, in what order, what holds one back, and how many run at once. What a run does once started is in [Runs](runs.md).
 
-The scheduler is not a switch people use: the factory's point is that it runs. A project can be paused, which stops new runs of that project.
+The scheduler is not a switch people use: the factory's point is that it runs. A project can be [paused](#pausing-a-project), which stops fact starting runs of that project by itself.
 
 In development, `fact scheduler on|off` is a convenience for the person at the machine, kept in the database so a restart keeps it. Off starts nothing new, while runs already going still get their slots back. `fact scheduler run-next` starts the next work once, ignoring only the switch.
+
+## Pausing a project
+
+A paused project is one fact starts nothing in by itself. It is the only such state: there is no deeper "frozen" one.
+
+- Runs already going carry on to their end, and one lost to a crash or an upgrade is still restarted.
+- A person can still start work by hand. Pausing is how someone stops new work piling up while they get the stuck tasks finished.
+- Nothing starts automatically: no ready task, no scoring, benchmark or analysis. Scheduled tasks' Temporal Schedules are paused, and a task that missed fires runs once on resume.
+
+A paused project is **quiet** while it has no run or chat open. Quiet is worked out from those two facts, never switched on by anyone.
+
+- While anything is open, webhooks, the sync and the runners work for the whole project, so other tasks stay current too.
+- Once quiet, the sync and the sweeps skip it, its runners stop serving it and its webhooks are dropped. A dropped webhook costs no database work: a busy repository on GitHub must not load fact.
+- Each API process keeps the list of quiet repositories in memory and reads it again at most once a minute, so a delivery costs no query however busy GitHub is. A repository is dropped only if every project using it is quiet. A project that wakes may miss deliveries for up to that minute, which its runs' own checks and the next sync make up.
+- Opening a quiet project catches it up from GitHub, at most once every few minutes, and its pages then work as usual. A start by hand catches up first.
+- A run waiting weeks for a review keeps its project from being quiet. The paused banner says how many runs are still open, so they can be finished or stopped.
 
 ## Starting work
 
