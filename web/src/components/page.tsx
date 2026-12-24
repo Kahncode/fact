@@ -29,14 +29,11 @@ export function PageTitle({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 max-lg:flex-col max-lg:items-start">
-      {subtitle === undefined ? (
+      {/* one structure with and without a subtitle: one that arrives later must not mount the title again */}
+      <div className="flex flex-col">
         <Heading level="page">{title}</Heading>
-      ) : (
-        <div className="flex flex-col">
-          <Heading level="page">{title}</Heading>
-          <p className="text-sm text-ink-muted">{subtitle}</p>
-        </div>
-      )}
+        {subtitle !== undefined && <p className="text-sm text-ink-muted">{subtitle}</p>}
+      </div>
       <HeaderActions actions={actions} more={more} />
     </div>
   );

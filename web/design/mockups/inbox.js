@@ -50,6 +50,12 @@ const INBOX = (() => {
     return `<section aria-label="Needs you" class="fx-callout attention fx-ncard">${line}${sent}${body}${buttons}${fail}</section>`;
   }
 
+  /** `CardActions`: the primary, its other buttons, Chat; on a phone the others are behind `⋯`, last. */
+  function cardActions(primary, more, chat, o) {
+    if (!o.phone) return primary + more + chat;
+    return primary + chat + (more ? btn("", { variant: "ghost", size: "icon-sm", icon: "actions", aria: "More actions", disabled: o.readOnly }) : "");
+  }
+
   /** A `Field` with its limit (`GATE_NOTE_MAX`, 4,000): the counter from 90 %, past it the error line. */
   function noteField(label, placeholder, { value = "", count, over = false, disabled = false, rows: n = 3 } = {}) {
     const area = `<textarea class="fx-field${over ? " error" : ""}" rows="${n}"${attrs({ placeholder, disabled })}>${value}</textarea>`;
@@ -83,11 +89,9 @@ const INBOX = (() => {
     const choices = o.choices ? `<div class="row" style="gap:8px">${o.choices.map((c) => btn(c, { size: "sm", disabled: o.readOnly })).join("")}</div>` : "";
     const body = `<p class="fx-reading">${code(question)}</p>${choices}${noteField(f.label, f.placeholder, { ...note, disabled: o.readOnly })}${o.stopping ? stopForm() : ""}`;
     const primary = btn(`${f.submit}${o.keys ? ` ${kbd("a")}` : ""}`, { variant: "default", size: "sm", icon: f.icon, disabled: off });
-    const stop = o.phone
-      ? btn("", { variant: "ghost", size: "icon-sm", icon: "actions", aria: "More actions", disabled: o.readOnly })
-      : btn(`Stop${o.keys ? ` ${kbd("x")}` : ""}`, { variant: "destructive", size: "sm", icon: "stop", disabled: o.readOnly || o.stopping });
+    const stop = btn(`Stop${o.keys ? ` ${kbd("x")}` : ""}`, { variant: "destructive", size: "sm", icon: "stop", disabled: o.readOnly || o.stopping });
     const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
-    const actions = o.phone ? primary + chat + stop : primary + stop + chat;
+    const actions = cardActions(primary, stop, chat, o);
     const hint = o.readOnly && !o.phone ? `<span class="fx-tip" role="tooltip">${VIEWER_HINT}</span>` : "";
     return needsCard({ look: f.look, reason: f.reason, body, actions }).replace("</section>", `${hint}</section>`);
   }
@@ -103,5 +107,5 @@ const INBOX = (() => {
     return needsCard({ look: "instruction", reason: "Choose how the run goes on.", body, actions: approve + decline + chat });
   }
 
-  return { LOOKS, tile, code, row, rows, idleRow, needsCard, noteField, gateCard, choiceCard, VIEWER_HINT };
+  return { LOOKS, tile, code, row, rows, idleRow, needsCard, cardActions, noteField, gateCard, choiceCard, VIEWER_HINT };
 })();

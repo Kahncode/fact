@@ -153,6 +153,10 @@ In a row that leads somewhere, the smaller links and buttons inside still work o
 
 With `banner` it is page-level: full width, no radius, only a bottom border ([Page banners](components-product.md#page-banners)).
 
+### FoldedCard
+
+`ui/folded-card`. A closed card for what is read less often on a long page of the [narrow layout](patterns.md#the-narrow-layout), such as an Inbox item's Runs and Details. Its 44 px row has the title, its one number or few words at the right, and a chevron; opened, its content is under a rule.
+
 ### Popover
 
 `ui/popover`. The floating surface under its trigger, or above it (`side="top"`) for a control docked at the bottom, as the composer's model picker: `shadow-popover`, 6 px radius, 4 px inner padding, the dropdown layer, Escape and outside click to close, focus handling.
@@ -211,9 +215,9 @@ It is used on Insights, Home, the projects table, a run's usage tables, the step
 - An item is a link, since a pick is a URL, usually a search parameter. It is 32 px: an icon, its label, an optional mono bold count at the right, optional sub-items indented the same way.
 - Hover is `paper-sunken`. The current item is `sage-soft` with `font-medium` and `aria-current="page"`; the caller says which is current, not the router's match.
 
-A project's Inbox tab puts its controls there (Show, Sort by, Include), which live in the page's state. An item can then be a button, `aria-pressed` when current and styled as a current link, or a row with its label and a `Switch` at its right.
+The Inbox, a project's and Home's, puts its controls there (Show, Sort by, Include), which live in the page's state. An item can then be a button, `aria-pressed` when current and styled as a current link, or a row with its label and a `Switch` at its right.
 
-Below `lg` a page's sidebar (`Page`'s or `WithSidebar`'s `sidebar`) is one secondary button under the title, 44 px high: the current view's icon, label and count, and the picker chevron. It opens the same groups in a [Sheet](#sheet), each row 44 px, and picking a view closes it; a switch row leaves it open. The Inbox lays out its own sidebar.
+Below `lg` a page's sidebar (`Page`'s or `WithSidebar`'s `sidebar`) is one secondary button under the title, 44 px high: the current view's icon, label and count, and the picker chevron. It opens the same groups in a [Sheet](#sheet), each row 44 px, and picking a view closes it; a switch row leaves it open.
 
 ### StatTile and StatTiles
 

@@ -46,6 +46,8 @@ Its line opens with the need in words, "Needs human action." or "Needs instructi
 
 Its buttons are always on a line of their own, at its left, and the action it asks for leads. The Inbox shows their keys on them (`a`, `x`).
 
+In the [narrow layout](patterns.md#the-narrow-layout) the leading action and Chat stay in view, and the others (Stop, Drop, Open the run) are behind `⋯`. A choice keeps both its buttons, since either is an answer.
+
 | Card | Buttons |
 | --- | --- |
 | An action gate | **Done** (primary, `done`), **Stop** (destructive, `stop`), **Chat** (secondary, `ai`) |

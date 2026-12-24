@@ -57,7 +57,7 @@
       Loading: () => loading("Loading the inbox…"),
       Error: () => errorBox("Could not load the inbox."),
       "Nothing needs you": () => empty("coffee", "Nothing in your inbox", "", "small"),
-    }[state]?.() ?? list(H.NEEDS.slice(0, SHOWN).map(needsItem)) + `<a class="fx-more" href="#"${go("home-inbox")}>1 more in the Inbox, 2 chats are your turn</a>`;
+    }[state]?.() ?? list(H.NEEDS.slice(0, SHOWN).map(needsItem)) + `<a class="fx-more" href="#"${go("home-inbox")}>1 more in Inbox, 2 chats are your turn</a>`;
     const projects = { Loading: () => loading("Loading the projects…"), Error: () => errorBox("Could not load the projects.") }[state]?.() ?? list(yours.map(projectItem));
     const top = state === "A project was deleted" ? deleted : "";
     const count = state === "Nothing needs you" ? 0 : ["Loading", "Error"].includes(state) ? "–" : needsCount;

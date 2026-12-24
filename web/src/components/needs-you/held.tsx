@@ -170,38 +170,23 @@ export function HeldCard({
   }
   if (!runId) {
     return (
-      <NeedsYouCard reason={body?.trim() ? body : DO_THE_TASK} body={field} error={error}>
+      <NeedsYouCard
+        reason={body?.trim() ? body : DO_THE_TASK}
+        body={field}
+        error={error}
+        chat={chatButton}
+      >
         <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
           <Icon name="done" />
           Done
         </Button>
-        {chatButton}
         {confirm}
       </NeedsYouCard>
     );
   }
   const ended = run?.end ? stageEnd({ ...run, end: run.end }) : undefined;
-  return (
-    <NeedsYouCard
-      reason={ended?.reason ?? `${sentence(reason ?? "the last run ended and the task is held")}.`}
-      body={
-        <>
-          {handoffRef && <HandoffNoteText noteRef={handoffRef} />}
-          {field}
-        </>
-      }
-      error={error}
-    >
-      <Button
-        writes
-        size="sm"
-        disabled={blocked}
-        pending={release.isPending}
-        onClick={answer("Reschedule")}
-      >
-        <Icon name="retry" />
-        Reschedule
-      </Button>
+  const links = (showRun || ended?.stepId) && (
+    <>
       {showRun && (
         <Button size="sm" variant="secondary" asChild>
           <Link to="/projects/$project/runs/$runId" params={{ project, runId }}>
@@ -222,7 +207,31 @@ export function HeldCard({
           </Link>
         </Button>
       )}
-      {chatButton}
+    </>
+  );
+  return (
+    <NeedsYouCard
+      reason={ended?.reason ?? `${sentence(reason ?? "the last run ended and the task is held")}.`}
+      body={
+        <>
+          {handoffRef && <HandoffNoteText noteRef={handoffRef} />}
+          {field}
+        </>
+      }
+      error={error}
+      more={links}
+      chat={chatButton}
+    >
+      <Button
+        writes
+        size="sm"
+        disabled={blocked}
+        pending={release.isPending}
+        onClick={answer("Reschedule")}
+      >
+        <Icon name="retry" />
+        Reschedule
+      </Button>
       {confirm}
     </NeedsYouCard>
   );

@@ -2,7 +2,7 @@
 // review's, a forgotten chat's, a red branch's and a refused version's, and a filed idea's green card. Each takes the
 // pane's options: { keys, phone, readOnly, dropping, admin }.
 (() => {
-  const { needsCard, noteField, tile } = INBOX;
+  const { needsCard, cardActions, noteField, tile } = INBOX;
   const DO_THE_TASK = "Do what the task says, then choose Done.";
   const instructions = (o) => noteField("Instructions (optional)", "What you did or found, and what the agent should do next.", { disabled: o.readOnly });
   const chat = (o, label = "Chat") => split(label, { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
@@ -18,7 +18,7 @@
         look: "instruction",
         reason: "<b>Wait for CI</b> still not passing after 2 attempts.",
         body: instructions(o),
-        actions: btn("Reschedule", { variant: "default", size: "sm", icon: "retry", disabled: o.readOnly }) + btn("Open the last run", { size: "sm", icon: "runs", to: ["run"] }) + btn("Open the step", { size: "sm", icon: "failed", to: ["run"] }) + chat(o),
+        actions: cardActions(btn("Reschedule", { variant: "default", size: "sm", icon: "retry", disabled: o.readOnly }), btn("Open the last run", { size: "sm", icon: "runs", to: ["run"] }) + btn("Open the step", { size: "sm", icon: "failed", to: ["run"] }), chat(o), o),
       }),
 
     /** `HeldCard` with no run: a hold set by hand, Done and Chat. */
@@ -31,16 +31,16 @@
         look: "action",
         reason: DO_THE_TASK,
         body: o.dropping ? dropForm() : "",
-        actions: btn("Done", { variant: "default", size: "sm", icon: "done", disabled: o.readOnly }) + (o.dropping ? "" : btn("Drop", { variant: "destructive", size: "sm", icon: "drop", disabled: o.readOnly })) + chat(o),
+        actions: cardActions(btn("Done", { variant: "default", size: "sm", icon: "done", disabled: o.readOnly }), o.dropping ? "" : btn("Drop", { variant: "destructive", size: "sm", icon: "drop", disabled: o.readOnly }), chat(o), o),
       }),
 
     /** `ReviewCard`: its reasons, Review PR #n on GitHub, the run. */
-    review: (reasons) =>
+    review: (reasons, o) =>
       needsCard({
         look: "prs_ready",
         reason: "The pull request waits for your review.",
         body: reasons,
-        actions: btn("Review PR #418", { variant: "default", size: "sm", icon: "pr" }) + btn("Open the run", { size: "sm", icon: "runs", to: ["run"] }),
+        actions: cardActions(btn("Review PR #418", { variant: "default", size: "sm", icon: "pr" }), btn("Open the run", { size: "sm", icon: "runs", to: ["run"] }), "", o),
       }),
 
     /** `ChatOpenCard`: a chat nobody wrote in for 24 hours keeps a ready task from starting. */
@@ -48,7 +48,7 @@
       needsCard({
         look: "chat_open",
         reason: "Nobody wrote in this chat for 24 hours, and the task does not start while it is open. Open the chat to go on, or discard it so the task can start.",
-        actions: btn("Open chat", { variant: "default", size: "sm", icon: "ai", to: ["chat"] }) + btn("Discard chat", { size: "sm", icon: "delete", disabled: o.readOnly }),
+        actions: cardActions(btn("Open chat", { variant: "default", size: "sm", icon: "ai", to: ["chat"] }), btn("Discard chat", { size: "sm", icon: "delete", disabled: o.readOnly }), "", o),
       }),
 
     /** `RedBranchCard`: the failed checks as sent, and Plan, which opens a new chat with them prefilled. */
@@ -83,7 +83,7 @@
         look: "error",
         reason: "Fix `.fact/` in acme/atlas. This ends once a fixed version loads.",
         message: "`.fact/workflows/standard.py`, line 42: NameError: name 'review_gate' is not defined",
-        actions: fix + btn("Open .fact/workflows/standard.py", { size: "sm", after: "external" }),
+        actions: cardActions(fix, btn("Open .fact/workflows/standard.py", { size: "sm", after: "external" }), "", o),
       });
     },
 

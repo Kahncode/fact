@@ -42,6 +42,11 @@ export interface BackTo {
   label: string;
   to: string;
   params?: Record<string, string> | undefined;
+  /**
+   * The detail shows at the list's own address, in its search (the Inbox's `?item=`): Back clears the search, or goes
+   * to the history's previous entry when that is the list (`HistoryState.listBehind`).
+   */
+  inPlace?: boolean | undefined;
 }
 
 /**

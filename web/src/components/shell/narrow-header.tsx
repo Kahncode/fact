@@ -23,6 +23,11 @@ function BackButton({ back }: { back: BackTo }) {
   const router = useRouter();
   const goBack = () => {
     const pathname = router.buildLocation({ to: back.to, params: back.params ?? {} }).pathname;
+    if (back.inPlace) {
+      if (router.state.location.state.listBehind) router.history.back();
+      else void router.navigate({ href: pathname, replace: true });
+      return;
+    }
     const target = backTarget(pathname);
     if ("historyBack" in target) router.history.back();
     else void router.navigate({ href: target.href });

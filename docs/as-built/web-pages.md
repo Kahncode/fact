@@ -4,7 +4,9 @@ What each page reads and does, where the code alone does not make it plain. What
 
 ## Home
 
-`/` shows your projects, those needing you first, then the Inbox across projects. The factory project has no card there. With no project of your own, it sends you to New project.
+`/` is Home's Overview: what needs you across projects, then your projects, those needing you first. The factory project has no card there. With no project of your own, it sends you to New project.
+
+Needs you there is the first 5 rows of Home's Inbox by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
 
 Deleting a project lands here with a notice.
 
@@ -14,21 +16,32 @@ The queue names no pool, cap or slot: a run asking for its slot back is shown ru
 
 ## Inbox
 
-Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads the Inbox on Home, under Factory, and never shows in a project's.
+A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every project's items) are one component, `Inbox`, with and without a project. Its state is `useInbox` (`inbox/use-inbox.ts`). Across projects each row names its project. The header's inbox icon, desktop notifications and the command box's inbox items open Home's, from inside a project too.
 
-The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
+
+Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads Home's Inbox, under Factory, and never shows in a project's.
+
+The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
 
 A project that is active, not paused and running nothing also has a row, linking to its queue. It is read from state, not a stored notification, so it goes the moment a run starts.
 
-An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a desktop notification names, is read by its id. One that a filter hides is not opened: the Inbox selects another. An item with no project opens on Home, since there is no project's Inbox to open it in.
+An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a desktop notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 
 Opening an item marks it read for everyone, when the viewer may write the project. Nothing dismisses an item: it leaves once what it asks for is done, or once read when it only informs.
 
 Across projects, each item offers what its own project's role allows.
 
+### On a narrow window
+
+Below 1024 px the list has the whole width and nothing opens by itself. An item opens in the list's place (`ItemPage`), with Back to the list where it was scrolled. Answering opens the next row's item, and after the last one the list shows (`use-kept-open.ts`).
+
+Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a desktop notification, puts the list in the item's place.
+
+The item's heading is the task's title, with the task's key, its run and its PRs on one wrapping line under it. After the card come the description, then Runs and Details, each a folded card.
+
 ### What an item offers
 
-The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel.
+The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel. On a narrow window it keeps its first action and Chat in view, and its other actions are behind `⋯`; a choice keeps both its buttons.
 
 A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
 

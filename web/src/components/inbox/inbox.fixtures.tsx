@@ -19,9 +19,18 @@ const TASK = task({
   effective_priority: "high",
 });
 
-export function OpenInbox({ item, controls }: { item?: number; controls?: "sidebar" }) {
+/** The Inbox of `demo`, or with `home` of every project, open on `item`. */
+export function OpenInbox({ item, home = false }: { item?: number; home?: boolean }) {
   const [selected, setSelected] = useState<number | undefined>(item);
-  return <Inbox project="demo" selected={selected} onSelect={setSelected} controls={controls} />;
+  return (
+    <Inbox
+      project={home ? undefined : "demo"}
+      selected={selected}
+      onSelect={(id) => {
+        setSelected(id);
+      }}
+    />
+  );
 }
 
 // The items marked read, in order (`serve` empties it).

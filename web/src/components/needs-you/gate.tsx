@@ -90,7 +90,13 @@ function NeedCard({
   );
   const busy = answering !== undefined;
   return (
-    <NeedsYouCard reason={fields.reason} body={body} error={error}>
+    <NeedsYouCard
+      reason={fields.reason}
+      body={body}
+      error={error}
+      more={runId && <StopButton stop={stop} busy={busy} shortcuts={shortcuts} />}
+      chat={chat}
+    >
       <Button
         writes
         type="submit"
@@ -102,8 +108,6 @@ function NeedCard({
         <Icon name={fields.icon} />
         {fields.submit} {shortcuts && <Kbd>a</Kbd>}
       </Button>
-      {runId && <StopButton stop={stop} busy={busy} shortcuts={shortcuts} />}
-      {chat}
     </NeedsYouCard>
   );
 }

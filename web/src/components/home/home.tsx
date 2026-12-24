@@ -13,8 +13,8 @@ import { ErrorState, Loading } from "@/components/states";
 
 // A project's home (docs/spec/ui-home.md, Home) is about that project: its Inbox beside its Queue
 // (running, next up, held), its week (with cost and human actions per day), then Finished. Each list shows its first few
-// rows, its heading opening the page that has them all. The user home at `/` is `user-home.tsx`: your projects and your
-// inbox across them.
+// rows, its heading opening the page that has them all. The user home at `/` is `user-home.tsx`: what
+// needs you across your projects, then the projects.
 
 /**
  * The week's numbers and per-day charts. A project's week (`project`) heads with a link to its Insights tab over the

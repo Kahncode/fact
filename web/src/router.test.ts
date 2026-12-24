@@ -57,8 +57,8 @@ test.each(["projects", "runs", "inbox", "new", "tasks", "settings"])(
   },
 );
 
-test("a project is not at the root, and there is no `/inbox`", () => {
-  for (const path of ["/demo", "/demo/tasks", "/inbox"]) {
+test("a project is not at the root", () => {
+  for (const path of ["/demo", "/demo/tasks"]) {
     expect(router.matchRoutes(path, {}).at(-1)?.routeId, path).toBe("__root__");
   }
 });
