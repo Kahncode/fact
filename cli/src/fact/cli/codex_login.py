@@ -39,6 +39,11 @@ def make_login(folder: Path, login: Path) -> bool:
     return True
 
 
+def use_shared(pool: str) -> None:
+    """Let `pool` sign in with the shared login again: it no longer has the API key that kept it from it."""
+    shared_login_unused(LOGIN, pool).unlink(missing_ok=True)
+
+
 @dataclass(frozen=True)
 class CodexSignIn:
     """Make or remove Codex's login on the runner home `folder`: the shared one, or `pool`'s own (None: no pool)."""
@@ -64,7 +69,10 @@ class CodexSignIn:
                 and self.prompts.confirm(f"The ChatGPT login {login} is used before an API key. Remove it?")
             ):
                 login.unlink()
-        if everyone or self.pool is None:
+        if self.pool is None:
+            return
+        if everyone:  # the pool has no key of its own: a shared login made later is for it too
+            use_shared(self.pool)
             return
         unused = shared_login_unused(LOGIN, self.pool)  # the other pools keep the shared login
         unused.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -82,7 +90,7 @@ class CodexSignIn:
         """Remove the pool's own login, and what keeps it from the shared one."""
         if self.pool is not None and self.own is not None:
             self.own.unlink(missing_ok=True)
-            shared_login_unused(LOGIN, self.pool).unlink(missing_ok=True)
+            use_shared(self.pool)
 
     def sign_in(self, *, everyone: bool) -> None:
         """Make the login with `codex login --device-auth`, for the machine or the pool alone."""

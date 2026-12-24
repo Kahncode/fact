@@ -175,6 +175,35 @@ def test_a_pools_own_codex_key_wins_over_the_shared_login_until_it_is_removed(jo
     assert held_login("acme/docker", "codex/auth.json") == shared
 
 
+@pytest.mark.parametrize("replaced_by", ["env file", "shared key"])
+def test_a_pool_whose_own_codex_key_is_replaced_uses_the_shared_login_again(
+    joined: Home, person: Person, tmp_path: Path, replaced_by: str
+) -> None:
+    _runs_harnesses(joined, "codex")
+    person.answers = {"Then:": GIVE, "How does Codex": "api key", "CODEX_API_KEY (": "sk-own"}
+    _run("runner", "configure", "acme/docker")
+
+    if replaced_by == "env file":
+        env_file = tmp_path / "given.env"
+        env_file.write_text("DATABASE_URL=x\n", encoding="utf-8")
+        _run("runner", "configure", "acme/docker", "--env-file", str(env_file))
+    else:
+        person.answers = {
+            "Which harnesses": (CODEX,),
+            "Keep it?": False,
+            "How does Codex": "api key",
+            "CODEX_API_KEY (": "sk-shared",
+            "Use this CODEX_API_KEY": True,
+        }
+        _run(*JOIN)
+    assert "CODEX_API_KEY" not in _own(joined)
+
+    shared = joined.folder / "codex" / "auth.json"  # made later, for every pool
+    shared.parent.mkdir()
+    shared.write_text("login", encoding="utf-8")
+    assert held_login("acme/docker", "codex/auth.json") == shared
+
+
 def test_a_pool_turned_local_is_offered_the_installs_it_lacks(
     joined: Home, person: Person, machine: dict[str, str | None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
