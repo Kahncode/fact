@@ -280,7 +280,7 @@ A card holds:
 - **Pause** (destructive, `held`, opening an inline reason whose own Pause is destructive too) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
 - a `DataTable` of its runners, or the `factory` sketch's empty state with Connect a runner when there is none at all.
 
-The table has a row per runner: its machine id over its token's name, version and last seen (small, muted: `Runner 1 · 0.28.3 · seen 12 s ago`), Runs as (Docker or Local), slots, the runs it holds as links, its state chip, and **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`). A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way). The bin is no `destructive` fill: the card's Pause is its one red action, and a fill per row would compete with it.
+The table has a row per runner: its machine id over its token's name, version and last seen (small, muted: `Runner 1 · 0.28.3 · seen 12 s ago`), Runs as (Docker or Local), slots, the runs it holds as links, how each harness signs in (one line each, `Claude Code: subscription`, a missing one a small `waiting` chip, `Codex: missing`), its state chip, and **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`). A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way). The bin is no `destructive` fill: the card's Pause is its one red action, and a fill per row would compete with it.
 
 ### OnboardingSteps
 

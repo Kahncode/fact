@@ -171,7 +171,8 @@ Why a table of its own: `audit_log.actor` is a person and never empty, and makin
 - `shared`, `stopped`: whether other pools share its slots, and whether it said it stopped.
 - `slots`, `free`, `taken`: what it advertised, and the starts given to it since, so capacity is `free - taken` until the next heartbeat.
 - `hold`: why it advertises no free slot, such as Docker being down.
-- `harness_sign_ins`: by harness the machine runs, `subscription`, `api key` or `missing`, never a value. It replaced `missing_secrets`, which stays unused because dropping a column is a breaking migration.
+- `harness_sign_ins`: by harness the machine runs, `subscription`, `api key` or `missing`, never a value.
+- `missing_secrets`: unused, and kept because dropping a column is a breaking migration.
 
 ## History is kept
 
