@@ -4,30 +4,38 @@ Chat: a person talks a gate through with an agent before answering it (`docs/spe
 A built-in workflow: its run is the gated run's project's own, of the gate's chat task
 `fact:<project>/gate-<run id>.<gate id>`, one per gate, whose page Chat on the gate's card opens; the person's first
 message starts the run and is its first turn's prompt (`RunInput.resume_message`, `fact.api.gate_chats`). It runs on
-the project's runner and pool, at its cost. Its light workspace holds the project's repositories on the gated run's
-pushed branch, nothing of them run, in the pool's shared light sandbox as any chat's.
+the project's runner and pool, at its cost, in the pool's shared light sandbox as any chat's.
 
 One `Interactive` step on fact's prompt `chat`, opened on the API's context (`RunInput.opening_context`: the task,
-its conversation, the gate's question, the gated run's steps, outputs and PRs, its untrusted text wrapped as data). The
-agent reads and searches, nothing else (`AGENT_TOOLS`): it changes no file, so its turns push nothing (`writes=False`),
-and the workflow posts nothing. Each answer may carry the gate's proposed answer (`ProposedAnswer`), which the person
-edits in the chat and sends as their own answer to the gate. The session takes the long wait between messages, so
-leaving and coming back continues it, a worker restart too. It ends once its gate does (answered, or its run ended):
-the API stops it. Its end notifies no one and reports nothing to its task (`notify_end`).
+its conversation, the gate's question, the gated run's steps, outputs and PRs, its untrusted text wrapped as data). Each
+answer may carry a proposal: the gate's answer alone (`Proposal.gate_answer`), which the person edits in the chat and
+sends to the gate as their own; or, when they ask for new tasks or a spec change, a plan.
+
+It is a planning session (`planning`), whose plan is about the gated run's task (`RunInput.plan_task`). Its light
+workspace holds the project's repositories, each on the session's own work branch from the default branch
+(`fact/plan/gate-<...>`); the gated run's branch is only read, as `origin/<branch>` (`RunInput.task_branch`). Each turn
+checkpoints the spec changes to the work branch, and **Commit plan** (`commit_plan`) lands them, writes the tasks and
+does what the plan says of the gated run's task: answer its gate, stop its run, or neither.
+
+An idle stop or Pause keeps the draft, and the next message resumes it. It ends once its gate does (answered, or its run
+ended): the API stops it and discards what it did not commit. Its end notifies no one and reports nothing to its task
+(`notify_end`).
 """
 
-from fact.sdk import Interactive, ProposedAnswer, Workflow, claude_code, workflow
+from fact.sdk import Interactive, Proposal, Workflow, claude_code, workflow
 
-AGENT_TOOLS = ("Read", "Glob", "Grep")  # reads the run's branch: no edit, no shell, no git
+# Read, search and edit files, and run git: no general shell, so nothing of the repositories runs (Claude Code's names)
+AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
 
 
 @workflow("chat")
 class Chat(Workflow):
-    light_workspace = True  # the agent reads the repositories, nothing of them runs
+    light_workspace = True  # the agent reads, searches, edits files and runs git: no setup, nothing executed
+    planning = True  # checkpoints push the session's own work branch, never the gated run's; only the commit lands it
     notify_end = False  # it ends with its gate: no notification, nothing reported to its task
     harness = claude_code(model="opus", tools=AGENT_TOOLS)
 
-    chat = Interactive("Talk the gate through", prompt="chat", output=ProposedAnswer, writes=False)
+    chat = Interactive("Talk the gate through", prompt="chat", output=Proposal)
 
     async def steps(self) -> None:
-        await self.chat(self.input.opening_context)
+        await self.chat(self.input.opening_context, commit=self.commit_plan)

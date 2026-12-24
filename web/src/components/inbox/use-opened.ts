@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { notificationQuery, runQuery } from "@/api/queries";
 import { useInboxActions, type Decision } from "@/components/inbox/actions";
 import { gateOf, type Notification } from "@/components/inbox/model";
+import { usePlanConfirm } from "@/components/needs-you/use-plan-confirm";
 import { noteTooLong } from "@/lib/gate-note";
 
 /** Mark the opened item read once, when it is opened unread by one who may (read is the item's, for everyone). */
@@ -76,6 +77,7 @@ export function useOpened(
     setStopping(false);
   }
   const { answer, markRead } = useInboxActions();
+  const { ask, asking, confirm } = usePlanConfirm();
   const run = useQuery({ ...runQuery(opened?.run_id ?? ""), enabled: Boolean(opened?.run_id) });
   const writable = opened !== undefined && writes(opened);
   const onRead = useCallback((item: Notification) => {
@@ -101,10 +103,10 @@ export function useOpened(
     const openNext = () => {
       onSelect(next(id));
     };
-    answer.mutate(
-      { runId: opened.run_id, gateId, decision, note: note.trim() },
-      { onSuccess: openNext },
-    );
+    const gate = { runId: opened.run_id, gateId };
+    ask(gate, decision, () => {
+      answer.mutate({ ...gate, decision, note: note.trim() }, { onSuccess: openNext });
+    });
   };
   /** The inbox's keys on the open gate: `a` its card's primary action, `x` its Stop (a choice's second button). */
   const press = (key: "a" | "x") => {
@@ -131,7 +133,8 @@ export function useOpened(
     decidable,
     stopping,
     setStopping,
-    answering: answer.isPending ? answer.variables.decision : undefined,
+    answering: answer.isPending ? answer.variables.decision : asking,
+    confirm,
     error,
   };
 }

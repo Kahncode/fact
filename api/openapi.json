@@ -2474,6 +2474,11 @@
             "title": "Gate Run Id",
             "type": "string"
           },
+          "holds_plan": {
+            "default": false,
+            "title": "Holds Plan",
+            "type": "boolean"
+          },
           "human_need": {
             "anyOf": [
               {
@@ -2512,6 +2517,10 @@
             "default": false,
             "title": "Running",
             "type": "boolean"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
           }
         },
         "required": [
@@ -2519,6 +2528,7 @@
           "project",
           "gate_run_id",
           "gate_project",
+          "task_key",
           "gate_id",
           "gate_open",
           "question"
@@ -4827,12 +4837,22 @@
         "type": "object"
       },
       "PlanEnding": {
-        "description": "What the API does with a committed plan's task beyond the tracker writes (`fact.api.routers.plan_endings`).\n\n`run_id` is the committing planning run; `subject` and `answer` are its proposal's.",
+        "description": "What the API does with a committed plan's task beyond the tracker writes (`fact.api.routers.plan_endings`).\n\n`run_id` is the committing planning run; `subject`, `answer` and `gate_answer` (a gate's chat's) are its proposal's.",
         "properties": {
           "answer": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/TaskAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gate_answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposedAnswer"
               },
               {
                 "type": "null"
@@ -6333,6 +6353,27 @@
           }
         },
         "title": "ProjectWorkflows",
+        "type": "object"
+      },
+      "ProposedAnswer": {
+        "description": "The answer a gate's chat proposes: its decision and the instructions for the run.\n\nThe person edits it and sends it as their own answer, its instructions the answer's note (`GateAnswer.note`), or\ncommits it with the plan it goes with (`Proposal.gate_answer`).",
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/GateDecision",
+            "description": "`approve` resumes the run with the instructions; `reject` declines"
+          },
+          "instructions": {
+            "default": "",
+            "description": "What the run's next session should do, agreed with the person: the gate's answer, whole",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ProposedAnswer",
         "type": "object"
       },
       "PublicTemporalOut": {

@@ -3,10 +3,12 @@ import { createContext, useContext } from "react";
 import type { IconName } from "@/lib/icons";
 
 // The session page's variants (docs/spec/ui-chats.md, Planning view; AI edit; Chats): planning a task, AI edit of a
-// project's `.fact/`, and a gate's chat, whose answer the person sends to the gate (docs/spec/asking-a-person.md). One page, every component shared: the variant decides only the panel, the main
-// action and the words, which every component reads here (`useSessionCopy`) rather than taking them as props.
+// project's `.fact/`, and a gate's chat, whose answer the person sends to the gate (docs/spec/asking-a-person.md), or
+// whose plan they commit as planning's once it has one (`gate_plan`). One page, every component shared: the variant
+// decides only the panel, the main action and the words, which every component reads here (`useSessionCopy`) rather than
+// taking them as props.
 
-export type SessionVariant = "planning" | "edit" | "gate";
+export type SessionVariant = "planning" | "edit" | "gate" | "gate_plan";
 
 export interface SessionCopy {
   /** Who answers in the conversation. */
@@ -31,19 +33,24 @@ export interface SessionCopy {
   discardStays: string;
 }
 
+/** What Commit plan says, in a planning chat and in a gate's. */
+const COMMIT_PLAN = {
+  commit: "Commit plan",
+  commitIcon: "done",
+  committing: "Committing the plan",
+  commitFailed: "The plan was not committed",
+  committed: "Plan committed",
+  done: "Committed",
+  changes: "Spec changes",
+  noChange: "No spec change yet",
+  noChangeWords: "Blank pages, for now.",
+} as const;
+
 export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
   planning: {
     agent: "Planner",
     composer: "Message the planner",
-    commit: "Commit plan",
-    commitIcon: "done",
-    committing: "Committing the plan",
-    commitFailed: "The plan was not committed",
-    committed: "Plan committed",
-    done: "Committed",
-    changes: "Spec changes",
-    noChange: "No spec change yet",
-    noChangeWords: "Blank pages, for now.",
+    ...COMMIT_PLAN,
     discardStays:
       "The conversation and the runs stay, as history. You can start a new session on the task afresh.",
   },
@@ -75,6 +82,13 @@ export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
     noChange: "No proposal yet",
     noChangeWords: "Talk first, answer later.",
     discardStays: "The conversation and the runs stay, as history.",
+  },
+  gate_plan: {
+    agent: "Agent",
+    composer: "Message the agent",
+    ...COMMIT_PLAN,
+    discardStays:
+      "The conversation and the runs stay, as history. The gate still waits for its answer.",
   },
 };
 

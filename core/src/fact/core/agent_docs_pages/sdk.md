@@ -256,7 +256,7 @@ Members:
 ## `Proposal`
 
 ```python
-class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>) -> None
+class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None) -> None
 ```
 
 The tasks to create and the edits to existing ones; every ref it names is one of its tasks, with no cycle.
@@ -273,8 +273,8 @@ class ProposedAnswer(*, decision: <enum 'GateDecision'>, instructions: typing.An
 
 The answer a gate's chat proposes: its decision and the instructions for the run.
 
-The person edits it and sends it as their own answer, its instructions the answer's note (`GateAnswer.note`;
-`docs/spec/asking-a-person.md`, Talking it through).
+The person edits it and sends it as their own answer, its instructions the answer's note (`GateAnswer.note`), or
+commits it with the plan it goes with (`Proposal.gate_answer`).
 
 ## `RefusedCredentialError`
 

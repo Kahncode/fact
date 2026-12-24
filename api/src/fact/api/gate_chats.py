@@ -4,13 +4,13 @@ A gate's chat (`docs/spec/asking-a-person.md`, Talking it through): a person tal
 A gate has one chat, its *chat task*: an internal task of the gated run's project,
 `fact:<project>/gate-<run id>.<gate id>` (`fact.core.tasks.gate_chat_name`), whose workflow is fact's built-in `chat`.
 Its runs are the project's own (`runs.built_in`: its pool, its cost, its people), in a light workspace of its
-repositories on the gated run's branch (`fact.api.run_start_internal`), read-only. A gate of a run of the factory
-project's has no chat: it has no repositories. Chat opens its page and starts nothing: the person's first message starts a
-new run on the gate's context (`fact.api.gate_chat_context`), and a chat run still open takes their next messages.
+repositories on the chat's own work branch, the gated run's branch only read (`fact.api.run_start_internal`).
+A gate of a run of the factory project's has no chat: it has no repositories. Chat opens its page and starts nothing:
+the person's first message starts a new run on the gate's context (`fact.api.gate_chat_context`), and a chat run still
+open takes their next messages.
 
-It ends with its gate. Once the gate's step finishes (answered from the chat, the card or anywhere else) or its run
-ends, `close_chats` closes the chat task `completed`, which takes it out of the Chats list, and `end_chats` stops its
-open run, whose end notifies no one (the workflow's `notify_end`).
+It is a planning session, whose proposal is the gate's answer or a plan (`fact.core.proposal`), and ends with its gate
+(`fact.api.gate_chat_ends`).
 """
 
 from dataclasses import dataclass
@@ -18,25 +18,18 @@ from typing import Any
 
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
-from fact.api.planning_sessions import COMPLETED, close_session_task
 from fact.api.run_start import ACTIVE_STATUSES
-from fact.api.temporal import run_client
 from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
 from fact.core.factory_project import is_factory
-from fact.core.logging import get_logger
 from fact.core.models import Project, Run, Step
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import gate_chat_name, gate_of_chat, internal_key
+from fact.core.tasks import gate_chat_name, internal_key
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.datastructures import State
 
-log = get_logger(__name__)
-
-GATE_CLOSED = "gate closed"  # the stop reason of a chat whose gate was answered, or whose run ended
 CHAT_TITLE = "Talk through gate {gate_id} of {task}"
 
 
@@ -125,61 +118,3 @@ async def chat_task(session: AsyncSession, gate: Gate) -> MirroredTask:
     if (row := await find(session, key)) is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Could not create the chat of gate {gate.gate_id}")
     return row
-
-
-async def close_chats(session: AsyncSession, run_id: str, gate_id: str | None = None) -> list[Run]:
-    """
-    Close the open chat tasks of the run's gate `gate_id` (None: of every gate of the run); return their open runs.
-
-    The caller commits, then ends those runs (`end_chats`).
-    """
-    run = await session.get(Run, run_id)
-    project = await session.get(Project, run.project_id) if run is not None else None
-    if project is None:
-        return []
-    start = chat_key(project.name, run_id, gate_id or "")
-    query = select(MirroredTask).where(
-        MirroredTask.project == project.name,
-        MirroredTask.key.startswith(start, autoescape=True),
-        MirroredTask.state == "open",
-    )
-    rows = [row for row in await session.scalars(query) if _of_gate(row.key, run_id, gate_id)]
-    runs: list[Run] = []
-    for row in rows:
-        await close_session_task(session, row, COMPLETED)
-        open_runs = select(Run).where(func.lower(Run.task_key) == row.key.lower(), Run.status.in_(ACTIVE_STATUSES))
-        runs += list(await session.scalars(open_runs))
-    return runs
-
-
-async def answered_gate_chats(session: AsyncSession, step: Step, was: str) -> list[str]:
-    """Close the chat of a gate whose step just finished (`close_chats`); return its open runs to stop."""
-    gate_id = (step.outputs or {}).get("gate_id")
-    if step.executor != StepExecutor.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED:
-        return []
-    return [chat.id for chat in await close_chats(session, step.run_id, gate_id)] if isinstance(gate_id, str) else []
-
-
-def _of_gate(key: str, run_id: str, gate_id: str | None) -> bool:
-    gate = gate_of_chat(key)
-    return gate is not None and gate[0] == run_id and (gate_id is None or gate[1] == gate_id)
-
-
-async def end_chats(state: State, run_ids: list[str]) -> None:
-    """
-    Stop each of the chats' open runs `run_ids` (`GATE_CLOSED`), in a session of its own (a background task's).
-
-    Best effort: a run Temporal does not stop is closed already as a chat, and only waits for a message no one sends.
-    """
-    async with state.sessions() as session:
-        for run_id in run_ids:
-            run = await session.get(Run, run_id)
-            if run is None:
-                continue
-            try:
-                client = await run_client(state.temporal, session, state.settings, run)
-                await client.get_workflow_handle(run.workflow_id).cancel(reason=GATE_CLOSED)
-            except Exception as exc:  # noqa: BLE001 - logged; the gate's answer stands whatever happens here
-                log.warning("gate_chat_not_stopped", run_id=run_id, error=str(exc))
-                continue
-            log.info("gate_chat_stopped", run_id=run_id, task_key=run.task_key)

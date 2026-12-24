@@ -4,7 +4,7 @@ The workflows that ship with fact and run on any project (`*.py`, each with its 
 
 - `edit.py`: AI edit, an interactive session in which a project's admin changes the project's `.fact/` with an agent and gets a PR to merge. Its tasks (`fact:<project>/edit-<n>`) name it, so they never route.
 - `analyze.py`: an experiment's analysis. One read-only session reads the exposed runs and answers the report. Its tasks (`fact:<project>/analyze-<experiment>`) name it too.
-- `chat.py`: a gate's chat. A person talks a gate through with a read-only agent on the gated run's branch, which proposes the gate's answer. Its tasks (`fact:<project>/gate-<run id>.<gate id>`) name it too.
+- `chat.py`: a gate's chat. A person talks a gate through with an agent that proposes the gate's answer or, when they ask for new tasks or a spec change, a plan. It is a planning session on its own work branch, and only reads the gated run's. Its tasks (`fact:<project>/gate-<run id>.<gate id>`) name it too.
 
 ## Rules
 

@@ -13,10 +13,11 @@ import {
   type Applied,
   type Proposal,
 } from "@/lib/proposal";
+import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's Tasks tab (docs/spec/ui-chats.md, Planning view): the proposed tasks as cards
 // (DESIGN.md, Components: `ProposalCard`), indented under their parent, each new or edited, with its planned/ready
-// toggle, chips, and its body with Edit, Ask the planner about this and Remove. Every change stores the whole proposal
+// toggle, chips, and its body with Edit, Ask the agent about this and Remove. Every change stores the whole proposal
 // through the `edit` action; the planner hears of it on its next turn. Once committed, the cards link the tasks created.
 
 /** A committed session's Tasks tab with no proposal at hand: the tasks its commit created and edited. */
@@ -57,10 +58,18 @@ function SubjectLine({
   const answer = proposal.answer?.action;
   const said = {
     stays: <>The commit leaves {task} as it is: its hold or its gate still waits for an answer.</>,
-    goes_on: answer && (
+    goes_on: proposal.gate_answer ? (
       <>
-        The commit also answers {task}: {ANSWERED[answer]}
+        The commit also answers the gate {task} waits at:{" "}
+        {proposal.gate_answer.decision === "approve" ? "Go on" : "Decline"}, with the instructions
+        above.
       </>
+    ) : (
+      answer && (
+        <>
+          The commit also answers {task}: {ANSWERED[answer]}
+        </>
+      )
     ),
     waits: (
       <>
@@ -96,7 +105,7 @@ export function ProposalTasks({
 }: {
   project: string;
   runId: string;
-  /** The session's own task, which the commit's subject says what becomes of. */
+  /** The session's own task (a gate's chat's: the gated run's), which the commit's subject says what becomes of. */
   sessionKey: string;
   proposal: Proposal | undefined;
   /** The run's `tasks` output: what its commit wrote. */
@@ -106,6 +115,7 @@ export function ProposalTasks({
   onAsk: (about: string) => void;
 }) {
   const edit = useEditProposal(runId);
+  const agent = useSessionCopy().agent.toLowerCase();
   if (!proposal || proposal.create.length + proposal.edit.length === 0) {
     if (written) return <CommittedTasks project={project} written={written} />;
     return (
@@ -121,7 +131,7 @@ export function ProposalTasks({
     <div className="flex flex-col gap-3">
       {editable && (
         <p className="text-xs text-muted-foreground">
-          Your edits reach the planner with your next message.
+          Your edits reach the {agent} with your next message.
         </p>
       )}
       {edit.error && (

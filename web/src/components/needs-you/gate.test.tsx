@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { LIMITS } from "@/api/limits";
 import { renderWithRouter } from "@/test/render";
-import { GateCard } from "@/components/needs-you/gate";
+import { GateCard, OwnGate } from "@/components/needs-you/gate";
 import type { ChoiceLabels } from "@/components/needs-you/gate-choice";
 import type { Decision } from "@/components/needs-you/gate-fields";
 import { http, server } from "@/test/server";
@@ -139,6 +139,8 @@ test.each([
           gate_project: "acme",
           gate_id: params.gate_id,
           gate_open: true,
+          task_key: "gh:acme/app#7",
+          holds_plan: false,
           question: "Ship it?",
           human_need: need,
         });
@@ -153,6 +155,8 @@ test.each([
           gate_project: "acme",
           gate_id: params.gate_id,
           gate_open: true,
+          task_key: "gh:acme/app#7",
+          holds_plan: false,
           question: "Ship it?",
           human_need: need,
         });
@@ -185,3 +189,39 @@ test.each([
     expect(started).toEqual([]);
   },
 );
+
+test("answering a gate whose chat holds a plan asks first, and sends the answer only once confirmed", async () => {
+  const answers: unknown[] = [];
+  server.use(
+    http.get("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ params, response }) =>
+      response(200).json({
+        key: "fact:acme/gate-r1.needs_human-1",
+        project: "acme",
+        run_id: "c1",
+        running: false,
+        gate_run_id: params.run_id,
+        gate_project: "acme",
+        task_key: "gh:acme/app#7",
+        gate_id: params.gate_id,
+        gate_open: true,
+        question: "Ship it?",
+        human_need: null,
+        holds_plan: true,
+      }),
+    ),
+    http.post("/api/v1/runs/{run_id}/gates/{gate_id}", async ({ params, request, response }) => {
+      answers.push(await request.json());
+      return response(200).json({ run_id: params.run_id, human_touches: 1 });
+    }),
+  );
+  renderWithRouter(
+    <OwnGate project="acme" runId="r1" gateId="needs_human-1" question="Ship it?" need={null} />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+  const dialog = await screen.findByRole("dialog", { name: "Discard the chat's plan?" });
+  expect(answers).toEqual([]);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Answer the gate" }));
+
+  await expect.poll(() => answers).toEqual([{ decision: "approve", note: "" }]);
+});

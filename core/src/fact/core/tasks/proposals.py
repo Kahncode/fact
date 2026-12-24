@@ -238,16 +238,19 @@ async def apply(  # noqa: PLR0913 - the session's task and what it is
     *,
     idea: bool = False,
     human: bool = False,
+    gate: bool = False,
 ) -> ApplyResult:
     """
     Write `proposal` through `writer`: the tasks to create in dependency order, then the edits, then its subject.
 
-    `task_key` is the planning session's own task (`idea`, `human`: it is one): a proposal whose subject does not fit it is
-    refused (`ValueError`, `subject_refusal`) before anything is written; one that replaces it closes it last, one that
-    makes it wait links it to each task created.
+    `task_key` is the planning session's own task (`idea`, `human`: it is one; `gate`: a gate's chat's,
+    the gated run's): a proposal whose subject does not fit it is refused (`ValueError`, `subject_refusal`) before
+    anything is written; one that replaces it closes it last, one that makes it wait links it to each task created.
     """
-    if task_key is not None and (problem := subject_refusal(proposal, task_key, idea=idea, human=human)) is not None:
-        raise ValueError(problem)
+    if task_key is not None:
+        problem = subject_refusal(proposal, task_key, idea=idea, human=human, gate=gate)
+        if problem is not None:
+            raise ValueError(problem)
     keys: dict[str, str] = {}
     dropped: dict[str, list[str]] = {}
     ordered = proposal.ordered()
