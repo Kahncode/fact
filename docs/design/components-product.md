@@ -83,7 +83,7 @@ When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.
 
 `tasks/more-keys` and `foldKeys` (`web/src/lib/task-waits.ts`). A task can wait on dozens of others, and what names them stays small:
 
-- **On a line** (a Tasks row's detail, a queue place, a proposed task's card): the first three, then "+9 more", whose tooltip lists the rest, each with its status dot where the line shows one.
+- **On a line** (a Tasks row's detail, a queue place, a proposed task's card): the first three, then "+9 more", whose tooltip lists the rest, each with its status dot where the line shows one. In a table they stay on one line, so the row's height never depends on them.
 - **In the task page's sidebar**: the first five, one per line, then **Show all 14**, which opens the list in place, and **Show fewer**.
 
 One task alone is never folded: "+1 more" would be as wide as its key.

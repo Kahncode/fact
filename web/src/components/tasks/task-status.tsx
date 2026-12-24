@@ -94,7 +94,8 @@ function Detail({ detail, project, own }: { detail: StatusDetail; project: strin
     case "blocks":
     case "keys":
       return (
-        <span className="flex flex-wrap items-center gap-x-2">
+        // one line in a table, however narrow its column would get; a narrow window's item wraps
+        <span className="flex flex-wrap items-center gap-x-2 lg:flex-nowrap lg:whitespace-nowrap">
           {detail.lineType === "after" && "after"}
           {detail.lineType === "blocks" && "blocks"}
           <WaitedOnKeys project={project} keys={detail.keys} own={own} />
