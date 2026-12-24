@@ -11,7 +11,7 @@ fact's own testing rules. They add to the general ones, and win where they diffe
 - **Read, not tested**: the values of `fact.yaml` and `.fact/*`, what Pydantic, FastAPI (422s), SQLAlchemy, Typer, httpx and Temporal guarantee, and the wording of prompts. Text that is the product (a PR body, a handoff note) gets one golden test per renderer.
 - **Behavior shared by many callers** (an unknown run is non-retryable, an API that is down exits 1, a failed best-effort step leaves the run going) is tested once, where it is implemented; variants are one `pytest.mark.parametrize` table.
 - **Real over mocked** means real SQLite with migrations, real git repositories, Temporal's time-skipping environment and `httpx.MockTransport` fakes that keep state. Only what is slow or outside (GitHub, Claude) is faked.
-- A new page in `web/` joins `PAGES` (`web/e2e/pages.ts`): `themes.spec.ts` renders each in both themes, and `widths.spec.ts` checks that it holds at 390 and 768 px.
+- A new page in `web/` joins `PAGES` (`web/e2e/pages.ts`): `themes.spec.ts` renders each in both themes, and `widths.spec.ts` checks that it holds at 390 and 768 px. A public page also joins that check's signed-out list.
 
 ## Independent
 
