@@ -29,6 +29,7 @@ import { HomeInboxPage } from "@/routes/inbox";
 import { LoginPage } from "@/routes/login";
 import { NewProjectPage } from "@/routes/new-project";
 import { ProjectsPage } from "@/routes/projects";
+import { parseProjectsSearch } from "@/lib/projects-search";
 import { LOGIN_PATH } from "@/lib/session";
 
 // Pages and URLs (docs/spec/ui.md): `/` (what needs you and your projects),
@@ -55,7 +56,16 @@ const loginRoute = createRoute({
 const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/projects",
-  component: ProjectsPage,
+  validateSearch: parseProjectsSearch,
+  component: function ProjectsRoute() {
+    const navigate = projectsRoute.useNavigate();
+    return (
+      <ProjectsPage
+        search={projectsRoute.useSearch()}
+        onSearchChange={(search) => void navigate({ search })}
+      />
+    );
+  },
 });
 
 const newProjectRoute = createRoute({

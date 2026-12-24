@@ -72,11 +72,15 @@ The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](tas
 
 Rows have no actions, so a run starts only where the task is in view.
 
+Below 1024 px each view is a list (`DataList`, from the same columns): a task's title, then its status with its detail, its key, its priority, what the view adds (when it closed; its next fire, cron and last run) and its runs' totals. Its type is left out. All tasks and Finished put their filters in the Filters sheet (`components/filters.tsx`), over the same address (`lib/filters-on.ts` names those that are on). The Queue and Scheduled have none and keep their own order. The notice linking the same search in the tracker shows only once a search is typed. Home's finished tasks and a task's runs, wherever they show, are the same lists.
+
 A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
 
 What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate and a task held for a person, the failure cap included, show as Needs you.
 
 A task's page shows fact's copy first, then the tracker's live text, and says which parts are still being read. The description is shown whole and never parsed. Everything fact does not control is edited in the tracker.
+
+On a narrow window the sidebar's fields come last, in one Details card, editable as on a wide one.
 
 Run now is off with its reason while the task cannot start. It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead.
 
@@ -87,6 +91,8 @@ A task's run time is machine time, never wall time, and a cost fact does not kno
 ## Runs
 
 The Runs tab lists a project's runs, 50 a page, in progress first. It asks for one row more than it shows, to know whether another page follows. A column header sorts the page shown.
+
+Below 1024 px each run is an item: its task's title, then its status and stage, its task's key, its time and its cost. The Filters sheet also orders every run by cost or time, with the address's `sort`, which Insights links set too: alone it shows as the order, never as a From Insights chip.
 
 Its own date filter is in local days on the run's creation. A link from Insights counts UTC days, as Insights does, on the time that number is about: the creation, the merge, the run's end, or the days its steps cost something. What the link set shows as removable chips.
 
@@ -227,7 +233,7 @@ Pause or resume the project, make it public or private, delete it. Making it pub
 
 ## Projects and New project
 
-The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted from the open notifications, one per task as the Inbox groups them; the rest comes from one read of every project's activity.
+The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted from the open notifications, one per task as the Inbox groups them; the rest comes from one read of every project's activity. The state filter and the order are in the address (`?state=paused&sort=cost`, `lib/projects-search.ts`). The order is picked in the Filters sheet below 1024 px, where the projects are a list; on a wide window a column header sorts instead.
 
 New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and never where they run, which Connect a runner settles.
 

@@ -58,23 +58,26 @@
   };
   const desktop = (state) => page(pageHead("Runs") + `<div class="stack" style="gap:16px">${BODY[state]()}</div>`);
 
-  const listRow = (r) => ({ title: title(r.task), facts: [dot(r.status), r.step, mono(r.task), r.time, r.cost], to: ["run", stateOf(r)] });
+  const GOING = { running: "Running · ", waiting: "Waiting · " };
+  const stage = (r) => (GOING[r.status] ?? "") + r.step + (r.held ? ` ${r.held}` : "");
+  const chipOn = (label, value) => `<button class="fx-filter" aria-pressed="true" aria-label="Remove ${label}: ${value}">${label}: ${value}${icon("close")}</button>`;
+  const listRow = (r) => ({ title: title(r.task), facts: [dot(r.status), stage(r), taskRef(r.task), ...(r.time === "—" ? [] : [r.time]), mono(r.cost + (r.unknown ? "+?" : ""))], end: "", to: ["run", stateOf(r)] });
   const filterSheet = () =>
-    sheet([{ title: "Filters" }, { html: `<div class="stack" style="padding:0 12px 8px">${choice("Status")}${choice("Outcome")}${choice("Started by")}<span class="fx-label">Workflow</span>${["plan", "report", "standard"].map((w) => checkbox(w, w !== "report")).join("")}${btn("Clear filters", { variant: "link", size: "sm" })}</div>` }], "Filters");
+    sheet([{ title: "Filters" }, { html: `<div class="stack" style="padding:0 12px 8px">${choice("Status")}${choice("Outcome")}${choice("Started by")}<span class="fx-label">Workflow</span>${["plan", "report", "standard"].map((w) => checkbox(w, w !== "report")).join("")}${labeled("From", field("dd/mm/yyyy", { size: "sm" }))}${labeled("To", field("dd/mm/yyyy", { size: "sm" }))}${choice("Order", "In progress first")}${btn("Clear filters", { variant: "link", size: "sm" })}${btn("Show results", { variant: "default" })}</div>` }], "Filters");
   const PHONE = {
     Runs: () => list(RUNS.map(listRow)),
-    Filtered: () => `<span class="row">${tag("status: finished ✕")}${tag("outcome: failed ✕")}</span>` + list(failed.map(listRow)),
+    Filtered: () => `<span class="row">${chipOn("Status", "finished")}${chipOn("Outcome", "failed")}</span>` + list(failed.map(listRow)),
     "From Insights": () => fromInsights() + list(failed.map(listRow)),
     "Workflow filter open": () => list(RUNS.map(listRow)) + filterSheet(),
-    "No match": () => `<span class="row">${tag("status: waiting ✕")}</span>` + noMatch("No runs match these filters."),
+    "No match": () => `<span class="row">${chipOn("Status", "waiting")}${chipOn("From", "2026-12-01")}</span>` + noMatch("No runs match these filters."),
     Empty: () => empty("boat", "No runs yet", "Smooth sailing.", "page"),
     Loading: () => loading("Loading the runs…"),
     Error: () => errorBox("Could not load the runs."),
     "Many runs": () => showing(51, 59, "1,284") + list(RUNS.map(listRow)) + pager(2),
   };
   const phone = (state) => {
-    const on = ["Filtered", "No match", "From Insights"].includes(state);
-    const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Runs</h2>${btn(on ? `Filters ${mono("<b>2</b>")}` : "Filters", { icon: "filter" })}</div>`;
+    const on = { Filtered: 2, "No match": 2, "From Insights": 1, "Workflow filter open": 1 }[state];
+    const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Runs</h2>${btn(on ? `Filters ${mono(`<b>${on}</b>`)}` : "Filters", { icon: "filter" })}</div>`;
     return head + PHONE[state]();
   };
 
