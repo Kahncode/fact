@@ -4,8 +4,8 @@ analysis requests and scoring run targets: the analyses that wait for their scor
 Additive: two new tables.
 
 Revision ID: 6f2a8c4e0b79
-Revises: 4b8d1f7a3e62
-Create Date: 2026-12-24 21:00:00.000000
+Revises: 5a1c8e3b7d94
+Create Date: 2026-12-24 22:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "6f2a8c4e0b79"
-down_revision: str | None = "4b8d1f7a3e62"
+down_revision: str | None = "5a1c8e3b7d94"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
