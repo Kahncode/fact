@@ -195,4 +195,4 @@ Compare forces a variant on its runs, as [Run on a task](#run-on-a-task) does on
 
 Every reader of a project reads its benchmarks, experiments and scorers, an anonymous visitor of a public project included. Their other routes need write access, and Ship and Stop an admin.
 
-`GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which lists work out every item's points, arms and costs.
+`GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.
