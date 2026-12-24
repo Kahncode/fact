@@ -8,10 +8,10 @@ code: `example/demo` is the seeded project's home, `example/shop` can be registe
 
 `example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned, #4
 a human task, due (`fact.api.human_tasks`); their reads are the REST ones a task's page and a start make, and adding or
-removing a label changes the issue (Mark ready), as closing it does (Done on #4, Drop). Its only GraphQL is
-the history a start reads for the issue's trust (`fact.core.tasks.issue_trust`): every issue written and marked ready
-by `MAINTAINER`, a maintainer of `example/demo`. So `mirror_tasks` writes them into the task mirror as the task sync
-would, trusted, for the Tasks page's list.
+removing a label changes the issue (Mark ready), as closing it does (Done on #4, Drop). Its GraphQL
+(`seeded_graphql.py`) answers the history a start reads for the issue's trust and the mirror's read after each write:
+every issue written and marked ready by `MAINTAINER`, a maintainer of `example/demo`. So `mirror_tasks` writes them
+into the task mirror as the task sync would, trusted, for the Tasks page's list.
 """
 
 import json
@@ -29,6 +29,7 @@ from fact.core.github import GitHubApp
 from fact.core.github import app as github_app
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import priority, work_type
+from seeded_graphql import MAINTAINER, graphql_answer
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 OWNER = "example"
@@ -56,7 +57,6 @@ task_source:
 """
 
 TASKS_REPO = f"{OWNER}/demo"
-MAINTAINER = "seeded-maintainer"
 HEAD_SHA = "5f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3921"  # every repository's default branch head and merge base
 TASK_BODY = """Show the project's open tasks in the UI, with a page for each one.
 
@@ -107,6 +107,7 @@ def _issues() -> dict[int, dict[str, Any]]:
             "repository_url": f"https://api.github.com/repos/{TASKS_REPO}",
             "sub_issues_summary": {"total": 0},
             "blocked_by": blocked_by,
+            "updated_at": datetime.now(UTC).isoformat(),
         }
         for n, (title, labels, body, blocked_by) in issues.items()
     }
@@ -129,6 +130,7 @@ def _label_write(request: httpx.Request, issue: dict[str, Any], rest: list[str])
     if not rest and request.method == "PATCH":  # Done on a human task, Drop: the issue closes
         change = json.loads(request.content)
         issue["state"], issue["state_reason"] = change.get("state", "open"), change.get("state_reason")
+        issue["updated_at"] = datetime.now(UTC).isoformat()
         return httpx.Response(200, json=_rest(issue))
     if rest == ["comments"] and request.method == "POST":  # Drop's comment
         return httpx.Response(201, json={"id": 1})
@@ -139,6 +141,7 @@ def _label_write(request: httpx.Request, issue: dict[str, Any], rest: list[str])
     else:
         return _not_found()
     issue["labels"] = [{"name": n} for n in names]
+    issue["updated_at"] = datetime.now(UTC).isoformat()
     return httpx.Response(200, json=issue["labels"])
 
 
@@ -155,22 +158,6 @@ def _issue_answer(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> 
     return _label_write(request, issue, parts[1:])
 
 
-def _history(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> httpx.Response:
-    """Answer a start's GraphQL read of an issue's history: `MAINTAINER` wrote it and applied `fact:ready`."""
-    body = json.loads(request.content)
-    if "issue(number: $number)" not in body["query"]:
-        return _not_found()
-    actor = {"__typename": "User", "login": MAINTAINER}
-    label = {"__typename": "LabeledEvent", "createdAt": "2026-11-01T00:00:00Z", "actor": actor}
-    node = {
-        "author": actor,
-        "timelineItems": {"nodes": [{**label, "label": {"name": "fact:ready"}}]},
-        "userContentEdits": {"totalCount": 0, "nodes": []},
-    }
-    found = node if body["variables"]["number"] in issues else None
-    return httpx.Response(200, json={"data": {"repository": {"issue": found}}})
-
-
 def _permission(path: str) -> httpx.Response:
     login = path.rsplit("/", 2)[-2]
     return httpx.Response(200, json={"permission": "write" if login == MAINTAINER else "read"})
@@ -179,7 +166,7 @@ def _permission(path: str) -> httpx.Response:
 def _trust_answer(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> httpx.Response | None:
     """Answer what a start reads for an issue's trust: its history, and who maintains the repository."""
     if request.url.path == "/graphql":
-        return _history(request, issues)
+        return graphql_answer(request, TASKS_REPO, issues)
     if request.url.path.startswith(f"/repos/{TASKS_REPO}/collaborators/"):
         return _permission(request.url.path)
     return None
@@ -290,7 +277,6 @@ async def mirror_tasks(sessions: async_sessionmaker[AsyncSession], project: str)
                 )
             )
         keys = [f"gh:{TASKS_REPO}#{number}" for number in _issues()]
-        await notify_due(
-            session, now, await refresh(session, keys)
-        )  # #4 is due: its `task_held` brings it to the Inbox
+        # #4 is due: its `task_held` brings it to the Inbox
+        await notify_due(session, now, await refresh(session, keys))
         await session.commit()
