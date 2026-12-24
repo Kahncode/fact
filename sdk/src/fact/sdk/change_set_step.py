@@ -34,6 +34,11 @@ How it merges and classifies are the step's own arguments: `merge_method` (`squa
 project's own `classify:` paths in `.fact/project.yaml` (`RunInput.classify`) are added to the step's (`classify_on`),
 so a workflow shared by several projects needs no paths of its own.
 
+`classifier` (none by default) is a `Script` asking a decision model what the classify session is asked, beside each
+classification: `classifier=Script(..., output=ClassifierAnswer, workspace=False)`, its input a `ClassifierInput`,
+inline its stage is `classifier`. The PR's `## Review` compares the two. It decides nothing, and without an answer the
+run goes on (`fact.sdk.classifier`).
+
 `on_green="merge"` classifies the change set once CI is green and merges one routed `auto_merge` when the step's
 `auto_merge` is on; anything else, and every change set with `on_green="wait"`, waits for review. `on_green="merge_all"` classifies too but merges
 any change set as an auto-merge, and one classify would have sent to review gets a PR comment mentioning the repository
@@ -72,6 +77,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.change_set_flow import MAX_APPROVED_SYNCS, MAX_BASE_SYNCS, ChangeSetFlow
     from fact.sdk.changes import skips_without_change
     from fact.sdk.ci_reruns import RERUN_STAGE
+    from fact.sdk.classifier import CLASSIFIER_STAGE, checked_classifier
     from fact.sdk.classify import CLASSIFY_STAGE, LABEL_STAGE
     from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, OPEN_PR_STAGE
     from fact.sdk.review import Review
@@ -164,6 +170,7 @@ class ChangeSet(Step):
         describe: DescribeSlot | None = None,
         open: OpenSlot | None = None,  # noqa: A002 - the slot's name
         merge: MergeSlot | None = None,
+        classifier: Script[Any, Any] | None = None,
     ) -> None:
         super().__init__(label, StepExecutor.GITHUB)
         self.ci_fix: Agent[Any] | CIFixSlot = ci_fix or Agent("Fix CI", prompt=FIX_CI_STAGE)
@@ -175,6 +182,7 @@ class ChangeSet(Step):
         self.merge_method: MergeMethod = merge_method
         self.auto_merge = auto_merge
         self.classify = classify or ClassifyRules()
+        self.classifier = checked_classifier(classifier)
         self.describe_script = describe if isinstance(describe, Script) else None
         if isinstance(describe, Script):
             self.describe_slot: DescribeFn = describe_with_script(describe)
@@ -209,6 +217,8 @@ class ChangeSet(Step):
             entries.append(ManifestStage(fix.id, fix.label, agent, OPEN_PR_STAGE))
         entries.append(ManifestStage(RERUN_STAGE, "Re-run CI", github))  # a fix's temporary cause re-runs the jobs
         if self.on_green != "wait":
+            if self.classifier is not None and self.classifier.name_if_unnamed(CLASSIFIER_STAGE):
+                entries += self.classifier.entries()
             entries += [
                 ManifestStage(CLASSIFY_STAGE, "Classify", agent),
                 ManifestStage(LABEL_STAGE, "Label PRs", github),

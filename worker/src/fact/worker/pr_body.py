@@ -13,7 +13,7 @@ from string import Template
 
 from fact.core.activity_inputs import CheckResult, CriterionResult
 from fact.core.change_set_inputs import DescribeChangeSetInput
-from fact.core.classification import Classification
+from fact.core.classification import Classification, ClassifierAnswer, asks_for_review
 from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.tasks import parse_key
 from fact.core.types import Task
@@ -108,6 +108,46 @@ def _judgment(name: str, value: str | None, reason: str) -> str:
     return f"- **{name}**: {value.replace('_', '-')}" + (f": {' '.join(reason.split())}" if reason.strip() else "")
 
 
+def _rated(answer: str, confidence: float | None) -> str:
+    return answer if confidence is None else f"{answer} ({confidence:.0%})"
+
+
+def _yes(value: bool) -> str:  # noqa: FBT001 - a cell's value
+    return "yes" if value else "no"
+
+
+def _answers(judged: Classification | ClassifierAnswer) -> list[str]:
+    """Return a column of the comparison: its risk, door and security answers, and whether they ask for a review."""
+    if judged.risk is None or judged.door is None:
+        return ["no answer"] * 4
+    security = bool(judged.security_findings if isinstance(judged, Classification) else judged.security_concern)
+    return [
+        _rated(judged.risk, judged.risk_confidence),
+        _rated(_yes(judged.door == "one_way"), judged.door_confidence),
+        _rated(_yes(security), judged.security_confidence),
+        _yes(asks_for_review(judged.risk, judged.door, security_concern=security)),
+    ]
+
+
+def _comparison(classification: Classification) -> list[str]:
+    """Return the part comparing the session's answers with the classifier's; none without a configured classifier."""
+    classifier = classification.classifier
+    if classifier is None:
+        return []
+    questions = ("Risk", "One-way door", "Security concern", "Would ask for review")
+    rows = zip(questions, _answers(classification), _answers(classifier), strict=True)
+    name = f"Classifier `{_cell(classifier.model)}`" if classifier.model else "Classifier"
+    table = [f"| | LLM session | {name} |", "| --- | --- | --- |", *(f"| {' | '.join(row)} |" for row in rows)]
+    parts = ["### Session and classifier", "\n".join(table)]
+    if classifier.no_answer:
+        parts.append(f"The classifier gave no answer: {' '.join(classifier.no_answer.split())}")
+    parts.append(
+        "The session's confidence is its own estimate, not a probability like the classifier's. The classifier decides "
+        "nothing, and the last row leaves the signals aside."
+    )
+    return parts
+
+
 def _review(classification: Classification | None) -> str:
     """Return the `## Review` section, between blank lines; empty before the change set is classified."""
     if classification is None:
@@ -128,6 +168,7 @@ def _review(classification: Classification | None) -> str:
         "### Signals\n\n" + ("\n".join(signals) or "None."),
         "### Risk and reversibility\n\n" + "\n".join(judged),
         "### Security findings\n\n" + ("\n".join(findings) or "None."),
+        *_comparison(c),
     ]
     return "\n## Review\n\n" + "\n\n".join(parts) + "\n"
 

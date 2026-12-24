@@ -58,6 +58,7 @@ from fact.core.step_inputs import (
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.review_wait import REVIEW_STAGE
 from gate_harness import answer
+from standard_classifier_fakes import FakeClassifierSteps
 from standard_env import RUNNER_QUEUE
 from standard_inputs import BRANCH, CLEAN_REVIEW, LEARNED, LOW_RISK, REPLY
 from standard_pr_fakes import FakePRSteps
@@ -69,7 +70,7 @@ from temporalio.exceptions import ApplicationError
 
 
 @dataclass
-class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
+class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps, FakeClassifierSteps):
     """Scripted step results. `test_failures` is how many `test` checks fail before one passes."""
 
     test_failures: int = 0

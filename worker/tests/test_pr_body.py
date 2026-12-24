@@ -2,7 +2,7 @@
 
 import pytest
 from fact.core.change_set_inputs import DescribeChangeSetInput
-from fact.core.classification import ChangedPath, Classification, ClassifySignal, SecurityFinding
+from fact.core.classification import ChangedPath, Classification, ClassifierAnswer, ClassifySignal, SecurityFinding
 from fact.core.enums import StepOutcome
 from fact.core.payload_text import CUT_MARKER, cut_text
 from fact.core.types import RepoCheckout, Task, WorkspaceHandle
@@ -145,6 +145,63 @@ def test_auto_merge_review_section() -> None:
     assert "## Review\n\n**Auto-merge** (`fact:auto-merge`)" in body
     assert "fact:needs-review" not in body
     assert "### Signals\n\nNone." in body
+
+
+RATED = ClassifierAnswer(
+    model="acme/decider",
+    risk="low",
+    risk_confidence=0.93,
+    door="one_way",
+    door_confidence=0.6,
+    security_concern=False,
+    security_confidence=0.99,
+)
+NOTE = "The session's confidence is its own estimate, not a probability like the classifier's."
+
+
+def test_the_session_and_the_classifier_are_compared_with_their_confidence() -> None:
+    classification = Classification(
+        route="human_review",
+        risk="high",
+        risk_confidence=0.8,
+        door="two_way",
+        door_confidence=0.95,
+        security_findings=[SecurityFinding(message="token logged")],
+        security_confidence=0.7,
+        classifier=RATED,
+    )
+    body = full_body("s", task=_task(), run_url="", classification=classification)
+    assert (
+        "- token logged\n\n### Session and classifier\n\n"
+        "| | LLM session | Classifier `acme/decider` |\n| --- | --- | --- |\n"
+        "| Risk | high (80%) | low (93%) |\n"
+        "| One-way door | no (95%) | yes (60%) |\n"
+        "| Security concern | yes (70%) | no (99%) |\n"
+        "| Would ask for review | yes | yes |\n\n"
+    ) in body
+    assert body.count(NOTE) == 1
+
+
+@pytest.mark.parametrize(
+    ("classification", "rows"),
+    [
+        (  # a session that stated no confidence, sent to review by a signal alone
+            Classification(route="human_review", reasons=["x"], risk="low", door="two_way", classifier=RATED),
+            ["| Risk | low | low (93%) |", "| Would ask for review | no | yes |"],
+        ),
+        (Classification(route="human_review", classifier=RATED), ["| Risk | no answer | low (93%) |"]),
+        (
+            Classification(
+                route="auto_merge", risk="low", door="two_way", classifier=ClassifierAnswer(no_answer="no `KEY`")
+            ),
+            ["| Would ask for review | no | no answer |", "The classifier gave no answer: no `KEY`"],
+        ),
+    ],
+    ids=["no-confidence", "no-session-answer", "no-classifier-answer"],
+)
+def test_the_comparison_shows_what_is_missing(classification: Classification, rows: list[str]) -> None:
+    body = full_body("s", task=_task(), run_url="", classification=classification)
+    assert [row for row in rows if row not in body] == []
 
 
 async def test_a_pr_body_over_githubs_limit_fails_rather_than_being_cut() -> None:

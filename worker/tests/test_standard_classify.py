@@ -9,11 +9,13 @@ from fact.core.activity_contract import (
     NOTIFY,
     OPEN_CHANGE_SET,
     POST_COMMENT,
+    SCRIPT_STEP,
     WAIT_FOR_REVIEW,
 )
 from fact.core.classification import ChangedPath, ClassifyPaths, ClassifySignal
 from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.types import StepResult
+from standard_classifier_fakes import RATED_HIGH, scripted
 from standard_fakes import FakeActivities
 from standard_harness import run_standard
 from standard_inputs import MET, PR, REPO, run_input
@@ -123,6 +125,7 @@ async def test_a_session_without_an_answer_routes_to_review() -> None:
 
 async def test_a_base_sync_that_moves_the_head_classifies_again() -> None:
     fakes = FakeActivities(merge_script=["out_of_date"], merges=True, sync_script=["merged"])
+    fakes.classifier = scripted(RATED_HIGH)
     result, _ = await run_standard(fakes, "run-classify-resync")
 
     assert result.outcome == RunOutcome.SUCCEEDED
@@ -131,6 +134,7 @@ async def test_a_base_sync_that_moves_the_head_classifies_again() -> None:
     assert second.classification is not None  # the push keeps the `## Review` until it is classified again
     assert second.classification.route == "auto_merge"
     assert len(fakes.of(CLASSIFY_SIGNALS)) == TWICE
+    assert [s.input["repos"][0]["head"] for s in fakes.of(SCRIPT_STEP)] == ["abc123", "fix1"]  # the classifier too
     labels = fakes.of(LABEL_CHANGE_SET)
     assert [[pr.head_sha for pr in label.prs] for label in labels] == [["abc123"], ["fix1"]]
     names = [n for n, _ in fakes.calls]

@@ -112,8 +112,8 @@ def workflow_scripts(cls: type[FactWorkflow]) -> list[Script[Any, Any]]:
     for declaration in declarations(cls):
         if isinstance(declaration, Script):
             scripts.append(declaration)
-        elif isinstance(declaration, ChangeSet) and declaration.describe_script is not None:
-            scripts.append(declaration.describe_script)
+        elif isinstance(declaration, ChangeSet):
+            scripts += [s for s in (declaration.describe_script, declaration.classifier) if s is not None]
         elif isinstance(declaration, Checks) and declaration.script is not None:
             scripts.append(declaration.script)
     return scripts

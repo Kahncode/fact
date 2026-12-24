@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.31.1: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.31.2: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -74,7 +74,7 @@ The variant of an experiment a run got, with its payload.
 ## `ChangeSet`
 
 ```python
-class ChangeSet(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None
+class ChangeSet(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None, classifier: Script[Any, Any] | None = None) -> None
 ```
 
 The change set's whole path, from its PRs to the merge; its stages are the framework's.
@@ -125,6 +125,24 @@ Members:
 - `needs_workspace`: `attribute: bool`
 - `run_on`: `async def (self, run: Run, *, harness: Harness | HarnessChooser | None = None) -> list[CheckResult]`. Loop until every check passes, and return their results; a person who ends the loop ends the run.
 - `shares_stages`: `attribute: bool`
+
+## `ClassifierAnswer`
+
+```python
+class ClassifierAnswer(*, model: <class 'str'> = '', risk: typing.Literal['high', 'low'] | None = None, risk_confidence: typing.Annotated[float, FieldInfo(annotation=NoneType, required=True, metadata=[Ge(ge=0), Le(le=1), AllowInfNan(allow_inf_nan=False)])] | None = None, door: typing.Literal['one_way', 'two_way'] | None = None, door_confidence: typing.Annotated[float, FieldInfo(annotation=NoneType, required=True, metadata=[Ge(ge=0), Le(le=1), AllowInfNan(allow_inf_nan=False)])] | None = None, security_concern: bool | None = None, security_confidence: typing.Annotated[float, FieldInfo(annotation=NoneType, required=True, metadata=[Ge(ge=0), Le(le=1), AllowInfNan(allow_inf_nan=False)])] | None = None, no_answer: <class 'str'> = '') -> None
+```
+
+What a classifier model answered about a change set, or why it gave no answer.
+
+Either `no_answer` says why there is none, or every question has its answer and that answer's probability.
+
+## `ClassifierInput`
+
+```python
+class ClassifierInput(*, repos: list[fact.core.classification.ClassifierRepo]) -> None
+```
+
+What a `ChangeSet`'s classifier gets as its input; the task is in its run context (`FACT_CONTEXT`).
 
 ## `ClassifyRules`
 
