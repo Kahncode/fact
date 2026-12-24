@@ -42,7 +42,7 @@ Plain `uv run fact dev` runs the source tree, for developing fact by hand. Runs 
 
 1. **Start it** from the project's **Tasks** tab: **Run now** opens the new run's page. **Mark ready** lets the scheduler take it instead.
 2. **Follow it** on the run's page: what it waits on, the graph, and each step's log and transcript live. **Stop** (with a reason) and **Add instruction** are there too.
-3. **Answer what waits on you** from the **Inbox**. A question the agent asked is also on the issue, where mentioning the App answers it. Desktop notifications fire while the UI is open.
+3. **Answer what waits on you** from the **Inbox**. A question the agent asked is also on the issue, where mentioning the App answers it. **Notify this device**, in the user menu, also tells you with the UI closed.
 4. **See it merge**: the page shows its PRs, and the run ends `succeeded` with its change set `merged`.
 
 ## Review a pull request

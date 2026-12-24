@@ -9,11 +9,11 @@ UI writes for each row from the row's fields (`web/src/lib/task-status.ts`): bot
 
 from collections.abc import Collection
 
+from fact.api.mirror.compute import labels_name
 from fact.api.mirror.conditions import (
     Condition,
     blocked,
     idea,
-    labeled,
     marked_ready,
     needs_human,
     offered,
@@ -56,7 +56,7 @@ def queue_group(facts: ProjectFacts, joined: Collection[str] = ()) -> ColumnElem
         (running(), QueueGroup.running.value),
         (not_(marked_ready()), null()),
         (among(joined), QueueGroup.next.value),
-        (labeled(NEEDS_HUMAN), QueueGroup.needs_you.value),
+        (labels_name(NEEDS_HUMAN), QueueGroup.needs_you.value),
         (not_(offered()), QueueGroup.not_started.value),
         (MirroredTask.gated_by.is_not(None), QueueGroup.parent_not_ready.value),
         (and_(waits(), MirroredTask.waits_on_sub_issues.is_(True)), QueueGroup.open_sub_issues.value),
@@ -69,7 +69,7 @@ def queue_group(facts: ProjectFacts, joined: Collection[str] = ()) -> ColumnElem
 
 def startable(capped: Collection[str], chats: Collection[str]) -> Condition:
     """Whether nothing of an offered row's own holds it: the scheduler starts it once its project and pools allow."""
-    return and_(not_(labeled(NEEDS_HUMAN)), not_(blocked()), not_(among(capped)), not_(among(chats)))
+    return and_(not_(labels_name(NEEDS_HUMAN)), not_(blocked()), not_(among(capped)), not_(among(chats)))
 
 
 def _merged() -> Condition:
@@ -92,7 +92,7 @@ def shown_state(facts: ProjectFacts) -> ColumnElement[str]:
     """Return the one state the UI shows the row in."""
     planning, held = among(facts.planning), needs_human()
     capped = and_(offered(), not_(blocked()), among(facts.capped))
-    schedule_on = and_(MirroredTask.cron.is_not(None), not_(labeled(PLANNED_LABEL)))
+    schedule_on = and_(MirroredTask.cron.is_not(None), not_(labels_name(PLANNED_LABEL)))
     return case(
         (MirroredTask.state == "closed", _closed_state()),
         (and_(running(), planning, not_(held)), ShownState.planning.value),  # a chat never releases a hold

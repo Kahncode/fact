@@ -1,0 +1,164 @@
+"""A fake push service that reads what each browser is sent, and the helpers that sign people in on browsers of theirs."""
+
+import json
+from collections.abc import AsyncIterator, Iterable, Iterator
+from dataclasses import dataclass, field
+from datetime import timedelta
+from http import HTTPStatus
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+import jwt
+import pytest
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from fact.api.push.delivery import deliver
+from fact.api.push.web_push import b64url, unb64url
+from fact.core.models import Notification, Project
+from fact.core.push_models import PushCheck
+from fact.core.settings import Settings, reset_settings
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from people import cookie_headers, person
+from planning_env import FakeTemporal, planner_settings, planning_app
+from sqlalchemy import select, update
+from task_repo import PROJECT
+
+DEVICES = "/api/v1/account/devices"
+VIEW = "/api/v1/account/views/tab-00000001"
+AUTH = b"0123456789abcdef"
+
+
+def _hkdf(secret: bytes, salt: bytes, info: bytes, length: int) -> bytes:
+    return HKDF(algorithm=hashes.SHA256(), length=length, salt=salt, info=info).derive(secret)
+
+
+@dataclass
+class Browser:
+    """One browser's subscription, with the private key only it holds."""
+
+    name: str
+    key: ec.EllipticCurvePrivateKey = field(default_factory=lambda: ec.generate_private_key(ec.SECP256R1()))
+
+    @property
+    def point(self) -> bytes:
+        point = serialization.PublicFormat.UncompressedPoint
+        return self.key.public_key().public_bytes(serialization.Encoding.X962, point)
+
+    @property
+    def body(self) -> dict[str, dict[str, str]]:
+        endpoint = f"https://fcm.googleapis.com/fcm/send/{self.name}"
+        return {"credentials": {"endpoint": endpoint, "p256dh": b64url(self.point), "auth_secret": b64url(AUTH)}}
+
+    def read(self, sent: bytes) -> dict:
+        """Decrypt a message as the browser does (RFC 8291)."""
+        salt, size = sent[:16], sent[20]
+        sender, sealed = sent[21 : 21 + size], sent[21 + size :]
+        shared = self.key.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), sender))
+        secret = _hkdf(shared, AUTH, b"WebPush: info\x00" + self.point + sender, 32)
+        key = _hkdf(secret, salt, b"Content-Encoding: aes128gcm\x00", 16)
+        nonce = _hkdf(secret, salt, b"Content-Encoding: nonce\x00", 12)
+        return json.loads(AESGCM(key).decrypt(nonce, sealed, None).removesuffix(b"\x02"))
+
+
+@dataclass
+class PushService:
+    """Holds the messages each of `browsers` was sent, signed with `public_key`, or answers `status` instead."""
+
+    public_key: str
+    browsers: dict[str, Browser] = field(default_factory=dict)
+    sent: list[tuple[str, dict]] = field(default_factory=list)
+    status: HTTPStatus = HTTPStatus.CREATED
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        token, key = request.headers["authorization"].removeprefix("vapid t=").split(", k=")
+        assert key == self.public_key
+        signer = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), unb64url(key))
+        jwt.decode(token, signer, algorithms=["ES256"], audience="https://fcm.googleapis.com")
+        if self.status is HTTPStatus.CREATED:
+            name = urlsplit(str(request.url)).path.rsplit("/", 1)[-1]
+            self.sent.append((name, self.browsers[name].read(request.content)))
+        return httpx.Response(self.status)
+
+    def take(self) -> list[tuple[str, dict]]:
+        """Return what was sent since the last call, as (browser, message)."""
+        taken, self.sent = self.sent, []
+        return taken
+
+
+def fake_service(app: FastAPI) -> PushService:
+    service = PushService(app.state.push.public_key)
+    app.state.push.transport = httpx.MockTransport(service)
+    return service
+
+
+async def roles_count(app: FastAPI, projects: Iterable[str]) -> None:
+    """Make `projects` not internal, so a person's role on them counts: each start of a dev environment's API makes them so."""
+    async with app.state.sessions() as session, session.begin():
+        await session.execute(update(Project).where(Project.name.in_(projects)).values(internal=False))
+
+
+async def signed_in(app: FastAPI, name: str, roles: dict[str, str]) -> AsyncClient:
+    """Return a client signed in as a new person with `roles`, their GitHub login their name."""
+    await roles_count(app, roles)
+    headers = cookie_headers(await person(app, name, roles, login=name), "http://test")
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers)
+
+
+async def turn_on(service: PushService, client: AsyncClient, name: str) -> int:
+    """Turn Notify this device on in a new browser of the person; return the device's id."""
+    browser = service.browsers[name] = Browser(name)
+    added = await client.post(DEVICES, json=browser.body)
+    assert added.status_code == HTTPStatus.CREATED, added.text
+    return added.json()["id"]
+
+
+async def notify(client: AsyncClient, notification_type: str, title: str, **more: str) -> int:
+    body = {"notification_type": notification_type, "title": title, "dedupe_key": title, "project": PROJECT, **more}
+    created = await client.post("/api/v1/notifications", json=body)
+    assert created.status_code == HTTPStatus.CREATED, created.text
+    return created.json()["id"]
+
+
+async def after_a_minute(app: FastAPI) -> None:
+    """Do what is due once a minute passed since what happened: its moments are moved back instead of waiting."""
+    async with app.state.sessions() as session, session.begin():
+        for item in await session.scalars(select(Notification)):
+            item.created_at -= timedelta(minutes=1)
+    async with app.state.sessions() as session, session.begin():
+        for check in await session.scalars(select(PushCheck)):
+            check.due_at -= timedelta(minutes=1)
+    await deliver(app.state)
+
+
+async def resolve(app: FastAPI, *ids: int) -> None:
+    async with app.state.sessions() as session, session.begin():
+        for item in await session.scalars(select(Notification).where(Notification.id.in_(ids))):
+            item.resolved_at = item.created_at
+    await deliver(app.state)
+
+
+@pytest.fixture
+def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    yield planner_settings(tmp_path, checkout, monkeypatch)
+    reset_settings()
+
+
+@pytest.fixture
+async def app(settings: Settings) -> AsyncIterator[FastAPI]:
+    async with planning_app(settings, FakeTemporal()) as application:
+        yield application
+
+
+@pytest.fixture
+def service(app: FastAPI) -> PushService:
+    return fake_service(app)
+
+
+@pytest.fixture
+async def ada(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    async with await signed_in(app, "ada", {PROJECT: "member"}) as person:
+        yield person

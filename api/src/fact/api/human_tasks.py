@@ -13,14 +13,16 @@ so a write-through that closes its last blocker brings it in at once, and in eac
 
 from datetime import datetime
 
-from fact.api.held_notifications import Due, is_held, notify_held
-from fact.api.mirror.compute import Rows, closed_unfinished, human_waits, is_human, load
+from fact.api.held_notifications import Due, held_rows, is_held, notify_held
+from fact.api.mirror.compute import Rows, closed_unfinished, human_waits, is_human
+from fact.api.mirror.reads import with_blockers
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def notify_due(session: AsyncSession, now: datetime, rows: Rows | None = None) -> list[str]:
     """Add the `task_held` of every held human task now due that has none; return their keys."""
-    rows = rows if rows is not None else await load(session)
+    if rows is None:  # the sweep: the held rows and what their rules read, never the whole table
+        rows = await with_blockers(session, await held_rows(session))
     notified: list[str] = []
     for row in list(rows.values()):
         if row.minimal or not is_human(row) or not is_held(row) or human_waits(row, rows):

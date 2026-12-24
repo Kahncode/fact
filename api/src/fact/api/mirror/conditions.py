@@ -8,8 +8,7 @@ shows; `api/tests/test_task_states.py` checks that both agree over the same rows
 (`gated_by`, `waiting_on`, `waits_on_open`: `compute.set_blocking`), so no condition walks other tasks.
 """
 
-import json
-
+from fact.api.mirror.compute import labels_name
 from fact.api.mirror.issue import TRUSTED
 from fact.api.run_counts import ACTIVE
 from fact.core import benchmarks, scorers
@@ -32,14 +31,6 @@ Condition = ColumnElement[bool]
 
 # the internal tasks fact runs by itself: no list shows them and the scheduler never offers them
 _BACKGROUND_KEYS = (scorers.TASK_KEY, benchmarks.TASK_KEY, ANALYZE_TASK_KEY, GATE_CHAT_TASK_KEY)
-
-
-def labeled(label: str) -> Condition:
-    """Whether the row carries `label`, compared case-insensitively: the labels' JSON text holds it quoted."""
-    text = cast(MirroredTask.labels, String)
-    # the text escapes a letter outside ASCII, which no case folding reaches: the label as given is matched too
-    lowered = func.lower(text).contains(json.dumps(label.lower()), autoescape=True)
-    return lowered if label.isascii() else or_(lowered, text.contains(json.dumps(label), autoescape=True))
 
 
 def empty(column: ColumnElement[object]) -> Condition:
@@ -72,11 +63,11 @@ def running() -> Condition:
 
 
 def human() -> Condition:
-    return and_(is_issue(), labeled(HUMAN_LABEL))
+    return and_(is_issue(), labels_name(HUMAN_LABEL))
 
 
 def idea() -> Condition:
-    return labeled(IDEA_LABEL)
+    return labels_name(IDEA_LABEL)
 
 
 def waits() -> Condition:
@@ -97,12 +88,12 @@ def human_waits() -> Condition:
 
 def needs_human() -> Condition:
     """Whether a person holds the row: labeled `fact:needs-human`, but a human task not due yet."""
-    return and_(labeled(NEEDS_HUMAN), not_(human_waits()))
+    return and_(labels_name(NEEDS_HUMAN), not_(human_waits()))
 
 
 def marked_ready() -> Condition:
     """Whether the row is an open task marked ready, its text trusted or not."""
-    issue = and_(is_issue(), labeled(READY_LABEL), not_(labeled(IDEA_LABEL)), not_(labeled(HUMAN_LABEL)))
+    issue = and_(is_issue(), labels_name(READY_LABEL), not_(labels_name(IDEA_LABEL)), not_(labels_name(HUMAN_LABEL)))
     created = and_(MirroredTask.cron.is_(None), not_(is_session()))
     internal = and_(is_internal(), or_(created, MirroredTask.due_since.is_not(None)), not_(is_background()))
     return and_(MirroredTask.minimal.is_(False), func.coalesce(MirroredTask.state, "") == "open", or_(issue, internal))

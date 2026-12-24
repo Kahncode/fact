@@ -137,7 +137,7 @@ async def _by_task(session: AsyncSession, key: str, named: str | None) -> Projec
 
     A task with no full row and no project in the path is not found.
     """
-    row = await mirror_store.find(session, key) if key else None
+    row = await mirror_store.find_bare(session, key) if key else None
     if row is not None and not row.minimal and row.project is not None:
         return await _by_name(session, row.project)
     return await _by_name(session, named) if named is not None and key else None
@@ -165,7 +165,7 @@ async def _by_start(request: Request, session: AsyncSession, key_field: str) -> 
             return _Named(await _by_name(session, parse_key(key).project or ""))
         except ValueError:
             return None
-    row = await mirror_store.find(session, key)
+    row = await mirror_store.find_bare(session, key)
     if row is None or row.minimal or row.project is None:
         return None
     return _Named(await _by_name(session, row.project))

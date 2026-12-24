@@ -20,11 +20,20 @@
   const item = (name, label, extra = "", to) => `<div class="item"${to ? go(to) : ""}>${icon(name)}${label}${extra}</div>`;
   const SEP = '<div class="sep"></div>';
 
+  // Notify this device: the switch, or why this browser has none (web/src/components/shell/notify-device.tsx)
+  const WHY_NOT = {
+    blocked: "This browser blocks fact's notifications. Allow them in its settings for this site.",
+    homeScreen: "Here, only an app on the Home Screen can notify you. Tap Share, then Add to Home Screen, and open fact from there.",
+    unsupported: "This browser cannot show fact's notifications.",
+  };
+  const notifyEnd = (notify) => (notify in WHY_NOT ? "" : SWITCH(notify === "on"));
+  const notifyWhy = (notify, padding) => (notify in WHY_NOT ? `<div class="cap" style="padding:${padding}">${WHY_NOT[notify]}</div>` : "");
+
   /** The menu's groups, in the spec's order: who, API tokens, Admin apart, the theme, Notify this device, shortcuts, Sign out. */
   function popover(w, notify) {
     const own = w.own.map((label) => SEP + item(OWN[label][0], label, "", OWN[label][1])).join("");
     const themes = THEMES.map(([name, label], i) => `<div class="item"${i === 0 ? ' style="font-weight:500"' : ""}>${icon(name)}${label}${i === 0 ? TICK : ""}</div>`).join("");
-    const device = w.visitor ? "" : SEP + item("bell", "Notify this device", SWITCH(notify));
+    const device = w.visitor ? "" : SEP + item("bell", "Notify this device", notifyEnd(notify)) + notifyWhy(notify, "0 8px 6px");
     const shortcuts = SEP + item("shortcuts", "Keyboard shortcuts", `<span class="kbds">${kbd("?")}</span>`);
     const session = SEP + (w.visitor ? item("user", "Sign in", "", "login") : item("signOut", "Sign out", "", "login"));
     return `<div class="fx-popover fx-menu" role="menu" style="width:264px;padding:0 4px 4px">${who(w)}${own}${SEP}<div class="grp">Theme</div>${themes}${device}${shortcuts}${session}</div>`;
@@ -34,7 +43,7 @@
   function phoneSheet(w, notify) {
     const own = w.own.map((label) => ({ html: `<div class="it"${go(OWN[label][1])}>${icon(OWN[label][0])}<span>${label}</span></div>` }));
     const themes = THEMES.map(([name, label], i) => (i === 0 ? { html: `<div class="it" aria-current="true">${icon(name)}<span>${label}</span>${TICK}</div>` } : { row: [name, label] }));
-    const device = w.visitor ? [] : [{ html: `<div class="it">${icon("bell")}<span>Notify this device</span>${SWITCH(notify)}</div>` }];
+    const device = w.visitor ? [] : [{ html: `<div class="it">${icon("bell")}<span>Notify this device</span>${notifyEnd(notify)}</div>${notifyWhy(notify, "0 12px 6px")}` }];
     const session = w.visitor ? { html: `<div class="it"${go("login")}>${icon("user")}<span>Sign in</span></div>` } : { row: ["signOut", "Sign out"], danger: true };
     return sheet([{ html: who(w) }, ...own, { title: "Theme" }, ...themes, ...device, session, { html: `<div class="mono">${DATA.version}</div>` }], "Account");
   }
@@ -55,7 +64,13 @@
   const under = () => page(`${pageHead("Tasks")}${table(["Task", "State"], rows())}`);
   const phoneUnder = () => `<h2 style="font-size:24px;line-height:32px">Tasks</h2>${list(DATA.tasks.slice(0, 5).map((t) => ({ title: t.title, facts: [dot(t.status), t.step ?? "Ready", mono(t.key)], to: ["task"] })))}`;
 
-  const MENU_STATES = { ...Object.fromEntries(Object.keys(WHO).map((k) => [k, [k, false]])), "Notify this device on": ["Factory admin", true] };
+  const MENU_STATES = {
+    ...Object.fromEntries(Object.keys(WHO).map((k) => [k, [k, "off"]])),
+    "Notify this device on": ["Factory admin", "on"],
+    "Notifications blocked": ["Member", "blocked"],
+    "Notify, iPhone outside the Home Screen": ["Member", "homeScreen"],
+    "Notify, not supported": ["Member", "unsupported"],
+  };
   const SHORTCUT_STATES = { "Keyboard shortcuts": true, "Keyboard shortcuts, outside a project": false };
   const desktop = (state) => {
     if (state in SHORTCUT_STATES) return under() + shortcuts(SHORTCUT_STATES[state]);

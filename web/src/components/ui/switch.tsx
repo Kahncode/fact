@@ -5,6 +5,27 @@ import { cn } from "@/lib/utils";
 // A switch (docs/design/components.md, Components): a native checkbox with `role="switch"`, drawn as a square track
 // (28×16, 4 px corners) that turns `sage` when on, its words on the left.
 
+/** The switch as it looks, for a row that is the control itself (a `menuitemcheckbox`). */
+export function SwitchTrack({ on, className }: { on: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "relative inline-flex h-4 w-7 shrink-0 rounded-xs transition-colors",
+        on ? "bg-sage" : "bg-line",
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "absolute top-0.5 size-3 rounded-xs bg-paper-raised transition-[left]",
+          on ? "left-3.5" : "left-0.5",
+        )}
+      />
+    </span>
+  );
+}
+
 export function Switch({
   className,
   children,

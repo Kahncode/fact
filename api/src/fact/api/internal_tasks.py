@@ -10,7 +10,7 @@ do, and the task sync never touches its row. There is no route for it yet.
 from datetime import UTC, datetime
 
 from fact.api.mirror.derived import refresh
-from fact.api.mirror.store import find, link_runs
+from fact.api.mirror.store import find_bare, link_runs
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import internal_key, parse_key
@@ -46,7 +46,7 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
     """
     key = internal_key(project, name)
     parse_key(key)  # a name no key can hold raises ValueError
-    if await find(session, key) is not None:
+    if await find_bare(session, key) is not None:
         msg = f"task {key} already exists"
         raise InternalTaskExistsError(msg)
     now = datetime.now(UTC)

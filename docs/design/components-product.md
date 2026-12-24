@@ -20,7 +20,9 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 ### User menu
 
-`shell/user-menu`. An action [menu](components.md#menu): who is signed in; a group of one's own, not in the demo: **API tokens** (icon `apiTokens`) for every signed-in person, then **Admin** (icon `admin`) for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Keyboard shortcuts; Sign out. Below `lg` it opens in a [Sheet](components.md#sheet), without Keyboard shortcuts and with fact's version (`VersionLabel`) at its foot, in place of the version line that floats in the page's bottom-right corner from `lg`.
+`shell/user-menu`. An action [menu](components.md#menu): who is signed in; a group of one's own, not in the demo: **API tokens** (icon `apiTokens`) for every signed-in person, then **Admin** (icon `admin`) for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Notify this device; Keyboard shortcuts; Sign out. Below `lg` it opens in a [Sheet](components.md#sheet), without Keyboard shortcuts and with fact's version (`VersionLabel`) at its foot, in place of the version line that floats in the page's bottom-right corner from `lg`.
+
+**Notify this device** (`shell/notify-device`, icon `notify`) is a row with a [Switch](components.md#switch)'s track at its right, and pressing the row turns it. Where the browser cannot notify, the row has no track, and a muted line under it says why: blocked in the browser's settings, an iPhone or iPad outside an app on the Home Screen (with how to add fact there), or a browser without push. A refusal shows on the same line. It is absent for a visitor and in the demo.
 
 ### Page banners
 

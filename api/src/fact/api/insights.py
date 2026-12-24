@@ -32,6 +32,7 @@ from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus
 from fact.core.models import Run, Step
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 DEFAULT_DAYS = 30
 MAX_DAYS = 366
@@ -80,7 +81,9 @@ class Seen:
 
 
 async def read_runs(session: AsyncSession, project_id: int | None, window: Window, workflow_type: str | None) -> Seen:
-    query = select(Run).where(Run.created_at >= window.start, Run.created_at < window.end)
+    query = (
+        select(Run).options(undefer(Run.manifest)).where(Run.created_at >= window.start, Run.created_at < window.end)
+    )
     if project_id is not None:  # a workflow's runs are its project's own; the overview counts its AI edits too
         query = query.where(Run.project_id == project_id if workflow_type is not None else counts_for(project_id))
     if workflow_type is not None:

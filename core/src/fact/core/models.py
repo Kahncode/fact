@@ -38,6 +38,7 @@ from fact.core.exposures import RunExposure  # noqa: F401 (registers its table o
 from fact.core.model_columns import USD, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.push_models import OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
     GitHubDispatch,
@@ -95,7 +96,7 @@ class Project(Base):
     organization_id: Mapped[int | None] = mapped_column(
         ForeignKey("organizations.id", name="fk_projects_organization_id_organizations")
     )
-    organization: Mapped[Organization | None] = relationship(lazy="selectin")
+    organization: Mapped[Organization | None] = relationship(lazy="joined")  # no second query per project load
     # `private` or `public` (`fact.core.enums.ProjectVisibility`): set through `PUT /projects/{project}/visibility`
     visibility: Mapped[str] = mapped_column(
         String(20), default=ProjectVisibility.PRIVATE, server_default=ProjectVisibility.PRIVATE
@@ -185,8 +186,9 @@ class Run(Base):
     # the variant forced on it (`fact.core.benchmarks.Forced`: Compare, Run on a task); None: every one assigned
     forced_experiment: Mapped[str | None] = mapped_column(String(100))
     forced_variant: Mapped[str | None] = mapped_column(String(100))
-    # the workflow's stage manifest at its start (`Workflow.manifest()`): the graph the UI draws; None before that
-    manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
+    # the workflow's stage manifest at its start (`Workflow.manifest()`): the graph the UI draws; None before that. Most of
+    # a row's bytes, so a query that uses it asks (`undefer`) and any other read raises
+    manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, deferred=True, deferred_raiseload=True)
     # why a `needs_human` run ended, when a framework loop said (`fact.core.run_end.RunEnd`): the held card's reason
     end: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     # its task's mirror row, once mirrored: a row a run references is never deleted, it stays closed

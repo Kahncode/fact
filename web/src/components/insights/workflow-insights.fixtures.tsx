@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { Schemas } from "@/api/client";
 import { InsightsPage } from "@/routes/insights";
 import type { InsightsSearch } from "@/lib/insights";
@@ -28,14 +30,20 @@ export function serve(insights: Schemas["WorkflowInsights"] = WORKFLOW): (string
 
 export function open(search: InsightsSearch = { workflow: "standard" }) {
   const changes: InsightsSearch[] = [];
-  renderWithRouter(
-    <InsightsPage
-      project="acme"
-      search={search}
-      onSearchChange={(next) => {
-        changes.push(next);
-      }}
-    />,
-  );
+  // the route's part: the page shows the search it asked for
+  function Opened() {
+    const [shown, setShown] = useState(search);
+    return (
+      <InsightsPage
+        project="acme"
+        search={shown}
+        onSearchChange={(next) => {
+          changes.push(next);
+          setShown(next);
+        }}
+      />
+    );
+  }
+  renderWithRouter(<Opened />);
   return changes;
 }

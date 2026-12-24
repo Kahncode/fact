@@ -31,6 +31,11 @@ async def find(session: AsyncSession, key: str) -> MirroredTask | None:
     return await session.scalar(query.options(undefer(MirroredTask.body)))
 
 
+async def find_bare(session: AsyncSession, key: str) -> MirroredTask | None:
+    """Read one task's row without its body, for a caller that does not use it."""
+    return await session.scalar(select(MirroredTask).where(func.lower(MirroredTask.key) == key.lower()))
+
+
 async def find_many(session: AsyncSession, keys: Iterable[str]) -> dict[str, MirroredTask]:
     """Rows by lower-cased key."""
     lowered = {k.lower() for k in keys}
@@ -104,7 +109,7 @@ def _new(key: str) -> MirroredTask:
 
 async def _ref(session: AsyncSession, ref: Ref, now: datetime) -> None:
     """Keep the state of an issue a row references; a new one becomes a minimal row."""
-    row = await find(session, ref.key)
+    row = await find_bare(session, ref.key)
     if row is None:
         row = _new(ref.key)
         row.repo = ref.key.removeprefix("gh:").split("#")[0]

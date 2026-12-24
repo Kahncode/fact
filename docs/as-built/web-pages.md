@@ -18,7 +18,7 @@ The queue names no pool, cap or slot: a run asking for its slot back is shown ru
 
 ## Inbox
 
-A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every project's items) are one component, `Inbox`, with and without a project. Its state is `useInbox` (`inbox/use-inbox.ts`). Across projects each row names its project. The header's inbox icon opens Home's from every page, inside a project too. A desktop notification opens its item in its project's Inbox, or in Home's when it has no project. The command box's Inbox is the project's inside a project, and Home's elsewhere.
+A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every project's items) are one component, `Inbox`, with and without a project. Its state is `useInbox` (`inbox/use-inbox.ts`). Across projects each row names its project. The header's inbox icon opens Home's from every page, inside a project too. A device's notification of one item opens it in its project's Inbox, or in Home's when it has no project. The command box's Inbox is the project's inside a project, and Home's elsewhere.
 
 Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads Home's Inbox, under Factory, and never shows in a project's.
 
@@ -26,7 +26,7 @@ The controls are in the left sidebar. The filters are the two needs (human actio
 
 A project that is active, not paused and running nothing also has a row, linking to its queue. It is read from state, not a stored notification, so it goes the moment a run starts.
 
-An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a desktop notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
+An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a device's notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 
 Opening an item marks it read for everyone, when the viewer may write the project. Nothing dismisses an item: it leaves once what it asks for is done, or once read when it only informs.
 
@@ -36,7 +36,7 @@ Across projects, each item offers what its own project's role allows.
 
 Below 1024 px the list has the whole width and nothing opens by itself. An item opens in the list's place (`ItemPage`), with Back to the list where it was scrolled. Answering opens the next row's item, and after the last one the list shows (`use-kept-open.ts`).
 
-Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a desktop notification, puts the list in the item's place.
+Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a device's notification, puts the list in the item's place.
 
 The item's heading is the task's title, with the task's key, its run and its PRs on one wrapping line under it. A message the card does not write itself, such as a step's notice, shows under the item's own title. After the card come the description, then Runs and Details, each a folded card.
 
@@ -208,7 +208,9 @@ Picking a workflow version limits the numbers, the graph, the stages and the ver
 
 A day's cost band leaves out the runs whose cost is unknown and marks the day.
 
-Picking a stage opens its time and cost day by day, its attempts and its 5 newest failures.
+Picking a stage opens its time and cost day by day, its attempts and its 5 newest failures. The open stage is in the address (`?stage=`), so a link or the browser's Back opens it again.
+
+On a narrow window the views are behind one button, and a stage opens full screen in the dashboard's place, with Back in the header. The dashboard stays mounted behind it, hidden, and opening a stage adds a history entry marked `listBehind`, as a run's step does. Opened from a link, Back goes to the dashboard with its workflow, version and range (`BackTo.search`). Tables and the stage graph scroll or pan in their own box.
 
 ## Improve
 
@@ -219,6 +221,8 @@ A benchmark's timeline marks the points before which something changed: the conf
 An experiment compares its default arm with its first variant, and shows "too few" instead of a change while either arm has fewer than 5 exposed runs.
 
 New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
+
+On a narrow window a benchmark task and an experiment are detail pages, with Back to their list in the header.
 
 ## Settings
 

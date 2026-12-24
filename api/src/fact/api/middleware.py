@@ -21,13 +21,15 @@ log = get_logger(__name__)
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 _UNLOGGED_PATHS = frozenset({"/health"})
 # The runner's and the artifacts' byte paths (transcript and output uploads, presigned reads and writes, step output
-# streams): thousands of requests a day whose bodies are bytes, so their line has no headers or bodies, at debug level.
+# streams), and an open tab's repeated word of what it shows: thousands of requests a day that say nothing, so their line
+# has no headers or bodies, at debug level.
 _QUIET_PREFIXES = (
     "/api/v1/presigned/",
     "/api/v1/artifacts/",
     "/api/v1/artifact-urls",
     "/api/v1/artifact-writes",
     "/api/v1/runner/",
+    "/api/v1/account/views/",  # each open tab says what it shows, twice a minute
 )
 _QUIET_PATH = re.compile(
     r"/api/v1/steps/[^/]+/output/[^/]+/stream|/api/v1/runs/[^/]+/stages/[^/]+/attempts/[^/]+/output/[^/]+/stream"

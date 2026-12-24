@@ -16,7 +16,8 @@ from dataclasses import dataclass
 
 from fact.api.candidates import project_hold
 from fact.api.failure_cap import held_runs
-from fact.api.mirror.conditions import labeled, offered, running
+from fact.api.mirror.compute import labels_name
+from fact.api.mirror.conditions import offered, running
 from fact.api.open_chats import chat_runs, may_hold_chat
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import Member, project_member
@@ -66,7 +67,7 @@ async def run_held(session: AsyncSession, max_failed: int, projects: Collection[
     query = select(MirroredTask.key).where(
         MirroredTask.project.in_(sorted(projects)),
         offered(),
-        not_(labeled(NEEDS_HUMAN)),
+        not_(labels_name(NEEDS_HUMAN)),
         not_(running()),
         _newest_run_may_hold(),
     )

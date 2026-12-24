@@ -7,6 +7,7 @@ answer, so a rule applied to what is read answers as it would over every row:
 - `with_ancestors`: some rows and every ancestor they reach, read a generation at a time, what
   `compute.not_ready_ancestor` walks.
 - `with_references`: some rows and their sub-issues, what the Tasks page shows of them.
+- `with_blockers`: some rows, their ancestors and the dependencies they wait on, what says whether a human task is due.
 - `previewed_rows`: a project's first tasks the scheduler offers, held or not, in start order, and `offered_counts` how
   many there are: what the preview shows.
 - `candidate_rows`: a page of a project's rows nothing obvious holds, in start order, what `start_next` picks from: it
@@ -18,8 +19,8 @@ view grows without bound, and on the hosted factory crossed the database's egres
 
 from collections.abc import Collection, Iterable
 
-from fact.api.mirror.compute import MAX_ANCESTORS, Rows
-from fact.api.mirror.conditions import Condition, empty, labeled, offered, running, start_order_sql
+from fact.api.mirror.compute import MAX_ANCESTORS, Rows, labels_name
+from fact.api.mirror.conditions import Condition, empty, offered, running, start_order_sql
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.store import find_many
 from fact.core.enums import RunStatus
@@ -60,6 +61,15 @@ async def with_references(session: AsyncSession, rows: Iterable[MirroredTask]) -
     return found
 
 
+async def with_blockers(session: AsyncSession, rows: Iterable[MirroredTask]) -> Rows:
+    """`rows` with their ancestors and the dependencies they wait on: what `compute.human_waits_on` reads of them."""
+    rows = list(rows)
+    asked: set[str] = set()
+    found = await with_ancestors(session, rows, asked)
+    await _add(session, found, [k for r in rows for k in r.waiting_on or []], asked)
+    return found
+
+
 def _run_in_progress() -> ColumnElement[bool]:
     """Whether the row's task has a run of its project not finished: the scheduler never offers it."""
     runs = select(Run.id).join(Project, Project.id == Run.project_id)
@@ -91,7 +101,7 @@ async def candidate_rows(session: AsyncSession, project: str, *, offset: int, li
     SQL leaves out what holds a task by itself (not ready, not trusted, `fact:needs-human`, a dependency, a run in
     progress); the rest (an internal task's rules, a parent not ready, the failure cap) is decided on the page in Python.
     """
-    issue_ready = and_(labeled(READY_LABEL), MirroredTask.trust == TRUSTED)
+    issue_ready = and_(labels_name(READY_LABEL), MirroredTask.trust == TRUSTED)
     query = (
         select(MirroredTask)
         .where(
@@ -99,7 +109,7 @@ async def candidate_rows(session: AsyncSession, project: str, *, offset: int, li
             MirroredTask.minimal.is_(False),
             MirroredTask.state == "open",
             or_(MirroredTask.key.startswith(INTERNAL_PREFIX, autoescape=True), issue_ready),
-            not_(labeled(NEEDS_HUMAN)),
+            not_(labels_name(NEEDS_HUMAN)),
             empty(MirroredTask.waiting_on),
             not_(_run_in_progress()),
         )

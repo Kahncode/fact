@@ -189,7 +189,8 @@ export function StagePanel({
   picked: number | undefined;
   highlight: ((day: string) => boolean) | undefined;
   onPickVersion: (version: number) => void;
-  onClose: () => void;
+  /** Closes the panel; absent on a narrow window, where the header has Back. */
+  onClose?: (() => void) | undefined;
   /** The workflow, version and range the panel's links and failed runs are of. */
   scope: DrillScope;
   now: Date;
@@ -203,7 +204,9 @@ export function StagePanel({
             Reached by {plural(stage.runs, "run", "runs")}
           </p>
         </div>
-        <CloseButton label="Close the stage panel" onClick={onClose} className="-mt-1 -mr-1" />
+        {onClose && (
+          <CloseButton label="Close the stage panel" onClick={onClose} className="-mt-1 -mr-1" />
+        )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
         <SpreadChart

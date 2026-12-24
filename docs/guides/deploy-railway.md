@@ -30,7 +30,7 @@ Once the variables are set, the services come up in this order by themselves:
 
 ### A new service
 
-Railway refuses to create a GitHub source with no branch. Declare a service the project does not have yet with `from_repository(..., first_deploy=True)`: its source names `main`, behind Wait for CI and a watch path on its Dockerfile, until the apply that creates it has run. A later PR drops `first_deploy`, and its apply removes the trigger.
+Railway refuses to create a GitHub source with no branch. Declare a service the project does not have yet with `from_repository(..., first_deploy=True)`: its source names `main`, behind Wait for CI and a watch path on its Dockerfile, until the apply that creates it has run. A later PR drops `first_deploy`, and the deploy that applies it removes the trigger. Merge that PR only after a deploy has created the service: changes waiting for the same deploy are applied as one, which would create it with no branch.
 
 ### What not to do
 
@@ -44,7 +44,7 @@ Never create a service from Railway's Temporal or Postgres template. They add va
 
 A commit of `main` reaches production within the hour once its CI is green: every hour, at minute 23, the `Deploy` workflow deploys the newest green commit of `main` by itself ([The hourly deploy](#the-hourly-deploy)). A version bump goes sooner, as soon as its CI is green: CI's `deploy` job runs on a push to `main` that moves the version in the root `pyproject.toml`, a patch included, once every CI job but the Windows tests is green. To get a commit out before the hour, run `Deploy` by hand ([Deploying by hand](#deploying-by-hand)).
 
-The job applies `.railway/railway.py`, then deploys the pushed commit with `railway redeploy --commit`: to `api` and `sync` always, and to the other services only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES` in `scripts/railway_deploy.py`). Once the API runs the commit, its last step sets Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`, [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)): it sends only what differs from what Supabase has, and checks it holds.
+The job applies the pushed commit's `.railway/railway.py` ([Changing the project](#changing-the-project)), then deploys that commit with `railway redeploy --commit`: to `api` and `sync` always, and to the other services only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES` in `scripts/railway_deploy.py`). Once the API runs the commit, its last step sets Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`, [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)): it sends only what differs from what Supabase has, and checks it holds.
 
 When that step fails, the new version is live and the job is red, with the HTTP status and what to do: on 401 or 403, [replace the token](#the-supabase-token). Then use **Re-run failed jobs**: a job whose API already runs its commit sets the emails and nothing else. A job never sets them when the API runs a later commit, whose emails they would undo, nor when a service's deploy failed or the API never ran the commit.
 
@@ -56,7 +56,7 @@ The commit is deployed explicitly because an apply never moves one: Railway's In
 
 A push that keeps the version deploys nothing until the hour, and a red CI deploys nothing at all. After a version bump whose CI was red, fix the job and use **Re-run failed jobs** on the bump's CI run, or let the hour deploy the green fix that follows.
 
-Deploys never overlap: `deploy`, `railway-apply` and the `Deploy` workflow share the concurrency group `railway-production`. GitHub cancels a pending job of the group when another queues, so each CI job of the group also deploys the newest version bump whose deploy was canceled with the rest of its CI green.
+Deploys never overlap: CI's `deploy` and the `Deploy` workflow share the concurrency group `railway-production`. GitHub cancels a pending job of the group when another queues, so CI's `deploy` also deploys the newest version bump whose deploy was canceled with the rest of its CI green. With no later bump, the hourly deploy picks it up, as any green commit.
 
 A commit older than the one the API runs is skipped, so pushes deploy in order.
 
@@ -66,7 +66,7 @@ A commit older than the one the API runs is skipped, so pushes deploy in order.
 
 Two rules hold for the hour alone (`scripts/deploy_schedule.py`, `deploy_choice.py --scheduled`):
 
-- **It never queues behind another deploy.** While a job of the `railway-production` group runs or waits (CI's `deploy` or `railway-apply`, another `Deploy`'s `deploy <sha>`), it chooses nothing and the next hour looks again. GitHub keeps one waiting job per group and cancels the one before when another queues, so queueing could cancel a `.railway/` apply.
+- **It never queues behind another deploy.** While a job of the `railway-production` group runs or waits (CI's `deploy`, another `Deploy`'s `deploy <sha>`), it chooses nothing and the next hour looks again. GitHub keeps one waiting job per group and cancels the one before when another queues, so queueing could cancel a version bump's deploy.
 - **It never tries again a commit whose last deploy failed**, by CI's `deploy` job of its push or a `Deploy` job named after it, whichever ended last: a commit that cannot start would disturb the factory every hour. It deploys the newest green commit before it instead, when one is after the deployed commit, and a newer green commit once one is pushed. A person may run `Deploy` with that commit by hand; once that deploy succeeds, it counts as the commit's last.
 
 There is no setting for the hour and no switch to pause it; to keep a commit out, revert it on `main`.
@@ -75,7 +75,7 @@ There is no setting for the hour and no switch to pause it; to keep a commit out
 
 A deploy whose upgrade is breaking (`API_COMPAT` differs from the running commit's, or a migration between them says `breaking = True`) stops the factory's runs first, with nobody involved ([upgrades](../as-built/upgrades.md#a-breaking-hosted-deploy)). `scripts/breaking_deploy.py` asks the API to prepare it: nothing new starts, and every open run stops gracefully, or is terminated after `upgrade.stop_limit` (10 minutes). Once no run is open the deploy goes on, and once a project's runner serves the new version, its runs' tasks start again. Every page shows that fact is upgrading meanwhile.
 
-A deploy that fails before the API runs the new commit withdraws the upgrade, and the tasks start again on the version still running; one that fails after it (the Supabase emails) leaves the upgrade to the new version. One that died part way leaves an upgrade that withdraws itself within the hour. A `railway-apply` prepares the same way when the upgrade to the pushed commit is breaking, since Railway may deploy it, and withdraws it unless the API then runs that commit.
+A deploy that fails before the API runs the new commit withdraws the upgrade, and the tasks start again on the version still running; one that fails after it (the Supabase emails) leaves the upgrade to the new version. One that died part way leaves an upgrade that withdraws itself within the hour.
 
 The job proves who it is with its GitHub OIDC token (`id-token: write`), which the API accepts only from this repository, on `main`, in the GitHub environment `production` (`upgrade.deploy_environment`). There is no secret to set. When the API does not answer, nothing is prepared and the deploy goes on, since deploying is how the factory comes back.
 
@@ -89,7 +89,7 @@ The `Railway plan` workflow runs a PR's own `.railway/railway.py`, so it has its
 
 ### The Supabase token
 
-Beside it, the environment `production` holds the secret `SUPABASE_ACCESS_TOKEN`, a Supabase access token scoped to that project's Auth configuration, and the variable `SUPABASE_PROJECT_REF`, for the deploy's last step. `deploy`, `railway-apply` and the `Deploy` workflow read them; `railway-plan`, which runs a PR's code, never does. The token expires: [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails) says how to create and renew it.
+Beside it, the environment `production` holds the secret `SUPABASE_ACCESS_TOKEN`, a Supabase access token scoped to that project's Auth configuration, and the variable `SUPABASE_PROJECT_REF`, for the deploy's last step. CI's `deploy` and the `Deploy` workflow read them; `railway-plan`, which runs a PR's code, never does. The token expires: [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails) says how to create and renew it.
 
 ## Deploying by hand
 
@@ -107,15 +107,13 @@ It refuses:
 
 When the API is down its version is unknown, so the last two are not checked. The migration before the deploy still fails on a database newer than the code.
 
-It never applies `.railway/`, so an old commit cannot revert the project's configuration.
+Moving forward, it applies the commit's `.railway/` first, as CI's deploy does. Going back, it applies none, so an old commit cannot revert the project's configuration. When the API is down and cannot say what it runs, `.railway/` is applied only if the commit has `main`'s newest.
 
-**Going back does not hold.** Within the hour, the hourly deploy deploys the newest green commit of `main` over it, as does the next version bump, and a `railway-apply` may deploy a newer bump whose deploy was canceled. Revert the bad change on `main` first.
+**Going back does not hold.** Within the hour, the hourly deploy deploys the newest green commit of `main` over it, as does the next version bump. Revert the bad change on `main` first.
 
 ### With no commit named
 
 Leave the SHA empty to deploy what the hour would, without its two rules of its own: the newest commit of `main` after the one the API runs whose CI on `main` is green, by the rule of CI's own deploy (`ci_green` in `scripts/railway_deploy.py`). Its `choose` job (`scripts/deploy_choice.py`) passes over a red commit, one whose CI still runs and a push of only docs, which has no CI run; a red `test-windows` alone does not make a commit red. It looks at the newest 100 commits of `main` at most. When the API cannot say what it runs, it chooses the newest green commit.
-
-It goes no further than a `.railway/` change that is not applied: a commit is passed over when the newest `.railway/` change at or before it has neither a successful `railway-apply` or `deploy` job in its CI run nor a later version bump whose `deploy` succeeded, which applied `.railway/` whole. The code may need that configuration. Every commit after it waits too, until a later change is applied.
 
 The run's summary says which commit was chosen, or why there is nothing to deploy. With nothing to deploy, the API running that commit or a later one included, the run ends green and its deploy job is skipped. The deploy job is named after its commit (`deploy <sha>`), so a later run can tell what was deployed and how it ended.
 
@@ -134,13 +132,15 @@ The `choose` job runs outside the `railway-production` concurrency group and wit
 
 1. Edit `.railway/railway.py` in a PR.
 2. Read the change, then approve the `Railway plan` job: **Review deployments > Approve** on the PR's checks. It comments the plan on the PR.
-3. Merge. Once CI is green, its `railway-apply` job applies that plan as reviewed. A push that also moves the version applies the file with its deploy instead.
-4. Check that `uv run --group deploy python scripts/railway_config.py plan` reports the configuration up to date.
+3. Merge. Nothing is applied yet: the next deploy of `main` applies it just before its code, within the hour or with a version bump.
+4. After that deploy, check that `uv run --group deploy python scripts/railway_config.py plan` reports the configuration up to date.
 
-A plan pins the environment as it was. When a deploy or another apply lands first, the apply fails and the PR needs a fresh plan: push to it again.
+The deploy never applies the PR's own plan, which goes stale once another change lands. It plans the deployed commit's file again (`scripts/railway_apply.py`), so every change waiting since the last deploy goes out together, and applies exactly that plan. Railway refuses it if the environment changed in between, and the deploy fails.
 
-A change pushed to `main` without a PR has no plan and is not applied.
+Before it stops a run or changes anything, the deploy checks each destructive change of its plan: a deleted service, volume or variable, a volume or database moved. Each must be in the plan of a merged PR, at that PR's last commit, among those that changed `.railway/` since the commit the API runs. Otherwise the deploy fails and names the change. A change pushed to `main` without a PR has no plan, so it goes out only if it destroys nothing.
 
-Never change a setting on the dashboard, secret values aside: it is drift, which the next plan lists and the next apply reverts.
+When a deploy fails on such a change, open a PR that edits `.railway/`. If the change is wanted, its plan shows it, and merging confirms it. If not, declare in the file what must stay. Plans are kept for 90 days.
 
-Temporal's TCP proxy is `TEMPORAL_PUBLIC = True` in the file. To turn it off, set it to `False` and apply. If the proxy is still there, delete it under the service's **Settings > Networking** too, then check that the plan is up to date.
+Never change a setting on the dashboard, secret values aside: it is drift, which the next plan lists. The next deploy reverts it, or fails when that destroys something, such as a variable added there.
+
+Temporal's TCP proxy is `TEMPORAL_PUBLIC = True` in the file. To turn it off, set it to `False` in a PR, as any other change. If, after the deploy that applies it, the proxy is still there, delete it under the service's **Settings > Networking** too, then check that the plan is up to date.

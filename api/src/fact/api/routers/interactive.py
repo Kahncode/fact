@@ -21,6 +21,7 @@ from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
 from fact.api.notification_resolve import message_recorded
+from fact.api.push.delivery import deliver_soon
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
 from fact.api.session_phase import with_agent_phase
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
@@ -36,7 +37,7 @@ from fact.core.gates import (
 )
 from fact.core.logging import get_logger
 from fact.core.models import Run
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -221,14 +222,14 @@ async def session_status(run_id: str, request: Request, session: Session) -> Ses
 
 
 @router.put("/runs/{run_id}/messages/{key}", dependencies=[RUNNER, runner(run=True)])
-async def record_message(
-    run_id: str, key: Key, body: RecordedMessageIn, request: Request, session: Session
+async def record_message(  # noqa: PLR0913 - the route's parameters
+    run_id: str, key: Key, body: RecordedMessageIn, *, request: Request, session: Session, background: BackgroundTasks
 ) -> MessageOut:
     """
     Add a message to the run's task's conversation, once per key: recording it again returns the first.
 
     A new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it
-    once the session waits).
+    once the session waits). It is on the devices of who wrote in the chat at once (`fact.api.push`).
     """
     run = await session.get(Run, run_id)
     if run is None:
@@ -247,6 +248,7 @@ async def record_message(
             row = await _message(session, run_id, key)
             if row is None:
                 raise
+        background.add_task(deliver_soon, request.app.state)
     return _out(row)
 
 

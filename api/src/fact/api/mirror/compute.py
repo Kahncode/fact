@@ -16,6 +16,7 @@ The rules are the GitHub Issues source's (`fact.core.tasks.github_issues`), read
 is by the rows' columns (marked ready, blocked, its state) is written in SQL in `fact.api.mirror.conditions`.
 """
 
+import json
 from collections.abc import Iterator
 
 from fact.api.mirror.issue import TRUSTED
@@ -25,7 +26,7 @@ from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_analyze_task, is_gate_chat_task, is_internal, is_issue, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task, unique_keys
 from fact.core.types import PRIORITIES
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
@@ -184,6 +185,14 @@ def recompute(rows: Rows) -> None:
     for row in full:
         if row.effective_priority != effective[row.key.lower()]:
             row.effective_priority = effective[row.key.lower()]
+
+
+def labels_name(label: str) -> ColumnElement[bool]:
+    """Whether the row carries `label`, compared case-insensitively: the labels' JSON text holds it quoted."""
+    text = cast(MirroredTask.labels, String)
+    # the text escapes a letter outside ASCII, which no case folding reaches: the label as given is matched too
+    lowered = func.lower(text).contains(json.dumps(label.lower()), autoescape=True)
+    return lowered if label.isascii() else or_(lowered, text.contains(json.dumps(label), autoescape=True))
 
 
 async def load(session: AsyncSession) -> Rows:

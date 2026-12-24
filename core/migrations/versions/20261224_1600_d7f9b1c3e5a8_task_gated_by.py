@@ -4,8 +4,8 @@ task gated by: what blocks a task, stored beside `waiting_on`, so a query decide
 Additive: three nullable columns on `tasks`, computed by the task sync's next pass.
 
 Revision ID: d7f9b1c3e5a8
-Revises: c5e7a9b1d3f4
-Create Date: 2026-12-24 15:00:00.000000
+Revises: f7b9d1e3a5c8
+Create Date: 2026-12-24 16:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d7f9b1c3e5a8"
-down_revision: str | None = "c5e7a9b1d3f4"
+down_revision: str | None = "f7b9d1e3a5c8"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

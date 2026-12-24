@@ -3,13 +3,13 @@
 from collections.abc import Collection, Sequence
 from datetime import UTC
 
+from fact.api.mirror.compute import labels_name
 from fact.api.mirror.conditions import (
     Condition,
     human,
     is_background,
     is_internal,
     is_session,
-    labeled,
     start_order_sql,
     task_state,
 )
@@ -42,7 +42,7 @@ def closed_condition(filters: TaskFilter) -> Condition:
 
 def _complexity() -> ColumnElement[str]:
     """Return the task's complexity: its own (an internal task's), else its label's."""
-    labels = [(labeled(f"complexity:{name}"), name) for name in COMPLEXITIES]
+    labels = [(labels_name(f"complexity:{name}"), name) for name in COMPLEXITIES]
     return func.coalesce(MirroredTask.complexity, case(*labels, else_=_DEFAULT_COMPLEXITY))
 
 
@@ -71,7 +71,7 @@ def _fields(filters: TaskFilter) -> list[Condition]:
     if filters.priority is not None:
         found.append(MirroredTask.priority == filters.priority.lower())
     if filters.label is not None:
-        found.append(labeled(filters.label))
+        found.append(labels_name(filters.label))
     if filters.text:
         found.append(_text(filters.text))
     if filters.scheduled is not None:

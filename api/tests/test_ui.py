@@ -27,6 +27,8 @@ async def built(settings: Settings, tmp_path: Path) -> AsyncIterator[AsyncClient
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text(INDEX, encoding="utf-8")
     (dist / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    (dist / "sw.js").write_text("self", encoding="utf-8")
+    (dist / "manifest.webmanifest").write_text("{}", encoding="utf-8")
     async for client in _client(settings, dist):
         yield client
 
@@ -46,6 +48,17 @@ async def test_built_files_are_served(built: AsyncClient) -> None:
     response = await built.get("/assets/app.js")
     assert response.text == "console.log(1)"
     assert "cache-control" not in response.headers
+
+
+@pytest.mark.parametrize(
+    ("path", "content_type"), [("/sw.js", "javascript"), ("/manifest.webmanifest", "application/manifest+json")]
+)
+async def test_the_service_worker_and_the_manifest_are_asked_for_again(
+    built: AsyncClient, path: str, content_type: str
+) -> None:
+    response = await built.get(path)
+    assert response.headers["cache-control"] == "no-cache"
+    assert content_type in response.headers["content-type"]
 
 
 async def test_the_api_is_unaffected(built: AsyncClient) -> None:

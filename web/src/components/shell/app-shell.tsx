@@ -17,14 +17,16 @@ import { Shortcuts } from "@/components/shell/shortcuts-help";
 import { HOME_TABS } from "@/components/shell/tabs";
 import { VersionLine } from "@/components/shell/version-line";
 import { AccessContext, allowed, useProjectAccess } from "@/lib/access";
-import { useDesktopNotifications } from "@/lib/desktop-notifications";
+import { currentDemo } from "@/lib/demo";
+import { useSayInView } from "@/lib/in-view";
 import { usePageLiveUpdates } from "@/lib/live-updates";
 import { NarrowFrameContext, rememberLocation, useNarrow, type NarrowFrame } from "@/lib/narrow";
+import { useNotifiedDevice } from "@/lib/notified-device";
 import { ADMIN_LOGIN_PATH, LOGIN_PATH } from "@/lib/session";
 
 /**
  * The frame every page sits in: the header (the logomark beside its two rows, the second a project's tabs or Home's), then the
- * page, under the banner of a new version deployed, of a halted factory and of an upgrading one (every page), and of a paused project. Live updates, desktop notifications and the shortcuts that work on every
+ * page, under the banner of a new version deployed, of a halted factory and of an upgrading one (every page), and of a paused project. Live updates, this device's notifications and the shortcuts that work on every
  * page are wired once; the stream follows the page's topics. The login page has no frame: signed out, there is nothing
  * to show around it. What the viewer may do to the open project is decided here, once, for every component under it
  * (`@/lib/access`): what the viewer's role, or a public view, does not allow is absent or disabled. Below `lg` the
@@ -91,7 +93,7 @@ function SignedInShell() {
   // signed out, the stream names the project's topic alone and nothing notifies
   const { signedIn } = allowed(viewing);
   usePageLiveUpdates(!signedIn);
-  useDesktopNotifications(signedIn);
+  useSayInView(useNotifiedDevice(signedIn && !currentDemo()));
   useRememberLocation();
   const [help, setHelp] = useState(false);
   const [frame, setFrame] = useState<NarrowFrame | null>(null);

@@ -1,7 +1,7 @@
 """
 scripts/deploy_choice.py chooses the newest green commit of `main` to deploy (`docs/spec/upgrades.md`, Deploys).
 
-It passes over a red, running or docs-only push and stops short of a `.railway/` change that is not applied.
+It passes over a red, running or docs-only push, and never over a `.railway/` change: its deploy applies it.
 """
 
 import importlib.util
@@ -28,11 +28,13 @@ def load_script() -> ModuleType:
 deploy_choice = load_script()
 
 
-def jobs(ci: str | None = "success", windows: str = "success", **applying: str) -> list[dict]:
-    """Return a CI run's jobs: the CI jobs concluded `ci` (None: still running), and `railway-apply`/`deploy` given."""
-    found = [{"name": "lint", "conclusion": ci}, {"name": "test-windows (1/5)", "conclusion": windows}]
-    found += [{"name": name.replace("_", "-"), "conclusion": conclusion} for name, conclusion in applying.items()]
-    return found
+def jobs(ci: str | None = "success", windows: str = "success", deploy: str = "skipped") -> list[dict]:
+    """Return a CI run's jobs: the CI jobs concluded `ci` (None: still running), and `deploy`."""
+    return [
+        {"name": "lint", "conclusion": ci},
+        {"name": "test-windows (1/5)", "conclusion": windows},
+        {"name": "deploy", "conclusion": deploy},
+    ]
 
 
 class Main:
@@ -79,35 +81,26 @@ def main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Main:
 @pytest.mark.parametrize(
     ("c", "b", "expected"),
     [
-        ([jobs("failure")], [], "r"),  # c red, b a push of only docs (no CI run)
+        ([jobs("failure")], [], "r"),  # c red, b a push of only docs (no CI run); r's `.railway/` is not applied yet
         ([jobs(None)], [jobs(windows="failure")], "b"),  # c still running; a red test-windows alone is green
         ([jobs("failure"), jobs()], [], "c"),  # c red, then run again green
+        ([jobs(deploy="cancelled")], [], "c"),  # a version bump whose own deploy was canceled is not lost
     ],
 )
 def test_chooses_the_newest_green_commit(main: Main, c: list, b: list, expected: str) -> None:
-    main.runs = {main.c: c, main.b: b, main.r: [jobs(railway_apply="success")], main.a: [jobs()]}
+    main.runs = {main.c: c, main.b: b, main.r: [jobs()], main.a: [jobs()]}
     assert main.choose(main.base) == getattr(main, expected)
 
 
 def test_chooses_nothing_when_the_api_runs_the_newest_green_commit_or_a_later_one(main: Main) -> None:
-    main.runs = {main.b: [jobs(railway_apply="skipped")], main.r: [jobs(railway_apply="success")]}
+    main.runs = {main.b: [jobs()], main.r: [jobs()]}
     assert main.choose(main.b) is None
     assert main.choose(main.c) is None
     assert main.choose(None) == main.b  # the API cannot say what it runs
 
 
-def test_goes_no_further_than_a_railway_change_that_is_not_applied(main: Main) -> None:
-    main.runs = {commit: [jobs()] for commit in main.history}
-    main.runs[main.base] = [jobs(deploy="success")]  # the deployed commit's `.railway/`, applied
-    main.runs[main.r] = [jobs(railway_apply="failure")]
-    assert main.choose(main.base) == main.a
-    main.runs[main.c] = [jobs(deploy="success")]  # the next version bump's deploy applied `.railway/` whole
-    assert main.choose(main.base) == main.c
-
-
 def test_the_hour_passes_over_a_commit_whose_last_deploy_failed(main: Main) -> None:
     main.runs = {commit: [jobs()] for commit in main.history}
-    main.runs[main.r] = [jobs(railway_apply="success")]
     assert main.choose(main.base, failed=(main.c,)) == main.b  # an older green commit after the deployed one
     assert main.choose(main.base, failed=(main.c, main.b, main.r, main.a)) is None
     assert main.choose(main.base) == main.c  # by hand

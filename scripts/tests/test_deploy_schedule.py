@@ -36,8 +36,12 @@ def job(name: str, status: str = "completed", conclusion: str | None = None, com
 @pytest.mark.parametrize(
     ("run_status", "run_id", "jobs", "expected"),
     [
-        ("in_progress", 1, [job("lint"), job("deploy", "queued")], ["deploy"]),  # a version bump's, about to run
-        ("in_progress", 1, [job("railway-apply", "waiting")], ["railway-apply"]),  # waiting for the group
+        (
+            "in_progress",
+            1,
+            [job("lint"), job("deploy", "waiting")],
+            ["deploy"],
+        ),  # a version bump's, waiting for the group
         ("in_progress", 2, [job("choose"), job(f"deploy {COMMIT}", "in_progress")], [f"deploy {COMMIT}"]),
         ("in_progress", 1, [job("lint", "in_progress"), job("deploy", "completed", "skipped")], []),
         ("in_progress", 2, [job("choose", "in_progress")], []),  # another hour's run, not in the group yet

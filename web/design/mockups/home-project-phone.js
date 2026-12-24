@@ -1,4 +1,4 @@
-// Home: a project's Home in the narrow layout (docs/spec/mockups/phone, overview()): the banner, then Inbox, Queue,
+// Home: a project's Home in the narrow layout: the banner, then Inbox, Queue,
 // Last 7 days and Recently finished one under the other, each a list.
 (() => {
   const H = HOME_PARTS;

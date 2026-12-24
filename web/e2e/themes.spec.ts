@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { PAGES } from "./pages";
 import {
   background,
   INK,
@@ -22,37 +23,9 @@ import {
 for (const theme of THEMES) {
   test(`the key pages render in the ${theme} theme`, async ({ page }) => {
     const errors = await withSystemTheme(page, theme);
-    // each page and the name of its screenshot
-    const pages: [string, string][] = [
-      ["/", "home"],
-      ["/projects", "projects"],
-      ["/projects/demo", "demo"],
-      ["/projects/demo/inbox", "demo-inbox"],
-      ["/projects/demo/tasks", "demo-tasks"],
-      ["/projects/demo/runs", "demo-runs"],
-      ["/projects/demo/settings", "demo-settings"],
-      ["/new/project", "new-project"],
-      ["/projects/widgets/onboarding", "widgets-onboarding"],
-      ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231", "demo-task"],
-      ["/projects/demo/chats/gh%3Aexample%2Fdemo%231", "demo-task-plan"],
-      ["/inbox", "home-inbox"],
-      ["/chats", "home-chats"],
-      ["/projects/demo/chats", "demo-chats"],
-      ["/projects/demo/improve/benchmarks", "demo-benchmarks"],
-      ["/projects/demo/improve/benchmarks/fact%3Ademo%2Fbench-1", "demo-benchmark-task"],
-      ["/projects/demo/improve/experiments", "demo-experiments"],
-      ["/projects/demo/improve/experiments/verify_tool", "demo-experiment"],
-      ["/projects/demo/improve/scorers", "demo-scorers"],
-      // `empty` has nothing in it: each tab shows its empty state
-      ["/projects/empty/tasks", "empty-tasks"],
-      ["/projects/empty/runs", "empty-runs"],
-      ["/projects/empty/inbox", "empty-inbox"],
-      ["/projects/empty/insights", "empty-insights"],
-      ["/projects/empty/improve/benchmarks", "empty-benchmarks"],
-    ];
     // one test loads every page in turn: the budget grows with the pages, as a test per page would get
-    test.setTimeout(pages.length * 10_000);
-    for (const [url, name] of pages) {
+    test.setTimeout(PAGES.length * 10_000);
+    for (const [url, name] of PAGES) {
       await page.goto(url);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();

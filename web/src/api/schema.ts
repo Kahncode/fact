@@ -39,6 +39,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Device */
+        post: operations["add_device_api_v1_account_devices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Device */
+        put: operations["update_device_api_v1_account_devices__device_id__put"];
+        post?: never;
+        /** Remove Device */
+        delete: operations["remove_device_api_v1_account_devices__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/push-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Push Key */
+        get: operations["push_key_api_v1_account_push_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/views/{view_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set View */
+        put: operations["set_view_api_v1_account_views__view_id__put"];
+        post?: never;
+        /** Close View */
+        delete: operations["close_view_api_v1_account_views__view_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/halt": {
         parameters: {
             query?: never;
@@ -1783,6 +1853,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/push/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deliver Due */
+        post: operations["deliver_due_api_v1_push_deliveries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/run-records": {
         parameters: {
             query?: never;
@@ -2528,7 +2615,7 @@ export interface paths {
          * @description Add a message to the run's task's conversation, once per key: recording it again returns the first.
          *
          *     A new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it
-         *     once the session waits).
+         *     once the session waits). It is on the devices of who wrote in the chat at once (`fact.api.push`).
          */
         put: operations["record_message_api_v1_runs__run_id__messages__key__put"];
         post?: never;
@@ -3139,7 +3226,7 @@ export interface paths {
          *
          *     A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every
          *     project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,
-         *     for the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).
+         *     for the shell's badge on any page); no topic, or an unknown one, is refused (400).
          *     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
          *     the client refetches what it shows.
          *
@@ -4171,6 +4258,15 @@ export interface components {
             now: string;
             /** Project */
             project: string;
+        };
+        /** DeviceIn */
+        DeviceIn: {
+            credentials: components["schemas"]["PushCredentials"];
+        };
+        /** DeviceOut */
+        DeviceOut: {
+            /** Id */
+            id: number;
         };
         /** DraftDiscarded */
         DraftDiscarded: {
@@ -5959,6 +6055,23 @@ export interface components {
             ca_cert: string | null;
             /** Server Name */
             server_name: string | null;
+        };
+        /**
+         * PushCredentials
+         * @description A browser's `PushSubscription`: where to send, and the keys that encrypt for it.
+         */
+        PushCredentials: {
+            /** Auth Secret */
+            auth_secret: string;
+            /** Endpoint */
+            endpoint: string;
+            /** P256Dh */
+            p256dh: string;
+        };
+        /** PushKeyOut */
+        PushKeyOut: {
+            /** Public Key */
+            public_key: string;
         };
         /**
          * QueueGroup
@@ -8416,6 +8529,13 @@ export interface components {
             /** Unused Pins */
             unused_pins: components["schemas"]["PinOut"][];
         };
+        /** ViewIn */
+        ViewIn: {
+            /** Chat Run Id */
+            chat_run_id?: string | null;
+            /** In Use */
+            in_use: boolean;
+        };
         /** VisibilityChange */
         VisibilityChange: {
             visibility: components["schemas"]["ProjectVisibility"];
@@ -8658,6 +8778,185 @@ export interface operations {
             header?: never;
             path: {
                 api_token_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_device_api_v1_account_devices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_device_api_v1_account_devices__device_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_device_api_v1_account_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    push_key_api_v1_account_push_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushKeyOut"];
+                };
+            };
+        };
+    };
+    set_view_api_v1_account_views__view_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_view_api_v1_account_views__view_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
             };
             cookie?: never;
         };
@@ -11822,6 +12121,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    deliver_due_api_v1_push_deliveries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

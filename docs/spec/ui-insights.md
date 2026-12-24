@@ -38,6 +38,14 @@ Why the served model: code asks for an alias such as `opus`, and the model behin
 
 Charts have no table view. How an experiment's variants split them is in [experiments.md](experiments.md).
 
+### Fresh enough
+
+The numbers load when a person opens the page or changes the period, the workflow or the version. While the page stays open they refresh at most once every 5 minutes, however many runs change, and only when one did. Coming back to the browser tab does not refresh them sooner. The charts on a project's [Home](ui-home.md) follow the same rule.
+
+Why: every load reads all the runs of the window and their steps, and trends over days do not move with one run. Refreshing them on each run change made an open page a large part of the hosted database's egress. A run that just ended can take 5 minutes to show in the charts; the Runs list shows it at once.
+
+A load reads only the columns its numbers use, never a step's inputs, outputs or instructions.
+
 ## Workflow dashboard
 
 A workflow's dashboard says how its runs behave and what each version changed. It uses plain words, for readers whose first language is not English:
@@ -152,3 +160,7 @@ How a merged change set merged reads **Auto merged** (fact merged it with no per
 The merged change sets chart says "No human action" and "Human action" instead, because it asks whether a person acted on the run.
 
 Which words name a sum and an average is in the [design patterns](../design/patterns.md).
+
+## Still open
+
+- Whether the numbers are added up in SQL rather than in Python over the window's rows. A load still grows with the runs of its window. SQL would keep it flat, but the medians and the per-stage numbers would need writing for both SQLite and Postgres. Reconsider when a 30-day window holds thousands of runs.

@@ -24,6 +24,7 @@ from fact.api.run_schemas import ManifestStage
 from fact.core.models import Run, Step
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 
 class UnknownVersionError(LookupError):
@@ -64,10 +65,14 @@ async def _compared(scope: _Scope, seen: Seen, history: History, version: int | 
 
 async def _ended(scope: _Scope) -> Slice:
     """Read the workflow's runs that ended in the window, whenever they were created, and their steps."""
-    query = select(Run).where(
-        Run.project_id == scope.project_id,
-        Run.workflow_type == scope.workflow_type,
-        ended_between(scope.window.start, scope.window.end),
+    query = (
+        select(Run)
+        .options(undefer(Run.manifest))
+        .where(
+            Run.project_id == scope.project_id,
+            Run.workflow_type == scope.workflow_type,
+            ended_between(scope.window.start, scope.window.end),
+        )
     )
     runs = (await scope.session.scalars(query)).all()
     ids = [r.id for r in runs]

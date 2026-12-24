@@ -54,7 +54,7 @@ Read the [testing rules](testing.md) first. An agent session runs the tests of i
 | The database tests on Postgres | `FACT_TEST_DATABASE_URL=postgresql://<server>/postgres uv run pytest core/tests api/tests` |
 | The web UI's unit and component tests | `pnpm test` (`pnpm test:watch`) in `web/` |
 | The web UI's Playwright scenarios | `pnpm e2e` (`--workers`, `--repeat-each`) in `web/` |
-| A screenshot of every page, in both themes | `pnpm e2e:screens` in `web/` |
+| A screenshot of every page, in both themes, at desktop and phone width | `pnpm e2e:screens` in `web/` |
 
 Tests run in parallel by default: `-n auto`, at most 4 workers.
 
@@ -62,7 +62,7 @@ On Postgres each test gets a fresh database, so the server's user must be able t
 
 Playwright needs its browser once: `pnpm exec playwright install --only-shell chromium`. fact's sandbox has it.
 
-`pnpm e2e:screens` clears `web/e2e/.screens/` and writes `<page>-<theme>.png` there (git-ignored), to compare before and after a UI change. A page still showing a `Loading the …` state after the timeout fails instead of being taken.
+`pnpm e2e:screens` clears `web/e2e/.screens/` and writes `<page>-<theme>.png` there (git-ignored), and `<page>-390-<theme>.png` at a phone's 390 px, to compare before and after a UI change. A page still showing a `Loading the …` state after the timeout fails instead of being taken.
 
 ## The web UI and the site
 
