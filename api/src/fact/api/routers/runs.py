@@ -7,7 +7,7 @@ from fact.api.auth.policy import listed, project, runner, service
 from fact.api.auth.resolvers import by_project, by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
-from fact.api.gate_chats import answered_gate_chats, close_chats, end_chats
+from fact.api.gate_chat_ends import answered_gate_chats, closing_chats, end_chats
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import outputs_by_run
@@ -125,7 +125,7 @@ async def update_run(
     await session_run_ended(session, run, was)
     await analytics_runs.run_ended(session, run, was)
     ended = run.status == RunStatus.FINISHED and was != RunStatus.FINISHED
-    chats = [chat.id for chat in await close_chats(session, run.id)] if ended else []  # its gates closed with it
+    chats = await closing_chats(session, run) if ended else []  # its gates closed with it
     await session.commit()
     if ended:
         background.add_task(end_chats, request.app.state, chats)

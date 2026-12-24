@@ -8,7 +8,7 @@ are dropped and logged), then asks the API to hydrate every task it wrote, so th
 proposal whose subject does not fit the session's tracker task (`task_key`), such as one leaving an idea an idea, is
 refused before anything is written. For a subject that asks more than tracker writes (`goes_on`, `waits`, `replaced`),
 it then has the API end it (`POST /api/v1/projects/{project}/tasks/{key}/plan-ending`, `fact.api.routers.plan_endings`):
-the answer given, the hold released, a run waiting at a gate stopped, open PRs closed.
+the answer given, the hold released, a run waiting at a gate stopped, open PRs closed, a gate's chat's gate answered.
 It is idempotent, so Temporal retries it freely: a task an earlier attempt created is found by its marker.
 
 Before its first write it reads which of the tasks it would edit or supersede a run has started, from fact's own runs
@@ -121,7 +121,13 @@ class ApplyProposalActivities(TaskStatusActivities):
             try:
                 async with notify_scrubbed(self._http, api_url, spec.run_id, "apply_proposal"):
                     result = await apply(
-                        writer, spec.proposal, spec.run_id, spec.task_key, idea=spec.idea, human=spec.human
+                        writer,
+                        spec.proposal,
+                        spec.run_id,
+                        spec.task_key,
+                        idea=spec.idea,
+                        human=spec.human,
+                        gate=spec.gate,
                     )
             except GitHubError as exc:
                 if permanent(exc):
@@ -143,14 +149,15 @@ class ApplyProposalActivities(TaskStatusActivities):
     async def _end_subject(self, spec: ApplyProposalInput) -> None:
         """Have the API do what the proposal's subject asks of the session's tracker task beyond the tracker writes."""
         key, subject = spec.task_key, spec.proposal.subject
-        if key is None or is_internal(key) or subject not in ENDED_BY_API:
-            return
+        if key is None or subject not in ENDED_BY_API or (is_internal(key) and not spec.gate):
+            return  # an internal task's gate is answered all the same
         if self._http is None:
             msg = f"no API client: what becomes of {key} cannot be done"
             raise ApplicationError(msg, non_retryable=True)
         base = (self._settings or get_settings()).api_url.rstrip("/")
         url = f"{base}{API_PREFIX}/projects/{quote(spec.project, safe='')}/tasks/{quote(key, safe='')}/plan-ending"
-        body = PlanEnding(run_id=spec.run_id, subject=subject, answer=spec.proposal.answer)
+        proposal = spec.proposal
+        body = PlanEnding(run_id=spec.run_id, subject=subject, answer=proposal.answer, gate_answer=proposal.gate_answer)
         response = await self._http.post(url, json=body.model_dump(mode="json"))
         if response.is_client_error:  # refused: retrying asks the same
             msg = f"what becomes of {key} was refused: {response.status_code} {response.text[:300]}"

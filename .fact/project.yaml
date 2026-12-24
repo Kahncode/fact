@@ -1,6 +1,6 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minimum alone).
-fact: ">=0.29.4"
+fact: ">=0.29.5"
 repositories:
   - full_name: Kahncode/fact
     role: factory

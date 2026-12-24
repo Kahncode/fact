@@ -10,7 +10,9 @@ from fact.core.proposal import Proposal
 from fact.core.tasks.base import is_internal
 
 
-def subject_refusal(proposal: Proposal, task_key: str, *, idea: bool = False, human: bool = False) -> str | None:
+def subject_refusal(
+    proposal: Proposal, task_key: str, *, idea: bool = False, human: bool = False, gate: bool = False
+) -> str | None:
     """
     Say why committing `proposal` in a session on `task_key` does not fit what it says of that task; None when it fits.
 
@@ -18,8 +20,11 @@ def subject_refusal(proposal: Proposal, task_key: str, *, idea: bool = False, hu
     `updated` edits it, and must mark it planned or ready; `goes_on` needs the `answer`, `waits` and `replaced` a task
     created; an `answer` goes with `goes_on`, or as a Reschedule's instructions with `waits`. An `idea` is never left
     one: it is updated or replaced. A `human` task has no next run: it takes no Reschedule but to wait, and no
-    instructions, as its card (`_human_refusal`).
+    instructions, as its card (`_human_refusal`). In a `gate`'s chat, `task_key` is the gated run's
+    task (`_gate_refusal`).
     """
+    if gate:
+        return _gate_refusal(proposal, task_key)
     if is_internal(task_key):
         return None
     subject, answer = proposal.subject, proposal.answer
@@ -58,6 +63,41 @@ def subject_refusal(proposal: Proposal, task_key: str, *, idea: bool = False, hu
     ]
     problem = next((problem for failed, problem in checks if failed), None)
     return problem or (_human_refusal(proposal, task_key) if human else None)
+
+
+def _gate_refusal(proposal: Proposal, task_key: str) -> str | None:
+    """
+    Say why a gate's chat's plan does not fit what it says of the task whose run waits at the gate; None when it fits.
+
+    A run started the task, so nothing updates it. `goes_on` answers the gate with the `gate_answer`; `waits` may carry
+    a Reschedule's instructions for the task's next run. An internal task (a scheduled one) is not in the tracker: it
+    only stays or goes on.
+    """
+    subject, answer = proposal.subject, proposal.answer
+    if subject is None:
+        return f"the proposal does not say what becomes of {task_key}: set subject"
+    ends = subject in {SubjectFate.WAITS, SubjectFate.REPLACED}
+    checks = [
+        (
+            subject == SubjectFate.UPDATED or any(edit.key == task_key for edit in proposal.edit),
+            f"{task_key} is started, its run waits at the gate: it cannot be updated, replace it or make it wait",
+        ),
+        (ends and is_internal(task_key), f"{task_key} is not in the tracker: it can only stay or go on"),
+        (ends and not proposal.create, f"{task_key} {subject} with no task created: create the tasks it is for"),
+        (
+            subject == SubjectFate.GOES_ON and proposal.gate_answer is None,
+            f"{task_key} goes on, but the proposal gives its gate no answer: set gate_answer",
+        ),
+        (
+            subject != SubjectFate.GOES_ON and proposal.gate_answer is not None,
+            f"the proposal answers the gate but its subject is {subject}: a gate_answer goes with goes_on",
+        ),
+        (
+            answer is not None and (subject != SubjectFate.WAITS or answer.action != AnswerAction.RESCHEDULE),
+            "a gate is answered with gate_answer: answer only gives a task that waits its instructions (reschedule)",
+        ),
+    ]
+    return next((problem for failed, problem in checks if failed), None)
 
 
 def _human_refusal(proposal: Proposal, task_key: str) -> str | None:

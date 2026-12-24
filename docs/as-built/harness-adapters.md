@@ -155,11 +155,19 @@ A session cut short records the tokens its file counted, marked partial.
 
 Codex has no turn limit, so `max_turns` is not applied.
 
+### Usage windows
+
+A session signed in with the subscription (an `auth.json` in its home) reports the plan's usage windows for the [usage watch](runner-pools.md#usage-watch) (`harness/src/fact/harness/codex/usage_windows.py`). One signed in with `CODEX_API_KEY` alone reports none.
+
+They come from the `rate_limits` of the session file's `token_count` records, since the `--json` events carry none (seen with codex-cli 0.180.0). On a resume, only the records after the earlier ones count.
+
+A window is named by its length, never by its place: a plan with weekly windows alone gives the weekly one first. The plan's are `codex_five_hour` and `codex_weekly`; a limit Codex keeps apart, such as one model's, puts its id in the name (`codex_<id>_weekly`).
+
 ### How it ends
 
 - `answered`: a turn completed and its answer parses as JSON.
 - `credential_error`: what stopped it reads as a refused or missing key (`401 Unauthorized`, `invalid_api_key`, not logged in).
-- `rate_limited`: it reads as a usage limit, an exhausted quota or a 429. The reset stays unknown: Codex gives it only as a sentence in local time.
+- `rate_limited`: it reads as a usage limit, an exhausted quota or a 429. The reset is the one of the used up usage windows, else unknown: the error gives it only as a sentence in local time.
 - `no_answer`: a turn completed with no usable answer.
 - `error`: anything else, a missing `codex` included.
 

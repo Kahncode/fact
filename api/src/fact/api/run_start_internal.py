@@ -5,8 +5,8 @@ A task of a built-in workflow (`fact.core.builtin_workflows`: AI edit, an analys
 its own project (`FoundTask.built_in`): its workflow files are fact's (`builtin/.fact/workflows/`), never the project's,
 which are not even read: AI edit is how a person fixes an invalid one. Of its `.fact/`, only `project.yaml` is.
 AI edit's and an analysis's workspace is the project's home alone, from its registered row, so a `.fact/` it changes is
-never read for it. A gate's chat holds all the project's repositories, checked out on the gated run's branch
-(`gated_branch`).
+never read for it. A gate's chat holds all the project's repositories, on a work branch of its own, and reads the gated
+run's branch (`gated_run`).
 """
 
 from dataclasses import replace
@@ -15,7 +15,7 @@ from fact.api.mirror.internal import task_of
 from fact.api.mirror.store import find
 from fact.api.project_home import HomeError, project_settings
 from fact.api.project_schedules import read_prompt
-from fact.api.run_start import FoundTask, StartError, run_number
+from fact.api.run_start import FoundTask, GatedRun, StartError, run_number
 from fact.api.task_ref import TaskCheck, TaskReadError, project_files
 from fact.core.builtin_workflows import builtin_root, is_builtin_workflow
 from fact.core.factory_project import is_factory
@@ -84,15 +84,15 @@ async def find_internal(
         built_in=built_in,
     )
     if built_in and (chat := gate_of_chat(row.key)) is not None:
-        return replace(found, branch=await gated_branch(session, chat[0]))
+        return replace(found, gated=await gated_run(session, chat[0]))
     if built_in and (is_edit_task(row.key) or is_analyze_task(row.key)):  # its home alone, from its registered row
         return replace(found, repositories=[await _home(session, ref, config)])
     return found
 
 
-async def gated_branch(session: AsyncSession, run_id: str) -> str:
+async def gated_run(session: AsyncSession, run_id: str) -> GatedRun:
     """
-    Return the branch the gated run `run_id` works on: its task's, or a scheduled task's own for that run.
+    Return the gated run `run_id`: its task, and the branch it works on (its task's, or a scheduled task's for that run).
 
     404 when it is unknown.
     """
@@ -101,7 +101,7 @@ async def gated_branch(session: AsyncSession, run_id: str) -> str:
         raise StartError(404, f"The gate's run {run_id} is unknown")
     row = await find(session, run.task_key)
     scheduled = row is not None and row.cron is not None
-    return branch_name(run.task_key, run_number(run.workflow_id) if scheduled else None)
+    return GatedRun(run.task_key, branch_name(run.task_key, run_number(run.workflow_id) if scheduled else None))
 
 
 async def _home(session: AsyncSession, ref: ProjectRef, config: ProjectConfig) -> RepositoryConfig:

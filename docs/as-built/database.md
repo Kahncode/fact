@@ -87,7 +87,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `webhook_deliveries` | The ids of the webhook deliveries received. |
 | `usage_gate` | Retired: nothing reads or writes it, and it stays until a breaking migration drops it. |
 
-The factory stores no Claude usage window and no harness credential: both belong to the runner that holds the account.
+The factory stores no usage window and no harness credential: both belong to the runner that holds the account.
 
 ## Key fields
 

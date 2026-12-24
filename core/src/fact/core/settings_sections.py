@@ -106,9 +106,9 @@ class InteractiveSettings(_Section):
     idle_stop: timedelta = Field(default=timedelta(minutes=30), gt=timedelta(0))
 
 
-class ClaudeReserve(_Section):  # share of each Claude usage window a runner leaves to the person (0..1)
+class ClaudeReserve(_Section):  # share of each Claude and Codex usage window a runner leaves to the person (0..1)
     five_hour: float = Field(default=0.10, ge=0, le=1)
-    weekly: float = Field(default=0.05, ge=0, le=1)  # `seven_day`, `seven_day_opus` and `seven_day_sonnet`
+    weekly: float = Field(default=0.05, ge=0, le=1)  # Claude's `seven_day*` windows, Codex's weekly ones
 
 
 class ClaudeSettings(_Section):

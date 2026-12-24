@@ -8,19 +8,27 @@ moves.
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import httpx
 import pytest
 from fact.core import claude_usage
-from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageWindow
+from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageWindow, parse_rate_limit_info
 from fact.core.settings_sections import ClaudeSettings
 from fact.core.usage_reserve import RESET_MARGIN
+from fact.harness.codex.usage_windows import rollout_windows
 from fact.worker.usage_watch import REFUSED_PAUSE, REFUSED_REASON, Refusal, UsageWatch, bills_api, read_login_usage
 
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 RESET = NOW + timedelta(hours=1)
 ROUND = timedelta(seconds=30)  # `HEARTBEAT_S`
 POOLS = ["docker", "local"]
+ROLLOUTS = Path(__file__).parents[2] / "harness" / "tests" / "fixtures"  # Codex session files, recorded
+CODEX_FIVE_HOUR = rollout_windows(ROLLOUTS / "codex_rollout_five_hour.jsonl")  # 92% of five hours, 40% of the week
+CODEX_WEEKLY = rollout_windows(ROLLOUTS / "codex_rollout_weekly.jsonl")  # 96% of the week, its only window
+CLAUDE_WEEKLY = parse_rate_limit_info(
+    {"unifiedWindows": {"seven_day": {"utilization": 0.95, "resetsAt": RESET.timestamp(), "status": "allowed_warning"}}}
+)
 
 
 def _window(name: str, utilization: float, resets_at: datetime = RESET) -> ClaudeUsage:
@@ -102,6 +110,51 @@ async def test_a_window_at_its_reserve_pauses_every_pool_until_its_reset_then_no
     assert (len(calls), endpoint.reads) == (2, [clock.now])
 
 
+@pytest.mark.parametrize("watch_claude", [True, False], ids=["subscriptions", "claude_api_key"])
+@pytest.mark.parametrize(
+    ("seen", "resets_at", "reason"),
+    [
+        (CODEX_FIVE_HOUR, datetime.fromtimestamp(1798077836, UTC), "codex_five_hour 92% (reserve 10%)"),
+        (CODEX_WEEKLY, datetime.fromtimestamp(1798160637, UTC), "codex_weekly 96% (reserve 5%)"),
+    ],
+    ids=["five_hour", "weekly_only"],
+)
+async def test_a_codex_sessions_full_window_pauses_every_pool_whatever_pays_for_claude(  # noqa: PLR0913 - its table
+    api: tuple[httpx.AsyncClient, list],
+    clock: Clock,
+    seen: ClaudeUsage,
+    resets_at: datetime,
+    reason: str,
+    *,
+    watch_claude: bool,
+) -> None:
+    http, calls = api
+
+    await _watch(http, clock, watch_claude=watch_claude).observe(seen)
+
+    until = (resets_at + RESET_MARGIN).isoformat()
+    assert [(path, body) for path, body, _ in calls] == [
+        (f"/api/v1/pools/{pool}/pause", {"until": until, "reason": reason}) for pool in POOLS
+    ]
+
+
+async def test_a_claude_plan_with_weekly_windows_alone_pauses_on_them(
+    api: tuple[httpx.AsyncClient, list], clock: Clock
+) -> None:
+    http, calls = api
+    await _watch(http, clock).observe(CLAUDE_WEEKLY)
+    assert [body["until"] for _, body, _ in calls] == [(RESET + RESET_MARGIN).isoformat()] * len(POOLS)
+
+
+async def test_a_codex_window_never_replaces_claudes(api: tuple[httpx.AsyncClient, list], clock: Clock) -> None:
+    http, calls = api
+    watch = _watch(http, clock)
+    await watch.observe(_window("five_hour", 0.5))
+    await watch.observe(_window("codex_five_hour", 0.1))
+    assert watch.usage.summary() == "five_hour 50%, codex_five_hour 10%"
+    assert calls == []
+
+
 async def test_with_usage_source_login_the_endpoint_is_read_at_most_every_5_minutes_honouring_retry_after(
     api: tuple[httpx.AsyncClient, list], clock: Clock
 ) -> None:
@@ -162,7 +215,7 @@ async def test_a_draining_generations_runner_pauses_from_its_steps_but_never_rea
 async def test_an_api_key_runner_neither_reads_nor_writes(api: tuple[httpx.AsyncClient, list], clock: Clock) -> None:
     http, calls = api
     endpoint = Endpoint(clock, _window("five_hour", 1.0))
-    api_key = _watch(http, clock, "login", read=endpoint, enabled=not bills_api({"ANTHROPIC_API_KEY": "sk"}))
+    api_key = _watch(http, clock, "login", read=endpoint, watch_claude=not bills_api({"ANTHROPIC_API_KEY": "sk"}))
 
     await api_key.round()
     await api_key.observe(_window("five_hour", 1.0))

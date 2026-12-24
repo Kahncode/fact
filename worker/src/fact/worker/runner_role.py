@@ -226,8 +226,8 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             pools.served,
             settings.claude,
             newest=lambda: False,
-            # an API key alone bills the API: no subscription window to watch
-            enabled=not all(bills_api(runner_secrets(pool)) for pool in (None, *pools.served)),
+            # an API key alone bills the API: no Claude subscription to watch
+            watch_claude=not all(bills_api(runner_secrets(pool)) for pool in (None, *pools.served)),
         )
         advertiser = Advertiser(
             http,

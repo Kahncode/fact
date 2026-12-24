@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { LinkifiedText } from "@/components/linkified-text";
 import { Writes } from "@/components/read-only";
 import { Field } from "@/components/ui/input";
@@ -14,6 +16,8 @@ export interface GateControls {
   /** The decision being sent, until it settles; none while nothing is. */
   answering: Decision | undefined;
   error?: string | undefined;
+  /** The confirmation an answer asks for while the gate's chat holds a plan (`usePlanConfirm`). */
+  confirm?: ReactNode;
   /** Show the inbox's keys on the buttons. */
   shortcuts?: boolean;
   /** Whether Stop's form is open (the inbox's `x` opens it), with its setter; the card keeps its own without them. */

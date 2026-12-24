@@ -200,7 +200,7 @@ In a planning chat, `/` at the start of the message opens the **command menu** (
 - A row is the popover's row: the name in mono 14 (`/fact-diagnose`), the argument hint in mono 12 muted, the description in Small muted, cut with an ellipsis. The active row is `accent`.
 - Typing filters by name; the arrows move, Enter or Tab puts the command in the field, Escape closes it (`plan/use-command-menu`).
 
-A gate's chat has no Discard and no commit beside Send. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`).
+A gate's chat has no Discard and no commit beside Send while it only has an answer. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`). Once it has a plan, its panel and its actions are planning's (`gate-chat/gate-plan`), the gate's answer above the tabs when the commit gives it.
 
 Once a session ended, what takes the composer's place depends on how:
 

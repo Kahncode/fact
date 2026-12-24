@@ -161,13 +161,14 @@ def resumed_proposal(
     return output, f"{context}\n\n{note}".strip()
 
 
-def commit_refusal(  # noqa: PLR0911 - one refusal per reason
+def commit_refusal(  # noqa: PLR0911, PLR0913 - one refusal per reason, the facts they need
     output: BaseModel | None,
     *,
     plan_complete: bool,
     task_key: str,
     check: tuple[str, bool | None, str] | None = None,
     spec_changed: bool = False,
+    gate: bool = False,
 ) -> str | None:
     """
     Say why the commit cannot run now: no output, a plan its agent did not call complete, a subject left an idea.
@@ -176,7 +177,7 @@ def commit_refusal(  # noqa: PLR0911 - one refusal per reason
     (`missing_commit_title`): the planner is asked for it on its own (`fact.sdk.interactive`).
 
     With `check` (its label, whether its last run passed, what it said: `Interactive.check`), the check passing
-    replaces the agent's word that the plan is complete.
+    replaces the agent's word that the plan is complete. `gate`: a gate's chat's, `task_key` the gated run's task.
     """
     if check is not None:
         label, passed, summary = check
@@ -192,7 +193,7 @@ def commit_refusal(  # noqa: PLR0911 - one refusal per reason
     if missing_commit_title(output, spec_changed=spec_changed):
         return NO_COMMIT_TITLE
     if isinstance(output, Proposal):
-        return subject_refusal(output, task_key)
+        return subject_refusal(output, task_key, gate=gate)
     return None
 
 

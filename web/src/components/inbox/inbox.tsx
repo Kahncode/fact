@@ -221,6 +221,7 @@ export function Inbox({
               onDecide={item.decide}
               answering={item.answering}
               error={item.error}
+              confirm={item.confirm}
               stopping={item.stopping}
               onStopping={item.setStopping}
             />

@@ -26,6 +26,11 @@ export function isAnswered(run: Pick<Run, "outputs"> | undefined): boolean {
   return proposalState(run) === ANSWERED;
 }
 
+/** Whether the run's chat was settled uncommitted, its plan discarded: by Discard, or by an answer. */
+export function isSettled(run: Pick<Run, "outputs"> | undefined): boolean {
+  return isDiscarded(run) || isAnswered(run);
+}
+
 /**
  * Whether the task's chat holds a plan not committed: its last run is a planning run with tasks or edits proposed,
  * or a `commit_title`, the subject its spec changes land under, which an answer on the card discards (docs/spec/planning-sessions.md, An answer).
@@ -53,8 +58,7 @@ export function holdsDraft(run: Run | undefined): boolean {
     run?.trigger === "plan" &&
     run.status === "finished" &&
     run.outcome !== "succeeded" &&
-    !isDiscarded(run) &&
-    !isAnswered(run)
+    !isSettled(run)
   );
 }
 

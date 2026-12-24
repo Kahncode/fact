@@ -39,6 +39,7 @@ from fact.core.types import Usage
 from fact.harness.codex import sessions
 from fact.harness.codex.schema import answer_from, strict_schema
 from fact.harness.codex.stream import APPLY_PATCH, CREDENTIAL_RE, LIMIT_RE, Collector, EventTranslator, parse_line
+from fact.harness.codex.usage_windows import AUTH_FILE, limit_reset, subscription_windows
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args, cli_version
 from fact.harness.protocol_io import Events, agent_folder
 
@@ -161,7 +162,7 @@ def build_env(home: Path, inherited: Mapping[str, str] | None = None) -> dict[st
     env = {k: v for k, v in source.items() if k.upper() not in NOT_INHERITED}
     if not env.get(API_KEY_ENV):
         env.pop(API_KEY_ENV, None)  # given empty: a login signs in, never a key of the machine's own
-    if not env.get(API_KEY_ENV) and not (home / "auth.json").is_file():
+    if not env.get(API_KEY_ENV) and not (home / AUTH_FILE).is_file():
         msg = (
             f"{API_KEY_ENV} is not set: make an OpenAI API key and put it in .env (or the repository's Actions secrets)"
         )
@@ -272,6 +273,7 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
         else None
     )
     end = session_end(collector, answer, exit_code, stderr)
+    windows = subscription_windows(home, path, earlier)
     final = collector.last_message if end in {"answered", "no_answer"} else None
     if end == "answered":  # with `--output-schema` the last message is the answer: the text before it is the reply
         final = collector.previous_message or final
@@ -283,6 +285,8 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
         session_id=session_id,
         session_files=[str(path)] if path is not None else [],
         usage=usage,
+        limit_resets_at=limit_reset(windows) if end == "rate_limited" else None,
+        usage_windows=windows,
         denied_tools=collector.denials,
         served_model=sessions.rollout_model(path, earlier),
         detail=(

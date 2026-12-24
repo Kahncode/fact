@@ -12,7 +12,8 @@ proposal on the run (the `proposal` output). **Commit plan** is one operation, i
 2. **Write the tasks** (`apply_proposal`, a control activity): parents first, idempotent by marker; then what the
    proposal's `subject` says of the session's own tracker task (it stays, goes on with the `answer`, waits for the
    tasks created, is updated or is replaced: `fact.core.plan_subjects`). `fact.core.subject_refusal` refuses,
-   before anything lands, a subject that does not fit, such as one leaving an idea an idea.
+   before anything lands, a subject that does not fit, such as one leaving an idea an idea. A gate's chat's plan is
+   about the gated run's task (`RunInput.plan_task`), and going on answers its gate (`gate_answer`).
 3. The tasks become the run's `tasks` output, and the interactive step returns, so the run ends `succeeded`.
 
 Before 1, the commit refuses a proposal that edits a task a run has started, or replaces or makes wait one whose run
@@ -118,8 +119,9 @@ class PlanningSteps(Component):
 
     async def commit(self, proposal: Proposal) -> ApplyResult:
         """Land the spec, then write the tasks (module docstring); `CommitError` when either does not finish."""
-        task_key = self.run.input.task.key
-        if (problem := subject_refusal(proposal, task_key, idea=self._idea(), human=self._human())) is not None:
+        task_key = self.run.input.plan_task or self.run.input.task.key
+        problem = subject_refusal(proposal, task_key, idea=self._idea(), human=self._human(), gate=self._gate())
+        if problem is not None:
             raise CommitError(problem)
         actions = self.run.actions
         await actions.start("Commit plan", COMMIT_STEPS)
@@ -169,8 +171,8 @@ class PlanningSteps(Component):
         """
         Write `proposal` through the task source and record what it wrote: the run's `tasks` output and its step's.
 
-        `task_key`: the planning session's own task, which the proposal's `subject` says what becomes of
-        (`ApplyProposalInput`).
+        `task_key`: the planning session's own task (a gate's chat's: the gated run's), which the proposal's `subject`
+        says what becomes of (`ApplyProposalInput`).
         """
         run = self.run
         if run.input.dry:  # writes no task: the proposal stays recorded on its step (`fact.sdk.dry_runs`)
@@ -186,6 +188,7 @@ class PlanningSteps(Component):
             task_key=task_key,
             idea=task_key is not None and self._idea(),
             human=task_key is not None and self._human(),
+            gate=task_key is not None and self._gate(),
             writing_since=self.writing_since,
         )
         try:
@@ -206,6 +209,10 @@ class PlanningSteps(Component):
     def _human(self) -> bool:
         """Whether the session's task is a human task (`type:human`): no run follows an answer to it."""
         return is_human_task(self.run.input.task.labels)
+
+    def _gate(self) -> bool:
+        """Whether the session is a gate's chat: its plan is about the gated run's task (`RunInput.plan_task`)."""
+        return self.run.input.plan_task is not None
 
 
 def _written(result: ApplyResult) -> str:

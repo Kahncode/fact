@@ -5,6 +5,7 @@ import { useStartGateChat } from "@/api/gate-chat-queries";
 import { LIMITS } from "@/api/limits";
 import { usePrepareOnOpen } from "@/api/prepare-queries";
 import { Composer } from "@/components/plan/composer";
+import { DiscardButton } from "@/components/plan/session-actions";
 import { FirstMessage } from "@/components/plan/session-view";
 import { Empty } from "@/components/states";
 import { useReadOnly } from "@/lib/access";
@@ -81,7 +82,10 @@ export function GateFirstMessage({
   );
 }
 
-/** Once the chat's run ended while its gate waits: a composer whose Send starts a new run; nothing once it closed. */
+/**
+ * Once the chat's run ended while its gate waits: a composer whose Send starts a new run, which takes over the plan it
+ * left (Discard draft beside it); nothing once it closed.
+ */
 export function GateEnded({ chat }: { chat: GateChatOut }) {
   const { start, composing, setComposing, send } = useStart(chat);
   if (!chat.gate_open) return null;
@@ -97,6 +101,11 @@ export function GateEnded({ chat }: { chat: GateChatOut }) {
       sendPrimary
       placeholder={PLACEHOLDER}
       error={<Refused error={start.error} />}
+      before={
+        chat.holds_plan && (
+          <DiscardButton project={chat.project} taskKey={chat.key} label="Discard draft" />
+        )
+      }
     />
   );
 }
