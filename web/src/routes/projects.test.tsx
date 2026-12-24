@@ -47,9 +47,7 @@ function seed() {
         project(4, "widgets", false, "onboarding"),
       ]),
     ),
-    http.get("/api/v1/notifications", ({ response }) =>
-      response(200).json({ items: [], count: 0 }),
-    ),
+    http.get("/api/v1/needs-you-counts", ({ response }) => response(200).json([])),
     http.get("/api/v1/project-activity", ({ response }) =>
       response(200).json([
         { ...IDLE, project: "acme", merged_days: days },

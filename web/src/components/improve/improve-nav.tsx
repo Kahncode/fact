@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { LinkOptions } from "@tanstack/react-router";
 
-import { benchmarksQuery, experimentsQuery, scorersQuery } from "@/api/improve-queries";
+import { improveCountsQuery } from "@/api/improve-queries";
 import { SideNav, type SideNavLink } from "@/components/ui/side-nav";
 
 // The Improve tab's sidebar (docs/spec/experiments.md, The Improve tab): Benchmarks (the default),
@@ -25,9 +25,7 @@ export function ImproveNav({
   view: ImproveView;
   sub?: ImproveSub | undefined;
 }) {
-  const benchmarks = useQuery(benchmarksQuery(project)).data;
-  const experiments = useQuery(experimentsQuery(project)).data;
-  const scorers = useQuery(scorersQuery(project)).data;
+  const counts = useQuery(improveCountsQuery(project)).data;
   const item = (
     id: ImproveView,
     label: string,
@@ -48,9 +46,9 @@ export function ImproveNav({
       groups={[
         {
           items: [
-            item("benchmarks", "Benchmarks", "benchmark", benchmarks?.length),
-            item("experiments", "Experiments", "improve", experiments?.length),
-            item("scorers", "Scorers", "scorer", scorers?.length),
+            item("benchmarks", "Benchmarks", "benchmark", counts?.benchmarks),
+            item("experiments", "Experiments", "improve", counts?.experiments),
+            item("scorers", "Scorers", "scorer", counts?.scorers),
           ],
         },
       ]}

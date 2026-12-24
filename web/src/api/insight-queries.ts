@@ -5,9 +5,10 @@ import { rangeStart, type Range } from "@/lib/insights";
 import { now } from "@/lib/clock";
 
 // The Insights tab's and Home's reads. Every key starts with `insights`, so a run change hint refetches them, at most
-// once every 5 minutes (`@/lib/live-updates`), and the tab getting the focus back does not: each load reads every run of
-// the period (docs/spec/ui-insights.md, Fresh enough). Opening the page or changing the period loads them at once. The window starts at the range's first UTC midnight, computed when the query runs, and ends
-// now (the API's default `to`); the previous range's numbers stay on screen while the next one loads.
+// once every 5 minutes (`@/lib/refresh-times`): each load reads every run of the period (docs/spec/ui-insights.md, Fresh
+// enough). Opening the page or changing the period loads them at once. The window starts at the range's first UTC
+// midnight, computed when the query runs, and ends now (the API's default `to`); the previous range's numbers stay on
+// screen while the next one loads.
 
 export function projectInsightsQuery(project: string, range: Range) {
   return queryOptions({
@@ -22,7 +23,6 @@ export function projectInsightsQuery(project: string, range: Range) {
       return data;
     },
     placeholderData: keepPreviousData,
-    refetchOnWindowFocus: false,
   });
 }
 
@@ -53,6 +53,5 @@ export function workflowInsightsQuery(
       return data;
     },
     placeholderData: keepPreviousData,
-    refetchOnWindowFocus: false,
   });
 }

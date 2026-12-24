@@ -4,10 +4,9 @@ import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 
 // Chats (docs/spec/ui-chats.md, Chats): a project's unsettled chats, or every project's, newest message
-// first, and marking one read as it is opened. The list's key starts with `runs`, so a
-// run hint, a step hint (a turn's reply, `@/lib/live-updates`) and every session action read it again.
-
-const POLL_MS = 15_000; // what no hint tells: a message recorded between a turn's steps
+// first, how many are the person's turn, and marking one read as it is opened. The keys start with `runs`, so a run
+// hint (a message recorded), a step hint (a turn's reply, `@/lib/refresh-groups`) and every session action read them
+// again.
 
 /** The chats of `project`, or of every project the person reads (`undefined`: Home's Chats). */
 export function chatsQuery(project: string | undefined) {
@@ -20,7 +19,23 @@ export function chatsQuery(project: string | undefined) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    refetchInterval: POLL_MS,
+  });
+}
+
+/**
+ * How many of those chats are the person's turn: the count of the Chats tabs, which never load the list. Its key is
+ * its own, not the list's: a count shows a change sooner.
+ */
+export function yourTurnCountQuery(project: string | undefined) {
+  return queryOptions({
+    queryKey: ["runs", "chat-count", project ?? null],
+    queryFn: async () => {
+      const { data, error, response } = project
+        ? await api.GET("/api/v1/projects/{project}/chat-count", { params: { path: { project } } })
+        : await api.GET("/api/v1/chat-count");
+      if (!response.ok || !data) throw refusal(error, response);
+      return data.your_turn;
+    },
   });
 }
 

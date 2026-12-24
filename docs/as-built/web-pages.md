@@ -248,7 +248,7 @@ Pause or resume the project, make it public or private, delete it. Making it pub
 
 ## Projects and New project
 
-The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted from the open notifications, one per task as the Inbox groups them; the rest comes from one read of every project's activity. The state filter and the order are in the address (`?state=paused&sort=cost`, `lib/projects-search.ts`). The order is picked in the Filters sheet below 1024 px, where the projects are a list; on a wide window a column header sorts instead.
+The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted by the API (`GET /needs-you-counts`), one per task as the Inbox groups them; the rest comes from one read of every project's activity. The state filter and the order are in the address (`?state=paused&sort=cost`, `lib/projects-search.ts`). The order is picked in the Filters sheet below 1024 px, where the projects are a list; on a wide window a column header sorts instead.
 
 New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and never where they run, which Connect a runner settles.
 

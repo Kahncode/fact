@@ -3,9 +3,10 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 import type { operations } from "@/api/schema";
+import { API_POLL_MS, RUNNER_POLL_MS } from "@/lib/refresh-times";
 
 // Query keys start with the sort of row they show (`runs`, `steps`, `notifications`, `projects`, `tasks`,
-// `insights`), so a change hint from `/api/v1/stream` refetches by prefix (`@/lib/live-updates`).
+// `insights`), so a change hint from `/api/v1/stream` refetches what shows it (`@/lib/refresh-groups`).
 
 export const projectsQuery = queryOptions({
   queryKey: ["projects"],
@@ -33,6 +34,18 @@ export const unresolvedCountQuery = queryOptions({
   },
 });
 
+/** How many tasks need you in each project, by its name; a project where none does is not in it. */
+export const needsYouCountsQuery = queryOptions({
+  queryKey: ["notifications", "needs-you"],
+  queryFn: async () => {
+    const { data, response } = await api.GET("/api/v1/needs-you-counts");
+    if (!response.ok || !data) {
+      throw new Error(`could not count what needs you: ${String(response.status)}`);
+    }
+    return Object.fromEntries(data.map((found) => [found.project, found.tasks]));
+  },
+});
+
 /**
  * What stops or weakens the project, most severe first (docs/spec/project-problems.md, Project problems): the
  * banner shows the first. Keyed under `notifications`, as each comes with its Inbox item, and polled for what has none
@@ -50,7 +63,7 @@ export function projectProblemsQuery(project: string) {
       }
       return data;
     },
-    refetchInterval: 30_000,
+    refetchInterval: RUNNER_POLL_MS,
   });
 }
 
@@ -253,7 +266,7 @@ export const versionQuery = queryOptions({
       throw new Error(`could not load the version: ${String(response.status)}`);
     return data;
   },
-  refetchInterval: 60_000,
+  refetchInterval: API_POLL_MS,
 });
 
 export function repositorySetupQuery(name: string) {

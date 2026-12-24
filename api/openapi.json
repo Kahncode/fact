@@ -3247,6 +3247,29 @@
         "title": "Hydrated",
         "type": "object"
       },
+      "ImproveCounts": {
+        "properties": {
+          "benchmarks": {
+            "title": "Benchmarks",
+            "type": "integer"
+          },
+          "experiments": {
+            "title": "Experiments",
+            "type": "integer"
+          },
+          "scorers": {
+            "title": "Scorers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "benchmarks",
+          "experiments",
+          "scorers"
+        ],
+        "title": "ImproveCounts",
+        "type": "object"
+      },
       "Insights": {
         "description": "The numbers of every project's runs together (Home at `/`).",
         "properties": {
@@ -16993,6 +17016,46 @@
           }
         },
         "summary": "Check Github Access"
+      }
+    },
+    "/api/v1/projects/{project}/improve-counts": {
+      "get": {
+        "description": "Count what each view of the project's Improve tab lists.",
+        "operationId": "improve_counts_api_v1_projects__project__improve_counts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImproveCounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Improve Counts"
       }
     },
     "/api/v1/projects/{project}/insights": {

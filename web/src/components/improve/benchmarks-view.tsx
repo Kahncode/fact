@@ -105,8 +105,9 @@ function columns(project: string): Column<Task>[] {
 function Actions({ project, onAdd }: { project: string; onAdd: () => void }) {
   const run = useRunBenchmarks(project);
   const compare = useCompareBenchmarks(project);
-  const experiments = useQuery(experimentsQuery(project)).data ?? [];
-  const declared = experiments.filter((experiment) => experiment.declared);
+  const [asked, setAsked] = useState(false); // Compare's menu lists the experiments: read once it opens
+  const experiments = useQuery({ ...experimentsQuery(project), enabled: asked });
+  const declared = (experiments.data ?? []).filter((experiment) => experiment.declared);
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex flex-wrap gap-2">
@@ -118,7 +119,16 @@ function Actions({ project, onAdd }: { project: string; onAdd: () => void }) {
           label="Compare"
           icon="compare"
           menu="Compare the variants of"
-          empty="No experiment declared."
+          empty={
+            experiments.data
+              ? "No experiment declared."
+              : experiments.isError
+                ? "Could not load the experiments."
+                : "Loading the experiments…"
+          }
+          onOpen={() => {
+            setAsked(true);
+          }}
           choices={declared.map((experiment) => ({ id: experiment.name, label: experiment.name }))}
           pending={compare.isPending}
           onPick={(name) => {

@@ -8,6 +8,13 @@ import type { Schemas } from "@/api/client";
 import { routeTree } from "@/router";
 import { http, server } from "@/test/server";
 
+// the stream's hints refetch at the end of a window: a short one here, their real lengths are
+// `live-updates.refetch.test.tsx`'s
+vi.mock("@/lib/refresh-times", async (original) => ({
+  ...(await original<object>()),
+  WINDOW_MS: { chat: 20, open: 20, count: 20, list: 20, insights: 20 },
+}));
+
 // A project's setup page inside the app's own routes and shell (docs/spec/onboarding.md, The page): what the project's
 // layout adds around it, and where Abandon leaves to.
 
@@ -151,7 +158,5 @@ test("a push that makes the config read moves the open page on to Connect a runn
   state.status = "active"; // the push recorded itself on the project and made it live: the stream says the project changed
   state.hint?.({ type: "project", id: "4", project: "widgets" });
 
-  expect(
-    await screen.findByRole("heading", { name: "widgets is live" }, { timeout: 3000 }),
-  ).toBeInTheDocument();
-}, 10_000);
+  expect(await screen.findByRole("heading", { name: "widgets is live" })).toBeInTheDocument();
+});

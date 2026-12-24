@@ -2,11 +2,13 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
+import { RUNNER_POLL_MS } from "@/lib/refresh-times";
 
 // A project's runner pools for Settings' Runners section and Connect a runner (docs/spec/ui-settings.md,
 // Runners): the pools read, a project admin's, and its writes: a token made and named (Connect a runner), revoked (Remove,
 // Cancel), the pool paused and resumed. The key starts with `projects`, so a project hint refetches it
-// (`@/lib/live-updates`): a runner's first heartbeat sends one, and Connect a runner turns Connected.
+// (`@/lib/refresh-groups`): a runner's first heartbeat sends one, and Connect a runner turns Connected. One that stops
+// answering sends none, so the pools are polled too.
 
 export function projectPoolsQuery(project: string) {
   return queryOptions({
@@ -18,6 +20,7 @@ export function projectPoolsQuery(project: string) {
       if (error) throw new Error(`could not load the runner pools of ${project}`, { cause: error });
       return data;
     },
+    refetchInterval: RUNNER_POLL_MS,
   });
 }
 

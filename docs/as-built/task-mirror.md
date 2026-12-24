@@ -80,7 +80,7 @@ A first sync runs the changes, crawl and hydrate phases limited to that reposito
 
 A GitHub failure, an error or the rate floor leaves the request and sets when it is tried again: 30 seconds, doubled at each failure, at most 30 minutes (`first_sync_failures`, `first_sync_retry_at`, on the project). The phases keep their place (the cursor, the crawl's page, each row's last read), so the next attempt, after a restart too, goes on from there.
 
-`ProjectOut.first_sync_requested` says whether the request is still there. Until it is cleared, the Tasks tab says "Reading tasks from GitHub…" in every view, in place of its empty state or above the tasks already read. It reads the project and its task lists again every 5 seconds, and once more when the request goes, so the tab updates without a reload (`web/src/lib/reading-tasks.ts`).
+`ProjectOut.first_sync_requested` says whether the request is still there. Until it is cleared, the Tasks tab says "Reading tasks from GitHub…" in every view, in place of its empty state or above the tasks already read. The hints of the tasks read and of the project refresh the tab within 30 seconds, and the task lists are read once more when the request goes, so it updates without a reload (`web/src/lib/reading-tasks.ts`).
 
 ### Phases
 

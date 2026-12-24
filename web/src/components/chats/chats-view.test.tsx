@@ -1,13 +1,19 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { http as raw, HttpResponse, sse } from "msw";
 import { useState } from "react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { ChatsView, type OpenedChat } from "@/components/chats/chats-view";
 import type { Chat, ChatFilter } from "@/components/chats/model";
-import { COALESCE_MS, useLiveUpdates } from "@/lib/live-updates";
+import { useLiveUpdates } from "@/lib/live-updates";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
+
+// the stream's hints refetch at the end of a window: a short one here, their real lengths are `live-updates.refetch.test.tsx`'s
+vi.mock("@/lib/refresh-times", async (original) => ({
+  ...(await original<object>()),
+  WINDOW_MS: { chat: 20, open: 20, count: 20, list: 20, insights: 20 },
+}));
 
 function chat(key: string, over: Partial<Chat> = {}): Chat {
   return {
@@ -80,9 +86,7 @@ test("a new message in a chat moves it to the top once its step hint arrives", a
   ];
   send?.({ type: "step", id: "s1", project: "demo", run: "run-fact:demo/plan-2" });
 
-  await expect
-    .poll(() => rowTitles(), { timeout: COALESCE_MS * 3 })
-    .toEqual(["Chat fact:demo/plan-2", "Chat fact:demo/plan-1"]);
+  await expect.poll(() => rowTitles()).toEqual(["Chat fact:demo/plan-2", "Chat fact:demo/plan-1"]);
   expect(screen.getByText("Here is the spec")).toBeInTheDocument();
 });
 

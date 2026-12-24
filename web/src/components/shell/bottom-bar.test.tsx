@@ -15,12 +15,10 @@ import { http, server } from "@/test/server";
 
 test("More opened while the session loads stays open once it is known, Settings added", async () => {
   server.use(
-    http.get("/api/v1/projects", ({ response }) => response(200).json([])),
-    http.get("/api/v1/notifications", ({ response }) =>
-      response(200).json({ items: [], count: 0 }),
+    http.get("/api/v1/needs-you-counts", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/chat-count", ({ response }) =>
+      response(200).json({ your_turn: 0 }),
     ),
-    http.get("/api/v1/project-activity", ({ response }) => response(200).json([])),
-    http.get("/api/v1/projects/{project}/chats", ({ response }) => response(200).json([])),
   );
   let know: (viewing: Viewing) => void = () => undefined;
   function Shell() {

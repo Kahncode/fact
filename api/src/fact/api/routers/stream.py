@@ -1,7 +1,7 @@
 """
 Server push over SSE: open pages learn about changes without polling (`docs/spec/ui.md`, Frontend tech).
 
-- `GET /stream?topic=...`: change hints, `{type, id, project, run}` for each run, step, notification or project a
+- `GET /stream?topic=...`: change hints, `{type, id, project, run}` for each run, step, notification, project or task a
   write changed (`fact.api.events`), only those of the topics the client names (`events.Topic`: `project:<name>`,
   `run:<id>`, `home`, `notifications`), never every project's, and a person's only of their own projects
   (`fact.api.stream_access`, `docs/spec/access.md`, Auth). Clients refetch what

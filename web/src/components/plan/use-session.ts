@@ -24,30 +24,20 @@ interface Pending {
 
 /**
  * The session of run `runId` (none before the first run). `status` is the run's status as the page already knows it,
- * until the run itself is read. `poll`: while the run goes, read it and its conversation every `poll` ms, for a run
- * whose hints the page's stream does not carry (an AI edit's is fact's own). `withChoices`: the chat may offer
- * choices of model (planning's; AI edit and a gate's chat offer none).
+ * until the run itself is read. `withChoices`: the chat may offer choices of model (planning's; AI edit and a gate's
+ * chat offer none).
  */
 export function useSession(
   runId: string | undefined,
   status: string | undefined,
-  poll?: number,
   withChoices = false,
 ) {
   const id = runId ?? "";
-  const run = useQuery({
-    ...runQuery(id),
-    enabled: runId !== undefined,
-    refetchInterval: (query) => (poll && query.state.data?.status !== "finished" ? poll : false),
-  });
+  const run = useQuery({ ...runQuery(id), enabled: runId !== undefined });
   const going = runId !== undefined && (run.data?.status ?? status) !== "finished";
   const session = useQuery(sessionQuery(id, going));
   const live = going ? session.data : undefined;
-  const busy = live !== undefined && live.state !== "waiting";
-  const conversation = useQuery({
-    ...conversationQuery(id, busy, going ? poll : undefined),
-    enabled: runId !== undefined,
-  });
+  const conversation = useQuery({ ...conversationQuery(id), enabled: runId !== undefined });
   const send = useSendMessage(id);
   // the model picker's: the chat's choices, and the person's pick, which goes with each message from the next on
   const choices = useQuery({ ...runChoicesQuery(id), enabled: going && withChoices });

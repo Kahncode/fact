@@ -2,13 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import type { Schemas } from "@/api/client";
-import { projectActivityQuery, projectsQuery } from "@/api/queries";
+import { needsYouCountsQuery, projectActivityQuery, projectsQuery } from "@/api/queries";
 import type { ProjectsSearch } from "@/lib/projects-search";
-import { needsYouRows, useOpenNotifications } from "@/components/home/home-data";
 
 // One project's summary (docs/spec/ui-home.md, Home): what the user home's cards,
-// the project switcher's rows and the Projects page show of it. What needs you is counted from the open notifications,
-// one per task as the inbox groups them; the rest is the project's activity, read for every project at once.
+// the open project switcher's rows and the Projects page show of it. How many tasks need you is counted by the API, one
+// per task as the inbox groups its items; the rest is the project's activity, read for every project at once.
 
 export type ProjectActivity = Schemas["ProjectActivity"];
 
@@ -16,16 +15,6 @@ export interface ProjectSummary {
   project: Schemas["ProjectOut"];
   needsYou: number;
   activity: ProjectActivity | undefined;
-}
-
-/** How many tasks need you in each project, by project id. */
-export function needsYouByProject(items: Parameters<typeof needsYouRows>[0]): Map<number, number> {
-  const counts = new Map<number, number>();
-  for (const row of needsYouRows(items)) {
-    const id = row.items[0]?.project_id;
-    if (id != null) counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-  return counts;
 }
 
 /** Those needing you first, then by name. */
@@ -53,19 +42,18 @@ export function sortProjects(
 /** Every project's summary, sorted with those needing you first; the projects' own query decides loading and errors. */
 export function useProjectSummaries() {
   const projects = useQuery(projectsQuery);
-  const open = useOpenNotifications(undefined);
+  const needs = useQuery(needsYouCountsQuery);
   const activity = useQuery(projectActivityQuery);
   const summaries = useMemo(() => {
-    const needs = needsYouByProject(open.data ?? []);
     const byName = new Map((activity.data ?? []).map((found) => [found.project, found]));
     return (projects.data ?? [])
       .map((project): ProjectSummary => ({
         project,
-        needsYou: needs.get(project.id) ?? 0,
+        needsYou: needs.data?.[project.name] ?? 0,
         activity: byName.get(project.name),
       }))
       .sort(byNeedsYou);
-  }, [projects.data, open.data, activity.data]);
+  }, [projects.data, needs.data, activity.data]);
   return { projects, summaries };
 }
 

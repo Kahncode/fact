@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { sse } from "msw";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import {
   KRYOPC,
@@ -16,6 +16,13 @@ import { RunnersSection } from "@/components/runners/runners-section";
 import { useLiveUpdates } from "@/lib/live-updates";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
+
+// the stream's hints refetch at the end of a window: a short one here, their real lengths are
+// `live-updates.refetch.test.tsx`'s
+vi.mock("@/lib/refresh-times", async (original) => ({
+  ...(await original<object>()),
+  WINDOW_MS: { chat: 20, open: 20, count: 20, list: 20, insights: 20 },
+}));
 
 // Connect a runner, opened from Settings' Runners section, as a project admin sees it.
 

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
 import { artifactTextQuery } from "@/api/run-queries";
+import { STEP_FILE_POLL_MS } from "@/lib/refresh-times";
 
 // What a step attempt received, whole. The worker records it on the step's row at its start (`StepOut.inputs`: an
 // agent step's context values, harness, model and prompt; a Script step's argv and input; a check's commands; a gate's
@@ -9,8 +10,6 @@ import { artifactTextQuery } from "@/api/run-queries";
 // rendered prompt, exactly as the agent got it, in the artifact `prompt_artifact` names.
 
 type Step = Schemas["StepOut"];
-
-const LIVE_POLL_MS = 5_000; // a running step's file is uploaded as it starts
 
 export interface StepInputs {
   /** The structured inputs on the row, less the artifact references they carry. */
@@ -46,7 +45,7 @@ function useArtifact(step: Step, key: string | undefined): string | undefined {
     ...artifactTextQuery(key ?? ""),
     enabled: key !== undefined && step.started_at !== null,
     retry: false,
-    refetchInterval: (q) => (live && q.state.data === undefined ? LIVE_POLL_MS : false),
+    refetchInterval: (q) => (live && q.state.data === undefined ? STEP_FILE_POLL_MS : false),
   }).data;
 }
 

@@ -13,6 +13,7 @@ from fact.api.auth.policy import project, runner
 from fact.api.auth.resolvers import by_run
 from fact.api.auth.scope import caller_run, refuse_pool_token, require_project_run
 from fact.api.deps import get_session
+from fact.api.events import ChangeType, changed
 from fact.api.run_schemas import ScoreIn, ScoreOut
 from fact.core.model_columns import utcnow
 from fact.core.models import Run
@@ -63,6 +64,7 @@ async def _save(session: AsyncSession, run_id: str, score: ScoreIn) -> None:
     row = await _score(session, run_id, score)
     if row is None:
         session.add(RunScore(run_id=run_id, **score.model_dump()))
+        await _hint(session, run_id)
         try:
             await session.commit()
         except IntegrityError:  # the same score written at the same moment: update the row that won
@@ -74,7 +76,13 @@ async def _save(session: AsyncSession, run_id: str, score: ScoreIn) -> None:
             return
     row.value, row.note, row.scoring_run_id = score.value, score.note, score.scoring_run_id
     row.recorded_at = utcnow()
+    await _hint(session, run_id)
     await session.commit()
+
+
+async def _hint(session: AsyncSession, run_id: str) -> None:
+    """Hint the scored run: its page shows the score, and the run that wrote it is another one."""
+    changed(session, ChangeType.RUN, [run_id], await session.scalar(select(Run.project_id).where(Run.id == run_id)))
 
 
 async def _score(session: AsyncSession, run_id: str, score: ScoreIn) -> RunScore | None:

@@ -105,19 +105,54 @@ A shortcut that did not act lets the key keep its default, so Enter on a focused
 
 ## Live updates
 
-The app holds one stream on `/api/v1/stream`, which sends hints that a run, step, notification or project changed, never the change itself. The UI refetches what shows it ([artifacts and streams](artifacts-and-streams.md)).
+The app holds one stream on `/api/v1/stream`, which sends hints that a run, step, notification, project or task changed, never the change itself. The UI refetches what shows it ([artifacts and streams](artifacts-and-streams.md#change-hints)). How fast is [the spec's table](../spec/ui.md), How fresh a page is.
 
-The stream names the page's topics and reopens when they change: the run on a run page, the project on a project's page, else `home`. Each also takes `notifications`, since the badge is about every project. A visitor not signed in gets the project's topic alone.
+The stream names the page's topics and reopens when they change: the project on every page of a project, a run's included since its tabs count the project's chats, else `home`. A project's page also takes `notifications`, since the shell's counts are about every project. A visitor not signed in gets the project's topic alone.
 
-Hints are coalesced and narrowed. A query refetches at most once a second, at the end of that second, so the last hint is never lost. A step hint refetches only its run's own reads and the chats list; a run hint also refetches the lists, Insights, and the open task if the run may be its.
+Every refresh time and poll is a constant of `web/src/lib/refresh-times.ts`; nothing else in `web/src` states one.
 
-Why: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active.
+### Windows
 
-Insights' numbers, on its tab and on a project's Home, wait longer: at most one refetch every 5 minutes (`INSIGHTS_COALESCE_MS`), at the end of that window, and none when the browser tab regains focus. Opening the page, or changing the period, the workflow or the version, loads them at once. Why: each load reads every run of the period, and trends over days do not move with one run ([Insights](insights.md#windows)).
+Each query belongs to a group, read from its key (`web/src/lib/refresh-groups.ts`), and a hint that makes it stale refetches it once, at the end of its group's window:
 
-There is no replay. When the stream comes back after a loss, every query refetches at once.
+| Group | Window |
+| --- | --- |
+| The open chat or planning session, its run's state included | 2 s |
+| The open run or task, and a project's onboarding and runner pools | 5 s |
+| The inbox and every count | 10 s |
+| Lists (tasks, runs, chats, projects, Home's sections) | 30 s |
+| Insights' numbers, on its tab and on a project's Home | 5 min |
 
-What sends no hint is polled: a going run's status every 10 seconds, a project's problems every 30, the chats list every 15, an AI edit's run every 3.
+The end of the window, so the last hint is never lost. Why windows: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active. Insights' are the longest since each load reads every run of the period, and trends over days do not move with one run ([Insights](insights.md#windows)).
+
+Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own reads, the chat list and the chat counts. A run hint also concerns the lists, Insights, and the open task if the run may be its. A task hint concerns the task lists, that task's page, and the chats, which settle when their task closes.
+
+What the person does (a message, an answer, a reschedule) refetches at once: the mutation invalidates the queries itself, outside the windows. So does opening a page or changing a filter.
+
+### Hidden tabs and lost streams
+
+While `document.visibilityState` is `hidden`, no hint refetches and nothing polls (`web/src/lib/stale-queries.ts`). The stream stays open and what its hints make stale is remembered. When the tab shows again, each query whose window ended meanwhile refetches once, and a window still running ends by itself. No hint, no read: the default refetch on focus and on reconnect is off (`web/src/lib/query-client.ts`). Only the repositories the GitHub App reaches keep a refetch on focus, since the person comes back from GitHub having changed them.
+
+There is no replay. When the stream comes back after a loss, everything the page shows refetches at once, or once the tab shows again if it is hidden. A tab shown while its stream is still lost reconnects at once.
+
+### Polls
+
+What no hint tells is polled, never in a hidden tab:
+
+| What | Every |
+| --- | --- |
+| A session's phase, while a turn, an Apply or a commit runs | 2 s |
+| A going run's live status: an instruction's delivery, why it waits | 5 s |
+| A running step's input file, until it is uploaded | 5 s |
+| What a runner's heartbeat says: the pools, a project's problems | 30 s |
+| The API's version, the factory's halt, an upgrade | 1 min |
+| Lists and counts, a safety net for a lost hint | 5 min |
+
+Conversations, chat lists, a gate's chat and an AI edit have no fast poll: each recorded message sends its run's hint.
+
+### Only what shows
+
+The number of chats that are the person's turn comes from `GET /projects/{project}/chat-count` and `GET /chat-count`, what needs them from `GET /needs-you-counts`, and the Improve sidebar's numbers from `GET /projects/{project}/improve-counts`. No page loads a list to show its length. The project switcher reads the projects and their activity when it opens. The factory's halt and an upgrade share one read of the session.
 
 A step's output follows a stream of its own ([web pages](web-pages.md)).
 

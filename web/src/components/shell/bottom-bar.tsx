@@ -2,11 +2,11 @@ import { Link, useMatchRoute } from "@tanstack/react-router";
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 
 import { Icon } from "@/components/icons";
-import { useProjectSummaries } from "@/components/projects/summary";
 import {
   BAR_TABS,
   useHomeCounts,
   useHomeTabs,
+  useNeedsYouCount,
   useProjectTabs,
   useYourTurnCount,
   type Tab,
@@ -128,16 +128,10 @@ function Bar({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** How many of the project's tasks need you: the switcher's count, the Inbox's. */
-function useNeedsYou(project: string): number {
-  const { summaries } = useProjectSummaries();
-  return summaries.find((summary) => summary.project.name === project)?.needsYou ?? 0;
-}
-
 function ProjectBar({ project, more }: { project: string; more: MoreOpen }) {
   const tabs = useProjectTabs();
   const yourTurn = useYourTurnCount(project);
-  const needsYou = useNeedsYou(project);
+  const needsYou = useNeedsYouCount(project);
   const counts: Record<string, number> = { Inbox: needsYou, Chats: yourTurn };
   return (
     <Bar label="Project">

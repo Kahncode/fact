@@ -23,6 +23,7 @@ export function ChoiceButton({
   choices,
   empty,
   onPick,
+  onOpen,
   pending = false,
   disabled = false,
   size = "default",
@@ -35,6 +36,8 @@ export function ChoiceButton({
   /** What the menu says without a choice. */
   empty: string;
   onPick: (id: string) => void;
+  /** Called as the menu opens: choices that must be read are read then. */
+  onOpen?: () => void;
   pending?: boolean;
   disabled?: boolean;
   size?: "default" | "sm";
@@ -58,6 +61,7 @@ export function ChoiceButton({
           aria-expanded={open}
           aria-haspopup="menu"
           onClick={() => {
+            if (!open) onOpen?.();
             setOpen(!open);
           }}
         >

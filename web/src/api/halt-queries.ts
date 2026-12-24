@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
+import { API_POLL_MS } from "@/lib/refresh-times";
 
 // The kill switch (docs/spec/operations.md, Kill switch): the factory's halt, Halt, Release and Stop all. Admin's
 // Danger zone reads the halt from its own route; every page's banner reads it from the session, which every signed-in
@@ -17,31 +18,31 @@ export const haltQuery = queryOptions({
   },
 });
 
-/** The factory's halt as the session carries it, for the banner on every page; null while not halted. */
-export const sessionHaltQuery = queryOptions({
-  queryKey: ["session", "halt"],
+/** What the session says holds the whole factory, for the banners of every page: one read for the two of them. */
+const sessionHoldsQuery = queryOptions({
+  queryKey: ["session", "holds"],
   queryFn: async () => {
     const { data, error, response } = await api.GET("/api/v1/auth/session");
     if (!response.ok || !data) throw refusal(error, response);
-    return data.halt ?? null;
+    return { halt: data.halt ?? null, upgrade: data.upgrade ?? null };
   },
-  refetchInterval: 60_000,
+  refetchInterval: API_POLL_MS,
   retry: false,
 });
 
+/** The factory's halt as the session carries it; null while not halted. */
+export const sessionHaltQuery = queryOptions({
+  ...sessionHoldsQuery,
+  select: ({ halt }) => halt,
+});
+
 /**
- * A breaking upgrade holding the factory, as the session carries it (docs/spec/upgrades.md, On the hosted factory):
- * every page's banner, read again each minute so it goes once the upgrade ends; null while none holds it.
+ * A breaking upgrade holding the factory, as the session carries it (docs/spec/upgrades.md, On the hosted factory),
+ * read again each minute so its banner goes once the upgrade ends; null while none holds it.
  */
 export const sessionUpgradeQuery = queryOptions({
-  queryKey: ["session", "upgrade"],
-  queryFn: async () => {
-    const { data, error, response } = await api.GET("/api/v1/auth/session");
-    if (!response.ok || !data) throw refusal(error, response);
-    return data.upgrade ?? null;
-  },
-  refetchInterval: 60_000,
-  retry: false,
+  ...sessionHoldsQuery,
+  select: ({ upgrade }) => upgrade,
 });
 
 /** The halt's readers and the runs it may have changed. */
@@ -50,7 +51,7 @@ function useRefetchHalt() {
   return () =>
     Promise.all([
       client.invalidateQueries({ queryKey: ["admin", "halt"] }),
-      client.invalidateQueries({ queryKey: ["session", "halt"] }),
+      client.invalidateQueries({ queryKey: sessionHoldsQuery.queryKey }),
       client.invalidateQueries({ queryKey: ["runs"] }),
     ]);
 }
@@ -81,7 +82,7 @@ export function useReleaseHalt() {
     },
     onSuccess: () => {
       client.setQueryData(haltQuery.queryKey, null);
-      client.setQueryData(sessionHaltQuery.queryKey, null);
+      client.setQueryData(sessionHoldsQuery.queryKey, (held) => held && { ...held, halt: null });
       return refetch();
     },
   });

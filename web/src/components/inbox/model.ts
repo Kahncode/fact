@@ -136,6 +136,7 @@ export const INFORMS: ReadonlySet<string> = new Set([
   "run_failed",
   "secret_scrubbed",
   "task_filed",
+  "budget_warning",
 ]);
 
 /** Each notification type in a few words, for the pane's line of what is asked. */
