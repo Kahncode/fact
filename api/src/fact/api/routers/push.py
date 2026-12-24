@@ -1,0 +1,161 @@
+"""
+A person's devices to notify (`docs/spec/notifications.md`, On a device; `fact.api.push`).
+
+The person's own session alone (`account()`): an API token and the service, which is no person, get 403.
+
+- `GET /account/push-key`: the public key a browser subscribes with; 404 when the factory has no secret to derive it.
+- `POST /account/devices`: notify a browser (201), from its push subscription; one known already is that device (200).
+  What waits already is not sent: the person is looking at fact.
+- `PUT /account/devices/{device_id}`: the browser's subscription as it is now, at each visit; 404 once it is gone.
+- `DELETE /account/devices/{device_id}`: notify it no more.
+- `PUT` and `DELETE /account/views/{view_id}`: what one tab has in view, said again while it is, and that it is hidden.
+  Kept only for a person with a device: nobody else's is read.
+
+Another person's device is not found. A browser is one device, its last person's: a subscription sent with the keys
+only that browser holds moves to who signed in there last.
+
+`POST /push/deliveries` (`service`) does the checks due: the task sync service calls it, as the API has no timers.
+"""
+
+from http import HTTPStatus
+from typing import Annotated
+
+from fact.api.auth import SERVICE, USER
+from fact.api.auth.policy import account, service
+from fact.api.deps import get_session
+from fact.api.push.delivery import SEEN_FOR, deliver
+from fact.api.push.waiting import waiting_on
+from fact.api.push.web_push import refused_subscription
+from fact.core.access_models import User
+from fact.core.model_columns import utcnow
+from fact.core.push_models import OpenView, PushDevice
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import delete, exists, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1")
+OWN = [USER, account()]
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+ViewId = Annotated[str, Path(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")]
+
+
+class PushKeyOut(BaseModel):
+    public_key: str  # base64url: a browser's `applicationServerKey`
+
+
+class PushCredentials(BaseModel):
+    """A browser's `PushSubscription`: where to send, and the keys that encrypt for it."""
+
+    endpoint: str = Field(max_length=2000)
+    p256dh: str = Field(max_length=200)
+    auth_secret: str = Field(max_length=100)
+
+    @model_validator(mode="after")
+    def _sendable(self) -> PushCredentials:
+        if refused := refused_subscription(self.endpoint, self.p256dh, self.auth_secret):
+            raise ValueError(refused)
+        return self
+
+
+class DeviceIn(BaseModel):
+    credentials: PushCredentials  # by this name, no log keeps them (`fact.api.body_capture`)
+
+
+class DeviceOut(BaseModel):
+    id: int
+
+
+class ViewIn(BaseModel):
+    chat_run_id: str | None = Field(default=None, max_length=64)  # the run of the chat in view
+    in_use: bool  # the person used the page in the last moments
+
+
+def _user_id(request: Request) -> int:
+    user_id = request.state.viewer.user_id
+    assert user_id is not None  # noqa: S101 - `account()` passes a person alone
+    return user_id
+
+
+async def _own(session: AsyncSession, request: Request, device_id: int) -> PushDevice:
+    device = await session.get(PushDevice, device_id)
+    if device is None or device.user_id != _user_id(request):
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"You have no device {device_id}")
+    return device
+
+
+@router.get("/account/push-key", dependencies=OWN)
+async def push_key(request: Request) -> PushKeyOut:
+    if request.app.state.push is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, "This factory notifies no device: it has no session secret")
+    return PushKeyOut(public_key=request.app.state.push.public_key)
+
+
+@router.post("/account/devices", dependencies=OWN, status_code=HTTPStatus.CREATED)
+async def add_device(body: DeviceIn, request: Request, response: Response, session: Session) -> DeviceOut:
+    user_id, sent = _user_id(request), body.credentials
+    known = await session.scalar(select(PushDevice).where(PushDevice.endpoint == sent.endpoint))
+    if known is not None:
+        same_browser = (known.p256dh, known.auth_secret) == (sent.p256dh, sent.auth_secret)
+        if known.user_id == user_id and same_browser:
+            response.status_code = HTTPStatus.OK
+            return DeviceOut(id=known.id)
+        if not same_browser:
+            raise HTTPException(HTTPStatus.CONFLICT, "This browser is another device: subscribe it again")
+        await session.delete(known)  # whoever signed in before is not notified here any more
+        await session.flush()
+    user = await session.get_one(User, user_id)
+    waiting = await waiting_on(session, user, request.state.viewer)
+    device = PushDevice(user_id=user_id, **sent.model_dump(), known=[each.key for each in waiting], shown=[])
+    session.add(device)
+    try:
+        await session.commit()
+    except IntegrityError:  # the same browser at the same moment, from another tab
+        raise HTTPException(HTTPStatus.CONFLICT, "This browser was just added") from None
+    return DeviceOut(id=device.id)
+
+
+@router.put("/account/devices/{device_id}", dependencies=OWN)
+async def update_device(device_id: int, body: DeviceIn, request: Request, session: Session) -> DeviceOut:
+    device = await _own(session, request, device_id)
+    for name, value in body.credentials.model_dump().items():
+        setattr(device, name, value)
+    try:
+        await session.commit()
+    except IntegrityError:
+        raise HTTPException(HTTPStatus.CONFLICT, "This browser is another device already") from None
+    return DeviceOut(id=device_id)
+
+
+@router.delete("/account/devices/{device_id}", dependencies=OWN, status_code=HTTPStatus.NO_CONTENT)
+async def remove_device(device_id: int, request: Request, session: Session) -> None:
+    await session.delete(await _own(session, request, device_id))
+    await session.commit()
+
+
+@router.put("/account/views/{view_id}", dependencies=OWN, status_code=HTTPStatus.NO_CONTENT)
+async def set_view(view_id: ViewId, body: ViewIn, request: Request, session: Session) -> None:
+    user_id, now = _user_id(request), utcnow()
+    if not await session.scalar(select(exists().where(PushDevice.user_id == user_id))):
+        return
+    view = await session.get(OpenView, (user_id, view_id))
+    if view is None:
+        old = delete(OpenView).where(OpenView.user_id == user_id, OpenView.seen_at <= now - SEEN_FOR)
+        await session.execute(old)  # tabs that ended without a word
+        view = OpenView(user_id=user_id, id=view_id)
+        session.add(view)
+    view.chat_run_id, view.in_use, view.seen_at = body.chat_run_id, body.in_use, now
+    await session.commit()
+
+
+@router.delete("/account/views/{view_id}", dependencies=OWN, status_code=HTTPStatus.NO_CONTENT)
+async def close_view(view_id: ViewId, request: Request, session: Session) -> None:
+    await session.execute(delete(OpenView).where(OpenView.user_id == _user_id(request), OpenView.id == view_id))
+    await session.commit()
+
+
+@router.post("/push/deliveries", dependencies=[SERVICE, service()], status_code=HTTPStatus.NO_CONTENT)
+async def deliver_due(request: Request) -> None:
+    await deliver(request.app.state)

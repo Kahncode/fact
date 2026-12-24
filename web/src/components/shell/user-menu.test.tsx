@@ -1,10 +1,17 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { HttpResponse } from "msw";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { UserMenu } from "@/components/shell/user-menu";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
+
+// a factory that notifies no device: the switch has its own tests (notify-device.test.tsx)
+beforeEach(() => {
+  server.use(
+    http.untyped.get("/api/v1/account/push-key", () => new HttpResponse(null, { status: 404 })),
+  );
+});
 
 test("the avatar opens who is signed in and the menu; Sign out ends the session", async () => {
   const assign = vi.fn();

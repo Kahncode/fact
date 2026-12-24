@@ -46,7 +46,7 @@ flowchart LR
 | Process | Started as | What it does |
 | --- | --- | --- |
 | API | `python -m fact.api` | Serves the UI and `/api/v1`, owns the database, mints GitHub and Temporal credentials, runs `start_next` ([scheduler](scheduler.md)) and takes webhooks. It migrates the database at start. |
-| Task sync | `python -m fact.api.sync` | A service: a time-boxed full pass over the trackers, the open runs and the pull requests on its interval, and each new project's first sync ([task mirror](task-mirror.md)). |
+| Task sync | `python -m fact.api.sync` | A service: a time-boxed full pass over the trackers, the open runs and the pull requests on its interval, and each new project's first sync ([task mirror](task-mirror.md)). Every 5 seconds it also looks whether a device is due a notification, which the API then sends ([On a device](gates-and-notifications.md#on-a-device)). |
 | Control worker | `python -m fact.worker --role control` | Hosts the factory project's workflows and control activities, and `fire_schedule` ([workers](workers.md)). |
 | Runner | `python -m fact.worker --role runner` | Hosts its pools' projects: their workflows, their control activities and every workspace activity ([runners](runners.md)). |
 | Temporal server | dev server locally, fact's own build hosted | Keeps workflow state and task queues ([runner credentials](runner-access.md)). |

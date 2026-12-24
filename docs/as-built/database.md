@@ -57,6 +57,9 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `pending_instructions` | What a person said for a task's next run; that run's start takes the rows by setting `run_id`. |
 | `chat_reads` | When each person last opened a chat. |
 | `notifications` | What a person should look at. |
+| `push_devices` | The browsers people are notified on: each one's push subscription, and what it was last sent ([On a device](gates-and-notifications.md#on-a-device)). |
+| `push_checks` | When to look again at what waits on whom. A check done is deleted. |
+| `open_views` | What each open tab shows, by its last word. |
 | `lost_runs` | Runs open here whose workflow is gone from Temporal, and the run started instead. A lost run is restarted once. |
 | `github_dispatches` | The GitHub Actions run fact dispatched for a run. |
 

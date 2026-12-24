@@ -12,6 +12,7 @@ import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { PanelHandle } from "@/components/ui/panel-handle";
 import { ProjectAccess, useAllowed } from "@/lib/access";
 import { ChatHeadContext, type ChatHead } from "@/lib/chat-head";
+import { useChatInView } from "@/lib/in-view";
 import { chatToOpen, rememberChat } from "@/lib/last-chat";
 import { useNarrow, useNarrowFrame } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,7 @@ function OpenedPane({
   home: boolean;
 }) {
   useReadWhileOpen(chat);
+  useChatInView(chat?.run_id);
   const { project } = opened;
   const [head, setHead] = useState<ChatHead | null>(null);
   useNarrowFrame({

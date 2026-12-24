@@ -51,6 +51,7 @@ only; `POST /runner/notifications/resolve` for a runner, its own machine's only)
 
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.events import ChangeType, changed
+from fact.api.push.checks import check_now
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import (
     INFORMATIONAL_NOTIFICATION_TYPES,
@@ -92,6 +93,7 @@ async def resolve(session: AsyncSession, *where: ColumnElement[bool], how: Resol
     found = (await session.execute(query.execution_options(synchronize_session=False))).all()
     for notification_id, project_id, run_id, _, _ in found:
         changed(session, ChangeType.NOTIFICATION, [notification_id], project_id, run_id)
+    check_now(session, {project_id for _, project_id, _, _, _ in found})  # its people's devices count one less
     inbox_items_resolved(session, ((p, t, at) for _, p, _, t, at in found), how)
     return len(found)
 

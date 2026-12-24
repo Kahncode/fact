@@ -261,6 +261,8 @@ async def _seed_shared(seeded: Seeded, now: datetime) -> None:
         "page": "sdk.md",
         "experiment": "e",  # an experiment's name: a run's exposure to it
         "api_token_id": "999999",  # no one's: revoking it is the handler's 404, and no token of the matrix goes
+        "device_id": "999999",  # no one's, as well
+        "view_id": "matrix-view",
     }
 
 

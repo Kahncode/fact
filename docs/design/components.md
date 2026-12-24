@@ -114,7 +114,7 @@ In the task page's header the state is a `default` chip. In the Tasks tables it 
 
 ### Switch
 
-`ui/switch`. A native checkbox drawn as a square track, 28×16 px with 4 px corners, `sage` when on, its words on the left.
+`ui/switch`. A native checkbox drawn as a square track, 28×16 px with 4 px corners, `sage` when on, its words on the left. `SwitchTrack` is the track alone, for a menu's row that is itself the control (`menuitemcheckbox`).
 
 ### RadioCards
 

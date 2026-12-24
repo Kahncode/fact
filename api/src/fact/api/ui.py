@@ -3,8 +3,9 @@ The built UI (`web/dist`, which `fact use` builds in a pinned checkout), served 
 
 A path the UI routes itself (`/runs/<id>`) gets `index.html`, so a reload or a shared link opens the app there; a path
 under `/api` never does, so an unknown API path still answers 404 JSON. `index.html` is sent with `Cache-Control:
-no-cache`, so a reload after a deploy always asks for it again and gets the new bundles it names; the bundles keep
-their headers, as their names change with their content.
+no-cache`, so a reload after a deploy always asks for it again and gets the new bundles it names; so are the service
+worker and the app manifest, whose names never change. The bundles keep their headers, as their names change with their
+content.
 """
 
 from http import HTTPStatus
@@ -19,6 +20,8 @@ from starlette.types import Scope
 
 UI_DIST = REPO_ROOT / "web" / "dist"
 INDEX = "index.html"
+MANIFEST = "manifest.webmanifest"
+ALWAYS_ASKED = frozenset({INDEX, MANIFEST, "sw.js"})  # the files whose names never change
 API_PREFIX = "api"
 
 
@@ -27,8 +30,11 @@ class SinglePageApp(StaticFiles):
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         response = await self._response(path, scope)
-        if isinstance(response, FileResponse) and Path(response.path).name == INDEX:
+        name = Path(response.path).name if isinstance(response, FileResponse) else None
+        if name in ALWAYS_ASKED:
             response.headers["Cache-Control"] = "no-cache"
+        if name == MANIFEST:  # no system's list of types is sure to have it
+            response.headers["Content-Type"] = "application/manifest+json"
         return response
 
     async def _response(self, path: str, scope: Scope) -> Response:

@@ -4,7 +4,7 @@ Deleting a project (`docs/spec/ui-settings.md`, Deleting a project): everything 
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs, scores,
 upgrade restarts, lost-run records and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
 then `derived.refresh` recomputes what the others wait on of them), the task cursors of repositories no other project syncs,
-its people's roles (`project_access`), its audit log rows, its repositories and the project row. It refuses (`ProjectBusyError`) the factory project and a project with an open run; the project row
+its people's roles (`project_access`), its checks due (`push_checks`), its audit log rows, its repositories and the project row. It refuses (`ProjectBusyError`) the factory project and a project with an open run; the project row
 is locked first, so a run start (whose insert references it) cannot slip in between the check and the delete.
 
 Once committed, `forget_files` deletes its runs' artifacts and step logs and `delete_schedules` its scheduled tasks'
@@ -31,7 +31,9 @@ from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.exposures import RunExposure
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Repository, Run, RunOutputRow, Step
+from fact.core.push_models import PushCheck
 from fact.core.recovery_models import LostRun
 from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.schedule_config import temporal_schedule_id
@@ -100,9 +102,11 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
     await _delete_mirror(session, project.name)  # after its runs: the rows they reference go with them
     await _bulk(session, delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
+    await _bulk(session, delete(PushCheck).where(PushCheck.project_id == project.id))
     await _bulk(session, delete(AuditEntry).where(AuditEntry.project_id == project.id))
     await _bulk(session, delete(Repository).where(Repository.project_id == project.id))
     await _bulk(session, delete(Project).where(Project.id == project.id))
+    session.add(PushCheck(due_at=utcnow()))  # what waited in it waits on no device any more
     return deleted
 
 
