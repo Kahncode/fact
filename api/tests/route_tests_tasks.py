@@ -72,6 +72,15 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_chats.test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_settled_out",
         "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",
     ],
+    ("/api/v1/projects/{project}/chat-count", "GET"): [
+        "test_chats.test_the_count_is_the_lists_your_turn_chats_for_whoever_may_read_them",
+    ],
+    ("/api/v1/chat-count", "GET"): [
+        "test_chats.test_the_count_is_the_lists_your_turn_chats_for_whoever_may_read_them",
+    ],
+    ("/api/v1/needs-you-counts", "GET"): [
+        "test_notifications.test_needs_you_counts_a_task_once_and_nothing_that_only_informs",
+    ],
     ("/api/v1/runs/{run_id}/chat/read", "POST"): [
         "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",
     ],

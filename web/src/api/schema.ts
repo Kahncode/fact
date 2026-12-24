@@ -289,6 +289,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chat Count
+         * @description Count the chats that are the person's turn in every project their pages list.
+         */
+        get: operations["chat_count_api_v1_chat_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chats": {
         parameters: {
             query?: never;
@@ -403,6 +423,29 @@ export interface paths {
          * @description Create the person's account unless it exists, then email them fact's invitation.
          */
         post: operations["invite_api_v1_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/needs-you-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Needs You Counts
+         * @description How many tasks need the person in each project their pages list; a project where none does is left out.
+         *
+         *     A task counts once however many unresolved notifications ask about it, an item about no task as one of its own (its
+         *     run's items together), and what only informs not at all.
+         */
+        get: operations["needs_you_counts_api_v1_needs_you_counts_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -821,6 +864,26 @@ export interface paths {
          * @description Return a new chat's choices: its planning workflow's step, the default picked; none without one.
          */
         get: operations["new_chat_choices_api_v1_projects__project__chat_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/chat-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Chat Count
+         * @description Count the project's chats that are the person's turn: those its list gives as `your_turn`.
+         */
+        get: operations["project_chat_count_api_v1_projects__project__chat_count_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3880,7 +3943,7 @@ export interface components {
          * ChangeType
          * @enum {string}
          */
-        ChangeType: "run" | "step" | "notification" | "project";
+        ChangeType: "run" | "step" | "notification" | "project" | "task";
         /**
          * ChatChoices
          * @description A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.
@@ -3897,6 +3960,14 @@ export interface components {
             started: boolean;
             /** Step */
             step?: string | null;
+        };
+        /**
+         * ChatCount
+         * @description How many chats of the list are the person's turn (`your_turn`): the count of the Chats tabs.
+         */
+        ChatCount: {
+            /** Your Turn */
+            your_turn: number;
         };
         /**
          * ChatOut
@@ -5069,6 +5140,16 @@ export interface components {
             /** Steps */
             steps: number;
             tokens: components["schemas"]["TokenTotals"];
+        };
+        /**
+         * NeedsYouCount
+         * @description How many tasks of a project need a person, one per task as the inbox groups its items.
+         */
+        NeedsYouCount: {
+            /** Project */
+            project: string;
+            /** Tasks */
+            tasks: number;
         };
         /**
          * NextStart
@@ -9246,6 +9327,26 @@ export interface operations {
             };
         };
     };
+    chat_count_api_v1_chat_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCount"];
+                };
+            };
+        };
+    };
     chats_api_v1_chats_get: {
         parameters: {
             query?: never;
@@ -9413,6 +9514,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    needs_you_counts_api_v1_needs_you_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NeedsYouCount"][];
                 };
             };
         };
@@ -10279,6 +10400,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatChoices"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_chat_count_api_v1_projects__project__chat_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCount"];
                 };
             };
             /** @description Validation Error */

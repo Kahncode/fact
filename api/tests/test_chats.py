@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 from fact.api.auth.session import COOKIE, Identity
-from fact.core.access_models import User
+from fact.core.access_models import ProjectAccess, User
 from fact.core.conversation_models import ChatRead, TaskMessage
 from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
+from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.settings import Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask
@@ -21,6 +22,7 @@ from sqlalchemy import select
 from task_repo import PROJECT
 
 CHATS = f"/api/v1/projects/{PROJECT}/chats"
+COUNT = f"/api/v1/projects/{PROJECT}/chat-count"
 T0 = datetime(2026, 12, 1, 9, tzinfo=UTC)
 
 
@@ -101,12 +103,14 @@ async def _run_of(app: FastAPI, key: str) -> str:
     return run_id
 
 
-async def _person(app: FastAPI, name: str) -> AsyncClient:
-    """Return a client signed in as a new factory admin (every project of the dev environment is theirs to act on)."""
+async def _person(app: FastAPI, name: str, *, factory_admin: bool = True, member_of: int | None = None) -> AsyncClient:
+    """Return a client signed in as a new person: a factory admin (every project is theirs), or a member of one."""
     async with app.state.sessions() as session, session.begin():
-        user = User(supabase_id=name, factory_admin=True, created_at=T0)
+        user = User(supabase_id=name, factory_admin=factory_admin, created_at=T0)
         session.add(user)
         await session.flush()
+        if member_of is not None:
+            session.add(ProjectAccess(user_id=user.id, project_id=member_of, role="member", checked_at=utcnow()))
         cookie = app.state.auth.sessions.issue(Identity(user_id=user.id, supabase_id=user.supabase_id))
     headers = {"Cookie": f"{COOKIE}={cookie}", "Origin": "http://test"}
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers)
@@ -177,6 +181,49 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
         "Here is the plan.",
     )
     assert [chat["key"] for chat in (await client.get("/api/v1/chats")).json()] == list(chats)
+    turns = [key for key, chat in chats.items() if chat["state"] == "your_turn"]
+    assert (await client.get(COUNT)).json() == {"your_turn": len(turns)}
+
+
+async def test_the_count_is_the_lists_your_turn_chats_for_whoever_may_read_them(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    await _session(app, client, 5)
+    await _session(app, client, 6)
+    gate = f"fact:{PROJECT}/gate-r1.g-1"  # a gate's chat whose gate was answered: settled, though its run still ends
+    async with app.state.sessions() as session, session.begin():
+        acme = await session.scalar(select(Project).where(Project.name == PROJECT))
+        assert acme is not None
+        acme.visibility, acme.internal = "private", False
+        other = Project(name="other", home_repo="acme/other", status="active", visibility="private")
+        session.add_all([other, MirroredTask(key=gate, project=PROJECT, title=gate, state="closed")])
+        await session.flush()
+        acme_id = acme.id
+        for run_id, project_id, key in (("gate", acme.id, gate), ("theirs", other.id, "gh:acme/other#1")):
+            fields = {"workflow_type": "chat", "trigger": "plan", "status": "running", "started_at": T0}
+            session.add(Run(id=run_id, workflow_id=run_id, project_id=project_id, task_key=key, **fields))
+    await _say(app, "gate", "agent", "Shall I?", 7)
+    await _say(app, "theirs", "agent", "Here is theirs.", 8)
+
+    member = await _person(app, "ada", factory_admin=False, member_of=acme_id)
+    outsider = await _person(app, "grace", factory_admin=False)
+    async with member, outsider, AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as visitor:
+        # its one project's, in both; the other project's chat waits on someone else
+        for path, listed in ((COUNT, CHATS), ("/api/v1/chat-count", "/api/v1/chats")):
+            turns = [c for c in (await member.get(listed)).json() if c["state"] == "your_turn"]
+            assert (len(turns), (await member.get(path)).json()) == (2, {"your_turn": 2})
+        assert (
+            (await outsider.get(COUNT)).status_code == (await outsider.get(CHATS)).status_code == HTTPStatus.NOT_FOUND
+        )
+        assert (await outsider.get("/api/v1/chat-count")).json() == {"your_turn": 0}
+        assert (await visitor.get(COUNT)).status_code == (await visitor.get(CHATS)).status_code
+        assert (await visitor.get(COUNT)).status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.NOT_FOUND}
+        assert (await visitor.get("/api/v1/chat-count")).status_code == HTTPStatus.UNAUTHORIZED
+        async with app.state.sessions() as session, session.begin():
+            public = await session.get(Project, acme_id)
+            assert public is not None
+            public.visibility = "public"
+        assert (await visitor.get(COUNT)).json() == {"your_turn": 2}
 
 
 async def test_a_chat_whose_task_closed_leaves_the_list_once_its_run_ended(app: FastAPI, client: AsyncClient) -> None:

@@ -25,6 +25,7 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.deps import get_session
 from fact.api.draft_branches import delete_branches, open_prs
+from fact.api.events import ChangeType, changed
 from fact.api.mirror.store import find
 from fact.api.notification_resolve import draft_resolved
 from fact.api.planning_sessions import DROPPED, close_session_task, proposal_settled
@@ -178,6 +179,7 @@ async def end_draft(request: Request, session: AsyncSession, run: Run, repos: li
     except GitHubError as exc:
         raise _github_failed(exc) from exc
     await mark_proposal(session, run.id, state)
+    changed(session, ChangeType.RUN, [run.id], run.project_id)  # its chat is settled: the open lists and counts drop it
     await draft_resolved(session, key)
     log.info("draft_ended", task_key=key, run_id=run.id, state=state, cancelled=cancelled, deleted=deleted)
     return DraftDiscarded(run_id=run.id, cancelled=cancelled, deleted_branches=deleted)

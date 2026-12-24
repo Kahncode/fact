@@ -114,3 +114,23 @@ async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: Async
     assert page["count"] == len(ids) - 1  # over every page
     badge = (await client.get("/api/v1/notifications", params={"limit": 0})).json()
     assert badge == {"items": [], "count": len(ids) - 1}  # the count alone
+
+
+async def test_needs_you_counts_a_task_once_and_nothing_that_only_informs(client: AsyncClient) -> None:
+    run_id = await _run_id(client)
+    other = {**RUN, "workflow_id": "wf-2", "project": "remote", "task_key": "task:R-1"}
+    theirs = (await client.post("/api/v1/run-records", json=other)).json()["id"]
+    for body in (
+        _body(run_id, "gate"),
+        _body(run_id, "prs", notification_type="prs_ready"),  # the same task's
+        _body(None, "held", project="fact", task_key="task:M9-01", notification_type="task_held"),
+        _body(None, "no-task", project="fact", notification_type="no_runner"),
+        _body(None, "factory", notification_type="error"),  # about no project
+        _body(run_id, "news", task_key="task:M9-02", notification_type="task_filed"),
+        _body(theirs, "their-news", notification_type="run_finished"),
+    ):
+        assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
+
+    counted = await client.get("/api/v1/needs-you-counts")
+
+    assert counted.json() == [{"project": "fact", "tasks": 3}]

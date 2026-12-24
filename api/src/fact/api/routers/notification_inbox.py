@@ -5,7 +5,8 @@ A person sees only the notifications of their own projects (`listed`), and a fac
 (the factory's problems); one outside that is not found. The service sees every one. One project's Inbox is also read
 under the project (`GET /projects/{project}/notifications`, and one item of it): a project read, so a `viewer` and,
 on a public project, an anonymous visitor read the same items a member sees (`docs/spec/access.md`, Public
-projects). Marking an item read changes it for everyone, so it is a write: a person who may not write its project
+projects). `GET /needs-you-counts` counts the tasks that need a person in each project,
+which the switcher, the tabs and Home's cards show without loading the inbox. Marking an item read changes it for everyone, so it is a write: a person who may not write its project
 gets 403.
 """
 
@@ -20,12 +21,12 @@ from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.notification_resolve import read_resolves
 from fact.api.routers.notifications import NotificationOut, _out
-from fact.core.enums import NotificationSeverity, NotificationType
+from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, NotificationSeverity, NotificationType
 from fact.core.model_columns import utcnow
-from fact.core.models import Notification, Project
+from fact.core.models import Notification, Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Select, false, func, or_, select
+from sqlalchemy import ColumnElement, Select, String, cast, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
@@ -67,6 +68,13 @@ class NotificationList(BaseModel):
 
     items: list[NotificationOut]
     count: int
+
+
+class NeedsYouCount(BaseModel):
+    """How many tasks of a project need a person, one per task as the inbox groups its items."""
+
+    project: str
+    tasks: int
 
 
 Filter = Annotated[NotificationFilter, Query()]
@@ -117,6 +125,29 @@ async def list_notifications(
     (the badge).
     """
     return await _page(session, scope, _visible(request.state.viewer), limit, offset)
+
+
+@router.get("/needs-you-counts", dependencies=[USER, listed()])
+async def needs_you_counts(request: Request, session: Session) -> list[NeedsYouCount]:
+    """
+    How many tasks need the person in each project their pages list; a project where none does is left out.
+
+    A task counts once however many unresolved notifications ask about it, an item about no task as one of its own (its
+    run's items together), and what only informs not at all.
+    """
+    task = func.coalesce(Notification.task_key, Run.task_key)
+    row = func.coalesce("task:" + func.lower(task), "run:" + Notification.run_id, cast(Notification.id, String))
+    query = (
+        select(Project.name, func.count(row.distinct()))
+        .select_from(Notification)
+        .join(Project, Project.id == Notification.project_id)
+        .outerjoin(Run, Run.id == Notification.run_id)
+        .where(Notification.notification_type.not_in(list(INFORMATIONAL_NOTIFICATION_TYPES)))
+        .group_by(Project.name)
+        .order_by(Project.name)
+    )
+    rows = await session.execute(_filtered(query, NotificationFilter(), _visible(request.state.viewer)))
+    return [NeedsYouCount(project=name, tasks=tasks) for name, tasks in rows]
 
 
 async def _page(

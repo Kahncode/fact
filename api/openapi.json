@@ -1014,7 +1014,8 @@
           "run",
           "step",
           "notification",
-          "project"
+          "project",
+          "task"
         ],
         "title": "ChangeType",
         "type": "string"
@@ -1058,6 +1059,20 @@
           }
         },
         "title": "ChatChoices",
+        "type": "object"
+      },
+      "ChatCount": {
+        "description": "How many chats of the list are the person's turn (`your_turn`): the count of the Chats tabs.",
+        "properties": {
+          "your_turn": {
+            "title": "Your Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "your_turn"
+        ],
+        "title": "ChatCount",
         "type": "object"
       },
       "ChatOut": {
@@ -3915,6 +3930,25 @@
           "cost_unknown_steps"
         ],
         "title": "ModelUsage",
+        "type": "object"
+      },
+      "NeedsYouCount": {
+        "description": "How many tasks of a project need a person, one per task as the inbox groups its items.",
+        "properties": {
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project",
+          "tasks"
+        ],
+        "title": "NeedsYouCount",
         "type": "object"
       },
       "NextStart": {
@@ -14651,6 +14685,25 @@
         "summary": "Create Session"
       }
     },
+    "/api/v1/chat-count": {
+      "get": {
+        "description": "Count the chats that are the person's turn in every project their pages list.",
+        "operationId": "chat_count_api_v1_chat_count_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Chat Count"
+      }
+    },
     "/api/v1/chats": {
       "get": {
         "description": "List the unsettled chats of every project the person's pages list, newest message first.",
@@ -14903,6 +14956,29 @@
           }
         },
         "summary": "Invite"
+      }
+    },
+    "/api/v1/needs-you-counts": {
+      "get": {
+        "description": "How many tasks need the person in each project their pages list; a project where none does is left out.\n\nA task counts once however many unresolved notifications ask about it, an item about no task as one of its own (its\nrun's items together), and what only informs not at all.",
+        "operationId": "needs_you_counts_api_v1_needs_you_counts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NeedsYouCount"
+                  },
+                  "title": "Response Needs You Counts Api V1 Needs You Counts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Needs You Counts"
       }
     },
     "/api/v1/notifications": {
@@ -16182,6 +16258,46 @@
           }
         },
         "summary": "New Chat Choices"
+      }
+    },
+    "/api/v1/projects/{project}/chat-count": {
+      "get": {
+        "description": "Count the project's chats that are the person's turn: those its list gives as `your_turn`.",
+        "operationId": "project_chat_count_api_v1_projects__project__chat_count_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Chat Count"
       }
     },
     "/api/v1/projects/{project}/chat/prepare": {
