@@ -168,7 +168,7 @@ class InteractiveSteps(InteractiveActionSteps):
     def status(self) -> SessionStatus | None:
         if self._session is None:
             return None
-        status = self._session.status(self.run.input.task.key)
+        status = self._session.status(self.run.input)
         return status.model_copy(update={"conflict": self.run.checkpoints.conflict, "action": self.run.actions.current})
 
     async def _wait(self, session: Session) -> None:

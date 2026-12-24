@@ -7,6 +7,7 @@ import { StatusChip, Tag } from "@/components/ui/chip";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
+import { useSessionCopy } from "@/lib/session-variant";
 import type { Status } from "@/lib/status";
 
 // What every card of the Tasks tab shares: its badge, the planned/ready toggle, its chips, its actions and the form
@@ -79,6 +80,7 @@ export function CardActions({
   onAsk: () => void;
   onRemove: () => void;
 }) {
+  const agent = useSessionCopy().agent.toLowerCase();
   return (
     <div className="flex flex-wrap gap-2">
       <Button
@@ -93,7 +95,7 @@ export function CardActions({
       </Button>
       <Button writes size="sm" variant="secondary" onClick={onAsk}>
         <Icon name="ai" />
-        Ask the planner about this
+        Ask the {agent} about this
       </Button>
       <Button writes size="sm" variant="secondary" disabled={disabled} onClick={onRemove}>
         <Icon name="delete" />

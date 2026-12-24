@@ -11,7 +11,7 @@ import { Field } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { Writes } from "@/components/read-only";
-import type { Proposal } from "@/lib/gate-answer";
+import type { GateAnswer } from "@/lib/gate-answer";
 import { GATE_NOTE_MAX, noteTooLong } from "@/lib/gate-note";
 
 // A gate's chat's panel (docs/spec/asking-a-person.md, Talking it through): what the gate asks, and the answer the
@@ -22,6 +22,54 @@ import { GATE_NOTE_MAX, noteTooLong } from "@/lib/gate-note";
 
 /** Send answer's request: the chat's own, so its row in the conversation follows it. */
 export type AnswerGate = ReturnType<typeof useAnswerGate>;
+
+/** A gate's answer, as the person edits it: go on or decline, and the instructions for the run. */
+export function AnswerFields({
+  answer,
+  rows,
+  disabled = false,
+  onDecision,
+  onInstructions,
+}: {
+  answer: GateAnswer;
+  rows: number;
+  disabled?: boolean;
+  onDecision: (decision: GateAnswer["decision"]) => void;
+  onInstructions: (instructions: string) => void;
+}) {
+  return (
+    <>
+      <Segmented
+        label="Decision"
+        segments={[
+          { id: "approve", label: "Go on" },
+          { id: "reject", label: "Decline" },
+        ]}
+        value={answer.decision}
+        disabled={disabled}
+        onChange={onDecision}
+      />
+      <Field
+        label="Instructions for the run"
+        limit={{ value: answer.instructions, max: GATE_NOTE_MAX }}
+      >
+        <Writes className="flex w-full flex-col">
+          {(readOnly) => (
+            <Textarea
+              value={answer.instructions}
+              disabled={readOnly || disabled}
+              rows={rows}
+              placeholder="What the run's next session should do"
+              onChange={(event) => {
+                onInstructions(event.target.value);
+              }}
+            />
+          )}
+        </Writes>
+      </Field>
+    </>
+  );
+}
 
 export function AnswerPanel({
   answer,
@@ -36,15 +84,15 @@ export function AnswerPanel({
   question: string;
   /** The gate still waits for its answer. */
   open: boolean;
-  proposal: Proposal | undefined;
+  proposal: GateAnswer | undefined;
   /** Thinking: the proposal may change; false: up to date; undefined: the session ended. */
   live: boolean | undefined;
 }) {
   const form = useId();
   // the person's own once they edit it; until then the agent's latest
-  const [edited, setEdited] = useState<Proposal | undefined>(undefined);
+  const [edited, setEdited] = useState<GateAnswer | undefined>(undefined);
   const draft = edited ?? proposal ?? { decision: "approve", instructions: "" };
-  const edit = (next: Proposal) => {
+  const edit = (next: GateAnswer) => {
     setEdited(next);
   };
   const newer =
@@ -78,35 +126,16 @@ export function AnswerPanel({
               The agent proposes an answer here once it has one. You can write your own.
             </p>
           )}
-          <Segmented
-            label="Decision"
-            segments={[
-              { id: "approve", label: "Go on" },
-              { id: "reject", label: "Decline" },
-            ]}
-            value={draft.decision}
-            onChange={(decision: Proposal["decision"]) => {
+          <AnswerFields
+            answer={draft}
+            rows={8}
+            onDecision={(decision) => {
               edit({ ...draft, decision });
             }}
+            onInstructions={(instructions) => {
+              edit({ ...draft, instructions });
+            }}
           />
-          <Field
-            label="Instructions for the run"
-            limit={{ value: draft.instructions, max: GATE_NOTE_MAX }}
-          >
-            <Writes className="flex w-full flex-col">
-              {(readOnly) => (
-                <Textarea
-                  value={draft.instructions}
-                  disabled={readOnly}
-                  rows={8}
-                  placeholder="What the run's next session should do"
-                  onChange={(event) => {
-                    edit({ ...draft, instructions: event.target.value });
-                  }}
-                />
-              )}
-            </Writes>
-          </Field>
           <div className="flex flex-wrap gap-2">
             <Button writes type="submit" size="sm" disabled={blocked} pending={answer.isPending}>
               <Icon name="send" />

@@ -5,7 +5,8 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from chat_endings_env import HELD, NEEDS_HUMAN, PR, TASK_PATH, add_run, gated, hold
+from chat_endings_env import GATE, HELD, NEEDS_HUMAN, PR, TASK_PATH, add_run, gate_chat, gated, hold
+from fact.core.gates import GateAnswer
 from fact.core.plan_subjects import REPLACED_STOP, WAITS_STOP
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
@@ -50,6 +51,40 @@ async def test_replaced_stops_the_run_at_its_gate_closes_its_prs_and_keeps_its_b
     assert acme_github.pulls[PR] == "closed"
     assert ended.json()["closed_prs"] == [f"acme/app#{PR}"]
     assert not [path for _, path, _ in acme_github.requests if "/git/" in path]  # its branch stays
+
+
+async def test_a_gates_chats_plan_that_replaces_the_task_stops_the_gated_run_and_closes_its_prs(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, acme_github: MirrorGitHub
+) -> None:
+    at_gate = await gated(app, client)
+    chat = await gate_chat(app, client, at_gate)
+    acme_github.pulls[PR] = "open"
+
+    ended = await client.post(ENDING, json={"run_id": chat["id"], "subject": "replaced"})
+
+    assert ended.status_code == HTTPStatus.OK, ended.text
+    assert temporal.cancelled == [(at_gate["workflow_id"], REPLACED_STOP)]  # never the committing chat
+    assert acme_github.pulls[PR] == "closed"
+    assert not [path for _, path, _ in acme_github.requests if "/git/" in path]  # its branch stays
+
+
+async def test_a_gates_chats_plan_that_goes_on_answers_its_gate_and_leaves_one_already_closed(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, acme_github: MirrorGitHub
+) -> None:
+    hold(acme_github)
+    at_gate = await gated(app, client)
+    chat = await gate_chat(app, client, at_gate)
+    answer = {"decision": "approve", "instructions": "Keep the old names."}
+    body = {"run_id": chat["id"], "subject": "goes_on", "gate_answer": answer}
+
+    ended = await client.post(ENDING, json=body)
+    await finish(client, at_gate["id"], "succeeded")
+    again = await client.post(ENDING, json=body)  # the activity's retry
+
+    assert (ended.status_code, again.status_code) == (HTTPStatus.OK, HTTPStatus.OK), ended.text + again.text
+    sent = GateAnswer(gate_id=GATE, decision="approve", note="Keep the old names.")
+    assert temporal.updates == [(at_gate["workflow_id"], sent)]
+    assert NEEDS_HUMAN in acme_github.issues[LATER].labels  # the gate is answered, nothing of the task's card
 
 
 async def test_waits_releases_the_hold_ends_the_gated_run_and_the_next_run_gets_the_instructions(

@@ -4,6 +4,8 @@
 // the session's own tracker task (`subject`). The person's edits replace the whole output
 // (`PUT /runs/{id}/session/output`), so every change here returns a new proposal.
 
+import { asGateAnswer, type GateAnswer } from "@/lib/gate-answer";
+
 export interface ProposedTask {
   ref: string;
   title: string;
@@ -57,8 +59,11 @@ export interface Proposal {
   subject?: SubjectFate | null;
   /** The answer for the task: alone, the person sends it; with a plan, it goes with `goes_on` or `waits`. */
   answer?: TaskAnswer | null;
-  /** The subject of the commit that lands the spec, the planner's. */
+  /** The subject of the commit that lands the spec, the planner's, and its body: what was decided, one line each. */
   commit_title?: string | null;
+  decisions?: string[];
+  /** A gate's chat's: the answer to its gate, alone or with a plan that `goes_on`. */
+  gate_answer?: GateAnswer | null;
 }
 
 /** What a commit (or an Apply) wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited. */
@@ -79,13 +84,17 @@ export function asProposal(output: unknown): Proposal | undefined {
   const subject = SUBJECTS.find((fate) => fate === output.subject);
   const title = typeof output.commit_title === "string" ? output.commit_title : undefined;
   const answer = asAnswer(output.answer);
-  // an edit sends the whole proposal back: what becomes of the session's task, its answer and the title go with it
+  const decisions = Array.isArray(output.decisions) ? (output.decisions as string[]) : [];
+  const gateAnswer = asGateAnswer(output.gate_answer);
+  // an edit sends the whole proposal back: what becomes of the session's task, its answer and the commit's text go with it
   return {
     create,
     edit,
     ...(subject && { subject }),
     ...(answer && { answer }),
     ...(title && { commit_title: title }),
+    ...(decisions.length > 0 && { decisions }),
+    ...(gateAnswer && { gate_answer: gateAnswer }),
   };
 }
 
@@ -94,6 +103,11 @@ function asAnswer(value: unknown): TaskAnswer | undefined {
   const { action, instructions } = value;
   if (action !== "reschedule" && action !== "done" && action !== "drop") return undefined;
   return { action, instructions: typeof instructions === "string" ? instructions : "" };
+}
+
+/** Whether there is a plan to commit: a task to write, or a spec change. */
+export function hasPlan(proposal: Proposal | undefined, specFiles: number): boolean {
+  return specFiles > 0 || (proposal?.create.length ?? 0) + (proposal?.edit.length ?? 0) > 0;
 }
 
 /**
@@ -105,8 +119,7 @@ export function answerAlone(
   specFiles: number,
 ): TaskAnswer | undefined {
   if (!proposal?.answer) return undefined;
-  const planned = specFiles > 0 || proposal.create.length + proposal.edit.length > 0;
-  return planned ? undefined : proposal.answer;
+  return hasPlan(proposal, specFiles) ? undefined : proposal.answer;
 }
 
 /** Whether the plan only updates the chat's own task: Commit plan then reads Update task. */

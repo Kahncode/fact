@@ -79,6 +79,19 @@
     panel: M.gate({ live: null, proposed: false }),
     phone: { tabs: GATE_TABS, composer: M.phoneComposer({ placeholder: "Message the agent…", commit: "" }) },
   });
+  // the person asked for new work: the panel is the plan's, the gate's answer above it, and Commit plan gives both
+  const gatePlan = () => ({
+    ...gate(),
+    head: { ...gateHead(["waiting", "Waiting for you"]), facts: "2 turns · $0.64" },
+    rows: [
+      ...G,
+      M.user("Then go on. But Blocked is the wrong word in the queue: plan that change too.", { who: me }),
+      M.turn(["The plan is complete: two tasks for the queue's words, the spec renamed, and the gate answered so this run goes on."], { who: "Agent", age: "2 min ago", work: M.fold("Worked 1 min 12s · ran 6 commands · edited 2 files") }),
+    ],
+    composer: M.composer({ placeholder: "Message the agent…", model: false, sendPrimary: false, after: M.commit({ ready: true, count: "2 + 3" }) }),
+    panel: M.gatePlan(),
+    phone: { tabs: [["Chat"], ["Plan"]], composer: M.phoneComposer({ placeholder: "Message the agent…", sendPrimary: false, commit: btn("Commit plan", { size: "sm", variant: "default", icon: "done" }) }) },
+  });
   const gateAnswered = () => ({
     ...gate(),
     head: gateHead(["passed", "Answered"]),
@@ -133,6 +146,7 @@
     "AI edit: Merged": () => editReview("merged"),
     "Gate's chat: before the first message": gateFirst,
     "Gate's chat": gate,
+    "Gate's chat: plan": gatePlan,
     "Gate's chat: answered": gateAnswered,
     "Chat on a task": () => onTask("#241", false),
     "Chat on a held task": () => onTask("#224", true),

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import type { Decision } from "@/components/needs-you/gate-fields";
 import {
@@ -35,6 +36,8 @@ export interface PaneProps {
   onNote: (note: string) => void;
   onDecide: (decision: Decision) => void;
   answering: Decision | undefined;
+  /** The confirmation the answer asks for (`GateControls.confirm`). */
+  confirm?: ReactNode;
   error: string | undefined;
   /** Whether the gate's Stop form is open (`x`), and its setter. */
   stopping: boolean;
@@ -60,8 +63,8 @@ const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held", "chat_o
  * notification type's actions (a filed idea's or planned task's Plan and Drop, `FiledCard`).
  */
 function Asked(props: PaneProps) {
-  const { item, run, project, note, onNote, onDecide, answering, error, stopping, onStopping } =
-    props;
+  const { item, run, project, note, onNote, onDecide, answering, error, confirm } = props;
+  const { stopping, onStopping } = props;
   const open = item.resolved_at === null;
   const asks = open && !INFORMS.has(item.notification_type);
   const at = stageOf(item, run);
@@ -109,6 +112,7 @@ function Asked(props: PaneProps) {
             onDecide,
             answering,
             error,
+            confirm,
             shortcuts: true,
             stopping,
             onStopping,

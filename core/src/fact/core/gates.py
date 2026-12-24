@@ -60,8 +60,8 @@ class ProposedAnswer(BaseModel):
     """
     The answer a gate's chat proposes: its decision and the instructions for the run.
 
-    The person edits it and sends it as their own answer, its instructions the answer's note (`GateAnswer.note`;
-    `docs/spec/asking-a-person.md`, Talking it through).
+    The person edits it and sends it as their own answer, its instructions the answer's note (`GateAnswer.note`), or
+    commits it with the plan it goes with (`Proposal.gate_answer`).
     """
 
     decision: GateDecision = Field(description="`approve` resumes the run with the instructions; `reject` declines")

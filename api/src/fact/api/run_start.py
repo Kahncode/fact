@@ -11,7 +11,8 @@ project's task source by `fact.api.run_start_search`. A workspace holds only the
 A task of a built-in workflow (AI edit's `fact:<project>/edit-<n>`, an analysis's, a gate's chat's) runs it on
 `builtin-<project>`, as a run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. AI edit's
 and an analysis's workspace is the project's home alone, from its registered row (`FoundTask.repositories`); a gate's
-chat's holds all its repositories on the gated run's branch (`FoundTask.branch`, `fact.api.run_start_internal`).
+chat's holds all its repositories on the chat's own work branch, and reads the gated run's (`FoundTask.gated`,
+`fact.api.run_start_internal`).
 """
 
 import asyncio
@@ -48,6 +49,14 @@ class StartError(Exception):
 
 
 @dataclass(frozen=True)
+class GatedRun:
+    """The run a gate's chat is about, as its start needs it: its task, and the branch it works on."""
+
+    task_key: str
+    branch: str
+
+
+@dataclass(frozen=True)
 class FoundTask:
     ref: ProjectRef
     config: ProjectConfig
@@ -65,8 +74,9 @@ class FoundTask:
     forced: Forced | None = (
         None  # the variant its start forces: Compare, Run on a task, a restart (`fact.api.forced_starts`)
     )
-    # the branch its workspace checks out when not the task's own: a gate's chat reads the gated run's
-    branch: str | None = None
+    gated: GatedRun | None = (
+        None  # a gate's chat: the run at the gate, which its plan is about and whose branch it reads
+    )
     # a planning session on it (the project's planning workflow): it works on a branch of its own (`planning_branch`)
     planning: bool = False
 
@@ -187,7 +197,8 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
 
     A planning session works on its own branch (`planning_branch`), and `task_branch` is the branch an earlier run of
-    the task worked on, which it reads (`fact.api.task_branches`).
+    the task worked on, which it reads (`fact.api.task_branches`). So does a gate's chat, which reads the gated run's
+    branch and plans for its task (`FoundTask.gated`).
 
     The repositories are `FoundTask.repositories` when set, else its project's, and the one holding `.fact/` its
     project's home. `runner_workflow`: the runner workflow of the
@@ -195,9 +206,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     pool's own.
     """
     task = found.check.task
-    if found.branch is not None:
-        branch = found.branch
-    elif found.planning:
+    if found.planning or found.gated is not None:
         branch = planning_branch(task.key)
     else:
         branch = branch_name(task.key, number if found.scheduled else None)
@@ -219,7 +228,8 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         step_defaults=found.config.step_defaults,
         run_url=run_url,
         handoff_ref=handoff_ref,
-        task_branch=task_branch,
+        task_branch=found.gated.branch if found.gated is not None else task_branch,
+        plan_task=found.gated.task_key if found.gated is not None else None,
         experiments=run_experiments(found, run_id),
         declared_experiments=[] if found.built_in else sorted(found.config.experiments),
         started_by=started_by,

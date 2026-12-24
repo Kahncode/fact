@@ -43,6 +43,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import State
 from temporalio.client import WorkflowFailureError
 from temporalio.service import RPCError
 
@@ -86,7 +87,7 @@ async def _draft_run(session: AsyncSession, project_id: int, key: str) -> Run:
     return run
 
 
-async def _mark(session: AsyncSession, run_id: str, state: str) -> None:
+async def mark_proposal(session: AsyncSession, run_id: str, state: str) -> None:
     """Set the run's `proposal` output's state (`discarded`, `answered`), creating an empty one when it stored none."""
     query = select(RunOutputRow).where(RunOutputRow.run_id == run_id, RunOutputRow.key == PROPOSAL_KEY)
     row = await session.scalar(query)
@@ -120,14 +121,14 @@ async def _refuse_open_pr(app: GitHubApp, repos: list[str], branch: str) -> None
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
 
 
-async def _cancel(request: Request, session: AsyncSession, run: Run, reason: str) -> None:
+async def cancel_run(state: State, session: AsyncSession, run: Run, reason: str) -> None:
     """
     Cancel the run and wait for its workflow to end; 503 when it has not within `STOP_WAIT`, nothing deleted yet.
 
     A checkpoint push under way when the cancel lands is shielded and completes (`fact.sdk.checkpoints`): deleting
     the work branch before the run ends could see that push recreate it.
     """
-    client = await run_client(request.app.state.temporal, session, request.app.state.settings, run)
+    client = await run_client(state.temporal, session, state.settings, run)
     handle = client.get_workflow_handle(run.workflow_id)
     try:
         await handle.cancel(reason=reason)
@@ -171,12 +172,12 @@ async def end_draft(request: Request, session: AsyncSession, run: Run, repos: li
     await _refuse_open_pr(app, repos, branch)  # before anything changes
     cancelled = run.status in ACTIVE_STATUSES
     if cancelled:  # and ended, before the branch goes, so no checkpoint pushes after it
-        await _cancel(request, session, run, state)
+        await cancel_run(request.app.state, session, run, state)
     try:
         deleted = await delete_branches(app, repos, branch)
     except GitHubError as exc:
         raise _github_failed(exc) from exc
-    await _mark(session, run.id, state)
+    await mark_proposal(session, run.id, state)
     await draft_resolved(session, key)
     log.info("draft_ended", task_key=key, run_id=run.id, state=state, cancelled=cancelled, deleted=deleted)
     return DraftDiscarded(run_id=run.id, cancelled=cancelled, deleted_branches=deleted)
