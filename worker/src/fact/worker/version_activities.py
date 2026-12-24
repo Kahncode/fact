@@ -36,6 +36,7 @@ from fact.worker.activities.follow_ups import FollowUpActivities
 from fact.worker.activities.gates import GateActivities
 from fact.worker.activities.github_runner import ApiGitHubJobs, GitHubRunnerActivities
 from fact.worker.activities.handoff import HandoffActivities
+from fact.worker.activities.machine import MachineActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.plan_pr import PlanPRActivities
@@ -58,7 +59,7 @@ from fact.worker.reporting import StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.run_scope import for_merge
 from fact.worker.runners import Runner
-from fact.worker.secrets import runner_secrets
+from fact.worker.secrets import MACHINE_LOGINS, Logins, runner_secrets
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import OnUsage
 
@@ -152,12 +153,14 @@ def _control_activities(c: _Control) -> list[Activity]:
 def _workspace_activities(
     runner: Runner, reporter: StepReporter, default_sandbox: str | None, slots: Slots | None, extra: dict
 ) -> list[Activity]:
-    """Return every workspace activity of a version (`extra`: `on_usage`, `secrets`, the push's GitHub and held, settings)."""
+    """Return every workspace activity of a version (`extra`: `on_usage`, `secrets`, `logins`, the push's GitHub and held, settings)."""
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
-    agent = AgentActivities(reporter, runner, extra["on_usage"], secrets=extra["secrets"], base_root=extra["base_root"])
+    held = {"secrets": extra["secrets"], "logins": extra["logins"]}  # what the pool supplies to harnesses
+    agent = AgentActivities(reporter, runner, extra["on_usage"], base_root=extra["base_root"], **held)
+    machine = MachineActivities(runner, **held)
     sessions, shell = SessionActivities(runner, reporter), ShellActivities(runner, reporter)
     steering = SteeringActivities(runner)
-    prepared = PreparedActivities(runner, extra["settings"], agent, extra["secrets"], default_sandbox)
+    prepared = PreparedActivities(runner, extra["settings"], agent, default_sandbox=default_sandbox, **held)
     push = PushActivities(runner, extra["run_github"], reporter, held=extra["held"])  # no push may carry them
     return [
         workspace.prepare_workspace,
@@ -173,6 +176,8 @@ def _workspace_activities(
         shell.fact_dir_changed,
         ScriptActivities(runner, reporter).script_step,
         agent.agent_step,
+        machine.has_secret,
+        machine.can_use_harness,
         steering.deliver_steering,
         steering.steering_delivered,
         sessions.save_session,
@@ -204,6 +209,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     on_usage: OnUsage | None = None,
     run_github: RunGitHub | None = None,
     secrets: Secrets = runner_secrets,
+    logins: Logins = MACHINE_LOGINS,
     held: Mapping[str, str] | None = None,
     control: ControlCredentials | None = None,
     machine_id: str | None = None,
@@ -217,10 +223,10 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     the control activities (the module's docstring); None: the workspace activities alone. `http`: the process's
     credential, which the workspace activities report with. `run_github`: the runner's GitHub through the API, which the
     push asks its write token of. `secrets`: the pool's environment the harnesses' secrets are filled from (default:
-    the runner's `.env` and environment; a GitHub runners job's, the project's Actions secrets). `machine_id`: the
-    machine its workspace steps run on, recorded with each (None: the control activities' steps, on none). What the
-    activities upload is scrubbed of the secrets the settings hold, `held` (a GitHub job's run token) and every token
-    `run_github` (and `control.run_github`) gave.
+    the runner's `.env` and environment; a GitHub runners job's, the project's Actions secrets). `logins`: which login
+    files the runner home holds for it. `machine_id`: the machine its workspace steps run on, recorded with each (None:
+    the control activities' steps, on none). What the activities upload is scrubbed of the secrets the settings hold,
+    `held` (a GitHub job's run token) and every token `run_github` (and `control.run_github`) gave.
     """
     own = held_from_settings(settings) | dict(held or {})
     givers = [g for g in (run_github, control.run_github if control else None) if g is not None]
@@ -238,7 +244,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         )
 
     default_sandbox = project.default_sandbox if project else None
-    extra = {"on_usage": on_usage, "secrets": secrets, "run_github": run_github, "held": runner_held}
+    extra = {"on_usage": on_usage, "secrets": secrets, "logins": logins, "run_github": run_github, "held": runner_held}
     extra["settings"] = settings
     # a version extending a base: a prompt or template its home's clone lacks comes from the combined `.fact/`; fact's
     # built-in workflows': their runs' prompts come from the folder they were loaded from

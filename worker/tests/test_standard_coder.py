@@ -11,6 +11,7 @@ from fact.core.gates import GateDecision
 from fact.core.harness_spec import Harness
 from fact.core.types import RunInput, StepResult
 from fact.sdk import codex
+from standard_env import load_standard
 from standard_fakes import FakeActivities
 from standard_harness import run_standard
 from standard_inputs import MET, REPLY, UNMET, run_input
@@ -18,7 +19,7 @@ from standard_question_fakes import blocked
 from standard_variants import CodexOnce, Reviewed
 
 CODEX = codex()
-OPUS = Reviewed.harness
+OPUS = load_standard().CLAUDE_CODE
 NEEDS_CHANGES = {"status": "done", "summary": "one unmet", "criteria": [MET, UNMET], "findings": []}
 
 

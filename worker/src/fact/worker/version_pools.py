@@ -6,13 +6,14 @@ its entry says (`runner.pools`). A version one of those pools could not run is r
 """
 
 from collections.abc import Mapping, Sequence
+from functools import partial
 from pathlib import Path
 
 from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.sdk.base import FactWorkflow
-from fact.worker.secrets import missing_choice_secrets, runner_secrets
+from fact.worker.secrets import MACHINE_LOGINS, holds_login, missing_choice_secrets, runner_secrets
 from fact.worker.version_checks import check_sandbox_args, sandbox_images, sandbox_names
 
 
@@ -63,9 +64,12 @@ def pool_choices_missing(
     workflows: Sequence[type[FactWorkflow]], entries: Sequence[RunnerPool], job: Mapping[str, str] | None
 ) -> tuple[str, ...]:
     """
-    Return the secrets the chats' choices reference that a pool served here lacks, sorted; names only.
+    Return the secrets the chats' choices need that a pool served here lacks, sorted; names only.
 
     `job`: a GitHub runners job's own secrets, read alone (it serves its run, on no pool of this machine).
     """
-    supplied = [job] if job is not None else [runner_secrets(entry.pool) for entry in entries]
-    return tuple(sorted({name for held in supplied for name in missing_choice_secrets(workflows, held)}))
+    if job is not None:
+        supplied = [(job, MACHINE_LOGINS)]
+    else:
+        supplied = [(runner_secrets(entry.pool), partial(holds_login, entry.pool)) for entry in entries]
+    return tuple(sorted({n for held, logins in supplied for n in missing_choice_secrets(workflows, held, logins)}))

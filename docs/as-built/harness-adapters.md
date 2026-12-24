@@ -24,9 +24,9 @@ The runner applies the same rule to every command it starts. It also looks a bar
 
 ### Sign-in and configuration
 
-In a container, `CLAUDE_CODE_OAUTH_TOKEN` must be set, else the session ends `credential_error`. The configuration folder is `.claude-config` under the workspace root, on the run's volume, so a session resumes after the container restarted.
+It signs in with `CLAUDE_CODE_OAUTH_TOKEN` (a subscription), else `ANTHROPIC_API_KEY`: the token when the machine holds both. A value whose `env` sets either, or `ANTHROPIC_AUTH_TOKEN` for another endpoint, signs in with that alone. In a container one of the three must be set, else the session ends `credential_error`. The configuration folder is `.claude-config` under the workspace root, on the run's volume, so a session resumes after the container restarted.
 
-On the runner's own machine, Claude Code uses that machine's login and configuration. An `ANTHROPIC_API_KEY` in the environment `fact dev` starts from wins over the login and bills the API instead of the subscription.
+On the runner's own machine, Claude Code uses that machine's configuration. An `ANTHROPIC_API_KEY` in the environment `fact dev` starts from is used only without the token.
 
 Auto-memory is off, so no notes carry from one run or project to another. `CLAUDE_CODE_ENTRYPOINT` is not passed on: a worker started from a Claude Code session would label every session with it.
 
@@ -110,7 +110,7 @@ Why: a skill and `/compact` were checked by hand in `claude -p` with the message
 
 ### Sign-in and configuration
 
-Codex signs in with `CODEX_API_KEY`. A session without it, and without an `auth.json` in its own home, ends `credential_error` before it starts.
+Codex signs in with a ChatGPT plan's login, else `CODEX_API_KEY`. The login is `codex/auth.json` in the runner home, or `pools/<project>.<pool>/codex/auth.json` for one pool alone (`fact.core.runner_home.login_files`). When it is there the session gets no key. Nothing makes that file or links it into a session's home yet, so today a session needs the key. A session without it, and without an `auth.json` in its own home, ends `credential_error` before it starts.
 
 `CODEX_HOME` is `.codex-home` under the workspace root, on every pool, the runner's own machine included. No session reads that machine's Codex login or configuration, or another run's. The harness makes the folder first, because Codex refuses a missing one.
 

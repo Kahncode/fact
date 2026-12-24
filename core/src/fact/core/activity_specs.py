@@ -15,6 +15,7 @@ from fact.core.activity_contract import (
     APP_SLUG,
     APPLY_PROPOSAL,
     BRANCH_HEADS,
+    CAN_USE_HARNESS,
     CANCEL_GITHUB_RUNNER,
     CHECKOUT_RESULT,
     CHECKPOINT,
@@ -27,6 +28,7 @@ from fact.core.activity_contract import (
     FACT_DIR_CHANGED,
     FILE_FOLLOW_UPS,
     FIRE_SCHEDULED_TASK,
+    HAS_SECRET,
     LABEL_CHANGE_SET,
     LAND_PLAN,
     MERGE_CHANGE_SET,
@@ -146,6 +148,8 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RESTORE_SESSION: ActivitySpec("workspace", CONTROL_DURATION),
     # a stop tears the workspace down only once the session, the check or git has stopped in it
     AGENT_STEP: ActivitySpec("workspace", timedelta(minutes=60), NO_RETRY, "wait"),
+    HAS_SECRET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the runner's env files only
+    CAN_USE_HARNESS: ActivitySpec("workspace", CONTROL_DURATION),  # and looks its CLI up in the sandbox
     # as long as its agent step at most (the workflow passes the step's); a retry appends nothing twice
     DELIVER_STEERING: ActivitySpec("workspace", timedelta(minutes=60)),
     STEERING_DELIVERED: ActivitySpec("workspace", CONTROL_DURATION),  # reads the attempt's events file only

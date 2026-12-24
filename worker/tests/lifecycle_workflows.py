@@ -3,7 +3,17 @@
 from fact.core.enums import ChangeSetState, RunOutcome
 from fact.core.run_output_keys import change_set_output
 from fact.core.types import PRRef, RunResult
-from fact.sdk import Agent, ChangeSet, RunnerConfigurationError, Workflow, workflow
+from fact.sdk import (
+    Agent,
+    ChangeSet,
+    Harness,
+    RunMachine,
+    RunnerConfigurationError,
+    Workflow,
+    claude_code,
+    codex,
+    workflow,
+)
 
 
 @workflow("opens_then_fails")
@@ -114,3 +124,26 @@ class NeedsADeployKey(Workflow):
         if self.runs == 1:
             msg = "no deploy key: copy it to ~/.ssh/deploy"
             raise NoDeployKeyError(msg)
+
+
+async def codex_with_a_key(run: RunMachine) -> Harness:
+    """Return Codex on a machine holding its key, else Claude Code."""
+    return codex() if await run.has_secret("CODEX_API_KEY") else claude_code()
+
+
+@workflow("chooses_its_harness")
+class ChoosesItsHarness(Workflow):
+    """An agent step whose call chooses its harness from what the machine has."""
+
+    implement = Agent("Implement")
+
+    async def steps(self) -> None:
+        await self.implement("the first context", harness=codex_with_a_key)
+
+
+@workflow("asks_too_early")
+class AsksTooEarly(Workflow):
+    """Asks the machine for a secret before any step needed one."""
+
+    async def steps(self) -> None:
+        await self.fact_run.has_secret("CODEX_API_KEY")

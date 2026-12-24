@@ -29,7 +29,7 @@ concurrency:
 # (plus 90 s): the scheduler starts no new task there, runs going on finish. It learns the windows from its agent
 # steps' streams (`usage_source: stream`) or, with `usage_source: login`, also from the usage endpoint read with this
 # machine's own Claude Code login (at most every 5 minutes; the CLAUDE_CODE_OAUTH_TOKEN the agents use cannot read it,
-# so set `login` only when that login is the same account). With ANTHROPIC_API_KEY set for the runner (API billing) it
+# so set `login` only when that login is the same account). With ANTHROPIC_API_KEY and no such token (API billing) it
 # reads nothing.
 claude:
   reserve:

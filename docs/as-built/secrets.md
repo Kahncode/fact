@@ -20,7 +20,7 @@ On a person's machine the value comes from the pool's env file (`pools/<project>
 
 A GitHub runners job gets the project's Actions secrets as JSON in `FACT_SECRETS`, reads them once and removes the variable, so no subprocess inherits them.
 
-A harness secret goes only to the command whose step names it, never into a Temporal payload. A runner serves a project whatever secrets it holds. A step whose harness names a secret the runner lacks ends a [runner configuration error](runner-pools.md#runner-configuration-errors), naming the secret and never a value, and its pool waits for a person. The runner's heartbeat names the secrets its projects' declared harnesses reference and it lacks (`fact.worker.secrets.lacking`), which Settings shows on it; nothing is held for it.
+A harness secret goes only to the command whose step names it, never into a Temporal payload. A runner serves a project whatever secrets it holds. A step whose harness names a secret the runner lacks ends a [runner configuration error](runner-pools.md#runner-configuration-errors), naming the secret and never a value, and its pool waits for a person. The runner's heartbeat names the secrets its projects' declared harnesses need and it lacks, of a harness with several sign-ins the first when it holds none (`fact.worker.secrets.lacking`), which Settings shows on it; nothing is held for it.
 
 Of an interactive step with choices the heartbeat counts only the default's secrets. The runner reports the names of every choice's secrets it lacks with the version (`fact.worker.secrets.missing_choice_secrets`), and the model picker shows those choices off, naming the secret ([Interactive sessions](interactive-sessions.md#choices)).
 

@@ -3,8 +3,8 @@
 
 It runs in the run's sandbox, in the workspace root, and starts `claude` in the request's working directory (the clone
 of a workspace's one repository, whose `AGENTS.md`, settings and skills Claude Code then loads itself), else in the
-root: in the run's container on `docker`, where it signs in with `CLAUDE_CODE_OAUTH_TOKEN` (given to this command alone
-by the runner) and keeps its sessions in `CLAUDE_CONFIG_DIR` under the workspace root, on the run's volume and outside
+root: in the run's container on `docker`, where it signs in with `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` or
+another endpoint's `ANTHROPIC_AUTH_TOKEN` (given to this command alone by the runner, the ones not used empty) and keeps its sessions in `CLAUDE_CONFIG_DIR` under the workspace root, on the run's volume and outside
 every clone; on the runner's own machine with your own login and config dir. Every stream-json line is printed on
 stdout as it comes (the raw transcript), translated into fact's events, and read into the result; the partial messages
 (`--include-partial-messages`, the text as it is written) become `text_delta` events and stay out of the raw transcript,
@@ -64,6 +64,8 @@ NOT_INHERITED = frozenset({"CLAUDE_CODE_ENTRYPOINT", REQUEST_ENV, EVENTS_ENV, RE
 # replaces the answer. Background commands and subagents stay: their notifications come before the answer.
 DISALLOWED_TOOLS = ("ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "RemoteTrigger", "PushNotification")
 OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the variable's name, not a token
+# what it signs in with; one the runner gives empty is left out, so none of the machine's own wins over the one given
+SIGN_IN_ENV = (OAUTH_TOKEN_ENV, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
 BYPASS = "bypassPermissions"  # permission checks off: only where the container is the boundary
 # the mode when the step sets none: checks on (a classifier decides) on this machine, off in a container
@@ -167,14 +169,18 @@ def build_env(request: HarnessRequest, root: Path, inherited: Mapping[str, str] 
     """
     Return the `claude` command's environment: the harness's own, auto-memory off.
 
-    In a container also the config dir on the run's volume, under the workspace root `root`, and the OAuth token must be there (`CredentialError`);
+    In a container also the config dir on the run's volume, under the workspace root `root`, and a sign-in must be there (`CredentialError`);
     on this machine neither: Claude Code uses your own login.
     """
     source = os.environ if inherited is None else inherited
-    env = {k: v for k, v in source.items() if k.upper() not in NOT_INHERITED} | _ISOLATION_ENV
+    env = {k: v for k, v in source.items() if k.upper() not in NOT_INHERITED and (v or k.upper() not in SIGN_IN_ENV)}
+    env |= _ISOLATION_ENV
     if _in_container(request):
-        if not env.get(OAUTH_TOKEN_ENV):
-            msg = f"{OAUTH_TOKEN_ENV} is not set: make one with `claude setup-token` and put it in .env"
+        if not any(env.get(name) for name in SIGN_IN_ENV):
+            msg = (
+                f"{OAUTH_TOKEN_ENV} is not set: make one with `claude setup-token` and put it in .env,"
+                " or an Anthropic API key as ANTHROPIC_API_KEY"
+            )
             raise CredentialError(msg)
         env[CONFIG_DIR_ENV] = str(sessions.config_dir(root, in_container=True))
     return env

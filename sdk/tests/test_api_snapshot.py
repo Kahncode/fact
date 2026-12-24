@@ -125,9 +125,11 @@ def test_the_live_sdk_may_follow_the_default_branchs_snapshot() -> None:
             "minor",
         ),
         ("(label: str) -> None", "(label: str, writes: bool = True) -> None", "minor"),  # positional: a call may shift
+        ("(*, on: A | None = None) -> None", "(*, on: A | B | None = None) -> None", None),  # one more type
+        ("(*, on: A | None = None) -> None", "(*, on: B | None = None) -> None", "minor"),  # `A` no longer taken
     ],
 )
-def test_only_keyword_parameters_with_defaults_extend_a_signature_compatibly(
+def test_only_keyword_parameters_with_defaults_and_wider_types_extend_a_signature_compatibly(
     published: dict, before: str, after: str, needs: str | None
 ) -> None:
     published = copy.deepcopy(published)

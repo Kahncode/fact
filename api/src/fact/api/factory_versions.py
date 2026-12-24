@@ -21,7 +21,7 @@ from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fact.core.version_models import FactoryVersion
 from pydantic import BaseModel
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -144,7 +144,7 @@ async def version(
             .where(Run.status.in_(OPEN), Run.worker_version.is_not(None))
         )
     ).all()
-    known = {v.factory_sha[:SHORT_SHA]: v for v in (await session.scalars(select(FactoryVersion))).all()}
+    known = await _recorded(session, {row.worker_version.partition("+")[0] for row in rows})
     grouped: dict[str, tuple[int, dict[tuple[str, str], PinnedOut]]] = {}
     for project, build_id, home_sha, config_version, built_in in rows:
         short = build_id.partition("+")[0]
@@ -170,6 +170,15 @@ async def version(
         demo=demo,
         agents=agents(factory_sha, settings),
     )
+
+
+async def _recorded(session: AsyncSession, shorts: set[str]) -> dict[str, FactoryVersion]:
+    """Return the recorded versions of these short SHAs, by short SHA: only their rows, as the table only grows."""
+    if not shorts:
+        return {}
+    short = func.substr(FactoryVersion.factory_sha, 1, SHORT_SHA)
+    found = await session.scalars(select(FactoryVersion).where(short.in_(shorts)))
+    return {v.factory_sha[:SHORT_SHA]: v for v in found}
 
 
 def _age(found: OpenVersionOut) -> tuple[int, str, str]:

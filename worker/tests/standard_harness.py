@@ -74,6 +74,7 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
         fakes.notify,
         fakes.write_handoff,
         fakes.report_status,
+        fakes.can_use_harness,
         fakes.agent_step,
         fakes.shell_step,
         fakes.fact_dir_changed,

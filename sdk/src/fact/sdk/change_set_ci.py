@@ -28,6 +28,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.outcomes import needs_human, stage_end
     from fact.sdk.pull_requests import CI_STAGE
     from fact.sdk.review import Review
+    from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.stages import declarations
     from fact.sdk.steps import Agent
 
@@ -44,7 +45,9 @@ def heads(prs: list[PRRef]) -> dict[tuple[str, int], str]:
     return {(pr.repo, pr.number): pr.head_sha for pr in prs}
 
 
-async def fix_ci_with_agent(change_set: ChangeSet, run: Run, context: str, *, harness: Harness | None = None) -> bool:
+async def fix_ci_with_agent(
+    change_set: ChangeSet, run: Run, context: str, *, harness: Harness | HarnessChooser | None = None
+) -> bool:
     """
     Run a fresh session at the `ci_fix` agent's stage with the failing jobs (the default `ci_fix` slot).
 
@@ -70,7 +73,9 @@ class ChangeSetCI:
     `harness` is the call's (None: each agent's own): every agent session the call starts runs on it.
     """
 
-    def __init__(self, step: ChangeSet, run: Run, review: Review | None, harness: Harness | None = None) -> None:
+    def __init__(
+        self, step: ChangeSet, run: Run, review: Review | None, harness: Harness | HarnessChooser | None = None
+    ) -> None:
         self.step = step
         self.run = run
         self.review = review

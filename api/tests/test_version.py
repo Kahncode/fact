@@ -11,7 +11,7 @@ from fact.core.settings_sections import PostHogSettings, PublicTemporalSettings,
 from fact.core.version_models import FactoryVersion
 from fastapi import FastAPI
 from httpx import AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 OLD, NEW = "a" * 40, "b" * 40
@@ -58,6 +58,37 @@ async def test_version_names_the_apis_and_every_version_with_open_runs_oldest_fi
         "check_command": f'uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@{NEW}'
         '#subdirectory=sdk" fact-check .fact',
     }
+
+
+async def test_version_reads_only_the_recorded_versions_open_runs_are_pinned_to(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    await record_current(app.state.sessions, OLD, "0.1.0")
+    await record_current(app.state.sessions, NEW, "0.2.0")
+    statements: list[str] = []
+    read: list[str] = []
+
+    def executed(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:  # noqa: ANN401
+        statements.append(statement)
+
+    def loaded(row: FactoryVersion, _context: object) -> None:
+        read.append(row.factory_sha)
+
+    engine = app.state.engine.sync_engine
+    event.listen(engine, "before_cursor_execute", executed)
+    event.listen(FactoryVersion, "load", loaded)
+    try:
+        assert (await client.get("/api/v1/version")).json()["open"] == []
+        assert statements  # the open runs were read
+        assert not [s for s in statements if "factory_versions" in s]
+
+        await _run(client, "old-1", f"{OLD[:12]}+{CONFIG}", "waiting")
+        (old,) = (await client.get("/api/v1/version")).json()["open"]
+    finally:
+        event.remove(engine, "before_cursor_execute", executed)
+        event.remove(FactoryVersion, "load", loaded)
+    assert old["factory_sha"] == OLD
+    assert read == [OLD]
 
 
 async def test_a_version_says_which_of_its_open_runs_are_of_facts_built_in_workflows(

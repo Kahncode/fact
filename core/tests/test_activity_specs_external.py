@@ -41,6 +41,8 @@ INSIDE = {
     names.SAVE_SESSION,
     names.RESTORE_SESSION,
     names.AGENT_STEP,
+    names.HAS_SECRET,  # reads the machine only
+    names.CAN_USE_HARNESS,
     names.DELIVER_STEERING,
     names.STEERING_DELIVERED,
     names.SHELL_STEP,

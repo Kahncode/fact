@@ -1,13 +1,13 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.30.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.30.1: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
 ## `Agent`
 
 ```python
-class Agent(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | None = None) -> None
+class Agent(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | HarnessChooser | None = None) -> None
 ```
 
 An agent session on `.fact/prompts/<prompt>.md`.
@@ -27,8 +27,8 @@ Members:
 - `needs_workspace`: `attribute: bool`
 - `parse`: `def (self, step: StepResult) -> AgentResult[A]`. Parse a passed step's answer; one that does not parse makes the step `failed_error`. A superseded one has none.
 - `prompt`: `property -> str`
-- `run_on`: `async def (self, run: Run, context: str = '', *, required: bool | None = None, harness: Harness | None = None) -> AgentResult[A]`. Run the step: one session, then `then` if it passed. `required` overrides the declaration's.
-- `session`: `async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None, harness: Harness | None = None) -> AgentResult[A]`. Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.
+- `run_on`: `async def (self, run: Run, context: str = '', *, required: bool | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]`. Run the step: one session, then `then` if it passed. `required` overrides the declaration's.
+- `session`: `async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]`. Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.
 - `shares_stages`: `attribute: bool`
 
 ## `AgentResult`
@@ -91,7 +91,7 @@ Members:
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
-- `run_on`: `async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None, harness: Harness | None = None) -> RunOutput | None`. Open the change set and take it to its end; return its output.
+- `run_on`: `async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None, harness: Harness | HarnessChooser | None = None) -> RunOutput | None`. Open the change set and take it to its end; return its output.
 - `shares_stages`: `attribute: bool`
 
 ## `ChangeSetFacts`
@@ -123,7 +123,7 @@ Members:
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
-- `run_on`: `async def (self, run: Run, *, harness: Harness | None = None) -> list[CheckResult]`. Loop until every check passes, and return their results; a person who ends the loop ends the run.
+- `run_on`: `async def (self, run: Run, *, harness: Harness | HarnessChooser | None = None) -> list[CheckResult]`. Loop until every check passes, and return their results; a person who ends the loop ends the run.
 - `shares_stages`: `attribute: bool`
 
 ## `ClassifyRules`
@@ -163,7 +163,7 @@ Enum where members are also (and must be) strings
 ## `Harness`
 
 ```python
-class Harness(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None) -> None
+class Harness(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None, sign_ins: tuple[fact.core.harness_spec.Secret | fact.core.harness_spec.LoginFile, ...] = ()) -> None
 ```
 
 One harness value: `command` (an argument list) run in the sandbox by the harness protocol, with `environment`.
@@ -171,14 +171,25 @@ One harness value: `command` (an argument list) run in the sandbox by the harnes
 `arguments` are added to the agent CLI's own, `model` is the model it asks for (None: its default), `tools` are the
 only tools its sessions get (empty: every tool), and `capabilities` what it declares it can do (`resume`). `label`
 and `icon` say how a chat's model picker shows it ("Claude Code", `claude`); None: its name, and a generic icon.
+`sign_ins` are the ways it can sign in, the preferred (a subscription) first: a session uses the first the machine
+holds, a secret given in the variable of its name; empty, its `environment` holds all it needs.
 
 Members:
 
 - `can`: `def (self, capability: str) -> bool`
+- `cli`: `property -> str`
 - `name`: `property -> str`
 - `same_harness`: `def (self, other: Harness) -> bool`. Whether `other` runs the same harness command, so it can resume this one's session (another model, maybe).
-- `secret_names`: `def (self) -> list[str]`. Return the secrets its environment references, by name, sorted.
+- `secret_names`: `def (self) -> list[str]`. Return the secrets it needs, by name, sorted: its environment's, and of its sign-ins the first secret.
 - `shown_as`: `property -> str`
+
+## `HarnessChooser`
+
+```python
+class HarnessChooser(*args, **kwargs)
+```
+
+An async function of the run that returns the harness of the session about to start (`harness=`).
 
 ## `Interactive`
 
@@ -304,6 +315,21 @@ Members:
 - `needs_changes`: `property -> bool`
 - `unmet`: `property -> list[CriterionResult]`
 
+## `RunMachine`
+
+```python
+class RunMachine()
+```
+
+A run, as a harness chooser gets it: it asks the machine that holds the run's workspace what it has.
+
+`run.input` is the run's input, its `task` included.
+
+Members:
+
+- `can_use_harness`: `async def (self, harness: Harness) -> bool`. Whether the machine can run `harness`: its CLI is installed and one of its sign-ins is there.
+- `has_secret`: `async def (self, name: str) -> bool`. Whether the machine holds the secret `name`: in its pool's env file, the runner's `.env` or its environment.
+
 ## `RunOutcome`
 
 An enum: `SUCCEEDED` (`'succeeded'`), `NOTHING_TO_DO` (`'nothing_to_do'`), `FAILED` (`'failed'`), `NEEDS_HUMAN` (`'needs_human'`), `STOPPED` (`'stopped'`)
@@ -368,7 +394,7 @@ Members:
 - `fact_steps`: `async def (self) -> RunResult | None`. Read the targets, run `steps()` and write the scores it returned (the framework's, never overridden).
 - `gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer`. Open a gate at `stage`, a choice for a person, and wait for their answer (`fact.sdk.human`).
 - `github_event`: `def (self, event: GitHubEvent) -> None`. Wake a wait on the event's PR or issue (a webhook delivery): it reads GitHub now (`fact.sdk.wakes`).
-- `harness`: `attribute: ClassVar[Harness | None]`
+- `harness`: `attribute: ClassVar[Harness | HarnessChooser | None]`
 - `input`: `property -> RunInput`
 - `instruct`: `def (self, instruction: SteeringInstruction) -> None`. Take a person's instruction: the running agent session gets it where its harness can, else the next one.
 - `light_workspace`: `attribute: ClassVar[bool]`
@@ -508,7 +534,7 @@ Members:
 - `fact_steps`: `async def (self) -> RunResult | None`. Run what the lifecycle runs: `steps()` (a scorer's also writes the scores it returns, `fact.sdk.scorers`).
 - `gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer`. Open a gate at `stage`, a choice for a person, and wait for their answer (`fact.sdk.human`).
 - `github_event`: `def (self, event: GitHubEvent) -> None`. Wake a wait on the event's PR or issue (a webhook delivery): it reads GitHub now (`fact.sdk.wakes`).
-- `harness`: `attribute: ClassVar[Harness | None]`
+- `harness`: `attribute: ClassVar[Harness | HarnessChooser | None]`
 - `input`: `property -> RunInput`
 - `instruct`: `def (self, instruction: SteeringInstruction) -> None`. Take a person's instruction: the running agent session gets it where its harness can, else the next one.
 - `light_workspace`: `attribute: ClassVar[bool]`
@@ -546,7 +572,8 @@ def claude_code(*, model: str | None = 'sonnet', tools: Iterable[str] = (), args
 Return Claude Code, the harness fact ships as `fact-harness claude-code`, on `model`.
 
 `tools` are the only tools its sessions get, in Claude Code's names and rules (`Read`, `Bash(git:*)`); empty, every
-tool. `env` is added to its own, which signs in with `secret("CLAUDE_CODE_OAUTH_TOKEN")`. It declares `resume`,
+tool. It signs in with `secret("CLAUDE_CODE_OAUTH_TOKEN")`, a subscription, else `secret("ANTHROPIC_API_KEY")`; an
+`env` setting either variable, or `ANTHROPIC_AUTH_TOKEN` (another endpoint's), signs in with that. It declares `resume`,
 `live_session` (an interactive step's turns reach one `claude` it keeps alive while the step holds its slot) and
 `steer` (a person's instruction reaches the running session through `claude`'s stream-json input) and
 `instructions` (an interactive step's prompt goes into its system prompt, the person's message alone as the prompt).
@@ -562,13 +589,14 @@ Return Codex, the harness fact ships as `fact-harness codex` (`codex exec`), on 
 Codex takes no list of tools: a value listing `tools` runs in Codex's `read-only` sandbox, `workspace-write` when
 they include `apply_patch`, with web search only when they include `web_search`; empty, its sandbox is off in a
 container and `workspace-write` on the runner's own machine. `args` are added to `codex exec`'s own (a sandbox of
-your own: `["-c", 'sandbox_mode="workspace-write"']`). `env` is added to its own, which signs in with
-`secret("CODEX_API_KEY")`. A session it saved resumes in a fresh workspace, so it declares `resume`.
+your own: `["-c", 'sandbox_mode="workspace-write"']`). It signs in with a ChatGPT plan's login, the runner home's
+`codex/auth.json`, else `secret("CODEX_API_KEY")`; an `env` setting that variable signs in with it. A session it
+saved resumes in a fresh workspace, so it declares `resume`.
 
 ## `harness`
 
 ```python
-def harness(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None) -> Harness
+def harness(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness
 ```
 
 Return a harness of your own: `command` runs in the sandbox by the harness protocol (`fact.core.harness_protocol`).
@@ -581,6 +609,9 @@ retried session resume the session it started; `live_session` asks it to keep an
 between turns (`HarnessRequest.keep_alive_s`, `fact.core.live_sessions`); `steer` gives every other session a
 person's instructions while it runs (`fact.core.harness_protocol.STEERING_ENV`); `prepare`, with `live_session`,
 lets a chat start its agent while the person types (`HarnessRequest.prepare`).
+
+`sign_ins` are the ways it can sign in, the preferred first: a session gets the first secret the machine holds, in
+the variable of its name, and the others empty. A secret of `env` is always needed.
 
 ## `pi`
 

@@ -26,6 +26,7 @@ from fact.sdk.change_set_step import ChangeSet
 from fact.sdk.check_source import WORKFLOWS, Problem, import_problem, where_in, workflow_files
 from fact.sdk.checks import Checks
 from fact.sdk.interactive import Interactive
+from fact.sdk.run_machine import is_chooser
 from fact.sdk.scorers import Scorer
 from fact.sdk.script import DRY_SELF, Script
 from fact.sdk.stages import declarations
@@ -133,13 +134,17 @@ def _is_model(value: object) -> bool:
 
 
 def workflow_harnesses(cls: type[FactWorkflow]) -> list[Harness]:
-    """Return every harness the workflow's agent stages run with: a step's own, else the workflow's (or the SDK's)."""
-    own = {a.id: a.harness for a in _agents(cls) if isinstance(a.harness, Harness)}
-    default = cls.harness if isinstance(cls.harness, Harness) else HARNESS
+    """
+    Return every harness the workflow's agent stages declare: a step's own, else the workflow's (or the SDK's).
+
+    A stage whose harness a chooser picks (`fact.sdk.run_machine`) has none: only the machine it runs on says which.
+    """
+    own = {a.id: a.harness for a in _agents(cls) if a.harness is not None}
+    default = cls.harness or HARNESS
     found = [own.get(s.id, default) for s in cls.stage_manifest if s.executor == StepExecutor.AGENT]
     unique: list[Harness] = []
     for harness in found:
-        if harness not in unique:  # equal values once
+        if isinstance(harness, Harness) and harness not in unique:  # equal values once
             unique.append(harness)
     return unique
 
@@ -149,12 +154,19 @@ def harness_problems(cls: type[FactWorkflow]) -> list[str]:
     Each harness must be a `Harness`, and a step that resumes its session must run on one declaring `resume`.
 
     An `Interactive` step resumes every turn, and an `Agent` that asks a person (`ask`) resumes with the answer.
+    A chooser is as good but for an `Interactive`; what it returns is known only when it runs.
     """
-    if cls.harness is not None and not isinstance(cls.harness, Harness):
+    if cls.harness is not None and not isinstance(cls.harness, Harness) and not is_chooser(cls.harness):
         return ["`harness` must be a harness value, such as `claude_code()` or `harness(command=[...])`"]
     found: list[str] = []
     for agent in {id(a): a for a in _agents(cls)}.values():  # a `Checks` fix may be a declared step too
         own = agent.harness
+        if is_chooser(own or cls.harness):
+            if isinstance(agent, Interactive):
+                found.append(
+                    f"{agent.id}: `harness` must be a harness value, not a chooser: its turns resume a session"
+                )
+            continue
         if own is not None and not isinstance(own, Harness):
             found.append(f"{agent.id}: `harness` must be a harness value, such as `claude_code()`")
             continue

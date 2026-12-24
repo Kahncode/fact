@@ -29,6 +29,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.classification import ClassifyAnswer, classify_context, decide, parse_classify
     from fact.sdk.component import Component
     from fact.sdk.review import Review
+    from fact.sdk.run_machine import HarnessChooser
 
 CLASSIFY_STAGE = "classify"
 LABEL_STAGE = "label_prs"
@@ -43,7 +44,7 @@ class ClassifySteps(Component):
         rules: ClassifyRules | None = None,
         prompt: str = "classify",
         stage_id: str = CLASSIFY_STAGE,
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
     ) -> Classification:
         """
         Classify the open change set from the rules' signals and one read-only session, then label its PRs.

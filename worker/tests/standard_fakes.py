@@ -5,6 +5,7 @@ from typing import Any
 
 from fact.core.activity_contract import (
     AGENT_STEP,
+    CAN_USE_HARNESS,
     FACT_DIR_CHANGED,
     NOTIFY,
     PAUSE_MISCONFIGURED_POOL,
@@ -47,7 +48,13 @@ from fact.core.git_inputs import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.pool_pause import PoolHoldAnswer, RunHold
 from fact.core.session_inputs import SessionFileInput
 from fact.core.slot_grants import GrantedPool, RunSlotAnswer
-from fact.core.step_inputs import AgentStepInput, ShellStepInput, StepInstructionsInput, StepOutcomeInput
+from fact.core.step_inputs import (
+    AgentStepInput,
+    CanUseHarnessInput,
+    ShellStepInput,
+    StepInstructionsInput,
+    StepOutcomeInput,
+)
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.review_wait import REVIEW_STAGE
 from gate_harness import answer
@@ -207,6 +214,11 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
         if self.sessions.get(spec.key) != spec.session_id:  # as the worker's: missing, a fallback's fails at once
             msg = f"no session file {spec.key}"
             raise ApplicationError(msg, non_retryable=True)
+
+    @activity.defn(name=CAN_USE_HARNESS)
+    async def can_use_harness(self, spec: CanUseHarnessInput) -> bool:
+        self._call(CAN_USE_HARNESS, spec)
+        return True
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:

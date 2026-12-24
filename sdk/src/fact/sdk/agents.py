@@ -4,7 +4,8 @@ Agent sessions, a component of the run: run a session and resume it when that ma
 When to resume is decided in `fact.sdk.sessions`. A session the account's usage limit refused is no failure: the run
 waits for the reset and resumes the same session (`fact.sdk.pool_holds`), as many times as it is refused, and a
 session the machine could not sign in for waits until a person fixed it (`fact.sdk.runner_configuration`). Before each
-session, a paused pool holds the run (`PoolHoldSteps.before_step`).
+session, a paused pool holds the run (`PoolHoldSteps.before_step`), then its workspace is prepared, then its harness
+chosen when it has a chooser (`fact.sdk.run_machine`): the machine may be another than the last session's.
 
 The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the library steps. `AgentSteps` uses the run's
 `input`, `workspace`, `next_attempt`, `human` (steering: `take_steering`, `while_running`, `delivered_while_running`; notes), `stops.note_agent_step`, `asking.ask_person`, `base_sync.base_merges`, `record`,
@@ -13,6 +14,7 @@ The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the libra
 
 from dataclasses import replace
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
@@ -23,10 +25,11 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.gates import GateDecision
     from fact.core.harness_spec import LIVE_SESSION, RESUME, STEER, Harness
     from fact.core.step_inputs import AgentStepInput, StepInstructionsInput
-    from fact.core.types import StepResult
+    from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.asking import need_of, resume_context, stopped_by, superseded
     from fact.sdk.component import Component
     from fact.sdk.run_instructions import received, with_run_instructions
+    from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.session_calls import Call, Options, Turn, waited
     from fact.sdk.sessions import (
         INTERRUPTED,
@@ -42,11 +45,17 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.steering import steering_context
     from fact.sdk.step_defaults import resolve, timeout_s
 
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
 
 NOTHING_TO_DO = "nothing_to_do"  # an answer's `status` when nothing in the repositories needs changing
 
 
 class AgentSteps(Component):
+    def __init__(self, run: Run) -> None:
+        super().__init__(run)
+        self._ran_on: dict[str, Harness] = {}  # by session id, the harness it ran on
+
     async def session(  # noqa: PLR0913 - the session's options, each a keyword
         self,
         stage_id: str,
@@ -56,7 +65,7 @@ class AgentSteps(Component):
         pr_text: bool = True,
         ask: bool = True,
         writes: bool = True,
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
         set_up: bool = True,
         supersede_on_base_merge: bool = False,
         hand_back: HandBack | None = None,
@@ -79,8 +88,8 @@ class AgentSteps(Component):
         (Add instruction, the `instruct` signal) reaches the running session when its harness declares `steer`
         (`HumanSteps.while_running`), else it goes at the end of the next session's context. Without `writes`, a session that moved a
         branch head gets a warning on its step. `harness` is the step's own (`fact.sdk.harness`); None, its workflow's,
-        else the SDK's default (`Run.harness`). A harness without `resume` never resumes: a retry starts the session
-        over with its first context. Without `set_up`, the session runs in the run's checkout without the repositories'
+        else the SDK's default (`Run.chosen_harness`). A harness without `resume` never resumes: a retry starts the
+        session over with its first context, as does a resume whose chooser now returns another harness. Without `set_up`, the session runs in the run's checkout without the repositories'
         `setup` (`Run.checkout`): a framework session that reads only its context and the prompts.
 
         Once a person approved, the workspace is prepared before the resume (`Run.workspace`, which takes the base
@@ -108,9 +117,9 @@ class AgentSteps(Component):
                 self.run.human.steer(answered.answer.note)  # an empty note queues nothing
                 return superseded(need)
             reply = resume_context(need, answered)
-            session = result.session_id if self.run.harness(harness).can(RESUME) else None
-            again = reply if session else f"{context}\n\n{reply}"  # no session to resume: start it over, answered
-            result = await self._resumed(stage_id, prompt, again, session, options)
+            over = f"{context}\n\n{reply}"  # no session to resume: start it over, answered
+            session = result.session_id
+            result = await self._resumed(stage_id, prompt, reply if session else over, session, options, over=over)
         if result.outcome == StepOutcome.PASSED:
             self.run.pull_requests.remember(result, pr_text=pr_text)
             if result.outputs.get("status") == NOTHING_TO_DO or acted:  # a run that changes nothing ends with this
@@ -140,29 +149,57 @@ class AgentSteps(Component):
         options = Options(writes=turn.writes, turn=turn, message=as_is, harness=harness, instructions=instructions)
         return await self._resumed(stage_id, prompt, message, resume, options)
 
-    async def _resumed(
-        self, stage_id: str, prompt: str, context: str, resume: str | None, options: Options
+    async def _ready(self, stage_id: str, resume: str | None, options: Options) -> tuple[WorkspaceHandle, Harness]:
+        """Wait out a paused pool's hold, prepare the workspace, then choose the session's harness on its machine."""
+        await self.run.pool_holds.before_step(stage_id, resume)
+        handle = await (self.run.workspace() if options.set_up else self.run.checkout())
+        return handle, await self.run.chosen_harness(options.harness)
+
+    def _on(self, harness: Harness, call: Call, over: str) -> Call:
+        """
+        Return `call` as `harness` can run it: a resume of a session it cannot go on with starts over, with `over`.
+
+        It can when it is the harness that ran the session, and resumes. A session of another run is taken as its own.
+        """
+        ran_on = self._ran_on.get(call.resume) if call.resume is not None else None
+        if ran_on is None or (harness.same_harness(ran_on) and harness.can(RESUME)):
+            return call
+        return Call(None, over, replace(call.options, message=False))
+
+    async def _resumed(  # noqa: PLR0913 - the session's parts
+        self,
+        stage_id: str,
+        prompt: str,
+        context: str,
+        resume: str | None,
+        options: Options,
+        *,
+        over: str | None = None,
     ) -> StepResult:
         """
         Run (or resume) a session, resuming it as `fact.sdk.sessions` says; return its last step's result.
 
-        A person's `message` is sent once; the resumes that follow use the resume prompt.
+        A person's `message` is sent once; the resumes that follow use the resume prompt. `over` is what the session
+        starts over with when it cannot be resumed (None: `context`): its harness cannot, or another one is chosen.
         """
-        first_context = context
+        first_context = context if over is None else over
         resumes = errors = 0
-        can_resume = self.run.harness(options.harness).can(RESUME)
         while True:
+            handle, harness = await self._ready(stage_id, resume, options)
+            call, can_resume = self._on(harness, Call(resume, context, options), first_context), harness.can(RESUME)
+            options = call.options
             try:
-                result = await self._agent_session(stage_id, prompt, context, resume, options)
+                result = await self._agent_session(stage_id, prompt, call, handle, harness)
             except ActivityError as exc:
                 resume = interrupted_session(exc) if can_resume else None
                 if resume is None or resumes == MAX_RESUMES:
                     raise
                 resumes += 1
+                self._ran_on[resume] = harness
                 workflow.logger.warning("%s: worker stopped during the session; resuming %s", stage_id, resume)
                 context, options = INTERRUPTED, replace(options, message=False)
                 continue
-            going = await waited(self.run, stage_id, result, first_context, Call(resume, context, options))
+            going = await waited(self.run, stage_id, harness, result, first_context, call)
             if going is not None:  # no failure: it goes on, counting no retry
                 resume, context, options = going.resume, going.context, going.options
                 continue
@@ -189,13 +226,10 @@ class AgentSteps(Component):
             options = replace(options, message=False)
 
     async def _agent_session(
-        self, stage_id: str, prompt: str, context: str, resume: str | None, options: Options
+        self, stage_id: str, prompt: str, call: Call, handle: WorkspaceHandle, harness: Harness
     ) -> StepResult:
-        run = self.run.input
-        await self.run.pool_holds.before_step(stage_id, resume)  # a paused pool holds the run here
-        handle = await self.run.workspace() if options.set_up else await self.run.checkout()
+        run, resume, context, options = self.run.input, call.resume, call.context, call.options
         limits = resolve(run.step_defaults).agent
-        harness = self.run.harness(options.harness)
         # an interactive turn keeps its agent alive for the step's idle window, where the harness can
         live = options.turn is not None and harness.can(LIVE_SESSION)
         # any other session takes a person's instructions while it runs, where the harness can
@@ -231,8 +265,10 @@ class AgentSteps(Component):
             instructions_context=rules,
         )
         duration = timedelta(seconds=timeout_s(limits))
-        call = self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
-        result = await (self.run.human.while_running(spec, call, duration) if steering else call)
+        running = self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
+        result = await (self.run.human.while_running(spec, running, duration) if steering else running)
+        if result.session_id is not None:
+            self._ran_on[result.session_id] = harness
         await self._record_instructions(spec, result)
         self.run.human.note_outcome(stage_id, spec.attempt, result.outcome)
         self.run.stops.note_agent_step(stage_id, spec.attempt, result)

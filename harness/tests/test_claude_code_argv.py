@@ -86,7 +86,13 @@ def test_container_command_gets_the_oauth_token_and_a_config_dir_on_the_volume()
         "X": "1",
     }
     with pytest.raises(CredentialError, match="claude setup-token"):
-        build_env(request, Path("/workspace"), {"X": "1"})
+        build_env(request, Path("/workspace"), {"X": "1", "ANTHROPIC_API_KEY": ""})
+
+
+def test_a_container_signs_in_with_an_api_key_alone_and_a_sign_in_given_empty_is_left_out() -> None:
+    request = HarnessRequest(prompt="x", isolation="container")
+    env = build_env(request, Path("/workspace"), {"CLAUDE_CODE_OAUTH_TOKEN": "", "ANTHROPIC_API_KEY": "sk-fake"})
+    assert (env["ANTHROPIC_API_KEY"], "CLAUDE_CODE_OAUTH_TOKEN" in env) == ("sk-fake", False)
 
 
 def test_a_local_session_uses_your_own_login_and_config() -> None:

@@ -26,7 +26,7 @@ It runs `uv sync`, installs the git hooks and the web UI's dependencies, and put
 
 Copy `.env.example` to `.env` for local secrets. `.env` is git-ignored: secrets live only there.
 
-Set `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`. It is the secret `claude_code()` references, which the runner gives to the agent sessions alone. A step that needs a secret its runner lacks pauses the pool until you resume it.
+Set `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`. `claude_code()` signs in with it, or with `ANTHROPIC_API_KEY` when it is not set, and the runner gives it to the agent sessions alone. A step that needs a secret its runner lacks pauses the pool until you resume it.
 
 `fact dev` starts its runner once it has a pool to serve, and says so until then. A runner serves a pool only with its pool token. For fact's own project, whose pool `docker` is declared under `pools` in `.fact/project.yaml` (key `fact/docker`), once the project is registered:
 
@@ -74,7 +74,7 @@ The version does not decide what is deployed: every hour the newest green commit
 
 Move the version with any change that affects projects. `sdk/api-snapshot.json` holds the public `fact.sdk` names and signatures and the JSON schemas of `.fact/project.yaml` and `.fact/schedules/<name>.yaml`, the step and harness protocols, and the sandbox contract (`fact.core.sandbox_contract`: the build arguments a project's Dockerfile gets, such as `FACT_STOCK_IMAGE`, and each requirement of a project's image). `sdk/tests/test_api_snapshot.py` fails when it changes and the version does not.
 
-A removed, changed or newly required name is breaking, and the test fails when only the patch moved. A keyword-only parameter with a default added to a function or class member is compatible. The image's requirements go the other way: one added is breaking, one dropped compatible; a build argument added is compatible, one removed or renamed breaking.
+A removed, changed or newly required name is breaking, and the test fails when only the patch moved. A keyword-only parameter with a default added to a function or class member is compatible, and so is one more type taken by a parameter or by a class attribute a workflow sets (`fact.sdk.api_signatures`). The image's requirements go the other way: one added is breaking, one dropped compatible; a build argument added is compatible, one removed or renamed breaking.
 
 A change no test catches moves the version too: a behaviour changed behind the same signature. A `.fact/` change that needs something new in fact raises the minimum of the `fact` range in `.fact/project.yaml` to that version in the same PR (`>=0.27.1`).
 
