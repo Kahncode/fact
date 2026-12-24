@@ -5,7 +5,8 @@ A runner's heartbeat (`PUT /api/v1/runner/heartbeat`) records, for each pool it 
 slots and how many are free, the runs holding its slots, its fact version and how its harnesses sign in (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
 run that left its machine, a runner connecting, coming back after `GONE_AFTER`, or Docker answering again), so
 the route fills their projects (`start_ready`) without waiting for a sync pass. `start_next` starts a new task, and gives a run its slot back, only while
-`connected` runners have a free slot, and `take`s one for each: a runner's capacity is what it advertised less
+`connected` runners have a free slot. Each start and each grant `take`s one, a person's start included (it waits for
+none, but uses one): a runner's capacity is what it advertised less
 the starts given since, until its next heartbeat says again. A runner that says it stops (`stopped`) is gone at once.
 
 A runner's slots are its machine's, shared by every pool it serves, and starts are per pool: two pools may each be

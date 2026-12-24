@@ -3,7 +3,7 @@ Runner pools: each owned by one project, declared in its `.fact/project.yaml`.
 
 A project declares its pools in `pools` and its runs use all of them, by `priority` (`fact.core.pool_choice`).
 
-A pool is configuration, not a process: its name, its priority and how many of its project's runs go at once; how a machine runs
+A pool is configuration, not a process: its name, its priority and, if it has one, its cap on the runs going at once; how a machine runs
 it is the runner's (`fact.core.runner_settings`), and only the runners holding its tokens serve it. Everywhere
 the factory keys a pool (its pause, capacity, heartbeats, tokens, queues) it keys it by its owner and name together,
 `<project>/<pool>` (`pool_key`): no pool serves two projects, and two projects may each have a pool `docker`. A pool
@@ -41,7 +41,8 @@ class RunnerPoolSettings(BaseModel):
     """
     A runner pool as its project declares it: its name, its priority among the project's pools and its cap.
 
-    `max_concurrent_runs` is how many of its runs go at once, the only concurrency cap.
+    `max_concurrent_runs` is how many of its runs go at once, the only concurrency cap. Left out, the pool has none and
+    its runners' free slots alone limit it; a `github` pool, whose runners advertise no slots, must state it.
 
     How a machine runs the pool (`docker` or `local`), its slots and the sandbox limits are each runner's own
     (`fact.core.runner_settings.RunnerPool`; `docs/spec/runner-pools.md`, A runner decides how it runs a pool), so a
@@ -55,7 +56,8 @@ class RunnerPoolSettings(BaseModel):
     name: str = Field(pattern=POOL_NAME)  # unique in its project; `keyed`: its key `<project>/<pool>`
     priority: int = 0  # among its project's pools: a run goes to the highest that can take it
     type: PoolType | None = None  # None: served by runners; `github`: one GitHub Actions job per run
-    max_concurrent_runs: int = Field(default=2, ge=1)  # its runs holding a slot, on every machine of the pool
+    # its runs holding a slot, on every machine of the pool; None: no cap, its runners' free slots alone limit it
+    max_concurrent_runs: int | None = Field(default=None, ge=1)
     # `github`: the runner workflow's file name under `.github/workflows/` of each project's home
     workflow: str = Field(default=RUNNER_WORKFLOW, pattern=r"^[A-Za-z0-9_.-]+\.ya?ml$")
     # `github`: how long before the job's limit (`GITHUB_JOB_LIMIT`) its run starts no new step and ends `needs_human`
@@ -65,6 +67,13 @@ class RunnerPoolSettings(BaseModel):
     def _github_fields_only_on_github_pools(self) -> Self:
         if self.type != GITHUB_POOL and (misplaced := self._changed(GITHUB_ONLY_FIELDS)):
             msg = f"{', '.join(misplaced)}: only for type github"
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _github_pools_state_their_cap(self) -> Self:
+        if self.type == GITHUB_POOL and self.max_concurrent_runs is None:
+            msg = "max_concurrent_runs: required for type github, whose runners advertise no free slots to limit it"
             raise ValueError(msg)
         return self
 

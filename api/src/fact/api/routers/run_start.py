@@ -15,7 +15,7 @@ Every start takes the task's pending instructions for its next run (`fact.api.ru
 `instructions` stored first: the run gets them in `RunInput.instructions`, and they are taken only once Temporal took it.
 """
 
-from fact.api import analytics_runs, run_instructions
+from fact.api import analytics_runs, capacity, run_instructions
 from fact.api.chat_choices import start_pick
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input
 from fact.api.forced_starts import with_forced
@@ -245,6 +245,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
         await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
     analytics_runs.run_started(session, run, pool)
     await session.commit()
+    await _use_free_slot(session, run.pool, prepared)
     log.info("run_started", run_id=run.id, workflow_id=run.workflow_id, workflow_type=wf_type, handoff=handoff)
     return RunStarted(
         run_id=run.id,
@@ -253,3 +254,9 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
         project=found.ref.name,
         pool=run.pool,
     )
+
+
+async def _use_free_slot(session: AsyncSession, pool: str | None, prepared: Prepared | None) -> None:
+    """Count the start against its pool's free slots: not a restart's (no pool until its grant), nor a prepared one's (taken)."""
+    if pool is not None and prepared is None:
+        await capacity.take(session, pool, utcnow())

@@ -21,7 +21,6 @@ from fact.core.version import VERSION
 PLANNING_PATHS = ("docs/**", "*.md")
 HOME_ROLE = "app"  # the home's role in `project.yaml`: one repository per project
 REPO_FILE = "repo.yaml"
-MAX_CONCURRENT_RUNS = 2
 
 
 def fact_range(version: str = VERSION) -> str:
@@ -44,7 +43,7 @@ def project_yaml(spec: ScaffoldInput) -> str:
     config["workflows"] = {"plan": "plan"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
     # the project's own pool, which Connect a runner joins; how it runs is the runner's own, which `fact runner join` asks
-    config["pools"] = [{"name": SCAFFOLD_POOL, "max_concurrent_runs": MAX_CONCURRENT_RUNS}]
+    config["pools"] = [{"name": SCAFFOLD_POOL}]
     config["classify"] = {}  # the project's own classify paths (`always_review_paths`, `review_before_merge_paths`)
     header = (
         "# The project's fact config (docs: https://sofact.dev/docs/agents/), from onboarding's starter.\n"

@@ -88,7 +88,7 @@ class PoolLoad(_Model):
     project: str  # its owner, the only project it serves
     pool_type: str
     priority: int = 0  # among its project's pools: a slot goes to the highest that can take the run
-    max_concurrent_runs: int
+    max_concurrent_runs: int | None  # None: no cap, its runners' free slots alone limit it
     active: int = 0  # its runs queued, running or waiting: those whose last slot was one of its
     slots: int = 0  # the runs holding one of its slots: what `max_concurrent_runs` counts
     granted_at: datetime | None = None  # when it was last given a run: between equals, the longest ago is next

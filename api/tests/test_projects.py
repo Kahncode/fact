@@ -116,7 +116,7 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
     assert pool == {
         "pool": f"{PROJECT}/local",  # its own pool: none declared, one `local`
         "pool_type": "runners",
-        "max_concurrent_runs": 2,
+        "max_concurrent_runs": None,
         "active": 0,
         "slots": 0,
         "priority": 0,
@@ -147,7 +147,7 @@ async def test_a_project_without_a_checkout_reads_its_settings_from_github(
     assert detail["path"] is None
     assert [(p["pool"], p["priority"], p["max_concurrent_runs"]) for p in detail["pools"]] == [  # as on GitHub now
         (f"{PROJECT}/gpu", 1, 5),
-        (f"{PROJECT}/local", 0, 2),
+        (f"{PROJECT}/local", 0, None),
     ]
 
 

@@ -75,8 +75,8 @@ class MachineSetup:
         self.prompts.say(
             f"This machine has {size.cpus} CPUs and {size.memory_gib} GB: one run per CPU or per "
             f"{machine_size.MEMORY_PER_SLOT_GIB} GB, whichever is fewer, is {size.suggested_slots}.\n"
-            "Every pool it serves shares them. A project's own cap still applies: `max_concurrent_runs` in its "
-            ".fact/project.yaml."
+            "Every pool it serves shares them. A pool has no other limit, unless its project caps it with "
+            "`max_concurrent_runs` in its .fact/project.yaml."
         )
         return self.prompts.number("How many runs at once on this machine?", self.held_slots() or size.suggested_slots)
 

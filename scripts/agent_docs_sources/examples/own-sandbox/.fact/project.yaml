@@ -1,6 +1,6 @@
 # The project's fact config, on fact's stock workflows; its runs use the sandbox in sandboxes/web/.
 name: storefront
-fact: ">=0.30"
+fact: ">=0.31"
 extends: stock
 repositories:
   - full_name: acme/storefront
@@ -13,6 +13,5 @@ workflows:
   plan: plan
 pools:
   - name: default
-    max_concurrent_runs: 2
 default_sandbox: web
 classify: {}

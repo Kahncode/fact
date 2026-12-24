@@ -5295,8 +5295,15 @@
             "type": "string"
           },
           "max_concurrent_runs": {
-            "title": "Max Concurrent Runs",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent Runs"
           },
           "pause": {
             "anyOf": [

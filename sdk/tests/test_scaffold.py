@@ -47,7 +47,7 @@ def test_project_yaml_extending_the_stock_and_repo_yaml_alone_are_committed_and_
     assert config["extends"] == "stock"
     assert [r["full_name"] for r in config["repositories"]] == ["acme/widget"]  # one repository per project
     assert config["task_source"] == {"type": "github", "repo": "acme/widget"}  # the home's issues
-    assert config["pools"] == [{"name": "default", "max_concurrent_runs": 2}]  # the one Connect a runner joins
+    assert config["pools"] == [{"name": "default"}]  # the one Connect a runner joins
     assert config["workflows"] == {"plan": "plan"}
     assert config["planning"] == {"direct_paths": ["docs/**", "*.md"]}
     assert config["classify"] == {}

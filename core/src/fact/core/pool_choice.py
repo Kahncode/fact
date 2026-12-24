@@ -1,7 +1,7 @@
 """
 Which of its project's pools takes a run: by priority, strictly (`docs/spec/runner-pools.md`, A project's pools have priorities).
 
-A slot goes to the highest priority pool that can take the run: not paused, under its own `max_concurrent_runs`, and
+A slot goes to the highest priority pool that can take the run: not paused, under its own `max_concurrent_runs` if it has one, and
 with a free slot its connected runners advertise. A lower pool gets work only while no higher one can. Pools of equal
 priority are one tier: the one with the fewest runs holding a slot, then the one given a run the longest ago.
 
@@ -49,7 +49,7 @@ def refusal(pool: PoolLoad, held_by: Callable[[PoolPause], bool] = _always) -> t
     """Why `pool` takes no run now: its pause (when `held_by` says it holds the run), its cap, its runners; None: it does."""
     if pool.pause is not None and held_by(pool.pause):
         return Hold.POOL_PAUSED, pool.pause.detail()
-    if pool.slots >= pool.max_concurrent_runs:
+    if pool.max_concurrent_runs is not None and pool.slots >= pool.max_concurrent_runs:
         return Hold.CAP, f"runner pool {pool.pool} max_concurrent_runs {pool.max_concurrent_runs} reached"
     if busy := runner_hold(pool):
         return Hold.RUNNERS, busy

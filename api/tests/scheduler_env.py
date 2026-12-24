@@ -34,9 +34,9 @@ LOCAL_POOL = "pools: [{name: local}]\n"  # what `task_repo` declares
 SCHEDULE = "title: {name}\ncron: '0 3 * * *'\nworkflow: maintenance\nprompt: {name}\n"
 
 
-def with_pool(text: str, cap: int) -> str:
-    """Return a `project.yaml` with its `local` pool capped at `cap`."""
-    return with_pools(text, f"{{name: local, max_concurrent_runs: {cap}}}")
+def with_pool(text: str, cap: int | None) -> str:
+    """Return a `project.yaml` with its `local` pool capped at `cap`, or stating no cap (None)."""
+    return text if cap is None else with_pools(text, f"{{name: local, max_concurrent_runs: {cap}}}")
 
 
 def with_pools(text: str, *pools: str) -> str:
@@ -50,13 +50,13 @@ def declare_pools(checkout: Path, *pools: str) -> None:
     project.write_text(with_pools(project.read_text(encoding="utf-8"), *pools), encoding="utf-8")
 
 
-def own_pool(checkout: Path, cap: int) -> None:
+def own_pool(checkout: Path, cap: int | None) -> None:
     """Give the project of `checkout` its own `local` pool capped at `cap`, in its `.fact/project.yaml`."""
     project = checkout / ".fact" / "project.yaml"
     project.write_text(with_pool(project.read_text(encoding="utf-8"), cap), encoding="utf-8")
 
 
-def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int = 3, beta: Path | None = None) -> Path:
+def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int | None = 3, beta: Path | None = None) -> Path:
     """
     `acme` (its issues: #4, #5, #6 ready, #7 waiting on #6); `broken` (an invalid config) is skipped.
 

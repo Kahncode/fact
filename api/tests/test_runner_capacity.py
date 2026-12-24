@@ -164,7 +164,7 @@ async def test_a_runner_holding_its_pool_advertises_no_slot_and_the_pool_says_wh
 
 async def test_a_github_pool_is_held_until_a_long_lived_runner_of_its_project_hosts_its_workflows(app: FastAPI) -> None:
     """Its jobs start per run, but the project's workflows run on a long-lived runner of one of its pools."""
-    github = keyed("acme", RunnerPoolSettings(name="actions", type="github"))
+    github = keyed("acme", RunnerPoolSettings(name="actions", type="github", max_concurrent_runs=1))
     local = keyed("acme", RunnerPoolSettings(name="local"))
 
     async def hold(*pools: RunnerPoolSettings) -> str:

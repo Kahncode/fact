@@ -29,7 +29,7 @@ def test_committed_config_files_validate() -> None:
 def test_a_projects_pools_come_the_highest_priority_first_then_as_declared(tmp_path: Path) -> None:
     pools = (
         "pools:\n  - {name: home}\n  - {name: office, priority: 10}\n"
-        "  - {name: actions, type: github}\n  - {name: spare, priority: -1}\n"
+        "  - {name: actions, type: github, max_concurrent_runs: 1}\n  - {name: spare, priority: -1}\n"
     )
     config = load_project_config(_write(tmp_path, "project.yaml", BASE + pools))
 
@@ -97,7 +97,7 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.30'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\n",
+        "name: p\nfact: '~0.31'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
@@ -114,7 +114,7 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.30'\nrepositories: [{full_name: a/b, role: x}]\n"
+BASE = "name: p\nfact: '~0.31'\nrepositories: [{full_name: a/b, role: x}]\n"
 
 
 @pytest.mark.parametrize(
@@ -162,9 +162,15 @@ def test_how_a_machine_runs_a_pool_is_refused_in_a_projects_config(tmp_path: Pat
 
 
 def test_a_github_pool_still_loads(tmp_path: Path) -> None:
-    pools = "pools:\n  - {name: actions, type: github, workflow: runner.yaml}\n"
+    pools = "pools:\n  - {name: actions, type: github, workflow: runner.yaml, max_concurrent_runs: 1}\n"
     [pool] = project_pools("acme", load_project_config(_write(tmp_path, "project.yaml", BASE + pools)))
     assert (pool.name, pool.runner_workflow) == ("acme/actions", "runner.yaml")
+
+
+def test_a_github_pool_without_a_cap_is_refused_naming_the_field(tmp_path: Path) -> None:
+    pools = "pools:\n  - {name: actions, type: github}\n"
+    with pytest.raises(ConfigError, match="max_concurrent_runs: required for type github"):
+        load_project_config(_write(tmp_path, "project.yaml", BASE + pools))
 
 
 def test_a_runner_workflow_is_refused_off_a_github_pool() -> None:
@@ -172,9 +178,11 @@ def test_a_runner_workflow_is_refused_off_a_github_pool() -> None:
         RunnerPoolSettings(name="pc", workflow="runner.yaml")
 
 
-@pytest.mark.parametrize("pool_type", [None, "github"])
-def test_a_pool_validates_again_from_its_full_dump(pool_type: str | None) -> None:
-    pool = RunnerPoolSettings(name="p", type=pool_type)  # the API answers every field, defaults included
+@pytest.mark.parametrize(("pool_type", "cap"), [(None, None), ("github", 1)])
+def test_a_pool_validates_again_from_its_full_dump(pool_type: str | None, cap: int | None) -> None:
+    pool = RunnerPoolSettings(
+        name="p", type=pool_type, max_concurrent_runs=cap
+    )  # the API answers every field, defaults included
     assert RunnerPoolSettings.model_validate(pool.model_dump(mode="json")) == pool
 
 
