@@ -4,8 +4,11 @@ A person's switch of a scheduled task, off and on, with no commit (`docs/spec/sc
 A scheduled task is off while its mirror row carries `fact:planned`, on otherwise: the label is written through the
 internal task source on its row, its truth, and the schedule sync leaves it alone. An off task ignores its fires
 (`POST /tasks/{key}/fire`), and turning it off drops a fire no run consumed (`due_since`), so turning it on again starts
-nothing at once. `enabled: false` in the schedule's file stays the off switch in code, and removes the task.
+nothing at once. Turning it on records when (`switched_on_at`), so a resume of a paused project does not count the fires
+before it as missed (`fact.api.missed_fires`). `enabled: false` in the schedule's file stays the off switch in code, and removes the task.
 """
+
+from datetime import UTC, datetime
 
 from fact.api.mirror.compute import has_label
 from fact.api.mirror.internal import internal_source
@@ -35,6 +38,8 @@ async def switch_schedule(session: AsyncSession, project: str, key: str, *, on: 
         detail = f"{row.key} has no schedule: only a scheduled task is turned off and on"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     if on:
+        if is_off(row):  # on already: it ignored no fire
+            row.switched_on_at = datetime.now(UTC)
         await internal_source(session).set_labels(row.key, add=[], remove=[PLANNED_LABEL])
     else:
         await internal_source(session).set_labels(row.key, add=[PLANNED_LABEL], remove=[])

@@ -42,6 +42,8 @@ async def mark_missed(session: AsyncSession, project: Project, now: datetime) ->
     for row in await session.scalars(query):
         if row.cron is None or is_off(row):
             continue
-        missed = next_fire(row.cron, max(since, row.created_at or since, ran.get(row.key.lower(), since)))
+        # a fire before any of these is not owed: the task did not exist, a run consumed it, or it was off and ignored it
+        not_before = (row.created_at, row.switched_on_at, ran.get(row.key.lower()))
+        missed = next_fire(row.cron, max(since, *(moment for moment in not_before if moment is not None)))
         if missed <= now:
             row.due_since = missed

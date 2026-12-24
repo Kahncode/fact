@@ -89,7 +89,7 @@ Temporal does not make up for a paused Schedule's fires, so the resume does (`ap
 
 - a fire before the task's last run, since a run started by hand consumed it;
 - a fire before the task existed;
-- any fire of a task switched off.
+- any fire of a task while it was switched off, also when it was switched on again before the resume (`tasks.switched_on_at`).
 
 ### The runner that fires
 
@@ -102,7 +102,7 @@ With no runner connected, the fire waits in Temporal and happens once one connec
 A person switches a scheduled task from its page, with no commit.
 
 - **Off** (`POST /projects/{project}/tasks/{key}/planned`) adds `fact:planned` to its row and drops a fire no run consumed.
-- **On** (`POST .../ready`) removes the label. Nothing starts until the next fire.
+- **On** (`POST .../ready`) removes the label and records when (`switched_on_at`). Nothing starts until the next fire.
 
 While off, the task ignores its fires, and the fire's answer says `ignored`. Run now still starts it. `enabled: false` in the file is the off switch in code.
 
