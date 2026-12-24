@@ -105,7 +105,7 @@ def test_a_limit_docker_cannot_apply_is_named_with_its_commands(person: Person, 
     assert limits_help() in _run(*JOIN, "--yes")
     assert limits_help() in _run("runner", "status")
     assert limits_help() in _run("runner", "configure", "--type", "docker")
-    _run("runner", "configure")
+    _run("runner", "configure", "acme/docker")
     assert any(limits_help() in line for line in person.told)
 
 

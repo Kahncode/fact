@@ -71,7 +71,7 @@ def test_a_login_for_one_pool_is_beside_its_env_file_and_one_for_all_replaces_it
     _run(*JOIN)
     assert (own.is_file(), shared.exists()) == (True, False)
 
-    _run("runner", "configure")
+    _run(*JOIN)
     assert (own.exists(), shared.read_text(encoding="utf-8")) == (False, "login 2")
     assert len(codex.homes) == 2  # noqa: PLR2004
 

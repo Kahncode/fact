@@ -35,7 +35,7 @@ Secrets live in Railway and in the operator's password manager. The Railway proj
 
 ### Runs reconcile between the two databases
 
-Every task sync pass compares the factory database with Temporal, in both directions. Either can be restored or lost alone, and the next pass puts them back in step.
+Each project's [sync pass](task-mirror.md#the-sync-job) compares its runs in the factory database with Temporal, in both directions. Either can be restored or lost alone, and the next pass puts them back in step.
 
 A pass acts only on a run or workflow more than 5 minutes old, and only on Temporal's definite "not found", never while Temporal is out of reach.
 
@@ -51,7 +51,7 @@ Three runs are not restarted:
 
 ### A recovery
 
-A recovery restores what was lost, brings the services up and waits for one task sync pass. Temporal may come back empty, with only its own namespace: the API registers each project's again when its runner next asks for a Temporal token.
+A recovery restores what was lost, brings the services up and waits until each project had a sync pass, which is due at once for all of them after a restore. Temporal may come back empty, with only its own namespace: the API registers each project's again when its runner next asks for a Temporal token.
 
 A drill is done with a person present, never by a run alone.
 

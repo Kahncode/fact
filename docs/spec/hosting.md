@@ -48,7 +48,7 @@ flowchart LR
 | Piece | Where | What it does |
 | --- | --- | --- |
 | `api` | Railway, `app.sofact.dev` for browsers, `api.sofact.dev` for the webhook, runners and CI, both proxied by Cloudflare | Serves the UI and the API, runs `start_next`, takes GitHub's webhooks. Migrations are its pre-deploy command |
-| `sync` | Railway, private, always on, one instance | The [task sync](task-mirror.md#the-sync-job): a full pass every hour, and the first sync of a new project with an external tracker |
+| `sync` | Railway, private, always on, one instance | The [task sync](task-mirror.md#the-sync-job): a pass for each project every hour, spread over the hour, and the first sync of a new project |
 | `temporal` | Railway, `temporal.sofact.dev` | The Temporal server: one namespace per project |
 | `temporal-db` | Railway Postgres, private, with backups | Temporal's own database. Nothing else uses it |
 | `temporal-ui` | Railway, private, `temporal-admin.sofact.dev` through a Cloudflare Tunnel and Cloudflare Access | For admins only, by an email allowlist |

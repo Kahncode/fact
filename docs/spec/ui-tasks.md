@@ -146,7 +146,7 @@ The description is shown in full, as the tracker has it. fact never extracts sec
 
 - state and place in the queue;
 - every run of the task added up: run count, machine time, cost, with the unknown costs counted apart;
-- priority (and the effective priority with the task it comes from, when higher), type and complexity, then the other labels;
+- priority, type and complexity, then the other labels;
 - relations: its parent and sub-issues, what it depends on and what it blocks.
 
 On an open issue the sidebar edits fact's labels: a Ready switch, and Priority, Type and Complexity, each a choice that replaces the label of the same prefix (`type:epic` stays). A human task's type reads `human` and is not editable. The change goes through the task source. Other labels are listed under them, read-only. A scheduled task's are read-only, as its file holds them.

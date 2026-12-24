@@ -9,6 +9,8 @@ from typing import Any
 import httpx
 import typer
 from fact.cli.api_client import HTTP_TIMEOUT_S
+from fact.cli.codex_login import use_shared
+from fact.cli.harness_setup import CODEX_KEY
 from fact.cli.public_temporal import UnreachableError, check_reachable, read_public
 from fact.cli.runner_home import TOKEN_VAR, Home, HomeError
 from fact.core.pools import pool_owner
@@ -158,6 +160,8 @@ def copy_env_file(home: Home, pool: str, env_file: Path) -> None:
     target = pool_env_file(home.folder, pool)
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(env_file, target)
+    if not home.env(target).get(CODEX_KEY):  # the key the file before may have set is gone
+        use_shared(pool)
 
 
 def _put_entry(

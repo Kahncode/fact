@@ -28,6 +28,7 @@ class Person:
         self.told: list[str] = []
         self.offered: dict[str, Any] = {}
         self.hints: dict[str, list[str]] = {}  # of each choice's options
+        self.choices: dict[str, list[Any]] = {}  # their values
 
     def _answer(self, question: str, default: Any) -> Any:  # noqa: ANN401 - whatever the question is for
         self.asked.append(question)
@@ -45,6 +46,7 @@ class Person:
 
     def select(self, question: str, options: Sequence[Option[Any]], default: Any) -> Any:  # noqa: ANN401
         self.hints[question] = [o.hint for o in options]
+        self.choices[question] = [o.value for o in options]
         answer = self._answer(question, default)
         assert answer in [o.value for o in options]
         return answer

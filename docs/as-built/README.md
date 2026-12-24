@@ -86,7 +86,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Test helpers | `testing/`, `conftest.py` | Shards, the shared test Temporal server and stand-ins every package's tests share. |
 | Images and deployment | `docker/`, `deploy/`, `.railway/` | The images, fact's Temporal server and the Railway project as code. |
 | Brand sources | `brand/` | The avatar, the share image and the pencil masks' sources. |
-| Agent tooling | `.claude/` | fact's own skills, and the settings enabling the `kahnclaude` plugin. |
+| Agent tooling | `.claude/` | The settings enabling the `kahnclaude` plugin. |
 | tare | [Kahncode/tare](https://github.com/Kahncode/tare) | External: the codebase metrics dashboard. fact only runs its GitHub Action once a day, at tare's `main`, and nothing imports it. |
 
 ## Package Dependencies

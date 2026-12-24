@@ -64,7 +64,7 @@ Sentry checks what a person must hear about at once.
 | Monitor | Checks | Down when |
 | --- | --- | --- |
 | Uptime: `api` | The API's health on its public URL | It fails or times out |
-| Cron: `sync` | Each full task sync pass, at its start and its end | A pass errors, or none started for 10 minutes |
+| Cron: `sync` | A check-in every 5 minutes from the sync job, sent only while no project is more than 30 minutes late for its pass | No check-in for 15 minutes |
 | Cron: `temporal` | A check-in every 5 minutes from the always-on sync job, sent only after a call to Temporal succeeded | No check-in for 15 minutes |
 
 The code that checks in declares the cron monitors, so no one creates them by hand. The uptime monitor and the alert rules are set up once in Sentry.

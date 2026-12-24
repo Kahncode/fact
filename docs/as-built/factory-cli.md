@@ -177,11 +177,11 @@ The runner reads the home again within a second of a change to `fact.yaml`, `.en
 
 With a person at the terminal, and no `--yes`, it then asks how the machine runs the pool, its slots, which harnesses it runs and how each signs in (`runner_setup.py`, `runner_sign_in.py`; the prompts are Questionary's, `prompts.py`). Each secret is written as it is given; the pool and the harnesses (`runner.harnesses`) only at the end, so Ctrl-C joins nothing.
 
-No harness is ticked on a machine's first `join`; later, those it runs are. `configure` on a machine never asked ticks those it can sign in.
+No harness is ticked on a machine's first `join`; later, those it runs are.
 
 For each harness ticked it asks a subscription or an API key, saying which suits which machine. A sign-in the machine has is named, and kept unless the person says no. Pi has no subscription: it asks for the model provider, then its key. The API names no secret a project needs, because a workflow picks its harness from what the machine has.
 
-A session signs in with the subscription when the machine holds both, so a Claude Code API key given in a token's place ends the token's use: it is removed from `.env`, or, for a key given to one project alone, set empty in the pool's own file, which leaves the other pools the shared token. For a Codex API key, it offers to remove a login already there.
+A session signs in with the subscription when the machine holds both, so a Claude Code API key given in a token's place ends the token's use: it is removed from `.env`, or, for a key given to one project alone, set empty in the pool's own file, which leaves the other pools the shared token. For a Codex API key, it offers to remove a login already there, but never the shared one for a key of one pool alone: `pools/<project>.<pool>/codex/shared-login-unused` then keeps that pool from it (`fact.core.runner_home.shared_login_unused`), until its own key is removed or replaced by one for every pool or by an `--env-file` without one. Why not an empty login file: Codex empties its own for a moment as it refreshes it.
 
 For Claude Code it runs `claude setup-token` in the same terminal, and the person pastes the token. Why not read it from the command: it draws its own screen, which another program reads badly, on Windows above all.
 
@@ -195,7 +195,12 @@ On Linux, `join`, and `configure` when it asks or is given `--type docker`, take
 
 When that Docker is rootless but cannot apply the CPU, memory or process limit, `join`, `configure` and `status` name the limit and print the `sudo` commands that give the account's own `user@<uid>.service` the controllers.
 
-`fact runner configure` asks the same questions of a pool joined, with what is set as the defaults. With an option it changes that alone and asks nothing, as does `join` for what its options give.
+`fact runner configure` asks first what to configure, with what is set as the defaults: **All pools**, the default, or one pool joined. `configure <project>/<pool>` goes straight to that pool.
+
+- **All pools** (`MachineSetup` in `runner_setup.py`) asks the slots, the harnesses and how each signs in, and keeps a sign-in for every pool: `.env`, or the runner home's Codex login. A pool's own sign-in stays and still wins for it. A machine never asked its harnesses has those it can sign in ticked, for one pool alone too. A harness unticked keeps its secrets.
+- **A pool** (`PoolSetup`) asks how this machine runs it, offers a `local` one the installs it lacks, then says for each harness the machine runs where the pool gets its sign-in. The person keeps that, gives one for this pool alone, or removes its own to use the shared one again. Claude Code and Pi read the same `ANTHROPIC_API_KEY`, so removing it for one removes it for both.
+
+With an option `configure` changes that alone and asks nothing, as does `join` for what its options give. `--slots` needs no pool. `--type` and `--env-file` change the pool named, else the only one joined, else the one the person picks; without a terminal the command fails and names the pools.
 
 `fact runner leave` refuses while the pool has runs going on, unless `--force`, because they reach the API with its token and would fail.
 

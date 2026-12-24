@@ -107,6 +107,7 @@ Assumptions alone never force a review.
 
 - **Rules first, with no model.** The path globs match the files GitHub lists for each PR, never the workspace's git, which the agent controls. The globs come from the version the run runs, never from its branch: a run must not edit the rules it is judged by.
 - **Then one read-only session** with the project's prompt (`.fact/prompts/classify.md`), the diff, the task, its criteria and the review's result. It answers risk, door and security findings, each with a reason.
+- **A classifier model is tried beside it** on the same change sets. Its answers are recorded to be compared with the session's and with what a person did, and decide nothing. It runs as part of the project's workflow, on the project's own key. Which model is chosen when it is built, by price and quality. Why: a decision model costs far less than a session, but gives no reasons and can be steered by the text it judges, so it is measured before anything relies on it.
 - **What it writes**: the label `fact:auto-merge` or `fact:needs-review` on every PR, and the `## Review` section with the signals, the ratings and their reasons, the assumptions and the findings.
 
 The labels say what was decided, not what happened. A change set that waits after all is relabeled `fact:needs-review` with the reason, and people are notified only for that label.

@@ -68,7 +68,7 @@ Why: the hosted factory runs on plans with quotas (database egress, log ingest, 
 
 - fact is hosted in the cloud.
 - fact is built by its own production factory, not by a local one ([upgrades](upgrades.md)).
-- Its security is reasonable: the bar is the checklist in the [backlog](backlog.md), and model screening of untrusted content is part of it.
+- Its security is reasonable: the bar is the checklist in the [backlog](backlog.md).
 - fact's own project is public, read only.
 - The SDK, its abstractions and the API are reviewed and committed, so breaking changes are rare and announced ([workflow versions](workflow-versions.md)).
 - Compute and keys are the user's own: a person brings a runner, with its harness credentials on it.

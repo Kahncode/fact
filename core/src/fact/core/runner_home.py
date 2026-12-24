@@ -10,7 +10,8 @@ macOS, `$XDG_DATA_HOME/fact` else `~/.local/share/fact` elsewhere); `FACT_DATA_D
 - `.env`: the pool tokens (`FACT_POOL_TOKEN_<n>`) and the secrets every pool shares;
 - `pools/<project>.<pool>.env` (optional): any key it sets wins over `.env` for that pool alone;
 - a harness's login file in a folder of its own, `codex/auth.json`, which a session's CLI refreshes in place, or for one
-  pool alone `pools/<project>.<pool>/codex/auth.json` (`login_files`, `held_login`).
+  pool alone `pools/<project>.<pool>/codex/auth.json` (`login_files`, `held_login`); a pool that signs in with its own
+  API key holds `shared-login-unused` there instead (`shared_login_unused`).
 
 Both files are read through `Settings` (`fact.core.settings.config_file`: an installed `fact` reads this `fact.yaml`)
 and read again by the runner within a second of a change (it looks at their times every second, and reads them every
@@ -63,6 +64,20 @@ def login_files(login_file: str, pool: str | None = None) -> list[Path]:
     return [*own, home / login_file]
 
 
+def shared_login_unused(login_file: str, pool: str) -> Path:
+    """
+    Return the file whose presence keeps `pool` from the machine's `login_file`, so its own API key signs it in.
+
+    A file of its own, not an empty login: a CLI refreshing its login may leave that one empty for a moment.
+    """
+    return login_files(login_file, pool)[0].with_name("shared-login-unused")
+
+
 def held_login(pool: str | None, login_file: str) -> Path | None:
     """Return the `login_file` that signs a session of `pool` in, its own or the machine's, read now; None: neither."""
-    return next((path for path in login_files(login_file, pool) if path.is_file()), None)
+    *own, shared = login_files(login_file, pool)
+    if own and own[0].is_file():
+        return own[0]
+    if pool and shared_login_unused(login_file, pool).is_file():
+        return None
+    return shared if shared.is_file() else None
