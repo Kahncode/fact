@@ -137,6 +137,8 @@ An interrupted worker is fact's failure, not the agent's, so it must not cost th
 
 One more try of a failed step costs far less than a run started again from a fresh clone.
 
+A session a person answers is resumed as often as it asks; those resumes are not counted.
+
 ### A limit pauses the session
 
 The design is in [the spec](../spec/observability.md#a-limit-pauses-an-agent-session). The worker decides and the workflow follows:
@@ -146,13 +148,11 @@ The design is in [the spec](../spec/observability.md#a-limit-pauses-an-agent-ses
 3. It writes `outputs.limit`: the limit's value, `resumes`, and a `note`. The step's log and its node in the run graph show the note: `reached its 60 min limit, resumed (2 of 4)`, or why it ended: `ran 4 × 60 min`, `the last 60 min changed nothing`.
 4. When it resumes, the workflow makes a checkpoint and resumes the session with a note (`fact.sdk.session_limits`). The next stretch is a new attempt of the stage, with the whole limits again.
 
-A step limited to some paths commits only those at the pause. A read-only or `writes=False` session is resumed with nothing committed. A harness that cannot `resume` ends at its first limit. After a person answers a question, the count of resumes starts again.
+A step limited to some paths commits only those at the pause, and what it changed outside them is undone ([pushes.md](pushes.md#path-limits)). A read-only or `writes=False` session is resumed with nothing committed. A harness that cannot `resume` ends at its first limit. After a person answers a question, the count of resumes starts again.
 
 Temporal's own timeout is the step's limit plus 5 minutes (`LIMIT_MARGIN`), so it only ends a step whose worker cannot answer.
 
 A shell step has no session to resume: at its limit it ends `stopped_by_monitor`, says `ran past its 15 min limit` and keeps its output up to then. As a check, it counts as failed, and the fix session is told of the limit instead of an exit code.
-
-A session a person answers is resumed as often as it asks; those resumes are not counted.
 
 ## Usage
 

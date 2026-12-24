@@ -107,6 +107,8 @@ Under a path limit no WIP commit is made: the limit's refusal and reset win.
 
 A long wait's checkpoint (`CheckpointInput.before_wait`) makes one even under a path limit, `wip: <stage> #<attempt> before a wait, uncommitted work`, since the workspace goes. The handoff note names it as unfinished work like a failed step's.
 
+A session paused at its step's time or turn limit is checkpointed the same way before it resumes ([Agent sessions](agent-sessions.md#a-limit-pauses-the-session)), under a path limit too. Its WIP commit reads `ended stopped_by_monitor`.
+
 ### Planning checkpoints
 
 A planning session's checkpoint commits what each clone holds (`docs: planning checkpoint`) and pushes the session's work branch, fast-forward only ([Planning](planning.md)).
@@ -117,13 +119,15 @@ A step that writes reads each clone's head as it starts. Its end checkpoint, aft
 
 The list is the artifact `runs/<run>/<stage>/<attempt>/changes.json`, scrubbed like any other. A file's diff is cut with a notice past 50 kB, and all of them together past 200 kB. The step's row holds only the counts (`files_changed`, `lines_added`, `lines_removed`) and the key (`changes_ref`).
 
-A step that changed nothing, or whose clone git cannot read, records nothing. Neither does a long wait's checkpoint or a planning one.
+A step that changed nothing, or whose clone git cannot read, records nothing. Neither does a long wait's checkpoint, a paused session's or a planning one.
 
 ## Path limits
 
 `Agent(paths=[globs])` limits what a step may change. The step's checkpoints list the paths its commits touch since its start (each commit's and the net change, a rename as both its paths) and the uncommitted and untracked ones.
 
-A path outside the globs resets every clone to its head at the step's start and cleans it. Nothing is pushed, the checkpoint step ends `failed_error`, and so does the agent step, with `outputs.outside_paths`. Only the step's local commits go: a clone that a long wait's checkpoint pushed during the step is reset to that pushed commit instead.
+A path outside the globs resets every clone to its head at the step's start and cleans it. Nothing is pushed, the checkpoint step ends `failed_error`, and so does the agent step, with `outputs.outside_paths`. Only the step's local commits go: a clone that a checkpoint pushed during the step (a long wait's, a paused session's) is reset to that pushed commit instead.
+
+Those two checkpoints refuse nothing: they undo what the step changed outside its globs, then commit and push the rest.
 
 The start heads are read by an activity, not taken from what the run pushed, so a reset never drops the commits of an earlier step whose checkpoint failed. The limit is checked by the checkpoint and not by the agent activity, because a worker stop skips the activity's end while the checkpoint still pushes.
 

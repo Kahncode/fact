@@ -108,6 +108,8 @@ The graph draws the stages of the version that ran, from the run's own manifest,
 
 A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. A stage that never ran is skipped once a later one ran or the run ended. Its time adds up every attempt.
 
+A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
+
 The canvas pans and zooms. It opens on the stage running or waiting and follows the run until you move it by hand.
 
 In Insights the same graph carries numbers and no status.
