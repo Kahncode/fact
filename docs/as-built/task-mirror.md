@@ -12,7 +12,13 @@ A full row keeps the body, so a task's page never waits on the tracker. It also 
 
 `task_cursors` holds one row per task repository: how far its changes are read, the ETag of that read, the crawl's next page and the rate budgets last seen.
 
-`runs.task_id` points a run at its task's row. It is set at the start when the row exists, and by every upsert of the row for runs not linked yet. The `depth` and `effective_priority` columns of `tasks` are unused.
+`runs.task_id` points a run at its task's row. It is set at the start when the row exists, and by every save of the row for runs not linked yet.
+
+`task_links` holds what each task names, one row per link: the task, the key named and what the link is (`parent`, `sub_issue`, `blocker`, `depends_on`). "What does this task name" reads its primary key, and "who names this task" the index `ix_task_links_named_key_lower` on `lower(named_key)`, in Postgres and SQLite alike (`fact.api.mirror.links`). A minimal row keeps its links too, but only a full row's keep another row in the mirror. The links go with their task's row (`ON DELETE CASCADE`), so an earlier version's API, which does not know the table, can still delete one.
+
+On the model, `sub_issues`, `blockers` and `depends_on` read and write the links, and setting `parent` keeps its link. They are loaded only when asked for (`load_links`); using them unread raises.
+
+The `sub_issues`, `blockers`, `depends_on`, `depth` and `effective_priority` columns of `tasks` are unused. Tasks written before `task_links` existed get their links when they are next read, as a missing link counts as a difference; until then nothing sees what they name.
 
 ## Deleting a row
 
@@ -25,17 +31,31 @@ Nothing ever sets `runs.task_id` to NULL. Why: [History is never unlinked or del
 
 ## What is computed
 
-A change to some tasks recomputes what blocks them (`waiting_on`, `gated_by` and the `waits_on_*`) on only the rows it can move, and drops the minimal rows it touched that no full row and no run references any more (`fact.api.mirror.derived.refresh`, given the keys that changed and what they named before and after). The task sync recomputes every row instead (`refresh` given no keys), the net for anything a narrow refresh missed: a full pass after its crawl, after its hydrate phase and before its sweep; a first sync before and after its hydrate phase.
+What blocks a task (`waiting_on`, `gated_by` and the `waits_on_*`) is recomputed in the transaction that changes it or a task it is linked to, so the two never disagree. Nothing recomputes or reads the whole mirror: it keeps every closed task of every project, and doing so was once most of the hosted database's egress.
 
-The mirror keeps every closed task of every project, so a full recompute after each webhook delivery, hydrate or internal task change read the whole table, bodies included, and was most of the hosted database's egress. The narrow refresh applies the same rules (`fact.api.mirror.compute`) to the rows `fact.api.mirror.affected` reads a generation at a time: the changed rows and their descendants (a task inherits its ancestors' blockers and `Depends on`), the rows listing a changed or named row as a blocker or in `Depends on` with their descendants, and those listing it as a sub-issue; with their ancestors and what they reference, whose states the rules read.
+Every writer goes through `settle` (`api/src/fact/api/mirror/derived.py`): a save of issues read from GitHub directly, the others (an internal task, a project's schedule files, what the sync's actions wrote, a project's deletion) through `refresh`, given the keys they changed. It does two things:
 
-A reverse lookup ("who lists X as a blocker") filters a list column's JSON text for the quoted key, a superset the rows read then confirm in Python; a descendant is a filter on `lower(parent)`. The scheduler and the Tasks page read only the rows they need too ([scheduler](scheduler.md#candidates)), and a lookup by key compares `lower(key)`, which the index `ix_tasks_key_lower` serves.
+- It applies the rules (`fact.api.mirror.compute`) to the rows the change can move (`fact.api.mirror.affected`): the changed rows and their descendants (a task inherits its ancestors' blockers and `Depends on`), the rows naming one of them as a blocker or in `Depends on` with their descendants, and those naming it as a sub-issue. Their ancestors and what they name are read too, as the rules read their states.
+- It drops the minimal rows whose last reference went, unless a run uses them.
+
+Every row read for it is locked until the commit (`FOR NO KEY UPDATE`, in key order; on SQLite, its one write lock). Of two writers changing linked tasks, the second waits and computes from what the first left. Why: with no whole recompute behind it, a blocker closed while another transaction links a task to it would leave that task waiting for good.
+
+The scheduler and the Tasks page read only the rows they need too ([scheduler](scheduler.md#candidates)), and a lookup by key compares `lower(key)`, which the index `ix_tasks_key_lower` serves.
+
+## Saving issues
+
+`save_issues` (`api/src/fact/api/mirror/save.py`) writes issues read from GitHub, one or a batch: the webhook, a hydrate, a write-through and the sync's three phases all use it.
+
+- It reads the batch's rows, the rows they name and the batch's links in a few queries, however large the batch, and writes only the rows and links that differ.
+- It marks the batch as read (`synced_at`, `relations_synced_at`) in one statement. A batch where nothing changed writes nothing else to `tasks`.
+- It reads no body. A body is written when the issue's `updated_at` moved, or when the row was last read within 2 seconds of it: GitHub's time counts whole seconds, so an edit later in the same second shows no new time.
+- It settles what the change moves. The caller commits once, so a failure leaves neither the change nor half of its effects.
 
 The rules are the [GitHub source's](task-sources.md): own blockers and `Depends on` lines, open sub-issues, and every ancestor's blockers and `Depends on` lines. A dependency the mirror lacks or has not read yet is not done.
 
 ## Hydrating one task
 
-`POST /tasks/{key}/hydrate` re-reads one issue with its parent, sub-issues and blocked-by links in one GraphQL query and upserts it. An issue GitHub no longer has leaves the mirror.
+`POST /tasks/{key}/hydrate` re-reads one issue with its parent, sub-issues and blocked-by links in one GraphQL query and [saves](#saving-issues) it. An issue GitHub no longer has leaves the mirror.
 
 Hydrating is also what the [webhook](#github-webhooks), the scheduler's re-read of a candidate and a person's actions on a task do. When it changes what the scheduler reads (project, state, labels, `waiting_on`, `gated_by`, priority, trust), it fills the project's pools: a merged run frees its dependents at once.
 
@@ -59,7 +79,7 @@ The time box is checked between pages and batches, so a pass may overrun it by o
 
 The pass commits before it waits on GitHub and after each action, so it never holds SQLite's write lock, or Postgres's row locks, over a network call.
 
-A write conflict with the webhook or a hydrate never ends the pass. A changes or crawl page, or the sweep, that meets one is rolled back and left for the next pass; each recompute of the mirror is tried 3 times, then left too, and the actions after it act on nothing that pass. Any other database error ends the pass.
+A write conflict with the webhook or a hydrate never ends the pass. A changes or crawl page, or the sweep, that meets one is rolled back and left for the next pass. What an action wrote on GitHub and cannot save is read by the next pass, as its issue changed. Any other database error ends the pass.
 
 A repository whose last seen rate budget is under `task_sync.rate_floor` (500) is skipped until that budget resets. Budgets are kept on the cursor, so the next pass knows them.
 
@@ -124,9 +144,11 @@ The mirror keeps every closed task, so with one age for all, each hourly pass re
 
 A row a batch did not return is read again alone, and leaves the mirror only when GitHub confirms it is gone or moved to another key. Every ready issue whose trust is undecided is read each pass, whatever its age.
 
-A batch is read whole from GitHub first (the batch, the single reads, the trust lookups), with no transaction open, and each issue is then written and committed on its own. A batch of 100 written in one transaction, with GitHub called between its rows, held their locks long enough to deadlock with a webhook writing the same rows in another order, which ended the pass. An issue whose write meets a conflict is written again, 3 times in all; after that it is logged as `task_sync_hydrate_conflict`, left for the next pass and not taken again this pass, so the phase cannot spin on it.
+A batch is read whole from GitHub first (the batch, the single reads, the trust lookups), with no transaction open, and then saved in one short transaction. Calling GitHub between its writes once held their locks long enough to deadlock with a webhook, which ended the pass. A batch that meets a write conflict is saved again, 3 times in all, then issue by issue, each 3 times; an issue that conflicts even so is logged as `task_sync_hydrate_conflict`, left for the next pass and not taken again this pass, so the phase cannot spin on it.
 
 ### Actions
+
+Each action reads its candidates alone, by a query on what their rows store, with the ancestors and sub-issues it needs. It holds no transaction open while GitHub answers.
 
 - A ready parent without a work type, under ready ancestors and with nothing left to wait on, gets a comment and is closed as completed.
 - A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue is done. It is held once per reference, so a task a person released is not held again two minutes later.

@@ -26,7 +26,6 @@ from fact.api.sync.changes import read_changes
 from fact.api.sync.crawl import crawl_repo
 from fact.api.sync.hydrate import hydrate_due
 from fact.api.sync.lease import FULL_PASS, Lease, live_subject
-from fact.api.sync.run import refresh_mirror
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
@@ -57,11 +56,9 @@ async def _read(ctx: SyncContext, attempt: Attempt, settings: Settings) -> bool:
     max_age = timedelta(seconds=task_sync.hydrate_max_age_seconds)
     repo, project, session = attempt.repo, attempt.project, ctx.session
     while True:
-        changes = await read_changes(ctx, repo, project)
-        crawled = await crawl_repo(ctx, repo, project, interval, task_sync.crawl_pages_per_pass)
-        await refresh_mirror(session)
+        changes = await read_changes(ctx, repo)
+        crawled = await crawl_repo(ctx, repo, interval, task_sync.crawl_pages_per_pass)
         hydrated = await hydrate_due(ctx, max_age, max_age, {repo})  # closed rows too: it reads the repository whole
-        await refresh_mirror(session)
         cursor = await session.get(TaskCursor, repo)
         crawl_on = task_sync.crawl_pages_per_pass > 0
         if first_sync.read_whole(repo, changes, crawled, hydrated, cursor, crawl_on=crawl_on):

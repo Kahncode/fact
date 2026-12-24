@@ -1,18 +1,17 @@
 """
 A change to one task recomputes only the rows it can move (`fact.api.mirror.derived`, `fact.api.mirror.affected`).
 
-Each step below changes one row as a hydrate does, refreshes narrowly, then checks that a full refresh moves nothing:
-the narrow refresh left every row as the full one would. Then a hydrate is shown to read only the rows linked to its
+Each step below changes one row as a hydrate does, refreshes narrowly, then checks that recomputing every row moves nothing:
+the narrow refresh left every row as it would. Then a hydrate is shown to read only the rows linked to its
 issue, never the rest of the mirror.
 """
 
 from typing import Any
 
-from fact.api.mirror.affected import references
-from fact.api.mirror.compute import load
 from fact.api.mirror.derived import refresh
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.issue import TRUSTED
+from fact.api.mirror.links import load_links, references
 from fact.api.mirror.repos import SyncedRepos
 from fact.api.mirror.store import find
 from fact.core.models import Project, Run
@@ -20,6 +19,7 @@ from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from issues_env import PROJECT
 from mirror_github import REPO, FakeApp, MirrorGitHub
+from mirror_rows import load, settle_all
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from test_mirror_reads import loaded_keys
@@ -87,10 +87,11 @@ async def _change(session: AsyncSession, n: int, **fields: Any) -> None:  # noqa
     """Write row `n`'s new fields, then refresh what the change can move, as a hydrate does."""
     row = await find(session, _key(n))
     assert row is not None
-    before = references(row)
-    for name, value in _issue(n, **fields).__dict__.items():
-        if name in fields:
-            setattr(row, name, value)
+    await load_links(session, [row])
+    before, changed = references(row), _issue(n, **fields)
+    for name in fields:
+        setattr(row, name, getattr(changed, name))
+    await load_links(session, [row])
     await refresh(session, [row.key], before | references(row))
 
 
@@ -120,13 +121,13 @@ async def test_each_narrow_refresh_leaves_every_row_as_a_full_refresh_would(app:
         session.add(
             Run(workflow_id="wf-31", project_id=project_id, task_key=row.key, workflow_type="std", task_id=row.id)
         )
-        await refresh(session)
+        await settle_all(session)
 
         for n, fields in STEPS:
             before = await _snapshot(session)
             await _change(session, n, **fields)
             narrow = await _snapshot(session)
-            await refresh(session)
+            await settle_all(session)
 
             assert narrow != before, (n, fields)  # each step moves something
             assert narrow == await _snapshot(session), (n, fields)
@@ -137,7 +138,7 @@ async def test_each_narrow_refresh_leaves_every_row_as_a_full_refresh_would(app:
 async def test_a_parent_marked_ready_or_not_gates_every_generation_below_it(app: FastAPI) -> None:
     async with app.state.sessions() as session:
         session.add_all(_graph())
-        await refresh(session)
+        await settle_all(session)
         below = [row for n in (2, 3, 4, 10) if (row := await find(session, _key(n))) is not None]
 
         await _change(session, 1, labels=["fact:planned"])
@@ -171,7 +172,7 @@ async def test_a_hydrate_reads_only_the_rows_linked_to_its_issue(app: FastAPI) -
         row.parent = row.parent.replace("fact/app", REPO) if row.parent else None
     async with app.state.sessions() as session:
         session.add_all(seeded)
-        await refresh(session)
+        await settle_all(session)
         await session.commit()
     async with app.state.sessions() as session:
         with loaded_keys() as keys:

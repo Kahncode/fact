@@ -1,92 +1,65 @@
 """
-Refresh what the mirror computes of its rows (`fact.api.mirror.compute`): every row, or the ones a change can move.
+Keep what the mirror computes of its rows (`fact.api.mirror.compute`) in step with a change, in its transaction.
 
-- `refresh(session)` recomputes every row and drops every minimal row no full row and no run references. The task
-  sync's pass runs it once per pass, the net for anything a narrower refresh missed.
-- `refresh(session, changed, referenced)` reads only the rows a change to `changed` can move
-  (`fact.api.mirror.affected`), recomputes them by the same rules, and drops the minimal rows among those the change
-  touched that nothing references any more. Every write to the mirror outside the task sync's pass (a webhook, a
-  hydrate, an internal task, one project's schedule files, a forget, a project's deletion) runs it, so its cost follows
-  the rows linked to the change, never the size of the mirror, which keeps every closed task of every project.
-
-Both write only the values that moved.
+`settle` recomputes the rows a change can move (`fact.api.mirror.affected`), and drops the minimal rows whose last
+reference went, unless a run uses them. Every write to the mirror ends with it before its commit: a save of issues read
+from GitHub (`fact.api.mirror.save`), and through `refresh` an internal task's, a project's schedule files, a parent the
+sync closes, a forgotten issue, a project's deletion. Its cost follows the rows linked to the change, never the size of
+the mirror, which keeps every closed task of every project: nothing recomputes the whole of it.
 """
 
 from collections.abc import Iterable
 
-from fact.api.mirror.affected import Reader, chunks, lists_any, lowered, waiting_set
-from fact.api.mirror.compute import Rows, load, recompute, set_blocking
+from fact.api.mirror.affected import Reader, waiting_set
+from fact.api.mirror.compute import Rows, set_blocking
+from fact.api.mirror.links import lowered, named_by_tasks
 from fact.api.mirror.store import delete
 from fact.core.models import Run
-from fact.core.task_mirror_models import MirroredTask
-from sqlalchemy import func, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-async def refresh(session: AsyncSession, changed: Iterable[str] | None = None, referenced: Iterable[str] = ()) -> Rows:
+async def refresh(session: AsyncSession, changed: Iterable[str], named: Iterable[str] = ()) -> Rows:
     """
-    Recompute the rows a change can move and drop the minimal rows it left unreferenced; return the rows read.
+    Settle a change already made in `session` to the rows of `changed` (written, closed, deleted); return the rows read.
 
-    `changed`: the keys of the rows that changed (written, closed, deleted); None recomputes every row. `referenced`:
-    what those rows named before and after the change (`affected.references`), whose state the change may have
-    written too. The rows returned are those read: every one the change can move, with what its rules read.
+    `named`: what those rows named before and after the change (`links.references`), whose last reference may have gone.
     """
     await session.flush()
-    if changed is None:
-        return await _every(session)
-    keys = lowered(changed)
-    return await _some(session, keys, lowered(referenced) - keys)
-
-
-def _referenced(rows: Rows) -> set[str]:
-    found: set[str] = set()
-    for row in rows.values():
-        if not row.minimal:
-            found |= lowered([*row.sub_issues, *row.blockers, *row.depends_on, row.parent])
-    return found
-
-
-async def _every(session: AsyncSession) -> Rows:
-    rows = await load(session)
-    referenced = _referenced(rows)
-    with_runs = set(await session.scalars(select(Run.task_id).where(Run.task_id.is_not(None)).distinct()))
-    for key, row in list(rows.items()):
-        if row.minimal and key not in referenced and row.id not in with_runs:
-            await delete(session, row)
-            del rows[key]
-    recompute(rows)
-    await session.flush()
-    return rows
-
-
-async def _some(session: AsyncSession, changed: set[str], referenced: set[str]) -> Rows:
+    keys, others = lowered(changed), lowered(named)
     reader = Reader(session)
-    await reader.rows(changed | referenced)
-    await _prune(reader, changed | referenced)
-    waiting = await waiting_set(reader, changed, referenced)
-    rows = reader.found
-    for key in waiting:
-        set_blocking(rows[key], rows)
-    await session.flush()
-    return rows
+    await reader.rows(keys | others)
+    await settle(reader, keys, others - keys, keys | others)
+    return reader.found
+
+
+async def settle(reader: Reader, changed: set[str], moved: set[str], loose: set[str]) -> None:
+    """
+    Recompute what `changed` and `moved` can move (`affected.waiting_set`); only the values that differ are written.
+
+    `loose`: the keys that may have lost their last reference; their minimal rows go unless a full row or a run needs
+    them.
+    """
+    await reader.session.flush()
+    await _prune(reader, loose)
+    if changed or moved:
+        for key in await waiting_set(reader, changed, moved):
+            set_blocking(reader.found[key], reader.found)
+        await reader.session.flush()
 
 
 async def _prune(reader: Reader, keys: set[str]) -> None:
-    """Delete the minimal rows of `keys` no full row references and no run does."""
-    minimal = {k: r for k in keys if (r := reader.found.get(k)) is not None and r.minimal}
+    session = reader.session
+    minimal = {row.key.lower(): row for row in await reader.rows(keys) if row.minimal}
     if not minimal:
         return
-    session, referenced = reader.session, set[str]()
-    lists = [MirroredTask.sub_issues, MirroredTask.blockers, MirroredTask.depends_on]
-    for chunk in chunks(minimal):
-        named = or_(func.lower(MirroredTask.parent).in_(chunk), *(lists_any(c, chunk) for c in lists))
-        query = select(MirroredTask.parent, *lists).where(MirroredTask.minimal.is_(False), named)
-        for parent, subs, blockers, depends_on in await session.execute(query):
-            referenced |= lowered([parent, *subs, *blockers, *depends_on])
-    loose = {k: r for k, r in minimal.items() if k not in referenced}
-    ids = [r.id for r in loose.values()]
-    with_runs = set(await session.scalars(select(Run.task_id).where(Run.task_id.in_(ids)).distinct())) if ids else set()
-    for key, row in loose.items():
+    needed = await named_by_tasks(session, minimal)
+    unnamed = {k: row for k, row in minimal.items() if k not in needed}
+    if not unnamed:
+        return
+    ids = [row.id for row in unnamed.values()]
+    with_runs = set(await session.scalars(select(Run.task_id).where(Run.task_id.in_(ids)).distinct()))
+    for key, row in unnamed.items():
         if row.id not in with_runs:
             await delete(session, row)
             del reader.found[key]

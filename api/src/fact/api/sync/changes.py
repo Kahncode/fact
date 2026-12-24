@@ -2,8 +2,8 @@
 The changes phase: what changed in one task repository since its cursor, read from `GET /repos/{repo}/issues`.
 
 The listing (`state=all`, oldest update first, no label filter) is read page by page from the cursor's `since`. An
-issue carrying a `fact:*` label is upserted with the rows it references; a mirrored one without is kept only while
-another row references it (`derived.refresh` drops it otherwise). The cursor moves to the newest `updated_at` read after
+issue carrying a `fact:*` label, or mirrored, is saved a page at a time (`fact.api.mirror.save`): one without a label
+is kept only while another row references it. The cursor moves to the newest `updated_at` read after
 each page, so a pass cut by its time box leaves the next one where it stopped. The first page is asked with the ETag
 of the last read of the same `since`: an unchanged repository costs one `304`, which costs no rate limit.
 """
@@ -12,7 +12,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from fact.api.mirror.issue import from_rest
-from fact.api.mirror.store import aware, find_bare, upsert
+from fact.api.mirror.repos import SyncedRepos
+from fact.api.mirror.save import save_issues
+from fact.api.mirror.store import aware, mirrored
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
 from fact.core.github.app_models import split_full_name
@@ -49,20 +51,20 @@ async def cursor_of(session: AsyncSession, repo: str) -> TaskCursor:
     return cursor
 
 
-async def _apply(session: AsyncSession, items: list[dict], repo: str, project: str, now: datetime) -> datetime | None:
-    """Upsert the page's issues; return the newest `updated_at` among them."""
-    newest: datetime | None = None
-    for item in items:
-        issue = from_rest(item, repo)
-        newest = max(filter(None, [newest, issue.updated_at]), default=None)
-        if issue.is_pr:
-            continue
-        if issue.fact_labelled or await find_bare(session, issue.key) is not None:
-            await upsert(session, issue, project, now)
-    return newest
+async def _apply(
+    session: AsyncSession, items: list[dict], repo: str, synced: SyncedRepos, asked_at: datetime
+) -> datetime | None:
+    """Save the page's issues, asked for at `asked_at`; return the newest `updated_at` among them."""
+    read = [from_rest(item, repo) for item in items]
+    issues = [issue for issue in read if not issue.is_pr]
+    known = await mirrored(session, [issue.key for issue in issues])
+    kept = [issue for issue in issues if issue.fact_labelled or issue.key.lower() in known]
+    if kept:
+        await save_issues(session, kept, synced, asked_at)
+    return max((issue.updated_at for issue in read if issue.updated_at), default=None)
 
 
-async def read_changes(ctx: SyncContext, repo: str, project: str) -> Changes:
+async def read_changes(ctx: SyncContext, repo: str) -> Changes:
     """Read `repo`'s changes since its cursor into the mirror, committing after each page."""
     session, budgets = ctx.session, ctx.budgets
     found = Changes(repo)
@@ -81,13 +83,14 @@ async def read_changes(ctx: SyncContext, repo: str, project: str) -> Changes:
                 found.finished = False
                 break
             conditional = {"If-None-Match": cursor.etag} if not pages and cursor.etag else {}
+            asked_at = datetime.now(UTC)
             response = await client.get(url, headers=conditional)
             if response.status_code == NOT_MODIFIED:
                 found.not_modified = True
                 break
             pages += 1
             items = response.json()
-            newest = await _apply(session, items, repo, project, datetime.now(UTC))
+            newest = await _apply(session, items, repo, ctx.synced, asked_at)
             found.issues += len(items)
             url = response.links.get("next", {}).get("url")
             etag = response.headers.get("ETag") if pages == 1 and not url else None

@@ -282,14 +282,15 @@ async def mirror_tasks(sessions: async_sessionmaker[AsyncSession], project: str)
                     labels=labels,
                     priority=priority(labels),
                     work_type=work_type(labels),
-                    sub_issues=[],
                     blockers=[f"gh:{TASKS_REPO}#{b}" for b in issue["blocked_by"]],
-                    depends_on=[],
                     updated_at=now,
                     synced_at=now,
                     relations_synced_at=now,
                     trust="trusted",  # `MAINTAINER` wrote and marked each one
                 )
             )
-        await notify_due(session, now, await refresh(session))  # #4 is due: its `task_held` brings it to the Inbox
+        keys = [f"gh:{TASKS_REPO}#{number}" for number in _issues()]
+        await notify_due(
+            session, now, await refresh(session, keys)
+        )  # #4 is due: its `task_held` brings it to the Inbox
         await session.commit()

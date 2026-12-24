@@ -4,7 +4,7 @@ One `task_held` notification for every task held with `fact:needs-human`, howeve
 fact's own holds (a run end, the failure cap, a forced stop) send theirs with the run that held the task. A task can
 also carry the label without fact holding it: the planner creates issues with it, a person adds it by hand, the task
 sync holds one it cannot read the parent or dependency of, or whose text is untrusted. Such a task gets one run-less
-`task_held` (its `task_key` set, `run_id` None) when the mirror first sees it held (`fact.api.mirror.store.upsert`), and
+`task_held` (its `task_key` set, `run_id` None) when the mirror first sees it held (`fact.api.mirror.save`), and
 the task sync's sweep (`notify_held_tasks`) adds it for any held row still without one. A task with an unresolved
 `task_held` (its own or one of its runs'), or with a run in progress (whose end sends its own; a chat's planning run
 does not count, as a chat never releases a hold), or whose latest run a person stopped, gets none. The usual release rules resolve it: the label removed or the issue closed
@@ -12,7 +12,7 @@ does not count, as a chat never releases a hold), or whose latest run a person s
 
 A human task (`type:human`, `docs/spec/planning.md`, Human tasks) gets its own only once it is due: everything it
 depends on done and every ancestor ready. `notify_held` sends it only when given `due` (`fact.api.human_tasks`, which
-judges it over the mirror's rows after a hydrate and in the sweep), so neither the upsert that first sees it nor the
+judges it over the mirror's rows after a hydrate and in the sweep), so neither the save that first sees it nor the
 sweep here sends it early.
 
 Its body is the reason the card shows: an issue held for untrusted text says who made it untrusted and how a maintainer
