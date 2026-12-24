@@ -6,7 +6,7 @@ How the factory decides what runs next: what calls `start_next`, what one call d
 
 `start_next(state, project)` (`api/src/fact/api/scheduler.py`) runs when something may have freed a slot or readied a task. It runs in the API, and in the task sync's process at the end of each pass.
 
-The scheduler is not a Temporal workflow. It is stateless and the start checks everything again, so durability would add nothing, while a workflow ticking with nothing to do would fill Temporal's history. The worker deletes a leftover `fact-scheduler` Schedule at its start.
+The scheduler is not a Temporal workflow. It is stateless and the start checks everything again, so durability would add nothing, while a workflow ticking with nothing to do would fill Temporal's history.
 
 `start_ready` repeats `start_next` for a project until it neither grants nor starts, which fills all its pools. `start_all` does that for every registered project.
 

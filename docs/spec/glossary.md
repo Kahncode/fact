@@ -168,7 +168,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 
 - **Refusal**: a project version a worker cannot load.
 - **Class (of a refusal)**: where its fix is made: `project`, `access`, `factory` or `machine`.
-- **Factory problem**: a `factory` or `machine` refusal. Nothing in a project fixes it, so it is addressed to whoever runs the factory.
+- **Factory problem**: a `factory` refusal. Nothing in a project fixes it, so it is addressed to whoever runs the factory.
 - **Project problem**: something that stops a project's work, shown on the project ([project problems](project-problems.md)).
 
 ### Measuring

@@ -52,7 +52,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 
 | Section | Values and defaults |
 | --- | --- |
-| `temporal` | `address` (`localhost:7233`), `namespace` (`default`, the factory's own), `ui_url`, `retention_days` 30. For a remote runner: `tls`, `ca_cert`, `server_name`, `jwt`. For the API: `jwt_lifetime` 10 min, and `public`, the frontend it tells installed runners to connect to. |
+| `temporal` | `address` (`localhost:7233`), `namespace` (`default`, the one a process connects with, where nothing of fact's runs), `ui_url`, `retention_days` 30. For a remote runner: `tls`, `ca_cert`, `server_name`, `jwt`. For the API: `jwt_lifetime` 10 min, and `public`, the frontend it tells installed runners to connect to. |
 | `ui` | `url`, the UI's public origin. Every run link fact writes outside itself is `<url>/projects/<project>/runs/<run>`; without it there is no link. |
 | `api` | `host`, `port`, `url`, `anonymous_stream_limit` 100. |
 | `concurrency` | `max_failed_runs` 3: failed runs in a row before the scheduler stops retrying a task. |

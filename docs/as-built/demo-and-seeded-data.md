@@ -50,7 +50,7 @@ Temporal and GitHub are stand-ins. The Temporal one answers a gate as the run's 
 | `vault` | A private project with a viewer, a member and an admin. `--roles-file` writes each one's session cookie. |
 | `empty` | An active project with nothing in it, for the empty state of each tab. |
 
-`--bare` seeds no project but the factory's own.
+`--bare` seeds no project.
 
 The seeded history ends before the last 7 days, and the Improve tab's runs are dated months back, so each part leaves the others' numbers alone.
 
