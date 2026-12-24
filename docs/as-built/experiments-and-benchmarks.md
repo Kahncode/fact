@@ -139,11 +139,11 @@ The agent also gets the last 12,000 bytes of a transcript from up to three runs 
 
 Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confidence of `directional`, `moderate` or `strong`, a summary and the report.
 
-**Its scorers run first** (`fact.api.analysis_requests`). Asking for an analysis stores what it covers (`analysis_requests`): the experiment's runs that had ended, exposed in either arm or forced, that a scorer it lists has never scored. They wait for their scorers in the usual batches, and the analysis run starts by itself once every one is scored or out of tries. With no scorer listed, or nothing left to score, it starts at once and nothing is stored.
+**Its scorers run first** (`fact.api.analysis_requests`). Asking for an analysis stores the experiment, its scorers and the moment (`analysis_requests`). It covers the experiment's live runs that had ended by then, exposed in either arm or forced, that a scorer it lists has never scored: they are read from state, never stored run by run. They wait for their scorers in the usual batches, and the analysis run starts by itself once every one is scored or out of tries. With no scorer listed, or nothing left to score, it starts at once and nothing is stored.
 
 That is checked whenever a run of the project ends and at each full sync pass, so a restart of the API loses nothing. A start that is refused is tried again at the next check.
 
-A scorer held by the failure cap or by `fact:needs-human`, or deleted, does not hold the analysis back. The analysis reads how many of its runs each scorer left without a score (`ExperimentData.unscored`), those that ended while others were scored included, and its prompt has the report say so. In a paused project no scoring run starts, so the analysis waits until the project is resumed.
+A scorer held by the failure cap or by `fact:needs-human`, or deleted, does not hold the analysis back. The analysis reads how many of the exposed runs it compares each scorer left without a score (`ExperimentData.unscored`), those that ended while others were scored included, and its prompt has the report say so. In a paused project no scoring run starts, so an analysis with runs left to score waits until the project is resumed; with none left, one a person asked for starts and the cron's waits.
 
 The experiment's page reads how many runs are left (`runs_left_to_score`, null when no analysis waits) and turns Analyze off meanwhile.
 
