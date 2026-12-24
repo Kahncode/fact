@@ -25,14 +25,14 @@ from fact.api.projects import registered_ref
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import run_histories
 from fact.api.run_start import active_run_id
-from fact.api.score_targets import score_targets
+from fact.api.score_targets import results_of_runs
 from fact.api.scorer_waits import waiting_runs
 from fact.core.dry_run import is_sha
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import Project
 from fact.core.run_history import newest_counted, run_history_hold
-from fact.core.scorers import ScorerRow, ScoreTarget
+from fact.core.scorers import ScorerRow, TargetResult
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,17 +41,16 @@ from starlette.datastructures import State
 log = get_logger(__name__)
 
 
-def scoring_dry(targets: Sequence[ScoreTarget]) -> DryStart:
-    """Return a scoring run's start: each repository's first result as its base, and every result's commits."""
+def scoring_dry(found: Sequence[TargetResult]) -> DryStart:
+    """Return a scoring run's start: each repository's first result of `found` as its base, and every one's commits."""
     bases: dict[str, str] = {}
     results: dict[str, list[str]] = {}
-    for target in targets:
-        for result in target.results:
-            shas = [sha for sha in (result.head, result.base) if sha and is_sha(sha)]
-            if shas:
-                bases.setdefault(result.full_name, shas[0])
-            held = results.setdefault(result.full_name, [])
-            held += [sha for sha in shas if sha not in held]
+    for result in found:
+        shas = [sha for sha in (result.head, result.base) if sha and is_sha(sha)]
+        if shas:
+            bases.setdefault(result.full_name, shas[0])
+        held = results.setdefault(result.full_name, [])
+        held += [sha for sha in shas if sha not in held]
     return DryStart(base_sha=bases, results=results)
 
 
@@ -103,7 +102,7 @@ async def _start_one(state: State, scorer: ScorerRow, project: str) -> RunStarte
         runs = await waiting_runs(session, scorer, experiments=await listing(state, session, scorer, project))
         if not runs:
             return None
-        dry = scoring_dry(await score_targets(session, runs))
+        dry = scoring_dry(await results_of_runs(session, runs))
     body = RunStart(task_key=scorer.task_key, project=project)
     try:
         async with state.sessions() as session:

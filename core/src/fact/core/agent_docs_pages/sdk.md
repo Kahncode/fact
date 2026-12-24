@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.31.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.31.1: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -660,6 +660,18 @@ def secret(name: str) -> Secret
 ```
 
 Return a reference to the secret `name` of the runner pool's environment, for a harness's `env`.
+
+## `untrusted_block`
+
+```python
+def untrusted_block(source: str, text: str, max_bytes: int | None = None, *, tail: bool = False) -> str
+```
+
+Wrap untrusted `text` in the untrusted-data block, after a line saying where it came from (`source`).
+
+The text cannot end the block early: every delimiter in it, and in `source` (which may carry a CI job's name), is
+escaped. With `max_bytes`, the text is cut (`cut_text`, `tail`: keep its end) so the whole block fits; never cut
+the block itself afterwards, which would drop its closing delimiter.
 
 ## `workflow`
 

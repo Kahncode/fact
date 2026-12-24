@@ -72,9 +72,13 @@ A scorer is project code in `.fact/scorers/<name>.py` that scores ended runs a b
 
 Scorers are loaded and checked beside the workflows, may import only `fact.sdk`, and are served as the workflow `scorer-<name>`. A base gives its scorers to the projects extending it.
 
-`steps()` reads the runs it scores in `self.targets` (task, workflow, outcome, outputs, steps with their measures, artifact keys). It puts its one workspace at each run's result with `self.checkout(target)`, and returns scores by run id: names to floats, or to a `Score` with a note.
+`steps()` reads the runs it scores in `self.targets` (task with its body and acceptance criteria, workflow, outcome, outputs, steps with their measures and an agent step's structured answer, artifact keys). It puts its one workspace at each run's result with `self.checkout(target)`, and returns scores by run id: names to floats, or to a `Score` with a note.
 
-fact ships two stock scorers, both with `sample` 0: `diff_shape`, a script measuring a change's size and the lint errors it added, and `code_quality`, an agent judging it from 0 to 1.
+A target is read one run at a time (`GET /api/v1/runner/runs/{id}/score-targets?scored=`), because its texts are whole and a batch's together could pass what one Temporal payload holds. The task's text is the one its mirror row holds when the scoring run reads it, not the one the scored run started with, which no run keeps. A step whose worker died is closed with its run, so its time stops at the start of its stage's next attempt.
+
+fact ships three stock scorers, all with `sample` 0: `diff_shape`, a script measuring a change's size and the lint errors it added, `code_quality`, an agent judging it from 0 to 1 against the whole task, and `rework`, which reads a `standard` run's steps alone: its first review's findings and unmet criteria, its fix sessions and its coding time (`.fact/scorers/README.md` names each score).
+
+`code_quality`'s judge is never told which model wrote the code or which experiment the run was in, so that its scores can compare the models.
 
 The runner reports a version's scorers and config version when it reports the version's repositories. The API keeps each scorer in table `scorers` with an internal scorer task, `fact:<project>/scorer-<name>` ([internal tasks](internal-tasks.md)): never ready, never in the Tasks list, closed `deleted` when the scorer leaves `.fact/` and reopened when it comes back.
 

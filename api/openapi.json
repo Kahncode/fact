@@ -9518,6 +9518,13 @@
       "ScoreTarget": {
         "description": "A run a scoring run scores, as `self.targets` lists it (`fact.sdk.Scorer`).",
         "properties": {
+          "acceptance_criteria": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Acceptance Criteria",
+            "type": "array"
+          },
           "cost_usd": {
             "default": "0",
             "title": "Cost Usd",
@@ -9593,6 +9600,11 @@
             },
             "title": "Steps",
             "type": "array"
+          },
+          "task_body": {
+            "default": "",
+            "title": "Task Body",
+            "type": "string"
           },
           "task_key": {
             "title": "Task Key",
@@ -11662,8 +11674,20 @@
         "type": "object"
       },
       "TargetStep": {
-        "description": "One step of a scored run, with its measures and the artifact keys of its log, transcript and diff.",
+        "description": "One step of a scored run: its measures, its answer, and the artifact keys of its log, transcript and diff.",
         "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
           "attempt": {
             "default": 1,
             "title": "Attempt",
@@ -20805,7 +20829,7 @@
     },
     "/api/v1/runner/runs/{run_id}/score-targets": {
       "get": {
-        "description": "Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.",
+        "description": "Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.\n\nWith `scored`, of that one alone; [] when the scoring run does not score it.",
         "operationId": "read_score_targets_api_v1_runner_runs__run_id__score_targets_get",
         "parameters": [
           {
@@ -20815,6 +20839,22 @@
             "schema": {
               "title": "Run Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scored",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scored"
             }
           }
         ],

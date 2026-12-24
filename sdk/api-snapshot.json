@@ -2280,6 +2280,10 @@
       "entry_type": "function",
       "signature": "(name: str) -> Secret"
     },
+    "untrusted_block": {
+      "entry_type": "function",
+      "signature": "(source: str, text: str, max_bytes: int | None = None, *, tail: bool = False) -> str"
+    },
     "workflow": {
       "entry_type": "function",
       "signature": "(name: str) -> Callable[[type[W]], type[W]]"
@@ -2458,5 +2462,5 @@
       "passed": 0
     }
   },
-  "version": "0.31.0"
+  "version": "0.31.1"
 }

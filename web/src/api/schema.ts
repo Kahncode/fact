@@ -2376,6 +2376,8 @@ export interface paths {
         /**
          * Read Score Targets
          * @description Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.
+         *
+         *     With `scored`, of that one alone; [] when the scoring run does not score it.
          */
         get: operations["read_score_targets_api_v1_runner_runs__run_id__score_targets_get"];
         put?: never;
@@ -7245,6 +7247,8 @@ export interface components {
          * @description A run a scoring run scores, as `self.targets` lists it (`fact.sdk.Scorer`).
          */
         ScoreTarget: {
+            /** Acceptance Criteria */
+            acceptance_criteria?: string[];
             /**
              * Cost Usd
              * @default 0
@@ -7278,6 +7282,11 @@ export interface components {
             started_at?: string | null;
             /** Steps */
             steps?: components["schemas"]["TargetStep"][];
+            /**
+             * Task Body
+             * @default
+             */
+            task_body: string;
             /** Task Key */
             task_key: string;
             /**
@@ -8028,9 +8037,13 @@ export interface components {
         };
         /**
          * TargetStep
-         * @description One step of a scored run, with its measures and the artifact keys of its log, transcript and diff.
+         * @description One step of a scored run: its measures, its answer, and the artifact keys of its log, transcript and diff.
          */
         TargetStep: {
+            /** Answer */
+            answer?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Attempt
              * @default 1
@@ -13053,7 +13066,9 @@ export interface operations {
     };
     read_score_targets_api_v1_runner_runs__run_id__score_targets_get: {
         parameters: {
-            query?: never;
+            query?: {
+                scored?: string | null;
+            };
             header?: never;
             path: {
                 run_id: string;
