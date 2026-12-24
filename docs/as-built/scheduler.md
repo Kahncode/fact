@@ -18,6 +18,8 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | A run gives its slot back or asks for one | its project |
 | A hydrate changed what the scheduler reads of a task | its project |
 | A heartbeat brought a pool's capacity back from none | that pool's project |
+| The first heartbeat on a pool after its pause reached its end | that pool's project |
+| The first heartbeat on a project's pools after 00:00 UTC, which ends a [daily budget](runner-pools.md#daily-budget) hold | that project |
 | A scheduled task fires | its project |
 | A runner makes a version of a project current, and that released routing holds, a [start waits for a runner](run-start.md#a-start-in-a-quiet-project), or its runners had left the project out while it was [quiet](#a-quiet-project) | its project |
 | A person's start waits for a runner | its project |
@@ -29,7 +31,11 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | `fact scheduler on` (dev) | every project |
 | `fact scheduler run-next` | one call for each project |
 
-In the API the call runs after the response, so a worker's activity never waits on GitHub reads. The sync pass is the safety net for anything an event missed, and for anything time-based.
+In the API the call runs after the response, so a worker's activity never waits on GitHub reads. The sync pass is the safety net for anything an event missed.
+
+A hold that ends by itself has no event, so a heartbeat finds it (`api/src/fact/api/routers/runner_heartbeat.py`): the end falls between the pool's last heartbeat, from any of its connected runners, and this one. For a budget that is a comparison of times, whether or not the budget held the project; for the pauses it is one read of the pools the heartbeat names.
+
+Why the last heartbeat of any runner and not of this one: with several machines on a pool, each would call `start_next` for the same end.
 
 A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap).
 

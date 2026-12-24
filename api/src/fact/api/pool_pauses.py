@@ -8,10 +8,12 @@ person) removes it. A pause set over one that has not ended keeps its `since`: t
 (`PoolPause.holds`). `pause_misconfigured` is fact's own, for a runner configuration error a step raised, or an error of a
 workflow's code: it has no end either, replaces any other, as its reason says what to fix, and holds every run started before it, the one that raised
 it included. `effective_pauses` gives, for each pool it is given (keyed `<project>/<pool>`, `fact.api.pools`),
-the pause that holds it now: its own, while its `paused_until` is in the future. Times come from `utcnow`, which
+the pause that holds it now: its own, while its `paused_until` is in the future. `ended_since` gives the pools whose
+pause reached its end since a time, for the runners' heartbeats to start their work again. Times come from `utcnow`, which
 tests replace to move the clock.
 """
 
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -60,6 +62,14 @@ async def effective_pauses(
     """Return the pause that holds each of the (keyed) `pools` now, by key; a pool nothing holds is not in it."""
     at, keys = at or now(), {p.name for p in pools}
     return {p.pool: p for p in await stored(session) if p.pool in keys and p.active(at)}
+
+
+async def ended_since(session: AsyncSession, since: Mapping[str, datetime], at: datetime) -> list[str]:
+    """Return the pools of `since` whose pause reached its end after the pool's time there, and by `at`: one read."""
+    if not since:
+        return []
+    query = select(PoolPauseRow.pool, PoolPauseRow.paused_until).where(PoolPauseRow.pool.in_(since))
+    return [pool for pool, until in await session.execute(query) if since[pool] < _aware(until) <= at]
 
 
 async def set_pause(  # noqa: PLR0913 - what a pause is made of

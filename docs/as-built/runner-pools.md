@@ -34,7 +34,7 @@ A machine's first heartbeat on a pool, or its first after being gone, tells the 
 
 Each start takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. Two starts in a row therefore never go past what a runner offered.
 
-A heartbeat fills the project's pools only when its pool's capacity comes back from none. One that offers a slot a granted run has not claimed yet would otherwise start another run.
+A heartbeat fills the project's pools only when its pool's capacity comes back from none, or when it is the first after [a hold ended by itself](scheduler.md#triggers). One that offers a slot a granted run has not claimed yet would otherwise start another run.
 
 A heartbeat between a start and the moment its workspace is prepared may offer that slot again. One run too many can then start; it waits in Temporal for the runner's slot.
 
@@ -54,7 +54,7 @@ A pause stops the scheduler from starting new tasks in one pool, and makes the r
 
 Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again, and goes on in the first pool that can take it. A restart, which holds no slot yet, asks the same before its first workspace. A check that fails is logged and the run goes on.
 
-`start_next` never picks a paused pool for a run its pause holds (`fact.core.pool_choice.pick_for`). So the run waits on a pause only while every pool of its project is paused: the hold it shows is then the pause that ends first (`api/src/fact/api/run_holds.py`). Once one ends, the next scheduling pass grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
+`start_next` never picks a paused pool for a run its pause holds (`fact.core.pool_choice.pick_for`). So the run waits on a pause only while every pool of its project is paused: the hold it shows is then the pause that ends first (`api/src/fact/api/run_holds.py`). Once one ends, the pool's next heartbeat calls `start_next`, which grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
 
 The pause holds every run in its pool but two:
 
@@ -85,7 +85,7 @@ The budget is reached at the end of the step whose cost crossed it (`reached_at`
 
 It spares the same runs as a pause: one a person started at or after `reached_at`, and a run with a light workspace. It holds a restart, as a pause does. Another project, even on the same machine, is not affected: each project has its own pools.
 
-Nothing ticks at midnight: the next scheduling pass reads a new day, whose spend starts at 0, and grants the held runs first.
+Nothing ticks at midnight: the project's first runner heartbeat after it calls `start_next`, which reads a new day, whose spend starts at 0, and grants the held runs first.
 
 An admin's **Lift for today** (`POST /projects/{project}/budget/lift`) sets `projects.budget_lifted_at`, which lifts the hold for the rest of that UTC day, writes `project.budget_lift` to the audit log and fills the project's pools at once. A lift from an earlier day lifts nothing.
 
