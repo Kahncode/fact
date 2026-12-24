@@ -40,7 +40,7 @@ Change them there when the proxy's port or the CA changes.
    fact runner join --api https://api.sofact.dev --pool fact/docker --token <its token>
    ```
 
-   It asks how the machine runs the pool, how many runs it takes at once, which harnesses it runs, and their secrets, then connects. Claude Code's token is made with `claude setup-token`, which it starts for you.
+   It asks how the machine runs the pool, how many runs it takes at once, which harnesses it runs, and their secrets, then connects. Claude Code's token is made with `claude setup-token`, which it starts for you. Codex with a ChatGPT plan signs in with `codex login --device-auth`, which it starts too: first allow device code login in ChatGPT's Settings, Security.
 
 4. Check it any time with `fact runner status`: the service, each pool (connected or not), how Docker runs, and the secrets each still lacks.
 

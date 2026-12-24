@@ -32,6 +32,7 @@ from collections.abc import Iterable, Mapping
 
 from fact.core.harness_spec import (
     FACT_HARNESS,
+    HARNESS_LOGINS,
     INSTRUCTIONS,
     LIVE_SESSION,
     PREPARE,
@@ -46,7 +47,7 @@ CLAUDE_CODE_MODEL = "sonnet"  # `claude_code()`'s model when it names none
 CLAUDE_CODE_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the secret's name: its login (`claude setup-token`)
 CLAUDE_CODE_KEY = "ANTHROPIC_API_KEY"  # the secret's name: the Anthropic API key, billed per call
 CLAUDE_CODE_GATEWAY_TOKEN = "ANTHROPIC_AUTH_TOKEN"  # noqa: S105 - the variable another endpoint's key goes in
-CODEX_LOGIN = "codex/auth.json"  # a ChatGPT plan's login, in the runner home
+CODEX_LOGIN = HARNESS_LOGINS["codex"]  # a ChatGPT plan's login, in the runner home
 CODEX_KEY = "CODEX_API_KEY"  # the secret's name: the OpenAI API key `codex exec` signs in with
 # The variable Pi reads each provider's key from, which `pi()` references as the secret of the same name
 PI_PROVIDER_KEYS = {

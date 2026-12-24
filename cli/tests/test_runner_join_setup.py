@@ -23,6 +23,8 @@ from runner_home_fakes import (
 )
 from runner_join_fakes import CLAUDE_TOKEN, JOIN, Person, _run, machine, person  # noqa: F401 - fixtures
 
+WITH_A_KEY = {"How does Codex sign in?": "key"}
+
 
 def test_join_asks_for_all_the_machine_needs_and_never_shows_a_secret(
     home: Path, api: StandInApi, person: Person, service: FakeService
@@ -58,7 +60,7 @@ def test_a_second_project_is_asked_only_what_the_machine_does_not_have(
 
 def test_a_secret_for_one_project_goes_in_its_own_file(home: Path, api: StandInApi, person: Person) -> None:
     api.secrets["acme"] = ["CODEX_API_KEY"]
-    person.answers = {"CODEX_API_KEY (": "sk-acme", "Use this CODEX_API_KEY": False}
+    person.answers = {**WITH_A_KEY, "CODEX_API_KEY (": "sk-acme", "Use this CODEX_API_KEY": False}
     _run(*JOIN)
     assert "CODEX_API_KEY=sk-acme" in (home / "pools" / "acme.docker.env").read_text(encoding="utf-8")
     assert "CODEX_API_KEY" not in (home / ".env").read_text(encoding="utf-8")
@@ -68,7 +70,7 @@ def test_quitting_keeps_the_secrets_given_and_joins_nothing(
     home: Path, api: StandInApi, person: Person, service: FakeService
 ) -> None:
     api.secrets["acme"] = ["CLAUDE_CODE_OAUTH_TOKEN", "CODEX_API_KEY"]
-    person.answers = {"CLAUDE_CODE_OAUTH_TOKEN (": CLAUDE_TOKEN, "CODEX_API_KEY (": KeyboardInterrupt()}
+    person.answers = {**WITH_A_KEY, "CLAUDE_CODE_OAUTH_TOKEN (": CLAUDE_TOKEN, "CODEX_API_KEY (": KeyboardInterrupt()}
 
     output = _run(*JOIN, code=1)
 
@@ -100,7 +102,7 @@ def test_a_missing_harness_is_installed_only_where_it_runs_and_once_agreed(
     machine["claude"] = None
     ran: list[str] = []
     monkeypatch.setattr(harness_setup, "install", lambda h: ran.append(h.name) or True)
-    person.answers = {"Which harnesses": [[CLAUDE, CODEX]], "Install Codex": False}
+    person.answers = {**WITH_A_KEY, "Which harnesses": [[CLAUDE, CODEX]], "Install Codex": False}
 
     _run(*JOIN, "--type", run_type, "--slots", "1")
 
@@ -135,7 +137,7 @@ def test_configure_with_an_option_changes_that_alone_and_asks_nothing(home: Path
 def test_configure_asks_again_with_what_is_set_as_the_defaults(home: Path, api: StandInApi, person: Person) -> None:
     _run(*JOIN, "--yes", "--slots", "5", "--type", "local")
     api.secrets["acme"] = ["CODEX_API_KEY"]
-    person.answers = {"CODEX_API_KEY (": "sk-added"}
+    person.answers = {**WITH_A_KEY, "CODEX_API_KEY (": "sk-added"}
 
     _run("runner", "configure")
 
