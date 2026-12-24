@@ -59,10 +59,17 @@ def railway_changes(*revisions: str) -> list[str]:
 
 
 def differences(change: dict) -> set[str]:
-    """Return what `change`, one of a plan's, does: what it deletes, or each value it moves from what to what."""
-    if "after" not in change:
+    """
+    Return what `change`, one of a plan's, does: what it deletes, or each value it moves from what to what.
+
+    The Railway CLI (`src/iac/change_set.rs`) gives a deletion `previous`, an update `after`, and a creation neither,
+    at the path its deletion has: a creation stands for itself alone, so showing it never confirms the deletion.
+    """
+    if "previous" in change:
         return {json.dumps([change["path"]])}
-    return _moved(change["path"], change.get("before"), change["after"])
+    if "after" in change:
+        return _moved(change["path"], change.get("before"), change["after"])
+    return {json.dumps(change, sort_keys=True)}
 
 
 def _moved(path: str, before: object, after: object) -> set[str]:

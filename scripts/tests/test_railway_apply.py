@@ -47,7 +47,7 @@ def plan(live: dict, wanted: dict) -> dict:
                 change | {"previous": live[name], "summary": f"Delete service {name}", "severity": "destructive"}
             )
         elif name not in live:
-            changes.append(change | {"after": wanted[name]})
+            changes.append(change | {"resource": wanted[name]})
         elif live[name] != wanted[name]:
             moved = live[name]["region"] != wanted[name]["region"]
             severity = "destructive" if moved else "safe"
@@ -98,10 +98,10 @@ class Factory:
         live = dict(self.live)
         for change in planned:
             name = change["path"].rsplit(".", 1)[1]
-            if "after" in change:
-                live[name] = change["after"]
-            else:
+            if "previous" in change:
                 del live[name]
+            else:
+                live[name] = change["after"] if "after" in change else change["resource"]
         self.live = live
         return 0
 
@@ -173,6 +173,14 @@ def test_one_breaking_deploy_applies_every_waiting_change_before_the_code(factor
 def test_a_destructive_change_no_plan_showed_changes_nothing(factory: Factory, shown: dict | None) -> None:
     assert factory.deploy(factory.merge(without(OLD, "worker"), shown=shown)) == 1
     assert (factory.log, factory.live) == (["plan"], OLD)
+
+
+def test_a_plan_that_showed_a_creation_does_not_confirm_the_deletion(factory: Factory) -> None:
+    created = {**OLD, "new": {"region": "eu"}}
+    factory.merge(created, shown=plan(OLD, created))
+    factory.live = created  # its deploy applied it, then failed on the code: the API still runs the commit before
+    assert factory.deploy(factory.merge(OLD)) == 1
+    assert (factory.log, factory.live) == (["plan"], created)
 
 
 def test_a_failed_apply_deploys_no_code_and_withdraws_the_upgrade(factory: Factory) -> None:
