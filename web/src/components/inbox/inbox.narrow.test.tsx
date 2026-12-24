@@ -100,3 +100,21 @@ test("a question's Stop is behind `⋯`, Answer and Chat in view", async () => {
   );
   expect(await within(card).findByRole("button", { name: "Stop run" })).toBeInTheDocument();
 });
+
+test("a notice says its own title and its message under the task's title", async () => {
+  serve([
+    notification({
+      ...QUESTION,
+      notification_type: "step_notice",
+      human_need: null,
+      title: "The preview is up",
+      body: "It stays for a day.",
+    }),
+  ]);
+  renderWithRouter(<OpenInbox item={1} />);
+
+  const item = await page();
+  expect(await within(item).findByRole("heading", { name: "Plan the login" })).toBeInTheDocument();
+  expect(within(item).getByText("The preview is up")).toBeInTheDocument();
+  expect(within(item).getByText("It stays for a day.")).toBeInTheDocument();
+});

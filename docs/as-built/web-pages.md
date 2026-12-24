@@ -37,7 +37,7 @@ Below 1024 px the list has the whole width and nothing opens by itself. An item 
 
 Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a desktop notification, puts the list in the item's place.
 
-The item's heading is the task's title, with the task's key, its run and its PRs on one wrapping line under it. After the card come the description, then Runs and Details, each a folded card.
+The item's heading is the task's title, with the task's key, its run and its PRs on one wrapping line under it. A message the card does not write itself, such as a step's notice, shows under the item's own title. After the card come the description, then Runs and Details, each a folded card.
 
 ### What an item offers
 

@@ -51,6 +51,25 @@ function TaskTitle({ project, taskKey }: { project: string; taskKey: string }) {
   return [title, taskKey].find(Boolean);
 }
 
+/** The item's message as sent, under its own title where the pane's heading is not it. */
+function Message({ title, body }: { title: string; body: string }) {
+  if (!title && !body) return null;
+  return (
+    <Callout icon={null}>
+      {title && (
+        <p className="reading font-medium">
+          <LinkifiedText text={title} />
+        </p>
+      )}
+      {body && (
+        <p className="reading whitespace-pre-wrap">
+          <LinkifiedText text={body} />
+        </p>
+      )}
+    </Callout>
+  );
+}
+
 /**
  * What is asked: its notification type, stage, attempt and age, the question or message, and the reply or the
  * notification type's actions (a filed idea's or planned task's Plan and Drop, `FiledCard`).
@@ -69,8 +88,8 @@ function Asked(props: PaneProps) {
     filed ||
     SHOWN_BY_CARD.has(item.notification_type) ||
     (asks && project !== undefined && MESSAGE_IN_CARD.has(item.notification_type));
-  // on a narrow window the title is the task's: an item with no message of its own then says its title here
-  const message = inCard ? "" : item.body.trim() || (narrow && taskKey ? item.title : "");
+  // on a narrow window the heading is the task's title: the message then says the item's own
+  const taskTitled = narrow && project !== undefined && taskKey !== undefined;
   return (
     <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -86,7 +105,7 @@ function Asked(props: PaneProps) {
       </p>
       {narrow ? (
         <Heading level="page" className="wrap-anywhere">
-          {project && taskKey ? (
+          {taskTitled ? (
             <TaskTitle project={project} taskKey={taskKey} />
           ) : (
             <LinkifiedText text={item.title} />
@@ -101,13 +120,7 @@ function Asked(props: PaneProps) {
         <ItemLinks item={item} run={run} project={project} taskKey={narrow ? taskKey : undefined} />
       )}
       {filed && <FiledCard item={item} project={project} />}
-      {message && (
-        <Callout icon={null}>
-          <p className="reading whitespace-pre-wrap">
-            <LinkifiedText text={message} />
-          </p>
-        </Callout>
-      )}
+      {!inCard && <Message title={taskTitled ? item.title : ""} body={item.body.trim()} />}
       {asks && (
         <NeedsYou
           key={item.id}
