@@ -43,7 +43,7 @@ flowchart LR
 | Process | Started as | What it does |
 | --- | --- | --- |
 | API | `python -m fact.api` | Serves the UI and `/api/v1`, owns the database, mints GitHub and Temporal credentials, runs `start_next` ([scheduler](scheduler.md)) and takes webhooks. It migrates the database at start. |
-| Task sync | `python -m fact.api.sync` | A service: a time-boxed full pass over the trackers, the open runs and the pull requests on its interval, and each new project's first sync ([task mirror](task-mirror.md)). Every 5 seconds it also looks whether a device is due a notification, which the API then sends ([On a device](gates-and-notifications.md#on-a-device)). |
+| Task sync | `python -m fact.api.sync` | A service: a time-boxed pass over each project's tracker, open runs and pull requests, each project on its own time, and a new one's at once ([task mirror](task-mirror.md)). Every 5 seconds it also looks whether a device is due a notification, which the API then sends ([On a device](gates-and-notifications.md#on-a-device)). |
 | Runner | `python -m fact.worker --role runner` | Hosts its pools' projects: their workflows, fact's built-in ones, the fires of their scheduled tasks, their control activities and every workspace activity ([runners](runners.md)). |
 | Temporal server | dev server locally, fact's own build hosted | Keeps workflow state and task queues ([runner credentials](runner-access.md)). |
 
@@ -137,7 +137,7 @@ A status is retried only for a body that can be sent again. A streamed upload is
 
 ## Local Process Model
 
-`uv run fact dev` starts and supervises a Temporal dev server, the API and a runner, the task sync service with a full pass every 2 minutes, and beside them the UI's Vite dev server. Temporal's UI is on port 8233 and fact's on 5173. The commands are in [factory CLI](factory-cli.md).
+`uv run fact dev` starts and supervises a Temporal dev server, the API and a runner, the task sync service with a pass over each project every 10 minutes, and beside them the UI's Vite dev server. Temporal's UI is on port 8233 and fact's on 5173. The commands are in [factory CLI](factory-cli.md).
 
 The supervised processes run detached and outlive `fact dev`: each has a record in `run/`, and the next `fact dev` adopts the ones still alive. Restarting `fact dev` therefore touches no running work.
 

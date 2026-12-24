@@ -36,11 +36,11 @@ claude:
     five_hour: 0.10
     weekly: 0.05 # seven_day, seven_day_opus and seven_day_sonnet
   usage_source: stream # stream | login
-# The task sync service (`python -m fact.api.sync`) keeps the task mirror current; under `fact dev` it runs a full pass
-# every dev_interval_seconds with a time box of dev_max_seconds, and a new project's first sync within seconds. An installation with fewer than rate_floor requests left is
+# The task sync service (`python -m fact.api.sync`) keeps the task mirror current; under `fact dev` each project gets
+# a pass every dev_interval_seconds with a time box of dev_max_seconds, a new one within seconds. An installation with fewer than rate_floor requests left is
 # skipped until its reset; a mirrored task is hydrated again (its relations, state and existence) once older than hydrate_max_age_seconds (a closed one: hydrate_closed_max_age_seconds), and each task repository is crawled whole every crawl_interval_seconds.
 task_sync:
-  dev_interval_seconds: 120
+  dev_interval_seconds: 600
   dev_max_seconds: 60
   rate_floor: 500
   hydrate_max_age_seconds: 600

@@ -34,9 +34,6 @@ api:
 # Webhooks keep the mirror current, wake waiting runs to poll at once and record config pushes; the runs' polls keep
 # their pace (`docs/guides/deploy-accounts.md`, The GitHub App)
 github_webhooks: true
-# The hourly Railway cron runs one pass stopping after 55 minutes, so two never overlap
-task_sync:
-  max_seconds: 3300
 worker:
   keep_awake: false # no Windows machine in the cloud
 # fact's own errors to Sentry once `FACT_SENTRY__DSN` is set (`docs/guides/deploy-railway-variables.md`, Sentry and

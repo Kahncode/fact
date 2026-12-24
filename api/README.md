@@ -9,7 +9,7 @@ This file says how to run and test the package and which rules a change follows.
 ```bash
 uv run python -m fact.api                               # the API alone; it migrates its database at start
 uv run python -m fact.api.sync                          # the task sync service, until stopped
-uv run python -m fact.api.sync --once --max-seconds 60  # one task sync pass, then exit
+uv run python -m fact.api.sync --once --max-seconds 60  # one task sync pass over each project, then exit
 uv run fact dev                                         # the whole factory
 ```
 

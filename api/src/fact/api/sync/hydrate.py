@@ -5,9 +5,9 @@ GitHub does not bump `updated_at` when a blocked-by link or a sub-issue is added
 them, nor an issue deleted or transferred away. Each round takes the oldest rows not read within
 `task_sync.hydrate_max_age_seconds`, or `task_sync.hydrate_closed_max_age_seconds` for a closed one (the mirror keeps
 every closed task, so each pass would re-read the whole history), never read first, reads each repository's share in
-one GraphQL query (`nodes`, at most 100), then writes what came back, until no row is due or the
-time box is up; the next pass goes on from the oldest rows. A repository under the rate floor, or one the App cannot reach or read, is left for a later
-pass. Before those rounds, every open ready issue whose trust is not decided (a permission lookup failed, or GitHub
+one GraphQL query (`nodes`, at most 100), then writes what came back, until no row is due or the time box is up; the
+next pass goes on from the oldest rows. A repository under the rate floor, or one the App cannot reach or read, is left
+for a later pass. Before those rounds, every open ready issue whose trust is not decided (a permission lookup failed, or GitHub
 had not shown its `fact:ready` label event yet: `fact.api.mirror.trust`) is read once more, whatever its age, so it
 runs at the next pass that can decide rather than at its next re-read.
 

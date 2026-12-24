@@ -72,14 +72,13 @@ The UI's build uploads its source maps for the release when `SENTRY_AUTH_TOKEN` 
 
 ## Cron monitors
 
-Two Sentry monitors say the hosted services are up. Each check-in declares its monitor's configuration, so nobody creates one by hand.
+One Sentry monitor says Temporal is up. Each check-in declares its monitor's configuration, so nobody creates it by hand.
 
 | Monitor | Checks in | Down when |
 | --- | --- | --- |
-| `sync` | At the start and end of each full task sync pass, due an hour after the last one started (an interval, not minute 0); a pass a restart cut is closed `ok` when the next takes over; first syncs never | 10 minutes late, over 60 minutes long, or ended in error |
 | `temporal` | Every 5 minutes, only after Temporal answered a health check | 15 minutes late |
 
-The task sync sends both (`fact.api.sync`), as it always runs. A missing `temporal` check-in with `sync` on time says Temporal is down; both missing say the task sync is.
+The task sync sends it (`fact.api.sync`), as it always runs, so a missing check-in says that Temporal or the task sync is down. The passes themselves check in nowhere: each project has its own, at its own time. `projects.sync_due_at` is indexed, so one query tells whether a project's pass is late.
 
 ## Product analytics
 

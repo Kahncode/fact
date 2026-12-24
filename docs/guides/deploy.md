@@ -137,7 +137,7 @@ The answer's `token` is shown only this once: keep it in your password manager.
 - The `temporal` log ends with the `default` namespace registered.
 - The `api` log shows `temporal_namespace_registered` for each project's namespace, `fact-<project>`, the first time it is registered.
 - A project's Settings, Runners, shows its runner connected.
-- The `sync` service's log shows a full pass ended, `task_sync_done`, within a few minutes of its start; the next one comes an hour after it started.
+- The `sync` service's log shows a pass ended, `task_sync_done`, for each project within a few minutes of its start; a project's next one comes about an hour after its last one started.
 - `uv run --group deploy python scripts/railway_config.py plan` says the configuration is up to date, so nothing was changed on the dashboard.
 
 Read a service's logs as JSON (`railway logs --service <service> --json`, or the dashboard's JSON export): the plain-text export keeps only the level and drops the message and fields.

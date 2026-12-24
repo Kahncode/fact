@@ -65,17 +65,35 @@ The worker never touches the database. It calls this route after its write-backs
 
 ## The task sync
 
-`python -m fact.api.sync` is a service that stays up (`api/src/fact/api/sync/service.py`). It runs a full pass on its interval, and the [first sync](#the-first-sync) of each project that went live. Hosted, a full pass starts an hour after the last one started and has 55 minutes (`task_sync.interval_seconds`, `task_sync.max_seconds`); `fact dev` runs the same service with a pass every 120 seconds and a box of 60 (`task_sync.dev_interval_seconds`, `task_sync.dev_max_seconds`, passed as `--interval-seconds` and `--max-seconds`). `--once` runs one full pass now and exits, for tests and a run by hand.
+`python -m fact.api.sync` is a service that stays up (`api/src/fact/api/sync/service.py`). It gives each project a pass of its own (`fact.api.sync.project_pass`), which reads that project's rows alone, with the few its tasks name.
 
-Two full passes never overlap, even while a deploy runs two instances: a pass holds the `full_pass` row of `sync_leases` (`fact.api.sync.lease`). It is taken in one `UPDATE ... WHERE` the row is free or expired, renewed every 20 seconds, and taken over 90 seconds after its holder stopped renewing it. The row keeps when the last pass started and whether it ended. After a restart the next pass is still due an hour after the last start, and a pass that never ended starts again at once.
+A project keeps on its row when it is due (`projects.sync_due_at`, indexed; none means at once). Taking a project sets its next pass an hour after this one's start (`task_sync.interval_seconds`), give or take up to 8% of it at random (`task_sync.interval_jitter`), so projects due together drift apart.
 
-A pass that raises is logged at error level, so reported, and checked in `error`; the service stays up and the next pass comes on its interval. On SIGTERM, SIGINT, Windows' SIGBREAK or `fact dev`'s stop file, the time boxes pass at once, so each phase ends at its next check; what is still running 10 seconds later is cancelled. Such a pass never ended, so the next start of the service runs it again.
+The service passes over 3 projects at once (`task_sync.passes_at_once`), the one due the longest first. A project going live, or one no pass ever read, comes before all others and has 3 places of its own, so it never waits for the others' passes. A pass has 10 minutes (`task_sync.max_seconds`).
 
-Each full pass checks in to the `sync` monitor at its start and its end. A pass a restart cut is closed `ok` when the next one takes over. First syncs never check in.
+A project never gets two passes at once, even while a deploy runs two instances. A pass holds its project (`sync_holder` and `sync_expires_at` on the row, `fact.api.sync.hold`), taken in one `UPDATE ... WHERE` it is free or its hold expired. The hold is renewed every 20 seconds and expires 90 seconds after its holder stopped renewing it; the project is then due.
 
-Beside the passes, the service looks every 5 seconds whether a device is due a notification and has the API send it. A full pass that ended asks for a check of everyone ([On a device](gates-and-notifications.md#on-a-device)).
+How a pass ends decides when the project is due next:
 
-The time box is checked between pages and batches, so a pass may overrun it by one request. What it did not reach, the next pass reads first. A failing step is logged and the pass goes on.
+| The pass | The project is due |
+| --- | --- |
+| ends | at the time set at its start |
+| is cut by its time box or by a stop of the service | at once |
+| dies with its process | once its hold expires |
+| raises | at the time set at its start, the error logged at error level, so reported |
+| fails a first sync | after the [growing wait](#the-first-sync) |
+
+A failing or slow project therefore takes one place and delays no other.
+
+Every 5 seconds (`task_sync.look_seconds`), and as soon as a pass ends, the service looks for work in one query (`fact.api.sync.due.look`): whether a project is due, or a check on people's devices, which it has the API do ([On a device](gates-and-notifications.md#on-a-device)). Finding nothing, it locks and writes nothing. Each pass that ends asks for a check of its project's people.
+
+On SIGTERM, SIGINT, Windows' SIGBREAK or `fact dev`'s stop file, the time boxes pass at once, so each phase ends at its next check; what is still running 10 seconds later is cancelled.
+
+`fact dev` runs the same service with a pass every 10 minutes and a box of 60 seconds (`task_sync.dev_interval_seconds`, `task_sync.dev_max_seconds`, passed as `--interval-seconds` and `--max-seconds`). `--once` gives every project that is not quiet one pass now, due or not, and exits, with 1 when another process was passing over one.
+
+Work about no project runs once a day on its own (`fact.api.sync.daily`): the old webhook deliveries are deleted. The `daily` row of `sync_leases` keeps when it last ran, so of two instances one does it. The table's other columns, and `projects.first_sync_retry_at`, are unused.
+
+The time box is checked between pages and batches, so a pass may overrun it by one request. What it did not reach, the project's next pass reads first. A failing step is logged and the pass goes on.
 
 The pass commits before it waits on GitHub and after each action, so it never holds SQLite's write lock, or Postgres's row locks, over a network call.
 
@@ -83,40 +101,44 @@ A write conflict with the webhook or a hydrate never ends the pass. A project's 
 
 A repository whose last seen rate budget is under `task_sync.rate_floor` (500) is skipped until that budget resets. Budgets are kept on the cursor, so the next pass knows them.
 
-A project whose config cannot be read keeps the task repositories its rows show. A failed read is not a project that stopped syncing, so nothing is demoted, dropped or held for it.
+A project whose config cannot be read keeps the task repository last read from it. A failed read is not a project that stopped syncing, so nothing is demoted, dropped or held for it.
+
+`projects.task_repo` keeps that repository, so a pass knows which other project reads an issue its tasks name without reading that project's config. Of the projects sharing a task repository, the first awake one by name reads it in its pass.
 
 ### The first sync
 
 Going live records `first_sync_requested_at` on a project whose tasks are GitHub issues, in the transaction that makes it active (`fact.api.onboarding_activation.activate`). A project with fact's own tasks gets none.
 
-Every 5 seconds (`task_sync.first_sync_poll_seconds`) the service takes the `first_sync` lease, so one first sync runs at a time, and picks the project asked first whose retry time came (`fact.api.sync.first_sync_run`). It names the project's task repository on the lease, and the full pass names the one it reads on its own. Before each repository, and each hydrate round, the full pass skips the one a first sync reads; a first sync whose repository the full pass reads now waits for the next poll. Each writes its own lease before reading the other's, so the two never both go ahead.
+The project is due at once, ahead of all others, and its first sync is its first pass (`fact.api.sync.first_sync_run`). In place of the pass's changes, crawl and hydrate phases, it runs those three over and over until the repository was read whole: its changes to the end, its crawl lap done and every row of it hydrated. It then clears the request and, as any pass, fills the project's pools. One the time box cut goes on at once in the next pass.
 
-A first sync runs the changes, crawl and hydrate phases limited to that repository, box after box, until it was read whole: its changes to the end, its crawl lap done and every row of it hydrated. It then clears the request and fills the project's pools (`start_ready`). A full pass that read a requested project whole clears its request too.
-
-A GitHub failure, an error or the rate floor leaves the request and sets when it is tried again: 30 seconds, doubled at each failure, at most 30 minutes (`first_sync_failures`, `first_sync_retry_at`, on the project). The phases keep their place (the cursor, the crawl's page, each row's last read), so the next attempt, after a restart too, goes on from there.
+A GitHub failure, an error or the rate floor leaves the request and makes the project due again after 30 seconds, doubled at each failure, at most 30 minutes (`first_sync_failures` on the project counts them). The phases keep their place (the cursor, the crawl's page, each row's last read), so the next attempt, after a restart too, goes on from there.
 
 `ProjectOut.first_sync_requested` says whether the request is still there. Until it is cleared, the Tasks tab says "Reading tasks from GitHub…" in every view, in place of its empty state or above the tasks already read. The hints of the tasks read and of the project refresh the tab within 30 seconds, and the task lists are read once more when the request goes, so it updates without a reload (`web/src/lib/reading-tasks.ts`).
 
 ### Phases
 
-1. **Schedules**: each active project's `.fact/schedules/`, then Temporal's Schedules ([internal tasks](internal-tasks.md)).
+A pass runs these over its project:
+
+1. **Schedules**: its `.fact/schedules/`, then Temporal's Schedules ([internal tasks](internal-tasks.md)).
 2. **Changes**: the issues updated since the cursor.
 3. **Crawl**: a slow listing of the whole repository.
 4. **Hydrate**: rows not read for a while, and undecided trust.
 5. **Actions**: finished parents closed; tasks held.
 6. **Pull requests**: the change sets finished runs left open, the backstop of the `pull_request` `closed` webhook.
 7. **Access**: people's roles older than their limit ([auth](auth.md)).
-8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold, old webhook deliveries.
+8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold.
 9. **Runs**: the database and Temporal brought in step, both ways.
-10. **Starts**: due benchmark fills and experiment analyses of the projects not paused, then `start_next` for every project that is not quiet.
+10. **Starts**: its due benchmark fill and experiment analyses unless it is paused, then `start_next` for its pools.
+
+An onboarding project has no tasks to read; its pass makes it live once its `.fact/` is valid ([onboarding](onboarding.md)).
 
 ### Quiet projects
 
-The full pass skips each [quiet project](scheduler.md#a-quiet-project): its config, schedules, access rows, branch checks and problems are not read, no notification of its is added or resolved, and the steps after the pass (`fact.api.sync.full_pass`) leave it out too. First syncs do as well.
+A [quiet project](scheduler.md#a-quiet-project) is never due, however old its time: its config, schedules, access rows, branch checks and problems are not read, and no notification of its is added or resolved. Resuming it makes it due at once.
 
-What another project needs is still read. A task repository both use is synced as before. An issue in a quiet project's repository is read again while an awake project's task names it as its parent, sub-issue or dependency, as that task waits on its state. A repository only quiet projects read is `SyncedRepos.asleep`: known, so nothing waiting on it is held as unreadable, but neither read nor acted on.
+What another project needs is still read. A task repository both use is read in the awake one's pass. An issue in a quiet project's repository is read again in the pass of an awake project whose task names it as its parent, sub-issue or dependency, as that task waits on its state. A repository only quiet projects read is known, so nothing waiting on it is held as unreadable, but it is neither read nor acted on.
 
-A catch-up is the same pass with `only=<project>`: every other project is skipped instead.
+A catch-up is one pass over the quiet project (`fact.api.sync.catch_up`). It holds the project like any other, and leaves it due, so it gets a whole pass as soon as it wakes.
 
 ### Changes
 
@@ -151,7 +173,7 @@ A batch is read whole from GitHub first (the batch, the single reads, the trust 
 Each action reads its candidates alone, by a query on what their rows store, with the ancestors and sub-issues it needs. It holds no transaction open while GitHub answers.
 
 - A ready parent without a work type, under ready ancestors and with nothing left to wait on, gets a comment and is closed as completed.
-- A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue is done. It is held once per reference, so a task a person released is not held again two minutes later.
+- A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue is done. Nothing is held for it while the project's own config cannot be read, or while another project's was never read. It is held once per reference, so a task a person released is not held again at the next pass.
 - A ready issue whose text is not trusted is held ([trust](task-holds.md#only-trusted-text-runs)).
 
 ### Pull requests
@@ -187,7 +209,7 @@ The reverse is an open workflow over 5 minutes old that no run row holds. It is 
 
 `POST /github/webhook` takes the App's deliveries when `github_webhooks` is on. A delivery must carry a valid HMAC signature of `github_webhook_secret`.
 
-A delivery about a repository only [quiet projects](scheduler.md#a-quiet-project) use is answered and dropped, with nothing stored ([GitHub](github.md#webhooks)). For any other, the delivery's id is committed first, then the answer is sent and the delivery handled. GitHub waits 10 seconds at most, and handling can take longer. A repeated id does nothing; a delivery whose handling failed is forgotten, so its redelivery is handled. Ids are pruned after 30 days.
+A delivery about a repository only [quiet projects](scheduler.md#a-quiet-project) use is answered and dropped, with nothing stored ([GitHub](github.md#webhooks)). For any other, the delivery's id is committed first, then the answer is sent and the delivery handled. GitHub waits 10 seconds at most, and handling can take longer. A repeated id does nothing; a delivery whose handling failed is forgotten, so its redelivery is handled. Ids older than 30 days are deleted once a day.
 
 | Event | Effect |
 | --- | --- |

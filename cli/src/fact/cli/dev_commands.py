@@ -74,8 +74,8 @@ def sync_command(settings: Settings, pinned: Path | None = None, environ: Mappin
     """
     Return the task sync service (`python -m fact.api.sync`), from the same build as the API.
 
-    A full pass every `task_sync.dev_interval_seconds` with a time box of `task_sync.dev_max_seconds`, and the first
-    sync of each project that goes live. It starts once the API accepts connections (the API migrates the database),
+    A pass over each project every `task_sync.dev_interval_seconds` with a time box of `task_sync.dev_max_seconds`, and
+    at once over one that goes live. It starts once the API accepts connections (the API migrates the database),
     and stops on its stop file.
     """
     task_sync = settings.task_sync

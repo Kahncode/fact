@@ -100,7 +100,7 @@ One about a repository that only [quiet projects](scheduler.md#a-quiet-project) 
 
 Each delivery is stored by its id before it is handled, answered at once and handled after the response, since GitHub waits 10 seconds at most. A repeated id does nothing.
 
-A delivery whose handling failed is forgotten, so GitHub's redelivery is handled again. The task sync deletes the ids older than 30 days.
+A delivery whose handling failed is forgotten, so GitHub's redelivery is handled again. Once a day the task sync deletes the ids older than 30 days.
 
 A webhook only makes things sooner. Nothing is taken from a payload but what to read (and a push's head), so GitHub stays the state. Each wait of a run polls at the same interval with webhooks on or off, so a lost delivery is recovered by the next poll or sync pass.
 

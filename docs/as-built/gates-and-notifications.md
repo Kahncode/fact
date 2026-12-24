@@ -149,7 +149,7 @@ A person's browser that turned on [Notify this device](web-app.md#notify-this-de
 - a background task of the request that recorded a chat's message;
 - the task sync service, which looks every 5 seconds and calls `POST /push/deliveries` when one is due.
 
-Why the task sync: the API has no timers, and a row outlives a restart of either. Each full pass also asks for a check of everyone, for what no event told, such as a role lost.
+Why the task sync: the API has no timers, and a row outlives a restart of either. Each project's pass also asks for a check of the project's people, for what no event told, such as a role lost.
 
 **What a device is sent** compares what waits with the device's row (`decision.decide`):
 
@@ -191,7 +191,7 @@ Reading resolves the types that only inform (`INFORMATIONAL_NOTIFICATION_TYPES`)
 
 A run that ended with its change set open records nothing more. A `pull_request` `closed` webhook for one of its PRs records the end at once, and the task sync's pass is the backstop; both read its PRs through the same code and record the end once none is open, which resolves its `prs_ready` ([Change sets](change-sets.md)).
 
-Each task sync pass also sweeps from state alone, for what an event missed: held tasks released, failures of closed tasks, answered or ended reviews, triaged tasks, and chats settled or whose task is no longer ready. It never touches a `gate_waiting`.
+Each task sync pass also sweeps its project from state alone, for what an event missed: held tasks released, failures of closed tasks, answered or ended reviews, triaged tasks, and chats settled or whose task is no longer ready. It never touches a `gate_waiting`.
 
 ### Refusals
 
