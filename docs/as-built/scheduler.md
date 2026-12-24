@@ -158,7 +158,7 @@ In a dev environment, `fact scheduler off` stops new tasks and `on` fills every 
 
 - For each pool: its priority, cap, active runs, slots held, pause, connected runners and why they take no new run.
 - The runs asking for a slot, oldest first, each with the pool it would get, or what holds it.
-- Every ready task in start order, with the pool it would get, or what holds it.
+- Every ready task in start order, with the pool it would get, or what holds it. One whose [`route` call](run-start.md#a-kept-call) has not been read yet says it waits for that answer.
 
 The pools are given out in turn (`core/src/fact/core/start_queue.py`): each planned run takes a slot of its pool before the next is planned, so the preview shows the spill to lower pools.
 
