@@ -178,8 +178,9 @@ async def test_once_the_live_claude_is_gone_the_next_turn_resumes_the_saved_sess
 
 
 async def test_a_live_claude_ends_after_its_keep_alive_without_a_turn(live: Live) -> None:
-    await live.turn("plan the widget", resume=None, keep_alive_s=0.05)
-    relay = _relay(live)
+    await live.turn("plan the widget", resume=None)
+    relay = _relay(live)  # before the short keep-alive, which may be over as soon as its turn returns
+    await live.turn("split it", keep_alive_s=0.05)
 
     assert await _ended(live, relay)
 
