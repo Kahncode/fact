@@ -7,8 +7,8 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
   who set it and until when, or none for a person's (`pause`). What Settings' Runners section and `/admin/pools` show
   is in it too: its priority, its cap and the slots its runs hold, its runners (`connections`: one per token a heartbeat bound to
   its machine, connected or not, with the token's name, how it runs the pool (`type`, `docker` or `local`), its slots
-  and free ones, last seen, fact version, hold, the secret names it lacks, never a value, and the runs it holds with
-  their task titles; plus a runner connected with the
+  and free ones, last seen, fact version, hold, how each harness its machine runs signs in, never a value, and the runs it
+  holds with their task titles; plus a runner connected with the
   factory's own credential, with no token) and its tokens no runner used yet (`waiting`, "Waiting to connect").
 - `GET /api/v1/pools/{project}` (an admin of the project; a factory admin for `_factory`): the same for the project's
   own pools. Both list a project's pools by priority, the one its runs go to first at the top.
