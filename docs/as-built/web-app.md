@@ -185,6 +185,6 @@ One server serves the built UI to every worker and forwards each request to the 
 
 Every worker signs in once as `fact dev` does, with a one-time code, and its scenarios start with that session, but for those of the public view, which start signed out.
 
-The theme scenarios render every page the others visit, light and dark; `pnpm e2e:screens` keeps their screenshots in the git-ignored `web/e2e/.screens/`.
+The theme scenarios render every page the others visit, light and dark; `pnpm e2e:screens` keeps their screenshots, and the width check's at 390 px, in the git-ignored `web/e2e/.screens/`.
 
-The scenarios run at the desktop's 1280 px; scenarios of the narrow layout run in a 390 px window that takes taps, with `test.use(PHONE)` for a spec file or one `describe` of it (`e2e/phone.ts`, with the helpers they share: `sheet`, `openMore`, `openFilters`, `expectNoSidewaysScroll`, `chatSwitch`, `expectFillsWindow`). `e2e/narrow.spec.ts` covers the shell's frame there.
+The scenarios run at the desktop's 1280 px; scenarios of the narrow layout run in a 390 px window that takes taps, with `test.use(PHONE)` for a spec file or one `describe` of it (`e2e/phone.ts`, with the helpers they share: `sheet`, `openMore`, `openFilters`, `expectNoSidewaysScroll`, `chatSwitch`, `expectFillsWindow`). `e2e/narrow.spec.ts` covers the shell's frame there. `e2e/widths.spec.ts` opens every page at 390 and 768 px, signed in and, for the public ones, signed out, and fails when the page scrolls sideways as a whole, or a control stays past the window's edge or behind the bottom bar.

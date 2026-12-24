@@ -1,11 +1,10 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { InsightsPage } from "@/routes/insights";
+import { open as openInsights } from "@/components/insights/workflow-insights.fixtures";
 import type { InsightsSearch } from "@/lib/insights";
 import { drillOf } from "@/test/drill";
 import { runRow } from "@/test/fixtures";
-import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 import { WORKFLOW, WORKFLOWS } from "@/test/workflow-insights";
 
@@ -34,9 +33,7 @@ function serve(runs: ReturnType<typeof runRow>[] = [], total = runs.length): URL
 }
 
 function open(search: InsightsSearch = { workflow: "standard", version: 2 }) {
-  renderWithRouter(
-    <InsightsPage project="acme" search={search} onSearchChange={() => undefined} />,
-  );
+  openInsights(search);
 }
 
 function region(name: string) {

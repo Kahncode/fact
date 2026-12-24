@@ -21,7 +21,7 @@ import { useNow } from "@/lib/use-now";
 
 // A project's Insights tab at `/<project>/insights` (docs/spec/ui-insights.md, Insights; Insights
 // navigation: Left sidebar): the dashboard picked in the left sidebar, the project overview or one workflow's dashboard
-// (`?workflow=<type>`, and `?version=<n>` for one of its versions), over a time range (`?range=7d|30d|90d`, 30 days
+// (`?workflow=<type>`, `?version=<n>` for one of its versions, `?stage=<id>` for a stage's open panel), over a time range (`?range=7d|30d|90d`, 30 days
 // by default) switched in the bar pinned to the top of the window (a workflow's version bar, or `RangeBar` on the overview).
 
 const INSIGHTS = "/projects/$project/insights";
@@ -107,18 +107,23 @@ function WorkflowBody({
   workflow,
   range,
   version,
+  stage,
   sidebar,
   ranges,
   onVersion,
+  onStage,
 }: {
   project: string;
   workflow: string;
   range: Range;
   version: number | undefined;
+  /** The stage whose panel is open. */
+  stage: string | undefined;
   sidebar: ReactNode;
   /** The range switch, in the pinned bar. */
   ranges: ReactNode;
   onVersion: (version: number | undefined) => void;
+  onStage: (stage: string | undefined) => void;
 }) {
   const now = useNow(60_000); // the graph draws no running step: no need to tick every second
   const insights = useQuery(workflowInsightsQuery(project, workflow, range, version));
@@ -149,6 +154,8 @@ function WorkflowBody({
       range={range}
       sidebar={sidebar}
       ranges={ranges}
+      stage={stage}
+      onStage={onStage}
       header={<PageTitle title="Insights" subtitle={subtitle} />}
       pick={{
         version,
@@ -181,10 +188,14 @@ export function InsightsPage({
         workflow={search.workflow}
         range={range}
         version={search.version}
+        stage={search.stage}
         sidebar={sidebar}
         ranges={ranges}
         onVersion={(version) => {
           onSearchChange({ ...search, version });
+        }}
+        onStage={(stage) => {
+          onSearchChange({ ...search, stage });
         }}
       />
     );

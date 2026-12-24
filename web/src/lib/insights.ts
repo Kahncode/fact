@@ -29,6 +29,8 @@ export interface InsightsSearch {
   workflow?: string | undefined;
   /** The workflow version picked on its dashboard (`?version=<n>`); absent for every version. */
   version?: number | undefined;
+  /** The stage whose panel is open on its dashboard; absent for none. */
+  stage?: string | undefined;
 }
 
 export function parseInsightsSearch(search: Record<string, unknown>): InsightsSearch {
@@ -36,10 +38,12 @@ export function parseInsightsSearch(search: Record<string, unknown>): InsightsSe
   const workflow =
     typeof search.workflow === "string" && search.workflow ? search.workflow : undefined;
   const version = Number(search.version);
+  const stage = typeof search.stage === "string" && search.stage ? search.stage : undefined;
   return {
     ...(range && range !== DEFAULT_RANGE && { range }),
     ...(workflow && { workflow }),
     ...(workflow && Number.isInteger(version) && version > 0 && { version }),
+    ...(workflow && stage && { stage }),
   };
 }
 

@@ -17,6 +17,7 @@ import { Section } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
 import { Surface } from "@/components/ui/surface";
 import { comparisons, shortVersion, timelineMarks } from "@/lib/improve";
+import { useNarrowFrame } from "@/lib/narrow";
 
 // A benchmark task's page (docs/spec/benchmarks.md, Benchmarks), `improve/benchmarks/<key>`: what it
 // was copied from and where it starts, its cost and machine time per run over its points, marked where what ran
@@ -140,6 +141,9 @@ export function BenchmarkTaskView({ project, taskKey }: { project: string; taskK
   const run = useRunBenchmarks(project);
   const [text, setText] = useState(false);
   const title = task.data?.title ?? "Benchmark task";
+  useNarrowFrame({
+    back: { label: "Benchmarks", to: "/projects/$project/improve/benchmarks", params: { project } },
+  });
   const sidebar = (
     <ImproveNav
       project={project}

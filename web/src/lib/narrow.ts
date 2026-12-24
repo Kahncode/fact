@@ -48,9 +48,12 @@ export interface BackTo {
   label: string;
   to: string;
   params?: Record<string, string> | undefined;
+  /** What stays in the address when Back clears an `inPlace` detail opened from a link (Insights' `?workflow=`). */
+  search?: Record<string, string | number> | undefined;
   /**
-   * The detail shows at the address of what it opened from, in its search (the Inbox's `?item=`, a run's `?step=`):
-   * Back clears the search, or goes to the history's previous entry when that is it (`HistoryState.listBehind`).
+   * The detail shows at the address of what it opened from, in its search (the Inbox's `?item=`, a run's `?step=`,
+   * Insights' `?stage=`):
+   * Back clears the search (but `search`), or goes to the history's previous entry when that is it (`HistoryState.listBehind`).
    */
   inPlace?: boolean | undefined;
 }

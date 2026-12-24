@@ -23,10 +23,14 @@ const TITLE = "truncate font-heading text-lg leading-tight font-semibold";
 function BackButton({ back }: { back: BackTo }) {
   const router = useRouter();
   const goBack = () => {
-    const pathname = router.buildLocation({ to: back.to, params: back.params ?? {} }).pathname;
+    const { href, pathname } = router.buildLocation({
+      to: back.to,
+      params: back.params ?? {},
+      search: back.search ?? {},
+    });
     if (back.inPlace) {
       if (router.state.location.state.listBehind) router.history.back();
-      else void router.navigate({ href: pathname, replace: true });
+      else void router.navigate({ href, replace: true });
       return;
     }
     const target = backTarget(pathname);

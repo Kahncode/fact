@@ -208,7 +208,9 @@ Picking a workflow version limits the numbers, the graph, the stages and the ver
 
 A day's cost band leaves out the runs whose cost is unknown and marks the day.
 
-Picking a stage opens its time and cost day by day, its attempts and its 5 newest failures.
+Picking a stage opens its time and cost day by day, its attempts and its 5 newest failures. The open stage is in the address (`?stage=`), so a link or the browser's Back opens it again.
+
+On a narrow window the views are behind one button, and a stage opens full screen in the dashboard's place, with Back in the header. The dashboard stays mounted behind it, hidden, and opening a stage adds a history entry marked `listBehind`, as a run's step does. Opened from a link, Back goes to the dashboard with its workflow, version and range (`BackTo.search`). Tables and the stage graph scroll or pan in their own box.
 
 ## Improve
 
@@ -219,6 +221,8 @@ A benchmark's timeline marks the points before which something changed: the conf
 An experiment compares its default arm with its first variant, and shows "too few" instead of a change while either arm has fewer than 5 exposed runs.
 
 New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
+
+On a narrow window a benchmark task and an experiment are detail pages, with Back to their list in the header.
 
 ## Settings
 

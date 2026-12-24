@@ -1,7 +1,7 @@
 import { createRoute, redirect } from "@tanstack/react-router";
 
 import { NEW_CHAT } from "@/lib/chats";
-import { parseInsightsSearch } from "@/lib/insights";
+import { parseInsightsSearch, type InsightsSearch } from "@/lib/insights";
 import { useNarrow } from "@/lib/narrow";
 import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
@@ -167,11 +167,23 @@ export const projectInsightsRoute = createRoute({
   component: function ProjectInsights() {
     const { project } = projectInsightsRoute.useParams();
     const navigate = projectInsightsRoute.useNavigate();
+    const search = projectInsightsRoute.useSearch();
+    const narrow = useNarrow();
+    // on a narrow window an open stage takes the dashboard's place, as a run's step does: opening it adds an entry whose
+    // state says the dashboard is behind it (Back), and a change made while it is open takes the open one's
+    const entry = (next: InsightsSearch) => {
+      if (!narrow || next.stage === undefined) return {};
+      return search.stage === undefined
+        ? { state: { listBehind: true } }
+        : { replace: true, state: true as const };
+    };
     return (
       <InsightsPage
         project={project}
-        search={projectInsightsRoute.useSearch()}
-        onSearchChange={(search) => void navigate({ search, resetScroll: false })}
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ search: next, resetScroll: false, ...entry(next) })
+        }
       />
     );
   },
