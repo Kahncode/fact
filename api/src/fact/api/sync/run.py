@@ -97,7 +97,7 @@ class SyncReport:
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
     access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
     activated: list[str] = field(default_factory=list)  # onboarding projects whose `.fact/` is now valid
-    analyses: list[str] = field(default_factory=list)  # run ids of the experiments' analyses their cron started
+    analyses: list[str] = field(default_factory=list)  # run ids of the experiments' analyses started
     branches: list[str] = field(default_factory=list)  # repositories whose default branch checks were read again
     first_synced: list[str] = field(default_factory=list)  # projects whose first sync request it cleared, read whole
 

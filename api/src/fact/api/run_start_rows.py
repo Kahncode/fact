@@ -14,6 +14,7 @@ from fact.core.experiments import dump
 from fact.core.hooks import RouteTrigger
 from fact.core.model_columns import new_id, utcnow
 from fact.core.models import Project, Run
+from fact.core.score_models import ScoringRunTarget
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal
 from fastapi import HTTPException, status
@@ -117,6 +118,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
                 await record_grant(session, pool, utcnow())
             if benchmark is not None:
                 session.add(BenchmarkRun(run_id=run_id, point_id=benchmark.point_id, scorers=list(benchmark.scorers)))
+            session.add_all([ScoringRunTarget(scoring_run_id=run_id, run_id=scored) for scored in scores or []])
             await session.commit()
         except IntegrityError:
             await session.rollback()  # another start took this number: take the next one

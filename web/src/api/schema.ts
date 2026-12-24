@@ -1095,7 +1095,7 @@ export interface paths {
         put?: never;
         /**
          * Analyze Experiment
-         * @description Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs.
+         * @description Have the experiment's scorers score the ended runs they never did, then analyse it; 409 while one is going.
          */
         post: operations["analyze_experiment_api_v1_projects__project__experiments__name__analyze_post"];
         delete?: never;
@@ -3657,6 +3657,16 @@ export interface components {
             /** Docs Url */
             docs_url: string;
         };
+        /** AnalysisAsked */
+        AnalysisAsked: {
+            /** Run Id */
+            run_id: string | null;
+            /**
+             * Runs Left To Score
+             * @default 0
+             */
+            runs_left_to_score: number;
+        };
         /**
          * AnswerAction
          * @description An answer to a held task, as its card gives it: Reschedule, Done or Drop.
@@ -4509,6 +4519,10 @@ export interface components {
             scorers?: string[];
             /** Transcripts */
             transcripts?: components["schemas"]["TranscriptSample"][];
+            /** Unscored */
+            unscored?: {
+                [key: string]: number;
+            };
             /** Variants */
             variants?: {
                 [key: string]: number;
@@ -4548,6 +4562,8 @@ export interface components {
              * @default []
              */
             runs: components["schemas"]["ArmRun"][];
+            /** Runs Left To Score */
+            runs_left_to_score?: number | null;
             /**
              * Scorers
              * @default []
@@ -10984,7 +11000,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunStarted"];
+                    "application/json": components["schemas"]["AnalysisAsked"];
                 };
             };
             /** @description Validation Error */

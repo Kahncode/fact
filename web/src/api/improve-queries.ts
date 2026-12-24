@@ -159,7 +159,7 @@ export function useCompareBenchmarks(project: string) {
   });
 }
 
-/** Analyze: start the experiment's analysis, whose report its page shows once recorded. */
+/** Analyze: score the experiment's runs left to score, then analyse it; its page shows the report once recorded. */
 export function useAnalyzeExperiment(project: string, name: string) {
   const refetch = useRefetchImprove(project);
   return useMutation({

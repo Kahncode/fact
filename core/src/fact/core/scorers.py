@@ -12,8 +12,8 @@ measures and artifact keys, and where its result is, `TargetResult`), puts its o
 (`CheckoutResultInput`) and writes the scores it found (`RecordScoresInput`), each named with its scorer and version.
 
 Which runs a scorer scores: its *waiting runs*, the ended runs something asks it for (its `sample`, by a hash of
-scorer and run as experiments assign, `sampled`; a stored Score past runs range) that its current version has not
-scored (`fact.api.scorer_waits`).
+scorer and run as experiments assign, `sampled`; a benchmark's fill; a stored Score past runs range; an experiment's
+analysis) and has not had scored yet, each once per ask whatever its version (`fact.api.scorer_waits`).
 """
 
 import re
@@ -81,7 +81,8 @@ class ScorerRow(Base):
     A scorer of a project, as the last worker that loaded its project reported it (`fact.api.scorer_tasks`).
 
     `version` is the config version it was reported with: scores of another version are another series. `ranges` are
-    the stored Score past runs ranges (`[{"start": iso, "end": iso}]`), each asking it for the runs that ended in it.
+    the stored Score past runs ranges (`[{"start": iso, "end": iso, "asked_at": iso, "version": str}]`), each asking it
+    for the runs that ended in it and that `version`, its version when it was asked, had not scored.
     `deleted_at`: no longer in the project's `.fact/`; its task is closed, kept as history.
     """
 

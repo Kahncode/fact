@@ -94,6 +94,7 @@ class ExperimentData(BaseModel):
     arms: list[ArmSummary] = Field(default_factory=list)
     runs: list[ArmRun] = Field(default_factory=list)
     transcripts: list[TranscriptSample] = Field(default_factory=list)
+    unscored: dict[str, int] = Field(default_factory=dict)  # how many of `runs` each of `scorers` left without a score
 
 
 def estimate(values: Sequence[float], seed: str = SEED) -> Estimate | None:

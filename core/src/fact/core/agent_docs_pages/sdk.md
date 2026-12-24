@@ -141,7 +141,7 @@ it, whatever the step's `on_green`.
 ## `ExperimentData`
 
 ```python
-class ExperimentData(*, project: <class 'str'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: dict[str, float] = <factory>, scorers: list[str] = <factory>, arms: list[fact.core.experiment_stats.ArmSummary] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None
+class ExperimentData(*, project: <class 'str'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: dict[str, float] = <factory>, scorers: list[str] = <factory>, arms: list[fact.core.experiment_stats.ArmSummary] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>, unscored: dict[str, int] = <factory>) -> None
 ```
 
 Everything an analysis reads: the experiment's declaration, its arms, its exposed runs and sampled transcripts.

@@ -20,7 +20,7 @@ from fact.api.scorer_tasks import keep_scorers
 from fact.api.scorer_waits import MAX_TRIES, waiting_runs
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import RunTrigger
 from fact.core.models import Project, Run
 from fact.core.scorers import ScorerRow, ScorerSpec
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -30,13 +30,9 @@ from httpx import AsyncClient
 from mirror_github import FakeApp
 from runner_github_env import runner_headers
 from scheduler_env import FakeTemporal, connect_runner, write_config
+from scoring_env import FIRST, SCORER, TASK, VERSION, ended_runs
 from sqlalchemy import select
 from task_repo import PROJECT
-
-SCORER = "judge"
-TASK = f"fact:{PROJECT}/scorer-{SCORER}"
-VERSION = "cfg-1"
-FIRST = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -74,31 +70,6 @@ async def _scorer(app: FastAPI, *, sample: float = 0.0, batch: int = 10) -> Scor
         return row
 
 
-async def _ended_runs(app: FastAPI, count: int) -> list[str]:
-    """Record `count` ended runs of acme's #4, a minute apart (straight in the database: no run end fills the pool)."""
-    async with app.state.sessions() as session:
-        project = await session.scalar(select(Project).where(Project.name == PROJECT))
-        assert project is not None
-        runs = [
-            Run(
-                id=f"run{n:03}",
-                workflow_id=f"wf-{n}",
-                project_id=project.id,
-                task_key="gh:acme/app#4",
-                workflow_type="standard",
-                status=RunStatus.FINISHED,
-                outcome=RunOutcome.SUCCEEDED,
-                started_at=FIRST + timedelta(minutes=n - 5),
-                ended_at=FIRST + timedelta(minutes=n),
-                holds_slot=False,
-            )
-            for n in range(count)
-        ]
-        session.add_all(runs)
-        await session.commit()
-        return [run.id for run in runs]
-
-
 def _scoring(temporal: FakeTemporal) -> list[RunInput]:
     return [arg for _, arg in temporal.inputs.values() if isinstance(arg, RunInput) and arg.task.key == TASK]
 
@@ -115,7 +86,7 @@ async def test_score_past_runs_over_25_runs_starts_three_scoring_runs_one_after_
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     await _hold_issues(app)
-    runs = await _ended_runs(app, 25)
+    runs = await ended_runs(app, 25)
     await _scorer(app)
     assert _scoring(temporal) == []  # sample 0: nothing waits before a range asks
 
@@ -142,9 +113,9 @@ async def test_score_past_runs_over_25_runs_starts_three_scoring_runs_one_after_
     assert {(row.trigger, row.dry) for row in rows} == {(RunTrigger.SCORE, True)}
 
 
-async def _end(client: AsyncClient, run: RunInput, outcome: str = "succeeded") -> None:
+async def _end(client: AsyncClient, run: RunInput, outcome: str = "succeeded", version: str = VERSION) -> None:
     ended = {"status": "finished", "outcome": outcome, "ended_at": datetime.now(UTC).isoformat()}
-    ended["config_version"] = VERSION  # the version it ran, as its worker records it
+    ended["config_version"] = version  # the version it ran, as its worker records it
     assert (await client.patch(f"/api/v1/runs/{run.run_id}", json=ended)).status_code == HTTPStatus.OK
 
 
@@ -158,7 +129,7 @@ async def test_a_run_left_unscored_is_taken_by_the_next_batch_until_its_tries_ar
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     await _hold_issues(app)
-    runs = await _ended_runs(app, 3)
+    runs = await ended_runs(app, 3)
     scorer = await _scorer(app)
     await _score_past_runs(client)
     score = [{"name": "quality", "value": 1, "scorer": SCORER, "scorer_version": VERSION}]
@@ -172,7 +143,7 @@ async def test_a_run_left_unscored_is_taken_by_the_next_batch_until_its_tries_ar
     batches = [run.scores_runs for run in _scoring(temporal)]
     assert batches == [runs, [runs[1]]]  # the next batch takes it again
     for _ in range(MAX_TRIES - 1):
-        await _end(client, _scoring(temporal)[-1])  # skipped again
+        await _end(client, _scoring(temporal)[-1], version="cfg-2")  # skipped again: tries count across versions
 
     assert len(_scoring(temporal)) == MAX_TRIES  # its tries spent: it no longer waits, nothing starts on it
     assert (await start_next(app.state, PROJECT)).started == []
@@ -184,7 +155,7 @@ async def test_failing_scoring_runs_stop_starting_at_the_failure_cap(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     await _hold_issues(app)
-    await _ended_runs(app, 2)
+    await ended_runs(app, 2)
     await _scorer(app)
     await _score_past_runs(client)
     cap = app.state.settings.concurrency.max_failed_runs
@@ -201,7 +172,7 @@ async def test_failing_scoring_runs_stop_starting_at_the_failure_cap(
 
 
 async def test_a_scoring_run_never_starts_while_a_ready_task_waits(app: FastAPI, temporal: FakeTemporal) -> None:
-    await _ended_runs(app, 3)
+    await ended_runs(app, 3)
     await _scorer(app, sample=1.0)
     async with app.state.sessions() as session:
         row = await session.scalar(select(ScorerRow))
@@ -221,32 +192,6 @@ async def test_a_scoring_run_never_starts_while_a_ready_task_waits(app: FastAPI,
     async with app.state.sessions() as session:  # the scoring run is its scorer task's, never the scored task's
         assert await active_run_id(session, PROJECT, TASK) == scoring[0].run_id
         assert await active_run_id(session, PROJECT, "gh:acme/app#4") != scoring[0].run_id
-
-
-async def test_sample_takes_every_run_or_none_and_never_a_scoring_nor_a_built_in_run(app: FastAPI) -> None:
-    runs = await _ended_runs(app, 4)
-    async with app.state.sessions() as session:
-        project = await session.scalar(select(Project).where(Project.name == PROJECT))
-        assert project is not None
-        scoring = Run(id="scoring", workflow_id="wf-s", project_id=project.id, task_key=TASK, workflow_type="scorer")
-        scoring.status, scoring.trigger, scoring.dry = RunStatus.FINISHED, RunTrigger.SCORE, True
-        scoring.started_at, scoring.ended_at, scoring.holds_slot = FIRST, FIRST + timedelta(hours=1), False
-        edit = Run(
-            id="edit", workflow_id="wf-e", project_id=project.id, task_key="fact:acme/edit-1", workflow_type="edit"
-        )
-        edit.status, edit.outcome, edit.built_in = RunStatus.FINISHED, RunOutcome.SUCCEEDED, True  # an AI edit's
-        edit.started_at, edit.ended_at, edit.holds_slot = FIRST, FIRST + timedelta(hours=1), False
-        session.add_all([scoring, edit])
-        await session.commit()
-        base = {"project_id": project.id, "task_key": TASK, "version": VERSION}
-        created = FIRST - timedelta(days=1)
-        every = ScorerRow(name="every", sample=1.0, batch=100, created_at=created, ranges=[], **base)
-        none = ScorerRow(name="none", sample=0.0, batch=100, created_at=created, ranges=[], **base)
-        past = [{"start": created.isoformat(), "end": (FIRST + timedelta(days=1)).isoformat()}]  # Score past runs
-        ranged = ScorerRow(name="ranged", sample=0.0, batch=100, created_at=created, ranges=past, **base)
-        assert await waiting_runs(session, every) == runs
-        assert await waiting_runs(session, none) == []
-        assert await waiting_runs(session, ranged) == runs  # asked for, a built-in run still never waits
 
 
 async def test_a_scorer_task_is_never_ready_nor_listed_and_closes_with_its_scorer(

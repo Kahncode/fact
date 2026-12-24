@@ -18,6 +18,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.analysis_models import AnalysisRequest  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.audit_models import AuditEntry, PoolAuditEntry  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.auth_models import ApiToken, PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.benchmarks import BenchmarkTask  # noqa: F401 (registers the benchmark tables on Base.metadata)
@@ -55,7 +56,7 @@ from fact.core.scheduler_models import (  # noqa: F401 (registers their tables o
     SchedulerSwitch,
     UsageGateAnswer,
 )
-from fact.core.score_models import RunScore  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.score_models import RunScore  # noqa: F401 (registers its tables on Base.metadata)
 from fact.core.scorers import ScorerRow  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.task_mirror_models import MirroredTask, SyncLease, TaskCursor, TaskLink  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.version_models import BreakingUpgrade, FactoryVersion  # noqa: F401 (registers their tables on Base.metadata)

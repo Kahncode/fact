@@ -71,6 +71,8 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `task_links` | What each mirrored task names: its parent, sub-issues, blockers and `Depends on`, indexed both ways. |
 | `task_cursors` | The sync's place in each task repository. |
 | `scorers` | A project's scorers as its runner last reported them, with their version and Score past runs ranges. |
+| `scoring_run_targets` | The runs each scoring run was given, a row each (`runs.scores_runs` holds the same list): how often a scorer was given a run is counted from them. |
+| `analysis_requests` | The analyses of experiments asked for whose runs are scored first: the scorers, who asked and when, and the analysis run once it started. An experiment has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
 | `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
 
 ### The factory's own state
