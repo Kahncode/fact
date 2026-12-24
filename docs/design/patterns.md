@@ -98,7 +98,7 @@ Below 1024 px (`lg`) every page takes one narrow layout, phone and small tablet 
 Why a bottom bar and not a menu behind an icon: going between Inbox, Chats and Tasks is most of what a person does on a phone, so each is one tap, under the thumb.
 
 - **One pane at a time.** A list and its detail never share the screen: the detail opens in the list's place, full screen, with Back to the list as it was. Nothing opens by itself.
-- **A table is a list.** Each row becomes an item: its title, then one muted line with its status, key and figures (a task's priority and runs, a run's time and cost). What the line leaves out, such as a task's type, stays in the filters and on its page. The whole item is the link. A page with more than two filters puts them behind one **Filters** button that says how many are on.
+- **A table is a list.** Each row becomes an item: its title, then one muted line with its status, key and figures (a task's priority and runs, a run's time and cost). What the line leaves out, such as a task's type, stays in the filters and on its page. The whole item is the link. A page with more than two filters, or whose table has an order to pick, puts them behind one **Filters** button that says how many are on ([Filters](components.md#filters)).
 - **The header is one row**, about 56 px: the logo, which opens Home, then the project switcher with the page's name under it, the search icon and the avatar. The bar stays on a detail page, and is hidden in an open chat and an open step. On a detail page, Back takes the logo's place and the name is the list it goes back to.
 - **A bottom bar holds the tabs**: in a project Home, Inbox, Chats, Tasks and **More**, which opens Runs, Insights, Improve and Settings; on Home its three tabs. Inbox and Chats keep their counts.
 - **What is yours is behind the avatar**, never in More: the notifications switch, API tokens, Admin, the theme, Sign out and fact's version.
@@ -126,7 +126,7 @@ A web address in any text fact shows (a message, a question, a note, a transcrip
 
 ### Tables
 
-Every table is [DataTable](components.md#datatable): rows hover, a row that leads somewhere is clickable anywhere, columns sort.
+Every table is [DataTable](components.md#datatable): rows hover, a row that leads somewhere is clickable anywhere, columns sort. Below `lg` the tables of tasks, runs and projects are lists ([The narrow layout](#the-narrow-layout)).
 
 A column whose meaning is not obvious explains itself once, in a tooltip on its header (dotted underline), never in every row. A total sits in a last row that never sorts.
 

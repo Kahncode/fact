@@ -66,6 +66,7 @@ Below `lg` (1024 px) the shell takes the [narrow layout](../design/patterns.md#t
 - **A detail page** declares itself with `useNarrowFrame({ back, line, bottomBar })`: Back takes the logo's place and the list's name the switcher's; `bottomBar: false` hides the bar. The task and run pages use it, and the Inbox's opened item, whose list is the same address without the item (`back.inPlace`). Back takes the history's previous entry when it is that list, else the list's address with the search it was left with (`rememberLocation`, `backTarget`), a cache of the tab's own navigation that a reload only empties.
 - **The bottom bar** reads the tab lists of `shell/tabs.ts`, which the wide tab rows read too: a project's Home, Inbox, Chats and Tasks, then More with the others the viewer may see; Home's tabs outside a project. It sticks to the window's bottom at the end of the frame, so it takes its own room and never covers the end of a page.
 - **Menus** (the switcher, the avatar's, which ends with fact's version there) open in a `Sheet`. A sidebar is one button under the title (`SideNav` in `SideNavInSheetContext`, set by `WithSidebar`), and a header's other actions (`more` of `PageTitle` and `DetailHeader`) sit in a `⋯` sheet where each `Button` is a row (`SheetRowsContext`, reset inside a `Dialog`, so a confirmation an action opens keeps a dialog's buttons). The sheet closes on a pick and stays mounted hidden, so an action's error is drawn through `OutsideSheet`, in the header beside `⋯`.
+- **A list's Filters button** (`FiltersSheet`) is rendered by the list, which owns the filters, and drawn through a portal in the place `Page` keeps for it (`NarrowToolbarContext`): beside the sidebar's button, else beside the title.
 
 The Your turn count of the Chats tabs is the inbox icon's `CountBadge`, at every width.
 
@@ -178,4 +179,4 @@ Every worker signs in once as `fact dev` does, with a one-time code, and its sce
 
 The theme scenarios render every page the others visit, light and dark; `pnpm e2e:screens` keeps their screenshots in the git-ignored `web/e2e/.screens/`.
 
-The scenarios run at the desktop's 1280 px; a spec file of the narrow layout puts its scenarios in a 390 px window that takes taps with `test.use(PHONE)` (`e2e/phone.ts`, with `sheet` and `openMore`). `e2e/narrow.spec.ts` covers the shell's frame there.
+The scenarios run at the desktop's 1280 px; scenarios of the narrow layout run in a 390 px window that takes taps, with `test.use(PHONE)` for a spec file or one `describe` of it (`e2e/phone.ts`, with `sheet`, `openMore`, `openFilters` and `expectNoSidewaysScroll`). `e2e/narrow.spec.ts` covers the shell's frame there.

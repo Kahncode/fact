@@ -72,7 +72,7 @@ The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](tas
 
 Rows have no actions, so a run starts only where the task is in view.
 
-Below 1024 px each view is a list (`DataList`, from the same columns): a task's title, then its status with its detail, its key, its priority, what the view adds (when it closed; its next fire, cron and last run) and its runs' totals. Its type is left out. All tasks and Finished put their filters in the Filters sheet (`components/filters.tsx`), over the same address (`lib/filters-on.ts` names those that are on). The Queue and Scheduled have none and keep their own order. The list of tasks on Home and a task's runs, wherever they show, are the same lists.
+Below 1024 px each view is a list (`DataList`, from the same columns): a task's title, then its status with its detail, its key, its priority, what the view adds (when it closed; its next fire, cron and last run) and its runs' totals. Its type is left out. All tasks and Finished put their filters in the Filters sheet (`components/filters.tsx`), over the same address (`lib/filters-on.ts` names those that are on). The Queue and Scheduled have none and keep their own order. The notice linking the same search in the tracker shows only once a search is typed. Home's finished tasks and a task's runs, wherever they show, are the same lists.
 
 A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
 
