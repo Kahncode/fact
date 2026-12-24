@@ -17,9 +17,10 @@ is not served yet either (`awaits_runner`).
 import asyncio
 import time
 from collections.abc import Callable, Collection
+from dataclasses import dataclass
 from datetime import timedelta
 
-from fact.core.enums import RunStatus
+from fact.core.enums import RunStatus, RunTrigger
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Repository, Run
 from fact.core.task_mirror_models import MirroredTask
@@ -35,6 +36,21 @@ def is_quiet() -> ColumnElement[bool]:
     """Match the quiet projects, in a statement on `projects`."""
     is_open = exists().where(Run.project_id == Project.id, Run.status != RunStatus.FINISHED).correlate(Project)
     return and_(Project.paused, not_(is_open))
+
+
+@dataclass(frozen=True)
+class OpenWork:
+    """What a project has open: its runs, and its chats' runs apart."""
+
+    runs: int = 0
+    chats: int = 0
+
+
+async def open_work(session: AsyncSession, project_id: int) -> OpenWork:
+    chats = func.count(Run.id).filter(Run.trigger == RunTrigger.PLAN)
+    query = select(func.count(Run.id), chats).where(Run.project_id == project_id, Run.status != RunStatus.FINISHED)
+    every, planning = (await session.execute(query)).one()
+    return OpenWork(runs=every - planning, chats=planning)
 
 
 async def quiet_projects(session: AsyncSession) -> frozenset[str]:

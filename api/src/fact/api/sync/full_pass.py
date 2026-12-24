@@ -9,7 +9,7 @@ fired (`fact.api.analyses.start_due_analyses`), then `start_next` for every pool
 used in the same pass: the safety net for anything time-based (a usage window's reset) and for whatever the pass found
 ready.
 
-Each of them skips the quiet projects (`fact.api.quiet`), read once the pass is done: nothing is open in them, so
+No drift fill nor analysis is for a paused project. Each of the others skips the quiet projects (`fact.api.quiet`), read once the pass is done: nothing is open in them, so
 nothing of theirs can have closed, and nothing starts by itself. It is a module apart from the pass, which a start by
 hand runs too (`fact.api.sync.catch_up`) and which therefore imports none of what starts a run.
 """
@@ -45,7 +45,7 @@ async def sync_and_start(
         report.activated = await activate_waiting(state, skip=quiet)
     report.reconciled = await record_closed_runs(state)
     report.orphans = await terminate_orphans(state, datetime.now(UTC), quiet)
-    report.drifted = await drift_due(state, datetime.now(UTC), quiet)
-    report.analyses = await start_due_analyses(state, skip=quiet)
+    report.drifted = await drift_due(state, datetime.now(UTC))
+    report.analyses = await start_due_analyses(state)
     report.started = [run.workflow_id for result in await start_all(state, quiet) for run in result.started]
     return report

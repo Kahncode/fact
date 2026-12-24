@@ -139,7 +139,7 @@ The agent also gets the last 12,000 bytes of a transcript from up to three runs 
 
 Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confidence of `directional`, `moderate` or `strong`, a summary and the report.
 
-**Analyze**, a member's, starts one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while the project is paused or its pools full. One analysis of an experiment runs at a time.
+**Analyze**, a member's, starts one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while its pools are full. A paused project's is not tried until it is resumed. One analysis of an experiment runs at a time.
 
 **Ship** and **Stop** are an admin's. Each starts the project's AI edit with an instruction and the latest report. Ship makes a variant the only path and removes the experiment; Stop removes the branch, the declaration, and a file that overrode the base's only for the experiment.
 
@@ -185,7 +185,7 @@ A fill runs the missing repetitions of the points it names. A project has at mos
 
 The current key is the config and fact version a runner last made current. The API learns it from `POST .../route-holds/release`, the one call that already says "this version is now current" for a config change and a fact upgrade alike.
 
-A changed key asks for a fill while `on_change` is on. The `drift` cron, read at each task sync pass, makes a new point beside a full one, to measure what changed outside the code.
+A changed key asks for a fill while `on_change` is on. The `drift` cron, read at each task sync pass, makes a new point beside a full one, to measure what changed outside the code. A paused project gets no drift fill.
 
 **Run** fills one task or all of them. **Compare** fills one point per variant of an experiment, its default included. Both answer 409 when no version was made current yet.
 

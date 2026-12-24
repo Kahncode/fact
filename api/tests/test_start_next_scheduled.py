@@ -9,7 +9,7 @@ task sync mirrors it; a test marks it due as a fire would. Temporal is a fake th
 """
 
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
 
@@ -18,14 +18,16 @@ from fact.api.mirror import store
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.models import Run
+from fact.core.model_columns import utcnow
+from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
 from scheduler_env import FakeTemporal, add_run, connect_runner, write_config
-from sqlalchemy import select
+from sqlalchemy import select, update
 from task_repo import PROJECT, write
 
 KEY = f"fact:{PROJECT}/nightly"
@@ -98,6 +100,23 @@ async def test_a_due_scheduled_task_starts_once_on_its_named_workflow(
     await start_next(app.state, PROJECT)
 
     assert [w for w in temporal.started if "nightly" in w] == [RUN]  # the freed slot went to an issue
+
+
+async def test_a_scheduled_task_that_missed_fires_while_paused_runs_once_on_resume(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await client.post(f"/api/v1/projects/{PROJECT}/pause")
+    async with app.state.sessions() as session:  # three days ago: its cron fired at least twice since
+        await session.execute(update(Project).values(paused_at=utcnow() - timedelta(days=3)))
+        await session.execute(update(MirroredTask).values(created_at=FIRED))
+        await session.commit()
+
+    await client.post(f"/api/v1/projects/{PROJECT}/resume")
+
+    assert temporal.started == [RUN]
+    assert await _due_since(app) is None
+    await client.post(f"/api/v1/projects/{PROJECT}/resume")  # resumed already: nothing is owed again
+    assert await _due_since(app) is None
 
 
 async def test_a_scheduled_task_not_due_starts_only_with_run_now(

@@ -9,12 +9,11 @@ output (`fact.core.experiments.ExperimentReport`); an experiment's reports are t
 
 **Analyze** (`POST /projects/{project}/experiments/{name}/analyze`) starts one (`start_analysis`), and so does the
 experiment's `analyze` cron (UTC): each task sync pass starts the analyses whose cron fired since the experiment's last
-analysis, or since its first exposure when it has none (`start_due_analyses`). The cron's is the scheduler's start. A task keeps one run at a time: an
+analysis, or since its first exposure when it has none (`start_due_analyses`). The cron's is the scheduler's start, never tried while the project is paused. A task keeps one run at a time: an
 analysis going makes another start 409, which the pass skips.
 """
 
 import re
-from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -149,16 +148,16 @@ def _utc(when: datetime) -> datetime:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-async def start_due_analyses(state: State, now: datetime | None = None, skip: Collection[str] = ()) -> list[str]:
+async def start_due_analyses(state: State, now: datetime | None = None) -> list[str]:
     """
     Start the analyses whose `analyze` cron fired since their anchor (`_anchor`); return the run ids started.
 
-    None for the projects `skip`.
+    None for a paused project.
     """
     now = now or datetime.now(UTC)
     started: list[str] = []
     async with state.sessions() as session:
-        projects = list(await session.scalars(select(Project).where(Project.name.not_in(skip))))
+        projects = list(await session.scalars(select(Project).where(Project.paused.is_(False))))
     for project in projects:
         experiments = await declared(state.settings, ref_of(project)) or {}
         for name, config in experiments.items():

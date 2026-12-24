@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
+from fact.api.quiet import OpenWork
 from fact.core.budget import DaySpend
 from fact.core.enums import NotificationSeverity
 from fact.core.models import Notification
@@ -45,6 +46,9 @@ class ProjectProblem(BaseModel):
     # a usage reserve's pause, or a daily budget's hold: when it ends (the UI shows it in local time)
     paused_until: datetime | None = None
     reason: str = ""  # a pool pause's reason, as its sender wrote it
+    # a paused project's: its runs still open, and its chats; None for any other problem
+    open_runs: int | None = None
+    open_chats: int | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +68,7 @@ class ProblemState:
     project: str
     paused: bool = False
     quiet: bool = False  # paused with nothing open (`fact.api.quiet`): its runners do not serve it, as they should
+    open_work: OpenWork = field(default_factory=OpenWork)  # a paused project's runs and chats still open
     incompatible: str = ""  # why the scheduler holds its tasks: no version of it runs ("" while one does)
     factory_problem: bool = False  # `incompatible` is a factory problem (a range only a newer fact satisfies)
     pools: list[PoolLoad] = field(default_factory=list)  # its pools, the highest priority first: runners and pause

@@ -6,12 +6,12 @@ What starts a benchmark fill on its own (`fact.api.benchmark_fills`): a version 
   benchmark task's new point is filled.
 - `drift_due`: at each task sync pass, a project with benchmark tasks whose `drift` cron fired since its last drift
   fill (or since its key was made current, the first time) gets a drift fill: every full point of the current key gets
-  a new one. Read from state each pass, as nothing in the API ticks.
+  a new one. Read from state each pass, as nothing in the API ticks. A paused project gets none: one whose cron fired
+  meanwhile drifts at the first pass after its resume.
 
 Each fills the project's pool after, so a benchmark run starts once nothing else waits.
 """
 
-from collections.abc import Collection
 from datetime import datetime
 
 from fact.api.benchmark_fills import CONFIG, DRIFT, FACT, NoKeyError, config_of, fill, record_current, state_of
@@ -73,12 +73,12 @@ async def version_current(state: State, project: str, build_id: str, fact_versio
     await start_ready(state, project)
 
 
-async def drift_due(state: State, now: datetime, skip: Collection[str] = ()) -> list[str]:
-    """Start a drift fill for each project not in `skip` whose `drift` cron fired since its last one; return those projects."""
+async def drift_due(state: State, now: datetime) -> list[str]:
+    """Start a drift fill for each project not paused whose `drift` cron fired since its last one; return those projects."""
     drifted: list[str] = []
     async with state.sessions() as session:
         query = select(Project).join(BenchmarkState, BenchmarkState.project_id == Project.id)
-        query = query.where(Project.name.not_in(skip)).order_by(Project.name)
+        query = query.where(Project.paused.is_(False)).order_by(Project.name)
         projects = list(await session.scalars(query))
     for project in projects:
         try:

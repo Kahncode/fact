@@ -21,7 +21,7 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun, BenchmarkState
 from fact.core.enums import RunTrigger
-from fact.core.models import Run
+from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
@@ -29,7 +29,7 @@ from httpx import AsyncClient
 from mirror_github import FakeApp
 from runner_github_env import runner_headers
 from scheduler_env import POOL, FakeTemporal, connect_runner, write_config
-from sqlalchemy import select
+from sqlalchemy import select, update
 from task_repo import PROJECT
 
 URL = f"/api/v1/projects/{PROJECT}/benchmarks"
@@ -159,6 +159,12 @@ async def test_a_config_version_made_current_fills_its_point_to_repetitions_and_
     assert all(each == ["judge"] for each in scored)  # the listed scorers score every benchmark run
 
 
+async def _set_paused(app: FastAPI, *, paused: bool) -> None:
+    async with app.state.sessions() as session:
+        await session.execute(update(Project).where(Project.name == PROJECT).values(paused=paused))
+        await session.commit()
+
+
 async def test_the_drift_cron_adds_a_point_of_the_current_key(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
@@ -176,6 +182,9 @@ async def test_the_drift_cron_adds_a_point_of_the_current_key(
     before = current.replace(hour=2, minute=0) + timedelta(days=1)  # the cron has not fired since
     assert await benchmark_triggers.drift_due(app.state, before) == []
     after = current.replace(hour=3, minute=5) + timedelta(days=1)
+    await _set_paused(app, paused=True)
+    assert await benchmark_triggers.drift_due(app.state, after) == []
+    await _set_paused(app, paused=False)
     assert await benchmark_triggers.drift_due(app.state, after) == [PROJECT]
     await _fill_through(client, temporal, "cfg-1")
     assert await benchmark_triggers.drift_due(app.state, after + timedelta(hours=1)) == []  # once per fire

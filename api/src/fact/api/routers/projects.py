@@ -9,8 +9,9 @@ one is New project's onboarding (`fact.api.routers.project_onboarding`).
 of it (`fact.api.project_delete`); nothing on GitHub changes. It refuses (409) a project with
 an open run (`open_runs`), which the person pauses and waits for.
 
-`POST /projects/{project}/pause` stops the scheduler from starting the project's tasks (runs already going continue, and
-Run now still starts one); `resume` lets it start them again, at once. Each project says whether its new runs are
+`POST /projects/{project}/pause` stops fact starting anything in the project by itself (runs already going continue, and
+Run now still starts one); `resume` lets it start again, at once, and makes the scheduled tasks that missed a fire due
+(`fact.api.missed_fires`). Both bring its Temporal Schedules in step after the response (`fact.api.schedule_firing`). Each project says whether its new runs are
 held and why (`held`: paused); each also keeps its project's Inbox item (`project_paused`) after the response.
 
 `POST /projects/{project}/budget/lift` (an admin's Lift for today) lifts the hold of a project that spent its daily
@@ -31,6 +32,7 @@ from fact.api.budgets import now, spends
 from fact.api.config_lines import section_lines
 from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
+from fact.api.missed_fires import mark_missed
 from fact.api.pool_loads import pool_loads
 from fact.api.project_delete import ProjectBusyError, delete_rows, forget_files, open_runs, publish
 from fact.api.project_home import HomeError, project_settings_text
@@ -38,12 +40,14 @@ from fact.api.project_problem_inbox import keep_soon
 from fact.api.project_problem_state import project_problems
 from fact.api.project_problems import ProjectProblem
 from fact.api.projects import is_onboarding, ref_of
+from fact.api.schedule_firing import follow_pause
 from fact.api.scheduler import start_ready
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
 from fact.api.starved import starved
 from fact.api.temporal_namespaces import delete_namespace
 from fact.core.budget import DaySpend
 from fact.core.db import byte_order
+from fact.core.model_columns import utcnow
 from fact.core.models import Project, Repository
 from fact.core.project_config import project_pools
 from fact.core.settings import Settings, project_path
@@ -107,8 +111,9 @@ def _out(project: Project, repos: list[RepositoryOut], running: int, viewer: Vie
     )
 
 
-async def find_project(session: AsyncSession, name: str) -> Project:
-    project = await session.scalar(select(Project).where(Project.name == name))
+async def find_project(session: AsyncSession, name: str, *, lock: bool = False) -> Project:
+    query = select(Project).where(Project.name == name)
+    project = await session.scalar(query.with_for_update(of=Project) if lock else query)
     if project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {name}")
     return project
@@ -161,9 +166,7 @@ async def delete_project(
     """Delete the project and everything fact holds of it at once; its files and namespace go after, best effort."""
     if body.name != project:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"The name typed is not {project}")
-    row = await session.scalar(select(Project).where(Project.name == project).with_for_update(of=Project))
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    row = await find_project(session, project, lock=True)
     actor = await audit.actor_of(session, request.state.viewer, row)  # before its roles go with it
     try:
         deleted = await delete_rows(session, row)
@@ -181,25 +184,30 @@ async def delete_project(
 
 @router.post("/projects/{project}/pause", dependencies=[project("admin", by_project())])
 async def pause_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
-    """Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts."""
-    row = await find_project(session, project)
-    row.paused = True
+    """Start nothing in the project by itself; runs already going continue, and Run now still starts."""
+    row = await find_project(session, project, lock=True)
+    if not row.paused:
+        row.paused, row.paused_at = True, utcnow()
     await audit.record(session, request, "project.pause", project, project=row)
     await session.commit()
     state = request.app.state
     background.add_task(keep_soon, state.settings, state.sessions, [project])
+    background.add_task(follow_pause, state, project)
     return await project_out(session, row, request.state.viewer, request.app.state.settings)
 
 
 @router.post("/projects/{project}/resume", dependencies=[project("admin", by_project())])
 async def resume_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
-    """Let the scheduler start the project's tasks again, filling its pool's free slots after the response."""
-    row = await find_project(session, project)
-    row.paused = False
+    """Let fact start the project's work again, its missed scheduled tasks too, filling its pools after the response."""
+    row = await find_project(session, project, lock=True)
+    if row.paused:
+        await mark_missed(session, row, utcnow())
+        row.paused, row.paused_at = False, None
     await audit.record(session, request, "project.resume", project, project=row)
     await session.commit()
     background.add_task(start_ready, request.app.state, project)
     background.add_task(keep_soon, request.app.state.settings, request.app.state.sessions, [project])
+    background.add_task(follow_pause, request.app.state, project)
     return await project_out(session, row, request.state.viewer, request.app.state.settings)
 
 

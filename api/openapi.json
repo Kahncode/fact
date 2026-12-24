@@ -6217,6 +6217,28 @@
             ],
             "title": "Notification Id"
           },
+          "open_chats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Chats"
+          },
+          "open_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Runs"
+          },
           "paused_until": {
             "anyOf": [
               {
@@ -17577,7 +17599,7 @@
     },
     "/api/v1/projects/{project}/pause": {
       "post": {
-        "description": "Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.",
+        "description": "Start nothing in the project by itself; runs already going continue, and Run now still starts.",
         "operationId": "pause_project_api_v1_projects__project__pause_post",
         "parameters": [
           {
@@ -17849,7 +17871,7 @@
     },
     "/api/v1/projects/{project}/resume": {
       "post": {
-        "description": "Let the scheduler start the project's tasks again, filling its pool's free slots after the response.",
+        "description": "Let fact start the project's work again, its missed scheduled tasks too, filling its pools after the response.",
         "operationId": "resume_project_api_v1_projects__project__resume_post",
         "parameters": [
           {

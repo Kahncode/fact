@@ -148,11 +148,15 @@ async def test_a_quiet_projects_absent_or_idle_runners_are_no_problem(client: As
 
 async def test_the_paused_banner_is_case_8_and_resuming_resolves_its_inbox_item(client: AsyncClient) -> None:
     await _heartbeat(client, "m1")
+    await add_run(client, 1, "fact:fact/a", project="fact", status="running")
+    await add_run(client, 2, "fact:fact/plan-1", "plan", project="fact", status="waiting")
+    await add_run(client, 3, "fact:fact/b", project="fact", status="finished", outcome="succeeded")
     assert (await client.post("/api/v1/projects/fact/pause")).status_code == HTTPStatus.OK
 
     (problem,) = (await client.get(PROBLEMS)).json()
     assert (problem["case"], problem["severity"]) == ("project_paused", "info")
-    assert problem["title"] == "Paused. No new tasks start in fact; runs in progress continue."
+    assert problem["title"] == "fact is paused: fact starts nothing by itself."
+    assert (problem["open_runs"], problem["open_chats"]) == (1, 1)
     assert await _inbox(client) == ["project_paused"]
 
     assert (await client.post("/api/v1/projects/fact/resume")).status_code == HTTPStatus.OK

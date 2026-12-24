@@ -102,13 +102,13 @@ project.
 | `GET /api/v1/projects/{project}/notifications/{notification_id}` | read | One item of the project's Inbox, whatever its filter; another project's is not found. |
 | `GET /api/v1/projects/{project}/onboarding` | read | Return whether the project is onboarding, what is wrong with its home's `.fact/`, and its prompt's facts. |
 | `POST /api/v1/projects/{project}/onboarding/check` | write | Read the home's `.fact/project.yaml` again and make the project live if it reads now (Check again). |
-| `POST /api/v1/projects/{project}/pause` | admin | Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts. |
+| `POST /api/v1/projects/{project}/pause` | admin | Start nothing in the project by itself; runs already going continue, and Run now still starts. |
 | `POST /api/v1/projects/{project}/planning-sessions` | write | Start a planning session (New task): its session task, the person's first message as its body, and its run. |
 | `GET /api/v1/projects/{project}/problems` | read | List what stops or weakens the project now, ordered: errors, warnings, info, then the cases' order. |
 | `POST /api/v1/projects/{project}/repositories/{owner}/{name}/confirm` | admin | Record the viewer as having confirmed the repository, once GitHub says they are `admin` on it; else 403. |
 | `GET /api/v1/projects/{project}/repository-confirmations` | admin | List the repositories waiting for an admin of them to confirm them, and whether the viewer may; reads GitHub. |
 | `GET /api/v1/projects/{project}/repository-setup` | admin | Each repository's setup checklist, advice only; reads GitHub, writes nothing. |
-| `POST /api/v1/projects/{project}/resume` | admin | Let the scheduler start the project's tasks again, filling its pool's free slots after the response. |
+| `POST /api/v1/projects/{project}/resume` | admin | Let fact start the project's work again, its missed scheduled tasks too, filling its pools after the response. |
 | `GET /api/v1/projects/{project}/runs` | read | Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project. |
 | `GET /api/v1/projects/{project}/scorers` | read | List the project's scorers still defined, by name. |
 | `POST /api/v1/projects/{project}/scorers/{name}/score` | write | Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer. |

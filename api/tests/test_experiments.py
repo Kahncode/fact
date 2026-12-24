@@ -27,7 +27,7 @@ from httpx import AsyncClient
 from planning_env import FakeTemporal, planner_settings, planning_app
 from run_start_env import finish
 from scheduler_env import connect_runner
-from sqlalchemy import select
+from sqlalchemy import select, update
 from task_repo import PROJECT
 
 BASE = f"/api/v1/projects/{PROJECT}/experiments"
@@ -178,7 +178,16 @@ async def test_an_analysis_its_cron_starts_is_the_schedulers_start_not_a_persons
     yaml.write_text(yaml.read_text(encoding="utf-8").replace("  always:\n", with_cron, 1), encoding="utf-8")
     await _runs(app)
 
-    (run_id,) = await start_due_analyses(app.state, datetime.now(UTC) + timedelta(days=2))
+    due = datetime.now(UTC) + timedelta(days=2)
+    async with app.state.sessions() as session:
+        await session.execute(update(Project).where(Project.name == PROJECT).values(paused=True))
+        await session.commit()
+    assert await start_due_analyses(app.state, due) == []
+    async with app.state.sessions() as session:
+        await session.execute(update(Project).where(Project.name == PROJECT).values(paused=False))
+        await session.commit()
+
+    (run_id,) = await start_due_analyses(app.state, due)
 
     async with app.state.sessions() as session:
         run = await session.get(Run, run_id)
