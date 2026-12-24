@@ -1,6 +1,7 @@
 """The hydrate phase and the config reads it relies on, against a fake GitHub: what it removes, keeps and never touches."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -40,7 +41,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
 
 
 async def _sync(app: FastAPI, github: MirrorGitHub, *, max_age: float = 600) -> SyncReport:
-    """One pass without the crawl; `max_age` 0 makes the hydrate phase re-read every row."""
+    """One pass without the crawl; `max_age` 0 makes the hydrate phase re-read every row not closed."""
     sync = TaskSyncSettings(hydrate_max_age_seconds=max_age, crawl_pages_per_pass=0)
     settings = app.state.settings.model_copy(update={"task_sync": sync})
     return await sync_pass(settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
@@ -75,6 +76,31 @@ async def test_an_issue_the_batch_did_not_return_is_read_again_before_its_row_go
     assert report.hydrated is not None
     assert report.hydrated.gone == []
     assert len([r for r in github.requests if r[1] == "/graphql"]) - graphql_before == GRAPHQL_READS
+
+
+async def test_a_closed_row_is_read_again_at_its_own_age_or_once_its_issue_changed(
+    app: FastAPI, github: MirrorGitHub
+) -> None:
+    last_read = {1: ("open", 1), 2: ("closed", 1), 3: ("closed", 25), 4: ("closed", 1)}  # hours ago
+    for n, (state, _) in last_read.items():
+        github.add(n, READY, state=state)
+    await _sync(app, github)
+    now = datetime.now(UTC)
+    async with app.state.sessions() as session:
+        for n, (_, hours) in last_read.items():
+            when = now - timedelta(hours=hours)
+            await session.execute(
+                update(MirroredTask).where(MirroredTask.key == key(n)).values(relations_synced_at=when)
+            )
+        await session.commit()
+        before = {k: row.relations_synced_at for k, row in (await load(session)).items()}
+    github.issues[4].updated = 100  # changed since
+
+    await _sync(app, github)
+
+    after = {k: row.relations_synced_at for k, row in (await _rows(app)).items()}
+    assert None not in after.values()
+    assert {k for k in after if after[k] != before[k]} == {key(1), key(3), key(4)}
 
 
 async def test_a_repository_the_token_cannot_see_does_not_read_as_its_issues_gone(
