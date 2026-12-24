@@ -1,5 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 
+import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { MergedLine } from "@/components/projects/merged-line";
 import { mergedCount, type ProjectSummary } from "@/components/projects/summary";
@@ -91,6 +92,32 @@ export function ProjectCard({ summary }: { summary: ProjectSummary }) {
       <Load summary={summary} />
       <Merged summary={summary} />
     </Link>
+  );
+}
+
+/** The user home's row of a project on a narrow window: its name over one line of numbers, the whole row its link. */
+export function ProjectListRow({ summary }: { summary: ProjectSummary }) {
+  const { project, needsYou, activity } = summary;
+  return (
+    <li>
+      <Link
+        to="/projects/$project"
+        params={{ project: project.name }}
+        className="flex min-h-11 items-center gap-2 px-3 py-2 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <span className="flex min-w-0 flex-1 flex-col">
+          <Name summary={summary} />
+          <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+            <span className={cn(needsYou > 0 && "font-semibold text-ink")}>
+              {needsYou} need you
+            </span>
+            {activity && <span>{activity.running} running</span>}
+            {activity && <span>{mergedCount(activity)} merged this week</span>}
+          </span>
+        </span>
+        <Icon name="more" className="text-ink-muted" />
+      </Link>
+    </li>
   );
 }
 

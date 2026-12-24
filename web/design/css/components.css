@@ -40,6 +40,16 @@ a { color: var(--sage-ink); }
 .fx-ctabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 .fx-ctabs button { padding: 4px 10px; border: 0; border-radius: var(--radius); background: none; color: var(--ink-muted); font: 14px/20px var(--font-sans); cursor: pointer; }
 .fx-ctabs button:hover { background: var(--accent); color: var(--ink); } .fx-ctabs button[aria-selected="true"] { background: var(--secondary); color: var(--ink); font-weight: 500; }
+/* FoldedCard: a closed card of a long narrow page, 44 px high, its number at the right. */
+.fx-fold { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-fold summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; list-style: none; font-size: 14px; line-height: 20px; }
+.fx-fold summary::-webkit-details-marker { display: none; }
+.fx-fold summary b { font-weight: 500; } .fx-fold summary .v { margin-left: auto; font-size: 12px; color: var(--muted-foreground); }
+.fx-fold summary .fx-icon { color: var(--ink-muted); transition: transform .15s; } .fx-fold[open] summary .fx-icon { transform: rotate(90deg); }
+.fx-fold .body { padding: 12px 16px; border-top: 1px solid var(--border); }
+.fx-foldrows { list-style: none; margin: -12px -16px; padding: 0; }
+.fx-foldrows li { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; font-size: 14px; line-height: 20px; }
+.fx-foldrows li + li { border-top: 1px solid var(--border); } .fx-foldrows .x { flex: 1; min-width: 0; } .fx-foldrows .cap { font: 12px/16px var(--font-mono); }
 .fx-disc { padding: 4px 8px; border-radius: var(--radius); } .fx-disc[open] { background: var(--card); border: 1px solid var(--border); }
 .fx-disc summary { cursor: pointer; font: 12px/18px var(--font-mono); } .fx-disc .body { padding: 6px 0 4px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; }
 /* an instruction a person gave a run: the queued card (dashed) and a step's Instructions tab; long lines scroll, never wrap */

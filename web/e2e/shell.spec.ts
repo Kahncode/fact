@@ -98,6 +98,7 @@ test("no page scrolls sideways at phone width", async ({ page }) => {
     "/projects",
     "/projects/demo",
     "/projects/demo/inbox",
+    "/inbox",
     "/projects/demo/runs",
     "/projects/demo/settings",
   ]) {

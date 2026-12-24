@@ -84,8 +84,12 @@ const PROJECT_PAGES: readonly {
 
 const GLOBAL_PAGES: readonly { label: string; detail?: string; target: Target }[] = [
   { label: "Home", detail: "every project", target: { to: "/" } },
+  { label: "Inbox", detail: "every project", target: { to: "/inbox" } },
   { label: "Projects", target: { to: "/projects" } },
 ];
+
+/** Inside a project, Home and Inbox are its own pages. */
+const PROJECT_LABELS = new Set(PROJECT_PAGES.map(({ label }) => label));
 
 /** Every word of `text` is in the fields, in any order. */
 export function matches(text: string, ...fields: (string | undefined)[]): boolean {
@@ -123,7 +127,7 @@ function projectPages(
 export function pages(text: string, context: CommandContext): CommandItem[] {
   const global = GLOBAL_PAGES.filter(
     ({ label, detail }) =>
-      (!context.project || label !== "Home") && (!text || matches(text, label, detail)),
+      (!context.project || !PROJECT_LABELS.has(label)) && (!text || matches(text, label, detail)),
   ).map(({ label, detail, target }): CommandItem => ({
     id: `go:${target.to}`,
     group: "Pages",

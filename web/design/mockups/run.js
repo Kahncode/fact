@@ -104,7 +104,6 @@
   }
 
   // ---- the narrow layout: the header, Steps | Graph, the steps list, the folded cards ----
-  const fold = (title, n, html, open = false) => `<details class="fx-surface compact"${open ? " open" : ""}><summary class="row" style="justify-content:space-between;cursor:pointer"><b>${title}</b>${muted(n)}</summary><div style="padding-top:8px">${html}</div></details>`;
   function phoneHead(run, state) {
     const off = offFor(state);
     const active = !run.ended && run.status !== "passed" && run.status !== "failed";

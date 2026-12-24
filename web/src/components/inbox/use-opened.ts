@@ -38,12 +38,13 @@ export interface OpenedScope {
  * The opened item (`selected`) and what can be done with it. Only an item the list as filtered shows is opened, but
  * for one that resolved as it was read here (an informational item), which stays until another is opened; its note
  * is cleared when another is opened. One the list does not hold (`?item=<id>`, another project's) is read by its id
- * and opened only while it is open. `hidden` says the selection shows nothing: the inbox then selects another.
+ * and opened only while it is open. `hidden` says the selection shows nothing, and `resolved` that it is because it
+ * resolved: the inbox then selects another (`useKeptOpen`).
  */
 export function useOpened(
   items: readonly Notification[],
   selected: number | undefined,
-  onSelect: (id: number | undefined) => void,
+  onSelect: (id: number | undefined, fromList?: boolean) => void,
   { project, writes, shown, next }: OpenedScope,
 ) {
   // the item that resolved as it was read here, as the read returned it
@@ -67,7 +68,6 @@ export function useOpened(
       : undefined;
   const opened = listed ?? alone;
   const loading = selected !== undefined && inList === undefined && single.isPending;
-  const hidden = selected !== undefined && opened === undefined && !loading;
   const [note, setNote] = useState("");
   const [stopping, setStopping] = useState(false);
   const [noteFor, setNoteFor] = useState(selected);
@@ -78,6 +78,9 @@ export function useOpened(
   }
   const { answer, markRead } = useInboxActions();
   const { ask, asking, confirm } = usePlanConfirm();
+  // an answer on its way opens the next item itself
+  const hidden = selected !== undefined && opened === undefined && !loading && !answer.isPending;
+  const resolved = hidden && inList === undefined && single.data?.resolved_at != null;
   const run = useQuery({ ...runQuery(opened?.run_id ?? ""), enabled: Boolean(opened?.run_id) });
   const writable = opened !== undefined && writes(opened);
   const onRead = useCallback((item: Notification) => {
@@ -85,9 +88,9 @@ export function useOpened(
   }, []);
   useMarkRead(opened, writable, markRead, onRead);
 
-  const open = (item: Notification) => {
+  const open = (item: Notification, fromList = false) => {
     answer.reset();
-    onSelect(item.id);
+    onSelect(item.id, fromList);
   };
   const gateId = opened ? gateOf(opened) : undefined;
   // an open gate: what its card's buttons and the keys act on
@@ -124,6 +127,7 @@ export function useOpened(
   return {
     opened,
     hidden,
+    resolved,
     run: run.data,
     note,
     setNote,

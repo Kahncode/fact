@@ -113,6 +113,11 @@ export function priorityRank(priority: string | null | undefined): number {
   return at === -1 ? PRIORITIES.length : at;
 }
 
+/** Whether a priority stands out in a list: urgent and high. */
+export function isHigh(priority: string | null | undefined): boolean {
+  return priority === "urgent" || priority === "high";
+}
+
 const collator = new Intl.Collator(undefined, { numeric: true });
 
 /** The tasks in the search's order; ties keep the API's order (the queue's). */

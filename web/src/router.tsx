@@ -25,13 +25,14 @@ import { GitHubInstalledPage } from "@/routes/github-installed";
 import { homeChatsSearch } from "@/lib/chats-search";
 import { HomeChatsPage } from "@/routes/chats";
 import { HomePage } from "@/routes/home";
+import { HomeInboxPage } from "@/routes/inbox";
 import { LoginPage } from "@/routes/login";
 import { NewProjectPage } from "@/routes/new-project";
 import { ProjectsPage } from "@/routes/projects";
 import { LOGIN_PATH } from "@/lib/session";
 
-// Pages and URLs (docs/spec/ui.md): `/` (your inbox across projects), `/chats` (every project's
-// chats), `/projects`,
+// Pages and URLs (docs/spec/ui.md): `/` (what needs you and your projects),
+// `/inbox` (every project's inbox), `/chats` (every project's chats), `/projects`,
 // `/new/project`, `/github/installed` (where GitHub returns after the App's install), `/account/api-tokens` (a person's API tokens), `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
 // A signed-out browser sees `/login` and `/admin/login` (outside the app shell) and the pages of a public project, read
@@ -155,13 +156,20 @@ const homeChatsRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  validateSearch: inboxSearch,
   component: HomePage,
+});
+
+const homeInboxRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/inbox",
+  validateSearch: inboxSearch,
+  component: HomeInboxPage,
 });
 
 export const routeTree = rootRoute.addChildren([
   loginRoute,
   homeRoute,
+  homeInboxRoute,
   homeChatsRoute,
   projectsRoute,
   newProjectRoute,

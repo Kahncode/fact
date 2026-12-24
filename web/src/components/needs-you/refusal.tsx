@@ -85,16 +85,17 @@ function ProjectRefusal({
   const file = refusal.file ?? FACT_DIR;
   // the factory's own `.fact/` ships with fact: nothing of it is edited from the UI
   const fix = known && !isFactory(known.name);
+  const open = known && (
+    <External href={githubUrl(known, refusal.home_sha, file, refusal.line)} primary={!fix}>
+      Open {file}
+    </External>
+  );
   return (
     <NeedsYouCard
+      more={fix && open}
       reason={`Fix \`.fact/\` in ${known?.home_repo ?? project ?? "its home"}. This ends once a fixed version loads.`}
     >
-      {fix && <FixWithAi project={known.name} fix={{ refusal, error }} />}
-      {known && (
-        <External href={githubUrl(known, refusal.home_sha, file, refusal.line)} primary={!fix}>
-          Open {file}
-        </External>
-      )}
+      {fix ? <FixWithAi project={known.name} fix={{ refusal, error }} /> : open}
     </NeedsYouCard>
   );
 }

@@ -28,12 +28,18 @@ test("a project's Home shows its banner, what needs you, its queue and its numbe
   await expect(page.getByRole("heading", { name: /^Recently finished/ })).toBeVisible();
 });
 
-test("Home at / shows your projects, each a link to it, then your inbox across projects", async ({
-  page,
-}) => {
+test("Home at / shows what needs you, then your projects, each a link to it", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    /^Needs you \d+/,
+    "Your projects",
+  ]);
+  const needs = page.getByRole("region", { name: /^Needs you/ });
+  await expect(needs.getByRole("listitem")).toHaveCount(5);
+  await expect(needs.getByRole("button")).toHaveCount(0);
+
   const projects = page.getByRole("region", { name: "Your projects" });
   const demo = projects.getByRole("link", { name: /^demo/ });
   await expect(demo).toContainText("paused");
@@ -41,9 +47,20 @@ test("Home at / shows your projects, each a link to it, then your inbox across p
     "href",
     "/projects",
   );
-  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Inbox items" })).toBeVisible();
-
   await demo.click();
   await expect(page).toHaveURL(/\/projects\/demo$/);
+});
+
+test("a row of Home's Needs you opens its item in Home's Inbox", async ({ page }) => {
+  await page.goto("/");
+  const needs = page.getByRole("list", { name: "Needs you" });
+  await needs.getByRole("link", { name: /implement asks/ }).click();
+
+  await expect(page).toHaveURL(/\/inbox\?item=\d+$/);
+  const tabs = page.getByRole("navigation", { name: "Home" });
+  await expect(tabs.getByRole("link")).toHaveText([/^Overview/, /^Inbox/, /^Chats/]);
+  await expect(tabs.getByRole("link", { name: /^Inbox/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("complementary", { name: "Inbox item" })).toContainText(
+    "The agent has a question.",
+  );
 });

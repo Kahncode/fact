@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { useProjectSummaries } from "@/components/projects/summary";
 import {
   BAR_TABS,
+  useHomeCounts,
   useHomeTabs,
   useProjectTabs,
   useYourTurnCount,
@@ -167,12 +168,12 @@ function PublicProjectBar({ project, more }: { project: string; more: MoreOpen }
 
 function HomeBar() {
   const tabs = useHomeTabs();
-  const yourTurn = useYourTurnCount(undefined);
+  const counts = useHomeCounts();
   if (tabs.length < 2) return null;
   return (
     <Bar label="Home">
       {tabs.map((tab) => (
-        <BarLink key={tab.label} tab={tab} count={tab.yourTurn ? yourTurn : undefined} />
+        <BarLink key={tab.label} tab={tab} count={tab.counts && counts[tab.counts]} />
       ))}
     </Bar>
   );

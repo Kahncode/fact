@@ -2,10 +2,12 @@ import type { UseQueryResult } from "@tanstack/react-query";
 
 import { InboxRowView } from "@/components/inbox/inbox-row";
 import type { InboxRow, Notification } from "@/components/inbox/model";
+import { NARROW_LIST } from "@/components/inbox/narrow-row";
 import type { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { isFactory } from "@/components/inbox/use-rows";
 import { ErrorState, Loading, NoMatch } from "@/components/states";
 import { Heading } from "@/components/ui/heading";
+import { cn } from "@/lib/utils";
 
 /** The open list is one page, the newest: say so when there are more than it shows. */
 export function Truncated({
@@ -61,7 +63,7 @@ export function InboxList({
     return hideEmpty ? null : <NoMatch title={empty} onClear={onClear} />;
   }
   const itemList = (label: string, shown: readonly InboxRow[]) => (
-    <ul aria-label={label} className="flex flex-col gap-0.5">
+    <ul aria-label={label} className={cn("flex flex-col gap-0.5", NARROW_LIST)}>
       {shown.map((row) => {
         const [newest] = row.items;
         if (!newest) return null;
@@ -88,7 +90,7 @@ export function InboxList({
   return (
     <div className="flex flex-col gap-3">
       <section aria-labelledby="inbox-factory" className="flex flex-col gap-1">
-        <Heading id="inbox-factory" level="label" className="px-3">
+        <Heading id="inbox-factory" level="label" className="lg:px-3">
           Factory
         </Heading>
         {itemList("Factory items", factory)}

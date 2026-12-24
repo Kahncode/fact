@@ -115,8 +115,7 @@ export const test = base.extend<{ resetSeededApi: undefined }, { seededApi: Seed
         const context = await browser.newContext({ baseURL: WEB_URL, extraHTTPHeaders: route });
         const page = await context.newPage();
         await page.goto(link);
-        // Home: its inbox opens its first item, `?item=<id>`
-        await expect(page).toHaveURL(/\/(\?item=\d+)?$/);
+        await expect(page).toHaveURL(/\/$/); // Home
         const session = await context.storageState();
         await context.close();
 
