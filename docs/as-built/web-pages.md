@@ -238,7 +238,7 @@ The repository setup checklist is advice, read from GitHub, with a sync of the t
 
 ### Runners
 
-The Runners section lists the project's pools, the highest priority first, each with its priority, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes. fact's own, for a [machine not set up for its work](runner-pools.md#runner-configuration-errors), shows what the machine lacks and how to fix it.
+The Runners section lists the project's pools, the highest priority first, each with its priority, its cap (No limit on runs without one), its runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes. fact's own, for a [machine not set up for its work](runner-pools.md#runner-configuration-errors), shows what the machine lacks and how to fix it.
 
 While the project is [quiet](scheduler.md#a-quiet-project), its runners show as Idle whatever their last heartbeat said, with a line saying why, and their rows offer no reconnecting.
 

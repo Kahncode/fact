@@ -139,7 +139,7 @@ A person's start never waits for a cap, a pause or a free slot. It takes the hig
 
 A chat prepared while its person typed keeps the pool its workspace is on, while that pool is connected and not paused.
 
-Such a run still counts against its pool's cap, if it has one, so new tasks skip that pool until it is back under it. It also uses one of the free slots the runners advertise, when there is one, so a pool without a cap gives that slot to no new task.
+Such a run still counts against its pool's cap, if it has one, so new tasks skip that pool until it is back under it. It also [uses one of the free slots](runner-pools.md#capacity) the runners advertise, when there is one, so a pool without a cap gives that slot to no new task; a prepared chat's start is the exception.
 
 ## Pausing a project
 
