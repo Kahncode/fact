@@ -77,11 +77,14 @@ def _graph() -> list[MirroredTask]:
     ]
 
 
-Snapshot = dict[str, tuple[bool, list[str], str]]
+Snapshot = dict[str, tuple[object, ...]]
 
 
 async def _snapshot(session: AsyncSession) -> Snapshot:
-    return {r.key: (r.minimal, list(r.waiting_on), r.effective_priority) for r in (await load(session)).values()}
+    return {
+        r.key: (r.minimal, list(r.waiting_on), r.effective_priority, r.gated_by, r.waits_on_open, r.waits_on_sub_issues)
+        for r in (await load(session)).values()
+    }
 
 
 async def _change(session: AsyncSession, n: int, **fields: Any) -> None:  # noqa: ANN401
@@ -107,6 +110,8 @@ STEPS: list[tuple[int, dict[str, Any]]] = [
     (3, {"parent": 11}),  # leaves its parent for another, its sub-issue with it
     (2, {"sub_issues": []}),
     (11, {"sub_issues": [3]}),
+    (1, {"labels": ["fact:planned"]}),  # not ready: it gates the generations left below it
+    (1, {"labels": ["fact:ready"]}),
     (4, {"depends_on": []}),  # #30 and #31 referenced by no one: #30 dropped, #31 kept for its run
 ]
 
@@ -133,6 +138,21 @@ async def test_each_narrow_refresh_leaves_every_row_as_a_full_refresh_would(app:
             assert narrow == await _snapshot(session), (n, fields)
         assert _key(30) not in narrow
         assert _key(31) in narrow
+
+
+async def test_a_parent_marked_ready_or_not_gates_every_generation_below_it(app: FastAPI) -> None:
+    async with app.state.sessions() as session:
+        session.add_all(_graph())
+        await refresh(session)
+        below = [row for n in (2, 3, 4, 10) if (row := await find(session, _key(n))) is not None]
+
+        await _change(session, 1, labels=["fact:planned"])
+        assert [row.gated_by for row in below] == [_key(1)] * 4
+        await _change(session, 3, labels=[])
+        assert [row.gated_by for row in below] == [_key(1), _key(1), _key(3), _key(1)]  # the nearest one
+        await _change(session, 3, labels=["fact:ready"])
+        await _change(session, 1, labels=["fact:ready"])
+        assert [row.gated_by for row in below] == [None] * 4
 
 
 async def test_a_hydrate_reads_only_the_rows_linked_to_its_issue(app: FastAPI) -> None:

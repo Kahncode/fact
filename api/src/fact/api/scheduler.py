@@ -32,8 +32,7 @@ heartbeat brought a pool's capacity back (`PUT /runner/heartbeat`), a person cle
 /pools/{project}/{pool}/pause`), the end of each task sync pass (`start_all`, which also catches a pause that ended),
 `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per project).
 
-`preview` is `fact scheduler status`: the same candidates in start order with the pool each would run on or why it
-waits, and each pool's load; it never calls GitHub.
+What it would start next, without starting anything, is `fact.api.scheduler_preview`.
 """
 
 from datetime import UTC, datetime
@@ -41,7 +40,7 @@ from datetime import UTC, datetime
 import httpx
 from fact.api import capacity, upgrade_hold
 from fact.api.benchmark_starts import start_background
-from fact.api.candidates import candidates, ready_tasks, still_ready
+from fact.api.candidates import candidates, still_ready
 from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
@@ -59,15 +58,11 @@ from fact.core.logging import get_logger
 from fact.core.pool_choice import pick, pick_for
 from fact.core.scheduler import (
     Hold,
-    PlannedRequest,
-    PlannedTask,
     PoolLoad,
-    ProjectLoad,
     ReadyTask,
     SlotRequest,
 )
 from fact.core.settings import Settings
-from fact.core.start_queue import queue
 from fact.core.tasks import is_issue
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -96,15 +91,6 @@ class NextStart(BaseModel):
     skipped: list[Skipped] = Field(default_factory=list)
     reason: str = ""  # why nothing (more) started: off, busy, no pool takes a run (each one's reason), nothing ready
     hold: Hold | None = None  # what holds every pool, or the factory: POOL_PAUSED, CAP, RUNNERS, HALTED, UPGRADING
-
-
-class SchedulerPreview(BaseModel):
-    # the runs asking for a slot, oldest first: `start_next` grants them before it starts any task
-    requests: list[PlannedRequest] = Field(default_factory=list)
-    tasks: list[PlannedTask] = Field(default_factory=list)  # in the order `start_next` would start them
-    # each runner pool's priority, cap, runs and connected runners (`hold`: why they take none)
-    pools: list[PoolLoad] = Field(default_factory=list)
-    projects: list[ProjectLoad] = Field(default_factory=list)  # each project's active runs
 
 
 async def start_next(state: State, project: str, *, ignore_switch: bool = False) -> NextStart:
@@ -287,11 +273,3 @@ async def run_ended(state: State, project: str, task_key: str) -> None:
     except Exception:
         log.exception("task_hold_failed", task_key=task_key)
     await start_ready(state, project)
-
-
-async def preview(state: State) -> SchedulerPreview:
-    """Say what `start_next` would do, from the mirror and the runners' last heartbeats."""
-    async with state.sessions() as session:
-        ready = await ready_tasks(state.settings, session)
-    requests, tasks = queue(ready)
-    return SchedulerPreview(requests=requests, tasks=tasks, pools=ready.pools, projects=ready.projects)

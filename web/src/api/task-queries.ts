@@ -3,39 +3,22 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
   type QueryClient,
 } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
 import { refusal } from "@/api/refusal";
+import { tasksByKeyQuery } from "@/api/task-list-queries";
 import { isInternalKey, isSessionTaskKey } from "@/lib/task-key";
 import { isScheduleOff, taskStatus } from "@/lib/task-status";
 import { trackerSearch, type TasksSearch } from "@/lib/tasks-search";
 
-// The Tasks page's reads and actions. The keys start with `tasks`, so a run hint on the stream refetches them (a run
+// A task's page's reads, and the actions on a task (the lists are `task-list-queries.ts`). The keys start with `tasks`, so a run hint on the stream refetches them (a run
 // starting or ending changes a task's state and last run).
 
 export type Task = Schemas["TaskOut"];
 export type TaskDetail = Schemas["TaskDetail"];
-/** Which of the mirror's tasks a list holds: the open ones (the queue), or the closed ones too (All tasks). */
-export type TaskScope = "open" | "all";
-
-/** The project's tasks from fact's copy of them (the task mirror), each with its place in the queue. */
-export function tasksQuery(project: string, scope: TaskScope = "open") {
-  return queryOptions({
-    queryKey: scope === "open" ? ["tasks", project, "list"] : ["tasks", project, "list", scope],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/tasks", {
-        params: { path: { project }, query: scope === "open" ? {} : { scope } },
-      });
-      if (error) {
-        throw new Error(`could not load the tasks of ${project}`, { cause: error });
-      }
-      return data;
-    },
-  });
-}
-
 /** The project's task tracker: its list of tasks and its own search for the page's text and filters. */
 export function trackerQuery(project: string, search: TasksSearch) {
   const query = Object.fromEntries(
@@ -86,11 +69,14 @@ export class TaskReadError extends Error {
 /** The task as a list of the mirror has it, from whichever list of the project is in the cache. */
 function mirrored(client: QueryClient, project: string, key: string): Task | undefined {
   const wanted = key.toLowerCase();
-  for (const [, list] of client.getQueriesData<Task[]>({ queryKey: ["tasks", project, "list"] })) {
-    const found = list?.find((task) => task.key.toLowerCase() === wanted);
-    if (found) return found;
-  }
-  return undefined;
+  const pages = client.getQueriesData<InfiniteData<Schemas["TaskPage"]>>({
+    queryKey: ["tasks", project, "pages"],
+  });
+  const read = client.getQueryData<Task[]>(tasksByKeyQuery(project, [key]).queryKey);
+  return [
+    ...pages.flatMap(([, data]) => data?.pages.flatMap((p) => p.tasks) ?? []),
+    ...(read ?? []),
+  ].find((task) => task.key.toLowerCase() === wanted);
 }
 
 /** A task's page from its mirrored row: what the tracker alone holds (its body, its runs, its needs) is not there yet. */
@@ -99,20 +85,22 @@ function fromMirror(task: Task): TaskDetail {
 }
 
 /**
- * One task, shown at once from fact's copy (the mirror's list, read as well if it is not in the cache) while the live
+ * One task, shown at once from fact's copy (a list of the mirror's in the cache, else its row there) while the live
  * read from its tracker is on its way (`isPlaceholderData`); it updates in place when that arrives. An internal task
  * has no tracker: its page is read from fact alone, with no placeholder.
  */
 export function useTask(project: string, key: string) {
   const client = useQueryClient();
-  useQuery(tasksQuery(project)); // the mirror's copy, quick: it seeds the placeholder below once it arrives
+  const listed = isInternalKey(key) ? undefined : mirrored(client, project, key);
+  // the mirror's copy, quick: it seeds the placeholder below once it arrives
+  useQuery({
+    ...tasksByKeyQuery(project, [key]),
+    enabled:
+      !isInternalKey(key) && !listed && !client.getQueryData(taskQuery(project, key).queryKey),
+  });
   return useQuery({
     ...taskQuery(project, key),
-    placeholderData: () => {
-      if (isInternalKey(key)) return undefined;
-      const found = mirrored(client, project, key);
-      return found && fromMirror(found);
-    },
+    placeholderData: () => listed && fromMirror(listed),
   });
 }
 

@@ -1485,6 +1485,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/task-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Labels
+         * @description List every label the project's tasks carry, open and closed ones, sorted.
+         */
+        get: operations["task_labels_api_v1_projects__project__task_labels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/task-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Queue
+         * @description Count the tasks of each group of the project's queue, and say what holds the whole project.
+         */
+        get: operations["task_queue_api_v1_projects__project__task_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks": {
         parameters: {
             query?: never;
@@ -1494,7 +1534,7 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description List the project's tasks from the task mirror, each with its place in the queue and its latest run; maybe a page.
+         * @description List a page of the project's tasks from the task mirror, each with its place in the queue and its latest run.
          */
         get: operations["list_tasks_api_v1_projects__project__tasks_get"];
         put?: never;
@@ -3079,7 +3119,7 @@ export interface paths {
         };
         /**
          * Scheduler Preview
-         * @description List the ready tasks in the order `start_next` would start them, and why each one waits, if it does.
+         * @description List each project's first ready tasks in start order, why each waits if it does, and how many more there are.
          */
         get: operations["scheduler_preview_api_v1_scheduler_preview_get"];
         put?: never;
@@ -5858,6 +5898,11 @@ export interface components {
         ProjectLoad: {
             /** Active */
             active: number;
+            /**
+             * More Ready
+             * @default 0
+             */
+            more_ready: number;
             /** Project */
             project: string;
         };
@@ -6029,6 +6074,37 @@ export interface components {
             public_key: string;
         };
         /**
+         * QueueGroup
+         * @description A group of the Queue view (`ui-tasks.md`, Queue), in the page's order.
+         * @enum {string}
+         */
+        QueueGroup: "asking" | "running" | "next" | "needs_you" | "waiting" | "open_sub_issues" | "parent_not_ready" | "chat_open" | "budget" | "incompatible" | "factory" | "not_started";
+        /** QueueGroupCount */
+        QueueGroupCount: {
+            /** Count */
+            count: number;
+            group: components["schemas"]["QueueGroup"];
+        };
+        /**
+         * QueueSummary
+         * @description The Queue view's groups, each listed by `GET /projects/{project}/tasks?queue_group=`.
+         */
+        QueueSummary: {
+            /** Groups */
+            groups: components["schemas"]["QueueGroupCount"][];
+            hold?: components["schemas"]["Hold"] | null;
+            /**
+             * Open Tasks
+             * @default 0
+             */
+            open_tasks: number;
+            /**
+             * Optimistic
+             * @default 0
+             */
+            optimistic: number;
+        };
+        /**
          * QueuedMessage
          * @description A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end.
          */
@@ -6164,6 +6240,15 @@ export interface components {
             dedupe_key?: string | null;
             /** Project */
             project?: string | null;
+        };
+        /**
+         * RelatedTask
+         * @description Another task of the project a row names: one it waits on, or one that waits on it.
+         */
+        RelatedTask: {
+            /** Key */
+            key: string;
+            shown_state: components["schemas"]["ShownState"];
         };
         /**
          * ReleaseIn
@@ -7300,6 +7385,12 @@ export interface components {
             /** Variant */
             variant?: string | null;
         };
+        /**
+         * ShownState
+         * @description A task's one state as the UI shows it (`ui-tasks.md`, Task state), decided from its runs too.
+         * @enum {string}
+         */
+        ShownState: "idea" | "planning" | "planned" | "ready" | "running" | "needs_you" | "in_review" | "done" | "dropped" | "closed";
         /** SignInCodeOut */
         SignInCodeOut: {
             /** Code */
@@ -7835,8 +7926,12 @@ export interface components {
         TaskDetail: {
             /** Acceptance Criteria */
             acceptance_criteria: string[];
+            /** After */
+            after?: string[];
             /** Blocked By */
             blocked_by: string[];
+            /** Blocks */
+            blocks?: string[];
             /** Body */
             body: string;
             /** Close Reason */
@@ -7873,6 +7968,8 @@ export interface components {
             /** Max Failed Runs */
             max_failed_runs?: number | null;
             needs?: components["schemas"]["TaskNeeds"] | null;
+            /** Optimistic Position */
+            optimistic_position?: number | null;
             /** Parent */
             parent: string | null;
             planned_by?: components["schemas"]["PlannedBy"] | null;
@@ -7881,6 +7978,8 @@ export interface components {
             /** Priority */
             priority: string;
             queue?: components["schemas"]["TaskQueue"] | null;
+            /** Related */
+            related?: components["schemas"]["RelatedTask"][];
             /** Runs */
             runs: components["schemas"]["RunOut"][];
             schedule?: components["schemas"]["TaskSchedule"] | null;
@@ -7961,8 +8060,12 @@ export interface components {
          *     stay for API readers.
          */
         TaskOut: {
+            /** After */
+            after?: string[];
             /** Blocked By */
             blocked_by: string[];
+            /** Blocks */
+            blocks?: string[];
             /** Close Reason */
             close_reason?: string | null;
             /** Closed At */
@@ -7996,6 +8099,8 @@ export interface components {
             last_work_run?: components["schemas"]["TaskRun"] | null;
             /** Max Failed Runs */
             max_failed_runs?: number | null;
+            /** Optimistic Position */
+            optimistic_position?: number | null;
             /** Parent */
             parent: string | null;
             /** Position */
@@ -8003,6 +8108,8 @@ export interface components {
             /** Priority */
             priority: string;
             queue?: components["schemas"]["TaskQueue"] | null;
+            /** Related */
+            related?: components["schemas"]["RelatedTask"][];
             schedule?: components["schemas"]["TaskSchedule"] | null;
             state: components["schemas"]["TaskState"];
             /** Sub Issues */
@@ -8022,6 +8129,20 @@ export interface components {
             url: string | null;
             /** Waiting On */
             waiting_on?: string[];
+        };
+        /**
+         * TaskPage
+         * @description A page of the project's tasks matching a filter, and how many match it.
+         */
+        TaskPage: {
+            /** Closed */
+            closed: number;
+            /** Open */
+            open: number;
+            /** Tasks */
+            tasks: components["schemas"]["TaskOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * TaskQueue
@@ -8074,6 +8195,11 @@ export interface components {
              */
             next_fire_from: "temporal" | "cron";
         };
+        /**
+         * TaskSort
+         * @enum {string}
+         */
+        TaskSort: "queue" | "priority" | "newest" | "oldest" | "title" | "cost" | "closed";
         /**
          * TaskState
          * @enum {string}
@@ -11396,12 +11522,82 @@ export interface operations {
             };
         };
     };
+    task_labels_api_v1_projects__project__task_labels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_queue_api_v1_projects__project__task_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tasks_api_v1_projects__project__tasks_get: {
         parameters: {
             query?: {
                 /** @description The mirror's open tasks, its closed ones, or both */
                 scope?: "open" | "closed" | "all";
                 state?: components["schemas"]["TaskState"] | null;
+                /** @description Its one state as the UI shows it */
+                shown_state?: components["schemas"]["ShownState"] | null;
+                /** @description Its group in the Queue view */
+                queue_group?: components["schemas"]["QueueGroup"] | null;
+                /** @description Only the scheduled tasks, or only the others */
+                scheduled?: boolean | null;
+                /** @description Only these keys, case-insensitive */
+                key?: string[];
                 type?: string | null;
                 complexity?: string | null;
                 priority?: string | null;
@@ -11411,9 +11607,11 @@ export interface operations {
                 text?: string | null;
                 /** @description Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all */
                 closed_since?: string | null;
+                /** @description `closed` for `scope` closed, else `queue`, when omitted */
+                sort?: components["schemas"]["TaskSort"] | null;
                 /** @description At most this many tasks, from `offset` */
-                limit?: number | null;
-                /** @description The tasks to skip, with `limit` */
+                limit?: number;
+                /** @description The tasks to skip */
                 offset?: number;
             };
             header?: never;
@@ -11430,7 +11628,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskOut"][];
+                    "application/json": components["schemas"]["TaskPage"];
                 };
             };
             /** @description Validation Error */

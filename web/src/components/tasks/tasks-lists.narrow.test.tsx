@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FinishedView } from "@/components/tasks/finished-tasks";
 import { ScheduledTasks } from "@/components/tasks/tasks-scheduled";
 import { NARROW_QUERY } from "@/lib/narrow";
-import { task } from "@/test/fixtures";
+import { task, taskPage } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -32,7 +32,9 @@ const TOTALS = {
 
 function serve(row: ReturnType<typeof task>) {
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([row])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([row])),
+    ),
     http.get("/api/v1/projects/{project}/tracker", ({ response }) =>
       response(200).json({ task_source_type: "github", tasks_url: null, search_url: null }),
     ),

@@ -15,7 +15,7 @@ Both write only the values that moved.
 from collections.abc import Iterable
 
 from fact.api.mirror.affected import Reader, chunks, lists_any, lowered, reachable, waiters, waiting_set
-from fact.api.mirror.compute import Rows, computed_waiting_on, effective_priorities, load, recompute
+from fact.api.mirror.compute import Rows, effective_priorities, load, recompute, set_blocking
 from fact.api.mirror.store import delete
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
@@ -67,8 +67,7 @@ async def _some(session: AsyncSession, changed: set[str], referenced: set[str]) 
     rows = reader.found
     before = {k: list(rows[k].waiting_on or []) for k in waiting}
     for key in waiting:
-        if rows[key].waiting_on != (value := computed_waiting_on(rows[key], rows)):
-            rows[key].waiting_on = value
+        set_blocking(rows[key], rows)
     await session.flush()  # the reverse lookups of `waiters` read what each row waits on now
     reached = await reachable(reader, changed | referenced | waiting, before)
     scope = reached | await waiters(reader, reached)

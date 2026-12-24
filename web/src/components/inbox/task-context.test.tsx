@@ -9,6 +9,7 @@ import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { TaskContext } from "@/components/inbox/task-context";
+import { taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // The inbox item's Task section: a task the API does not give shows an error, never a spinner that waits on.
@@ -16,7 +17,9 @@ import { http, server } from "@/test/server";
 // the API refuses a key it cannot parse (422), as it did the seed's `task:seed-running`
 function serveRefusal() {
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
       response(422).json({
         detail: [{ loc: ["path", "key"], msg: "not a task key", type: "value_error" }],

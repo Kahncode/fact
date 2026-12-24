@@ -69,7 +69,7 @@ The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](tas
 
 **Queue** shows what runs, what is next in the scheduler's own order, and what is held, by reason. An idea, a planned task and a scheduled task between fires are in no group. What holds the whole project is said once, not on each row.
 
-**All tasks** searches and filters in the browser, and **Finished** in the API, page by page. A closed planning session's task shows only under Done or Dropped. **Scheduled** lists the scheduled tasks; running ones come first, then due ones, then by next fire. The next fire is Temporal's own, else computed from the cron.
+Every group of the Queue, **All tasks** and **Finished** load 30 rows at a time as you scroll, searched, filtered, ordered and counted by the API ([task lists](task-lists.md)), so their tables do not sort by a header. A closed planning session's task shows only under Done or Dropped. **Scheduled** lists the scheduled tasks; running ones come first, then due ones, then by next fire. The next fire is Temporal's own, else computed from the cron.
 
 Rows have no actions, so a run starts only where the task is in view.
 

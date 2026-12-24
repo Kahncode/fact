@@ -26,7 +26,12 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
         "test_internal_tasks.test_labels_go_only_to_an_internal_task_with_a_row",
     ],
+    ("/api/v1/projects/{project}/task-queue", "GET"): [
+        "test_task_pages.test_the_queue_numbers_the_first_ready_tasks_and_lists_the_rest_without_a_position",
+    ],
+    ("/api/v1/projects/{project}/task-labels", "GET"): ["test_project_tasks.test_filters_narrow_the_list"],
     ("/api/v1/projects/{project}/tasks", "GET"): [
+        "test_task_pages.test_any_filter_reads_one_page_of_rows_and_counts_every_match",
         "test_project_tasks.test_each_open_task_gets_its_state_and_place_in_the_queue",
         "test_project_tasks.test_filters_narrow_the_list",
     ],

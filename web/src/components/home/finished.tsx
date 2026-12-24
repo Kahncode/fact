@@ -27,7 +27,7 @@ function useLatest(projects: readonly string[]) {
       },
       rows: lists
         .flatMap((list, index) =>
-          (list.data ?? []).map((task) => ({ project: projects[index] ?? "", task })),
+          (list.data?.tasks ?? []).map((task) => ({ project: projects[index] ?? "", task })),
         )
         .sort((a, b) => closedAt(b) - closedAt(a))
         .slice(0, HOME_SHOWN),

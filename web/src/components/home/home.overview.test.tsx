@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { seed } from "@/components/home/home.fixtures";
 import { UserHome } from "@/components/home/user-home";
-import { notification, task } from "@/test/fixtures";
+import { notification, task, taskPage } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -22,13 +22,15 @@ function seedNeeds(count: number, chats: Schemas["ChatOut"][]) {
     http.get("/api/v1/chats", ({ response }) => response(200).json(chats)),
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json(
-        keys.map((key, at) =>
-          task({
-            key,
-            id: String(at + 1),
-            title: `Task ${String(at + 1)}`,
-            effective_priority: at === count - 1 ? "urgent" : "low",
-          }),
+        taskPage(
+          keys.map((key, at) =>
+            task({
+              key,
+              id: String(at + 1),
+              title: `Task ${String(at + 1)}`,
+              effective_priority: at === count - 1 ? "urgent" : "low",
+            }),
+          ),
         ),
       ),
     ),

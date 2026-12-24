@@ -4,11 +4,12 @@ Narrow reads of the task mirror for the scheduler and the Tasks page: the rows a
 The rules stay in Python (`fact.api.mirror.compute`); SQL only narrows the rows they run over, to a superset of the
 answer, so a rule applied to what is read answers as it would over every row:
 
-- `ready_rows`: the open full rows of some projects that may be ready (an internal task, or an issue whose labels name
-  `fact:ready`), what `compute.is_ready` then decides on.
-- `with_ancestors`: those rows and every ancestor they reach, read a generation at a time, what
+- `with_ancestors`: some rows and every ancestor they reach, read a generation at a time, what
   `compute.not_ready_ancestor` walks.
-- `with_references`: also each row's sub-issues and the dependencies it waits on, what the Tasks page shows of them.
+- `with_references`: some rows and their sub-issues, what the Tasks page shows of them.
+- `with_blockers`: some rows, their ancestors and the dependencies they wait on, what says whether a human task is due.
+- `previewed_rows`: a project's first tasks the scheduler offers, held or not, in start order, and `offered_counts` how
+  many there are: what the preview shows.
 - `candidate_rows`: a page of a project's rows nothing obvious holds, in start order, what `start_next` picks from: it
   reads a few pages at most, however many tasks are ready.
 
@@ -16,9 +17,10 @@ The mirror keeps every closed task and grows with every project, so a read of it
 view grows without bound, and on the hosted factory crossed the database's egress quota.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from fact.api.mirror.compute import MAX_ANCESTORS, Rows, labels_name
+from fact.api.mirror.conditions import Condition, empty, offered, running, start_order_sql
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.store import find_many
 from fact.core.enums import RunStatus
@@ -27,25 +29,8 @@ from fact.core.models import Project, Run
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.base import INTERNAL_PREFIX
 from fact.core.tasks.github_fields import READY_LABEL
-from fact.core.types import PRIORITIES
-from sqlalchemy import ColumnElement, String, and_, case, cast, exists, func, not_, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-
-async def ready_rows(session: AsyncSession, projects: Iterable[str], *, key: str | None = None) -> list[MirroredTask]:
-    """Read the open full rows of `projects` (task `key` alone when given) that may be ready: a superset of `is_ready`."""
-    names = sorted(set(projects))
-    if not names:
-        return []
-    query = select(MirroredTask).where(
-        MirroredTask.project.in_(names),
-        MirroredTask.minimal.is_(False),
-        MirroredTask.state == "open",
-        or_(MirroredTask.key.startswith(INTERNAL_PREFIX, autoescape=True), labels_name(READY_LABEL)),
-    )
-    if key is not None:
-        query = query.where(func.lower(MirroredTask.key) == key.lower())
-    return list(await session.scalars(query))
 
 
 async def _add(session: AsyncSession, found: Rows, keys: Iterable[str], asked: set[str]) -> list[MirroredTask]:
@@ -70,38 +55,19 @@ async def with_ancestors(session: AsyncSession, rows: Iterable[MirroredTask], as
 
 
 async def with_references(session: AsyncSession, rows: Iterable[MirroredTask]) -> Rows:
-    """`rows` with their ancestors, sub-issues and the dependencies they wait on: what the Tasks page reads of them."""
-    rows = list(rows)
-    asked: set[str] = set()
-    found = await with_ancestors(session, rows, asked)
-    referenced = [k for r in rows for k in [*(r.sub_issues or []), *(r.waiting_on or [])]]
-    await _add(session, found, referenced, asked)
+    """`rows` with their sub-issues, what the Tasks page reads of other rows."""
+    found: Rows = {r.key.lower(): r for r in rows}
+    await _add(session, found, [k for r in list(found.values()) for k in r.sub_issues or []], set())
     return found
 
 
-async def project_rows(session: AsyncSession, project: str, states: Iterable[str]) -> list[MirroredTask]:
-    """Read the project's full rows in `states` (`open`, `closed`)."""
-    query = select(MirroredTask).where(
-        MirroredTask.project == project, MirroredTask.minimal.is_(False), MirroredTask.state.in_(sorted(set(states)))
-    )
-    return list(await session.scalars(query))
-
-
-def _empty(column: ColumnElement[object]) -> ColumnElement[bool]:
-    """Whether a JSON list column is empty: stored `[]` (or null, which the rules read as empty)."""
-    return or_(column.is_(None), cast(column, String).in_(["[]", "null"]))
-
-
-def start_order_sql() -> list[ColumnElement[object]]:
-    """
-    `fact.core.scheduler.start_order` in SQL: effective priority, an internal task after every issue, then the key.
-
-    Within a repository a key's length then its text is the issue number's order; across repositories it is close
-    enough, as the candidates are put in `start_order` again once read.
-    """
-    rank = case({p: i for i, p in enumerate(PRIORITIES)}, value=MirroredTask.effective_priority, else_=len(PRIORITIES))
-    internal = case((MirroredTask.key.startswith(INTERNAL_PREFIX, autoescape=True), 1), else_=0)
-    return [rank, internal, func.length(MirroredTask.key), MirroredTask.key]
+async def with_blockers(session: AsyncSession, rows: Iterable[MirroredTask]) -> Rows:
+    """`rows` with their ancestors and the dependencies they wait on: what `compute.human_waits_on` reads of them."""
+    rows = list(rows)
+    asked: set[str] = set()
+    found = await with_ancestors(session, rows, asked)
+    await _add(session, found, [k for r in rows for k in r.waiting_on or []], asked)
+    return found
 
 
 def _run_in_progress() -> ColumnElement[bool]:
@@ -112,6 +78,20 @@ def _run_in_progress() -> ColumnElement[bool]:
             Run.task_key == MirroredTask.key, Project.name == MirroredTask.project, Run.status != RunStatus.FINISHED
         )
     )
+
+
+async def previewed_rows(session: AsyncSession, project: str, *, limit: int) -> list[MirroredTask]:
+    """Read the project's first `limit` tasks the scheduler offers, held or not, in start order."""
+    query = select(MirroredTask).where(MirroredTask.project == project, offered(), not_(running()))
+    return list(await session.scalars(query.order_by(*start_order_sql()).limit(limit)))
+
+
+async def offered_counts(session: AsyncSession, projects: Collection[str], *where: Condition) -> dict[str, int]:
+    """Count the tasks the scheduler offers in each of `projects`, held or not (those matching `where`)."""
+    query = select(MirroredTask.project, func.count(MirroredTask.id)).where(
+        MirroredTask.project.in_(sorted(projects)), offered(), not_(running()), *where
+    )
+    return {str(name): int(count) for name, count in await session.execute(query.group_by(MirroredTask.project))}
 
 
 async def candidate_rows(session: AsyncSession, project: str, *, offset: int, limit: int) -> list[MirroredTask]:
@@ -130,7 +110,7 @@ async def candidate_rows(session: AsyncSession, project: str, *, offset: int, li
             MirroredTask.state == "open",
             or_(MirroredTask.key.startswith(INTERNAL_PREFIX, autoescape=True), issue_ready),
             not_(labels_name(NEEDS_HUMAN)),
-            _empty(MirroredTask.waiting_on),
+            empty(MirroredTask.waiting_on),
             not_(_run_in_progress()),
         )
         .order_by(*start_order_sql())

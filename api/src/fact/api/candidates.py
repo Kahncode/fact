@@ -14,13 +14,17 @@ with a run in progress and holds a failure-capped one
 
 `candidates` is a project's first `CANDIDATES` tasks nothing holds, in start order (`fact.core.start_queue.start_order`: effective priority, then id). It reads them a page
 at a time (`fact.api.mirror.reads.candidate_rows`, which leaves out in SQL what holds a task by itself), a few pages at
-most, so a pass costs the same however many tasks are ready. The mirror may be stale: `start_next` re-reads each
+most, so a pass costs the same however many tasks are ready. The preview (`ready_tasks`) reads its first `PREVIEWED`
+ready tasks the same way, held ones included, and counts the others. The mirror may be stale: `start_next` re-reads each
 before starting it.
 """
 
+from collections import Counter
+
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, not_ready_ancestor
-from fact.api.mirror.reads import candidate_rows, ready_rows, with_ancestors
+from fact.api.mirror.reads import candidate_rows, offered_counts, previewed_rows, with_ancestors
+from fact.api.mirror.store import find
 from fact.api.open_chats import chat_runs, may_hold_chat
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import Member, catalog, members
@@ -40,7 +44,7 @@ CANDIDATES = 10  # offered per project and `start_next`; each is re-read in turn
 PAGE = 2 * CANDIDATES  # rows read at a time
 MAX_PAGES = 10  # a project's rows read per `start_next` at most: the scheduler need not be perfect, it must scale
 
-Ready = dict[str, list[ReadyTask]]  # by project
+PREVIEWED = 50  # a project's first ready tasks the preview reads, held ones included
 
 log = get_logger(__name__)
 
@@ -54,7 +58,7 @@ def _own_hold(row: MirroredTask, gated_by: str | None) -> Hold | None:
     return Hold.DEPENDENCY if row.waiting_on else None
 
 
-def _project_hold(member: Member) -> Hold | None:
+def project_hold(member: Member) -> Hold | None:
     if member.paused:
         return Hold.PAUSED
     if member.over_budget:
@@ -80,7 +84,7 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         effective_priority=row.effective_priority,  # type: ignore[arg-type]
         waiting_on=list(row.waiting_on or []),
         gated_by=gated_by,
-        hold=_project_hold(member) or own,
+        hold=project_hold(member) or own,
         task_hold=own,
         route_called_at=row.route_called_at,
         incompatible=member.incompatible,
@@ -129,14 +133,11 @@ def _chat_held(task: ReadyTask) -> ReadyTask:
     return task.model_copy(update={"hold": task.hold or Hold.CHAT_OPEN, "task_hold": Hold.CHAT_OPEN})
 
 
-async def _ready(settings: Settings, session: AsyncSession, found: list[Member], key: str | None = None) -> Ready:
-    """Each member's ready tasks (only task `key` when given) in start order, each with its hold; none a history drops."""
-    by_project = {m.project: m for m in found}
-    tasks = await _with_holds(settings, session, await ready_rows(session, by_project, key=key), by_project)
-    grouped: Ready = {m.project: [] for m in found}
-    for task in sorted(tasks, key=start_order):
-        grouped[task.project].append(task)
-    return grouped
+async def held_tasks(
+    settings: Settings, session: AsyncSession, member: Member, rows: list[MirroredTask]
+) -> list[ReadyTask]:
+    """Return those of the project's `rows` the scheduler offers, in start order, each with its hold."""
+    return sorted(await _with_holds(settings, session, rows, {member.project: member}), key=start_order)
 
 
 async def candidates(settings: Settings, session: AsyncSession, member: Member) -> list[ReadyTask]:
@@ -147,7 +148,7 @@ async def candidates(settings: Settings, session: AsyncSession, member: Member) 
     not ready, the failure cap) offers none this time, rather than a pass reading every ready task.
     """
     found: list[ReadyTask] = []
-    if _project_hold(member) is not None:  # a held project's tasks are all held
+    if project_hold(member) is not None:  # a held project's tasks are all held
         return found
     for page in range(MAX_PAGES):
         rows = await candidate_rows(session, member.project, offset=page * PAGE, limit=PAGE)
@@ -161,16 +162,28 @@ async def candidates(settings: Settings, session: AsyncSession, member: Member) 
 
 async def still_ready(settings: Settings, session: AsyncSession, member: Member, key: str) -> bool:
     """Whether task `key` is still one nothing holds, by the mirror as it is now (after a re-read)."""
-    ready = await _ready(settings, session, [member], key)
-    return any(t.task_key.lower() == key.lower() and t.hold is None for t in ready[member.project])
+    row = await find(session, key)
+    return row is not None and any(t.hold is None for t in await held_tasks(settings, session, member, [row]))
 
 
-async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
-    """Every project's ready tasks with their holds, each pool's load, and the runs asking for a slot."""
-    active, found = await active_by_project(session), await members(settings, session)
-    ready = await _ready(settings, session, found)
-    tasks = [t for member in found for t in ready[member.project]]
+async def ready_tasks(settings: Settings, session: AsyncSession, found: list[Member] | None = None) -> ReadyTasks:
+    """
+    Return each project's first `PREVIEWED` ready tasks in start order, with their holds, and how many more it has.
+
+    With them each pool's load and the runs asking for a slot; of `found` alone when given, else of every project.
+    """
+    found = await members(settings, session) if found is None else found
+    active, by_project = await active_by_project(session), {m.project: m for m in found}
+    rows = [row for m in found for row in await previewed_rows(session, m.project, limit=PREVIEWED)]
+    tasks = sorted(await _with_holds(settings, session, rows, by_project), key=lambda t: (t.project, start_order(t)))
+    read = Counter(row.project for row in rows)
+    full = [name for name, count in read.items() if name is not None and count == PREVIEWED]
+    ready = await offered_counts(session, full) if full else {}
+    more = {name: count - PREVIEWED for name, count in ready.items()}
     pools = await pool_loads(session, catalog(found))
-    projects = [ProjectLoad(project=m.project, active=active.get(m.project, 0)) for m in found]
+    projects = [
+        ProjectLoad(project=m.project, active=active.get(m.project, 0), more_ready=more.get(m.project, 0))
+        for m in found
+    ]
     requests = await slot_requests(session, [m.project for m in found])
     return ReadyTasks(tasks=tasks, projects=projects, pools=pools, requests=requests)

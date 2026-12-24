@@ -68,7 +68,7 @@ async def test_typing_prepares_one_session_with_no_task_or_run_and_the_first_mes
     assert spec.workflow == "plan"
     assert {repo.branch for repo in spec.run.repos} == {PREPARED_BRANCH}  # until the message names its task
     assert await _runs(app) == 0
-    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()
+    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()["tasks"]
     assert listed == []  # no task either
 
     first = await new_task(client)

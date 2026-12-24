@@ -6,12 +6,15 @@ import { SCHEDULED } from "@/components/tasks/task-detail.fixtures";
 import { VIEWER_HINT } from "@/lib/access";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
+import { taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 test("a scheduled task's page shows its schedule, and Run now starts it though it is not due", async () => {
   const started: string[] = [];
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.post("/api/v1/runs", async ({ request, response }) => {
       started.push((await request.json()).task_key);
       return response(201).json({
@@ -54,7 +57,9 @@ test.each([
     const sent: string[] = [];
     const task = { ...SCHEDULED, labels: on ? [] : ["fact:planned"] };
     server.use(
-      http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+      http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+        response(200).json(taskPage([])),
+      ),
       http.post("/api/v1/projects/{project}/tasks/{key}/ready", ({ params, response }) => {
         sent.push(`ready ${params.key}`);
         return response(200).json(task);
@@ -79,7 +84,9 @@ test.each([
 
 test("a viewer sees a scheduled task's switch off with why", async () => {
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
   );
   renderWithRouter(asSignedIn("read", <TaskDetail project="acme" task={SCHEDULED} />));
 

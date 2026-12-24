@@ -103,7 +103,7 @@ async def test_the_task_list_reads_the_next_fire_from_the_temporal_schedule(
     await _sync(app, temporal)
     app.state.temporal = LocalTemporal(temporal)
 
-    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()
+    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()["tasks"]
 
     schedule = next(t["schedule"] for t in listed if t["key"] == KEY)
     described = await temporal.get_schedule_handle(SCHEDULE_ID).describe()
