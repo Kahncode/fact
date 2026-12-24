@@ -78,7 +78,9 @@ const TASK_PAGE_PARTS = (() => {
 
   const section = (term, value) => `<div><dt>${term}</dt><dd>${value}</dd></div>`;
   const NONE = muted("None");
-  const keys = (list, state = "Ready") => (list?.length ? `<ul>${list.map((k) => `<li>${Array.isArray(k) ? `${taskRef(k[0], ["task", state])} <span class="n">${k[1]}</span>` : taskRef(k, ["task", state])}</li>`).join("")}</ul>` : NONE);
+  /** A section's tasks: past six, the first five and a button showing them all. */
+  const keys = (list, state = "Ready") => (list?.length > 6 ? keyRows(list.slice(0, 5), state) + btn(`Show all ${list.length}`, { variant: "link", size: "sm" }) : keyRows(list, state));
+  const keyRows = (list, state) => (list?.length ? `<ul>${list.map((k) => `<li>${Array.isArray(k) ? `${taskRef(k[0], ["task", state])} <span class="n">${k[1]}</span>` : taskRef(k, ["task", state])}</li>`).join("")}</ul>` : NONE);
   const choice = (value, danger = false) => select(value, { size: "" }).replace('class="fx-field "', `class="fx-field sm${danger ? " danger" : ""}"`);
   const readySwitch = (on, hints) => `<div class="fx-switch ${on ? "on" : ""}"><span>${on ? "Ready" : "Planned"}<span class="cap"> · ${on ? hints[0] : hints[1]}</span></span><span class="track"></span></div>`;
   const totals = (t) => {
