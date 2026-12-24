@@ -28,7 +28,7 @@ has one, counts the runs holding one of its slots, on every machine of the pool.
    heartbeat.
 
 It grants or starts at most one; `start_ready` calls it until it does neither. Callers (`start_ready`): a run ending
-(`run_ended`, which first holds an issue that reached the failure cap, then starts the analyses it was the last score of), a hydrate that changed a task, a runner whose
+(`run_ended`, which first holds an issue that reached the failure cap, then starts the analyses whose runs are all scored), a hydrate that changed a task, a runner whose
 heartbeat brought a pool's capacity back or is the first after a pause's end or 00:00 UTC, which ends a budget's hold
 (`PUT /runner/heartbeat`), a person clearing a pool's pause (`DELETE
 /pools/{project}/{pool}/pause`), the end of each task sync pass (`start_all`),

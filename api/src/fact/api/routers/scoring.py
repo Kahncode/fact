@@ -3,8 +3,8 @@ Scorers' routes (`docs/spec/experiments.md`, Scorers; `fact.core.scorers`).
 
 - `POST /api/v1/projects/{project}/scorers/{name}/score` (**Score past runs**, `project(write)`, audited
   `scorer.score`): stores a date range with the scorer's version, so the scorer scores once the runs that ended in
-  it and that this version has not scored; then the project's pool is filled, which starts a scoring run when nothing else waits
-  (`fact.api.scoring_starts`). Answers how many runs wait for the scorer now (at most `WAITING_SHOWN`).
+  it and that this version has not scored; then the project's pool is filled, which starts a scoring run when
+  nothing else waits (`fact.api.scoring_starts`). Answers how many runs wait for the scorer now (at most `WAITING_SHOWN`).
 - `GET /api/v1/projects/{project}/scorers` (`project(read)`, anyone on a public project): the project's scorers still defined, by name, each with
   its scores, what it runs as, what asks for it, the runs it scored and its cost (`fact.api.scorer_list`), for Improve's
   Scorers view.

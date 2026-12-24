@@ -180,7 +180,7 @@ export function ExperimentActions({
     },
   });
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-start gap-1">
       <div className="flex flex-wrap gap-2">
         <Button writes variant="secondary" disabled={!experiment.declared} onClick={onRun}>
           <Icon name="start" />
