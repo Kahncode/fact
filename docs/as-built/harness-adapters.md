@@ -110,7 +110,7 @@ Why: a skill and `/compact` were checked by hand in `claude -p` with the message
 
 ### Sign-in and configuration
 
-Codex signs in with a ChatGPT plan's login, else `CODEX_API_KEY`. The login is `codex/auth.json` in the runner home, or `pools/<project>.<pool>/codex/auth.json` for one pool alone (`fact.core.runner_home.login_files`). When it is there the session gets no key. A session with neither ends `credential_error` before it starts.
+Codex signs in with a ChatGPT plan's login, else `CODEX_API_KEY`. The login is `codex/auth.json` in the runner home, or `pools/<project>.<pool>/codex/auth.json` for one pool alone (`fact.core.runner_home.login_files`). When one signs the pool in, the session gets no key. A pool whose own API key was given to the questions of `join` or `configure`, not in an `--env-file`, is kept from the shared login (`fact.core.runner_home.held_login`; [the CLI](factory-cli.md#joining-and-leaving-a-pool)). A session with neither ends `credential_error` before it starts.
 
 `fact runner join` makes the file ([factory CLI](factory-cli.md#joining-and-leaving-a-pool)), and Codex alone refreshes it. The runner names it in `FACT_HARNESS_LOGIN`, and the harness puts a symlink to it in the session's `CODEX_HOME` (`harness/src/fact/harness/codex/login.py`). Codex writes a refresh through the link, with its lock beside the real file, so all the machine's sessions share one login. On Windows a symlink needs Developer Mode; without it the session ends `credential_error`, saying so.
 
