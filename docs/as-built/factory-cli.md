@@ -153,6 +153,7 @@ The runner home is `FACT_DATA_DIR`, else `%LOCALAPPDATA%\fact` on Windows, `~/Li
 - `fact.yaml`: the API's URL, `runner.slots` for the whole machine, and `runner.pools`, each entry naming the variable of its token. It never holds a token.
 - `.env`: the pool tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares.
 - `pools/<project>.<pool>.env`: a pool's own secrets.
+- `codex/auth.json`, or `pools/<project>.<pool>/codex/auth.json` for one pool alone: a Codex login, which nothing creates yet ([harness adapters](harness-adapters.md#sign-in-and-configuration-1)).
 
 A harness's secret is read from the pool's file, then `.env`, then the environment.
 

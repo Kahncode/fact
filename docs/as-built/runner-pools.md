@@ -163,7 +163,7 @@ A session the account refused (any harness ending `rate_limited`) hands the watc
 
 With `stream`, a restarted runner knows nothing until its next agent step.
 
-When every pool has `ANTHROPIC_API_KEY` and no `CLAUDE_CODE_OAUTH_TOKEN` there is no Claude subscription to watch: the watch ignores Claude's windows, never reads the endpoint, and writes no pause for a refused session. It still watches a Codex subscription, whose used up window pauses the pools by itself.
+When the runner's shared secrets and those of every pool it serves have `ANTHROPIC_API_KEY` and no `CLAUDE_CODE_OAUTH_TOKEN`, there is no Claude subscription to watch: the watch ignores Claude's windows, never reads the endpoint, and writes no pause for a refused session. It still watches a Codex subscription, whose used up window pauses the pools by itself.
 
 A Codex session signed in with `CODEX_API_KEY` alone reports no window, so nothing of it is watched. There is no endpoint read for Codex.
 
