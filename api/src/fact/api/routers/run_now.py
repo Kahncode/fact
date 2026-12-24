@@ -6,7 +6,7 @@ A project's `member` starts its runs (Run now): the route's policy is `write` on
 project is not found. The fields only the factory's own processes set (`FACTORY_FIELDS`: a scheduled start, overriding
 dependencies, no handoff note) are a factory admin's or the service's alone.
 
-A start in a quiet project waits for a runner to serve it (`fact.api.waiting_starts`): `start_next` is called after the
+A start in a project quiet until now waits for a runner to serve it (`fact.api.waiting_starts`): `start_next` is called after the
 response, as its runners may still be there.
 """
 

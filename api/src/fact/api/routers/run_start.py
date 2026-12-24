@@ -21,7 +21,7 @@ from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input
 from fact.api.forced_starts import with_forced
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
-from fact.api.quiet import project_is_quiet
+from fact.api.quiet import awaits_runner
 from fact.api.route_start import routed_start
 from fact.api.run_start import (
     run_input,
@@ -36,7 +36,7 @@ from fact.api.sync.catch_up import before_start
 from fact.api.task_branches import start_handoff
 from fact.api.temporal import connect_temporal
 from fact.api.upgrade_hold import refuse_if_held, refuse_if_unserved
-from fact.api.waiting_starts import WaitingStart, fill, wait
+from fact.api.waiting_starts import WaitingStart, fill, put_back, wait, was_asked
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
 from fact.core.benchmarks import Forced
@@ -83,7 +83,7 @@ class RunStarted(BaseModel):
     project: str
     # the key of the pool it starts on; None: a restart, which waits for a slot, or a run that waits for a runner
     pool: str | None = None
-    # its project was quiet: the run starts once a runner serves the project again, its workflow ("") known then
+    # its project is quiet, or was: the run starts once a runner serves the project again, its workflow ("") known then
     # (for the routes that start it, not in their answer)
     waiting: bool = Field(default=False, exclude=True)
 
@@ -128,7 +128,8 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     its project's here (`fact.api.start_pools`), a restart's as it is granted its slot.
 
     A person's start in a quiet project catches it up from GitHub first (`fact.api.sync.catch_up`), and one that must
-    be routed waits for a runner to serve the project (`fact.api.waiting_starts`); `waiting` is the run that waited.
+    be routed waits for a runner to serve the project (`fact.api.waiting_starts`), also once it woke and until one
+    does. `waiting` is the run that waited, which waits again when Temporal does not take it.
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
@@ -139,8 +140,8 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
     found = await with_forced(session, found, forced=forced, benchmark=benchmark, restart_of=body.restart_of)
     start_pools(found)
-    if by_hand and found.workflow is None and await project_is_quiet(session, found.ref.name):
-        asked = WaitingStart(override_deps=body.override_deps, handoff=body.handoff)
+    asked = WaitingStart(override_deps=body.override_deps, handoff=body.handoff)
+    if by_hand and found.workflow is None and await awaits_runner(session, found.ref.name):
         run = await wait(settings, session, found, asked, user=user, author=author, instructions=body.instructions)
         name, reserved = found.ref.name, run.workflow_id
         return RunStarted(run_id=run.id, workflow_id=reserved, workflow_type="", project=name, waiting=True)
@@ -170,6 +171,8 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)
     await session.commit()
     run_id = prepared.run_id if prepared else None
+    again = asked if waiting else None  # what a start that waited waits with again when Temporal does not take it
+    maybe_started = waiting is not None and await was_asked(session, waiting)
     for _ in range(RESERVE_ATTEMPTS):
         run = (
             await fill(session, waiting, found, wf_type, pool.name)
@@ -223,12 +226,14 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
             queue = builtin_queue(found.ref.name) if found.built_in else workflow_queue(found.ref.name)
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=queue, **pin)
         except WorkflowAlreadyStartedError:
+            if maybe_started:  # an earlier try timed out here and did reach Temporal: it is this run's workflow
+                break
             await _mark_start_failed(
                 session, run, found
             )  # the id is taken in Temporal only: keep it used, take the next
             continue
         except Exception as exc:
-            await _mark_start_failed(session, run, found)
+            await (put_back(session, run, again) if again else _mark_start_failed(session, run, found))
             if isinstance(exc, RPCError):
                 raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Temporal refused the start: {exc}") from exc
             raise

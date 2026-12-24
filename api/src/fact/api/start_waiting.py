@@ -42,11 +42,10 @@ async def start_waiting(state: State, project: str) -> RunStarted | None:
                 return await start_task(state, body, session, user=user, forced=forced, waiting=run_id)
             except HTTPException as exc:
                 await session.rollback()
-                if (
-                    isinstance(exc, NotServedError)
-                    or exc.status_code in TRY_AGAIN
-                    or await start_hold(session, project)
-                ):
+                if isinstance(exc, NotServedError):  # nor would the others' `route` calls be taken
+                    log.info("starts_wait_for_runner", project=project, runs=len(waiting), detail=exc.detail)
+                    return None
+                if exc.status_code in TRY_AGAIN or await start_hold(session, project):
                     log.info("start_still_waiting", run_id=run_id, project=project, detail=exc.detail)
                     continue
                 log.warning("waiting_start_refused", run_id=run_id, project=project, detail=exc.detail)

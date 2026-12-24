@@ -44,7 +44,7 @@ A built-in run, as an AI edit is, is its project's own run, so its project's tok
 
 Some routes are about the pools a runner serves: its projects, active runs, ended runs, versions in use, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 
-`GET /api/v1/runner/projects` lists the projects that own the runner's pools. Each has its `status`. An `onboarding` project is listed so `fact runner join` takes its pool's token while it is set up; the runner loads it once it is active. A [quiet project](scheduler.md#a-quiet-project) is left out, so its runners stop serving it, unless `include_quiet` is set: `fact runner join` checks its token there.
+`GET /api/v1/runner/projects` lists the projects that own the runner's pools. Each has its `status`. An `onboarding` project is listed so `fact runner join` takes its pool's token while it is set up; the runner loads it once it is active. A [quiet project](scheduler.md#a-quiet-project) is left out 15 minutes after its last run ended, so its runners stop serving it, unless `include_quiet` is set: `fact runner join` checks its token there.
 
 `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of those projects, for the runner's keep-awake. Why all of them rather than the runs it holds: a machine must not sleep with a run of its pool still queued.
 

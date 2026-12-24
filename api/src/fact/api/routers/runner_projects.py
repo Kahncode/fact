@@ -36,7 +36,7 @@ from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
 from fact.api.notification_resolve import key_prefix, resolve
 from fact.api.projects import registered, registered_ref
-from fact.api.quiet import quiet_projects
+from fact.api.quiet import leave_out
 from fact.api.routers.notifications import NotificationCreate, record_notification
 from fact.api.routers.projects import find_project
 from fact.api.routers.scheduler import ActiveRuns
@@ -119,12 +119,12 @@ async def runner_projects(request: Request, session: Session, *, include_quiet: 
     """
     List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.
 
-    A quiet project (`fact.api.quiet`) is left out, so its runners stop serving it, unless `include_quiet`: a machine
-    joining its pool checks its token there.
+    A quiet project whose last run ended a while ago (`fact.api.quiet.leave_out`) is left out, so its runners stop
+    serving it, unless `include_quiet`: a machine joining its pool checks its token there.
     """
-    quiet = frozenset[str]() if include_quiet else await quiet_projects(session)
     refs = await pool_projects(request, await registered(session, onboarding=True))
-    refs = [r for r in refs if r.name not in quiet]
+    left_out = frozenset[str]() if include_quiet else await leave_out(session, [r.name for r in refs])
+    refs = [r for r in refs if r.name not in left_out]
     rows = {p.name: p for p in await session.scalars(select(Project).where(Project.name.in_([r.name for r in refs])))}
     settings = request.app.state.settings
     return [

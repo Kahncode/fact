@@ -1937,8 +1937,8 @@ export interface paths {
          * Runner Projects
          * @description List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.
          *
-         *     A quiet project (`fact.api.quiet`) is left out, so its runners stop serving it, unless `include_quiet`: a machine
-         *     joining its pool checks its token there.
+         *     A quiet project whose last run ended a while ago (`fact.api.quiet.leave_out`) is left out, so its runners stop
+         *     serving it, unless `include_quiet`: a machine joining its pool checks its token there.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
@@ -2003,7 +2003,8 @@ export interface paths {
          * @description Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.
          *
          *     The tasks released are offered to the scheduler at once, after the response, as are the starts that waited for a
-         *     runner to serve the project (`fact.api.waiting_starts`).
+         *     runner to serve the project (`fact.api.waiting_starts`), and every ready task of one its runners had left out while
+         *     it was quiet (`fact.api.quiet`).
          */
         post: operations["runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post"];
         delete?: never;

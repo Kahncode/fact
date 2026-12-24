@@ -19380,7 +19380,7 @@
     },
     "/api/v1/runner/projects": {
       "get": {
-        "description": "List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.\n\nA quiet project (`fact.api.quiet`) is left out, so its runners stop serving it, unless `include_quiet`: a machine\njoining its pool checks its token there.",
+        "description": "List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.\n\nA quiet project whose last run ended a while ago (`fact.api.quiet.leave_out`) is left out, so its runners stop\nserving it, unless `include_quiet`: a machine joining its pool checks its token there.",
         "operationId": "runner_projects_api_v1_runner_projects_get",
         "parameters": [
           {
@@ -19525,7 +19525,7 @@
     },
     "/api/v1/runner/projects/{project}/route-holds/release": {
       "post": {
-        "description": "Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.\n\nThe tasks released are offered to the scheduler at once, after the response, as are the starts that waited for a\nrunner to serve the project (`fact.api.waiting_starts`).",
+        "description": "Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.\n\nThe tasks released are offered to the scheduler at once, after the response, as are the starts that waited for a\nrunner to serve the project (`fact.api.waiting_starts`), and every ready task of one its runners had left out while\nit was quiet (`fact.api.quiet`).",
         "operationId": "runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post",
         "parameters": [
           {

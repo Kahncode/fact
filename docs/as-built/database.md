@@ -97,6 +97,7 @@ The factory stores no usage window and no harness credential: both belong to the
 - `status`: `onboarding` (a name and a home, nothing loaded or scheduled) or `active`.
 - `paused`: the scheduler starts none of its tasks; runs under way continue and Run now still works. With no run open the project is quiet, which is never stored ([scheduler](scheduler.md#a-quiet-project)).
 - `caught_up_at`: when it was last caught up from GitHub while quiet.
+- `left_out_at`: when a runner was first told to stop serving it, as it was quiet; null once one serves it again ([run start](run-start.md#a-start-in-a-quiet-project)).
 - `visibility`: `private` or `public`, set by an admin through the API, never from `.fact/`.
 - `path`: an optional local checkout.
 - `home_pushed_sha`, `base_pushed_sha`: the heads GitHub's webhooks recorded for the home and the base ([GitHub](github.md)).

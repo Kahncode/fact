@@ -154,11 +154,15 @@ A paused project with no run open is quiet (`fact.api.quiet`). `is_quiet` reads 
 | --- | --- |
 | Task sync | the pass and everything after it skip the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are |
 | Webhooks | a delivery about a repository only quiet projects use is answered and dropped ([GitHub](github.md#webhooks)) |
-| Runners | `GET /runner/projects` leaves it out, so its runners drop it at their next config round ([runner credentials](runner-access.md)) |
+| Runners | `GET /runner/projects` leaves it out from 15 minutes after its last run ended, so its runners drop it at their next config round ([runner credentials](runner-access.md)) |
 | Problems | no `no_runner`, and no `runner_problem` from a runner's own hold |
 | Roles | the signed-in person's are read again as they open the UI ([auth](auth.md#where-roles-come-from)) |
 
 It is caught up from GitHub (`fact.api.sync.catch_up`) when a person who may write to it opens it (`POST /projects/{project}/catch-up`, which the UI calls) and before a start by hand: one sync pass about that project alone, at most once every 5 minutes. The claim is one `UPDATE` of `projects.caught_up_at`, so two API processes never catch it up twice.
+
+Why 15 minutes: a run is recorded as ended before its workflow reports the end to the task, notifies and tears the workspace down. Dropping the project stops the workers that do it.
+
+When a runner serves a project again that was left out, its ready tasks are offered to the scheduler at once.
 
 Run now in one [waits for a runner](run-start.md#a-start-in-a-quiet-project).
 

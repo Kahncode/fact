@@ -1,11 +1,11 @@
 """
-A person's start waiting for a runner to serve its project, which was quiet (`fact.api.quiet`) as they started it.
+A person's start waiting for a runner to serve its project, quiet (`fact.api.quiet`) or not served again since.
 
 A quiet project's runners do not serve it, and a task that names no workflow needs one to run the project's `route`
 hook. So the run is reserved at once (`wait`), `queued`, with what its start asked in `runs.waiting_start`: it is
 open, so the project is no longer quiet and its runners pick it up again. It has no workflow in Temporal yet and holds
 no slot. `start_next` completes it once the project is served (`fact.api.start_waiting`): the start finds the task
-again, routes it and fills this same row (`fill`). Its instructions are the task's pending ones until then.
+again, routes it and fills this same row (`fill`), which waits again when Temporal refuses it (`put_back`). Its instructions are the task's pending ones until then.
 """
 
 from typing import Any
@@ -16,6 +16,7 @@ from fact.api.pool_loads import record_grant
 from fact.api.run_start import FoundTask, run_experiments
 from fact.api.run_start_checks import refuse_start
 from fact.api.run_start_rows import _reserve
+from fact.api.slots import clear
 from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, RunStatus
 from fact.core.experiments import dump
 from fact.core.logging import get_logger
@@ -102,6 +103,24 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
     changed(session, ChangeType.RUN, [run.id], run.project_id)
     await session.commit()
     return run
+
+
+async def was_asked(session: AsyncSession, run_id: str) -> bool:
+    """Whether Temporal was asked to start the waiting run before (`put_back`): its workflow may exist already."""
+    return bool(await session.scalar(select(Run.workflow_type).where(Run.id == run_id)))
+
+
+async def put_back(session: AsyncSession, run: Run, asked: WaitingStart) -> None:
+    """Have the run wait again, holding no slot: Temporal did not take its start, so the next `start_next` tries it."""
+    clear(run)
+    run.waiting_start = asked.stored()
+    await session.commit()
+
+
+def reached(run: Run) -> None:
+    """Have a run its workflow reports on wait no more: the start `put_back` took for refused did reach Temporal."""
+    if run.waiting_start is not None:
+        run.waiting_start, run.holds_slot = None, True
 
 
 async def give_up(session: AsyncSession, run_id: str, why: str) -> None:

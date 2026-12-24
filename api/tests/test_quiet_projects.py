@@ -14,12 +14,13 @@ import pytest
 from fact.api.auth import pool_tokens
 from fact.api.auth.webhook import signature
 from fact.api.mirror.compute import load
-from fact.api.quiet import READ_AGAIN, QuietRepositories
+from fact.api.quiet import LEAVE_OUT_AFTER, READ_AGAIN, QuietRepositories
 from fact.api.sync.budget import Deadline
 from fact.api.sync.full_pass import sync_and_start
 from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
-from fact.core.models import Project
+from fact.core.model_columns import utcnow
+from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.webhook_models import WebhookDelivery
 from fastapi import FastAPI
@@ -164,6 +165,17 @@ async def test_a_runner_is_not_given_a_quiet_project_until_it_wakes(app: FastAPI
     await add_run(client, 1, KEY, project=PROJECT, status="running")
     assert await listed() == [PROJECT]
     assert (await client.get(f"/api/v1/projects/{PROJECT}")).json()["quiet"] is False
+
+    async with app.state.sessions() as session:  # it ends: its workflow still has its end to report and to clean up
+        await session.execute(update(Run).values(status="finished", outcome="succeeded", ended_at=utcnow()))
+        await session.commit()
+    assert (await client.get(f"/api/v1/projects/{PROJECT}")).json()["quiet"] is True
+    assert await listed() == [PROJECT]
+
+    async with app.state.sessions() as session:
+        await session.execute(update(Run).values(ended_at=utcnow() - LEAVE_OUT_AFTER))
+        await session.commit()
+    assert await listed() == []
 
 
 async def test_opening_a_quiet_project_catches_it_up_once_in_a_few_minutes(
