@@ -20,20 +20,30 @@ const ROW_CLASSES: Record<DiffRow["kind"], string> = {
 
 /**
  * A file's diff: mono 12/18, an added line on a green tint, a removed one struck through on a red tint. From git's
- * diff, or `rows` already made (a transcript's edit call, `@/lib/tool-edits`).
+ * diff, or `rows` already made (a transcript's edit call, `@/lib/tool-edits`). A long line wraps; with `code`, on a
+ * narrow window it scrolls sideways inside the block, its indentation kept.
  */
-export function DiffBlock(props: { diff: string } | { rows: DiffRow[] }) {
+export function DiffBlock(props: ({ diff: string } | { rows: DiffRow[] }) & { code?: boolean }) {
   const rows = "rows" in props ? props.rows : diffRows(props.diff);
   if (rows.length === 0)
     return <p className="px-3 py-2 text-xs text-muted-foreground">No line to show.</p>;
   return (
     <div className="overflow-x-auto py-2 font-mono text-xs leading-[18px]">
-      {rows.map((row, index) => (
-        // a diff's lines repeat: their place is their identity
-        <div key={index} className={cn("px-3 whitespace-pre-wrap", ROW_CLASSES[row.kind])}>
-          {row.text || " "}
-        </div>
-      ))}
+      <div className={cn(props.code && "max-lg:w-max max-lg:min-w-full")}>
+        {rows.map((row, index) => (
+          // a diff's lines repeat: their place is their identity
+          <div
+            key={index}
+            className={cn(
+              "px-3 whitespace-pre-wrap",
+              props.code && "max-lg:whitespace-pre",
+              ROW_CLASSES[row.kind],
+            )}
+          >
+            {row.text || " "}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

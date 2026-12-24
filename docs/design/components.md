@@ -155,7 +155,7 @@ With `banner` it is page-level: full width, no radius, only a bottom border ([Pa
 
 ### FoldedCard
 
-`ui/folded-card`. A closed card for what is read less often on a long page of the [narrow layout](patterns.md#the-narrow-layout), such as an Inbox item's Runs and Details. Its 44 px row has the title, its one number or few words at the right, and a chevron; opened, its content is under a rule.
+`ui/folded-card`. A closed card for what is read less often on a long page of the [narrow layout](patterns.md#the-narrow-layout), such as an Inbox item's Runs and Details. Its 44 px row has the title, its one number or few words at the right, and a chevron; opened, its content is under a rule. With `open` it starts opened, for what is read first, such as a run's handoff note.
 
 ### Popover
 

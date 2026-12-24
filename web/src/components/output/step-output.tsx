@@ -8,8 +8,11 @@ import { InputsView, PromptView } from "@/components/output/step-inputs";
 import { InstructionsView } from "@/components/output/step-instructions";
 import { AnswerCard } from "@/components/output/transcript-items";
 import { TranscriptView } from "@/components/output/transcript-view";
+import { NarrowOutput } from "@/components/output/narrow-output";
 import { ContentTabs } from "@/components/ui/content-tabs";
 import { filesEdited, findCall, useStepChanges, type CallPlace } from "@/lib/files-edited";
+import type { IconName } from "@/lib/icons";
+import { useNarrow } from "@/lib/narrow";
 import { useOutputStream } from "@/lib/output-stream";
 import { artifactKey, hasInputs, useStepInputs, type StepInputs } from "@/lib/step-input";
 import { stepAnswer } from "@/lib/step-answer";
@@ -20,20 +23,20 @@ import { buildTranscript, parseEvent } from "@/lib/transcript";
 // prompt (as the agent got it), its inputs, the instructions people gave that its session received, its transcript (the first shown), the log, the files the step changed in git and
 // its answer; for another step its inputs, the log, the files it changed (a writing `Script`) and its outputs. A tab with nothing to show for the step is left
 // out. The transcript (fact's transcript events) and log follow the output stream; the download is the artifact file
-// itself, and the transcript's Download is a menu that also offers the raw transcript (the harness's own output).
+// itself. On a narrow window the tabs are one button (`NarrowOutput`). The transcript's Download is a menu that also offers the raw transcript (the harness's own output).
 
 type Step = Schemas["StepOut"];
 type Tab = "prompt" | "inputs" | "instructions" | "transcript" | "log" | "files" | "answer";
 type Steering = readonly Schemas["SteeringStatus"][];
 
-const LABELS: Record<Tab, string> = {
-  prompt: "Prompt",
-  inputs: "Inputs",
-  instructions: "Instructions",
-  transcript: "Transcript",
-  log: "Log",
-  files: "Files edited",
-  answer: "Output",
+const TABS: Record<Tab, { label: string; icon: IconName }> = {
+  prompt: { label: "Prompt", icon: "instruct" },
+  inputs: { label: "Inputs", icon: "queue" },
+  instructions: { label: "Instructions", icon: "user" },
+  transcript: { label: "Transcript", icon: "agent" },
+  log: { label: "Log", icon: "script" },
+  files: { label: "Files edited", icon: "edit" },
+  answer: { label: "Output", icon: "done" },
 };
 
 function downloadUrl(key: string): string {
@@ -43,20 +46,33 @@ function downloadUrl(key: string): string {
 function Tabs({
   tabs,
   shown,
+  counts = {},
+  above,
   onSelect,
   children,
 }: {
   tabs: Tab[];
   shown: Tab;
+  /** How many things a tab holds, in a narrow window's sheet. */
+  counts?: Partial<Record<Tab, number>>;
+  above: ReactNode;
   onSelect: (tab: Tab) => void;
   children: ReactNode;
 }) {
   const id = useId();
+  if (useNarrow()) {
+    const options = tabs.map((name) => ({ id: name, ...TABS[name], count: counts[name] }));
+    return (
+      <NarrowOutput tabs={options} shown={shown} above={above} onSelect={onSelect}>
+        {children}
+      </NarrowOutput>
+    );
+  }
   return (
     <section aria-label="Output" className="flex min-h-0 flex-1 flex-col gap-2">
       <ContentTabs
         label="Output"
-        tabs={tabs.map((name) => ({ id: name, label: LABELS[name] }))}
+        tabs={tabs.map((name) => ({ id: name, label: TABS[name].label }))}
         value={shown}
         onChange={onSelect}
         tabId={(name) => `${id}-tab-${name}`}
@@ -94,10 +110,12 @@ function AgentOutput({
   step,
   inputs,
   steering,
+  above,
 }: {
   step: Step;
   inputs: StepInputs;
   steering: Steering | undefined;
+  above: ReactNode;
 }) {
   const output = useOutputStream(step, "transcript", parseEvent);
   const root = useMemo(
@@ -127,7 +145,13 @@ function AgentOutput({
   };
   const live = step.status !== "finished";
   return (
-    <Tabs tabs={tabs} shown={shown} onSelect={select}>
+    <Tabs
+      tabs={tabs}
+      shown={shown}
+      counts={{ instructions: instructions.length, files: files.length }}
+      above={above}
+      onSelect={select}
+    >
       {shown === "prompt" && inputs.prompt !== undefined && <PromptView text={inputs.prompt} />}
       {shown === "inputs" && <InputsView inputs={inputs} />}
       {shown === "instructions" && <InstructionsView instructions={instructions} />}
@@ -165,7 +189,15 @@ function AgentOutput({
 }
 
 /** Any other step: its inputs, its log and the outputs it recorded. */
-function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
+function PlainOutput({
+  step,
+  inputs,
+  above,
+}: {
+  step: Step;
+  inputs: StepInputs;
+  above: ReactNode;
+}) {
   const [tab, setTab] = useState<Tab>("log");
   const changes = useStepChanges(step);
   const files = useMemo(
@@ -181,7 +213,13 @@ function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   ]);
   const shown = tabs.includes(tab) ? tab : "log";
   return (
-    <Tabs tabs={tabs} shown={shown} onSelect={setTab}>
+    <Tabs
+      tabs={tabs}
+      shown={shown}
+      counts={{ files: files.length }}
+      above={above}
+      onSelect={setTab}
+    >
       {shown === "inputs" && <InputsView inputs={inputs} />}
       {shown === "log" && <Log step={step} />}
       {shown === "files" && <FilesEditedView files={files} />}
@@ -196,14 +234,23 @@ function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
 
 /**
  * Fills its parent's height (a flex column): the shown tab takes whatever the tab bar leaves. `steering` is the run's
- * live list of Add instruction's instructions (the status query's), for those a running step took so far.
+ * live list of Add instruction's instructions (the status query's), for those a running step took so far. `above` is
+ * what a narrow window's page shows between the tabs' button and the tab (`StepPage`).
  */
-export function StepOutput({ step, steering }: { step: Step; steering?: Steering | undefined }) {
+export function StepOutput({
+  step,
+  steering,
+  above,
+}: {
+  step: Step;
+  steering?: Steering | undefined;
+  above?: ReactNode;
+}) {
   const inputs = useStepInputs(step);
   const agent = step.executor === "agent" || step.transcript_ref !== null;
   return agent ? (
-    <AgentOutput step={step} inputs={inputs} steering={steering} />
+    <AgentOutput step={step} inputs={inputs} steering={steering} above={above} />
   ) : (
-    <PlainOutput step={step} inputs={inputs} />
+    <PlainOutput step={step} inputs={inputs} above={above} />
   );
 }

@@ -16,6 +16,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   DiagramFlowHorizontal,
   ExternalLink,
   FlaskConical,
@@ -119,6 +120,8 @@ export const Icons = {
   yourAgent: ClipboardCopy, // With your agent: a chat's prompt, to copy into the person's own coding agent
   info: Info,
   search: Search,
+  previous: ChevronUp, // moves to the one before in a list stepped through: an error, a search match
+  next: ChevronDown, // and to the one after
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)
   copied: Check,
   passed: Check, // a step of an action that passed (Commit plan's and Open PR's rows in a chat)

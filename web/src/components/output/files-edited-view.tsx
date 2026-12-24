@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 // The files a writing step changed in git, one row each (its path in its repository, the repository when the run has
 // several, the lines added and removed), opening to its diff; a file an edit call in the transcript touched also
-// opens that call.
+// opens that call. On a narrow window the path takes its own line, wrapping, over the counts.
 
 const count = new Intl.NumberFormat("en-US");
 
@@ -36,18 +36,20 @@ function Row({
             setOpen(!open);
           }}
           title={`${file.path}: ${open ? "hide" : "show"} its diff`}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none max-lg:min-h-11 max-lg:flex-wrap max-lg:gap-y-0.5"
         >
-          <span className="min-w-0 flex-1 truncate font-mono text-xs">{file.path}</span>
+          <span className="min-w-0 flex-1 truncate font-mono text-xs max-lg:basis-full max-lg:wrap-anywhere max-lg:whitespace-normal">
+            {file.path}
+          </span>
           {showRepo && <Tag muted>{file.repo}</Tag>}
           {file.status === "A" && <span className="text-xs text-muted-foreground">new</span>}
           {file.status === "D" && <span className="text-xs text-muted-foreground">deleted</span>}
-          <span className="w-14 text-right font-mono text-xs text-status-passed">
+          <span className="text-right font-mono text-xs text-status-passed lg:w-14">
             {`+${count.format(file.added)}`}
           </span>
           <span
             className={cn(
-              "w-14 text-right font-mono text-xs",
+              "text-right font-mono text-xs lg:w-14",
               file.removed > 0 ? "text-status-failed" : "text-muted-foreground",
             )}
           >
@@ -67,7 +69,7 @@ function Row({
       </div>
       {open && (
         <div aria-label={`Diff of ${file.path}`} className="mx-2 mb-2 rounded-md border">
-          <DiffBlock diff={file.diff} />
+          <DiffBlock code diff={file.diff} />
         </div>
       )}
     </li>

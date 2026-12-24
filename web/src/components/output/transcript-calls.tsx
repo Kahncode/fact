@@ -15,7 +15,10 @@ import { cn } from "@/lib/utils";
 
 // A transcript's folded work row and its tool calls (`transcript-items.tsx` says how they show).
 
-/** `capped`: a result may be a whole file, so it scrolls past most of the window; an input shows whole. */
+/**
+ * A call's input or result. `capped`: a result may be a whole file, so it scrolls past most of the window; an input
+ * shows whole. On a narrow window a long line scrolls sideways in its own box.
+ */
 function Block({
   label,
   text,
@@ -37,7 +40,7 @@ function Block({
         className="rounded-md bg-paper-sunken"
         scroll={capped ? "max-h-[60vh]" : undefined}
       >
-        <pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap">
+        <pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap max-lg:overflow-x-auto max-lg:whitespace-pre">
           {mark ? mark(text) : text}
         </pre>
       </CopyBox>
@@ -71,7 +74,7 @@ function EditBody({ files, cwd }: { files: EditedFile[]; cwd: string | undefined
             role="group"
             className="overflow-hidden rounded-md bg-paper-sunken"
           >
-            <DiffBlock rows={editRows(file.replacements)} />
+            <DiffBlock code rows={editRows(file.replacements)} />
           </div>
         ),
       )}

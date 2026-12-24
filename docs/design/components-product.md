@@ -92,6 +92,17 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
 - Every graph canvas, the stage graph's included, uses the same dots.
 - The zoom and follow controls float over the canvas, so they take a border and a shadow.
 
+### StepsList and UsageList
+
+`run/steps-list`, `run/usage-list`. The run's steps and usage tables in the [narrow layout](patterns.md#the-narrow-layout), as lists of rows at least 52 px high.
+
+- A step's row is its executor's icon, its name, then on a muted 12 px line its state with a `StatusDot`, its time and cost in mono, its attempt after the first and `1 of 3 failed` in `status-failed`. The whole row opens the step.
+- A usage item is the step's name, its harness and model, turns and peak context, with its cost over its time at the right. It opens on its token counts. The total is the last item.
+
+### StepPage
+
+`run/step-page`. A step full screen in the narrow layout. Its first row is its state, time and cost, a button that opens its details under it, and at the right `Attempt 1 of 2`, which opens the attempts in a [Sheet](components.md#sheet). Under it, one row holds the tabs' button (`Transcript ▾`, 44 px, opening a Sheet with every tab that has something), then Search and Download, or `⋯` when there are several downloads.
+
 ### InstructionCard
 
 `run/instruction-card`. One instruction a person gave a run: a `card` with a border, 6 px, `px-3 py-2`. First a muted 12 px line: the author in `ink` (medium), the time, and what the place adds, such as a step's source and delivery. Then the text as written.
@@ -128,15 +139,19 @@ While it does not follow and there is more below, a `default` `Button` floats ce
 
 `output/search-box`. The one search of a step's output, in the output's bar: a small `Input` with the search icon, then the position in mono 12 muted (`2 of 7`, `No match`). Enter and Shift+Enter go to the next and previous match, wrapping.
 
+In the [narrow layout](patterns.md#the-narrow-layout) it is an icon button in the step's bar, and opens as a row of its own with 44 px Previous and Next buttons.
+
 A match is marked on `status-waiting` at 40%. The transcript also opens the folded line or subagent holding the current match, and rings it in `status-waiting`.
 
 ### ErrorStepper
 
-`output/transcript-view`. `N errors ‹ ›` in the transcript's bar, only when it holds errors: failed tool calls, `error` notices, the step's own failure, its subagents' included.
+`output/error-stepper`. `N errors ‹ ›` in the transcript's bar, only when it holds errors: failed tool calls, `error` notices, the step's own failure, its subagents' included.
 
 It is 28 px high with a 6 px radius, a `status-failed`/40 border and 12 px semibold `status-failed` text, the arrows after a `status-failed`/30 rule.
 
 ‹ and › move to the previous and next error, wrapping. A move opens the subagent and the folded line, opens the call, brings it to the middle, rings it in `status-failed` on its 10% tint for 2.5 s, and stops following.
+
+In the narrow layout it is docked at the bottom of the window, under the thumb: a full-width bar on `card` under a rule, its two buttons 44 px.
 
 ### NoticeRow
 
@@ -160,6 +175,7 @@ A command the planner ran by itself (`/compact`), or one a chat does not offer, 
 - An added line is on `status-passed` at 14%.
 - A removed line is struck through, muted, on `status-failed` at 12%.
 - A hunk header is muted.
+- With `code`, for a step's changes, its lines keep their breaks and scroll sideways in the narrow layout; a spec's diff wraps, since it is prose.
 
 A transcript's opened edit call shows its diff in it too, whole, on `paper-sunken` under the call's label, which ends in `+N −M` (`status-passed`, `status-failed`). A `⋯` hunk row parts two replacements of one call.
 

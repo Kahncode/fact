@@ -43,19 +43,21 @@ export interface BackTo {
   to: string;
   params?: Record<string, string> | undefined;
   /**
-   * The detail shows at the list's own address, in its search (the Inbox's `?item=`): Back clears the search, or goes
-   * to the history's previous entry when that is the list (`HistoryState.listBehind`).
+   * The detail shows at the address of what it opened from, in its search (the Inbox's `?item=`, a run's `?step=`):
+   * Back clears the search, or goes to the history's previous entry when that is it (`HistoryState.listBehind`).
    */
   inPlace?: boolean | undefined;
 }
 
 /**
  * What a page tells the narrow layout's frame: `back`, it is a detail page and the list it goes back to (Back takes
- * the logo's place, the list's name the switcher's); `line`, what shows under that name ("3 of 7"); `bottomBar:
+ * the logo's place, the list's name the switcher's); `title`, a name shown in place of the list's (an open step's);
+ * `line`, what shows under that name ("3 of 7"); `bottomBar:
  * false` hides the bottom bar (an open chat, an open step).
  */
 export interface NarrowFrame {
   back?: BackTo | undefined;
+  title?: string | undefined;
   line?: string | undefined;
   bottomBar?: boolean | undefined;
 }

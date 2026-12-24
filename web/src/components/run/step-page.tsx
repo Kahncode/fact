@@ -1,0 +1,197 @@
+import { useLayoutEffect, useState, type ReactNode } from "react";
+
+import type { Schemas } from "@/api/client";
+import { Icon } from "@/components/icons";
+import { StepOutput } from "@/components/output/step-output";
+import { GateStep } from "@/components/run/gate-answer";
+import { StepDetails, Warnings } from "@/components/run/step-details";
+import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
+import { StepTasks } from "@/components/run/step-tasks";
+import { Heading } from "@/components/ui/heading";
+import { Sheet, SheetItem } from "@/components/ui/sheet";
+import { StatusDot } from "@/components/ui/status-dot";
+import { stepState, stepStatus } from "@/lib/run-status";
+import { attemptsOf, stageLabels, stepLabel } from "@/lib/step-order";
+import { useFillHeight } from "@/lib/use-fill-height";
+import { cn } from "@/lib/utils";
+
+type Run = Schemas["RunDetail"];
+type Step = Schemas["StepOut"];
+
+// A step attempt on a narrow window (docs/spec/ui-runs.md, On a narrow window), full screen in the run page's place:
+// its state, time and cost, which open its details, and its attempt, which opens the others; then its output
+// (`StepOutput`), which scrolls inside the page. A gate, or a step not started yet, has no output: its details show
+// open. It is no container (`@container`), so a subagent's transcript always takes its parent's place.
+
+const HEAD_BUTTON =
+  "inline-flex min-h-11 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+/** `Attempt 1 of 2`, opening the stage's attempts in a sheet when there are others. */
+function AttemptPicker({
+  step,
+  attempts,
+  now,
+  onSelect,
+}: {
+  step: Step;
+  attempts: readonly Step[];
+  now: Date;
+  onSelect: (step: Step) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const text = `Attempt ${String(step.attempt)} of ${String(attempts.length)}`;
+  if (attempts.length === 1) return <span className="text-xs text-ink-muted">{text}</span>;
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={cn(HEAD_BUTTON, "text-ink-muted")}
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {text}
+        <Icon name="picker" />
+      </button>
+      <Sheet open={open} onClose={close} label="Attempts">
+        {attempts.map((attempt) => (
+          <SheetItem
+            key={attempt.id}
+            current={attempt.id === step.id}
+            count={
+              <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+                <StatusDot status={stepStatus(attempt)} />
+                {stepState(attempt)}
+                <span className="font-mono">{stepDuration(attempt, now)}</span>
+              </span>
+            }
+            onClick={() => {
+              close();
+              onSelect(attempt);
+            }}
+          >
+            Attempt {attempt.attempt}
+          </SheetItem>
+        ))}
+      </Sheet>
+    </>
+  );
+}
+
+/** The attempt's state, time and cost; a button opening its details when they are folded. */
+function Summary({
+  step,
+  now,
+  open,
+  onToggle,
+}: {
+  step: Step;
+  now: Date;
+  open: boolean;
+  /** None when the details show anyway. */
+  onToggle: (() => void) | undefined;
+}) {
+  const cost = stepCost(step);
+  const line = (
+    <>
+      <StatusDot status={stepStatus(step)} />
+      <span>{stepState(step)}</span>
+      <span className="font-mono text-ink-muted">
+        {stepDuration(step, now)}
+        {cost !== "—" && ` · ${cost === "unknown" ? "cost unknown" : cost}`}
+      </span>
+    </>
+  );
+  if (!onToggle) return <p className={HEAD_BUTTON}>{line}</p>;
+  return (
+    <button type="button" aria-expanded={open} className={HEAD_BUTTON} onClick={onToggle}>
+      {line}
+      <span className="sr-only">Details</span>
+      <Icon
+        name="more"
+        className={cn("text-ink-muted transition-transform", open && "rotate-90")}
+      />
+    </button>
+  );
+}
+
+/** What the page shows over its output, or alone: a gate's card, what was cut, the tasks it filed. */
+function Above({ run, step, project }: { run: Run; step: Step; project: string | undefined }) {
+  return (
+    <>
+      {step.executor === "gate" && <GateStep run={run} step={step} project={project} />}
+      <Warnings step={step} />
+      <StepTasks step={step} project={project} />
+    </>
+  );
+}
+
+export function StepPage({
+  run,
+  step,
+  now,
+  project,
+  steering,
+  onSelect,
+}: {
+  run: Run;
+  step: Step;
+  now: Date;
+  project?: string | undefined;
+  /** Add instruction's instructions as the run's status lists them, live (`WorkflowStatus.steering`). */
+  steering?: readonly Schemas["SteeringStatus"][] | undefined;
+  onSelect: (step: Step) => void;
+}) {
+  // it opens at its top, wherever the run's page was scrolled: before the height is measured from there
+  useLayoutEffect(() => {
+    document.documentElement.scrollTop = 0;
+  }, []);
+  const [ref, height] = useFillHeight<HTMLElement>(0);
+  const [open, setOpen] = useState(false);
+  const label = stepLabel(step, stageLabels(run));
+  const output = hasOutput(step);
+  const above: ReactNode = <Above run={run} step={step} project={project} />;
+  return (
+    <main ref={ref} aria-label={`Step ${label}`} style={{ height }} className="flex flex-col">
+      <Heading level="page" className="sr-only">
+        {label}
+      </Heading>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 px-4 pt-1">
+        <Summary
+          step={step}
+          now={now}
+          open={open}
+          onToggle={
+            output
+              ? () => {
+                  setOpen(!open);
+                }
+              : undefined
+          }
+        />
+        <AttemptPicker step={step} attempts={attemptsOf(run, step)} now={now} onSelect={onSelect} />
+      </div>
+      {output && open && (
+        <section
+          aria-label="Details"
+          className="max-h-1/2 shrink-0 overflow-y-auto border-b px-4 pb-3"
+        >
+          <StepDetails step={step} now={now} />
+        </section>
+      )}
+      {output ? (
+        <StepOutput key={step.id} step={step} steering={steering} above={above} />
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
+          {above}
+          <StepDetails step={step} now={now} />
+        </div>
+      )}
+    </main>
+  );
+}

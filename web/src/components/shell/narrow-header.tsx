@@ -54,7 +54,7 @@ function Where({ frame }: { frame: NarrowFrame | null }) {
     return (
       <span className="flex min-w-0 flex-1 flex-col px-1.5">
         <span className="truncate font-heading text-lg leading-tight font-semibold">
-          {frame.back.label}
+          {frame.title ?? frame.back.label}
         </span>
         <span className="truncate text-xs text-ink-muted">{frame.line ?? project}</span>
       </span>
