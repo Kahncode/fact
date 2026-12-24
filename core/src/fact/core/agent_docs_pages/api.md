@@ -63,7 +63,9 @@ project.
 
 | Route | Right | Does |
 | --- | --- | --- |
+| `GET /api/v1/chat-count` | read | Count the chats that are the person's turn in every project their pages list. |
 | `GET /api/v1/chats` | read | List the unsettled chats of every project the person's pages list, newest message first. |
+| `GET /api/v1/needs-you-counts` | read | How many tasks need the person in each project their pages list; a project where none does is left out. |
 | `GET /api/v1/notifications` | read | Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones. |
 | `GET /api/v1/notifications/{notification_id}` | read | One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens. |
 | `POST /api/v1/notifications/{notification_id}/read` | write | Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it. |
@@ -81,6 +83,7 @@ project.
 | `POST /api/v1/projects/{project}/benchmarks/run` | write | Fill the current key's point of one benchmark task, or of every one; a full point is never run again. |
 | `POST /api/v1/projects/{project}/budget/lift` | admin | Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response. |
 | `GET /api/v1/projects/{project}/chat-choices` | read | Return a new chat's choices: its planning workflow's step, the default picked; none without one. |
+| `GET /api/v1/projects/{project}/chat-count` | read | Count the project's chats that are the person's turn: those its list gives as `your_turn`. |
 | `POST /api/v1/projects/{project}/chat/prepare` | write | Prepare the person's session of a new planning chat, or of a draft's (`task_key`). |
 | `GET /api/v1/projects/{project}/chats` | read | List the project's unsettled chats (its AI edits included), newest message first. |
 | `GET /api/v1/projects/{project}/commands` | read | Return the last commands reported for the project's home repository: `harness`'s, else the latest. |
@@ -95,6 +98,7 @@ project.
 | `POST /api/v1/projects/{project}/experiments/{name}/ship` | admin | Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report. |
 | `POST /api/v1/projects/{project}/experiments/{name}/stop` | admin | Start AI edit to remove the experiment's branch and declaration, seeded with its latest report. |
 | `POST /api/v1/projects/{project}/github/check` | admin | Mint a token for the home and each repository of the project; say what the App reached (never the token). |
+| `GET /api/v1/projects/{project}/improve-counts` | read | Count what each view of the project's Improve tab lists. |
 | `GET /api/v1/projects/{project}/insights` | read | Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage. |
 | `POST /api/v1/projects/{project}/labels/sync` | admin | Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues). |
 | `GET /api/v1/projects/{project}/notifications` | read | One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows. |
