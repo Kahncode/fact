@@ -77,6 +77,8 @@ async def _check_caller(request: Request, session: AsyncSession, body: RunnerHea
     if others := sorted({p.pool for p in body.pools} - caller.pools):
         held = ", ".join(sorted(caller.pools))
         raise HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {held} cannot advertise {', '.join(others)}")
+    for token_id in caller.token_ids:  # another machine's lookups from before the binding are no longer good
+        request.app.state.auth.seen_pool_tokens.drop(token_id, keep_machine=body.machine_id)
     if elsewhere := await pool_tokens.bind(session, list(caller.token_ids), body.machine_id):
         token = elsewhere[0]  # another machine's first heartbeat bound it a moment before
         raise HTTPException(HTTPStatus.FORBIDDEN, str(pool_tokens.OtherMachineError(token.name, token.pool)))
@@ -122,6 +124,7 @@ async def revoke_own_token(request: Request, session: Session) -> Response:
     found = await session.get(PoolToken, token_id)
     if found is None or not await pool_tokens.revoke(session, found.pool, token_id):
         raise HTTPException(HTTPStatus.NOT_FOUND, "this pool token is revoked already")
+    request.app.state.auth.seen_pool_tokens.drop(token_id)
     await audit.record(session, request, "pool.token_revoke", found.pool, detail={"token_id": token_id})
     await session.commit()
     return Response(status_code=HTTPStatus.NO_CONTENT)

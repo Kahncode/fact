@@ -66,6 +66,25 @@ test("Pause takes a reason and no end; Resume clears it", async () => {
     .toEqual(['pause {"reason":"Holding nightly runs"}', "resume"]);
 });
 
+test("a pool fact paused says what its machine lacks and to resume it once fixed", async () => {
+  const pause = {
+    pool: "acme/default",
+    reason: "runner `studio-mac`: harness codex needs CODEX_API_KEY.",
+    set_by: "fact",
+    set_at: "2026-12-09T14:02:00Z",
+    paused_until: null,
+  };
+  serve({ pools: [pool({ pause })], calls: [] });
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+
+  const card = await screen.findByRole("region", { name: "Pool default" });
+  expect(card).toHaveTextContent(/Paused by fact until a machine is set up/);
+  expect(card).toHaveTextContent(
+    "runner studio-mac: harness codex needs CODEX_API_KEY. Fix it on that machine, then resume the pool.",
+  );
+  expect(within(card).getByRole("button", { name: "Resume" })).toBeEnabled();
+});
+
 test("a pool with no runner shows the factory sketch and Connect a runner", async () => {
   serve({ pools: [pool({ connections: [], waiting: [] })], calls: [] });
   const { container } = renderWithRouter(<RunnersSection project={PROJECT} />);

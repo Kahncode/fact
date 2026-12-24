@@ -36,7 +36,9 @@ The handoff note a run leaves at its end is stored per run.
 
 ### Live output
 
-While a step runs, the runner uploads its new log and transcript text, about once a second while someone follows the step and every 10 s while nobody does, and open panels receive it as it arrives. The upload at the step's end is the final reconcile.
+While a step runs, the runner uploads its new log and transcript text, about once a minute while someone follows the step and every 5 minutes while nobody does, and open panels receive it as it arrives. The upload at the step's end is the final reconcile.
+
+Why so seldom: the hosted store logs every upload, and log ingest is billed past the plan's quota. Following a step closely matters less than that cost.
 
 An interactive turn goes faster, since a person is reading: its events are pushed as they are read, every 100 ms instead of every 2 s.
 

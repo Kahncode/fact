@@ -12,7 +12,9 @@ the run that the scheduler would start again from a fresh clone.
 
 A step the account's usage limit refused (`outputs.session_end` `rate_limited`) is none of these: the run waits for the
 reset and resumes the session, counting no retry (`fact.sdk.pool_holds`). A session whose harness found its credential
-missing or refused (`outputs.session_end` `credential_error`) is a factory error: it is not tried again.
+missing or refused (`outputs.session_end` `credential_error`) is a runner configuration error: it takes no retry either,
+its pool is paused, and the session goes on in another, or once a person resumed it
+(`fact.sdk.runner_configuration`).
 
 A session that answered `blocked` with a `question` or a `blocker` is resumed once a person answered it (`fact.sdk.asking`, through
 `AgentSteps.session`), as many times as it asks; this is not a resume these rules count.
@@ -41,7 +43,7 @@ MAX_RESUMES = 1
 MAX_ERROR_RETRIES = 1  # per `agent` call, counted apart from `MAX_RESUMES`
 RESUME_DELAY = timedelta(minutes=2)  # a durable timer: a temporary problem gets time to pass
 INTERRUPTED = "the fact worker running it stopped."
-# the session ends no error retry takes: a factory error, and a usage limit (it waits for the reset instead)
+# the session ends no error retry takes: both wait instead, for a person's fix of the machine and for the limit's reset
 FINAL_OR_WAITING = ("credential_error", "rate_limited")
 HANDED_BACK = "handed_back"  # a blocked result its caller took back: no resume, no person asked
 # what a caller does with a blocked result: None leaves it to the session's rules; a result replaces it, never resumed

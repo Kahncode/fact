@@ -5,7 +5,8 @@ A runner pool's pause (`docs/spec/runner-pools.md`, A runner pool can be paused;
   the pool (keyed `<project>/<pool>`), with its pool token (the factory's own credential locally), until `until`; or a
   person, an admin of the pool's project or a factory admin, with no `until`: a person's pause has no end, it lasts
   until a person resumes the pool. A runner only moves `until` later: an earlier one, or any while a person's pause
-  holds, leaves the stored pause as it is (`changed` false). Who set it is recorded: `runner <machine id>`, or
+  holds, leaves the stored pause as it is (`changed` false), and so does fact's own for a runner configuration error
+  (`fact.api.routers.runner_configuration`), which has no end either. Who set it is recorded: `runner <machine id>`, or
   `person <who>`. While it holds, `start_next` starts no new task in the pool.
 - `DELETE /api/v1/pools/{project}/{pool}/pause` (a person only: an admin of the pool's project or a factory admin):
   clears it, a runner's too, then calls `start_ready` for the project, after the response.

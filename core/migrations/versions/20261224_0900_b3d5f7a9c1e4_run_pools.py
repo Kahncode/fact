@@ -6,8 +6,8 @@ run pools: a run records the pool its slot is in, chosen at each grant, and a st
 turn between pools of equal priority.
 
 Revision ID: b3d5f7a9c1e4
-Revises: a1c3e5b7d9f2
-Create Date: 2026-12-23 16:00:00.000000
+Revises: d4b8e2f6a0c3
+Create Date: 2026-12-24 09:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b3d5f7a9c1e4"
-down_revision: str | None = "a1c3e5b7d9f2"
+down_revision: str | None = "d4b8e2f6a0c3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

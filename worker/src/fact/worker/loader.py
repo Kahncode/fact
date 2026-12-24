@@ -13,8 +13,8 @@ runner builds the sandbox images its workflows name (`sandboxes.py`); a version 
 one of those pools' entries refuses (`fact.core.sandbox_args`).
 A version whose `.fact/project.yaml` declares a `fact` range excluding this fact version is refused before its
 workflows are imported, and so is one that fails the rest of `fact.sdk.check` (`python -m fact.sdk.check`): a workflow
-importing more of fact than `fact.sdk`, a prompt or script it names missing, an invalid step declaration. A runner refuses a version whose harnesses reference a secret its environment does not supply
-(`fact.worker.secrets`), a `machine` refusal. A version's config version is the git tree hash of `.fact/` at its SHA, so commits outside
+importing more of fact than `fact.sdk`, a prompt or script it names missing, an invalid step declaration. A secret its
+harnesses reference and the runner lacks refuses nothing (`fact.sdk.runner_configuration`). A version's config version is the git tree hash of `.fact/` at its SHA, so commits outside
 `.fact/` keep it, and its build id is `<factory SHA[:12]>+<config version>`. A home whose `.fact/project.yaml` names a
 base (`extends`) is laid over it first (`fact.worker.bases`): the combined `.fact/` is what is checked, imported and
 served, and its config version is the base's tree and the home's together, so a base moving makes a new version.
@@ -46,7 +46,7 @@ from fact.worker.home_git import (
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
 from fact.worker.project_version import ProjectWorkflows
 from fact.worker.version_checks import check_range, project_config_of
-from fact.worker.version_pools import pool_entries, pool_images, pool_secrets, served_first
+from fact.worker.version_pools import pool_choices_missing, pool_entries, pool_images, served_first
 from fact.worker.workflow_imports import checked_workflows
 from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner, SandboxRestrictions
 
@@ -198,9 +198,8 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     A runner (`build_sandboxes`) runs each pool of the project it serves as its entry says (`runner.pools`, else
     `docker`): with one run `docker`, it checks each sandbox's folder exists and builds its images; all `local`, none.
     With a `github` pool declared the folders are checked, and the job builds the images itself, from the home SHA.
-    A runner checks its environment supplies every secret the harnesses reference: `secrets`, else (`build_sandboxes`)
-    its own for each of those pools (`fact.worker.secrets.runner_secrets`: the pool's env file, its `.env`, its
-    environment); the control worker runs no harness and checks none.
+    A runner names which secrets of its chats' choices its environment lacks: `secrets`, else (`build_sandboxes`) its
+    own for each of those pools (`fact.worker.secrets.runner_secrets`). A secret it lacks never refuses the version.
     """
     sha, config_version, factory = shas
     config: ProjectConfig | None = None
@@ -221,7 +220,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         )
         choices_missing: tuple[str, ...] | None = None  # the control worker holds no runner's secrets
         if secrets is not None or build_sandboxes:
-            choices_missing = pool_secrets(project, workflows, entries, secrets)
+            choices_missing = pool_choices_missing(workflows, entries, secrets)
         images = await pool_images(project, checkout, default_sandbox, workflows, declared=declared, entries=entries)
     except WorkflowLoadError as exc:
         exc.pool = exc.pool or pool_key

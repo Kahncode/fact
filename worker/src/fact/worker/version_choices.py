@@ -3,8 +3,8 @@ The choices a project version's chats offer (`fact.core.chat_choices`), which th
 
 Every `Interactive` step declaring `choices`, by workflow and step, each choice as the picker shows it with the secrets
 it references (names only). A runner also reports which of those secrets its environment lacks
-(`fact.worker.secrets.missing_choice_secrets`): only the default's are required to load the version, so a choice
-missing its secret is shown off, naming the secret, instead of refusing the version.
+(`fact.worker.secrets.missing_choice_secrets`): a choice missing its secret is
+shown off, naming the secret.
 """
 
 from collections.abc import Iterable

@@ -31,7 +31,6 @@ import httpx
 from fact.core import generations
 from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
 from fact.core.logging import get_logger
-from fact.core.pools import pool_owner
 from fact.core.refusals import FACTORY_REFUSED, VERSION_REFUSED, RefusalWorker, runner_machine_prefix
 from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
@@ -40,7 +39,6 @@ from fact.worker.config_heads import ConfigHeads, RecordedPushes
 from fact.worker.deployments import set_current_version, version_drained
 from fact.worker.generation import Refused, Served
 from fact.worker.generation_records import record_drained, record_dropped, record_replaced
-from fact.worker.load_errors import SECRET, WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
 from fact.worker.project_pins import pinned_projects, remove_project_pins
 from fact.worker.refusals import (
@@ -55,6 +53,7 @@ from fact.worker.refusals import (
 from fact.worker.registry import Registry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http, scoped_github
+from fact.worker.secrets import harness_secrets
 from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_ops import VersionOps
 from fact.worker.version_repositories import admit
@@ -250,25 +249,20 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
         # only a runner builds (or finds) its sandbox images: the control worker runs no container (nor watches one)
-        try:
-            version = await load_project(
-                project,
-                home,
-                local.remote_url,
-                settings.pinned_dir,
-                factory,
-                sha=sha,
-                settings=settings_now() if settings_now is not None else settings,
-                build_sandboxes=not control,
-                bases=bases,
-            )
-        except WorkflowLoadError as exc:
-            if workers.machine is not None and exc.cause == SECRET and exc.pool:  # its heartbeat names them
-                workers.machine.missing_secrets[exc.pool] = sorted(exc.subject.split(","))
-            raise
-        if workers.machine is not None:
-            for pool in [p for p in workers.machine.missing_secrets if pool_owner(p) == project]:
-                del workers.machine.missing_secrets[pool]
+        version = await load_project(
+            project,
+            home,
+            local.remote_url,
+            settings.pinned_dir,
+            factory,
+            sha=sha,
+            settings=settings_now() if settings_now is not None else settings,
+            build_sandboxes=not control,
+            bases=bases,
+        )
+        if workers.machine is not None:  # its heartbeat names those it lacks, on each pool it serves of them
+            named = harness_secrets(version.workflows)
+            workers.machine.harness_secrets.update({pool.name: named for pool in version.pools})
         # the version's repositories, recorded by the API: the one serving it decides
         await admit(workers.http, settings.api_url, version, runner=not control)
         return version

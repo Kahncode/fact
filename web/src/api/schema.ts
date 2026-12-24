@@ -2664,6 +2664,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/runner-configuration-error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Misconfigured Pool
+         * @description Pause the run's pool until a person resumes it: a machine of it is not set up, or its workflow's code failed.
+         */
+        post: operations["pause_misconfigured_pool_api_v1_runs__run_id__runner_configuration_error_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/scores": {
         parameters: {
             query?: never;
@@ -5633,6 +5653,10 @@ export interface components {
          * @description A pool's stored pause, as `GET /api/v1/pools` and the scheduler preview show it.
          */
         PoolPause: {
+            /** File */
+            file?: string | null;
+            /** Line */
+            line?: number | null;
             /** Paused Until */
             paused_until: string | null;
             /** Pool */
@@ -5727,7 +5751,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
+        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
         /** ProjectActivity */
         ProjectActivity: {
             /**
@@ -6470,10 +6494,10 @@ export interface components {
         };
         /**
          * RunEndCause
-         * @description How the stage that ended a run `needs_human` ended it (`fact.core.run_end.RunEnd`): the loop's mechanism.
+         * @description How the stage that ended a run ended it (`fact.core.run_end.RunEnd`): the loop's mechanism, or an error.
          * @enum {string}
          */
-        RunEndCause: "out_of_attempts" | "timed_out" | "not_passed";
+        RunEndCause: "out_of_attempts" | "timed_out" | "not_passed" | "code_error";
         /**
          * RunHold
          * @description What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why.
@@ -6758,6 +6782,19 @@ export interface components {
          * @enum {string}
          */
         RunWait: "gate" | "review" | "ci";
+        /** RunnerConfigurationErrorIn */
+        RunnerConfigurationErrorIn: {
+            /** File */
+            file?: string | null;
+            /** Line */
+            line?: number | null;
+            /** Machine */
+            machine?: string | null;
+            /** Reason */
+            reason: string;
+            /** Stage Id */
+            stage_id?: string | null;
+        };
         /** RunnerHeartbeatIn */
         RunnerHeartbeatIn: {
             /** Machine Id */
@@ -13367,6 +13404,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_misconfigured_pool_api_v1_runs__run_id__runner_configuration_error_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunnerConfigurationErrorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolPause"];
+                };
             };
             /** @description Validation Error */
             422: {

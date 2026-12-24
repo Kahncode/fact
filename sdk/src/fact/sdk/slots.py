@@ -99,18 +99,19 @@ class SlotSteps(Component):
         except ActivityError as exc:
             workflow.logger.warning("giving the slot back failed: %s", exc.cause or exc)
 
-    async def acquire(self, waiting: str = WAITING_FOR_SLOT) -> None:
+    async def acquire(self, waiting: str = WAITING_FOR_SLOT, *, past_cap: bool | None = None) -> None:
         """
         Ask for a slot and wait until `start_next` grants one; nothing when the run holds one, or is stopping.
 
         `waiting` is what the run's status says it waits on meanwhile (a paused pool's hold, `fact.sdk.pool_holds`).
+        `past_cap` None: a light workspace's request goes past the pool's cap and its pause.
         """
         if self.holding or self.run.stopping or self.run.stop_requested():
             return
         if not self.unclaimed:  # an unclaimed slot's grant may have come already, and is not sent again
             self._granted = None
         try:
-            past_cap = type(self.run.workflow).light_workspace
+            past_cap = type(self.run.workflow).light_workspace if past_cap is None else past_cap
             spec = RunSlotInput(run_id=self.run.input.run_id, ask=True, past_cap=past_cap)
             answer = await self.run.activity(RECORD_RUN_SLOT, spec, RunSlotAnswer)
         except ActivityError as exc:

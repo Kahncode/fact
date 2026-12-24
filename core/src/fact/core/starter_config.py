@@ -25,9 +25,13 @@ MAX_CONCURRENT_RUNS = 2
 
 
 def fact_range(version: str = VERSION) -> str:
-    """Return the `fact` range of this version's minor, such as `~0.9`."""
+    """
+    Return the `fact` range from this version's minor on, such as `>=0.9`.
+
+    No upper bound: a newer fact that breaks the project says so (`docs/spec/workflow-versions.md`, Versions).
+    """
     major, minor, *_ = version.split(".")
-    return f"~{major}.{minor}"
+    return f">={major}.{minor}"
 
 
 def project_yaml(spec: ScaffoldInput) -> str:

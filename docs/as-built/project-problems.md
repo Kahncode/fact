@@ -13,7 +13,8 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `config_refused` | a worker refused the project's `.fact/`, or the API cannot parse it | error, or warning while a previous version runs |
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
 | `no_runner` | no runner of any of its pools is connected; a project with `github` pools alone never has this | error |
-| `runner_problem` | a runner holds its slots (Docker down, the project not running on it), lacks a secret or refused the project; one per machine | error, or warning while another runner of its pools can work |
+| `runner_problem` | a runner holds its slots (Docker down, the project not running on it) or refused the project; one per machine | error, or warning while another runner of its pools can work |
+| `pool_misconfigured` | fact paused one of its pools: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)), or a workflow's code raised an error ([run lifecycle](run-lifecycle.md#workflow-code-errors)); one per pool | error |
 | `pool_reserve` | a runner paused one of its pools for its usage; one per pool | warning |
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
 | `project_paused` | a person paused the project | info |
@@ -21,6 +22,8 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `default_branch_red` | a repository's default branch has a failed check; one per repository | warning |
 
 The API's own read of `.fact/project.yaml` counts for `config_refused` only when the file is missing, does not parse or does not validate, and only while no worker's refusal says it already. A read that fails because GitHub is unreachable neither raises nor clears it.
+
+A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner and Inbox card show **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
 
 Two more cases have names in the model, `repository_to_confirm` and `deprecated_config`, but nothing produces them: they are never listed.
 
@@ -41,7 +44,7 @@ The API keeps the items of the others itself, from the same computation. An item
 
 Why one computation: it decides both the banner and the Inbox, so they cannot disagree, and no table of problems has to be kept in step.
 
-`pool_reserve` and `pool_paused` share a notification type but not a key, so a reserve's pause ending and a person's starting are two items.
+`pool_misconfigured`, `pool_reserve` and `pool_paused` share a notification type but not a key, so a reserve's pause ending and a person's starting are two items.
 
 Every task sync pass brings every project's items up to date; a project that fails is logged and does not stop the others. Some events do it at once for their project: a project or pool paused or resumed, the first runner connecting to a pool, and a change in a default branch's checks.
 

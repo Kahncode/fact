@@ -57,8 +57,8 @@ The first upload goes at once, even empty, to clear that earlier try. Then a fil
 
 | The step | A file that grew goes |
 | --- | --- |
-| Nobody follows its output | at most every 10 s |
-| A stream follows any of its outputs, or an interactive turn pushed its events | at most every second |
+| Nobody follows its output | at most every 5 minutes |
+| A stream follows any of its outputs, or an interactive turn pushed its events | at most every minute |
 
 Why two paces: every upload is a storage request, which the hosted store bills and logs, and most steps run with nobody watching.
 

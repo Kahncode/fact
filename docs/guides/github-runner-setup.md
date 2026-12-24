@@ -14,7 +14,7 @@ How to run a project's fact runs on GitHub-hosted runners, one Actions job per r
    | `FACT_REPOSITORY` | Optional: where fact is installed from (default `Kahncode/fact`) |
    | `FACT_ENV` | Optional: the factory settings overlay to read (default `production`) |
 
-3. Under **Secrets**, set each secret the project's harnesses reference (`secret("NAME")` in `.fact/workflows/`), such as `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code, made with `claude setup-token`. A version whose harnesses reference a secret that is not set is refused there.
+3. Under **Secrets**, set each secret the project's harnesses reference (`secret("NAME")` in `.fact/workflows/`), such as `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code, made with `claude setup-token`. A step that needs a secret that is not set pauses the pool: set it, then **Resume** the pool.
 4. Give the GitHub App **Actions: Read and write** on the repository, so fact can start and cancel the job.
 5. In the project's `.fact/project.yaml`, declare a pool with `type: github` under `pools`, with a higher `priority` than the project's other pools, and merge it on the default branch. The next run starts a job. With a lower priority, a job starts only while no other pool can take the run.
 

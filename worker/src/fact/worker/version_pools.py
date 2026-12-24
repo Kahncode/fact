@@ -1,5 +1,5 @@
 """
-What loading a version checks for each pool it is served on (`loader.load_checkout`): its sandboxes and its secrets.
+What loading a version checks for each pool it is served on (`loader.load_checkout`): its sandboxes and its chats' secrets.
 
 A project's runs use all its pools, so a runner serves a version on every pool of its project it serves, each run as
 its entry says (`runner.pools`). A version one of those pools could not run is refused on that runner, naming the pool.
@@ -12,8 +12,7 @@ from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.sdk.base import FactWorkflow
-from fact.worker.load_errors import WorkflowLoadError
-from fact.worker.secrets import check_secrets, missing_choice_secrets, runner_secrets
+from fact.worker.secrets import missing_choice_secrets, runner_secrets
 from fact.worker.version_checks import check_sandbox_args, sandbox_images, sandbox_names
 
 
@@ -60,27 +59,13 @@ async def pool_images(  # noqa: PLR0913 - options are keyword-only
     return await sandbox_images(project, checkout, names) if docker else {}
 
 
-def pool_secrets(
-    project: str,
-    workflows: Sequence[type[FactWorkflow]],
-    entries: Sequence[RunnerPool],
-    job: Mapping[str, str] | None,
+def pool_choices_missing(
+    workflows: Sequence[type[FactWorkflow]], entries: Sequence[RunnerPool], job: Mapping[str, str] | None
 ) -> tuple[str, ...]:
     """
-    Check each pool served here supplies every secret the harnesses reference; return what the chats' choices lack.
+    Return the secrets the chats' choices reference that a pool served here lacks, sorted; names only.
 
-    `job`: a GitHub runners job's own secrets, checked alone (it serves its run, on no pool of this machine).
+    `job`: a GitHub runners job's own secrets, read alone (it serves its run, on no pool of this machine).
     """
-    if job is not None:
-        check_secrets(project, workflows, job)
-        return tuple(missing_choice_secrets(workflows, job))
-    lacking: set[str] = set()
-    for entry in entries:
-        held = runner_secrets(entry.pool)
-        try:
-            check_secrets(project, workflows, held)
-        except WorkflowLoadError as exc:
-            exc.pool = entry.pool
-            raise
-        lacking.update(missing_choice_secrets(workflows, held))
-    return tuple(sorted(lacking))
+    supplied = [job] if job is not None else [runner_secrets(entry.pool) for entry in entries]
+    return tuple(sorted({name for held in supplied for name in missing_choice_secrets(workflows, held)}))

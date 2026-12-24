@@ -20,7 +20,7 @@ A step that resumes its session needs a harness that declares `resume`: an `Inte
 
 A harness value references a secret by name only (`secret("CLAUDE_CODE_OAUTH_TOKEN")`), so no value reaches a Temporal payload. The runner fills it when it starts the command, gives it to that command alone, and scrubs it from the step's log, transcripts and result.
 
-A runner refuses a project version whose harnesses reference a secret it cannot supply. A secret removed since then ends the step `failed_error` as a credential error, which is not tried again. Where values come from is in [secrets.md](secrets.md).
+A secret the runner cannot supply ends the session `credential_error` before it starts, naming the secret, and never refuses the project version. It is a [runner configuration error](runner-pools.md#runner-configuration-errors). Where values come from is in [secrets.md](secrets.md).
 
 On a `local` runner the command also inherits the worker's environment.
 
@@ -88,7 +88,7 @@ A step declared `writes=False` never checkpoints. One that moved a branch head g
 | `answered`, but the answer does not match its schema or is over 64 KiB | `failed_error` |
 | `no_answer` | `failed_error` |
 | `no_answer` at the turn limit | `stopped_by_monitor` |
-| `credential_error` | `failed_error`, marked `session_end: credential_error` |
+| `credential_error` | `failed_error`, marked `session_end: credential_error`; `missing_secrets` names the secrets the machine lacks, when that is why |
 | `rate_limited` | `failed_error`, naming the limit and its reset when known |
 | `error`, a command that cannot start, no result written | `failed_error` |
 
@@ -106,7 +106,8 @@ Temporal never retries an agent step. `AgentSteps.session` decides (`sdk/src/fac
 
 - **Interrupted worker**: the worker stopped or died during the session. The session is resumed, at most once. The heartbeats carry the session id, so a dead worker's session is found.
 - **Retryable block**: the agent answered `blocked` with `retryable: true`. The session is resumed after a durable 2 minute timer, under the same limit of one resume.
-- **`failed_error`**: tried once more, counted apart, resuming the session when there is one. A credential error is not.
+- **`failed_error`**: tried once more, counted apart, resuming the session when there is one.
+- **Runner configuration error** (`session_end: credential_error`): no retry; the pool is paused, and the run resumes the session, or starts it again when nothing ran, on the next pool that can take it, or on the same one once a person resumed it ([runner pools](runner-pools.md#runner-configuration-errors)).
 - **Usage limit** (`session_end: rate_limited`): no retry; the run resumes the session on another pool, or after the reset, as often as it is refused ([usage](#usage)).
 - **The turn limit, a timeout, any other block**: final.
 

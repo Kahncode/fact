@@ -9,7 +9,6 @@ from fact.core.refusals import MACHINE_REFUSED
 # a runner's `machine` refusal in a few words, by its cause (`fact.worker.load_errors`)
 MACHINE_PROBLEMS = {
     "docker": "Docker is not running",
-    "secret": "a secret its harnesses need is missing from its environment",  # pragma: allowlist secret
     "git": "git cannot reach the project's home",
     "filesystem": "a disk or file-system error",
 }
@@ -30,7 +29,7 @@ def runner_problems(state: ProblemState) -> list[ProjectProblem]:
     for pool in state.pools:
         for runner in pool.runners:
             pool_of.setdefault(runner.machine_id, pool.pool)
-            if runner.hold or runner.missing_secrets:
+            if runner.hold:
                 held.setdefault(runner.machine_id, runner)
     working = set(pool_of) - set(held) - set(refused)
     severity = NotificationSeverity.WARNING if working else NotificationSeverity.ERROR
@@ -50,7 +49,7 @@ def runner_problems(state: ProblemState) -> list[ProjectProblem]:
             )
             continue
         runner = held[machine]
-        problem = runner.hold.rstrip(".") if runner.hold else f"secrets {', '.join(runner.missing_secrets)} missing"
+        problem = (runner.hold or "").rstrip(".")
         found.append(
             ProjectProblem(
                 case=ProblemCase.RUNNER_PROBLEM,

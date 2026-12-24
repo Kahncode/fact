@@ -51,7 +51,7 @@ async def _sync(
     seconds: float = 60,
     clock: Callable[[], float] | None = None,
 ) -> SyncReport:
-    """One pass; `max_age` 0 makes the hydrate phase re-read every row."""
+    """One pass; `max_age` 0 makes the hydrate phase re-read every row not closed."""
     settings = app.state.settings.model_copy(
         update={"task_sync": TaskSyncSettings(hydrate_max_age_seconds=max_age, crawl_pages_per_pass=0)}
     )
@@ -61,7 +61,10 @@ async def _sync(
 
 async def _rows(app: FastAPI) -> dict[str, MirroredTask]:
     async with app.state.sessions() as session:
-        return await load(session)
+        rows = await load(session)
+        for row in rows.values():
+            await session.refresh(row, ["body"])
+        return rows
 
 
 async def test_a_project_without_a_checkout_syncs_its_task_repository_from_its_home(app: FastAPI) -> None:

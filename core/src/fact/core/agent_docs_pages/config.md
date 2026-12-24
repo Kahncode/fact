@@ -8,7 +8,7 @@ SDK snapshot, that is the schema below.
 
 | Key | Sets |
 | --- | --- |
-| `name`, `fact` | The project's name, and the range of fact versions its config works with, such as `~0.30` |
+| `name`, `fact` | The project's name, and the range of fact versions its config works with, such as `>=0.30` |
 | `extends` | The base its `.fact/` is laid over: `stock` for fact's own workflows |
 | `repositories` | Every repository of the project, with its role and default branch |
 | `task_source` | The tracker its tasks come from; without one it has only fact's internal tasks |

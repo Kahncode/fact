@@ -82,6 +82,10 @@ The preview and the Tasks page still read every ready task of their projects (`r
 
 Why: reading every row of the mirror and every run, on each `start_next`, each preview and each Tasks page view, grew with every closed task of every project. On the hosted factory it was most of the database's egress.
 
+A row's `body` is most of its bytes and is deferred on the model: a query that uses it asks for it (`undefer`; `store.find` does), and any other read of it raises. The recomputes (`mirror/derived.py`) read their rows without bodies.
+
+Why: with bodies loaded, the mirror's recomputes were most of the hosted database's egress.
+
 A task is offered when it is ready and has no run in progress. Ready means one of these:
 
 - an open `fact:ready` issue, not an idea, whose text is [trusted](task-holds.md#only-trusted-text-runs);
@@ -130,7 +134,7 @@ A project version built on an older fact ignores the field: its run goes on with
 
 ### Runs past the cap
 
-A person's start never waits for a cap, a pause or a free slot. It takes the highest priority pool with a runner connected that is not paused, else the highest with one connected, else the highest (`pick_past_cap`). A restart is not one. A run with a light workspace, such as planning and AI edit, has a person waiting on it: after a wait it gets a slot at once, on a pool picked the same way, as its start did.
+A person's start never waits for a cap, a pause or a free slot. It takes the highest priority pool with a runner connected that is not paused, else the highest with one connected, else the highest (`pick_past_cap`). A restart is not one. A run with a light workspace, such as planning and AI edit, has a person waiting on it: after a wait it gets a slot at once, on a pool picked the same way, as its start did. After a [runner configuration error](runner-pools.md#runner-configuration-errors) it asks for a slot as any run does, which a paused pool never gives it, unless it is a chat, which never waits for one.
 
 A chat prepared while its person typed keeps the pool its workspace is on, while that pool is connected and not paused.
 

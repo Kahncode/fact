@@ -8,7 +8,7 @@ its machine id, and for each pool it serves how it runs it (`type`), the machine
 workspace holds, of any pool), whether other pools share them (`shared`: never which), none free while the pool is held
 (Docker unavailable on a `docker` pool, `docker_watch.py`; changing its type, `pool_switch.py`; its project's
 workflows not running here, `serving_holds.py`), with the reason as its `hold`, the ids of the runs holding its slots (`Slots.held`), its fact version and the names of the secrets the pool's
-project's harnesses reference that it lacks (`missing`, never a value). No usage: usage never stops a runner's slots,
+project's harnesses reference that it lacks (`lacking`, read at each heartbeat, never a value). No usage: usage never stops a runner's slots,
 it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.
 Each heartbeat is also written to `record` (`<data_dir>/run/heartbeats/<generation>.json`, with when it was sent and
@@ -34,6 +34,7 @@ from fact.core.pools import pool_slug
 from fact.core.runner_settings import RunnerPool
 from fact.core.version import VERSION
 from fact.worker.machine_generations import MachineGenerations
+from fact.worker.secrets import lacking
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import Refusal, UsageWatch
 from fact.worker.wake import Wake
@@ -56,7 +57,7 @@ class Advertiser:
         *,
         holds: Mapping[str, str] | None = None,
         pools: Mapping[str, RunnerPool] | None = None,
-        missing: Mapping[str, list[str]] | None = None,
+        harness_secrets: Mapping[str, list[str]] | None = None,
         record: Path | None = None,
         generations: MachineGenerations | None = None,
     ) -> None:
@@ -64,7 +65,7 @@ class Advertiser:
         self._machine_id, self._slots, self._watch = machine_id, slots, watch
         self._holds = holds if holds is not None else {}  # pool to why it takes no run (`docker_watch.DockerWatch`)
         self._pools = pools if pools is not None else {}  # how it runs each pool (`runner_pools.RunnerPools.pools`)
-        self._missing = missing if missing is not None else {}  # pool to the secret names it lacks (`Machine`)
+        self._harness_secrets = harness_secrets if harness_secrets is not None else {}  # by pool (`Machine`)
         self._record = record  # where the last heartbeat is written, for `fact runner status`
         self._generations = generations  # the machine's other generations: None, it is alone
         self._standing_down = False  # a newer generation advertises the machine
@@ -87,7 +88,7 @@ class Advertiser:
                 "hold": self._holds.get(pool),
                 "runs": sorted({*s.held, *elsewhere.get(pool_slug(pool), ())}),
                 "version": VERSION,
-                "missing_secrets": list(self._missing.get(pool, [])),
+                "missing_secrets": lacking(self._harness_secrets.get(pool, []), pool),
             }
             for pool, s in self._slots.items()
         ]

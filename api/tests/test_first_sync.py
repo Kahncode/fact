@@ -16,7 +16,7 @@ from fact.api.sync.run import sync_pass
 from fact.api.sync.service import Service, full_pass_claim
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
-from fact.core.task_mirror_models import TaskCursor
+from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
@@ -92,6 +92,26 @@ async def test_a_first_sync_reads_the_issues_with_their_relations_and_fills_the_
     assert rows[key(2)].waiting_on == [key(1)]
     assert (await _project(app)).first_sync_requested_at is None
     assert started == [PROJECT]
+
+
+async def test_a_first_sync_reads_a_closed_row_a_full_pass_would_leave_for_the_day(
+    app: FastAPI, github: MirrorGitHub, started: list[str]
+) -> None:
+    github.add(1, READY, state="closed")
+    await _request(app)
+    assert await _first_sync(app, github) == PROJECT
+    async with app.state.sessions() as session:
+        when = datetime.now(UTC) - timedelta(hours=1)
+        await session.execute(update(MirroredTask).values(relations_synced_at=when))
+        await session.commit()
+        before = (await load(session))[key(1)].relations_synced_at
+    await _request(app)
+
+    assert await _first_sync(app, github) == PROJECT
+
+    async with app.state.sessions() as session:
+        assert (await load(session))[key(1)].relations_synced_at != before
+    assert started == [PROJECT, PROJECT]
 
 
 def _fail_second_page(github: MirrorGitHub) -> None:

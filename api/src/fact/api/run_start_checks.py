@@ -12,7 +12,7 @@ from fact.api.task_sources import key_source
 from fact.core.config_files import ConfigError
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.logging import get_logger
-from fact.core.run_history import run_history_hold
+from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.settings import Settings
 from fact.core.tasks import is_gate_chat_task, is_session_task
 from fastapi import HTTPException, status
@@ -56,7 +56,8 @@ async def _history_refusal(session: AsyncSession, settings: Settings, key: str, 
         return f"{key} already has a run"
     if await open_chat(session, history):
         return f"{key} has a chat open on it: settle or discard the chat, or start it with Run now on its Tasks page"
-    if hold and history[0].run_id not in await held_runs(session, [history[0].run_id]):
+    last = newest_counted(history)
+    if hold and last and last.run_id not in await held_runs(session, [last.run_id]):
         return f"{key} failed {failed} runs in a row: start it with Run now on its Tasks page"  # unless a person removed its label
     return ""
 

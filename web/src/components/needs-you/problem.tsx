@@ -5,6 +5,7 @@ import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { CodeSpans } from "@/components/home/banners";
 import { LiftBudget, Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
 import { NeedsYouCard } from "@/components/needs-you/card";
+import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import type { Need } from "@/components/needs-you/need";
 import { useAllowed } from "@/lib/access";
 import { NEW_CHAT } from "@/lib/chats";
@@ -14,7 +15,6 @@ import { NEW_CHAT } from "@/lib/chats";
 
 const RUNNER_FIXES: Record<string, (machine: string) => string> = {
   docker: (machine) => `start Docker on ${machine}`,
-  secret: (machine) => `add the secret the error below names to the environment of ${machine}`,
   git: (machine) => `check that ${machine} reaches GitHub (its network, its git)`,
   filesystem: (machine) => `free disk space or fix the file system on ${machine}`,
 };
@@ -22,7 +22,17 @@ const RUNNER_FIXES: Record<string, (machine: string) => string> = {
 /** `pool_paused:<project>:<pool key>:<case>`: the pool and how it was paused. */
 function pauseOf(key: string): { pool: string; paused: Paused } {
   const [, , pool = "", paused] = key.split(":");
-  return { pool, paused: paused === "pool_reserve" ? "pool_reserve" : "pool_paused" };
+  const known = paused === "pool_reserve" || paused === "pool_misconfigured";
+  return { pool, paused: known ? paused : "pool_paused" };
+}
+
+/** What to do about a paused pool; `inCode`: an error of a workflow's code paused it, not a machine. */
+function pauseReason(paused: Paused, inCode: boolean): string {
+  if (paused !== "pool_misconfigured")
+    return "The runner pool is paused. No new task starts until it is resumed.";
+  return inCode
+    ? "Fix the workflow's code, then resume the pool. The task then starts again in a new run."
+    : "Fix the machine as the error says, then resume the pool. Its runs wait and go on from there.";
 }
 
 /**
@@ -83,7 +93,13 @@ export function ProblemCard({ need, project }: { need: Need; project: string }) 
     case "pool_paused": {
       const { pool, paused } = pauseOf(key);
       return (
-        <NeedsYouCard reason="The runner pool is paused. No new task starts until it is resumed.">
+        <NeedsYouCard reason={pauseReason(paused, Boolean(need.refusal))}>
+          {admin && need.refusal && (
+            <FixWithAi
+              project={project}
+              fix={{ refusal: need.refusal, error: need.body, raised: true }}
+            />
+          )}
           {admin && <Resume project={project} paused={paused} pool={pool} />}
         </NeedsYouCard>
       );

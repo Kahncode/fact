@@ -7,6 +7,7 @@ from fact.core.activity_contract import (
     AGENT_STEP,
     FACT_DIR_CHANGED,
     NOTIFY,
+    PAUSE_MISCONFIGURED_POOL,
     PREPARE_WORKSPACE,
     READ_OPEN_TASKS,
     READ_POOL_HOLD,
@@ -30,6 +31,7 @@ from fact.core.activity_inputs import (
     GateAnsweredInput,
     GateOpenedInput,
     HandoffInput,
+    MisconfiguredPoolInput,
     NotifyInput,
     PoolHoldInput,
     RecordOutputInput,
@@ -136,6 +138,10 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
             return PoolHoldAnswer(hold=self.pool_holds.pop(0))
         since, hold = self.pool_held_from or ("", None)
         return PoolHoldAnswer(hold=hold if any(name == since for name, _ in self.calls) else None)
+
+    @activity.defn(name=PAUSE_MISCONFIGURED_POOL)
+    async def pause_misconfigured_pool(self, spec: MisconfiguredPoolInput) -> None:
+        self._call(PAUSE_MISCONFIGURED_POOL, spec)
 
     @activity.defn(name=RECORD_GATE_OPENED)
     async def record_gate_opened(self, spec: GateOpenedInput) -> str:

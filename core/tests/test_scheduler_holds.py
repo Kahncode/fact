@@ -16,6 +16,7 @@ RESET = datetime(2026, 11, 26, 18, 0, tzinfo=UTC)
 FAILED = RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.FAILED, trigger=RunTrigger.SCHEDULER)
 FAILED_BY_HAND = RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.FAILED, trigger=RunTrigger.MANUAL)
 FAILED_RESTART = RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.FAILED, trigger=RunTrigger.RESTART)
+CODE_ERROR = FAILED.model_copy(update={"code_error": True})
 
 
 def _task(task_id: str, **extra: object) -> ReadyTask:
@@ -68,6 +69,9 @@ def test_the_queue_gives_each_task_its_reason() -> None:
         # an older run still in progress behind a failed manual one: never a second run beside it
         ([FAILED_RESTART, FAILED, FAILED], (True, 3, Hold.FAILURE_CAP)),  # no person started it
         ([FAILED_BY_HAND, RunRecord(status=RunStatus.WAITING)], (False, 0, None)),
+        # its workflow's code failed, not the task: neither counted nor the end of the count
+        ([CODE_ERROR, CODE_ERROR, CODE_ERROR], (True, 0, None)),
+        ([FAILED, CODE_ERROR, FAILED], (True, 2, None)),
     ],
 )
 def test_run_history_hold(history: list[RunRecord], expected: tuple[bool, int, Hold | None]) -> None:

@@ -137,6 +137,7 @@ None of the `record_*` activities, `notify`, `report_status` and `write_handoff`
 | --- | --- | --- |
 | `record_run_started`, `record_run_finished` | The run's start, versions, outcome and end | [Run lifecycle](run-lifecycle.md) |
 | `record_output`, `record_message`, `record_run_slot` | What the run produced, its conversation, its pool slot | [Run lifecycle](run-lifecycle.md), [runner pools](runner-pools.md) |
+| `read_pool_hold`, `pause_misconfigured_pool` | What holds the run before a step that needs the runner; the pause for a machine not set up for its work | [Runner pools](runner-pools.md#pool-pause) |
 | `record_gate_*`, `notify`, `wait_for_answer` | Gates, notifications, a person's answer | [Gates and notifications](gates-and-notifications.md) |
 | `report_status` | The task's tracker, at each task event | [Task sources](task-sources.md) |
 | `apply_proposal`, `open_plan_pr`, `merge_plan_pr` | A planning session's commit | [Planning](planning.md) |

@@ -161,11 +161,12 @@ async def _crawl(ctx: SyncContext, report: SyncReport, settings: Settings) -> No
 
 async def _github(ctx: SyncContext, report: SyncReport, settings: Settings) -> None:
     max_age = timedelta(seconds=settings.task_sync.hydrate_max_age_seconds)
+    closed_max_age = timedelta(seconds=settings.task_sync.hydrate_closed_max_age_seconds)
     await _changes(ctx, report)
     await _crawl(ctx, report, settings)
     await refresh_mirror(ctx.session)
     try:
-        report.hydrated = await hydrate_due(ctx, max_age)
+        report.hydrated = await hydrate_due(ctx, max_age, closed_max_age)
         report.finished &= report.hydrated.finished
     except (GitHubError, httpx.HTTPError) as exc:
         await ctx.session.rollback()

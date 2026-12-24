@@ -54,7 +54,7 @@ class ScaffoldInput(_Model):
     home: str
     default_branch: str = "main"
     choices: OnboardingChoices = Field(default_factory=OnboardingChoices)
-    fact_range: str | None = None  # the `fact` range `project.yaml` declares; None: the scaffold's own minor
+    fact_range: str | None = None  # the `fact` range `project.yaml` declares; None: the scaffold's own minor or newer
 
 
 class ScaffoldResult(_Model):

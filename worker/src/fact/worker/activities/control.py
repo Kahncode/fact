@@ -9,6 +9,8 @@ Control activities: bookkeeping a workflow needs around its steps.
   (`POST /runs/{id}/slot`); it returns whether the run holds one now (else the `slot_granted` signal brings it).
 - `read_pool_hold`: before a step that needs the runner, whether the run's pool's pause holds it
   (`GET /runs/{id}/pool-hold`, `fact.sdk.pool_holds`); it returns the hold, none when the run may go on.
+- `pause_misconfigured_pool`: a step raised a runner configuration error: pause the run's pool until a person resumes it
+  (`POST /runs/{id}/runner-configuration-error`); sending the same error again changes nothing, so a retry is harmless.
 - `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
   replaces it, so a retry is harmless.
 - `record_message`: a message joins the task's conversation (`fact.core.conversation`), by run and key; recording it
@@ -26,6 +28,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import (
+    PAUSE_MISCONFIGURED_POOL,
     READ_POOL_HOLD,
     RECORD_MESSAGE,
     RECORD_OUTPUT,
@@ -36,6 +39,7 @@ from fact.core.activity_contract import (
     RECORD_STEP_OUTCOME,
 )
 from fact.core.activity_inputs import (
+    MisconfiguredPoolInput,
     PoolHoldInput,
     RecordOutputInput,
     RunFinishedInput,
@@ -116,6 +120,13 @@ class ControlActivities:
             with bind_run(spec.run_id):
                 log.info("run_held_by_pool", pool=answer.hold.pool, detail=answer.hold.detail)
         return answer
+
+    @activity.defn(name=PAUSE_MISCONFIGURED_POOL)
+    async def pause_misconfigured_pool(self, spec: MisconfiguredPoolInput) -> None:
+        body = spec.model_dump(mode="json", exclude={"run_id"})
+        await self._send(spec.run_id, "post", f"{self._base}/runs/{spec.run_id}/runner-configuration-error", body)
+        with bind_run(spec.run_id):
+            log.warning("pool_misconfigured", machine=spec.machine, stage=spec.stage_id, reason=spec.reason)
 
     @activity.defn(name=RECORD_OUTPUT)
     async def record_output(self, spec: RecordOutputInput) -> None:

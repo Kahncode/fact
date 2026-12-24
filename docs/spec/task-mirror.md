@@ -56,7 +56,7 @@ Each full pass:
 
 1. **Changes.** For each task repository, it lists the issues changed since the repository's cursor, upserts those with a `fact:*` label and the rows they reference, deletes the rows whose label went, then moves the cursor.
 2. **Crawl.** Every 24 hours (`task_sync.crawl_interval_seconds`) it starts a lap that lists each task repository whole, over as many passes as it takes, and reads each labeled issue that has no full row.
-3. **Hydrate.** It re-reads the relations, state and existence of mirrored rows, the least recently read first, until its time box.
+3. **Hydrate.** It re-reads the relations, state and existence of mirrored rows, the least recently read first, until its time box. A closed row is due only once a day.
 4. **`start_next`** for every pool.
 
 **Why the crawl.** The changes see only what changed, and the hydrate phase only rows the mirror has. A task the mirror lost (a restored backup, a bug, a repository registered again) would stay lost.
@@ -66,6 +66,8 @@ A repository never crawled starts its lap at once. The crawl only adds and updat
 Rows the crawl had to add after a repository's first lap are logged as `task_sync_crawl_drift` at error level. There is no notification: the sync's error log is the signal. An admin can ask for a lap at the next pass.
 
 **Why the hydrate phase.** GitHub does not bump `updated_at` when a blocked-by link or a sub-issue is added, so a listing by date cannot see relations. A deleted issue leaves no trace in the listing either.
+
+Why closed rows only daily: the mirror keeps every closed task, so reading them as often as open ones grows each pass with the history. A closed task that changes or is reopened is still read at once, by its webhook or the changes phase.
 
 A row the hydrate batch did not return is read again alone. Only an issue GitHub confirms is gone, or moved to another key, leaves the mirror; one a run references stays, closed `deleted` or `transferred`.
 

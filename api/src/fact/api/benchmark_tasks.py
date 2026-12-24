@@ -33,6 +33,7 @@ from fact.core.types import Complexity, TaskType
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 FACT_LABELS = "fact:"  # fact's own labels: a task's state, never copied
 
@@ -126,6 +127,7 @@ async def benchmark_tasks(session: AsyncSession, project: Project) -> list[tuple
         .join(MirroredTask, MirroredTask.key == BenchmarkTask.task_key)
         .where(BenchmarkTask.project_id == project.id, BenchmarkTask.deleted_at.is_(None))
         .order_by(BenchmarkTask.id)
+        .options(undefer(MirroredTask.body))
     )
     return [(row[0], row[1]) for row in await session.execute(query)]
 

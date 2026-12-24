@@ -50,7 +50,7 @@ A pause stops the scheduler from starting new tasks in one pool, and makes the r
 
 `pool_pauses` holds one row per pool: until when, the reason, who set it and when, and since when the pool has been paused (`since`). A pool's pause is checked before its cap and its runners' capacity, and every pool before any candidate, so the preview and `start_next` give the real reason.
 
-`since` is kept while one pause follows another before it ended: moved later by a runner, or replaced by a person. A pause set on a pool whose last pause had ended starts a new `since`.
+`since` is kept while one pause follows another before it ended: moved later by a runner, or replaced by a person. fact's own, for a [runner configuration error](#runner-configuration-errors), starts a new one. A pause set on a pool whose last pause had ended starts a new `since`.
 
 ### What a pause holds
 
@@ -61,7 +61,7 @@ Before each step that needs the runner (an agent session, the checks, a script),
 The pause holds every run in its pool but two:
 
 - a run a person started at or after the pause's `since`, which still takes an unpaused connected pool first when it asks for a slot;
-- a run with a light workspace (planning, AI edit, a gate's chat), which never asks, and gets its slot past the cap and the pause.
+- a run with a light workspace (planning, AI edit, a gate's chat), which never asks, and gets its slot past the cap and the pause. One that is not a chat and raised a [runner configuration error](#runner-configuration-errors) asks for its slot as any run does.
 
 A restart is held whenever it started: the run an upgrade, or the recovery of a lost run, starts in place of one it stopped is the factory's start (`started_by` `scheduler`, trigger `restart`), as no person chose to spend. Its start only [asks for its slot](scheduler.md#slots), so it prepares nothing until a pool takes it, and then goes on from its branch with its PR and handoff note. Whoever restarts it looks up no pool: it sends `restart_of`, and the hold is read from the run's own project.
 
@@ -101,13 +101,36 @@ An admin's **Lift for today** (`POST /projects/{project}/budget/lift`) sets `pro
 | Over a pause already there | only moves the end later | replaces it |
 | `DELETE`, to resume | never | yes, a runner's pause too, then fills the project's pools |
 
-A runner only moves the end later so that a stale one cannot reopen a pool. A draining older version, or a runner whose window already reset, would otherwise shorten the pause. A call that changes nothing answers `changed: false`. No runner shortens a person's pause.
+A runner only moves the end later so that a stale one cannot reopen a pool. A draining older version, or a runner whose window already reset, would otherwise shorten the pause. A call that changes nothing answers `changed: false`. No runner shortens a pause without end, a person's or fact's own for a [runner configuration error](#runner-configuration-errors).
 
 A member gets 403, someone who cannot read the project 404, and an unknown pool is 404. A person's pause and a resume are in the audit log.
 
 A pause that ends is noticed by the next event that fills the project's pools, at the latest the next task sync pass.
 
 A pause without end is stored as a flag, `no_end`, beside a time in the year 9999, and shown as `paused_until: null`. Making the time nullable would be a breaking migration, and the far time keeps an older worker generation seeing the pool paused.
+
+### Runner configuration errors
+
+A step that finds its machine not set up for its work raises a `RunnerConfigurationError` (`sdk/src/fact/sdk/runner_configuration.py`). fact raises two of its own, from a session that ended `credential_error`: `MissingSecretError` for a secret the machine lacks, `RefusedCredentialError` for a credential the provider refused. A project's workflow raises the class, or a subclass of its own, for anything else.
+
+1. The run calls the `pause_misconfigured_pool` control activity, which sends `POST /runs/{id}/runner-configuration-error` with what the machine lacks, the machine and the step.
+2. The API pauses the run's pool, the one its slot is in, with no end, `set_by` `fact`. The reason names the machine, what it lacks and the command that fixes it, never a value. The route takes no time and no pool: a runner can pause only its own run's pool, and cannot shorten or clear the pause.
+3. The run enters a long wait: its session saved, its slot and workspace given back. It asks for a slot again, which it gets in the next of the project's pools that can take it, by [priority](scheduler.md#choosing-the-pool), or in the same one once a person resumed it.
+4. What raised the error runs again: the session is resumed, or started again when none began; a step whose slot raised it runs again; an error raised in `steps()` itself runs `steps()` again from its start.
+
+The run does not fail, so it counts toward no failure cap and its task is not held.
+
+The pause replaces any other, a person's included, because its reason says what to fix. Its `since` is the time of the error, so it also holds a run a person started during an earlier pause, which would meet the same error. A run a person starts after it still goes, as past any pause.
+
+The same reason again, from another run on the machine or a retry of the activity, records and notifies nothing more.
+
+A chat is never held. The pool is paused, and its turn says the error to its person at once.
+
+A pause that cannot be written is tried again every 10 minutes, so a run never meets the same error in a tight loop.
+
+An error a workflow's code raised pauses the pool the same way, but its run ends instead of waiting: [workflow code errors](run-lifecycle.md#workflow-code-errors). The call then carries the `file` and `line`, kept on the pause, and the reason names them instead of the machine.
+
+It is the project problem `pool_misconfigured`, whose Inbox item is its one notification ([project problems](project-problems.md)), and a row of [`pool_audit_log`](database.md#pool-audit-entry).
 
 ## Usage watch
 

@@ -17,6 +17,7 @@ The prompt is the workflow file's `prompt` for its stage, else `prompt`, else th
 Members:
 
 - `asks`: `attribute: bool`
+- `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again.
 - `entries`: `def (self) -> list[ManifestStage]`. Return the manifest entries this declaration adds.
 - `entry_id`: `property -> str`
 - `id`: `property -> str`
@@ -81,6 +82,7 @@ The change set's whole path, from its PRs to the merge; its stages are the frame
 Members:
 
 - `asks`: `attribute: bool`
+- `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again.
 - `classify_on`: `def (self, run: Run) -> ClassifyRules`. Return the rules classify runs by: the step's `classify`, the project's `classify:` paths added to its own.
 - `entries`: `def (self) -> list[ManifestStage]`. Return the change set's stages, the `ci_fix` agent's among them unless the workflow declares it itself.
 - `entry_id`: `property -> str`
@@ -111,6 +113,7 @@ Lint, test or any other `.fact/repo.yaml` check, each its own stage, looped with
 Members:
 
 - `asks`: `attribute: bool`
+- `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again.
 - `entries`: `def (self) -> list[ManifestStage]`. Return a stage per check and the framework's `fact_check`; a `Script`'s is the declaration's own.
 - `entry_id`: `property -> str`
 - `failed_stage`: `def (self, failures: Sequence[Failure]) -> str`. Return the stage of the first failure: its check's (`lint`, or `lint (repo)` with several repositories).
@@ -194,11 +197,12 @@ passed is on the session's status, and a commit is refused until the last one pa
 its plan is complete). `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
 
 `choices` offers the person several harnesses by name, the first the default, instead of one `harness`
-(`fact.sdk.interactive_choices`): each must declare `resume`, and only the default's secrets are required.
+(`fact.sdk.interactive_choices`): each must declare `resume`.
 
 Members:
 
 - `asks`: `attribute: bool`
+- `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again.
 - `entries`: `def (self) -> list[ManifestStage]`. Return the manifest entries this declaration adds.
 - `entry_id`: `property -> str`
 - `id`: `property -> str`
@@ -209,6 +213,20 @@ Members:
 - `prompt`: `property -> str`
 - `run_on`: `async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None`. Converse until Finish (or `commit`, a planning session's); return the last output. Apply runs `apply`.
 - `shares_stages`: `attribute: bool`
+
+## `MissingSecretError`
+
+```python
+class MissingSecretError(names: Iterable[str], needed_by: str = 'a step') -> None
+```
+
+A step needs secrets the machine does not hold: their names, never a value, and `needed_by`, what needs them.
+
+Members:
+
+- `add_note`: `attribute: method_descriptor`. Add a note to the exception
+- `args`: `attribute: getset_descriptor`
+- `with_traceback`: `attribute: method_descriptor`. Set self.__traceback__ to tb and return self.
 
 ## `PRDescription`
 
@@ -258,6 +276,20 @@ The answer a gate's chat proposes: its decision and the instructions for the run
 The person edits it and sends it as their own answer, its instructions the answer's note (`GateAnswer.note`;
 `docs/spec/asking-a-person.md`, Talking it through).
 
+## `RefusedCredentialError`
+
+```python
+class RefusedCredentialError(harness: str, detail: str) -> None
+```
+
+The provider refused the credential `harness` signed in with, or found none; `detail` is what it said.
+
+Members:
+
+- `add_note`: `attribute: method_descriptor`. Add a note to the exception
+- `args`: `attribute: getset_descriptor`
+- `with_traceback`: `attribute: method_descriptor`. Set self.__traceback__ to tb and return self.
+
 ## `Review`
 
 ```python
@@ -287,6 +319,25 @@ class RunResult(*, outcome: <enum 'RunOutcome'>, prs: list[fact.core.types.PRRef
 How a run ended: a generic outcome, the outputs its steps recorded, and a summary (cut to fit a payload).
 
 `end` says, as data, which stage ended a `needs_human` run and how (`RunEnd`), when the framework's loop knows.
+
+## `RunnerConfigurationError`
+
+```python
+class RunnerConfigurationError(message: str = '') -> None
+```
+
+The machine a run is on is not set up for the work it was given, such as a deploy key it lacks.
+
+Raise it, or a subclass of your own, from a workflow. fact pauses the run's pool until a person resumes it, tells the
+project's admins the message once, and then runs `steps()` again from its start (or the step whose slot raised it), on
+the project's next pool that can take the run or on this one once resumed, so check what the machine needs before the work that needs it. The run does not fail and its task is not held. The message
+says what is missing and how to fix it, never a secret's value; fact adds the machine's name.
+
+Members:
+
+- `add_note`: `attribute: method_descriptor`. Add a note to the exception
+- `args`: `attribute: getset_descriptor`
+- `with_traceback`: `attribute: method_descriptor`. Set self.__traceback__ to tb and return self.
 
 ## `Score`
 
@@ -367,6 +418,7 @@ A command of the project's repository, run in the run's runner by the step proto
 Members:
 
 - `asks`: `attribute: bool`
+- `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again.
 - `dry_output`: `def (self) -> O | None`. Return the output a dry run gets instead of running it (`dry=<output>`), validated against `output`.
 - `entries`: `def (self) -> list[ManifestStage]`. Return the manifest entries this declaration adds.
 - `entry_id`: `property -> str`

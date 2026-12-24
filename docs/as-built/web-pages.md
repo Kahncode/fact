@@ -188,7 +188,7 @@ The repository setup checklist is advice, read from GitHub, with a sync of the t
 
 ### Runners
 
-The Runners section lists the project's pools, the highest priority first, each with its priority, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes.
+The Runners section lists the project's pools, the highest priority first, each with its priority, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes. fact's own, for a [machine not set up for its work](runner-pools.md#runner-configuration-errors), shows what the machine lacks and how to fix it.
 
 Connect a runner asks where the runner will run and gives the steps for it, a Linux server's setup with `sudo` included. It makes a pool token when it opens and shows it once, inside the commands to install and join. The rest is asked in the terminal ([the factory CLI](factory-cli.md), Joining and leaving a pool). It turns to Connected when the first heartbeat arrives.
 

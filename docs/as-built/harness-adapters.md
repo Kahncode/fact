@@ -73,7 +73,8 @@ A session cut short before any `result` records the tokens of the messages recei
 
 - `rate_limited`: the run failed, and an event said the limit refused it or the text reads as a limit. Claude Code may go on after such an event, so a successful result is never a limit.
 - `no_answer` with the turn limit reached: Claude Code stopped at `--max-turns`.
-- `error`: an error result, a non-zero exit, or no result at all. A `claude` killed by the OOM killer is one.
+- `credential_error`: the run failed and its `result` says the API refused the credential (`api_error_status` 401, or `api_error` `token_revoked`, which comes as a 403) or that there is no login (`no_credential`). Any other 403, such as a model the account may not use, is an `error`.
+- `error`: any other error result, a non-zero exit, or no result at all. A `claude` killed by the OOM killer is one.
 - `command`: a turn whose message starts with `/<name>` that ran without the model (0 turns, no structured answer: `/compact`). Its text is the compaction's notice (`Context compacted · 182K → 2.7K tokens`), else the result's, else that it ran.
 - `answered` with a structured answer, else `no_answer`.
 

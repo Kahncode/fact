@@ -60,6 +60,22 @@
         actions: split("Plan", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] }),
       }),
 
+    /** `ProblemCard` of a pool fact paused for a machine not set up: what it lacks, and Resume (an admin's). */
+    misconfigured: (o) =>
+      needsCard({
+        look: "pool_paused",
+        reason: "Fix the machine as the error says, then resume the pool. Its runs wait and go on from there.",
+        message: "runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets",
+        actions: o.readOnly ? "" : btn("Resume", { size: "sm", icon: "start" }),
+      }),
+    /** `ProblemCard` of a pool fact paused for an error a workflow's code raised: Fix with AI and Resume (an admin's). */
+    codeError: (o) =>
+      needsCard({
+        look: "pool_paused",
+        reason: "Fix the workflow's code, then resume the pool. The task then starts again in a new run.",
+        message: ".fact/workflows/standard.py, line 41: TypeError: Workflow.gate() got an unexpected keyword argument 'level'",
+        actions: o.readOnly ? "" : split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"], ...o.start }) + btn("Resume", { size: "sm", icon: "start" }),
+      }),
     /** `RefusalCard` of a project's problem: the error as sent, Fix with AI (an admin's) and the file at the refused SHA. */
     refusal: (o) => {
       const fix = split("Fix with AI", { variant: "destructive", size: "sm", disabled: o.readOnly || o.admin === false, to: o.readOnly ? undefined : ["chat"], ...o.start });

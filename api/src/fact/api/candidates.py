@@ -27,7 +27,7 @@ from fact.api.pools import Member, catalog, members
 from fact.api.run_counts import active_by_project, run_histories, slot_requests
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.run_history import RunRecord, run_history_hold
+from fact.core.run_history import RunRecord, newest_counted, run_history_hold
 from fact.core.scheduler import Hold, ProjectLoad, ReadyTask, ReadyTasks
 from fact.core.settings import Settings
 from fact.core.start_queue import start_order
@@ -91,10 +91,10 @@ def apply_history(task: ReadyTask, history: list[RunRecord], max_failed: int) ->
     offered, failed, hold = run_history_hold(history, max_failed)
     if not offered:
         return None
-    last = history[0].run_id if history else None
+    last = newest_counted(history)
     update = {
         "failed_runs": failed,
-        "last_run_id": last,
+        "last_run_id": last.run_id if last else None,
         "hold": task.hold or hold,
         "task_hold": task.task_hold or hold,
     }

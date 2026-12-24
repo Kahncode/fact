@@ -23,7 +23,7 @@ from fact.core.github import GitHubError
 from fact.core.holds import NEEDS_HUMAN, failure_cap_reason, held_text, held_title
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Run
-from fact.core.run_history import run_history_hold
+from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.scheduler import Hold, ReadyTask
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
@@ -98,10 +98,11 @@ async def hold_failure_capped(settings: Settings, session: AsyncSession, project
         return False
     history = (await run_histories(session, project, task_key)).get((project, task_key), [])
     _, failed, capped = run_history_hold(history, settings.concurrency.max_failed_runs)
-    if capped != Hold.FAILURE_CAP or history[0].run_id in await held_runs(session, [history[0].run_id]):
+    last = newest_counted(history)
+    if last is None or capped != Hold.FAILURE_CAP or last.run_id in await held_runs(session, [last.run_id]):
         return False
     try:
-        await _hold_one(settings, session, ref, task_key, history[0].run_id, failed)
+        await _hold_one(settings, session, ref, task_key, last.run_id, failed)
     except (ConfigError, TaskReadError, GitHubError, httpx.HTTPError, IntegrityError) as exc:
         await session.rollback()
         log.warning("task_hold_failed", task_key=task_key, error=str(exc))

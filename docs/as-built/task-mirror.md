@@ -113,7 +113,9 @@ A lap after the first that had to add a row logs `task_sync_crawl_drift` at erro
 
 ### Hydrate
 
-Rows not read within 10 minutes (`task_sync.hydrate_max_age_seconds`) are read again, the oldest first, in GraphQL batches of 100. This phase exists because GitHub does not change an issue's `updated_at` when a sub-issue or a blocked-by link is added.
+Rows not read within 10 minutes (`task_sync.hydrate_max_age_seconds`) are read again, the oldest first, in GraphQL batches of 100. A closed row is read again only after a day (`task_sync.hydrate_closed_max_age_seconds`). This phase exists because GitHub does not change an issue's `updated_at` when a sub-issue or a blocked-by link is added.
+
+The mirror keeps every closed task, so with one age for all, each hourly pass re-read and rewrote the whole history. A closed issue that changed has its relations marked unread, so it is still read at the next pass. A first sync keeps the 10 minutes for closed rows too, so it reads its whole repository before it completes.
 
 A row a batch did not return is read again alone, and leaves the mirror only when GitHub confirms it is gone or moved to another key. Every ready issue whose trust is undecided is read each pass, whatever its age.
 

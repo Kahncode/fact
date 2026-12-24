@@ -2,13 +2,14 @@
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.worker import joined_pools
 from fact.worker.joined_pools import join_pools
-from fact.worker.load_errors import SECRET, WorkflowLoadError
+from fact.worker.load_errors import WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.version_workers import Machine, VersionWorkers, served_pool
 
@@ -46,10 +47,10 @@ def _runner(*pools: str) -> VersionWorkers:
     return VersionWorkers(None, settings, None, None, None, machine)  # type: ignore[arg-type] - never reached
 
 
-def _join(workers: VersionWorkers, pool: str) -> None:
+def _join(workers: VersionWorkers, pool: str, pool_type: Literal["local", "docker"] = "local") -> None:
     assert workers.machine is not None
     workers.machine.slots[pool] = None  # type: ignore[index] - the runner's own dict, as `RunnerPools` fills it
-    workers.machine.pools[pool] = RunnerPool(pool=pool, type="local")  # type: ignore[index]
+    workers.machine.pools[pool] = RunnerPool(pool=pool, type=pool_type)  # type: ignore[index]
 
 
 async def test_a_version_runs_on_each_of_its_projects_pools_and_no_others(fake: PoolWorkers) -> None:
@@ -72,25 +73,24 @@ async def test_a_pool_joined_later_gets_the_running_versions_workers(fake: PoolW
         assert sorted(fake.running) == [PC, SPARE]
 
 
-async def test_a_joined_pool_without_a_secret_waits_for_it_and_the_others_go_on(
+async def test_a_joined_pool_whose_images_fail_is_tried_again_and_the_others_go_on(
     fake: PoolWorkers, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    lacking = True
+    failing = True
 
-    def check(_project: str, _workflows: object, _held: object) -> None:
-        if lacking:
-            message = "no TOKEN here"
-            raise WorkflowLoadError(message, cause=SECRET, subject="TOKEN")
+    async def ready(*_args: object) -> None:
+        if failing:
+            message = "the image does not build"
+            raise WorkflowLoadError(message)
 
-    monkeypatch.setattr(joined_pools, "check_secrets", check)
+    monkeypatch.setattr(joined_pools, "sandboxes_ready", ready)
     workers = _runner(PC)
     async with workers.run(ACME):
-        _join(workers, SPARE)
+        _join(workers, SPARE, "docker")
         await join_pools(workers)
-        assert workers.machine is not None
-        assert (fake.running, workers.machine.missing_secrets) == ([PC], {SPARE: ["TOKEN"]})
+        assert fake.running == [PC]
 
-        lacking = False
+        failing = False
         await join_pools(workers)
 
-        assert (sorted(fake.running), workers.machine.missing_secrets) == ([PC, SPARE], {})
+        assert sorted(fake.running) == [PC, SPARE]

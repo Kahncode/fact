@@ -57,7 +57,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `ui` | `url`, the UI's public origin. Every run link fact writes outside itself is `<url>/projects/<project>/runs/<run>`; without it there is no link. |
 | `api` | `host`, `port`, `url`, `anonymous_stream_limit` 100. |
 | `concurrency` | `max_failed_runs` 3: failed runs in a row before the scheduler stops retrying a task. |
-| `task_sync` | a full pass every `interval_seconds` 3600 of at most `max_seconds` 3300, a first sync looked for every `first_sync_poll_seconds` 5 and retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500, `hydrate_max_age_seconds` 600, `crawl_interval_seconds` one day, `crawl_pages_per_pass` 5; under `fact dev`, a pass every `dev_interval_seconds` 120 of at most `dev_max_seconds` 60. |
+| `task_sync` | a full pass every `interval_seconds` 3600 of at most `max_seconds` 3300, a first sync looked for every `first_sync_poll_seconds` 5 and retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500, `hydrate_max_age_seconds` 600, `hydrate_closed_max_age_seconds` one day, `crawl_interval_seconds` one day, `crawl_pages_per_pass` 5; under `fact dev`, a pass every `dev_interval_seconds` 120 of at most `dev_max_seconds` 60. |
 | `interactive` | `idle_stop` 30 min: a planning session without a message that long ends, keeping its draft. |
 | `access` | `ttl` 15 min and `max_age` 6 h of a stored project role ([auth](auth.md)). |
 | `worker` | `keep_awake` true, `config_poll_seconds` 30, `config_fallback_seconds` 300. |
@@ -155,6 +155,8 @@ The runner passes its stock image's tag as `FACT_STOCK_IMAGE`, and builds the im
 fact and its SDK share one semver version, the root `pyproject.toml`'s. Before 1.0 a breaking change moves the minor.
 
 Ranges use npm's syntax without pre-releases: `~0.1`, `^0.2`, `>=0.1 <0.3`, a bare `0.1`, and `||` between alternatives.
+
+Before 1.0 a project declares a minimum alone: onboarding's starter writes `>=` the factory's minor, as do fact's own `.fact/` folders. What a newer fact breaks shows in the check, or as a [workflow code error](run-lifecycle.md#workflow-code-errors). An upper bound a project writes still refuses.
 
 A project whose range excludes the factory's version is not loaded: the scheduler holds its tasks and `POST /runs` answers 409. When only a newer fact satisfies the range the factory is the one to upgrade, and the refusal is the factory's problem rather than the project's ([workflow versions](workflow-versions.md)).
 

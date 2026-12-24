@@ -21,6 +21,7 @@ class ProblemCase(StrEnum):
     REPOSITORY_TO_CONFIRM = "repository_to_confirm"  # #750: no source yet
     NO_RUNNER = "no_runner"
     RUNNER_PROBLEM = "runner_problem"
+    POOL_MISCONFIGURED = "pool_misconfigured"
     DEPRECATED_CONFIG = "deprecated_config"  # #844: no source yet
     POOL_RESERVE = "pool_reserve"
     BUDGET_REACHED = "budget_reached"

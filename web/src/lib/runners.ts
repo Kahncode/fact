@@ -86,14 +86,17 @@ export function connectedLabel(count: number): string {
 }
 
 /**
- * Who paused the pool and since when: a person's pause (no end, `set_by` `person <who>`) or a runner's usage reserve
- * (until its window resets).
+ * Who paused the pool and since when: a person's pause (no end, `set_by` `person <who>`), fact's own for a machine not
+ * set up for its work or an error in a workflow's code, which has a `file` (no end, `fact`), or a runner's usage reserve (until its window resets).
  */
 export function pauseLabel(pause: NonNullable<Pool["pause"]>): string {
   const since = formatExact(apiDate(pause.set_at));
   const [setter = "", ...rest] = pause.set_by.split(" ");
   const who = rest.join(" ");
   if (setter === "person") return `Paused by a person · ${who}, ${since}`;
+  if (setter === "fact" && pause.file)
+    return `Paused by fact for an error in a workflow's code · ${since}`;
+  if (setter === "fact") return `Paused by fact until a machine is set up · ${since}`;
   const until = pause.paused_until ? ` until ${formatExact(apiDate(pause.paused_until))}` : "";
   return `Paused by runner ${who}'s usage reserve${until}`;
 }

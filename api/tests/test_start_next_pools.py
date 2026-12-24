@@ -134,6 +134,25 @@ async def test_a_run_whose_pool_is_paused_goes_on_in_the_next_pool_that_can_take
     assert (await client.get(f"/api/v1/runs/{run.run_id}/pool-hold")).json()["hold"] is None  # it goes on there
 
 
+async def test_a_runner_configuration_error_pauses_the_pool_the_run_is_on_and_it_goes_on_in_the_next(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    (full,) = (await start_next(app.state, PROJECT)).started  # `friend` is full
+    (run,) = (await start_next(app.state, PROJECT)).started
+    await client.post("/api/v1/scheduler/off")  # no new task takes the slot
+
+    raised = await client.post(f"/api/v1/runs/{run.run_id}/runner-configuration-error", json={"reason": "no key"})
+
+    assert (raised.status_code, raised.json()["pool"]) == (HTTPStatus.OK, MINE), raised.text
+    problems = (await client.get(f"/api/v1/projects/{PROJECT}/problems")).json()
+    assert [(p["case"], p["pool"]) for p in problems if p["case"].startswith("pool_")] == [("pool_misconfigured", MINE)]
+    await _slot(client, run.run_id, ask=False)
+    await _slot(client, run.run_id, ask=True)
+    assert temporal.granted == []  # `mine` is paused and `friend` is full
+    await client.patch(f"/api/v1/runs/{full.run_id}", json=ENDED)
+    assert temporal.granted == [(run.workflow_id, FRIEND)]
+
+
 async def test_a_run_on_a_lower_pool_stays_there_when_a_higher_one_frees_up(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
