@@ -21,7 +21,7 @@ from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_analyze_task, is_gate_chat_task, is_internal, is_issue, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task, unique_keys
 from fact.core.types import PRIORITIES
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
@@ -162,6 +162,11 @@ def recompute(rows: Rows) -> None:
             row.waiting_on = waiting[row.key.lower()]
         if row.effective_priority != effective[row.key.lower()]:
             row.effective_priority = effective[row.key.lower()]
+
+
+def labels_name(label: str) -> ColumnElement[bool]:
+    """Whether the row's labels may hold `label`, compared case-insensitively: the JSON text holds it quoted."""
+    return func.lower(cast(MirroredTask.labels, String)).contains(f'"{label.lower()}"', autoescape=True)
 
 
 async def load(session: AsyncSession) -> Rows:

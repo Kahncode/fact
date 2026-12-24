@@ -38,6 +38,7 @@ from fact.api.run_predicates import (
 )
 from fact.api.run_schemas import CurrentStage, OutputOut, RunOut, RunPR, RunRow
 from fact.api.run_totals import seconds_between
+from fact.api.task_run_waits import manifests
 from fact.api.tracker_links import task_url
 from fact.core.enums import OutputType, RunOutcome, RunStatus, StartedBy, StepStatus
 from fact.core.models import Project, Run, Step
@@ -246,12 +247,13 @@ async def _current_stages(session: AsyncSession, runs: Sequence[Run]) -> dict[st
         key = (row.status != StepStatus.FINISHED, _utc(row.started_at or row.queued_at or floor))
         if row.run_id not in latest or key >= latest[row.run_id][0]:
             latest[row.run_id] = (key, row)
+    labels = await manifests(session, list(latest))
     found: dict[str, CurrentStage] = {}
     for run in runs:
         if run.id not in latest:
             continue
         row = latest[run.id][1]
-        label = next((s.get("label") for s in run.manifest or [] if s.get("id") == row.stage_id), None)
+        label = next((s.get("label") for s in labels.get(run.id, []) if s.get("id") == row.stage_id), None)
         found[run.id] = CurrentStage(id=row.stage_id, label=label or row.stage_id, status=row.status)
     return found
 
