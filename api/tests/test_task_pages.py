@@ -6,6 +6,8 @@ import pytest
 from fact.api.candidates import PREVIEWED
 from fact.api.mirror.derived import refresh
 from fact.api.mirror.issue import TRUSTED
+from fact.api.pool_pauses import set_pause
+from fact.api.pools import all_pools
 from fact.api.task_filter import PAGE_ROWS
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
@@ -51,6 +53,24 @@ async def test_the_preview_reads_a_bounded_number_of_ready_tasks_and_counts_the_
     assert more == {PROJECT: READY - PREVIEWED, "remote": 0}
     activity = {row["project"]: row for row in (await client.get("/api/v1/project-activity")).json()}
     assert activity[PROJECT]["next_up"] == READY - 2  # but the two held
+
+
+@pytest.mark.parametrize(("paused", "next_up"), [(False, READY - PREVIEWED), (True, 0)])
+async def test_no_task_is_next_up_while_every_pool_is_paused_though_each_previewed_one_is_held_by_itself(
+    app: FastAPI, client: AsyncClient, *, paused: bool, next_up: int
+) -> None:
+    held = [_issue(n, "fact:ready", "fact:needs-human") for n in range(1, PREVIEWED + 1)]
+    free = [_issue(n, "fact:ready") for n in range(PREVIEWED + 1, READY + 1)]
+    async with app.state.sessions() as session:
+        session.add_all([*held, *free])
+        await refresh(session)
+        await session.commit()
+        for pool in await all_pools(app.state.settings, session) if paused else []:
+            await set_pause(session, pool.name, None, "holiday", "person ada", only_later=False)
+
+    activity = {row["project"]: row for row in (await client.get("/api/v1/project-activity")).json()}
+
+    assert activity[PROJECT]["next_up"] == next_up
 
 
 @pytest.mark.usefixtures("many")

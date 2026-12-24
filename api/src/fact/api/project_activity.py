@@ -20,7 +20,9 @@ from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
+from fact.api.candidates import project_hold
 from fact.api.mirror.reads import offered_counts
+from fact.api.pools import Member, members
 from fact.api.run_predicates import FAILED
 from fact.api.scheduler_preview import WAITING_TURN, SchedulerPreview, preview
 from fact.api.task_facts import run_held
@@ -28,6 +30,8 @@ from fact.api.task_groups import startable
 from fact.core.db import byte_order
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.models import Project, Run, RunOutputRow
+from fact.core.pool_choice import pick
+from fact.core.scheduler import Hold, PoolLoad
 from fact.core.settings import Settings
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -101,12 +105,22 @@ async def _runs(session: AsyncSession, start: datetime) -> dict[int, tuple[int, 
     return found
 
 
-async def _past_the_preview(settings: Settings, session: AsyncSession, planned: SchedulerPreview) -> dict[str, int]:
+def _held(found: list[Member], pools: list[PoolLoad]) -> set[str]:
+    """Return the projects held whole: by their own hold (a pause, the budget, the `fact` range) or all their pools paused."""
+    of_project: dict[str, list[PoolLoad]] = defaultdict(list)
+    for pool in pools:
+        of_project[pool.project].append(pool)
+    return {
+        m.project for m in found if project_hold(m) is not None or pick(of_project[m.project]).hold == Hold.POOL_PAUSED
+    }
+
+
+async def _past_the_preview(
+    settings: Settings, session: AsyncSession, found: list[Member], planned: SchedulerPreview
+) -> dict[str, int]:
     """Count the tasks next up past the ones the preview reads, in each project that has more and would start one."""
     longer = {load.project for load in planned.projects if load.more_ready}
-    # what holds a task and is not its own holds its whole project
-    held = {e.task.project for e in planned.tasks if e.hold not in WAITING_TURN and e.hold != e.task.task_hold}
-    if not (projects := longer - held):
+    if not (projects := longer - _held(found, planned.pools)):
         return {}
     capped, chats = await run_held(session, settings.concurrency.max_failed_runs, projects)
     counts = await offered_counts(session, projects, startable(capped, chats))
@@ -116,9 +130,10 @@ async def _past_the_preview(settings: Settings, session: AsyncSession, planned: 
 
 async def _scheduler(settings: Settings, session: AsyncSession) -> tuple[dict[str, int], dict[str, int]]:
     """Per project name, its active runs and its ready tasks next up."""
-    planned = await preview(settings, session)
+    found = await members(settings, session)
+    planned = await preview(settings, session, found)
     running = {load.project: load.active for load in planned.projects}
-    next_up = Counter(await _past_the_preview(settings, session, planned))
+    next_up = Counter(await _past_the_preview(settings, session, found, planned))
     next_up.update(entry.task.project for entry in planned.tasks if entry.hold in WAITING_TURN)
     return running, next_up
 
