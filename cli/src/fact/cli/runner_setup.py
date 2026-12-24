@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from fact.cli import harness_setup, machine_size, runner_docker
+from fact.cli.codex_login import CodexSignIn
 from fact.cli.harness_setup import CLAUDE, CLAUDE_TOKEN, CODEX, CODEX_KEY, HARNESSES, PI, PI_PROVIDERS, Harness
 from fact.cli.prompts import Option, Prompts
 from fact.cli.runner_home import Home, HomeError
@@ -62,7 +63,10 @@ class RunnerSetup:
             if harness is not CLAUDE or run_type == "local" or not self._held(CLAUDE_TOKEN):
                 self._install(harness)
         for name in needed:
-            self._secret(name)
+            if name == CODEX_KEY:
+                self._codex(local=run_type == "local")
+            else:
+                self._secret(name)
         return Answers(run_type, slots)
 
     def _entry(self) -> dict[str, object]:
@@ -142,6 +146,8 @@ class RunnerSetup:
         used = harness_setup.used_by(secrets)
         options = [Option(h, h.name, "used by this project" if h in used else "") for h in HARNESSES]
         held = [h for h, names in self._signs_in_with().items() if any(self._held(n) for n in names)]
+        if CODEX not in held and self._codex_sign_in.held() is not None:
+            held.append(CODEX)
         return self.prompts.pick("Which harnesses will it run?", options, held, used)
 
     @staticmethod
@@ -172,6 +178,22 @@ class RunnerSetup:
             self.prompts.say(f"Installed {harness.name}.")
         else:
             self.prompts.say(f"{harness.name} did not install: run the line above, then `fact runner configure`.")
+
+    @property
+    def _codex_sign_in(self) -> CodexSignIn:
+        return CodexSignIn(self.home.folder, self.pool, self.prompts)
+
+    def _codex(self, *, local: bool) -> None:
+        """Sign Codex in: with a ChatGPT plan, whose login Codex itself makes here, or with an API key."""
+        sign_in = self._codex_sign_in
+        if sign_in.way(key_held=bool(self._held(CODEX_KEY))) == "key":
+            self._secret(CODEX_KEY)
+            if self._held(CODEX_KEY):
+                sign_in.drop_for_key()
+        elif not sign_in.keep():
+            if not local:  # a `local` pool's Codex was offered already
+                self._install(CODEX)
+            sign_in.sign_in()
 
     def _held(self, name: str) -> str:
         """Return where the runner finds the secret `name` for this pool, "" when it has none."""

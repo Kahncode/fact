@@ -8,7 +8,7 @@ from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import container_name
 from fact.worker.runners import docker_cli
 from fact.worker.runners.base import RunnerError
-from fact.worker.runners.docker_cli import cache_run_args, light_run_args, run_args
+from fact.worker.runners.docker_run_args import cache_run_args, light_run_args, run_args
 
 
 def _flag(args: list[str], flag: str) -> str:

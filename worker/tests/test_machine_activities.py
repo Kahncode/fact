@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from fact.core.harness_spec import Harness
-from fact.core.runner_home import DATA_DIR_VAR
+from fact.core.runner_home import DATA_DIR_VAR, held_login
 from fact.core.settings import CONFIG_VAR, Settings
 from fact.core.step_inputs import CanUseHarnessInput, HasSecretInput
 from fact.core.types import WorkspaceHandle
@@ -16,7 +16,7 @@ from fact.sdk import claude_code, codex, harness, secret
 from fact.worker.activities.machine import MachineActivities
 from fact.worker.runners import LocalRunner
 from fact.worker.runners.base import ExecExit, RunnerCapabilities
-from fact.worker.secrets import fill, holds_login, runner_secrets
+from fact.worker.secrets import fill, runner_secrets
 from temporalio.testing import ActivityEnvironment
 
 TOKEN, KEY = {"CLAUDE_CODE_OAUTH_TOKEN": "t"}, {"ANTHROPIC_API_KEY": "k"}
@@ -91,7 +91,7 @@ async def test_a_harness_is_usable_with_its_cli_and_a_sign_in(  # noqa: PLR0913,
     cli.chmod(0o755)
     monkeypatch.setenv("PATH", str(programs))
     runner: Any = LocalRunner(settings) if sandbox == "local" else Container("claude")
-    activities = MachineActivities(runner, lambda: secrets, lambda _login: False)
+    activities = MachineActivities(runner, lambda: secrets, lambda _login: None)
 
     spec = CanUseHarnessInput(run_id="r1", handle=handle, harness=asked)
     assert await ActivityEnvironment().run(activities.can_use_harness, spec) is usable
@@ -120,7 +120,7 @@ def test_a_session_signs_in_with_the_first_way_the_machine_holds_and_no_other(
     env: Mapping[str, str],
     scrubbed: Mapping[str, str],
 ) -> None:
-    assert fill(value, secrets, lambda _file: login) == (env, scrubbed)
+    assert fill(value, secrets, lambda file: Path(file) if login else None) == (env, scrubbed)
 
 
 def test_a_login_file_is_the_machines_or_one_pools_own(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -128,8 +128,9 @@ def test_a_login_file_is_the_machines_or_one_pools_own(tmp_path: Path, monkeypat
     own = tmp_path / "pools" / "acme.docker" / "codex" / "auth.json"
     own.parent.mkdir(parents=True)
     own.write_text("{}", encoding="utf-8")
-    assert [holds_login(pool, "codex/auth.json") for pool in ("acme/docker", "beta/box", None)] == [True, False, False]
+    assert [held_login(pool, "codex/auth.json") for pool in ("acme/docker", "beta/box", None)] == [own, None, None]
 
     (tmp_path / "codex").mkdir()
-    (tmp_path / "codex" / "auth.json").write_text("{}", encoding="utf-8")
-    assert holds_login("beta/box", "codex/auth.json")
+    shared = tmp_path / "codex" / "auth.json"
+    shared.write_text("{}", encoding="utf-8")
+    assert [held_login(pool, "codex/auth.json") for pool in ("acme/docker", "beta/box")] == [own, shared]

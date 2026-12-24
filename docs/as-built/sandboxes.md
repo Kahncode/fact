@@ -25,7 +25,17 @@ The container starts with these arguments, in this order:
 3. The `run_args` of the runner's pool entry.
 4. The `sandbox_args` of the workflow.
 
-fact itself adds no bind mount and no Docker socket.
+fact itself adds no Docker socket, and one bind mount: a harness's login, below.
+
+### A harness's login
+
+When the machine holds a login file for the pool, such as Codex's `codex/auth.json`, the container mounts its folder at `/opt/fact-runner/logins/<folder>`, writable (`runners/docker_logins.py`). It is the folder and not the file, because a refresh replaces the file and takes a lock beside it. The pool's own login is mounted instead of the machine's when it has one.
+
+A container gets the logins there are when it is made. A pool's shared light container is named by them too, so a chat after a new sign-in gets a new container. A session in a container made before the login ends a runner configuration error, and goes on in a new one once the pool is resumed.
+
+On rootless Docker the runner's account is the container's root, so the user `fact` cannot read a file that is the account's alone. Before a session, the runner checks as `fact` that the login can be used. When it cannot, a throwaway container, with no network and that folder alone, gives the folder and its files to `fact`'s group.
+
+After a refresh in a container the file belongs to `fact`, and the runner's own account cannot read it. A Linux machine that serves both a `docker` and a `local` pool with Codex therefore needs a login for each. A `local` session that cannot read the file ends a runner configuration error saying so.
 
 **A run's container, a cache container and a light container never run without their limits** (`docker_cli.docker_run`). Docker refuses `--cpus` when it lacks the controller, but starts the container without `--memory` or `--pids-limit`, with a warning. Both fail the step, the second after removing the container, and on Linux the error holds the `sudo` commands that give the runner's account the controllers.
 
@@ -40,7 +50,7 @@ A pool entry's `allow_unsafe_sandbox_args` (off by default) lets its owner allow
 The check runs at three places:
 
 - **Load.** A runner refuses a version whose workflow has a refused argument, as a `project` refusal naming the workflow and the argument ([workflow versions](workflow-versions.md)). A `github` pool's version is checked against a default entry, as its job runs.
-- **Start.** `docker_cli.run_args` and `light_run_args` check again and raise `RunnerError` before a run's own container or a pool's shared light container starts. The cache container takes no workflow argument.
+- **Start.** `docker_run_args.run_args` and `light_run_args` check again and raise `RunnerError` before a run's own container or a pool's shared light container starts. The cache container takes no workflow argument.
 - **Project check.** `fact.sdk.check` reports the same arguments. It knows no runner, so a limit passes there when it is bounded.
 
 A GitHub runners job runs its container with fact's default limits.

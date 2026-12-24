@@ -7,7 +7,7 @@ same volume, so the factory's sessions check a `.fact/` with the worker's own fa
 The light container (and every run's) is made fresh per run, so `uvx` there would resolve and build `fact-harness`
 from git, and download its Python and dependencies, before every new run's first turn and every Resume planning. It
 lives instead in a Docker volume of its own per factory SHA (`fact-tools-harness-<sha>`, `fact.core.sandboxes`),
-which every run's container mounts read-only at `HARNESS` (`docker_cli.run_args`), so the agent can change nothing a
+which every run's container mounts read-only at `HARNESS` (`docker_run_args.run_args`), so the agent can change nothing a
 later run executes; fact starts it by its path (`fact.core.fact_harness.harness_command`'s `executable`).
 
 The volume holds a uv tool environment and the Python it runs on (uv's managed CPython, installed into the volume

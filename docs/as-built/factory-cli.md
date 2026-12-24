@@ -153,7 +153,7 @@ The runner home is `FACT_DATA_DIR`, else `%LOCALAPPDATA%\fact` on Windows, `~/Li
 - `fact.yaml`: the API's URL, `runner.slots` for the whole machine, and `runner.pools`, each entry naming the variable of its token. It never holds a token.
 - `.env`: the pool tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares.
 - `pools/<project>.<pool>.env`: a pool's own secrets.
-- `codex/auth.json`, or `pools/<project>.<pool>/codex/auth.json` for one pool alone: a Codex login, which nothing creates yet ([harness adapters](harness-adapters.md#sign-in-and-configuration-1)).
+- `codex/auth.json`, or `pools/<project>.<pool>/codex/auth.json` for one pool alone: a Codex login, which Codex refreshes in place ([harness adapters](harness-adapters.md#sign-in-and-configuration-1)).
 
 A harness's secret is read from the pool's file, then `.env`, then the environment.
 
@@ -167,6 +167,10 @@ With a person at the terminal, and no `--yes`, it then asks how the machine runs
 
 For Claude Code it runs `claude setup-token` in the same terminal, and the person pastes the token. Why not read it from the command: it draws its own screen, which another program reads badly, on Windows above all.
 
+For Codex it asks for a ChatGPT plan or an API key. For a plan it says that the account must allow device code login, then runs `codex login --device-auth` in the same terminal, installing Codex first when the machine lacks it (`codex_login.py`). The login is for every project, or for this pool alone. With an API key, it offers to remove a login already there, which would sign sessions in first.
+
+The command runs in a Codex home of its own inside the runner home, removed afterwards, and only `auth.json` is kept. Why not straight in `codex/`: containers can write that folder, so Codex would read there a configuration an agent left, on the machine itself. A login that fails also leaves the one before.
+
 It writes the token, then the entry, then installs and starts the user service. A runner already running takes the pool within seconds, and nothing is installed: `join` waits up to 15 s for the pool to be connected, then shows the status, or says it is not connected yet and names the service log. With no runner running, it waits up to 180 s when asking, since a first start installs a version. `--no-service` runs the runner in the foreground.
 
 On Linux, `join`, and `configure` when it asks or is given `--type docker`, take a `docker` pool only on rootless Docker or Docker Desktop (`runner_docker.py`). On a system daemon, both print the steps that set rootless Docker up and refuse the pool: when asking, the person checks again, runs without a sandbox (not offered for the factory's pools) or stops there, which leaves the pool's entry as it was; without questions the command fails. Docker that does not answer is not refused: the pool may be joined, and no task runs until Docker is there. How Docker runs is read from one `docker info` (`fact.core.machine_docker`), and the steps are the text files of `core/src/fact/core/rootless_docker/`. The UI's Connect a runner does not read them: its own commands (`web/src/lib/runner-setup.ts`) put the account in the `docker` group, which `join` then refuses.
@@ -179,7 +183,7 @@ When that Docker is rootless but cannot apply the CPU, memory or process limit, 
 
 It removes the entry first, waits up to 150 s until no heartbeat lists the pool (a running runner drops it within seconds), then revokes the token, and only then drops its variable. Why that order: one invalid token refuses the runner's whole call, so revoking first would cut its other pools off.
 
-`leave` keeps the pool's env file, which may hold secrets a person wrote.
+`leave` keeps the pool's env file and its own Codex login, which a person gave.
 
 `fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, the secrets it lacks, with the file to add them to, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 

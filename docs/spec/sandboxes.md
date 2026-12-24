@@ -26,7 +26,7 @@ Each command runs in its own process group. A timeout or a cancel kills that gro
 
 The container runs a non-root user, drops every capability, sets `no-new-privileges`, and by default is limited to 8 GB of memory, 4 CPUs and 4096 processes.
 
-It gets no Docker socket and no bind mount, so nothing of the host's disk is visible.
+It gets no Docker socket and no bind mount but one, so nothing else of the host's disk is visible: the folder of a [harness's login](harnesses.md#a-subscription-or-an-api-key), when a subscription signs the pool's sessions in with a file.
 
 The root filesystem stays writable. An agent installs tools into its home (uv, npm, pipx), not with `apt`.
 

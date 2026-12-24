@@ -10,7 +10,7 @@ macOS, `$XDG_DATA_HOME/fact` else `~/.local/share/fact` elsewhere); `FACT_DATA_D
 - `.env`: the pool tokens (`FACT_POOL_TOKEN_<n>`) and the secrets every pool shares;
 - `pools/<project>.<pool>.env` (optional): any key it sets wins over `.env` for that pool alone;
 - a harness's login file in a folder of its own, `codex/auth.json`, which a session's CLI refreshes in place, or for one
-  pool alone `pools/<project>.<pool>/codex/auth.json` (`login_files`).
+  pool alone `pools/<project>.<pool>/codex/auth.json` (`login_files`, `held_login`).
 
 Both files are read through `Settings` (`fact.core.settings.config_file`: an installed `fact` reads this `fact.yaml`)
 and read again by the runner within a second of a change (it looks at their times every second, and reads them every
@@ -58,3 +58,8 @@ def login_files(login_file: str, pool: str | None = None) -> list[Path]:
     home = runner_home()
     own = [home / POOLS_DIR / pool_slug(pool) / login_file] if pool else []
     return [*own, home / login_file]
+
+
+def held_login(pool: str | None, login_file: str) -> Path | None:
+    """Return the `login_file` that signs a session of `pool` in, its own or the machine's, read now; None: neither."""
+    return next((path for path in login_files(login_file, pool) if path.is_file()), None)

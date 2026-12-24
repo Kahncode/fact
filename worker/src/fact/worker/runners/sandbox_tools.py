@@ -4,7 +4,7 @@ The tools fact itself runs in a run's workspace, beside git: betterleaks, for th
 On `local`, the host's pinned binary (`fact.core.secrets.binary`, the one every scrub on write runs). On `docker`, the
 pinned linux binary of `fact.core.betterleaks` for the host's architecture, never the project's image's: it lives in
 a Docker volume of its own per version and platform (`fact-tools-betterleaks-<version>-<platform>`), which every run's
-container mounts read-only at `TOOLS` (`docker_cli.run_args`), so the agent can neither replace nor change it and an
+container mounts read-only at `TOOLS` (`docker_run_args.run_args`), so the agent can neither replace nor change it and an
 image that ships none still has it. `ensure_volume` fills that volume before a container is made, once, holding the
 volume's lock on the host (`workspace_files.cache_lock`, under `workspaces_dir`) so runs preparing at once never run a
 binary another is still copying. A container of the run's image that never starts receives the binary through

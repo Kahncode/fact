@@ -25,7 +25,8 @@ from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.push import PushActivities
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, ExecExit, ExecLine
-from fact.worker.runners.docker_cli import container_name, run_args, volume_name
+from fact.worker.runners.docker_cli import container_name, volume_name
+from fact.worker.runners.docker_run_args import run_args
 from fact.worker.runners.sandbox_git import ENV, SAFE_PATH
 from fact.worker.runners.sandbox_tools import docker_betterleaks
 from temporalio.exceptions import ApplicationError
