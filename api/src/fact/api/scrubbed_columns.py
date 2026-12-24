@@ -118,6 +118,7 @@ EXEMPT: dict[str, str] = {
     "run_scores.scorer_version": "a git tree hash",
     "run_scores.scoring_run_id": _ID,
     "runs.scores_runs": "the ids of the runs a scoring run scores",
+    "runs.waiting_start": "two switches of a start (`WaitingStart`): its instructions are `pending_instructions`",
     "scorers.name": _NAME,
     "branch_checks.full_name": _NAME,
     "branch_checks.branch": _NAME,
