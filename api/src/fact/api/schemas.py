@@ -66,6 +66,9 @@ class ProjectOut(BaseModel):
         default_factory=list
     )  # why its new runs are held, if they are: paused, then the usage limit
     open_runs: int = 0  # its runs queued, running or waiting: while any is open it cannot be deleted
+    # it has nothing to start (`fact.api.starved`): no run going but those waiting on a person, no task next up, no
+    # problem that holds its runs
+    starved: bool = False
     # None while GitHub webhooks are off: the worker then asks each home with `git ls-remote` every config round
     config_pushes: ConfigPushes | None = None
     # its first sync is asked for and not done yet: the sync service has not read its GitHub issues whole

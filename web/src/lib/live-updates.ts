@@ -14,7 +14,7 @@ import type { Schemas } from "@/api/client";
 // A run writes its rows many times a second while an agent works, so the hints are coalesced (at most one refetch of a
 // query key per `COALESCE_MS`, after the window, so the last hint is never lost) and narrowed (a step hint refetches its
 // run's own reads, not every list of runs). Insights reads every run of its period, so its numbers wait longer: at most
-// one refetch per `INSIGHTS_COALESCE_MS` (docs/spec/ui-insights.md, Fresh enough). There is no replay, so after the
+// one refetch per `INSIGHTS_COALESCE_MS` (docs/spec/ui-insights.md, Fresh enough), and the list of projects 10 s. There is no replay, so after the
 // stream was lost every query refetches at once when it is back. The stream sends only the hints of the topics it names
 // (docs/spec/access.md, Auth): the page's, so it moves when the page changes.
 
@@ -22,6 +22,8 @@ const STREAM_PATH = "/api/v1/stream";
 const RECONNECT_MS = 5_000; // after a refused connection; a dropped one the browser retries by itself
 /** The window a burst of hints for one query key refetches it once in, at its end. */
 export const COALESCE_MS = 1_000;
+/** The same window for the list of projects, which every page shows and a run's or a notification's change may alter. */
+export const PROJECTS_COALESCE_MS = 10_000;
 /** The same window for the Insights numbers, whose every load reads all the runs of the period. */
 export const INSIGHTS_COALESCE_MS = 5 * 60_000;
 
@@ -54,6 +56,13 @@ interface Target {
 function byKey(queryKey: QueryKey): Target {
   return { key: JSON.stringify(queryKey), filters: { queryKey } };
 }
+
+/** The list of projects alone, never one's own reads: whether each is starved follows its runs and its problems. */
+const PROJECT_LIST: Target = {
+  key: "project-list",
+  filters: { queryKey: ["projects"], exact: true },
+  windowMs: PROJECTS_COALESCE_MS,
+};
 
 /** A run's own reads: its page (steps included), its live status, the other copy of its detail. */
 function runTargets(run: string): Target[] {
@@ -100,11 +109,12 @@ function targets(client: QueryClient, change: Change): Target[] {
           filters: { queryKey: ["tasks"], predicate: (query) => query.queryKey[2] !== "one" },
         },
         ...details,
+        PROJECT_LIST,
         { ...byKey(["insights"]), windowMs: INSIGHTS_COALESCE_MS },
       ];
     }
     case "notification":
-      return [byKey(["notifications"])];
+      return [byKey(["notifications"]), PROJECT_LIST];
     case "project":
       return [byKey(["projects"])];
   }

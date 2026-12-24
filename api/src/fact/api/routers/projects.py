@@ -40,6 +40,7 @@ from fact.api.project_problems import ProjectProblem
 from fact.api.projects import is_onboarding, ref_of
 from fact.api.scheduler import start_ready
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
+from fact.api.starved import starved
 from fact.api.temporal_namespaces import delete_namespace
 from fact.core.budget import DaySpend
 from fact.core.db import byte_order
@@ -70,14 +71,20 @@ async def project_out(session: AsyncSession, project: Project, viewer: Viewer, s
 async def projects_out(
     session: AsyncSession, projects: list[Project], viewer: Viewer, settings: Settings
 ) -> list[ProjectOut]:
-    """`project_out` of each project, their repositories and open runs read together."""
+    """`project_out` of each project, what each needs read together."""
     ids = [p.id for p in projects]
     query = select(Repository).where(Repository.project_id.in_(ids))
     repos: dict[int, list[RepositoryOut]] = {}
     for repo in await session.scalars(query.order_by(Repository.merge_order, Repository.full_name)):
         repos.setdefault(repo.project_id, []).append(RepositoryOut.model_validate(repo))
     running = await open_runs(session, ids)
-    return [_out(p, repos.get(p.id, []), running.get(p.id, 0), viewer, settings) for p in projects]
+    hungry = await starved(session, projects, settings.concurrency.max_failed_runs)
+    return [
+        _out(p, repos.get(p.id, []), running.get(p.id, 0), viewer, settings).model_copy(
+            update={"starved": p.id in hungry}
+        )
+        for p in projects
+    ]
 
 
 def _out(project: Project, repos: list[RepositoryOut], running: int, viewer: Viewer, settings: Settings) -> ProjectOut:

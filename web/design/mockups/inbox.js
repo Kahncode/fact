@@ -36,9 +36,9 @@ const INBOX = (() => {
   }
   const rows = (html) => `<ul class="fx-irows">${html}</ul>`;
 
-  /** `IdleProjectRows`: a project running nothing, which opens its Queue. */
-  const idleRow = (project) =>
-    `<li><div class="fx-irow"${go("tasks")}>${icon("queue", "idle")}<span class="x"><span class="t unread">Nothing is running</span><span class="a" style="color:var(--ink-muted)">Open the queue to feed it</span>${project ? tag(project, true) : ""}</span></div></li>`;
+  /** `StarvedProjectRows`: a project with nothing to start, which opens its Queue. */
+  const starvedRow = (project) =>
+    `<li><div class="fx-irow"${go("tasks")}>${icon("queue", "idle")}<span class="x"><span class="t unread">Nothing is running</span><span class="a" style="color:var(--ink-muted)">The queue is empty.</span>${project ? tag(project, true) : ""}</span></div></li>`;
 
   /** `NeedsYouCard`: its need's line, the message as sent, the body, the actions on a line of their own, the error. */
   function needsCard({ look, lead, reason, message = "", body = "", actions = "", error = "" }) {
@@ -107,5 +107,5 @@ const INBOX = (() => {
     return needsCard({ look: "instruction", reason: "Choose how the run goes on.", body, actions: approve + decline + chat });
   }
 
-  return { LOOKS, tile, code, row, rows, idleRow, needsCard, cardActions, noteField, gateCard, choiceCard, VIEWER_HINT };
+  return { LOOKS, tile, code, row, rows, starvedRow, needsCard, cardActions, noteField, gateCard, choiceCard, VIEWER_HINT };
 })();

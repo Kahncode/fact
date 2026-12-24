@@ -31,6 +31,7 @@ const FACT: Schemas["ProjectDetail"] = {
   open_runs: 0,
   quiet: false,
   first_sync_requested: false,
+  starved: false,
 };
 
 function serve(demo: Schemas["DemoOut"] | null) {

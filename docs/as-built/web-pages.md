@@ -24,7 +24,7 @@ Open items are grouped in one row per task, sorted by the task's priority as the
 
 The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
 
-A project that is active, not paused and running nothing also has a row, linking to its queue. It is read from state, not a stored notification, so it goes the moment a run starts.
+A [starved](projects.md#a-starved-project) project the viewer may write to also has a row, **Nothing is running**, linking to its queue. The page only filters the list of projects on `starved`. A run's or a notification's change reads that list again, at most once every 10 s, since every page shows it.
 
 An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a device's notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 
