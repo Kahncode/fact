@@ -921,6 +921,19 @@
         "title": "Bucket",
         "type": "string"
       },
+      "CatchUpOut": {
+        "properties": {
+          "started": {
+            "title": "Started",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "started"
+        ],
+        "title": "CatchUpOut",
+        "type": "object"
+      },
       "ChangeEvent": {
         "description": "Something changed: refetch it. `project` is the project's name, None for a notification about none.\n\n`run` is the run a hint is about (the run's own id for a run; a step's or a notification's run), None for none.",
         "properties": {
@@ -5782,6 +5795,11 @@
             "title": "Pools",
             "type": "array"
           },
+          "quiet": {
+            "default": false,
+            "title": "Quiet",
+            "type": "boolean"
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/RepositoryOut"
@@ -6073,6 +6091,11 @@
           "paused": {
             "default": false,
             "title": "Paused",
+            "type": "boolean"
+          },
+          "quiet": {
+            "default": false,
+            "title": "Quiet",
             "type": "boolean"
           },
           "repositories": {
@@ -14445,7 +14468,7 @@
     },
     "/api/v1/github/webhook": {
       "post": {
-        "description": "Store a signed delivery once and handle it after the response; a repeated delivery id does nothing.",
+        "description": "Store a signed delivery once and handle it after the response; a repeated delivery id does nothing.\n\nOne about a repository only quiet projects use is answered and forgotten (`fact.api.quiet.QuietRepositories`).",
         "operationId": "github_webhook_api_v1_github_webhook_post",
         "parameters": [
           {
@@ -15839,6 +15862,46 @@
           }
         },
         "summary": "Lift Budget"
+      }
+    },
+    "/api/v1/projects/{project}/catch-up": {
+      "post": {
+        "description": "Read a quiet project again from GitHub after the response, at most once every few minutes.",
+        "operationId": "catch_up_project_api_v1_projects__project__catch_up_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Catch Up Project"
       }
     },
     "/api/v1/projects/{project}/chat-choices": {
@@ -19317,8 +19380,20 @@
     },
     "/api/v1/runner/projects": {
       "get": {
-        "description": "List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.",
+        "description": "List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.\n\nA quiet project (`fact.api.quiet`) is left out, so its runners stop serving it, unless `include_quiet`: a machine\njoining its pool checks its token there.",
         "operationId": "runner_projects_api_v1_runner_projects_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_quiet",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Quiet",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -19333,6 +19408,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Runner Projects"
@@ -19440,7 +19525,7 @@
     },
     "/api/v1/runner/projects/{project}/route-holds/release": {
       "post": {
-        "description": "Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.\n\nThe tasks released are offered to the scheduler at once, after the response.",
+        "description": "Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.\n\nThe tasks released are offered to the scheduler at once, after the response, as are the starts that waited for a\nrunner to serve the project (`fact.api.waiting_starts`).",
         "operationId": "runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post",
         "parameters": [
           {

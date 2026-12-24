@@ -93,6 +93,14 @@ A GitHub failure, an error or the rate floor leaves the request and sets when it
 9. **Runs**: the database and Temporal brought in step, both ways.
 10. **Starts**: due benchmark fills and experiment analyses, then `start_next` for every project.
 
+### Quiet projects
+
+The full pass skips each [quiet project](scheduler.md#a-quiet-project): its config, schedules, access rows, branch checks and problems are not read, no notification of its is added or resolved, and the steps after the pass (`fact.api.sync.full_pass`) leave it out too. First syncs do as well.
+
+What another project needs is still read. A task repository both use is synced as before. An issue in a quiet project's repository is read again while an awake project's task names it as its parent, sub-issue or dependency, as that task waits on its state. A repository only quiet projects read is `SyncedRepos.asleep`: known, so nothing waiting on it is held as unreadable, but neither read nor acted on.
+
+A catch-up is the same pass with `only=<project>`: every other project is skipped instead.
+
 ### Changes
 
 The listing is read from `since` in REST, oldest update first, and the cursor is saved after each page. The first page is asked with the ETag of the last read, so an unchanged repository costs one `304`.

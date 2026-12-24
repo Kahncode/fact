@@ -95,7 +95,8 @@ The factory stores no usage window and no harness credential: both belong to the
 ### Project
 
 - `status`: `onboarding` (a name and a home, nothing loaded or scheduled) or `active`.
-- `paused`: the scheduler starts none of its tasks; runs under way continue and Run now still works.
+- `paused`: the scheduler starts none of its tasks; runs under way continue and Run now still works. With no run open the project is quiet, which is never stored ([scheduler](scheduler.md#a-quiet-project)).
+- `caught_up_at`: when it was last caught up from GitHub while quiet.
 - `visibility`: `private` or `public`, set by an admin through the API, never from `.fact/`.
 - `path`: an optional local checkout.
 - `home_pushed_sha`, `base_pushed_sha`: the heads GitHub's webhooks recorded for the home and the base ([GitHub](github.md)).
@@ -125,6 +126,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `forced_experiment`, `forced_variant`: the variant forced on it by Compare or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when every one was assigned. No analysis counts a forced run, and fact's restarts force it again.
 - `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the agent steps that reported no cost.
 - `dry`, `scores_runs`: a dry run, and the runs a scoring run scores.
+- `waiting_start`: what a person's start asked while no runner serves its project yet; null once it started ([run start](run-start.md#a-start-in-a-quiet-project)).
 - `task_id`: its task's mirror row. The foreign key keeps that row for as long as the run exists.
 
 ### Step

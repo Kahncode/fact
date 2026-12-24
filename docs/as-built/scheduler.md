@@ -38,7 +38,7 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 
 1. The factory is halted (hold `halted`), or a breaking upgrade holds it (hold `upgrading`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing starts and no slot is granted.
 2. Take the project's lease. If another call holds it, ask the holder to run again and return.
-3. Grant a slot to the oldest run asking for one that a pool can take and the project's [daily budget](runner-pools.md#daily-budget) does not hold. One that cannot be signaled is skipped for the next.
+3. Complete a [start waiting for a runner](run-start.md#a-start-in-a-quiet-project), if one can start now. Else grant a slot to the oldest run asking for one that a pool can take and the project's [daily budget](runner-pools.md#daily-budget) does not hold. One that cannot be signaled is skipped for the next.
 4. In dev, the scheduler switch is off: no new task.
 5. The project is paused: no new task.
 6. [No pool takes a run](#choosing-the-pool): no new task, with each pool's reason.
@@ -145,6 +145,22 @@ Such a run still counts against its pool's cap, so new tasks skip that pool unti
 `POST /projects/{project}/pause` and `/resume` set `projects.paused`. The scheduler holds every ready task of a paused project, so the tasks stay visible with their reason instead of vanishing. Runs already going continue, and Run now still starts one.
 
 The start refuses a paused project's scheduled start too, for a call that raced the pause.
+
+### A quiet project
+
+A paused project with no run open is quiet (`fact.api.quiet`). `is_quiet` reads those two facts in a query each time; nothing stores it. A chat counts by its planning run, so the draft a chat leaves once its run ended keeps no project awake. `GET /projects/{project}` says `quiet`.
+
+| What | While quiet |
+| --- | --- |
+| Task sync | the pass and everything after it skip the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are |
+| Webhooks | a delivery about a repository only quiet projects use is answered and dropped ([GitHub](github.md#webhooks)) |
+| Runners | `GET /runner/projects` leaves it out, so its runners drop it at their next config round ([runner credentials](runner-access.md)) |
+| Problems | no `no_runner`, and no `runner_problem` from a runner's own hold |
+| Roles | the signed-in person's are read again as they open the UI ([auth](auth.md#where-roles-come-from)) |
+
+It is caught up from GitHub (`fact.api.sync.catch_up`) when a person who may write to it opens it (`POST /projects/{project}/catch-up`, which the UI calls) and before a start by hand: one sync pass about that project alone, at most once every 5 minutes. The claim is one `UPDATE` of `projects.caught_up_at`, so two API processes never catch it up twice.
+
+Run now in one [waits for a runner](run-start.md#a-start-in-a-quiet-project).
 
 ## The dev switch
 

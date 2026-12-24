@@ -25,6 +25,7 @@ const ACME = {
   visibility: "private",
   access: "admin",
   open_runs: 0,
+  quiet: false,
   first_sync_requested: false,
 } satisfies Schemas["ProjectOut"];
 

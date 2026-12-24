@@ -32,6 +32,7 @@ const DEMO: Schemas["ProjectDetail"] = {
   visibility: "public",
   access: "read",
   open_runs: 0,
+  quiet: false,
   first_sync_requested: false,
 };
 
@@ -151,6 +152,28 @@ test("a signed-in viewer reads: the viewer's banner, its Inbox, no Settings, eve
   await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights", "Improve"]);
   expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
   await expectReadOnly(await screen.findByRole("button", { name: "New task" }), VIEWER_HINT);
+});
+
+test.each([
+  ["anonymous", 0],
+  ["viewer", 0],
+  ["member", 1],
+] as const)("opening a quiet project as %s asks to catch it up %i times", async (role, times) => {
+  serve(role);
+  let asked = 0;
+  server.use(
+    http.untyped.get("/api/v1/projects/:project", () =>
+      HttpResponse.json({ ...DEMO, access: ACCESS[role], paused: true, quiet: true }),
+    ),
+    http.post("/api/v1/projects/{project}/catch-up", ({ response }) => {
+      asked += 1;
+      return response(202).json({ started: true });
+    }),
+  );
+  renderAt("/projects/demo/tasks");
+
+  await screen.findByRole("button", { name: "New task" });
+  await expect.poll(() => asked).toBe(times);
 });
 
 test.each([

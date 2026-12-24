@@ -1,5 +1,5 @@
 """
-`POST /api/v1/runs`: start the project's workflow for a task; `start_task` is also how `start_next` starts.
+Start the project's workflow for a task: `start_task`, for `POST /api/v1/runs` (`fact.api.routers.run_now`) and `start_next`.
 
 `start_task` with `plan` starts the project's planning workflow (`workflows.plan`) instead, the run's trigger `plan`:
 Plan, New task and Continue (`fact.api.routers.planning`). A planning session task runs nothing else, so `POST /runs`
@@ -11,29 +11,17 @@ A scheduled task's start, by the scheduler or Run now, consumes its fire: the tr
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
 while it is due.
 
-A project's `member` starts its runs (Run now): the route's policy is `write` on the project its body names
-(`fact.api.auth.resolvers.by_start`), and the start looks for the task in that project alone, so a task of another
-project is not found. The fields only the factory's own processes set (`FACTORY_FIELDS`: a scheduled start, overriding
-dependencies, no handoff note) are a factory admin's or the service's alone.
-
 Every start takes the task's pending instructions for its next run (`fact.api.run_instructions`), a Run now's own
 `instructions` stored first: the run gets them in `RunInput.instructions`, and they are taken only once Temporal took it.
 """
 
-from typing import Annotated
-
-from fact.api import analytics_runs, audit, run_instructions
-from fact.api.auth import USER
-from fact.api.auth.access import is_factory_admin
-from fact.api.auth.policy import project
-from fact.api.auth.resolvers import by_start
-from fact.api.authors import author_of
+from fact.api import analytics_runs, run_instructions
 from fact.api.chat_choices import start_pick
-from fact.api.deps import get_session
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input
 from fact.api.forced_starts import with_forced
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
+from fact.api.quiet import project_is_quiet
 from fact.api.route_start import routed_start
 from fact.api.run_start import (
     run_input,
@@ -44,9 +32,11 @@ from fact.api.run_start_checks import _release
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.start_pools import Prepared, start_pools
+from fact.api.sync.catch_up import before_start
 from fact.api.task_branches import start_handoff
 from fact.api.temporal import connect_temporal
 from fact.api.upgrade_hold import refuse_if_held, refuse_if_unserved
+from fact.api.waiting_starts import WaitingStart, fill, wait
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
 from fact.core.benchmarks import Forced
@@ -55,22 +45,17 @@ from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
-from fact.core.models import Project
 from fact.core.run_links import run_link
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError
 
 log = get_logger(__name__)
-router = APIRouter(prefix="/api/v1", dependencies=[USER, project("write", by_start())])
-
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 class RunStart(BaseModel):
@@ -91,45 +76,19 @@ class RunStart(BaseModel):
     restart_of: str | None = Field(default=None, max_length=32)
 
 
-# each field only the factory's own processes set, with the value a person's start has (the UI's Run now sends it)
-FACTORY_FIELDS: dict[str, object] = {"override_deps": False, "scheduled": False, "handoff": True, "restart_of": None}
-
-
-def factory_fields(body: RunStart) -> list[str]:
-    """Return the fields of `body` set away from a person's start: only a factory admin or the service may set them."""
-    return [name for name, value in FACTORY_FIELDS.items() if getattr(body, name) != value]
-
-
 class RunStarted(BaseModel):
     run_id: str
     workflow_id: str
     workflow_type: str
     project: str
-    pool: str | None = None  # the key of the pool it starts on; None: a restart, which waits for a slot
+    # the key of the pool it starts on; None: a restart, which waits for a slot, or a run that waits for a runner
+    pool: str | None = None
+    # its project was quiet: the run starts once a runner serves the project again, its workflow ("") known then
+    # (for the routes that start it, not in their answer)
+    waiting: bool = Field(default=False, exclude=True)
 
 
-@router.post("/runs", status_code=status.HTTP_201_CREATED)
-async def start_run(body: RunStart, request: Request, session: Session) -> RunStarted:
-    """
-    Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`).
-
-    The task is looked for in the project the policy resolved alone (an operator naming none: in every project); a
-    field only the factory sets is 403 for anyone but a factory admin or the service.
-    """
-    viewer = request.state.viewer
-    if not is_factory_admin(viewer) and (reserved := factory_fields(body)):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Only a factory admin may set {', '.join(reserved)}")
-    if (resolved := getattr(request.state, "project", None)) is not None:  # none: an operator's start by key alone
-        body = body.model_copy(update={"project": resolved.name})
-    author = await author_of(request, session)
-    started = await start_task(request.app.state, body, session, user=viewer.user_id, author=author)
-    project_row = await session.scalar(select(Project).where(Project.name == started.project))
-    await audit.record(session, request, "run.start", started.run_id, project=project_row)
-    await session.commit()
-    return started
-
-
-async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
+async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a keyword
     state: State,
     body: RunStart,
     session: AsyncSession,
@@ -146,6 +105,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     choice: str | None = None,
     prepared: Prepared | None = None,
     forced: Forced | None = None,
+    waiting: str | None = None,
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -166,14 +126,25 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     gets the variant its point forces. `prepared`: the session prepared while its person typed, whose id and pool the
     run takes. `forced`: the variant Run on a task forces (`fact.api.forced_starts`). The run's pool is picked among
     its project's here (`fact.api.start_pools`), a restart's as it is granted its slot.
+
+    A person's start in a quiet project catches it up from GitHub first (`fact.api.sync.catch_up`), and one that must
+    be routed waits for a runner to serve the project (`fact.api.waiting_starts`); `waiting` is the run that waited.
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
     await refuse_if_held(session)  # the kill switch or a breaking upgrade: nothing starts, a person's start included
+    by_hand = waiting is None and not body.scheduled and body.restart_of is None and dry is None
+    if by_hand and body.project is not None:
+        await before_start(state, session, body.project)
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
-    await refuse_if_unserved(session, found.ref.name)
     found = await with_forced(session, found, forced=forced, benchmark=benchmark, restart_of=body.restart_of)
     start_pools(found)
+    if by_hand and found.workflow is None and await project_is_quiet(session, found.ref.name):
+        asked = WaitingStart(override_deps=body.override_deps, handoff=body.handoff)
+        run = await wait(settings, session, found, asked, user=user, author=author, instructions=body.instructions)
+        name, reserved = found.ref.name, run.workflow_id
+        return RunStarted(run_id=run.id, workflow_id=reserved, workflow_type="", project=name, waiting=True)
+    await refuse_if_unserved(session, found.ref.name)
     # after the checks: a refusal needs no Temporal
     client = await connect_temporal(state.temporal, project_namespace(found.ref.name))
     restart = body.restart_of is not None
@@ -187,6 +158,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         trigger=trigger,
         within_cap=body.scheduled or dry is not None,
         prepared=prepared,
+        waiting=waiting,
     )
     wf_type = workflow_type(found)
     picked = await start_pick(session, found.ref.name, wf_type, found.check.task.key, choice)
@@ -199,21 +171,25 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     await session.commit()
     run_id = prepared.run_id if prepared else None
     for _ in range(RESERVE_ATTEMPTS):
-        run = await _reserve(
-            session,
-            found,
-            wf_type,
-            scheduled=body.scheduled,
-            plan=plan,
-            restart=restart,
-            user=user,
-            dry=dry,
-            scores=scores_runs,
-            benchmark=benchmark,
-            run_id=run_id,
-            pool=None if restart else pool.name,
+        run = (
+            await fill(session, waiting, found, wf_type, pool.name)
+            if waiting
+            else await _reserve(
+                session,
+                found,
+                wf_type,
+                scheduled=body.scheduled,
+                plan=plan,
+                restart=restart,
+                user=user,
+                dry=dry,
+                scores=scores_runs,
+                benchmark=benchmark,
+                run_id=run_id,
+                pool=None if restart else pool.name,
+            )
         )
-        run_id = None  # a start Temporal refuses takes the next id
+        run_id = waiting = None  # a start Temporal refuses takes the next id
         given = [] if benchmark else await run_instructions.pending(session, run.project_id, run.task_key)
         wants_handoff = body.handoff and not found.scheduled and dry is None  # each scheduled or dry run is new work
         handoff, task_branch = await start_handoff(session, store, found, run, wanted=wants_handoff)

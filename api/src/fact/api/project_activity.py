@@ -4,7 +4,7 @@ Each project's activity, in one read rather than one per project.
 For its card on the user home and its row on the Projects page (`docs/spec/ui-home.md`, Home, and Projects and
 New project).
 
-- `running` and `next_up` are the scheduler's own answer (`fact.api.scheduler.preview`): its active runs, and the ready
+- `running` and `next_up` are the scheduler's own answer (`fact.api.scheduler_preview.preview`): its active runs, and the ready
   tasks it would start in order (waiting only for a slot or a runner, or not at all).
 - `merged_days` counts the PRs merged on each of the last 7 UTC days (today included), by the day their change set
   merged, the change sets Insights' change sets merged per day finds (`fact.api.insight_merges`), counting each PR;
@@ -21,7 +21,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from fact.api.run_predicates import FAILED
-from fact.api.scheduler import preview
+from fact.api.scheduler_preview import preview
 from fact.core.db import byte_order
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.models import Project, Run, RunOutputRow

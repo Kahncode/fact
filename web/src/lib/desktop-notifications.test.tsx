@@ -121,6 +121,7 @@ test("a notification created while the app is open shows on the desktop, and cli
           visibility: "private",
           access: "write",
           open_runs: 0,
+          quiet: false,
           first_sync_requested: false,
         },
       ]),

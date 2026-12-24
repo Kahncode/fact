@@ -23,6 +23,7 @@ function project(firstSync: boolean): Schemas["ProjectDetail"] {
     visibility: "private",
     access: "write",
     open_runs: 0,
+    quiet: false,
     first_sync_requested: firstSync,
     held: [],
     settings_lines: {},

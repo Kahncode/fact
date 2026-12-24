@@ -3,7 +3,7 @@ The Tasks page's list, read from the task mirror (`fact.api.mirror`), never from
 
 Its place in the queue (`docs/spec/ui-tasks.md`, Tasks).
 
-The queue is the scheduler's own answer, never computed again here: `fact.api.scheduler.preview` (`queue` over the
+The queue is the scheduler's own answer, never computed again here: `fact.api.scheduler_preview.preview` (`queue` over the
 mirror's ready tasks) gives the start order and why each ready task waits. A task is in one of these places:
 
 - `running`: fact has a run of it queued, running or waiting.
@@ -35,7 +35,7 @@ from fact.api.mirror.compute import (
 )
 from fact.api.mirror.reads import project_rows, with_references
 from fact.api.mirror.trust import distrust_of
-from fact.api.scheduler import preview
+from fact.api.scheduler_preview import preview
 from fact.api.tracker_links import task_url
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.scheduler import Hold, PlannedTask

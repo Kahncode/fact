@@ -12,7 +12,7 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | --- | --- | --- |
 | `config_refused` | a worker refused the project's `.fact/`, or the API cannot parse it | error, or warning while a previous version runs |
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
-| `no_runner` | no runner of any of its pools is connected; a project with `github` pools alone never has this | error |
+| `no_runner` | no runner of any of its pools is connected; a project with `github` pools alone, or a [quiet one](scheduler.md#a-quiet-project), never has this | error |
 | `runner_problem` | a runner holds its slots (Docker down, the project not running on it) or refused the project; one per machine | error, or warning while another runner of its pools can work |
 | `pool_misconfigured` | fact paused one of its pools: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)), or a workflow's code raised an error ([run lifecycle](run-lifecycle.md#workflow-code-errors)); one per pool | error |
 | `pool_reserve` | a runner paused one of its pools for its usage; one per pool | warning |
@@ -46,7 +46,7 @@ Why one computation: it decides both the banner and the Inbox, so they cannot di
 
 `pool_misconfigured`, `pool_reserve` and `pool_paused` share a notification type but not a key, so a reserve's pause ending and a person's starting are two items.
 
-Every task sync pass brings every project's items up to date; a project that fails is logged and does not stop the others. Some events do it at once for their project: a project or pool paused or resumed, the first runner connecting to a pool, and a change in a default branch's checks.
+Every task sync pass brings the items of every project that is not [quiet](scheduler.md#a-quiet-project) up to date; a project that fails is logged and does not stop the others. Some events do it at once for their project: a project or pool paused or resumed, the first runner connecting to a pool, and a change in a default branch's checks.
 
 The sync pass is needed because some causes have no event, such as a runner that stops sending heartbeats or a new UTC day ending a budget's hold.
 

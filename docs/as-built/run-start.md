@@ -110,6 +110,20 @@ Why the whole build id and not the config version alone: a new fact version chan
 
 Why 4 minutes: the task sync ends every workflow over 5 minutes old that [no run row holds](task-mirror.md#lost-and-orphan-runs).
 
+### A start in a quiet project
+
+The runners of a [quiet project](scheduler.md#a-quiet-project) do not serve it, so nothing can answer `route`. A person's start that needs routing is therefore not refused. After the task's own refusals, its run is reserved at once as `queued`, holding no slot, with what was asked in `runs.waiting_start` and no workflow type (`fact.api.waiting_starts`). An open run ends the quiet, so the runners pick the project up again at their next config round.
+
+`start_next` completes it, under the project's lease and before any slot or new task (`fact.api.start_waiting`): the task is found and routed again, and the same row is filled and started.
+
+- It is tried right after the start, when a runner makes the project's version current, when a runner's capacity comes back, and at each sync pass.
+- While no runner serves the project, or GitHub, Temporal or the runner does not answer, it keeps waiting.
+- Any other refusal, such as the task closed since, ends the run `failed` with a `run_failed` in the Inbox. It never ran, so it counts toward no failure cap.
+- Stop ends it `stopped` at once: Temporal has no workflow of it. The reconciliation of closed runs leaves it alone for the same reason.
+- `created_at` becomes the time it really started, so the reconciliation's grace covers it.
+
+Why a run and not a note on the task: the open run is what wakes the project, and the person sees it and can stop it. A start that names its workflow (planning, a chat, a scheduled task) needs no routing: it goes to Temporal at once, whose queue holds it until a runner is back.
+
 ## The run row
 
 The run is inserted as `queued` before Temporal is asked, so a workflow of a run always has its row. The row holds its slot from then on, and a scheduled task's fire is consumed in the same commit.

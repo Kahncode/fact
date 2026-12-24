@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation, useParams } from "@tanstack/react-router";
 
+import { useCatchUp } from "@/api/catch-up";
 import { projectQuery } from "@/api/queries";
 import {
   DemoBanner,
@@ -45,6 +46,7 @@ export function ProjectLayout() {
   const { pathname } = useLocation();
   const known = useQuery(projectQuery(project));
   const allowed = useAllowed();
+  useCatchUp(project, known.data?.quiet === true && known.data.name === project && allowed.write);
   if (known.isError) {
     return (
       <Page title="Not found" width="narrow">

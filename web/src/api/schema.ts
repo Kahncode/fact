@@ -291,6 +291,8 @@ export interface paths {
         /**
          * Github Webhook
          * @description Store a signed delivery once and handle it after the response; a repeated delivery id does nothing.
+         *
+         *     One about a repository only quiet projects use is answered and forgotten (`fact.api.quiet.QuietRepositories`).
          */
         post: operations["github_webhook_api_v1_github_webhook_post"];
         delete?: never;
@@ -733,6 +735,26 @@ export interface paths {
          * @description Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response.
          */
         post: operations["lift_budget_api_v1_projects__project__budget_lift_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/catch-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Catch Up Project
+         * @description Read a quiet project again from GitHub after the response, at most once every few minutes.
+         */
+        post: operations["catch_up_project_api_v1_projects__project__catch_up_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1914,6 +1936,9 @@ export interface paths {
         /**
          * Runner Projects
          * @description List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.
+         *
+         *     A quiet project (`fact.api.quiet`) is left out, so its runners stop serving it, unless `include_quiet`: a machine
+         *     joining its pool checks its token there.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
@@ -1977,7 +2002,8 @@ export interface paths {
          * Runner Release Route Holds
          * @description Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.
          *
-         *     The tasks released are offered to the scheduler at once, after the response.
+         *     The tasks released are offered to the scheduler at once, after the response, as are the starts that waited for a
+         *     runner to serve the project (`fact.api.waiting_starts`).
          */
         post: operations["runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post"];
         delete?: never;
@@ -3751,6 +3777,11 @@ export interface components {
          * @enum {string}
          */
         Bucket: "auto_merged" | "human_review" | "other" | "failed";
+        /** CatchUpOut */
+        CatchUpOut: {
+            /** Started */
+            started: boolean;
+        };
         /**
          * ChangeEvent
          * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
@@ -5690,6 +5721,11 @@ export interface components {
             paused: boolean;
             /** Pools */
             pools?: components["schemas"]["PoolLoad"][];
+            /**
+             * Quiet
+             * @default false
+             */
+            quiet: boolean;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
             /** Settings */
@@ -5799,6 +5835,11 @@ export interface components {
              * @default false
              */
             paused: boolean;
+            /**
+             * Quiet
+             * @default false
+             */
+            quiet: boolean;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
             /**
@@ -9962,6 +10003,37 @@ export interface operations {
             };
         };
     };
+    catch_up_project_api_v1_projects__project__catch_up_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatchUpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     new_chat_choices_api_v1_projects__project__chat_choices_get: {
         parameters: {
             query?: never;
@@ -11868,7 +11940,9 @@ export interface operations {
     };
     runner_projects_api_v1_runner_projects_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_quiet?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11882,6 +11956,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunnerProject"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

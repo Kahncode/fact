@@ -40,6 +40,7 @@ function project(
     visibility,
     access: "write",
     open_runs: openRuns,
+    quiet: false,
     first_sync_requested: false,
     held: [],
     settings: SETTINGS,

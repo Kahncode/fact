@@ -23,6 +23,9 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/budget/lift", "POST"): [
         "test_budgets.test_a_project_at_its_limit_starts_nothing_and_holds_its_runs_while_another_project_goes_on",
     ],
+    ("/api/v1/projects/{project}/catch-up", "POST"): [
+        "test_quiet_projects.test_opening_a_quiet_project_catches_it_up_once_in_a_few_minutes",
+    ],
     ("/api/v1/projects/{project}/pause", "POST"): [
         "test_start_next.test_a_paused_project_starts_nothing_until_resumed",
         "test_scheduler.test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed",

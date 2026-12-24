@@ -1,0 +1,132 @@
+"""Run now in a quiet project: its run waits, open, until a runner serves the project again (`fact.api.waiting_starts`)."""
+
+from collections.abc import Iterator
+from datetime import timedelta
+from http import HTTPStatus
+from pathlib import Path
+
+import pytest
+from fact.api.auth import pool_tokens
+from fact.api.sync.budget import Deadline
+from fact.api.sync.full_pass import sync_and_start
+from fact.core.github import app as github_app
+from fact.core.models import Project, Run
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fastapi import FastAPI
+from httpx import AsyncClient
+from issues_env import PROJECT, write_issues_config
+from mirror_github import FakeApp, MirrorGitHub
+from routing_env import route_raises
+from scheduler_env import FakeTemporal, connect_runner
+from sqlalchemy import update
+
+KEY = "gh:acme/app#1"
+RELEASE = f"/api/v1/runner/projects/{PROJECT}/route-holds/release"
+
+
+@pytest.fixture
+def github() -> MirrorGitHub:
+    fake = MirrorGitHub()
+    fake.add(1, "fact:ready", "type:bug")
+    return fake
+
+
+@pytest.fixture
+def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitHub) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_issues_config(tmp_path)))
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: FakeApp(github))
+    reset_settings()
+    yield Settings()
+    reset_settings()
+
+
+@pytest.fixture
+async def temporal(app: FastAPI) -> FakeTemporal:
+    """Temporal, with the project quiet: no runner takes its `route` call until one serves it (`_served`)."""
+    app.state.temporal = temporal = FakeTemporal()
+    temporal.taken, temporal.route = False, lambda _task: TimeoutError()
+    await connect_runner(app.state, f"{PROJECT}/local")
+    async with app.state.sessions() as session:
+        await session.execute(update(Project).where(Project.name == PROJECT).values(paused=True))
+        await session.commit()
+    return temporal
+
+
+async def _run_now(client: AsyncClient) -> str:
+    body = {"task_key": KEY, "project": PROJECT, "instructions": "Mind the tests"}
+    response = await client.post("/api/v1/runs", json=body)
+    assert (response.status_code, response.json()["workflow_type"]) == (HTTPStatus.CREATED, "")
+    return response.json()["run_id"]
+
+
+async def _run(app: FastAPI, run_id: str) -> Run:
+    async with app.state.sessions() as session:
+        return await session.get_one(Run, run_id)
+
+
+async def _served(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, answer: str | BaseException = "standard"
+) -> None:
+    """Have a runner make the project's version current, whose `route` answers `answer`."""
+    temporal.taken, temporal.route = True, lambda _task: answer
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, f"{PROJECT}/local", "pc")).token
+    headers = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "pc"}
+    released = await client.post(RELEASE, json={"build_id": temporal.build_id}, headers=headers)
+    assert released.status_code == HTTPStatus.OK
+
+
+async def test_run_now_catches_the_project_up_then_starts_once_a_runner_serves_it(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    run_id = await _run_now(client)
+
+    waiting = await _run(app, run_id)
+    assert (waiting.status, waiting.holds_slot, temporal.started) == ("queued", False, [])
+    project = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
+    assert (project["quiet"], project["open_runs"]) == (False, 1)
+    keys = [t["key"] for t in (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()]
+    assert keys == [KEY]  # caught up: the issue was never read before
+
+    await _served(app, client, temporal)
+
+    run = await _run(app, run_id)
+    assert temporal.started == [run.workflow_id]
+    assert (run.workflow_type, run.pool, run.holds_slot, run.waiting_start) == (
+        "standard",
+        f"{PROJECT}/local",
+        True,
+        None,
+    )
+    _, spec = temporal.inputs[run.workflow_id]
+    assert ([i.text for i in spec.instructions], spec.run_id) == (["Mind the tests"], run_id)
+
+
+async def test_a_waiting_run_survives_a_sync_pass_and_stopping_it_ends_it(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    run_id = await _run_now(client)
+    async with app.state.sessions() as session:  # older than a run Temporal may not know yet
+        run = await session.get_one(Run, run_id)
+        run.created_at -= timedelta(hours=1)
+        await session.commit()
+
+    report = await sync_and_start(app.state, None, Deadline(60))
+    assert (report.reconciled, (await _run(app, run_id)).status) == ([], "queued")
+
+    assert (await client.post(f"/api/v1/runs/{run_id}/stop", json={})).status_code == HTTPStatus.ACCEPTED
+    await _served(app, client, temporal)
+    assert ((await _run(app, run_id)).outcome, temporal.started) == ("stopped", [])
+
+
+async def test_a_waiting_run_its_route_refuses_ends_failed_and_tells_its_person(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    run_id = await _run_now(client)
+
+    await _served(app, client, temporal, route_raises("no workflow for it"))
+
+    run = await _run(app, run_id)
+    assert (run.status, run.outcome, temporal.started) == ("finished", "failed", [])
+    items = (await client.get(f"/api/v1/projects/{PROJECT}/notifications")).json()["items"]
+    assert ("run_failed", "routing failed: no workflow for it") in [(i["notification_type"], i["body"]) for i in items]

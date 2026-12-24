@@ -19,6 +19,7 @@ from fact.api.projects import registered_ref
 from fact.api.routers.runner_projects import own_project
 from fact.api.routing_holds import release_routing_holds
 from fact.api.scheduler import start_ready
+from fact.api.waiting_starts import waiting_runs
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,14 +46,15 @@ async def runner_release_route_holds(
     """
     Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.
 
-    The tasks released are offered to the scheduler at once, after the response.
+    The tasks released are offered to the scheduler at once, after the response, as are the starts that waited for a
+    runner to serve the project (`fact.api.waiting_starts`).
     """
     await own_project(request, session, project)
     ref = await registered_ref(session, project)
     if ref is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
     released = await release_routing_holds(request.app.state.settings, session, ref, body.build_id)
-    if released:
+    if released or await waiting_runs(session, ref.name):
         background.add_task(start_ready, request.app.state, ref.name)
     background.add_task(version_current, request.app.state, ref.name, body.build_id, body.fact_version)
     return RouteHoldsReleased(released=released)

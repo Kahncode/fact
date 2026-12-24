@@ -64,6 +64,8 @@ While a project is paused, the scheduler starts none of its tasks. Runs already 
 
 Resuming fills the free slots of its pools right after the response. The project's `held` list says it is paused, for the banner.
 
+With nothing open, a paused project is [quiet](scheduler.md#a-quiet-project): fact does no background work for it.
+
 Pausing a pool is separate ([runner pools](runner-pools.md)).
 
 ## Visibility

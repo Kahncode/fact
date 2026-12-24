@@ -300,6 +300,12 @@
     "policy": "project(admin, by_project(project))"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/catch-up",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/chat-choices",
     "class": "user",

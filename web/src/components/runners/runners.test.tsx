@@ -47,6 +47,21 @@ test("each runner shows how it runs the pool, its runs, version and sign-ins; Re
   await expect.poll(() => state.calls).toEqual(["revoke 2", "revoke 4"]);
 });
 
+test("a quiet project's runners are idle, whatever their heartbeat says, and need no reconnecting", async () => {
+  const away = { ...KRYOPC, connected: false, free: 2, runs: [] };
+  const held = { ...STUDIO, hold: "Its project is not served" };
+  serve({ pools: [pool({ connections: [away, held], waiting: [] })], calls: [] });
+  renderWithRouter(<RunnersSection project={{ ...PROJECT, paused: true, quiet: true }} />);
+
+  const card = await screen.findByRole("region", { name: "Pool default" });
+  expect(card).toHaveTextContent("so its runners are not serving it");
+  expect(card).not.toHaveTextContent(/runners? connected|slots free|Disconnected|not served/i);
+  const row = within(card).getByRole("row", { name: /kryopc/ });
+  expect(row).toHaveTextContent("Idle");
+  expect(row).toHaveTextContent("2 · 2 free");
+  expect(within(row).queryByRole("button", { name: "kryopc" })).toBeNull();
+});
+
 test("Pause takes a reason and no end; Resume clears it", async () => {
   const state: State = { pools: [pool()], calls: [] };
   serve(state);

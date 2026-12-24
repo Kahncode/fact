@@ -29,7 +29,7 @@ def runner_problems(state: ProblemState) -> list[ProjectProblem]:
     for pool in state.pools:
         for runner in pool.runners:
             pool_of.setdefault(runner.machine_id, pool.pool)
-            if runner.hold:
+            if runner.hold and not state.quiet:  # a runner holds a pool whose project it does not serve
                 held.setdefault(runner.machine_id, runner)
     working = set(pool_of) - set(held) - set(refused)
     severity = NotificationSeverity.WARNING if working else NotificationSeverity.ERROR

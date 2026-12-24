@@ -67,6 +67,7 @@ async def project_out(session: AsyncSession, project: Project, viewer: Viewer, s
     query = select(Repository).where(Repository.project_id == project.id)
     repos = await session.scalars(query.order_by(Repository.merge_order, Repository.full_name))
     path = project_path(ref_of(project))
+    opened = await open_runs(session, project.id)
     return ProjectOut(
         id=project.id,
         name=project.name,
@@ -75,10 +76,11 @@ async def project_out(session: AsyncSession, project: Project, viewer: Viewer, s
         repositories=[RepositoryOut.model_validate(r) for r in repos],
         status=project.status,
         paused=project.paused,
+        quiet=project.paused and not opened,
         visibility=project.visibility,
         access=access_of(viewer, project),
         held=_held(project),
-        open_runs=await open_runs(session, project.id),
+        open_runs=opened,
         config_pushes=pushes_of(settings, project),
         first_sync_requested=project.first_sync_requested_at is not None,
     )

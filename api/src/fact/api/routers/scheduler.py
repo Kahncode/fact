@@ -18,7 +18,8 @@ from fact.api.auth.policy import factory_admin, service
 from fact.api.deps import get_session
 from fact.api.projects import registered
 from fact.api.run_counts import active_by_project
-from fact.api.scheduler import NextStart, SchedulerPreview, preview, start_all, start_next
+from fact.api.scheduler import NextStart, start_all, start_next
+from fact.api.scheduler_preview import SchedulerPreview, preview
 from fact.api.scheduler_switch import is_on, set_on
 from fact.core.settings import Settings
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
