@@ -53,7 +53,6 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **State**: the one chain the UI shows: idea, planned, ready, running, needs you, in review, then done or dropped ([ui-tasks](ui-tasks.md)).
 - **Idea**: a task that needs a planning session before it can be ready.
 - **Priority**: `urgent`, `high`, `medium` or `low`; a task without one is `medium`.
-- **Effective priority**: the highest of a task's own priority and those of the ready tasks it blocks in its project.
 - **Parent issue**: an issue with sub-issues, which are its dependencies.
 - **Work type**: an issue's `type:*` label other than `type:epic` and `type:human`, such as `type:feature`. A parent that has one has work of its own.
 - **Epic**: a parent that holds a plan of work, labeled `type:epic` for people. fact ignores the label.

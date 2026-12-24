@@ -62,7 +62,7 @@ Every issue that runs gets exactly one of each of the first three groups. A [hum
 | `type:epic` | | On parents that hold a plan |
 | `type:human` | | With `fact:needs-human`, on work only a person can do |
 
-`priority:*` orders the scheduler's starts within the project, and raises the issues it waits on.
+`priority:*` orders the scheduler's starts within the project, each issue by its own label alone. Give a sub-issue its parent's priority, and offer to raise what a `high` or `urgent` issue waits on.
 
 The labels exist already (**Sync labels**, in the project's Settings tab, creates them): never create new ones. Committing a planning proposal drops any other `type:*` or `complexity:*`, and every `fact:*` or `priority:*` label the proposal names, and says so ([Task tracker](../spec/task-tracker.md)).
 

@@ -157,7 +157,7 @@ Why: a person's start passes a pause because a person weighed it. A restart carr
 
 The run's page and the runs list say what holds it and until when. There is no notification per run: the project's banner says the pool is paused.
 
-The end of a pause is caught by the next scheduling pass: a task sync, or a person clearing it. It starts new tasks and grants the slots held.
+When a pause ends, at its time or because a person cleared it, fact [starts new tasks and grants the slots held](scheduling.md#a-hold-that-ends-by-itself), without waiting for a sync pass.
 
 ### Who pauses
 

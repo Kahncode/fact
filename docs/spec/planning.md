@@ -32,7 +32,10 @@ The planner proposes the task's work type, complexity and priority, as [labels](
 
 It asks for the priority, suggests one, and sets the one the person confirms.
 
-A sub-issue needs no priority of its own: it is its parent's dependency, so it inherits the parent's [effective priority](scheduling.md). The planner sets one only when the sub-issue should rank above its parent.
+A task's [order](scheduling.md#order) follows its own priority alone, so the planner keeps linked tasks in step:
+
+- A sub-issue gets its parent's priority, unless the person says otherwise.
+- When a task is given `high` or `urgent` and waits on tasks of a lower priority, the planner offers to raise those to the same level.
 
 ### Plan
 

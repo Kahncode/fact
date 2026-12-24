@@ -39,11 +39,18 @@ Every start, by `start_next` or by hand, re-reads its task and is refused once t
 - a mirror change: a webhook, a sync pass or a write-back;
 - a run ending, releasing its slot or asking for one;
 - a pool's capacity coming back: a runner's heartbeat advertising free slots again, or a person clearing the pool's pause;
+- a pool's pause or a project's daily budget hold [ending by itself](#a-hold-that-ends-by-itself);
 - a person's action.
 
-Each task sync pass ends by calling it for every project. That is the safety net for anything time-based.
+Each project's [sync pass](task-mirror.md#the-sync-job) ends by calling it. That is the safety net for an event that was missed.
 
 Calls are serialized per project by a database lock, a Postgres advisory lock when hosted, so two never grant the same slot, even with several API replicas. Nothing is kept in process memory.
+
+### A hold that ends by itself
+
+A runner's pause for usage ends at a set time, and a daily budget hold at 00:00 UTC. The first heartbeat of one of the pool's runners after that time calls `start_next`, so work resumes within about 30 seconds.
+
+Why the heartbeat: it already comes every 30 seconds, so nothing new polls the database. A pool with no runner connected could start nothing anyway.
 
 ### No timers in the API
 
@@ -53,13 +60,13 @@ Why: the API runs as several instances, so each would fire, and long-lived tasks
 
 ## Order
 
-Each project's ready tasks are ordered by effective priority, then issue number (an internal task after every issue), then id.
+Each project's ready tasks are ordered by priority, then issue number (an internal task after every issue), then id.
 
 A task's priority is `urgent`, `high`, `medium` or `low`. One without a priority is `medium`, and no work type has a default of its own.
 
-A task's *effective priority* is the highest of its own and of every ready task of the same project it blocks, directly or through others. A blocker then never waits behind work less urgent than what it holds up. A task not ready yet raises nothing.
+A task's priority is its own: an urgent task does not pull forward what it waits on. The [planner](planning.md#triage) offers to raise the blockers instead, and nothing is raised unless a person agrees. A blocker nobody raised runs in its own turn, and the urgent task waits for it. That is accepted.
 
-Effective priority and what a task waits on are stored in the mirror and recomputed when a task or one it depends on changes, so the pick is one ordered query.
+Why: a priority inherited through links has to be worked out again across every linked task at each change. Few tasks carry a priority, so it seldom changes the order.
 
 The pick reads a page of a project's tasks at a time in this order, with what holds a task by itself (not ready, `fact:needs-human`, a dependency, a run in progress) left out by the query, and stops at the first 10 nothing holds or after a few pages. A project whose first pages are all held in ways the query cannot see (a parent not ready, the failure cap) starts nothing that time. The pick need not be perfect; it must cost the same however many tasks are ready ([Scale](overview.md#scale)).
 

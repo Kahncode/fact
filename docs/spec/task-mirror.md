@@ -8,9 +8,15 @@ Why: listing GitHub each time the scheduler looked took 47 seconds for 44 ready 
 
 ## What it holds
 
-- A full row for every issue carrying a `fact:*` label in a project's task repositories: what fact reads of it, its relations, its stored effective priority and what it waits on.
-- A minimal row (state and close reason) for each issue one of them references as parent, blocker, sub-issue or dependency.
+- A full row for every issue carrying a `fact:*` label in a project's task repositories: what fact reads of it, its relations and what it waits on.
+- A minimal row (state and close reason) for each issue one of them references as parent, blocker, sub-issue or dependency. It goes with its last reference, unless a run uses it.
 - A row for each internal task, which is that task's truth and not a cache.
+
+Links between tasks (parent, blocker, dependency) have a table of their own, indexed both ways. Why: "what waits on this task" is asked at every change, and a list kept inside each task's row can only be searched by scanning the rows' text.
+
+What blocks a task (an ancestor not ready, a dependency not done) is stored on its row. A change recomputes it for the changed task and those linked to it, in the transaction that saves the change, so the two never disagree. Nothing recomputes the whole mirror.
+
+Why stored: the scheduler's pick and the Tasks page filter, count and page by it in one query.
 
 A full row keeps the task's body, read in the same requests as the rest. Internal tasks need it, and a task's page can show it without a tracker call.
 
@@ -20,17 +26,29 @@ The mirror and its sync do not depend on the tracker. Linear plugs into the same
 
 ## Task mirror and task sync
 
-Webhooks are the main way in. The sync job is a slow backstop that eventually recovers everything.
+Webhooks keep the mirror current within seconds. Two checks recover what they miss: every hour fact asks the tracker what changed, and every day it compares the open tasks. The cost follows what changes and what is open, never the history.
 
 ### Webhooks
 
-Issue events hydrate the issues they name, then call `start_next`: `issues` (including `deleted` and `transferred`), `label`, `sub_issues` and `issue_dependencies`.
+Issue events put the issues they name on the [to-read list](#the-to-read-list): `issues` (including `deleted` and `transferred`), `label`, `sub_issues` and `issue_dependencies`.
 
 `sub_issues` and `issue_dependencies` name both issues, and both are read. A transferred issue leaves the mirror under its old key and is read under its new one. A label deleted or renamed re-reads the mirrored issues that carried it.
 
 `pull_request` `closed` records at once how the PR of a finished run ended (merged, or closed unmerged), with what follows from it: its task closes, its notifications resolve, its AI edit's chat is settled. No workflow is left to hear it, and the sync pass, which does the same, can be an hour away.
 
 How a delivery is verified is in [GitHub](github.md#webhooks).
+
+### The to-read list
+
+The to-read list holds the keys of the issues to read again, in the database. Webhooks and the hourly check only add to it; nothing they carry is taken as the task's state.
+
+- A webhook is answered once its issues are on the list. An issue already on it is not added twice.
+- The API reads the list right after the answer, in batches of up to 100 issues of one repository, one batch per repository at a time. The sync job reads what is left there, after a restart or a failure.
+- Each issue read is compared with its row. Only what differs is written, with what the change moves on other tasks, in one transaction. An issue that did not change writes nothing.
+- An issue leaves the list once it is saved. One added again while it was being read stays, and is read again.
+- `start_next` is then called for each project where something it reads changed.
+
+Why a list: the tracker sends one event per label and per link, so creating a task sends about seven, and a planning session a few hundred within two minutes. Read one by one, each took about two seconds, and the last waited over five minutes. A list also survives a restart between the answer and the read, which would otherwise lose the change.
 
 ### Write-through
 
@@ -44,64 +62,68 @@ A task GitHub confirms deleted leaves the mirror, unless a run references it: th
 
 ### The sync job
 
-The sync job is a service that is always on. It runs the full pass on its interval, and the [first sync](#the-first-sync) of a project when one is asked for. It is part of the API package, not of the CLI: the `fact` command is for a development machine and never runs in the cloud.
+The sync job is a service that is always on. It does what no event starts: it gives each project a pass every hour, and a new project its [first sync](#the-first-sync). It is part of the API package, not of the CLI: the `fact` command is for a development machine and never runs in the cloud.
 
-Hosted, a full pass starts every hour and stops after 55 minutes. Locally, `fact dev` runs the same service with a pass every 2 minutes and a short time box.
+**Each project has its own time.** A project is due an hour after its last pass started, give or take a few minutes at random. The service takes the projects that are due, the longest due first, a few at once, and one pass is about one project alone. There is no pass over every project and no fixed minute.
 
-Two full passes never overlap, not even while a deploy replaces the service: a pass holds a lease in the database. When the last pass started, and whether it ended, are kept there too. After a restart, the next pass is still due an hour after the last one started, and one that was cut starts again at once. Why: the factory deploys every hour, so a pass cut each time would never reach its last phases.
+Why: with many projects, one pass over all of them loads the database and GitHub in a burst, and a slow project holds back every other. The random part keeps projects that became due together, after a restore or an outage, from staying together.
 
-Why always on and not a cron: nothing can ask anything of a cron between two passes, so a new project waited up to an hour for its tasks. An idle service costs a few dollars a month.
+Every few seconds the service looks for a project that is due, for issues left on the to-read list and for notifications to send. That look is one narrow read of indexed columns, and nothing is locked or written unless it finds something.
 
-Each full pass:
+Locally, without webhooks, `fact dev` runs the same service, and a project is due every 10 minutes.
 
-1. **Changes.** For each task repository, it lists the issues changed since the repository's cursor, upserts those with a `fact:*` label and the rows they reference, deletes the rows whose label went, then moves the cursor.
-2. **Crawl.** Every 24 hours (`task_sync.crawl_interval_seconds`) it starts a lap that lists each task repository whole, over as many passes as it takes, and reads each labeled issue that has no full row.
-3. **Hydrate.** It re-reads the relations, state and existence of mirrored rows, the least recently read first, until its time box. A closed row is due only once a day.
-4. **`start_next`** for every pool.
+A project never has two passes at once, not even while a deploy replaces the service: a pass holds its project in the database until it ends or its holder is gone. When its last pass started is kept there too. A pass that a restart cut leaves its project due. A pass has a time box, and what it did not reach is read first by the next one, which is due at once.
 
-**Why the crawl.** The changes see only what changed, and the hydrate phase only rows the mirror has. A task the mirror lost (a restored backup, a bug, a repository registered again) would stay lost.
+Why always on and not a cron: nothing can ask anything of a cron between two runs, so a new project waited up to an hour for its tasks, and a cron starts every project at the same minute. An idle service costs a few dollars a month.
 
-A repository never crawled starts its lap at once. The crawl only adds and updates, never deletes.
+Why not in the API: it runs as several instances, and long reads starve its requests ([no timers in the API](scheduling.md#no-timers-in-the-api)).
 
-Rows the crawl had to add after a repository's first lap are logged as `task_sync_crawl_drift` at error level. There is no notification: the sync's error log is the signal. An admin can ask for a lap at the next pass.
+A project's pass:
 
-**Why the hydrate phase.** GitHub does not bump `updated_at` when a blocked-by link or a sub-issue is added, so a listing by date cannot see relations. A deleted issue leaves no trace in the listing either.
+1. **Changes.** For each of the project's task repositories, it lists the issues changed since the repository's cursor, puts those the mirror follows or that carry a `fact:*` label on the to-read list, then moves the cursor. A closed task that is reopened comes back this way.
+2. **Comparison**, for each of its repositories not compared for a day. It lists the repository's open `fact:*` issues with their relations, and compares them with the mirror's open tasks. A missing or different task is written. A task open in the mirror that the tracker did not list goes on the to-read list, which finds it closed, unlabeled, moved or gone.
+3. **The rest that no event starts** for the project: roles that are too old, PRs and default branch checks whose webhook was lost, [runs compared with Temporal](operations.md#runs-reconcile-between-the-two-databases), slots held by runs that ended, notifications that became due or no longer apply.
+4. **`start_next`** for its pools.
 
-Why closed rows only daily: the mirror keeps every closed task, so reading them as often as open ones grows each pass with the history. A closed task that changes or is reopened is still read at once, by its webhook or the changes phase.
+**Why the comparison.** GitHub does not bump `updated_at` when a blocked-by link or a sub-issue is added, and a deleted issue leaves no trace, so the changes cannot show either. The comparison also brings back a task the mirror lost (a restored backup, a bug).
 
-A row the hydrate batch did not return is read again alone. Only an issue GitHub confirms is gone, or moved to another key, leaves the mirror; one a run references stays, closed `deleted` or `transferred`.
+A project's comparisons come a day after their last one, so they are spread over the day like the passes.
 
-The hydrate phase never discovers or demotes a row. It also frees the slots held by runs that ended.
+Why only daily: it matters only for a link or a deletion whose webhook was lost. A task is read again before it starts, so a missed blocker never starts work early. At worst, a task whose blocker was unlinked waits a day.
+
+A large repository is compared over as many passes as it takes, from where the last one stopped. A repository is remembered as compared, not each of its tasks, so a comparison that finds nothing writes one row.
+
+Each difference the comparison corrects is logged with the task and the fields, so what the webhooks miss can be counted.
+
+**A closed task is never read on a schedule.** Its webhook, the changes and a person opening its page read it. Why: closed tasks are almost all of the mirror and hardly ever change. One deleted at the source stays shown as closed, which harms nothing.
+
+A task the tracker did not list is read alone. Only an issue GitHub confirms is gone, or moved to another key, leaves the mirror; one a run references stays, closed `deleted` or `transferred`.
 
 A project whose config could not be read keeps the task repositories it last synced, so a failed read is not taken for a repository nobody syncs.
 
 ### The first sync
 
-A project going live whose tasks are in an external tracker is synced at once, alone, without waiting for the next pass: its issues and their relations, then `start_next` for its pool. It is the same however the project went live: created on a home already set up, a push, or a sync pass.
+A project going live is due at once, ahead of every other. When its tasks are in an external tracker, its first pass is its first sync: a comparison of its open tasks, then `start_next` for its pools. The cursor of its changes starts when the comparison did. It is the same however the project went live: created on a home already set up, a push, or a sync pass.
 
-A project with fact's own tasks has no first sync. Why: those tasks live in the factory database, so there is nothing to read from anywhere.
+Tasks closed before the project joined fact are not imported. Why: they are never run again, and reading a long history would keep a new project waiting.
+
+A project with fact's own tasks has nothing to read. Why: those tasks live in the factory database, so there is nothing to read from anywhere.
 
 A project's [schedule files](scheduled-tasks.md#the-mirror-row) are not part of it, whatever its tracker: going live reads them itself, as a push does.
 
 Its ready tasks may start as soon as they are read, when a runner is connected. Why: `fact:ready` is already the approval, and a person who has just added a project expects to see it work, not an empty page for up to an hour.
 
-It never runs in the API. Why: a large repository takes long to read, and long work in the API's event loop starves its requests.
+Going live marks the project due and its first sync wanted, in the same transaction, so the service finds it at its next look, within seconds.
 
-Going live records on such a project, in the same transaction, that its sync is requested. The sync job looks for requests every few seconds.
+The mark is cleared only once the project was read whole. A restart, a failure or a low rate budget leaves it, and the next pass goes on from where the last one stopped, waiting longer after each failure.
 
-The request is cleared only once the project was read whole, by its first sync or by a full pass. A restart, a failure or a low rate budget leaves it, and the sync job goes on from the repository's cursor, waiting longer after each failure.
+Why the database and not a call to the sync job: a call fails while the service restarts, which every deploy makes it do, and would need the mark saved anyway to survive. It would save only the few seconds. It does not go through Temporal either, since the sync job is what repairs the factory after Temporal is lost.
 
-Why the database and not a call to the sync job: a call fails while the service restarts, which every deploy makes it do, and would need the request saved anyway to survive. It would save only the few seconds. It does not go through Temporal either, since the sync job is what repairs the factory after Temporal is lost.
-
-First syncs run beside a full pass, one project at a time. A full pass skips a project whose first sync is running, so the two never read one repository together. Why: behind a full pass, a new project could wait 55 minutes.
-
-Until the request is cleared, the project's [Tasks tab](ui-tasks.md#tasks) says that its tasks are being read.
+Until the mark is cleared, the project's [Tasks tab](ui-tasks.md#tasks) says that its tasks are being read.
 
 ### Resync
 
-A resync resets one repository's cursor and clears when its relations were last read. It is an admin action. Registering a repository starts it with no cursor, so its first sync reads it whole.
-
-There is no scheduled full reconcile.
+An admin can ask for a repository's comparison at the next pass.
 
 ## Rate limits
 
