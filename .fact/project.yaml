@@ -45,11 +45,13 @@ classify:
     - ".railway/**"
     - "docker/**"
     - "deploy/**"
+    - "scripts/railway_apply.py"
     - "scripts/railway_config.py"
     - "scripts/railway_deploy.py"
     - "scripts/manual_deploy.py"
     - "scripts/deploy_changes.py"
     - "scripts/deploy_choice.py"
+    - "scripts/deploy_repository.py"
     - "scripts/deploy_schedule.py"
 # Experiments (docs/spec/experiments.md): `coder` writes the code on another harness than Claude Code, its variants'
 # harnesses in .fact/workflows/standard.py (CODERS). At probability 0 no run is assigned one: a person forces a variant

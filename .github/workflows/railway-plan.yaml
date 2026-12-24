@@ -1,7 +1,8 @@
 name: Railway plan
 
-# A PR touching .railway/ gets the plan of what its merge applies as a comment (railwayapp/config); CI's
-# `railway-apply` job applies that pinned plan once the PR is merged and CI is green (docs/guides/deploy-railway.md).
+# A PR touching .railway/ gets the plan of what it changes as a comment (railwayapp/config). Merging it applies nothing:
+# the next deploy of `main` plans again and applies, and a destructive change goes through only if this plan, kept as the
+# run's artifact, showed it (scripts/railway_apply.py, docs/guides/deploy-railway.md).
 on:
   pull_request:
     paths: [".railway/**"]
