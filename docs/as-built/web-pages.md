@@ -8,6 +8,8 @@ What each page reads and does, where the code alone does not make it plain. What
 
 Needs you there is the first 5 rows of Home's Inbox by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
 
+Your projects are cards, and below 1024 px the rows of one list (`home/your-projects.tsx`).
+
 Deleting a project lands here with a notice.
 
 A project's Home shows its Inbox, its queue, its last 7 days and the tasks finished last. Each list shows its first few rows, and its heading opens the page that has them all. What needs nobody, such as a failed run's notice, is left out.
@@ -16,8 +18,7 @@ The queue names no pool, cap or slot: a run asking for its slot back is shown ru
 
 ## Inbox
 
-A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every project's items) are one component, `Inbox`, with and without a project. Its state is `useInbox` (`inbox/use-inbox.ts`). Across projects each row names its project. The header's inbox icon, desktop notifications and the command box's inbox items open Home's, from inside a project too.
-
+A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every project's items) are one component, `Inbox`, with and without a project. Its state is `useInbox` (`inbox/use-inbox.ts`). Across projects each row names its project. The header's inbox icon opens Home's from every page, inside a project too. A desktop notification opens its item in its project's Inbox, or in Home's when it has no project. The command box's Inbox is the project's inside a project, and Home's elsewhere.
 
 Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads Home's Inbox, under Factory, and never shows in a project's.
 
