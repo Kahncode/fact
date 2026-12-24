@@ -37,7 +37,7 @@ def ref(n: int, state: str = "open") -> Ref:
 
 def issue(n: int, **fields: Any) -> Issue:  # noqa: ANN401
     read = {"labels": ["fact:ready"], "updated_at": UPDATED, "depends_on": [], "sub_issues": [], "blockers": []}
-    read |= {"state": "open", "close_reason": None, "relations": True, "trust": Trust(decided=True), "body": f"Do {n}."}
+    read |= {"state": "open", "close_reason": None, "trust": Trust(decided=True), "body": f"Do {n}."}
     return Issue(key=key(n), repo=REPO, node_id=f"I_{n}", title=f"Issue {n}", **(read | fields))
 
 

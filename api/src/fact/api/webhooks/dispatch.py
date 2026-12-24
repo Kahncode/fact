@@ -1,7 +1,7 @@
 """
 Hand a stored delivery to what it is about.
 
-The task mirror for an issue event, the access rows for a collaborator or team event, the project's recorded heads for a
+The to-read list for an issue event (its issues are on it already), the access rows for a collaborator or team event, the project's recorded heads for a
 `push` (one still onboarding goes live if its `.fact/` is valid now, and an active one whose `.fact/` it touched reads its
 schedules again), the waiting runs for the others, and a PR closed
 the end of the change sets finished runs left open (`change_set_ends`); a default branch's checks completing, or a push to it, reads its checks again.
@@ -21,15 +21,16 @@ from starlette.datastructures import State
 log = get_logger(__name__)
 
 
-async def handle(state: State, delivery: str, event: str, payload: Payload) -> None:
+async def handle(state: State, delivery: str, event: str, payload: Payload, left: str | None = None) -> None:
     """
     Act on one delivery after the response; a failure is logged, and the sync or the runs' polls recover it.
 
-    A failed delivery's id is forgotten, so a redelivery from GitHub's settings is handled again.
+    A failed delivery's id is forgotten, so a redelivery from GitHub's settings is handled again. `left`: the project
+    an issue event took an issue from as it was stored (`fact.api.webhooks.issues.list_named`).
     """
     try:
         if event in ISSUE_EVENTS:
-            await on_issue_event(state, event, payload)
+            await on_issue_event(state, event, payload, left)
         if event in ACCESS_EVENTS:
             await on_access_event(state, event, payload)
         if event == PUSH_EVENT:

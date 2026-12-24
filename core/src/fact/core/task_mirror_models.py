@@ -1,5 +1,5 @@
 """
-ORM models of the task mirror (`fact.api.mirror`): its tasks, and the sync's place in each task repository.
+ORM models of the task mirror (`fact.api.mirror`): its tasks, the issues to read, the sync's place in each repository.
 
 Only Postgres-compatible column types, like `fact.core.models`.
 """
@@ -11,7 +11,7 @@ from typing import Any
 
 from fact.core.db import Base
 from fact.core.model_columns import _ts
-from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 
@@ -68,7 +68,7 @@ class MirroredTask(Base):
     repo: Mapped[str | None] = mapped_column(
         String(300), index=True
     )  # the issue's repository; None for an internal task
-    node_id: Mapped[str | None] = mapped_column(String(100))  # GitHub's GraphQL id, for the relations phase
+    node_id: Mapped[str | None] = mapped_column(String(100))  # GitHub's GraphQL id
     minimal: Mapped[bool] = mapped_column(Boolean, default=False)
     title: Mapped[str] = mapped_column(Text, default="")
     state: Mapped[str | None] = mapped_column(String(20))  # `open`, `closed`; None: not read yet
@@ -104,7 +104,7 @@ class MirroredTask(Base):
     waits_on_sub_issues: Mapped[bool | None] = mapped_column(Boolean)
     updated_at: Mapped[datetime | None] = _ts()  # the tracker's
     synced_at: Mapped[datetime | None] = _ts()  # last written from the tracker
-    relations_synced_at: Mapped[datetime | None] = _ts()  # relations last read; None: read it first
+    relations_synced_at: Mapped[datetime | None] = _ts()  # last written with its relations
     held_for: Mapped[str | None] = mapped_column(String(300))  # the unreadable reference it was held for, once
     # whether an issue's text may reach an agent (`fact.core.tasks.issue_trust`): `trusted`, `untrusted`, or None when
     # not decided (not read since it changed, not ready, or a permission lookup failed); only a trusted issue is ready
@@ -201,21 +201,46 @@ def distinct_keys(keys: Iterable[str]) -> list[str]:
     return list(first.values())
 
 
+class TaskToRead(Base):
+    """
+    One issue of the to-read list (`fact.api.mirror.to_read`): to be read again from its tracker, whoever added it.
+
+    One row per issue, however often it is added. `mark` is new at each addition: a reader takes the issue off the list
+    only while the mark is the one it read, so an issue added again meanwhile stays, and is read again.
+    """
+
+    __tablename__ = "tasks_to_read"
+
+    key: Mapped[str] = mapped_column(String(300), primary_key=True)  # lower-cased: `gh:owner/repo#12`
+    repo: Mapped[str] = mapped_column(String(300), index=True)  # lower-cased: issues are read a repository at a time
+    mark: Mapped[str] = mapped_column(String(32))
+    # only the daily comparison added it: what reading it changes is a correction, logged as one
+    by_comparison: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    added_at: Mapped[datetime] = _ts(nullable=False, default_now=True)  # when it came on the list: the oldest first
+    failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # reads that failed so far
+    read_after: Mapped[datetime | None] = _ts()  # when a failed read is tried again; None: now
+
+
 class TaskCursor(Base):
     """
-    The sync's place in one task repository: the changes phase's `since` and its ETag, the crawl's lap, the budgets.
+    The sync's place in one task repository: the changes phase's `since` and its ETag, the comparison's, the budgets.
 
-    The crawl lists the repository whole from time to time (`fact.api.sync.crawl`): `crawl_page` is the next page of
-    the lap going on (None: no lap), `crawl_done_at` when the last lap finished (None: never).
+    The comparison lists the repository's open tasks once a day (`fact.api.sync.compare`), over as many passes as it
+    takes: `compare_started_at` is when the one going on started (None: none is), `compare_after` GitHub's cursor of
+    its next page and `compare_created_after` the creation of the last issue listed (None: from the first).
     """
 
     __tablename__ = "task_cursors"
 
     repo: Mapped[str] = mapped_column(String(300), primary_key=True)  # "owner/repo"
-    since: Mapped[datetime | None] = _ts()  # None: the next pass reads the repository whole
+    since: Mapped[datetime | None] = _ts()  # None: its first comparison has not started, which sets it
     etag: Mapped[str | None] = mapped_column(String(200))  # of the first page read with `since`
-    crawl_page: Mapped[int | None] = mapped_column(Integer)
+    crawl_page: Mapped[int | None] = mapped_column(Integer)  # unused, kept with the next: dropping them would break
     crawl_done_at: Mapped[datetime | None] = _ts()
+    compare_started_at: Mapped[datetime | None] = _ts()
+    compare_after: Mapped[str | None] = mapped_column(String(500))
+    compare_created_after: Mapped[datetime | None] = _ts()
+    compared_at: Mapped[datetime | None] = _ts()  # when the last comparison ended; None: none ever did
     # GitHub's rate limits last seen through this repository's token: {"core": {"remaining": n, "reset": epoch}, ...}
     budgets: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
@@ -223,7 +248,9 @@ class TaskCursor(Base):
 
 class SyncLease(Base):
     """
-    One of the task sync service's leases (`fact.api.sync.lease`): `full_pass`, or `first_sync`, one project at a time.
+    One of the task sync's leases (`fact.api.sync.lease`): `full_pass`, `first_sync`, or one per repository being read.
+
+    The last is the to-read list's (`fact.api.sync.read_list`): one batch of a repository at a time, whoever reads it.
 
     A holder takes the row while it is free or its `expires_at` passed (its holder died), and renews it while it works.
     The row stays once released: `started_at` and `ended_at` say when the last pass started and whether it ended (None:
@@ -232,10 +259,10 @@ class SyncLease(Base):
 
     __tablename__ = "sync_leases"
 
-    name: Mapped[str] = mapped_column(String(50), primary_key=True)  # `full_pass`, `first_sync`
+    name: Mapped[str] = mapped_column(String(50), primary_key=True)  # `full_pass`, `first_sync`, `to_read:<hash>`
     holder: Mapped[str | None] = mapped_column(String(100))  # the process holding it; None: free
     expires_at: Mapped[datetime | None] = _ts()  # past this its holder is dead, and another takes it over
-    # what it reads now: the full pass's task repository, the first sync's project; None: nothing of one
+    # what it reads now: the full pass's task repository, the first sync's, the list's; None: nothing of one
     subject: Mapped[str | None] = mapped_column(String(300))
     started_at: Mapped[datetime | None] = _ts()  # when the last pass started; None: never
     ended_at: Mapped[datetime | None] = _ts()  # when it ended; None: it has not (running, or cut)

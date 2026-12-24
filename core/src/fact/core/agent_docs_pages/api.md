@@ -116,7 +116,6 @@ project.
 | `GET /api/v1/projects/{project}/runs` | read | Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project. |
 | `GET /api/v1/projects/{project}/scorers` | read | List the project's scorers still defined, by name. |
 | `POST /api/v1/projects/{project}/scorers/{name}/score` | write | Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer. |
-| `POST /api/v1/projects/{project}/task-crawl` | admin | List the project's task repository whole at the next sync pass, reading every task the mirror lacks. |
 | `GET /api/v1/projects/{project}/task-labels` | read | List every label the project's tasks carry, open and closed ones, sorted. |
 | `GET /api/v1/projects/{project}/task-queue` | read | Count the tasks of each group of the project's queue, and say what holds the whole project. |
 | `GET /api/v1/projects/{project}/tasks` | read | List a page of the project's tasks from the task mirror, each with its place in the queue and its latest run. |

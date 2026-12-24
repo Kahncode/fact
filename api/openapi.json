@@ -1317,6 +1317,19 @@
         "title": "CommandsReport",
         "type": "object"
       },
+      "ComparisonAsked": {
+        "properties": {
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo"
+        ],
+        "title": "ComparisonAsked",
+        "type": "object"
+      },
       "ConfigPushes": {
         "description": "The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.\n\nRecorded with GitHub webhooks on (`fact.api.webhooks.pushes`), each None until one came; the worker's config round\ncompares them.",
         "properties": {
@@ -1426,19 +1439,6 @@
           "full_name"
         ],
         "title": "ConfirmedRepository",
-        "type": "object"
-      },
-      "CrawlStarted": {
-        "properties": {
-          "repo": {
-            "title": "Repo",
-            "type": "string"
-          }
-        },
-        "required": [
-          "repo"
-        ],
-        "title": "CrawlStarted",
         "type": "object"
       },
       "CurrentEdit": {
@@ -18706,10 +18706,10 @@
         "summary": "List Started Tasks"
       }
     },
-    "/api/v1/projects/{project}/task-crawl": {
+    "/api/v1/projects/{project}/task-comparison": {
       "post": {
-        "description": "List the project's task repository whole at the next sync pass, reading every task the mirror lacks.",
-        "operationId": "start_task_crawl_api_v1_projects__project__task_crawl_post",
+        "description": "Compare the project's open tasks at GitHub with the mirror's at the next sync pass, correcting what differs.",
+        "operationId": "ask_task_comparison_api_v1_projects__project__task_comparison_post",
         "parameters": [
           {
             "in": "path",
@@ -18726,7 +18726,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CrawlStarted"
+                  "$ref": "#/components/schemas/ComparisonAsked"
                 }
               }
             },
@@ -18743,7 +18743,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Start Task Crawl"
+        "summary": "Ask Task Comparison"
       }
     },
     "/api/v1/projects/{project}/task-labels": {
