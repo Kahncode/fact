@@ -106,7 +106,8 @@ def prompts_named(cls: type[FactWorkflow]) -> set[str]:
     return names
 
 
-def _scripts(cls: type[FactWorkflow]) -> list[Script[Any, Any]]:
+def workflow_scripts(cls: type[FactWorkflow]) -> list[Script[Any, Any]]:
+    """Return every `Script` the workflow declares, a slot's of a `ChangeSet` or a `Checks` too."""
     scripts: list[Script[Any, Any]] = []
     for declaration in declarations(cls):
         if isinstance(declaration, Script):
@@ -267,7 +268,7 @@ def workflow_problems(workflows: Sequence[type[FactWorkflow]], fact_dir: Path) -
             if _PROMPT_NAME.fullmatch(name) and not (fact_dir / PROMPTS / f"{name}.md").is_file()
         ]
         problems += [Problem(where, message) for message in _missing_shared(cls, fact_dir / PROMPTS)]
-        for script in _scripts(cls):
+        for script in workflow_scripts(cls):
             problems += [
                 Problem(where, f"{script.id}: runs {arg}, which is not in the repository")
                 for arg in files_named(script)

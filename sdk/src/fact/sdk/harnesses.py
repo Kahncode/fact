@@ -65,7 +65,7 @@ PI_PROVIDER_KEYS = {
 
 
 def secret(name: str) -> Secret:
-    """Return a reference to the secret `name` of the runner pool's environment, for a harness's `env`."""
+    """Return a reference to the secret `name` of the runner pool's environment, for a harness's or a `Script`'s `env`."""
     return Secret(secret=name)
 
 

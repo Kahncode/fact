@@ -208,7 +208,7 @@ It removes the entry first, waits up to 150 s until no heartbeat lists the pool 
 
 `leave` keeps the pool's env file and its own Codex login, which a person gave.
 
-`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, how each harness signs in, with the command that fixes a missing one, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
+`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, how each harness signs in, with the command that fixes a missing one, the secrets its project's scripts name and the machine lacks, with the files to set them in, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 
 ### The user service
 

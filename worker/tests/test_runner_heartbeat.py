@@ -1,5 +1,6 @@
 """A runner's heartbeat says, per pool, the runs holding its slots, its fact version and how its harnesses sign in."""
 
+import json
 from pathlib import Path
 
 import httpx
@@ -8,9 +9,12 @@ from fact.core.runner_home import DATA_DIR_VAR, pool_env_file
 from fact.core.settings import CONFIG_VAR, reset_settings
 from fact.core.version import VERSION
 from fact.worker.capacity import Advertiser
+from fact.worker.loader import ProjectWorkflows
 from fact.worker.machine_slots import MachineSlots
 from fact.worker.secrets import sign_ins_held
 from fact.worker.slots import Slots
+from fact.worker.version_workers import Machine, VersionWorkers
+from script_workflows import SCRIPT_SECRET, ReadsWithASecret
 
 POOL = "acme/docker"
 
@@ -46,6 +50,26 @@ async def test_each_pool_carries_its_held_runs_the_version_and_how_its_harnesses
     assert (pool["free"], pool["runs"], pool["version"]) == (0, ["run-a", "run-b"], VERSION)
     assert pool["harness_sign_ins"] == {"claude-code": "api key", "codex": "missing"}
     assert "sk-held" not in str(pool)
+
+
+async def test_the_record_status_reads_names_the_secrets_the_loaded_scripts_lack(tmp_path: Path, home: Path) -> None:
+    version = ProjectWorkflows("acme", "o/acme", "a" * 40, tmp_path, "v", (ReadsWithASecret,))
+    workers = VersionWorkers(None, None, None, None, Machine("pc", {}), None)  # type: ignore[arg-type] - never reached
+    workers.on_pools["acme", "v"] = version, None  # type: ignore[assignment] - its workers are never asked
+    record, slots = tmp_path / "beat.json", Slots(POOL, MachineSlots(1), tmp_path / "slots.json")
+    transport = httpx.MockTransport(lambda _request: httpx.Response(200))
+    async with httpx.AsyncClient(transport=transport) as http:
+        advertiser = Advertiser(http, "http://api.test", "pc-1", {POOL: slots}, record=record)
+        advertiser.scripts_missing = workers.scripts_missing
+
+        await advertiser.beat()
+        (lacking,) = json.loads(record.read_text(encoding="utf-8"))["pools"]
+        (home / ".env").write_text(f"{SCRIPT_SECRET}=token\n", encoding="utf-8")
+        await advertiser.beat()
+        (supplied,) = json.loads(record.read_text(encoding="utf-8"))["pools"]
+
+    assert lacking["script_secrets_missing"] == [SCRIPT_SECRET]
+    assert "script_secrets_missing" not in supplied
 
 
 def test_a_subscription_wins_over_an_api_key_unless_the_pools_own_file_empties_it(home: Path) -> None:

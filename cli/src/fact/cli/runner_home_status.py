@@ -12,7 +12,7 @@ from fact.cli.harness_setup import HARNESSES
 from fact.cli.runner_home import Home
 from fact.cli.runner_service import ServiceState
 from fact.core.capacity import GONE_AFTER
-from fact.core.runner_home import HEARTBEATS_SUBDIR
+from fact.core.runner_home import HEARTBEATS_SUBDIR, pool_env_file
 
 CONNECT_WAIT_S = 180.0  # how long `join` waits for its pool's first heartbeat: a first start installs a version
 LEAVE_WAIT_S = 150.0  # how long `leave` waits for a running runner to drop the pool: its next read and heartbeat
@@ -112,6 +112,9 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
         if home.token(entry) is None:
             lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
         lines += [line for p in seen for line in _sign_in_lines(p.get("harness_sign_ins", {}))]
+        if lacking := sorted({name for p in seen for name in p.get("script_secrets_missing", [])}):
+            where = f"set it in {home.dotenv}, or in {pool_env_file(home.folder, pool)} for this pool alone"
+            lines.append(f"  Script secrets missing: {', '.join(lacking)} ({where})")
     return [*lines, *(runner_docker.status_notices(docker) if in_docker else [])]
 
 

@@ -29,14 +29,45 @@ class Standard(Workflow):
 | `writes=False` | The script changes nothing in the clone: a branch head it moved is a warning on the step |
 | `external=True` | The script has an effect outside its sandbox (a deploy, a message). It must then set `dry` |
 | `dry` | What an external step does in a dry run (below) |
+| `env` | Variables the command alone gets: strings, and secrets by name ([Secrets](#secrets)) |
 
 ## Where it runs
 
-The command runs where the run's other commands run (on a `docker` pool, in the run's container), never in a factory process. It gets that environment and nothing more.
+The command runs where the run's other commands run (on a `docker` pool, in the run's container), never in a factory process. It gets that environment, what the step's `env` adds, and nothing more.
 
 Its working directory is the home repository's clone, so `run` names files of the repository.
 
 A script that writes ends with a checkpoint whatever its outcome: what it committed is pushed, and what it left uncommitted is committed first as `wip:`. With `workspace=False` nothing is pushed.
+
+## Secrets
+
+A script that reads a provider's API names the secrets it needs, as a harness does:
+
+```python
+check = Script(
+    "Read usage",
+    run=["uv", "run", ".fact/steps/usage.py"],
+    output=Findings,
+    workspace=False,
+    env={"USAGE_TOKEN": secret("USAGE_TOKEN"), "REGION": "eu"},
+)
+```
+
+The key is the variable the script reads, and `secret("...")` the name the runner holds it under. A value is a string or a `secret(...)`; `fact.sdk.check` refuses any other, and the protocol's own variables. Never write a secret as a string: a string is stored and shown as it is.
+
+The runner fills each secret when it starts the command, from the same places as a harness's, the first that has it:
+
+1. the pool's env file, `pools/<project>.<pool>.env` in the runner's folder;
+2. the runner's `.env`;
+3. the runner's own environment. On a `local` pool every command inherits that one, agents included, so keep a script's secret in a file.
+
+On GitHub runners they come from the repository's Actions secrets.
+
+Only that command gets the value. The workflow, the step's inputs and every other step see the name alone, and the value is scrubbed from the step's log, result and events (one under 8 characters is not, as it would mangle ordinary text).
+
+**A script never writes a secret to a file in the workspace**, its result and events included: an agent of the same run could read it there, where nothing is scrubbed.
+
+When the machine lacks a secret, the command does not start. The run's pool is paused, naming the secret and the step, and the run waits: it goes on in another pool that can take it, or in this one once a person has set the secret and resumed the pool. `fact runner status` lists the secrets the project's scripts name and the machine lacks.
 
 ## Step protocol
 
