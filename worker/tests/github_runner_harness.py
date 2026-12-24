@@ -36,7 +36,7 @@ class GitHubPool(FakeActivities):
             while True:  # until the stop cancels it, at a heartbeat
                 activity.heartbeat()
                 await asyncio.sleep(0.05)
-        return ACTIONS_RUN
+        return ACTIONS_RUN + len(self.of(DISPATCH_GITHUB_RUNNER)) - 1  # GitHub's ids grow
 
     @activity.defn(name=CANCEL_GITHUB_RUNNER)
     async def cancel_github_runner(self, spec: CancelGitHubRunnerInput) -> None:

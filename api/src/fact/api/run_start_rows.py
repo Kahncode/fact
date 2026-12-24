@@ -75,6 +75,8 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Project {found.ref.name} is not in the database")
     task = found.check.task
     mirrored = await mirror_store.find(session, task.key)  # its row, once the mirror has it
+    # read once: a retry's rollback expires both rows
+    project_id, task_id = project.id, mirrored.id if mirrored else None
     reserved = run_id
     by_factory = scheduled or restart or scores is not None or benchmark is not None
     for _ in range(RESERVE_ATTEMPTS):
@@ -82,7 +84,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
         run = Run(
             id=run_id,
             workflow_id=workflow_id(task.key, await next_run_number(session, task.key)),
-            project_id=project.id,
+            project_id=project_id,
             task_key=task.key,
             workflow_type=wf_type,
             status=RunStatus.QUEUED,
@@ -93,7 +95,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             forced_experiment=found.forced.experiment if found.forced else None,
             forced_variant=found.forced.variant if found.forced else None,
-            task_id=mirrored.id if mirrored else None,
+            task_id=task_id,
             built_in=found.built_in,
             dry=dry is not None,
             scores_runs=scores,
@@ -102,13 +104,13 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             pool=pool,
         )
         session.add(run)
-        if pool is not None:
-            await record_grant(session, pool, utcnow())
         if mirrored is not None and is_internal(task.key):  # this run consumes a scheduled task's fire
             mirrored.due_since = None
         try:
-            if benchmark is not None:  # beside its run, once that row is in
-                await session.flush()
+            await session.flush()  # a number already taken fails here, before what goes beside the run
+            if pool is not None:
+                await record_grant(session, pool, utcnow())
+            if benchmark is not None:
                 session.add(BenchmarkRun(run_id=run_id, point_id=benchmark.point_id, scorers=list(benchmark.scorers)))
             await session.commit()
         except IntegrityError:

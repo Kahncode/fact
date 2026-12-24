@@ -91,15 +91,17 @@ async def test_a_held_run_still_sees_its_review_and_ci_and_merges() -> None:
     assert result.outcome == RunOutcome.SUCCEEDED
 
 
+REFUSED = StepResult(
+    outcome=StepOutcome.FAILED_ERROR,
+    summary="the usage limit refused the session",
+    session_id="s-1",
+    outputs={SESSION_END_OUTPUT: "rate_limited"},
+)
+
+
 async def test_a_refused_session_waits_for_the_reset_and_resumes_counting_no_failure() -> None:
-    refused = StepResult(
-        outcome=StepOutcome.FAILED_ERROR,
-        summary="the usage limit refused the session",
-        session_id="s-1",
-        outputs={SESSION_END_OUTPUT: "rate_limited"},
-    )
     failed = StepResult(outcome=StepOutcome.FAILED_ERROR, summary="no answer", session_id="s-1")
-    fakes = FakeActivities(implement_script=[refused, refused, failed])  # then it passes: its one error retry
+    fakes = FakeActivities(implement_script=[REFUSED, REFUSED, failed])  # then it passes: its one error retry
     async with started_standard(fakes, "run-refused") as (env, handle):
         started = await env.get_current_time()
         result = await handle.result()
@@ -112,3 +114,18 @@ async def test_a_refused_session_waits_for_the_reset_and_resumes_counting_no_fai
     assert [s.resume_session_id for s in implement] == [None, "s-1", "s-1", "s-1"]
     assert [s.session_id for s in fakes.of(SAVE_SESSION)] == ["s-1", "s-1"]  # saved for each wait, then put back
     assert waited >= 2 * LIMIT_WAIT  # no reset given: an hour each
+
+
+async def test_a_refused_session_resumes_at_once_on_another_pool_that_takes_the_run() -> None:
+    fakes = FakeActivities(implement_script=[REFUSED], slot_grants=[GrantedPool(pool="spare")])
+    async with started_standard(fakes, "run-refused-moves") as (env, handle):
+        started = await env.get_current_time()
+        async with Worker(env.client, task_queue=SPARE_QUEUE, activities=[fakes.prepare_workspace], **OPTIONS):
+            result = await handle.result()
+        waited = await env.get_current_time() - started
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert [q for n, q in fakes.queues if n == PREPARE_WORKSPACE] == [POOL_QUEUE, SPARE_QUEUE]
+    implement = [s for s in fakes.of(AGENT_STEP) if s.prompt_name == "implement"]
+    assert [s.resume_session_id for s in implement] == [None, "s-1"]
+    assert waited < LIMIT_WAIT  # not the refusing account's reset
