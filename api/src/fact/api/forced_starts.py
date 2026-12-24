@@ -5,7 +5,8 @@ Three starts force one: a benchmark run, its point's (Compare); Run on a task, t
 (`fact.api.routers.experiment_runs`); and fact's own restart of a forced run (`RunStart.restart_of`: a lost run, a
 breaking upgrade, the drain limit), which forces the variant again, so the restart does not silently become
 a run of the default. A restart whose project no longer declares that variant is assigned as any run, never refused.
-Every other start is assigned afresh by the probabilities, a task's next run after a forced one included.
+Every other start is assigned afresh by the probabilities, a task's next run after a forced one included. A benchmark
+run is never assigned by them: it takes the default of every experiment but the one its point forces, if any.
 """
 
 from dataclasses import replace
@@ -29,9 +30,9 @@ async def with_forced(
     benchmark: BenchmarkStart | None,
     restart_of: str | None,
 ) -> FoundTask:
-    """Return the task with the variant its start forces, if any; 409 when a forced one is not declared."""
+    """Return the task as its start assigns experiments: a benchmark's or not, any variant forced; 409 if undeclared."""
     if benchmark is not None:
-        return forcing(found, benchmark.forced)
+        return forcing(replace(found, benchmark=True), benchmark.forced)
     if forced is not None:
         return forcing(found, forced)
     if restart_of is None:

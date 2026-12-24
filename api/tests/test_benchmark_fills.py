@@ -21,6 +21,7 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun, BenchmarkState
 from fact.core.enums import RunTrigger
+from fact.core.experiments import dump
 from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
@@ -139,6 +140,7 @@ async def test_a_config_version_made_current_fills_its_point_to_repetitions_and_
     done = await _fill_through(client, temporal, "cfg-1")
 
     assert sorted(run.task.key for run in done) == sorted(keys * 2)  # each task's 2 repetitions, in turn
+    assert [run.experiments for run in done] == [{}] * len(done)  # `always` gives every live run "on"
     points = {key: (await client.get(f"{URL}/tasks/{key}/points")).json() for key in keys}
     assert all(
         [(p["config_version"], p["runs"], p["full"]) for p in found] == [("cfg-1", 2, True)]
@@ -215,3 +217,22 @@ async def test_compare_records_one_point_per_variant_with_the_variant_forced(
     assert forced == [("always", "default", 2), ("always", "on", 2)]
     async with app.state.sessions() as session:
         assert len(list(await session.scalars(select(BenchmarkPoint)))) == 3  # noqa: PLR2004 - the plain one and two
+
+
+async def test_a_run_of_compare_takes_the_default_of_every_other_experiment(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await _hold_issues(app)
+    await _tasks(client, 1)
+    await _current(app, client, "cfg-1")
+    before = len(await _fill_through(client, temporal, "cfg-1"))
+
+    compared = await client.post(f"{URL}/compare", json={"experiment": "rare"})
+    assert compared.status_code == HTTPStatus.OK, compared.text
+    runs = (await _fill_through(client, temporal, "cfg-1"))[before:]
+
+    got = sorted(sorted((name, a.variant) for name, a in run.experiments.items()) for run in runs)
+    assert got == [[], [], [("rare", "on")], [("rare", "on")]]  # never `always`, which gives every live run "on"
+    async with app.state.sessions() as session:  # the row says what the workflow was given
+        rows = {row.id: row.experiments for row in await session.scalars(select(Run))}
+    assert all(rows[run.run_id] == dump(run.experiments) for run in runs)
