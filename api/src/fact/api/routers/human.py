@@ -22,7 +22,7 @@ from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
 from fact.api.scheduler import run_ended
-from fact.api.stopped_run import FORCED, hold_stopped, record_stopped
+from fact.api.stopped_run import FORCED, hold_and_stop
 from fact.api.temporal import run_client
 from fact.core.enums import RunStatus
 from fact.core.gates import (
@@ -205,14 +205,14 @@ async def stop(run_id: str, body: StopIn, request: Request, session: Session, ba
 
 
 async def force_stop(settings: Settings, session: AsyncSession, run: Run, handle: WorkflowHandle, note: str) -> Stopped:
-    """Terminate the workflow, record the run `stopped` (reason `forced`), then hold its task as a stopped run does."""
+    """Terminate the workflow, hold its task as a stopped run does, then record the run `stopped` (reason `forced`)."""
     try:
         await handle.terminate(reason=note or FORCED)
     except RPCError as exc:
         if exc.status != RPCStatusCode.NOT_FOUND:  # already gone from Temporal (ended, terminated by hand): record it
             raise rpc_error(run, exc) from exc
         log.info("run_force_stop_not_in_temporal", run_id=run.id, error=str(exc))
-    await record_stopped(session, run, datetime.now(UTC))
+    hold_error = await hold_and_stop(settings, session, run, datetime.now(UTC), note)
     log.info("run_stopped", run_id=run.id, reason=FORCED, note=note)
     touched = await touch(session, run)
-    return Stopped(**touched.model_dump(), hold_error=await hold_stopped(settings, session, run, note))
+    return Stopped(**touched.model_dump(), hold_error=hold_error)
