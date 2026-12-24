@@ -60,7 +60,7 @@ async def _read(ctx: SyncContext, attempt: Attempt, settings: Settings) -> bool:
         changes = await read_changes(ctx, repo, project)
         crawled = await crawl_repo(ctx, repo, project, interval, task_sync.crawl_pages_per_pass)
         await refresh_mirror(session)
-        hydrated = await hydrate_due(ctx, max_age, {repo})
+        hydrated = await hydrate_due(ctx, max_age, max_age, {repo})  # closed rows too: it reads the repository whole
         await refresh_mirror(session)
         cursor = await session.get(TaskCursor, repo)
         crawl_on = task_sync.crawl_pages_per_pass > 0

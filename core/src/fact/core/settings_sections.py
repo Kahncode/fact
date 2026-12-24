@@ -83,7 +83,9 @@ class TaskSyncSettings(_Section):
     first_sync_retry_seconds: float = Field(default=30.0, gt=0)
     first_sync_retry_max_seconds: float = Field(default=1800.0, gt=0)
     rate_floor: int = Field(default=500, ge=0)  # an installation with fewer requests left is skipped until its reset
-    hydrate_max_age_seconds: float = Field(default=600.0, ge=0)  # rows re-read in the hydrate phase past this age
+    # rows re-read in the hydrate phase past this age; a closed task's past its own, as the mirror keeps every one
+    hydrate_max_age_seconds: float = Field(default=600.0, ge=0)
+    hydrate_closed_max_age_seconds: float = Field(default=86400.0, ge=0)
     crawl_interval_seconds: float = Field(default=86400.0, ge=0)  # a task repository is listed whole this often
     crawl_pages_per_pass: int = Field(default=5, ge=0)  # pages of 100 issues a pass's crawl reads at most; 0: no crawl
 

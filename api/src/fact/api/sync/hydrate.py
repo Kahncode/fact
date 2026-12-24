@@ -3,9 +3,10 @@ The hydrate phase: re-read the mirrored rows from GitHub, oldest `relations_sync
 
 GitHub does not bump `updated_at` when a blocked-by link or a sub-issue is added, so the changes phase cannot see
 them, nor an issue deleted or transferred away. Each round takes the oldest rows not read within
-`task_sync.hydrate_max_age_seconds` (never read first), reads each repository's share in one GraphQL query (`nodes`,
-at most 100), then writes what came back, until no row is due or the time box is up; the next pass goes on from the
-oldest rows. A repository under the rate floor, or one the App cannot reach or read, is left for a later
+`task_sync.hydrate_max_age_seconds`, or `task_sync.hydrate_closed_max_age_seconds` for a closed one (the mirror keeps
+every closed task, so each pass would re-read the whole history), never read first, reads each repository's share in
+one GraphQL query (`nodes`, at most 100), then writes what came back, until no row is due or the
+time box is up; the next pass goes on from the oldest rows. A repository under the rate floor, or one the App cannot reach or read, is left for a later
 pass. Before those rounds, every open ready issue whose trust is not decided (a permission lookup failed, or GitHub
 had not shown its `fact:ready` label event yet: `fact.api.mirror.trust`) is read once more, whatever its age, so it
 runs at the next pass that can decide rather than at its next re-read.
@@ -41,7 +42,7 @@ from fact.core.github import GitHubError, GitHubNotFoundError
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.tasks.github_fields import READY_LABEL
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -64,12 +65,21 @@ def _of(repos: set[str] | None) -> ColumnElement[bool]:
     return func.lower(MirroredTask.repo).in_({repo.lower() for repo in repos})
 
 
-async def _due(session: AsyncSession, cutoff: datetime, found: Hydrated, repos: set[str] | None) -> list[MirroredTask]:
+@dataclass(frozen=True)
+class _Cutoffs:
+    """A row last read before its cutoff is due."""
+
+    closed: datetime
+    other: datetime  # open, or its state not read yet
+
+
+async def _due(session: AsyncSession, cutoffs: _Cutoffs, found: Hydrated, repos: set[str] | None) -> list[MirroredTask]:
+    read, closed = MirroredTask.relations_synced_at, MirroredTask.state.is_not_distinct_from("closed")
     query = (
         select(MirroredTask)
         .where(_of(repos))
-        .where(or_(MirroredTask.relations_synced_at.is_(None), MirroredTask.relations_synced_at < cutoff))
-        .order_by(MirroredTask.relations_synced_at.asc().nulls_first(), MirroredTask.id)
+        .where(or_(read.is_(None), and_(closed, read < cutoffs.closed), and_(~closed, read < cutoffs.other)))
+        .order_by(read.asc().nulls_first(), MirroredTask.id)
         .limit(BATCH)
     )
     if found.skipped:
@@ -174,22 +184,25 @@ def _by_repo(rows: list[MirroredTask]) -> dict[str, list[Wanted]]:
     return by_repo
 
 
-async def hydrate_due(ctx: SyncContext, max_age: timedelta, repos: set[str] | None = None) -> Hydrated:
+async def hydrate_due(
+    ctx: SyncContext, max_age: timedelta, closed_max_age: timedelta, repos: set[str] | None = None
+) -> Hydrated:
     """
     Re-read due rows until none is left or the time box is up, committing each row's write on its own.
 
-    `repos`: only the rows of these repositories (a first sync's); None: every row.
+    `closed_max_age` is a closed row's age, `max_age` every other's. `repos`: only the rows of these repositories (a
+    first sync's); None: every row.
     """
     found = Hydrated()
     start = datetime.now(UTC)
-    cutoff = start - max_age
+    cutoffs = _Cutoffs(closed=start - closed_max_age, other=start - max_age)
     for repo, wanted in _by_repo(await _undecided(ctx.session, start, found, repos)).items():
         await _round(ctx, repo, wanted, found)
     while True:
         if ctx.deadline.passed():
             found.finished = False
             break
-        due = await _due(ctx.session, cutoff, found, repos)
+        due = await _due(ctx.session, cutoffs, found, repos)
         if not due:
             break
         for repo, wanted in _by_repo(due).items():
