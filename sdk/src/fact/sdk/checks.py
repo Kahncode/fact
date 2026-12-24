@@ -37,7 +37,6 @@ checks what the workspace holds whatever changed (onboarding's check of a home's
 """
 
 from collections.abc import Awaitable, Callable, Sequence
-from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from temporalio import workflow
@@ -60,7 +59,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.script import Script
     from fact.sdk.stages import ManifestStage
-    from fact.sdk.step_defaults import resolve, timeout_s
+    from fact.sdk.step_defaults import activity_duration, resolve, timeout_s
     from fact.sdk.step_harnesses import call_harness
     from fact.sdk.steps import Agent, Step, session_failed
 
@@ -69,7 +68,6 @@ if TYPE_CHECKING:
 
 FIXES: dict[Check, str] = {"lint": "style: lint fixes"}  # the checks that may change files -> their commit's message
 LABELS: dict[Check, str] = {"lint": "Lint", "test": "Test", "build": "Build", FACT_CHECK: "Check .fact/"}
-SHELL_SLACK_S = 60  # on top of the check's own timeout, for reporting the step
 Failure = tuple[CheckResult, StepResult]
 RunSlot = Callable[["Checks", "Run"], Awaitable[list[Failure]]]
 FixSlot = Callable[["Checks", "Run", str], Awaitable[bool]]
@@ -78,7 +76,7 @@ ExhaustedSlot = Callable[["Checks", "Run", list[Failure], int], Awaitable[str | 
 
 async def shell_step(run: Run, handle: WorkspaceHandle, stage_id: str, repo: str, check: Check) -> StepResult:
     """Run one check (or `setup`) in one repository of the workspace, as a step of `stage_id`."""
-    limit_s = timeout_s(resolve(run.input.step_defaults).shell)
+    limits = resolve(run.input.step_defaults).shell
     spec = ShellStepInput(
         run_id=run.input.run_id,
         stage_id=stage_id,
@@ -86,11 +84,10 @@ async def shell_step(run: Run, handle: WorkspaceHandle, stage_id: str, repo: str
         handle=handle,
         repo=repo,
         check=check,
-        timeout_s=limit_s,
+        timeout_s=timeout_s(limits),
         commit_message=FIXES.get(check, ""),
     )
-    duration = timedelta(seconds=limit_s + SHELL_SLACK_S)
-    result = await run.activity(SHELL_STEP, spec, StepResult, max_duration=duration)
+    result = await run.activity(SHELL_STEP, spec, StepResult, max_duration=activity_duration(limits))
     run.human.note_outcome(stage_id, spec.attempt, result.outcome)
     fixed_from = result.outputs.get("fixed_from")
     if isinstance(fixed_from, str):  # it committed its fixes: push them, and record them as the step's changes

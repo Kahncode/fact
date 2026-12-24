@@ -80,6 +80,15 @@ async def test_timeout_kills_the_command_inside(runner: DockerRunner, run_id: st
     assert "sleep 30" not in top
 
 
+async def test_with_a_grace_the_command_inside_is_asked_to_stop(runner: DockerRunner, run_id: str) -> None:
+    handle = await runner.prepare(_spec(run_id))
+    script = "trap 'echo stopping; exit 0' TERM; echo started; while :; do sleep 0.1; done"
+
+    lines, end = await _collect(runner.exec(handle, ["sh", "-c", script], timeout=2, grace=30))
+
+    assert (lines, end.timed_out) == (["started", "stopping"], True)
+
+
 async def test_background_children_die_with_their_command(runner: DockerRunner, run_id: str) -> None:
     handle = await runner.prepare(_spec(run_id))
 

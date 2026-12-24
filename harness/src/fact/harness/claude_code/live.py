@@ -48,6 +48,7 @@ from fact.harness.claude_code.live_process import (
 )
 from fact.harness.process import lines
 from fact.harness.protocol_io import Events
+from fact.harness.stopping import on_stop
 
 
 async def _reach(  # noqa: PLR0913 - the turn's parts
@@ -189,9 +190,11 @@ async def run_live_turn(  # noqa: PLR0913 - the turn's parts
     collector = Collector(
         fresh=False
     )  # a live `claude`'s totals run over every turn it took, a resume's over earlier ones
+    forget_stop = on_stop(reached.close)  # leaving before the `result` ends the relay and its `claude`
     try:
         code, stderr = await _read_turn(reached, collector, events)
     finally:
+        forget_stop()
         reached.close()
     result = collector.build(code, stderr)
     if collector.results and isinstance(api := collector.results[-1].get("duration_api_ms"), int | float):

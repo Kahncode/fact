@@ -136,3 +136,54 @@ test("one button follows the run, pressed while it does; without a run it only r
   expect(screen.getByRole("button", { name: "Recenter" })).not.toHaveAttribute("aria-pressed");
   expect(screen.queryByRole("button", { name: "Follow the run" })).toBeNull();
 });
+
+test("a stage says its session was resumed past a limit while the next stretch runs, or why it ended there", () => {
+  const limit = (note: string) => ({ limit: { value: "60 min", note } });
+  const steps = [
+    step({
+      id: "i1",
+      stage_id: "implement",
+      attempt: 1,
+      outcome: "stopped_by_monitor",
+      outputs: limit("reached its 60 min limit, resumed (2 of 4)"),
+    }),
+    step({
+      id: "i2",
+      stage_id: "implement",
+      attempt: 2,
+      status: "running",
+      outcome: null,
+      ended_at: null,
+    }),
+  ];
+  const { rerender } = render(
+    <RunGraph
+      manifest={MANIFEST}
+      run={{ status: "running", steps }}
+      now={NOW}
+      onSelect={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("button", { name: /^Implement, Running/ })).toHaveTextContent(
+    "reached its 60 min limit, resumed (2 of 4)",
+  );
+
+  const ended = step({
+    id: "i2",
+    stage_id: "implement",
+    attempt: 2,
+    outcome: "stopped_by_monitor",
+    outputs: limit("the last 60 min changed nothing"),
+  });
+  rerender(
+    <RunGraph
+      manifest={MANIFEST}
+      run={{ status: "failed", steps: [...steps.slice(0, 1), ended] }}
+      now={NOW}
+      onSelect={vi.fn()}
+    />,
+  );
+  const node = screen.getByRole("button", { name: /^Implement, Failed/ });
+  expect(node).toHaveTextContent("the last 60 min changed nothing");
+  expect(node).not.toHaveTextContent("resumed");
+});

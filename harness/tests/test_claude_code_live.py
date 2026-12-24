@@ -29,6 +29,7 @@ from fact.core.process_records import process_alive
 from fact.harness.claude_code import live_process as live_module
 from fact.harness.claude_code.adapter import run_claude_code
 from fact.harness.protocol_io import Events
+from fact.harness.stopping import listening, request_stop, stopped_result
 from pydantic import BaseModel
 
 FAKE = [sys.executable, str(Path(__file__).parent / "fixtures" / "fake_live_claude.py")]
@@ -194,6 +195,20 @@ async def test_a_turn_canceled_mid_way_ends_its_live_claude(live: Live) -> None:
     with pytest.raises(asyncio.CancelledError):
         await turn
 
+    assert await _ended(live, relay)
+
+
+async def test_a_turn_stopped_at_its_limit_ends_its_live_claude_and_names_the_session(live: Live) -> None:
+    await live.turn("plan the widget", resume=None)
+    relay = _relay(live)
+    events = _Reached(live.events_path)
+    with listening():
+        turn = asyncio.create_task(live.turn("hang on this", events=events))
+        await asyncio.wait_for(events.reached.wait(), EXIT_TIMEOUT_S)
+        request_stop()
+        result = stopped_result(await asyncio.wait_for(turn, EXIT_TIMEOUT_S))
+
+    assert (result.end, result.session_id) == ("interrupted", SESSION)
     assert await _ended(live, relay)
 
 

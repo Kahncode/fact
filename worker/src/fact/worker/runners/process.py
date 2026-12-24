@@ -1,4 +1,4 @@
-"""Subprocess helpers: the inherited environment, streaming output and stdin, killing a whole process tree."""
+"""Subprocess helpers: the inherited environment, streaming output and stdin, stopping a whole process tree."""
 
 import asyncio
 import contextlib
@@ -8,7 +8,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +17,7 @@ from fact.worker.runners.base import ExecExit, ExecLine, ExecOutput
 LINE_LIMIT = 1 << 26  # one line of an agent's raw stream carries a whole tool result
 DROPPED_LINE = '{"type":"fact_dropped_line","reason":"line too long"}'
 STDERR_GRACE = 5.0  # seconds stderr may stay open after stdout closed and the process exited
+DRAIN_S = 5.0  # seconds to read what a command killed at its timeout had written
 _CHUNK = 1 << 16
 _QUEUED = 1024  # lines read ahead of the consumer
 _IS_WINDOWS = sys.platform == "win32"
@@ -49,6 +50,20 @@ async def kill_tree(proc: asyncio.subprocess.Process) -> None:
             os.killpg(proc.pid, signal.SIGKILL)  # the group outlives its leader while any member runs
     with contextlib.suppress(ProcessLookupError):
         proc.kill()
+
+
+async def ask_to_stop(proc: asyncio.subprocess.Process) -> None:
+    """
+    Ask the process and its group to stop: SIGTERM, on Windows Ctrl-Break.
+
+    Windows sends it only from a process with a console, to one sharing it: without, nothing is asked and the kill after
+    the grace ends the tree.
+    """
+    with contextlib.suppress(OSError, ValueError):
+        if sys.platform == "win32":
+            proc.send_signal(signal.CTRL_BREAK_EVENT)
+        else:
+            os.killpg(proc.pid, signal.SIGTERM)
 
 
 # cmd.exe re-parses these in the arguments of a `.cmd`/`.bat`, and `list2cmdline` does not escape them
@@ -210,19 +225,31 @@ class _Lines:
         return grace if remaining is None else min(grace, remaining)
 
 
+async def _stop_at(timeout: float, stop: Callable[[], Awaitable[None]]) -> None:  # noqa: ASYNC109 - when, not how long
+    await asyncio.sleep(timeout)
+    await stop()
+
+
 async def stream(
     proc: asyncio.subprocess.Process,
     timeout: float | None,  # noqa: ASYNC109
     *,
     stdin: bytes | None = None,
+    grace: float = 0.0,
+    stop: Callable[[], Awaitable[None]] | None = None,
 ) -> AsyncIterator[ExecOutput]:
     """
     Yield output lines, then an `ExecExit`. On timeout or cancellation the whole tree is killed.
 
+    With `grace`, the timeout first asks the command to stop (`stop`, by default `ask_to_stop`) and kills the tree only
+    `grace` seconds later; the exit says `timed_out` either way. What a command killed at its timeout had written is
+    read before the exit.
+
     `stdin` is written to the process (spawned with `pipe_stdin`) while its output is read. A process spawned with
     `merge_stderr=False` yields its stderr lines with `ExecLine.stderr` set.
     """
-    deadline = None if timeout is None else time.monotonic() + timeout
+    started = time.monotonic()
+    deadline = None if timeout is None else started + timeout + grace
     timed_out = False
 
     def remaining() -> float | None:
@@ -230,13 +257,23 @@ async def stream(
 
     lines = _Lines(proc, remaining)
     tasks = [*lines.tasks, *([asyncio.create_task(_feed(proc, stdin))] if stdin is not None else [])]
+    asking: asyncio.Task[None] | None = None
+    if timeout is not None and grace > 0:
+        asking = asyncio.create_task(_stop_at(timeout, stop or (lambda: ask_to_stop(proc))))
+        tasks.append(asking)
     try:
         try:
             async for item in lines:
                 yield item
             await asyncio.wait_for(proc.wait(), remaining())  # stdout can close while the process keeps running
+            timed_out = asking is not None and timeout is not None and time.monotonic() - started >= timeout
         except TimeoutError:
             timed_out = True
+            await kill_tree(proc)
+            deadline = time.monotonic() + DRAIN_S
+            with contextlib.suppress(TimeoutError):
+                async for item in lines:
+                    yield item
     finally:
         await kill_tree(proc)  # also runs when the consumer stops early or the task is canceled
         for task in tasks:

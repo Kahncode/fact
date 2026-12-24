@@ -2,7 +2,8 @@
 Run an agent CLI as a child of the harness: its prompt on stdin, its stdout line by line, the tail of its stderr.
 
 The child stays in the harness's process group, so when the runner kills the harness's tree (a stop, a timeout) the
-agent goes with it. A line over `LINE_LIMIT` bytes is replaced by `DROPPED_LINE`.
+agent goes with it. The runner's signal to stop (`fact.harness.stopping`) stops the agent alone: it is terminated, and
+killed if it still runs `STOP_GRACE_S` later, its output read to the end either way. A line over `LINE_LIMIT` bytes is replaced by `DROPPED_LINE`.
 """
 
 import asyncio
@@ -12,9 +13,12 @@ import sys
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from pathlib import Path
 
+from fact.harness.stopping import on_stop
+
 LINE_LIMIT = 1 << 26  # one line of a stream-json carries a whole tool result
 DROPPED_LINE = '{"type":"fact_dropped_line","reason":"line too long"}'
 STDERR_TAIL = 4096
+STOP_GRACE_S = 10.0  # between terminating the agent and killing it, well within the runner's own grace
 BATCH_SUFFIXES = frozenset({".cmd", ".bat"})
 CMD_SPECIAL = frozenset('"&|<>^%!\r\n')
 _CHUNK = 1 << 16
@@ -74,6 +78,8 @@ class Child:
         self._keep_open = keep_open
         self._fed = asyncio.create_task(self._feed(stdin))
         self._tasks = [self._fed, asyncio.create_task(self._stderr())]
+        self._killing: asyncio.TimerHandle | None = None
+        self._forget_stop = on_stop(self.stop)
 
     @classmethod
     async def start(
@@ -130,12 +136,28 @@ class Child:
 
     async def wait(self) -> int:
         code = await self._proc.wait()
+        self._ended()
         await asyncio.gather(*self._tasks, return_exceptions=True)
         return code
 
-    def kill(self) -> None:
+    def stop(self) -> None:
+        """Ask the agent to end, and kill it if it does not within `STOP_GRACE_S`; its output is still read whole."""
+        with contextlib.suppress(ProcessLookupError):
+            self._proc.terminate()
+        self._killing = asyncio.get_running_loop().call_later(STOP_GRACE_S, self._kill)
+
+    def _kill(self) -> None:
         with contextlib.suppress(ProcessLookupError):
             self._proc.kill()
+
+    def _ended(self) -> None:
+        self._forget_stop()
+        if self._killing is not None:
+            self._killing.cancel()
+
+    def kill(self) -> None:
+        self._ended()
+        self._kill()
         for task in self._tasks:
             task.cancel()
 

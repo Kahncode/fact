@@ -126,7 +126,7 @@ A pool entry is a name, a `priority` (an integer, 0 by default) and `max_concurr
 
 The factory keys every pool by its owner and name, `<project>/<pool>`, and writes it `<project>.<pool>` in queue and file names. No pool name holds a dot, so the last one always splits them, and two projects may each have a pool named `docker`.
 
-`step_defaults` has a typed section per executor. `agent` takes `timeout_minutes` (60), `max_turns` (300) and `permission_mode`; `shell` takes `timeout_minutes` (15). The defaults are the SDK's (`fact.sdk.step_defaults`).
+`step_defaults` has a typed section per executor. `agent` takes `timeout_minutes` (60), `max_turns` (300), `max_continuations` (3, how often a session resumes past a limit; 0 never) and `permission_mode`; `shell` takes `timeout_minutes` (15). The defaults are the SDK's (`fact.sdk.step_defaults`).
 
 Typed sections rather than a free mapping let a file set one value and keep the others' defaults.
 

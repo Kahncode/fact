@@ -60,9 +60,10 @@ class RecordingRunner(LocalRunner):
         *,
         stdin: bytes | None = None,
         merge_stderr: bool = True,
+        grace: float = 0.0,
     ) -> AsyncIterator[ExecOutput]:
         self.calls.append((list(argv), dict(env or {})))
-        return super().exec(handle, argv, cwd, env, timeout, stdin=stdin, merge_stderr=merge_stderr)
+        return super().exec(handle, argv, cwd, env, timeout, stdin=stdin, merge_stderr=merge_stderr, grace=grace)
 
 
 @pytest.fixture

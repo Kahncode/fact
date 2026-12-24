@@ -188,13 +188,14 @@ class LocalRunner(LocalClones):
         *,
         stdin: bytes | None = None,
         merge_stderr: bool = True,
+        grace: float = 0.0,
     ) -> AsyncIterator[ExecOutput]:
         root = Path(handle.root).resolve()
         workdir = (root / cwd).resolve() if cwd else root
         if not workdir.is_relative_to(root):
             msg = f"cwd {str(cwd)!r} is outside the workspace"
             raise RunnerError(msg)
-        return self._exec(argv, workdir, env, timeout, stdin, merge_stderr=merge_stderr)
+        return self._exec(argv, workdir, env, timeout, stdin, merge_stderr=merge_stderr, grace=grace)
 
     @staticmethod
     async def _exec(  # noqa: PLR0913
@@ -205,12 +206,13 @@ class LocalRunner(LocalClones):
         stdin: bytes | None,
         *,
         merge_stderr: bool,
+        grace: float,
     ) -> AsyncIterator[ExecOutput]:
         if not argv:
             msg = "argv is empty"
             raise RunnerError(msg)
         proc = await spawn(argv, cwd, build_env(env), pipe_stdin=stdin is not None, merge_stderr=merge_stderr)
-        async for item in stream(proc, timeout, stdin=stdin):
+        async for item in stream(proc, timeout, stdin=stdin, grace=grace):
             yield item
 
     async def teardown(self, handle: WorkspaceHandle) -> None:

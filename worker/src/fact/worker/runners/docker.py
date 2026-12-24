@@ -27,10 +27,11 @@ from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
-from fact.worker.runners import docker_cache, docker_cli, docker_dry, sandbox_harness, sandbox_tools
+from fact.worker.runners import docker_cache, docker_cli, docker_dry, docker_exec, sandbox_harness, sandbox_tools
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
-from fact.worker.runners.docker_cli import SH, WORKSPACE, ExecOptions, container_name
+from fact.worker.runners.docker_cli import SH, WORKSPACE, container_name
 from fact.worker.runners.docker_clones import DockerClones
+from fact.worker.runners.docker_exec import ExecOptions
 from fact.worker.runners.docker_sessions import DockerSessions
 from fact.worker.runners.local import github_url
 from fact.worker.runners.local_clones import commit_identity
@@ -239,6 +240,7 @@ class DockerRunner(DockerClones, DockerSessions):
         *,
         stdin: bytes | None = None,
         merge_stderr: bool = True,
+        grace: float = 0.0,
     ) -> AsyncIterator[ExecOutput]:
         """
         Run `argv` in the run's container, in `cwd` under its root, with `env` plus a fresh read token.
@@ -250,7 +252,7 @@ class DockerRunner(DockerClones, DockerSessions):
         if not argv:
             msg = "argv is empty"
             raise RunnerError(msg)
-        options = ExecOptions(timeout, stdin, merge_stderr=merge_stderr)
+        options = ExecOptions(timeout, stdin, merge_stderr=merge_stderr, grace=grace)
         return self._exec_with_token(handle, container, argv, docker_cli.workdir(cwd, root), dict(env or {}), options)
 
     async def _exec_with_token(  # noqa: PLR0913, PLR0917 - where, what, then how
@@ -276,9 +278,7 @@ class DockerRunner(DockerClones, DockerSessions):
         options: ExecOptions,
     ) -> AsyncIterator[ExecOutput]:
         await docker_cli.ensure_running(container)
-        stream = docker_cli.exec_stream(
-            container, argv, cwd, env, options.timeout, stdin=options.stdin, merge_stderr=options.merge_stderr
-        )
+        stream = docker_exec.exec_stream(container, argv, cwd, env, options)
         async for item in stream:
             yield item
 

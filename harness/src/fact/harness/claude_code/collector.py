@@ -234,7 +234,8 @@ def session_end(result: ClaudeResult) -> SessionEnd:
     How the session ended, from the fixed set: the usage limit, the turn limit, the credential, an error, the answer.
 
     `claude` killed by a signal while this harness lives on (the OOM killer, the agent killing its own CLI) is an
-    `error`, retried as before; a worker stopping kills the harness with it, so it never writes a result at all.
+    `error`, retried as before; one the runner asked to stop ends `interrupted` (`fact.harness.stopping`). A worker
+    stopping kills the harness with it, so it never writes a result at all.
     """
     if result.limit_refused:
         return "rate_limited"

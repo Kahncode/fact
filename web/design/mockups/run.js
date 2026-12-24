@@ -19,6 +19,8 @@
   const RUNS = {
     Queued: { key: "#233", status: "queued", state: "Queued", reason: "Waiting: a free runner in pool linux", time: "—", cost: "$0.00", nodes: K.nodesOf([]) },
     Running: RUNNING,
+    "Resumed past its limit": { ...RUNNING, time: "1h 22m", cost: "$3.10", ago: "1 h ago", nodes: K.nodesOf([["Implement", "agent", "running", 4920, 2, "$3.10", "reached its 60 min limit, resumed (2 of 4)"]]) },
+    "Stopped at its limit": { ...RUNNING, status: "failed", state: "Failed", time: "2h 00m", cost: "$4.02", ago: "2 h ago", ended: true, nodes: K.nodesOf([["Implement", "agent", "failed", 7200, 2, "$4.02", "the last 60 min changed nothing"]]) },
     "Waiting at a gate: a choice": { ...GATE, reason: "Waiting for you: Review the retry budget", nodes: gateNodes("Review") },
     "Waiting at a gate: an action": { ...GATE, reason: "Waiting for you: Add the signing key", nodes: gateNodes("Add the signing key") },
     "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", asked: [0, "waiting", "not_started", 760], nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
@@ -71,6 +73,7 @@
   };
   const HANDOFF = {
     Failed: "Review stopped at its turn limit before it answered: it read the whole e2e suite to judge the login fix. The fix itself passed the checks; a new run can review it with the diff alone.",
+    "Stopped at its limit": "Implement was stopped at its 60 min limit after a stretch that changed nothing: the dev server never answered, and it kept waiting for it. Its first hour's work is on the branch.",
     "Several PRs": "Insights shows merged PRs per day: the API counts them in atlas, the chart is in atlas-web. Both PRs merged after grace's review; atlas#418 had to merge first, as atlas-web reads its new route.",
     Stopped: "Stopped by ada: the CSV format is not settled yet. Implement had read the importer and written the parser's skeleton; nothing was pushed.",
   };
@@ -117,7 +120,7 @@
     if (state === "Not found") return empty("signpost", "There is no page here", "Wrong turn?", "section");
     const run = runOf(state);
     const needs = GATES[state] ? K.needsCard(GATES[state], offFor(state)) : "";
-    const graph = state === "Several PRs";
+    const graph = ["Several PRs", "Resumed past its limit", "Stopped at its limit"].includes(state);
     const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(run.nodes);
     const tail = (handoff(state) ? fold("Handoff note", "", `<p>${HANDOFF[state] ?? "Flaky checks now run a second time, once."}</p>`, true) : "") + fold("Usage", run.cost, usage(run).replace(/<div class="fx-section-h">.*?<\/div>/, "")) + fold("Details", "", details(run, state));
     return banner(state) + phoneHead(run, state) + needs + (state === "Instruction queued" ? queued() : "") + K.switcher(graph ? "Graph" : "Steps") + body + tail;

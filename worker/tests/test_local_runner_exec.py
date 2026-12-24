@@ -71,6 +71,30 @@ async def test_timeout_kills_whole_process_tree(runner: LocalRunner) -> None:
     await runner.teardown(handle)
 
 
+_STOPS_CLEANLY = """
+import signal, sys, time
+def stop(*_):
+    print("result written", flush=True)
+    sys.exit(0)
+signal.signal(signal.SIGTERM, stop)
+print("started", flush=True)
+time.sleep(600)
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl-Break needs a console, which a test run may not have")
+async def test_with_a_grace_a_command_is_asked_to_stop_and_its_last_output_read(runner: LocalRunner) -> None:
+    handle = await runner.prepare(_spec())
+
+    lines, done = await _collect(
+        runner.exec(handle, [sys.executable, "-c", _STOPS_CLEANLY], timeout=1.5, grace=TIMEOUT_SLACK)
+    )
+
+    assert lines == ["started", "result written"]
+    assert done.timed_out
+    await runner.teardown(handle)
+
+
 async def test_env_is_inherited(runner: LocalRunner, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FACT_ENV_TEST", "inherited")
     handle = await runner.prepare(_spec())

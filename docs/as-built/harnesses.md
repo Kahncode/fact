@@ -53,6 +53,12 @@ The result also holds the structured answer, the final text, the session id and 
 
 A value the agent did not report is None, never a guess: a cost, a version, a model.
 
+### Stopping
+
+The worker asks a harness to stop with SIGTERM to its process group (Ctrl-Break on Windows), then kills it after a grace. `fact-harness` stops its agent, killing it after 10 seconds, and writes a result ending `interrupted`, with the session, its transcript and the usage so far (`harness/src/fact/harness/stopping.py`). Only a step's time limit does this: a worker that shuts down kills the harness at once.
+
+On Windows the signal needs a console the two share; without one the harness is killed after the grace, and the step takes the session's id and usage from its events.
+
 ### Steering
 
 A harness that declares `steer` follows the instructions file while the session runs, and gives each new line to the agent at the earliest point it allows. It then writes a `user` message event with the instruction's id, which is the proof of delivery.
