@@ -83,12 +83,13 @@ It reads up to 100 issues of one repository in one GraphQL query, with no transa
 
 **Failures.** A failed read puts its issues off by 30 seconds, doubled at each failure, at most an hour, and ends the reading of that repository until the next look. Adding the issue again makes it due at once. An issue that failed 3 times is read alone, so it holds no other back.
 
+**Rate budget.** The sync service leaves a repository whose GraphQL budget is under `task_sync.rate_floor`. The API reads after a webhook whatever is left of it.
+
 **Gone.** An issue a batch did not return is read again alone, and leaves the mirror only when GitHub confirms it is gone or moved to another key. A repository the token cannot see is a failed read, not its issues gone.
 
 **Not followed.** An issue in no project's task repository that no task names is taken off unread. The webhook does not check it, as that reads the projects' configs.
 
 **Conflicts.** A batch that meets a write conflict is saved again, 3 times in all, then issue by issue, each 3 times. An issue that conflicts even so is logged as `tasks_to_read_conflict` and put off.
-
 
 ## The task sync
 

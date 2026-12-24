@@ -116,7 +116,7 @@ The rules are in `core/src/fact/core/tasks/issue_trust.py`.
 
 ### When it is judged
 
-Hydrating an open `fact:ready` issue judges it and stores the outcome on its row. An untrusted issue is never offered, and shows as ready but held, with who and how.
+Every read of an open `fact:ready` issue into the mirror (a hydrate, the [to-read list](task-mirror.md#the-to-read-list), the comparison) judges it and stores the outcome on its row. An untrusted issue is never offered, and shows as ready but held, with who and how.
 
 Every start but a planning session's reads the history again from GitHub and refuses an untrusted issue (409). A planning session is exempt because a member reviews what it does.
 
