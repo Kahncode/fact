@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { InsightsPage } from "@/routes/insights";
@@ -52,15 +53,21 @@ function answered(client: QueryClient): Promise<void> {
 /** Opens the dashboard and waits for its numbers; returns the searches it asks to change to. */
 export async function open(search: InsightsSearch = { workflow: "standard" }) {
   const changes: InsightsSearch[] = [];
-  const { client } = renderWithRouter(
-    <InsightsPage
-      project="acme"
-      search={search}
-      onSearchChange={(next) => {
-        changes.push(next);
-      }}
-    />,
-  );
+  // the route's part: the page shows the search it asked for
+  function Opened() {
+    const [shown, setShown] = useState(search);
+    return (
+      <InsightsPage
+        project="acme"
+        search={shown}
+        onSearchChange={(next) => {
+          changes.push(next);
+          setShown(next);
+        }}
+      />
+    );
+  }
+  const { client } = renderWithRouter(<Opened />);
   await answered(client);
   return changes;
 }

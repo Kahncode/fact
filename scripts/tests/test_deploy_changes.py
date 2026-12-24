@@ -1,8 +1,7 @@
 """
 scripts/deploy_changes.py decides what a push to `main` deploys (`docs/spec/upgrades.md`, Upgrades 1).
 
-A version bump, a patch included, deploys; a push that keeps the version deploys nothing; a `.railway/` change is
-reported apart, so a push carrying both applies once.
+A version bump, a patch included, deploys; a push that keeps the version deploys nothing, a `.railway/` change included.
 """
 
 import importlib.util
@@ -58,20 +57,21 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.mark.parametrize(
     ("files", "expected"),
     [
-        ({"pyproject.toml": pyproject("0.9.2")}, {"version": True, "railway": False}),
-        ({"pyproject.toml": pyproject("0.9.1") + "\n# a comment\n"}, {"version": False, "railway": False}),
-        ({"docs/spec.md": "more"}, {"version": False, "railway": False}),
-        ({".railway/railway.py": "# b", "pyproject.toml": pyproject("0.10.0")}, {"version": True, "railway": True}),
-        ({".railway/railway.py": "# b"}, {"version": False, "railway": True}),
+        ({"pyproject.toml": pyproject("0.9.2")}, "version=true"),
+        ({"pyproject.toml": pyproject("0.9.1") + "\n# a comment\n"}, "version=false"),
+        ({".railway/railway.py": "# b"}, "version=false"),
     ],
 )
-def test_reports_a_moved_version_and_a_railway_change(repo: Path, files: dict[str, str], expected: dict) -> None:
+def test_reports_a_moved_version(
+    repo: Path, capsys: pytest.CaptureFixture[str], files: dict[str, str], expected: str
+) -> None:
     before = commit(repo, {"pyproject.toml": pyproject("0.9.1"), ".railway/railway.py": "# a"})
     after = commit(repo, files)
-    assert deploy_changes.changes(before, after) == expected
+    assert deploy_changes.main([before, after]) == 0
+    assert capsys.readouterr().out.split() == [expected]
 
 
 @pytest.mark.parametrize("before", ["0" * 40, "1" * 40])
 def test_an_unknown_before_moves_nothing(repo: Path, before: str) -> None:
-    after = commit(repo, {"pyproject.toml": pyproject("0.9.2"), ".railway/railway.py": "# a"})
-    assert deploy_changes.changes(before, after) == {"version": False, "railway": False}
+    after = commit(repo, {"pyproject.toml": pyproject("0.9.2")})
+    assert not deploy_changes.version_moved(before, after)

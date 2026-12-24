@@ -6,13 +6,14 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fact.api import analytics
-from fact.api.auth import authenticator, mount, url_signer
+from fact.api.auth import authenticator, mount, signing_secret, url_signer
 from fact.api.breaking_upgrade import carry_out
 from fact.api.events import Broker, session_class
 from fact.api.factory_versions import record_current
 from fact.api.invitations.inviter import inviter
 from fact.api.middleware import NoStoreMiddleware, RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
+from fact.api.push.web_push import WebPush
 from fact.api.quiet import QuietRepositories
 from fact.api.routers import (
     admin_halt,
@@ -58,6 +59,7 @@ from fact.api.routers import (
     project_tasks,
     project_tracker,
     projects,
+    push,
     reported_commands,
     repository_confirmations,
     repository_setup,
@@ -83,6 +85,7 @@ from fact.api.routers import (
     session,
     started_tasks,
     stream,
+    task_lists,
     tasks,
     temporal_tokens,
     version,
@@ -137,6 +140,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.sessions = session_factory(engine, session_class(app.state.broker, app.state.held))
         app.state.quiet_repositories = QuietRepositories(app.state.sessions)  # whose webhooks are dropped
         app.state.auth = authenticator(settings, app.state.sessions)
+        app.state.push = WebPush.of_secret(signing_secret(settings))  # None: nothing signs, so no device is notified
         app.state.inviter = inviter(settings)  # None: the factory cannot invite (`fact.api.routers.invitations`)
         app.state.artifacts = open_store(settings, url_signer(settings))
         app.state.temporal = TemporalConnection(settings)
@@ -210,6 +214,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         open_tasks,
         started_tasks,
         plan_endings,
+        task_lists,
         project_tasks,
         project_task_ready,
         planning,
@@ -226,6 +231,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         project_tracker,
         pool_tokens,
         api_tokens,
+        push,
         pool_pauses,
         runner_heartbeat,
         runner_github,

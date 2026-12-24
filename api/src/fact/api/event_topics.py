@@ -46,8 +46,7 @@ class Topic(BaseModel, frozen=True):
     - `run:<id>`: that run and its steps (its notifications come with `notifications`).
     - `home`: the cross-project rows Home, the Runs and Projects pages and the global inbox show: every hint (a run
       row shows its current stage and cost, which its steps change).
-    - `notifications`: every notification hint and nothing else, for the shell's badge and desktop notifications on
-      any page.
+    - `notifications`: every notification hint and nothing else, for the shell's badge on any page.
 
     A person hears only of their own projects whatever the topic (`Scope`, from `listed`).
     """

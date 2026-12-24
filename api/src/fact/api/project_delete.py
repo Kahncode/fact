@@ -4,7 +4,7 @@ Deleting a project (`docs/spec/ui-settings.md`, Deleting a project): everything 
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs, scores,
 upgrade restarts, lost-run records and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
 then `derived.refresh` recomputes what the others wait on of them), the task cursors of repositories no other project syncs,
-its people's roles (`project_access`), its audit log rows, its repositories and the project row. It refuses (`ProjectBusyError`) a project with an open run; the project row
+its people's roles (`project_access`), its checks due (`push_checks`), its audit log rows, its repositories and the project row. It refuses (`ProjectBusyError`) a project with an open run; the project row
 is locked first, so a run start (whose insert references it) cannot slip in between the check and the delete.
 
 Once committed, `forget_files` deletes its runs' artifacts and step logs, best effort: a failure is logged, the rows are
@@ -27,7 +27,9 @@ from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, Be
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.exposures import RunExposure
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Repository, Run, RunOutputRow, Step
+from fact.core.push_models import PushCheck
 from fact.core.recovery_models import LostRun
 from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.score_models import RunScore
@@ -55,15 +57,15 @@ class DeletedProject:
     notifications: list[int] = field(default_factory=list)
 
 
-async def open_runs(session: AsyncSession, project_id: int) -> int:
-    """Count the project's runs queued, running or waiting, its built-in workflows' included."""
-    query = select(func.count(Run.id)).where(Run.project_id == project_id, Run.status.in_(ACTIVE))
-    return int(await session.scalar(query) or 0)
+async def open_runs(session: AsyncSession, project_ids: list[int]) -> dict[int, int]:
+    """Count each project's runs queued, running or waiting, its built-in workflows' included; none: not listed."""
+    query = select(Run.project_id, func.count(Run.id)).where(Run.project_id.in_(project_ids), Run.status.in_(ACTIVE))
+    return dict((await session.execute(query.group_by(Run.project_id))).all())
 
 
 async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject:
     """Delete every row of `project` (locked by the caller); `ProjectBusyError` for an open run."""
-    if count := await open_runs(session, project.id):
+    if count := (await open_runs(session, [project.id])).get(project.id):
         msg = f"Project {project.name} has {count} open run(s): pause it and wait until they end"
         raise ProjectBusyError(msg)
     runs = select(Run.id).where(Run.project_id == project.id)
@@ -92,9 +94,11 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
     await _delete_mirror(session, project.name)  # after its runs: the rows they reference go with them
     await _bulk(session, delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
+    await _bulk(session, delete(PushCheck).where(PushCheck.project_id == project.id))
     await _bulk(session, delete(AuditEntry).where(AuditEntry.project_id == project.id))
     await _bulk(session, delete(Repository).where(Repository.project_id == project.id))
     await _bulk(session, delete(Project).where(Project.id == project.id))
+    session.add(PushCheck(due_at=utcnow()))  # what waited in it waits on no device any more
     return deleted
 
 

@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 import { CARD } from "@/components/ui/surface";
 import { followRowLink, openRowLinkInNewTab } from "@/lib/row-link";
 import { FOCUSED_ROW } from "@/lib/row-keys";
-import type { Column, RowProps, Section } from "@/lib/table";
+import type { Column, GroupPages, RowProps, Section } from "@/lib/table";
 import { cn } from "@/lib/utils";
 
 // `DataTable` on a narrow window (docs/design/patterns.md, The narrow layout: A table is a list), when its columns say
@@ -64,6 +64,7 @@ export function DataList<T>({
   label,
   columns,
   sections,
+  groupPages,
   rowKey,
   linked,
   rowProps,
@@ -73,6 +74,7 @@ export function DataList<T>({
   label: string;
   columns: readonly Column<T>[];
   sections: readonly Section<T>[];
+  groupPages: ReadonlyMap<string, GroupPages> | undefined;
   rowKey: (row: T) => string;
   linked: boolean;
   rowProps: ((row: T) => RowProps) | undefined;
@@ -85,7 +87,10 @@ export function DataList<T>({
           {section.title !== undefined && (
             <p className="bg-paper-sunken/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">
               {section.title}
-              <span className="font-mono"> · {section.rows.length}</span>
+              <span className="font-mono">
+                {" "}
+                · {groupPages?.get(section.title)?.count ?? section.rows.length}
+              </span>
             </p>
           )}
           <ul
@@ -102,6 +107,9 @@ export function DataList<T>({
               />
             ))}
           </ul>
+          {groupPages?.get(section.title ?? "")?.end && (
+            <div className="p-3">{groupPages.get(section.title ?? "")?.end}</div>
+          )}
         </div>
       ))}
     </div>

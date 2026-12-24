@@ -157,7 +157,7 @@ async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client
 
     preview = (await client.get(PREVIEW)).json()
     assert {(p["hold"], p["detail"]) for p in preview["tasks"]} == {("factory", "held by a factory problem: see Home")}
-    tasks = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()
+    tasks = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()["tasks"]
     held = [t for t in tasks if t["queue"] == "held" and t["task_hold"] is None]
     assert held
     assert {(t["hold"], t["hold_detail"]) for t in held} == {("factory", "held by a factory problem: see Home")}

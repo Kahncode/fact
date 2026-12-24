@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 
 import { DataList } from "@/components/data-list";
 import { CARD } from "@/components/ui/surface";
@@ -13,6 +13,7 @@ import {
   sortRows,
   type Column,
   type Direction,
+  type GroupPages,
   type RowProps,
   type Sort,
 } from "@/lib/table";
@@ -28,7 +29,8 @@ import { cn } from "@/lib/utils";
 // registered under), and its focus marks the row, so the row is keyboard accessible.
 //
 // With `group`, rows are listed under a heading row per group (in `groups`' order), sorted within each, so one table
-// keeps its columns lined up across groups.
+// keeps its columns lined up across groups. A group that loads a page at a time (`groupPages`) says how many rows it has
+// in all, and ends with what loads the next.
 //
 // On a narrow window a table whose columns name an item's title (`Column.item`) is a list (`DataList`), in the order the
 // rows came in: it has no headers to sort by, so its page sorts it (the filters' sheet).
@@ -123,6 +125,18 @@ function Row<T>({
   );
 }
 
+/** What loads a group's next page, in a row of its own under the group's; nothing once every row is there. */
+function GroupEnd({ end, columns }: { end: ReactNode; columns: number }) {
+  if (!end) return null;
+  return (
+    <tr>
+      <td colSpan={columns} className="px-3 py-2">
+        {end}
+      </td>
+    </tr>
+  );
+}
+
 export function DataTable<T>({
   label,
   columns,
@@ -137,6 +151,7 @@ export function DataTable<T>({
   rowKeys,
   group,
   groups,
+  groupPages,
 }: {
   /** The table's accessible name. */
   label: string;
@@ -160,6 +175,8 @@ export function DataTable<T>({
   group?: (row: T) => string;
   /** The groups' order. */
   groups?: readonly string[];
+  /** Each group's pages, by its title, when its rows load a page at a time. */
+  groupPages?: ReadonlyMap<string, GroupPages>;
 }) {
   const [sort, setSort] = useState<Sort | null>(defaultSort);
   const container = useRef<HTMLDivElement>(null);
@@ -172,6 +189,7 @@ export function DataTable<T>({
         label={label}
         columns={columns}
         sections={sections(rows, group, groups)}
+        groupPages={groupPages}
         rowKey={rowKey}
         linked={linked}
         rowProps={rowProps}
@@ -210,7 +228,10 @@ export function DataTable<T>({
                     className="px-3 py-1.5 text-xs font-medium text-muted-foreground"
                   >
                     {section.title}
-                    <span className="font-mono"> · {section.rows.length}</span>
+                    <span className="font-mono">
+                      {" "}
+                      · {groupPages?.get(section.title)?.count ?? section.rows.length}
+                    </span>
                   </th>
                 </tr>
               )}
@@ -223,6 +244,10 @@ export function DataTable<T>({
                   rowProps={rowProps}
                 />
               ))}
+              <GroupEnd
+                end={groupPages?.get(section.title ?? "")?.end}
+                columns={tableColumns.length}
+              />
             </Fragment>
           ))}
         </tbody>

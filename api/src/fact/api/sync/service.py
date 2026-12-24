@@ -13,6 +13,10 @@ While it reads, the pass names on its lease the task repository it reads, and sk
 beside the full pass, one at a time. Beside both, it checks in to the `temporal` monitor while Temporal answers
 (`fact.api.sync.temporal_monitor`).
 
+The API has no timers, so what is due on people's devices (`fact.api.push`) is looked for here too, every `PUSH_POLL_S`
+seconds: one read of an index, and a call to the API when a check is due, which sends. A full pass's end asks for a
+check of everyone, for what no event told (a role lost, say).
+
 On a stop (`stop` set: a signal, `fact dev`'s stop file) the time boxes pass at once, so each phase ends at its next
 check; whatever has not ended after `GRACE_S` is cancelled. A pass stopped so never ended, and starts again at the next
 start of the service.
@@ -24,6 +28,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
+import httpx
+from fact.api.push.checks import any_due
 from fact.api.sync.budget import Claim, Deadline
 from fact.api.sync.first_sync_run import run_next
 from fact.api.sync.full_pass import sync_and_start
@@ -33,12 +39,16 @@ from fact.api.sync.temporal_monitor import check_temporal
 from fact.core.error_monitors import TEMPORAL_CHECK_IN_SECONDS, pass_ended, pass_started
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
+from fact.core.push_models import PushCheck
 from fact.core.task_mirror_models import SyncLease
 from starlette.datastructures import State
 
 log = get_logger(__name__)
 
 POLL_S = 30.0  # how soon a service whose full pass lease another holds looks again
+PUSH_POLL_S = 5.0  # how often what is due on people's devices is looked for
+PUSH_TIMEOUT_S = 60.0  # the API sends before it answers
+PUSH_PATH = "/api/v1/push/deliveries"
 GRACE_S = 10.0  # how long a stop waits for the passes to end before cancelling them
 
 
@@ -55,6 +65,7 @@ class Service:
     stop: asyncio.Event = field(default_factory=asyncio.Event)
     holder: str = field(default_factory=holder_id)
     clock: Callable[[], datetime] = _now
+    api: httpx.AsyncClient | None = None  # who sends what is due on people's devices; None: nobody
 
     def lease(self, name: str) -> Lease:
         return Lease(self.state.sessions, name, self.holder, self.clock)
@@ -121,6 +132,8 @@ async def _run(svc: Service, lease: Lease, check_in_id: str | None) -> None:
     if svc.stop.is_set():  # its time box passed with the stop: the next start runs it again
         await lease.release()
         return
+    async with svc.state.sessions() as session, session.begin():
+        session.add(PushCheck(due_at=svc.clock()))
     pass_ended(check_in_id, ok=True)
     await lease.release(ended_at=svc.clock(), check_in_id=None)
     _log_report(report)
@@ -158,6 +171,28 @@ async def first_syncs(svc: Service) -> None:
             await _sleep(svc.stop, poll)
 
 
+async def deliver_due(svc: Service) -> None:
+    """Have the API do the checks due on people's devices, if any is (`fact.api.push.delivery`)."""
+    if svc.api is None:
+        return
+    async with svc.state.sessions() as session:
+        due = await any_due(session, svc.clock())
+    if due:
+        (await svc.api.post(PUSH_PATH, timeout=PUSH_TIMEOUT_S)).raise_for_status()
+
+
+async def push_deliveries(svc: Service) -> None:
+    """Look for checks due on people's devices until the service stops."""
+    while not svc.stop.is_set():
+        try:
+            await deliver_due(svc)
+        except httpx.HTTPError as exc:  # the API restarts, say: the checks stay due
+            log.warning("push_deliveries_failed", error=str(exc))
+        except Exception:
+            log.exception("push_deliveries_failed")
+        await _sleep(svc.stop, PUSH_POLL_S)
+
+
 async def temporal_check_ins(svc: Service) -> None:
     """Check in to the `temporal` monitor on its interval while Temporal answers, until the service stops."""
     while not svc.stop.is_set():
@@ -166,8 +201,8 @@ async def temporal_check_ins(svc: Service) -> None:
 
 
 async def serve(svc: Service, grace: float = GRACE_S) -> None:
-    """Run the full passes, the first syncs and the check-ins until `svc.stop` is set, then let them end within `grace` seconds."""
-    work = asyncio.gather(full_passes(svc), first_syncs(svc), temporal_check_ins(svc))
+    """Run the full passes, the first syncs, the devices' checks and the check-ins until `svc.stop` is set, then let them end within `grace` seconds."""
+    work = asyncio.gather(full_passes(svc), first_syncs(svc), push_deliveries(svc), temporal_check_ins(svc))
     stopping = asyncio.ensure_future(svc.stop.wait())
     try:
         await asyncio.wait({work, stopping}, return_when=asyncio.FIRST_COMPLETED)

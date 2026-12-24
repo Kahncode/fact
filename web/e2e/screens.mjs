@@ -14,6 +14,7 @@ const { status } = spawnSync(
     "test",
     "e2e/themes.spec.ts",
     "e2e/themes-runs.spec.ts",
+    "e2e/widths.spec.ts",
     ...process.argv.slice(2),
   ],
   {

@@ -4,8 +4,8 @@ quiet projects: when a person last caught one up, and the starts waiting for a r
 `docs/spec/scheduling.md`, Pausing a project. Additive: two nullable columns.
 
 Revision ID: 2b7e4d1f9a63
-Revises: c5e7a9b1d3f4
-Create Date: 2026-12-24 15:00:00.000000
+Revises: d7f9b1c3e5a8
+Create Date: 2026-12-24 17:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "2b7e4d1f9a63"
-down_revision: str | None = "c5e7a9b1d3f4"
+down_revision: str | None = "d7f9b1c3e5a8"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

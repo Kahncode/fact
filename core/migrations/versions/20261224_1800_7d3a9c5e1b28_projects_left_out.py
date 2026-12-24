@@ -5,7 +5,7 @@ Additive: a nullable column.
 
 Revision ID: 7d3a9c5e1b28
 Revises: 2b7e4d1f9a63
-Create Date: 2026-12-24 16:00:00.000000
+Create Date: 2026-12-24 18:00:00.000000
 """
 
 from collections.abc import Sequence

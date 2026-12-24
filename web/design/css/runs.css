@@ -31,7 +31,7 @@
 .fx-gctl button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
 .fx-gctl button[aria-pressed="true"] { background: var(--sage-soft); border-color: var(--sage-ink); } .fx-gctl .fx-icon { width: 14px; height: 14px; }
 
-/* the narrow layout's graph: the nodes one under the other (docs/spec/mockups/phone) */
+/* the narrow layout's graph: the nodes one under the other */
 .fx-vgraph { display: flex; flex-direction: column; align-items: stretch; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper-raised); background-image: radial-gradient(var(--graph-dot) 1.25px, transparent 1.25px); background-size: 12px 12px; }
 .fx-vgraph .fx-node { width: auto; } .fx-vgraph i.e { align-self: center; width: 0; height: 14px; border-left: 2px solid var(--graph-taken); } .fx-vgraph i.e.u { border-left: 2px dashed var(--graph-untaken); }
 
@@ -83,8 +83,17 @@
 /* the narrow layout's step page: its head, the output under it, the error stepper docked under the thumb */
 .fx-npage { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .fx-npage > .hd { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.fx-npage .fx-call pre, .fx-npage .fx-diff { white-space: pre; overflow-x: auto; overflow-wrap: normal; }
 .fx-npage > .bd { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; }
 .fx-npage > .dock { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--border); background: var(--card); }
 .fx-npage > .dock .sp { flex: 1; } .fx-npage .bad { font-weight: 600; font-size: 12px; color: var(--status-failed); }
 .fx-rsplit .fx-ctabs, .fx-npage .fx-ctabs { flex: none; overflow-x: auto; } .fx-rsplit .fx-ctabs button { white-space: nowrap; }
 .fx-nw { white-space: nowrap; }
+
+/* the narrow layout's usage (usage-list.tsx): an item per session in its folded card, opening on its tokens */
+.fx-ulist { margin: -12px -16px; padding: 0; list-style: none; } .fx-ulist li + li { border-top: 1px solid var(--border); }
+.fx-fold .fx-ulist summary { min-height: 52px; padding: 8px 16px; } .fx-ulist .x { flex: 1; min-width: 0; } .fx-ulist .x b, .fx-ulist .end b { display: block; }
+.fx-ulist .sub { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-ulist .end { font: 12px/16px var(--font-mono); color: var(--muted-foreground); text-align: right; } .fx-ulist .end b { font-size: 14px; line-height: 20px; color: var(--ink); }
+.fx-fold .fx-ulist details:not([open]) summary .fx-icon { transform: none; }
+.fx-ulist .fx-drows { padding: 0 16px 12px; }

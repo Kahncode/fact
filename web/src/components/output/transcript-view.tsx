@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { ErrorStepper } from "@/components/output/error-stepper";
 import { OutputToolbar, StreamNote } from "@/components/output/output-toolbar";
 import { Highlighted, SearchBox } from "@/components/output/search-box";
 import { UsageLine } from "@/components/output/transcript-items";
 import type { Highlight } from "@/components/output/transcript-highlight";
 import { Panes, type Shared, type Target } from "@/components/output/transcript-panes";
 import type { CallPlace } from "@/lib/files-edited";
+import { useNarrow } from "@/lib/narrow";
 import type { StreamState } from "@/lib/output-stream";
 import type { Agent } from "@/lib/transcript";
 import { matchPosition, stepMatch } from "@/lib/search";
@@ -61,45 +63,6 @@ function useKeys(
   return [keys, set];
 }
 
-/** `N errors ‹ ›`: the transcript's errors, the previous and the next, wrapping at the ends. */
-export function ErrorStepper({ count, onStep }: { count: number; onStep: (by: number) => void }) {
-  const step =
-    "inline-flex h-full items-center px-1.5 text-sm transition-colors hover:bg-status-failed/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
-  return (
-    <div
-      role="group"
-      aria-label="Errors"
-      className="inline-flex h-7 items-center overflow-hidden rounded-md border border-status-failed/40 text-xs font-semibold text-status-failed"
-    >
-      <span className="px-2.5">
-        {count} {count === 1 ? "error" : "errors"}
-      </span>
-      <span className="flex h-full border-l border-status-failed/30">
-        <button
-          type="button"
-          aria-label="Previous error"
-          className={step}
-          onClick={() => {
-            onStep(-1);
-          }}
-        >
-          ‹
-        </button>
-        <button
-          type="button"
-          aria-label="Next error"
-          className={step}
-          onClick={() => {
-            onStep(1);
-          }}
-        >
-          ›
-        </button>
-      </span>
-    </div>
-  );
-}
-
 export function TranscriptView({
   root,
   state,
@@ -122,6 +85,7 @@ export function TranscriptView({
   /** The step's outcome when it failed: an error, shown after the session's last row. */
   failure?: string | undefined;
 }) {
+  const narrow = useNarrow();
   const agents = useMemo(() => agentsById(root), [root]);
   const errors = useMemo(() => transcriptErrors(root, failure !== undefined), [root, failure]);
   const errorCounts = useMemo(() => errorsByAgent(errors), [errors]);
@@ -173,46 +137,50 @@ export function TranscriptView({
     mark: needle ? (text: string) => <Highlighted text={text} needle={needle} /> : undefined,
   };
 
+  const search = (next: string) => {
+    setQuery(next);
+    setMatchAt(0);
+    const first = searchTranscript(root, next.toLowerCase())[0];
+    if (first) go(first, "match");
+    else if (target?.highlight?.tone === "match") setTarget({ ...target, highlight: undefined });
+  };
+  const stepMatches = (by: number) => {
+    if (matches.length === 0) return;
+    const next = stepMatch(at, by, matches.length);
+    setMatchAt(next);
+    const place = matches[next];
+    if (place) go(place, "match");
+  };
+  const stepErrors = (by: number) => {
+    const from = by > 0 ? 0 : errors.length - 1;
+    const next = errorAt === undefined ? from : stepMatch(errorAt, by, errors.length);
+    setErrorAt(next);
+    const place = errors[next];
+    if (place) go(place, "error");
+  };
+  const stepper = errors.length > 0 && <ErrorStepper count={errors.length} onStep={stepErrors} />;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <OutputToolbar state={state} download={download} raw={raw}>
-        <SearchBox
-          label="Search the transcript"
-          query={query}
-          onQuery={(next) => {
-            setQuery(next);
-            setMatchAt(0);
-            const first = searchTranscript(root, next.toLowerCase())[0];
-            if (first) go(first, "match");
-            else if (target?.highlight?.tone === "match")
-              setTarget({ ...target, highlight: undefined });
-          }}
-          onStep={(by) => {
-            if (matches.length === 0) return;
-            const next = stepMatch(at, by, matches.length);
-            setMatchAt(next);
-            const place = matches[next];
-            if (place) go(place, "match");
-          }}
-          position={matchPosition(at, matches.length)}
-        />
-        {errors.length > 0 && (
-          <ErrorStepper
-            count={errors.length}
-            onStep={(by) => {
-              const next =
-                errorAt === undefined
-                  ? by > 0
-                    ? 0
-                    : errors.length - 1
-                  : stepMatch(errorAt, by, errors.length);
-              setErrorAt(next);
-              const place = errors[next];
-              if (place) go(place, "error");
-            }}
+      <OutputToolbar
+        state={state}
+        download={download}
+        raw={raw}
+        usage={root.usage && <UsageLine usage={root.usage} />}
+        onSearchClosed={() => {
+          search("");
+        }}
+        search={
+          <SearchBox
+            label="Search the transcript"
+            query={query}
+            onQuery={search}
+            onStep={stepMatches}
+            position={matchPosition(at, matches.length)}
           />
-        )}
-        {root.usage && <UsageLine usage={root.usage} />}
+        }
+      >
+        {stepper}
       </OutputToolbar>
       <StreamNote state={state} empty={count === 0} what="transcript" />
       {count > 0 && (
@@ -225,6 +193,7 @@ export function TranscriptView({
           }}
         />
       )}
+      {narrow && stepper}
     </div>
   );
 }

@@ -64,23 +64,37 @@ def _held(project: Project) -> list[RunsHeld]:
 
 async def project_out(session: AsyncSession, project: Project, viewer: Viewer, settings: Settings) -> ProjectOut:
     """Return the project as its routes answer it, with what `viewer` may do to it (`access`)."""
-    query = select(Repository).where(Repository.project_id == project.id)
-    repos = await session.scalars(query.order_by(Repository.merge_order, Repository.full_name))
+    return (await projects_out(session, [project], viewer, settings))[0]
+
+
+async def projects_out(
+    session: AsyncSession, projects: list[Project], viewer: Viewer, settings: Settings
+) -> list[ProjectOut]:
+    """`project_out` of each project, their repositories and open runs read together."""
+    ids = [p.id for p in projects]
+    query = select(Repository).where(Repository.project_id.in_(ids))
+    repos: dict[int, list[RepositoryOut]] = {}
+    for repo in await session.scalars(query.order_by(Repository.merge_order, Repository.full_name)):
+        repos.setdefault(repo.project_id, []).append(RepositoryOut.model_validate(repo))
+    running = await open_runs(session, ids)
+    return [_out(p, repos.get(p.id, []), running.get(p.id, 0), viewer, settings) for p in projects]
+
+
+def _out(project: Project, repos: list[RepositoryOut], running: int, viewer: Viewer, settings: Settings) -> ProjectOut:
     path = project_path(ref_of(project))
-    opened = await open_runs(session, project.id)
     return ProjectOut(
         id=project.id,
         name=project.name,
         home_repo=project.home_repo,
         path=path.as_posix() if path else None,
-        repositories=[RepositoryOut.model_validate(r) for r in repos],
+        repositories=repos,
         status=project.status,
         paused=project.paused,
-        quiet=project.paused and not opened,
+        quiet=project.paused and not running,
         visibility=project.visibility,
         access=access_of(viewer, project),
         held=_held(project),
-        open_runs=opened,
+        open_runs=running,
         config_pushes=pushes_of(settings, project),
         first_sync_requested=project.first_sync_requested_at is not None,
     )
@@ -98,8 +112,8 @@ async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
     query = select(Project).order_by(byte_order(Project.name))
     if (ids := listed_ids(request.state.viewer)) is not None:
         query = query.where(Project.id.in_(ids))
-    projects = await session.scalars(query)
-    return [await project_out(session, p, request.state.viewer, request.app.state.settings) for p in projects]
+    projects = list(await session.scalars(query))
+    return await projects_out(session, projects, request.state.viewer, request.app.state.settings)
 
 
 @router.get("/projects/{project}", dependencies=[project("read", by_project(), anonymous=True)])
@@ -140,7 +154,7 @@ async def delete_project(
     """Delete the project and everything fact holds of it at once; its files and namespace go after, best effort."""
     if body.name != project:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"The name typed is not {project}")
-    row = await session.scalar(select(Project).where(Project.name == project).with_for_update())
+    row = await session.scalar(select(Project).where(Project.name == project).with_for_update(of=Project))
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
     actor = await audit.actor_of(session, request.state.viewer, row)  # before its roles go with it

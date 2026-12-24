@@ -254,7 +254,7 @@ async def test_a_scorer_task_is_never_ready_nor_listed_and_closes_with_its_score
 ) -> None:
     await _scorer(app)
     listed = await client.get(f"/api/v1/projects/{PROJECT}/tasks", params={"scope": "all"})
-    assert TASK not in [t["key"] for t in listed.json()]
+    assert TASK not in [t["key"] for t in listed.json()["tasks"]]
     async with app.state.sessions() as session:
         task = await store.find(session, TASK)
         assert task is not None

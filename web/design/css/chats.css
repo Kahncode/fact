@@ -26,7 +26,7 @@
 .fx-msg-user .text { font-size: 14px; white-space: pre-wrap; } .fx-msg-user.pending { border-style: dashed; } .fx-msg-user .act { display: flex; justify-content: flex-end; }
 .fx-turn { display: flex; flex-direction: column; gap: 4px; max-width: 72ch; } .fx-turn .who { display: flex; align-items: baseline; gap: 8px; font-size: 14px; } .fx-turn .who b { font-weight: 500; } .fx-turn .who span { font-size: 12px; color: var(--muted-foreground); }
 .fx-turn .reply p { margin: 0; } .fx-turn .reply p + p { margin-top: 8px; } .fx-turn .reply code { padding: 0 4px; border-radius: 4px; background: var(--paper-sunken); font: 12px var(--font-mono); }
-div.fx-fold { margin: 0 0 4px 24px; padding: 2px 8px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); } div.fx-fold .say { font: 14px/20px var(--font-sans); color: var(--ink-muted); }
+.fx-did { margin: 0 0 4px 24px; padding: 2px 8px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); } .fx-did .say { font: 14px/20px var(--font-sans); color: var(--ink-muted); }
 .fx-waiton { padding-left: 28px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); }
 .fx-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 

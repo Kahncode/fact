@@ -3,22 +3,22 @@ import { type ReactNode, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { CompactNumber } from "@/components/compact-number";
 import { DataTable } from "@/components/data-table";
+import { UsageList } from "@/components/run/usage-list";
+import {
+  routeRows,
+  stepRows,
+  usageCost,
+  type RouteRow,
+  type StepRow,
+} from "@/components/run/usage-rows";
 import { Empty } from "@/components/states";
+import { FoldedCard } from "@/components/ui/folded-card";
 import { Section } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
-import { formatDuration, formatUsd } from "@/lib/format";
+import { formatDuration } from "@/lib/format";
+import { useNarrow } from "@/lib/narrow";
 import type { Column } from "@/lib/table";
-import {
-  byRoute,
-  costUnknown,
-  freshIn,
-  fromStep,
-  hasUsage,
-  NONE,
-  total,
-  USAGE_HINTS,
-  type Usage,
-} from "@/lib/usage";
+import { freshIn, NONE, total, USAGE_HINTS, type Usage } from "@/lib/usage";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
@@ -31,47 +31,6 @@ type Step = Schemas["StepOut"];
 /** A count in its compact form (the exact value on hover), or `—` for none. */
 function amount(value: number | null): ReactNode {
   return value ? <CompactNumber value={value} /> : NONE;
-}
-
-interface StepRow {
-  id: string;
-  usage: Usage;
-  step?: Step;
-  label: string;
-}
-
-interface RouteRow {
-  id: string;
-  usage: Usage;
-  /** What ran under the route where it differs from what was asked: the served models and harness versions. */
-  ran: string | null;
-}
-
-function distinct(values: readonly (string | null | undefined)[]): string[] {
-  return [...new Set(values.filter((value): value is string => Boolean(value)))];
-}
-
-/** The models served other than the one asked for, and the harness versions that ran, of a route's steps. */
-function ranUnder(steps: readonly Step[]): string | null {
-  const served = distinct(
-    steps.filter((step) => step.served_model !== step.model).map((step) => step.served_model),
-  );
-  const versions = distinct(steps.map((step) => step.harness_version));
-  const parts = [
-    served.length > 0 ? `served ${served.join(", ")}` : null,
-    versions.length > 0 ? `${steps[0]?.harness ?? "harness"} ${versions.join(", ")}` : null,
-  ];
-  const text = parts.filter(Boolean).join(" · ");
-  return text || null;
-}
-
-function cost(usage: Usage, isTotal: boolean): string {
-  if (isTotal) {
-    const known = formatUsd(usage.cost ?? 0);
-    return usage.unknownCosts > 0 ? `${known} + ${String(usage.unknownCosts)} unknown` : known;
-  }
-  if (usage.cost === null) return costUnknown(usage) ? "unknown" : NONE;
-  return formatUsd(usage.cost);
 }
 
 const NUMBER = { align: "right", className: "font-mono whitespace-nowrap" } as const;
@@ -114,7 +73,7 @@ function usageColumns<T extends { id: string; usage: Usage }>(
       id: "cost",
       header: "Cost",
       hint: USAGE_HINTS.cost,
-      cell: (row) => cost(row.usage, isTotal(row)),
+      cell: (row) => usageCost(row.usage, isTotal(row)),
       sort: of((usage) => usage.cost),
       ...NUMBER,
     },
@@ -188,19 +147,6 @@ const ROUTE_COLUMNS: Column<RouteRow>[] = [
   ...usageColumns<RouteRow>(() => true),
 ];
 
-/** The run's steps with usage, in the order the API lists them. */
-function stepRows(run: Pick<Run, "steps" | "manifest">): StepRow[] {
-  const labels = new Map((run.manifest ?? []).map((stage) => [stage.id, stage.label]));
-  return run.steps
-    .map((step) => ({ step, usage: fromStep(step) }))
-    .filter(({ usage }) => hasUsage(usage))
-    .map(({ step, usage }) => {
-      const stage = labels.get(step.stage_id) ?? step.stage_id;
-      const label = step.name && step.name !== step.stage_id ? `${stage} · ${step.name}` : stage;
-      return { id: step.id, step, usage, label };
-    });
-}
-
 type View = "step" | "route";
 
 const VIEWS = [
@@ -208,7 +154,10 @@ const VIEWS = [
   { id: "route", label: "Per harness and model" },
 ] as const;
 
-/** The run's Usage section: its heading, then the table per step, or per harness and model when chosen. */
+/**
+ * The run's Usage section: its heading, then the table per step, or per harness and model when chosen. On a narrow
+ * window, a folded card with how many sessions and their cost, its rows a list (`UsageList`).
+ */
 export function UsageSection({
   run,
   onSelect,
@@ -216,25 +165,33 @@ export function UsageSection({
   run: Pick<Run, "steps" | "manifest">;
   onSelect: (step: Step) => void;
 }) {
+  const narrow = useNarrow();
   const [view, setView] = useState<View>("step");
   const rows = stepRows(run);
-  const routes = [...byRoute(rows.map((row) => row.usage)).entries()].map(([name, group]) => ({
-    id: name,
-    usage: total(group),
-    ran: ranUnder(rows.flatMap((row) => (row.step && row.usage.route === name ? [row.step] : []))),
-  }));
+  const routes = routeRows(rows);
   // with one harness and model its table is the total row again
   const shown = routes.length > 1 ? view : "step";
+  const all = { id: "total", label: "Total", usage: total(rows.map((row) => row.usage)) };
+  const views = routes.length > 1 && (
+    <Segmented label="Usage view" segments={VIEWS} value={view} onChange={setView} />
+  );
+  if (narrow) {
+    const figure = `${String(rows.length)} ${rows.length === 1 ? "session" : "sessions"}, ${usageCost(all.usage, true)}`;
+    return (
+      <FoldedCard title="Usage" value={rows.length === 0 ? "none yet" : figure}>
+        {rows.length === 0 ? (
+          <Empty title="No usage yet" sketch="clock" size="small" />
+        ) : (
+          <div className="flex flex-col gap-3">
+            {views}
+            <UsageList rows={shown === "step" ? rows : routes} all={all} />
+          </div>
+        )}
+      </FoldedCard>
+    );
+  }
   return (
-    <Section
-      id="run-usage"
-      title="Usage"
-      actions={
-        routes.length > 1 && (
-          <Segmented label="Usage view" segments={VIEWS} value={view} onChange={setView} />
-        )
-      }
-    >
+    <Section id="run-usage" title="Usage" actions={views}>
       {rows.length === 0 ? (
         <Empty title="No usage yet" sketch="clock" size="small" />
       ) : shown === "step" ? (
@@ -243,7 +200,7 @@ export function UsageSection({
           columns={stepColumns(onSelect)}
           rows={rows}
           rowKey={(row) => row.id}
-          footer={{ id: "total", label: "Total", usage: total(rows.map((row) => row.usage)) }}
+          footer={all}
           linked
           minWidth="min-w-[72rem]"
         />

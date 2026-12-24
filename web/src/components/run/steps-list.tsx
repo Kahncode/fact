@@ -1,0 +1,94 @@
+import type { Schemas } from "@/api/client";
+import { Icon } from "@/components/icons";
+import { Empty } from "@/components/states";
+import { StatusDot } from "@/components/ui/status-dot";
+import { CARD } from "@/components/ui/surface";
+import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
+import { stepExecutorIcon } from "@/lib/icons";
+import { stepState, stepStatus } from "@/lib/run-status";
+import { failedPart, inOrder, stageLabels, stepLabel } from "@/lib/step-order";
+import { cn } from "@/lib/utils";
+
+type Run = Schemas["RunDetail"];
+type Step = Schemas["StepOut"];
+
+// The run's steps on a narrow window (docs/spec/ui-runs.md, On a narrow window): the steps table's rows as a list, one
+// per attempt in the order they ran, each with its state, time, cost, attempt number and how much failed. The whole row
+// opens the step.
+
+function Row({
+  step,
+  label,
+  now,
+  onSelect,
+}: {
+  step: Step;
+  label: string;
+  now: Date;
+  onSelect: (step: Step) => void;
+}) {
+  const seconds = elapsedSeconds(step.started_at, step.ended_at, now);
+  const failed = failedPart(step);
+  const status = stepStatus(step);
+  return (
+    <li>
+      <button
+        type="button"
+        data-step={step.id}
+        onClick={() => {
+          onSelect(step);
+        }}
+        className="flex min-h-13 w-full items-center gap-3 px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <Icon name={stepExecutorIcon(step.executor)} className="text-ink-muted" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium wrap-anywhere">{label}</span>
+          <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5",
+                status === "failed" && "text-status-failed",
+              )}
+            >
+              <StatusDot status={status} />
+              {stepState(step)}
+            </span>
+            {seconds !== null && <span className="font-mono">{formatDuration(seconds)}</span>}
+            {step.cost_usd !== null && (
+              <span className="font-mono">{formatUsd(step.cost_usd)}</span>
+            )}
+            {step.attempt > 1 && <span>attempt {step.attempt}</span>}
+            {failed && <span className="text-status-failed">{failed}</span>}
+          </span>
+        </span>
+        <Icon name="more" className="text-ink-muted" />
+      </button>
+    </li>
+  );
+}
+
+export function StepsList({
+  run,
+  now,
+  onSelect,
+}: {
+  run: Pick<Run, "steps" | "manifest">;
+  now: Date;
+  onSelect: (step: Step) => void;
+}) {
+  if (run.steps.length === 0) return <Empty title="No steps yet" sketch="boat" size="small" />;
+  const labels = stageLabels(run);
+  return (
+    <ul aria-label="Steps" className={cn(CARD, "divide-y")}>
+      {inOrder(run.steps).map((step) => (
+        <Row
+          key={step.id}
+          step={step}
+          label={stepLabel(step, labels)}
+          now={now}
+          onSelect={onSelect}
+        />
+      ))}
+    </ul>
+  );
+}

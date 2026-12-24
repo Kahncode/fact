@@ -114,7 +114,7 @@ In the task page's header the state is a `default` chip. In the Tasks tables it 
 
 ### Switch
 
-`ui/switch`. A native checkbox drawn as a square track, 28×16 px with 4 px corners, `sage` when on, its words on the left.
+`ui/switch`. A native checkbox drawn as a square track, 28×16 px with 4 px corners, `sage` when on, its words on the left. `SwitchTrack` is the track alone, for a menu's row that is itself the control (`menuitemcheckbox`).
 
 ### RadioCards
 
@@ -148,6 +148,8 @@ In a row that leads somewhere, the smaller links and buttons inside still work o
 
 A table whose columns say nothing stays a table there, scrolling sideways in its own box.
 
+**Paged.** A list the API pages ends with `LoadMore` (`load-more`): it loads the next page as the list's end nears the window, with a small secondary **Load more** button for the same. Its columns do not sort, since the rows loaded are not the whole list. With groups, `groupPages` gives each its whole count and its own `LoadMore`, in the table and the list alike.
+
 ### Filters
 
 `filters` (`FilterSelect`, `FiltersSheet`, `FilterChips`). From `lg` a list's filters are a row of fields above it. Below it they are one **Filters** button with how many are on, in mono, beside the view's button, or beside the title on a page with no sidebar.
@@ -171,7 +173,7 @@ With `banner` it is page-level: full width, no radius, only a bottom border ([Pa
 
 ### FoldedCard
 
-`ui/folded-card`. A closed card for what is read less often on a long page of the [narrow layout](patterns.md#the-narrow-layout), such as an Inbox item's Runs and Details. Its 44 px row has the title, its one number or few words at the right, and a chevron; opened, its content is under a rule.
+`ui/folded-card`. A closed card for what is read less often on a long page of the [narrow layout](patterns.md#the-narrow-layout), such as an Inbox item's Runs and Details. Its 44 px row has the title, its one number or few words at the right, and a chevron; opened, its content is under a rule. With `open` it starts opened, for what is read first, such as a run's handoff note.
 
 ### Popover
 
@@ -198,14 +200,14 @@ One list is not a `Popover`: a combobox's results (the command box), whose focus
 
 ### Sheet
 
-`ui/sheet` (`Sheet`, `SheetItem`, `SheetTitle`, `SheetSeparator`). The bottom sheet of the [narrow layout](patterns.md#the-narrow-layout): below `lg` a menu the shell opens in a `Popover` opens in it instead (the project switcher, the avatar's menu, More), and so do a sidebar's views and a page's other actions.
+`ui/sheet` (`Sheet`, `SheetItem`, `SheetTitle`, `SheetSeparator`). The bottom sheet of the [narrow layout](patterns.md#the-narrow-layout): below `lg` a menu the shell opens in a `Popover` opens in it instead (the project switcher, the avatar's menu, More), and so do a sidebar's views, a page's other actions, and an open step's tabs, attempts and downloads.
 
 - It rises from the bottom edge, the full width, at most 85% of the window high: the popover fill, a top border, 6 px radius on its top corners, `shadow-modal`, 8 px padding and the phone's bottom safe area under its last row.
 - Modal, on the modal layer over the dialog's backdrop. Escape, a tap on the backdrop and Back's gesture close it (the router's history blocks that one navigation). The focus goes to its current row, else its first, stays inside while it is open, and goes back to what opened it, unless the row picked moved it on (a form, a dialog).
 - A row (`SheetItem`, or a link with `SHEET_ROW`) is 44 px: its icon, its label, a mono count or a control at its right. The current one is `sage-soft` with `font-medium` and `aria-current`; a group's title (`SheetTitle`) is in the Label style. A menu's own rows (`MenuItem`) grow to 44 px inside it.
 - Picking a row closes it.
 
-Five variants: the [filters](#filters) of a list, a menu (Go to, the account's), a list of tabs (More), a sidebar's views ([SideNav](#sidenav)), a page's or a card's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet stays mounted while closed, so an action's confirmation outlives the pick; that confirmation keeps a dialog's buttons, and an action's error shows in the header beside `⋯`, never in the closed sheet.
+Five variants: the [filters](#filters) of a list, a menu (Go to, the account's, a transcript's downloads), a list of tabs (More, a step's output), a choice of view (a sidebar's, [SideNav](#sidenav), or a step's attempts), a page's or a card's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet stays mounted while closed, so an action's confirmation outlives the pick; that confirmation keeps a dialog's buttons, and an action's error shows in the header beside `⋯`, never in the closed sheet.
 
 ### Tooltip
 

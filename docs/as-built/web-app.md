@@ -16,7 +16,7 @@ The fonts are npm packages bundled into the build, so no request goes to a font 
 
 `pnpm dev:hosted` (`web/vite.hosted.ts`) proxies `/api` to `app.sofact.dev` instead, with the person's API token as the Bearer token. It drops cookies both ways, since a browser shares them between the ports of a host, and refuses calls from another origin, which the token would otherwise authenticate.
 
-A pinned factory and the `api` image serve the built UI from `web/dist`, which is never committed. The API answers `index.html` for any path no route takes outside `/api`, so a reload or a shared link opens the app there. An unknown API path still answers 404 JSON. `index.html` is sent with `Cache-Control: no-cache`, both at `/` and as the fallback for a UI route, so a browser asks for it again on every load and a reload after a deploy gets the new bundles it names; the other files keep their headers.
+A pinned factory and the `api` image serve the built UI from `web/dist`, which is never committed. The API answers `index.html` for any path no route takes outside `/api`, so a reload or a shared link opens the app there. An unknown API path still answers 404 JSON. `index.html` is sent with `Cache-Control: no-cache`, both at `/` and as the fallback for a UI route, so a browser asks for it again on every load and a reload after a deploy gets the new bundles it names; so are the service worker (`sw.js`) and the manifest, by Vite's servers too, so a deploy's worker replaces the last one at the next visit. The other files keep their headers.
 
 The UI speaks to the API only over HTTP.
 
@@ -63,7 +63,7 @@ The switcher keeps the tab you are on when you pick another project.
 Below `lg` (1024 px) the shell takes the [narrow layout](../design/patterns.md#the-narrow-layout). `useNarrow` (`src/lib/narrow.ts`) follows the window through `matchMedia`, and the shell renders the narrow header (`shell/narrow-header.tsx`) and the bottom bar (`shell/bottom-bar.tsx`) in place of the wide header and the floating version line. A component never mounts twice with one copy hidden by CSS. jsdom has no `matchMedia`, so a component test renders the wide layout unless it stubs one.
 
 - **The header** is one row of 56 px: the logo, the project switcher with the page's name under it (`pageName`, `shell/tabs.ts`), the search icon, which opens the command box across the row, and the avatar. Keyboard hints (`Kbd`) are hidden.
-- **A detail page** declares itself with `useNarrowFrame({ back, line, bottomBar })`: Back takes the logo's place and the list's name the switcher's; `bottomBar: false` hides the bar. An open chat also gives its `title`, `state` and `cost`, which take the list's name's place. The task and run pages use it, the Chats pages' open chat, and the Inbox's opened item, whose list is the same address without the item (`back.inPlace`, Home's Chats too). Back takes the history's previous entry when it is that list, else the list's address with the search it was left with (`rememberLocation`, `backTarget`), a cache of the tab's own navigation that a reload only empties.
+- **A detail page** declares itself with `useNarrowFrame({ back, title, line, bottomBar })`: Back takes the logo's place and the list's name the switcher's, or `title` when the page names itself (an open step, an open chat); `line` shows under it; `bottomBar: false` hides the bar. An open chat also gives its `state` and `cost`, which follow the line. The task, run, benchmark task and experiment pages use it, the Chats pages' open chat, and so do the Inbox's opened item, a run's open step and Insights' open stage, whose list, run or dashboard is the same address without the item, the step or the stage (`back.inPlace`, Home's Chats too; `back.search` is what stays in that address, as the dashboard's workflow does). Back takes the history's previous entry when it is that list, else the list's address with the search it was left with (`rememberLocation`, `backTarget`), a cache of the tab's own navigation that a reload only empties.
 - **The bottom bar** reads the tab lists of `shell/tabs.ts`, which the wide tab rows read too: a project's Home, Inbox, Chats and Tasks, then More with the others the viewer may see; Home's tabs outside a project. It sticks to the window's bottom at the end of the frame, so it takes its own room and never covers the end of a page.
 - **Menus** (the switcher, the avatar's, which ends with fact's version there) open in a `Sheet`. A sidebar is one button under the title (`SideNav` in `SideNavInSheetContext`, set by `WithSidebar`), and a header's other actions (`more` of `PageTitle` and `DetailHeader`) sit in a `⋯` sheet where each `Button` is a row (`SheetRowsContext`, reset inside a `Dialog`, so a confirmation an action opens keeps a dialog's buttons). The sheet closes on a pick and stays mounted hidden, so an action's error is drawn through `OutsideSheet`, in the header beside `⋯`.
 - **A list's Filters button** (`FiltersSheet`) is rendered by the list, which owns the filters, and drawn through a portal in the place `Page` keeps for it (`NarrowToolbarContext`): beside the sidebar's button, else beside the title.
@@ -113,6 +113,8 @@ Hints are coalesced and narrowed. A query refetches at most once a second, at th
 
 Why: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active.
 
+Insights' numbers, on its tab and on a project's Home, wait longer: at most one refetch every 5 minutes (`INSIGHTS_COALESCE_MS`), at the end of that window, and none when the browser tab regains focus. Opening the page, or changing the period, the workflow or the version, loads them at once. Why: each load reads every run of the period, and trends over days do not move with one run ([Insights](insights.md#windows)).
+
 There is no replay. When the stream comes back after a loss, every query refetches at once.
 
 What sends no hint is polled: a going run's status every 10 seconds, a project's problems every 30, the chats list every 15, an AI edit's run every 3.
@@ -137,7 +139,7 @@ Until the API answers, the viewer may only read, so nothing is offered that they
 
 `read` shows every page but Settings, AI edit and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read. `write` enables the actions and the setup page. `admin` adds Settings, the Danger zone, AI edit and the actions on a project's problems.
 
-Signed out, the switcher, the notifications and desktop notifications are gone too.
+Signed out, the switcher, the notifications and Notify this device are gone too.
 
 An admin page shows "not found" to anyone who is not a factory admin, and the API refuses them its reads anyway.
 
@@ -159,11 +161,19 @@ The image's build uploads source maps when it has `SENTRY_AUTH_TOKEN` and delete
 
 PostHog gets pageviews alone, by route template, so no project, task or run name leaves the browser. Every other event is the API's ([observability](observability.md)). The person is fact's user id; a signed-out visitor is counted without cookies.
 
-## Desktop notifications
+## Notify this device
 
-While the app is open, each new notification shows as a desktop notification, and clicking it opens the item. Permission is asked once, at the first click or key press, because browsers ignore a request no gesture made.
+The user menu's switch (`components/shell/notify-device.tsx`, over `lib/notified-device.ts`) asks the browser's permission, registers the service worker, subscribes the browser to push with the API's public key and sends the subscription to the API. Turning it off, or signing out, removes both. What is sent and when is the API's ([On a device](gates-and-notifications.md#on-a-device)).
 
-The app reads the newest 20 on each hint and shows those whose id is above the newest it has seen; ids only grow, so nothing is stored. What was there when the app opened is not news. A burst is paged back, up to 50 pages, until it meets a known one.
+- **At each load** the app compares its subscription's key with the API's, and subscribes again when the key changed or the API no longer has the device.
+- **No switch** shows when `GET /account/push-key` is refused: signed out, with an API token (`pnpm dev:hosted`), on a factory with no session secret. The demo has none either.
+- **In view**: each open tab says every 30 seconds, and as soon as it changes, whether it is visible and was used in the last 2 minutes, and which chat it shows (`lib/in-view.ts`). A tab that closes or is hidden takes its word back.
+
+The service worker, `web/public/sw.js`, shows, replaces and closes the one notification, whose tag is always `fact`, and opens its target. An open window goes there through the router, never by a reload, which would lose a message half written. The worker caches nothing.
+
+At zero it shows the notification once more, silently, before it closes it. Why: Safari ends the subscription of a site whose push messages show nothing.
+
+`web/public/manifest.webmanifest` and the worker make fact installable. Browsers offer push and installing only over HTTPS or on localhost.
 
 ## Tests
 
@@ -177,6 +187,6 @@ One server serves the built UI to every worker and forwards each request to the 
 
 Every worker signs in once as `fact dev` does, with a one-time code, and its scenarios start with that session, but for those of the public view, which start signed out.
 
-The theme scenarios render every page the others visit, light and dark; `pnpm e2e:screens` keeps their screenshots in the git-ignored `web/e2e/.screens/`.
+The theme scenarios render every page the others visit, light and dark; `pnpm e2e:screens` keeps their screenshots, and the width check's at 390 px, in the git-ignored `web/e2e/.screens/`.
 
-The scenarios run at the desktop's 1280 px; scenarios of the narrow layout run in a 390 px window that takes taps, with `test.use(PHONE)` for a spec file or one `describe` of it (`e2e/phone.ts`, with the helpers they share: `sheet`, `openMore`, `openFilters`, `expectNoSidewaysScroll`, `chatSwitch`, `expectFillsWindow`). `e2e/narrow.spec.ts` covers the shell's frame there.
+The scenarios run at the desktop's 1280 px; scenarios of the narrow layout run in a 390 px window that takes taps, with `test.use(PHONE)` for a spec file or one `describe` of it (`e2e/phone.ts`, with the helpers they share: `sheet`, `openMore`, `openFilters`, `expectNoSidewaysScroll`, `chatSwitch`, `expectFillsWindow`). `e2e/narrow.spec.ts` covers the shell's frame there. `e2e/widths.spec.ts` opens every page at 390 and 768 px, signed in and, for the public ones, signed out, and fails when the page scrolls sideways as a whole, or a control stays past the window's edge or behind the bottom bar.

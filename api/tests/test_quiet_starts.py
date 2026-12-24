@@ -97,7 +97,7 @@ async def test_run_now_catches_the_project_up_then_starts_once_a_runner_serves_i
     assert (waiting.status, waiting.holds_slot, temporal.started) == ("queued", False, [])
     project = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
     assert (project["quiet"], project["open_runs"]) == (False, 1)
-    keys = [t["key"] for t in (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()]
+    keys = [t["key"] for t in (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()["tasks"]]
     assert keys == [KEY]  # caught up: the issue was never read before
 
     await _served(app, client, temporal)

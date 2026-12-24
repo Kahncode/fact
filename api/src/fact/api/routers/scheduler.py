@@ -3,7 +3,7 @@ The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off
 
 - `POST /scheduler/run-next`: one `start_next` per project now, ignoring only the switch; what each started or why not.
 - `GET /scheduler`: whether this API has the switch (dev) and whether it is on.
-- `GET /scheduler/preview`: the candidates in start order and why each waits, from the task mirror (no GitHub), with
+- `GET /scheduler/preview`: the first candidates in start order, why each waits and how many more there are, from the task mirror (no GitHub), with
   each runner pool's cap, active runs and connected runners.
 - `GET /scheduler/active`: runs queued, running or waiting, for the worker's keep-awake.
 - `POST /scheduler/on|off` (`dev_router`, mounted only in dev): flip the switch, kept in the database
@@ -57,9 +57,9 @@ async def scheduler_run_next(request: Request, session: Session) -> list[NextSta
 
 
 @router.get("/scheduler/preview", dependencies=[USER, factory_admin()])
-async def scheduler_preview(request: Request) -> SchedulerPreview:
-    """List the ready tasks in the order `start_next` would start them, and why each one waits, if it does."""
-    return await preview(request.app.state)
+async def scheduler_preview(request: Request, session: Session) -> SchedulerPreview:
+    """List each project's first ready tasks in start order, why each waits if it does, and how many more there are."""
+    return await preview(request.app.state.settings, session)
 
 
 @router.get("/scheduler/active", dependencies=[SERVICE, service()])

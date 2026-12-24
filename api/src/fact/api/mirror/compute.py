@@ -1,17 +1,22 @@
 """
-What the mirror stores about each task beyond the tracker's fields: what it waits on and its effective priority.
+What the mirror stores of each task beyond the tracker's fields: what it waits on, its gate, its effective priority.
 
 The rules are the GitHub Issues source's (`fact.core.tasks.github_issues`), read from the mirror instead of GitHub:
 
 - A task's dependencies are its blocked-by links and `Depends on` lines, its open sub-issues, and every ancestor's
   blocked-by links and `Depends on` lines. One is done when its row is closed as completed (or with no reason); a
   dependency the mirror lacks, or has not read yet, is not done. An internal task's `waiting_on` is as stored.
+- An issue's `gated_by` is its nearest ancestor not marked ready (`not_ready_ancestor`): its label gates the issue.
+- `waits_on_open` and `waits_on_sub_issues` say of `waiting_on` what a query cannot read of a JSON list: whether one of
+  them is still open, and whether all are the task's own open sub-issues.
 - A task's effective priority is the highest of its own and that of every ready task (open, `fact:ready`) of its
   project waiting on it, directly or through other tasks (`fact.core.scheduler.effective_priorities`).
 
-`recompute` applies them to the rows given; `fact.api.mirror.derived.refresh` decides which rows those are.
+`recompute` applies them to the rows given; `fact.api.mirror.derived.refresh` decides which rows those are. What a task
+is by the rows' columns (marked ready, blocked, its state) is written in SQL in `fact.api.mirror.conditions`.
 """
 
+import json
 from collections.abc import Iterator
 
 from fact.api.mirror.issue import TRUSTED
@@ -21,7 +26,7 @@ from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_analyze_task, is_gate_chat_task, is_internal, is_issue, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task, unique_keys
 from fact.core.types import PRIORITIES
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
@@ -124,9 +129,8 @@ def _own(row: MirroredTask | None) -> list[str]:
 
 def dependencies(row: MirroredTask, rows: Rows) -> list[str]:
     """Own blockers and `Depends on`, open sub-issues, then every ancestor's blockers and `Depends on`."""
-    open_subs = [k for k in row.sub_issues or [] if (sub := rows.get(k.lower())) is None or sub.state != "closed"]
     inherited = [k for a in ancestors(row, rows) for k in _own(rows.get(a.lower()))]
-    deps = unique_keys([*_own(row), *open_subs, *inherited])
+    deps = unique_keys([*_own(row), *open_subs(row, rows), *inherited])
     return [d for d in deps if d.lower() != row.key.lower()]
 
 
@@ -152,16 +156,43 @@ def effective_priorities(full: list[MirroredTask], waiting: dict[str, list[str]]
     return {key: PRIORITIES[r] for key, r in rank.items()}
 
 
+def open_subs(row: MirroredTask, rows: Rows) -> list[str]:
+    """Return the row's sub-issues not closed; one the mirror lacks counts as open."""
+    return [k for k in row.sub_issues or [] if (sub := rows.get(k.lower())) is None or sub.state != "closed"]
+
+
+def set_blocking(row: MirroredTask, rows: Rows) -> None:
+    """Set what blocks the row (`waiting_on`, `gated_by`, `waits_on_*`), assigning only values that changed."""
+    waiting = computed_waiting_on(row, rows)
+    subs = {k.lower() for k in open_subs(row, rows)}
+    values = {
+        "waiting_on": waiting,
+        "gated_by": not_ready_ancestor(row, rows) if is_issue(row.key) else None,
+        "waits_on_open": any((dep := rows.get(k.lower())) is None or dep.state != "closed" for k in waiting),
+        "waits_on_sub_issues": bool(waiting) and all(k.lower() in subs for k in waiting),
+    }
+    for name, value in values.items():
+        if getattr(row, name) != value:
+            setattr(row, name, value)
+
+
 def recompute(rows: Rows) -> None:
-    """Set every full row's `waiting_on` and `effective_priority`, assigning only values that changed."""
+    """Set what blocks every full row and its `effective_priority`, assigning only values that changed."""
     full = [r for r in rows.values() if not r.minimal]
-    waiting = {r.key.lower(): computed_waiting_on(r, rows) for r in full}
-    effective = effective_priorities(full, waiting, rows)
     for row in full:
-        if row.waiting_on != waiting[row.key.lower()]:
-            row.waiting_on = waiting[row.key.lower()]
+        set_blocking(row, rows)
+    effective = effective_priorities(full, {r.key.lower(): list(r.waiting_on or []) for r in full}, rows)
+    for row in full:
         if row.effective_priority != effective[row.key.lower()]:
             row.effective_priority = effective[row.key.lower()]
+
+
+def labels_name(label: str) -> ColumnElement[bool]:
+    """Whether the row carries `label`, compared case-insensitively: the labels' JSON text holds it quoted."""
+    text = cast(MirroredTask.labels, String)
+    # the text escapes a letter outside ASCII, which no case folding reaches: the label as given is matched too
+    lowered = func.lower(text).contains(json.dumps(label.lower()), autoescape=True)
+    return lowered if label.isascii() else or_(lowered, text.contains(json.dumps(label), autoescape=True))
 
 
 async def load(session: AsyncSession) -> Rows:

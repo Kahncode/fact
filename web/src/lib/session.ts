@@ -1,4 +1,5 @@
 import { api } from "@/api/client";
+import { turnOffDevice } from "@/lib/notified-device";
 import { supabase } from "@/lib/supabase";
 
 // The UI's session is the API's cookie (`docs/spec/access.md`, Auth). Signed in through Supabase, the UI exchanges
@@ -94,9 +95,10 @@ export function loginPathFor(pathname: string): typeof LOGIN_PATH | typeof ADMIN
   return isAdminPage(pathname) ? ADMIN_LOGIN_PATH : LOGIN_PATH;
 }
 
-/** End both sessions, the API's cookie and Supabase's, then go to the login page. */
+/** Notify this device no more, end both sessions, the API's cookie and Supabase's, then go to the login page. */
 export async function signOut(): Promise<void> {
   confirmedAt = undefined;
+  await turnOffDevice().catch(() => undefined); // signing out never waits on it
   await api.POST("/api/v1/auth/logout");
   await supabase?.auth.signOut();
   window.location.assign(LOGIN_PATH);

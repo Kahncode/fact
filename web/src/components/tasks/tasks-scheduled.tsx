@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
-import { tasksQuery, type Task } from "@/api/task-queries";
+import { scheduledTasksQuery } from "@/api/task-list-queries";
+import type { Task } from "@/api/task-queries";
 import { DataTable } from "@/components/data-table";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty, ErrorState, Loading } from "@/components/states";
@@ -149,7 +150,7 @@ function columns(project: string): Column<Scheduled>[] {
 }
 
 export function ScheduledTasks({ project }: { project: string }) {
-  const tasks = useQuery(tasksQuery(project));
+  const tasks = useQuery(scheduledTasksQuery(project));
   const reading = useReadingTasksContext();
   const scheduled = (tasks.data ?? [])
     .filter(isScheduled)

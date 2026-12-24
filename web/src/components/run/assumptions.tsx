@@ -1,12 +1,14 @@
 import type { Schemas } from "@/api/client";
 import { LinkifiedText } from "@/components/linkified-text";
+import { FoldedCard } from "@/components/ui/folded-card";
 import { Heading } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
+import { useNarrow } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 
-// The assumptions the run's agent steps wrote, folded, low on the run page; shown only when there are some.
+// The assumptions the run's agent steps wrote, folded, under the handoff note; shown only when there are some.
 
 /** Every agent step's `assumptions`, once each, in order. */
 function assumptions(run: Run): string[] {
@@ -23,8 +25,24 @@ function assumptions(run: Run): string[] {
 }
 
 export function AssumptionsSection({ run }: { run: Run }) {
+  const narrow = useNarrow();
   const assumed = assumptions(run);
   if (assumed.length === 0) return null;
+  const list = (className: string) => (
+    <ul className={cn("list-disc pl-5 text-sm wrap-anywhere", className)}>
+      {assumed.map((item) => (
+        <li key={item}>
+          <LinkifiedText text={item} />
+        </li>
+      ))}
+    </ul>
+  );
+  if (narrow)
+    return (
+      <FoldedCard title="Assumptions" value={assumed.length}>
+        {list("")}
+      </FoldedCard>
+    );
   return (
     <details aria-label="Assumptions" className={cn(CARD, "group p-3")}>
       <summary className="cursor-pointer">
@@ -32,13 +50,7 @@ export function AssumptionsSection({ run }: { run: Run }) {
           Assumptions
         </Heading>
       </summary>
-      <ul className="mt-2 list-disc pl-5 text-sm">
-        {assumed.map((item) => (
-          <li key={item}>
-            <LinkifiedText text={item} />
-          </li>
-        ))}
-      </ul>
+      {list("mt-2")}
     </details>
   );
 }

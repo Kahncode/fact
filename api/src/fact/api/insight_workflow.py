@@ -18,12 +18,13 @@ from fact.api.insight_schemas import Headline, StageDay, StageInsight, WorkflowI
 from fact.api.insight_stages import stage_insights
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.insight_versions import History, read_history, version_insights
-from fact.api.insights import Seen, Window, read_runs, run_days
+from fact.api.insights import RUN_COLUMNS, Seen, Window, read_runs, read_steps, run_days
 from fact.api.run_predicates import RunFacts, ended_between
 from fact.api.run_schemas import ManifestStage
 from fact.core.models import Run, Step
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 
 class UnknownVersionError(LookupError):
@@ -64,15 +65,17 @@ async def _compared(scope: _Scope, seen: Seen, history: History, version: int | 
 
 async def _ended(scope: _Scope) -> Slice:
     """Read the workflow's runs that ended in the window, whenever they were created, and their steps."""
-    query = select(Run).where(
-        Run.project_id == scope.project_id,
-        Run.workflow_type == scope.workflow_type,
-        ended_between(scope.window.start, scope.window.end),
+    query = (
+        select(Run)
+        .options(load_only(*RUN_COLUMNS, raiseload=True))
+        .where(
+            Run.project_id == scope.project_id,
+            Run.workflow_type == scope.workflow_type,
+            ended_between(scope.window.start, scope.window.end),
+        )
     )
     runs = (await scope.session.scalars(query)).all()
-    ids = [r.id for r in runs]
-    steps = (await scope.session.scalars(select(Step).where(Step.run_id.in_(ids)))).all() if ids else []
-    return Slice(runs, steps)
+    return Slice(runs, await read_steps(scope.session, [r.id for r in runs]))
 
 
 def _stages(

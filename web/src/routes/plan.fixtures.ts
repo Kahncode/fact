@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 
 import type { Schemas } from "@/api/client";
-import { runDetail, step } from "@/test/fixtures";
+import { runDetail, step, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 export const KEY = "fact:acme/plan-1";
@@ -163,7 +163,9 @@ export function serve(
   const edits: unknown[] = [];
   const sent: string[] = [];
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
       response(200).json({ ...TASK, runs: [run] }),
     ),

@@ -6,6 +6,7 @@ One grouped query over `runs` per call, never one per task. The cost is the sum 
 cost is never read as 0.
 """
 
+from collections.abc import Collection
 from decimal import Decimal
 
 from fact.core.models import Project, Run
@@ -26,8 +27,10 @@ class TaskTotals(BaseModel):
     cost_unknown_steps: int = 0  # agent steps that reported no cost, over every run
 
 
-async def task_totals(session: AsyncSession, project: str, key: str | None = None) -> dict[str, TaskTotals]:
-    """Return the totals of the project's tasks that have runs (or of `key` alone), by lower-cased task key."""
+async def task_totals(session: AsyncSession, project: str, keys: Collection[str]) -> dict[str, TaskTotals]:
+    """Return the totals of those of the project's tasks `keys` (as the mirror spells them) that have runs, by lower-cased task key."""
+    if not keys:
+        return {}
     task = func.lower(Run.task_key)
     query = (
         select(
@@ -39,11 +42,9 @@ async def task_totals(session: AsyncSession, project: str, key: str | None = Non
             func.coalesce(func.sum(Run.cost_unknown_steps), 0),
         )
         .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project)
+        .where(Project.name == project, Run.task_key.in_(sorted(keys)))
         .group_by(task)
     )
-    if key is not None:
-        query = query.where(task == key.lower())
     rows = (await session.execute(query)).all()
     return {
         row[0]: TaskTotals(

@@ -33,7 +33,7 @@ heartbeat brought a pool's capacity back (`PUT /runner/heartbeat`), a person cle
 /pools/{project}/{pool}/pause`), the end of each task sync pass (`start_all`, which also catches a pause that ended),
 `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per project).
 
-`fact.api.scheduler_preview` says what it would do.
+What it would start next, without starting anything, is `fact.api.scheduler_preview`.
 """
 
 from collections.abc import Collection

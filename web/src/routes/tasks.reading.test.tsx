@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { TasksPage } from "@/routes/tasks";
-import { task } from "@/test/fixtures";
+import { task, taskPage } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -35,7 +35,16 @@ function serve(state: { reading: boolean; tasks: Schemas["TaskOut"][] }) {
     http.get("/api/v1/projects/{project}", ({ response }) =>
       response(200).json(project(state.reading)),
     ),
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json(state.tasks)),
+    http.get("/api/v1/projects/{project}/task-queue", ({ response }) =>
+      response(200).json({
+        groups: state.tasks.length > 0 ? [{ group: "next", count: state.tasks.length }] : [],
+        optimistic: 0,
+        open_tasks: state.tasks.length,
+      }),
+    ),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage(state.tasks)),
+    ),
   );
 }
 

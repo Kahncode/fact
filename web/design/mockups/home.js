@@ -37,7 +37,7 @@
     Error: () => overview("error", "error"),
   };
 
-  // the narrow layout (docs/spec/mockups/phone, overview()): Needs you as a list, then the projects as a list
+  // the narrow layout: Needs you as a list, then the projects as a list
   const needsItem = (r) => ({
     lead: `<span class="fx-ntile ${r.tile}">${icon(r.icon)}</span>`,
     title: r.title,

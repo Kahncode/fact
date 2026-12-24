@@ -29,14 +29,14 @@ _INTERNAL_KEY_RE = re.compile(r"^fact:([A-Za-z0-9_][A-Za-z0-9._-]*)/([A-Za-z0-9]
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 SESSION_TASK_PREFIX = "plan-"  # a planning session task's name: `plan-<n>`
 EDIT_TASK_PREFIX = "edit-"  # an AI edit's session task's name, in the project it edits: `edit-<n>`
-_SESSION_TASK_RE = re.compile(r"^fact:[^/]+/(?:plan|edit)-([1-9]\d*)$")
+SESSION_TASK_KEY = re.compile(r"^fact:[^/]+/(?:plan|edit)-([1-9]\d*)$")
 _EDIT_TASK_RE = re.compile(r"^fact:[^/]+/edit-[1-9]\d*$")
 # an experiment's analysis task's name, in the experiment's project: `analyze-<experiment>` (`analyze_task_name`)
 ANALYZE_TASK_PREFIX = "analyze-"
 GATE_CHAT_TASK_PREFIX = "gate-"  # a gate's chat's task, in the gated run's project: `gate-<run id>.<gate id>`
 # a gate's id is `<stage>-<attempt>` (`fact.sdk.human`), its stage an id (`fact.core.types.STAGE_NAME`)
-_GATE_CHAT_TASK_RE = re.compile(r"^fact:[^/]+/gate-([A-Za-z0-9]+)\.([a-z][a-z0-9_]*-\d+)$")
-_ANALYZE_TASK_RE = re.compile(r"^fact:[^/]+/analyze-([a-z0-9][a-z0-9_-]*)$")
+GATE_CHAT_TASK_KEY = re.compile(r"^fact:[^/]+/gate-([A-Za-z0-9]+)\.([a-z][a-z0-9_]*-\d+)$")
+ANALYZE_TASK_KEY = re.compile(r"^fact:[^/]+/analyze-([a-z0-9][a-z0-9_-]*)$")
 
 TaskKeyPrefix = Literal["gh", "fact"]
 
@@ -101,7 +101,7 @@ def session_task_number(key: str) -> int | None:
     planner). An AI edit's is one too, `fact:<project>/edit-<n>`, in the project it edits (`docs/spec/ui-chats.md`,
     AI edit).
     """
-    m = _SESSION_TASK_RE.fullmatch(key)
+    m = SESSION_TASK_KEY.fullmatch(key)
     return int(m.group(1)) if m else None
 
 
@@ -122,7 +122,7 @@ def analyze_task_name(experiment: str) -> str:
 
 def is_analyze_task(key: str) -> bool:
     """Whether `key` names an experiment's analysis task (`fact:<project>/analyze-<experiment>`)."""
-    return _ANALYZE_TASK_RE.fullmatch(key) is not None
+    return ANALYZE_TASK_KEY.fullmatch(key) is not None
 
 
 def gate_chat_name(run_id: str, gate_id: str) -> str:
@@ -137,7 +137,7 @@ def gate_chat_name(run_id: str, gate_id: str) -> str:
 
 def gate_of_chat(key: str) -> tuple[str, str] | None:
     """Return the run id and gate id a gate's chat's task is about (`gate_chat_name`); None for any other key."""
-    m = _GATE_CHAT_TASK_RE.fullmatch(key)
+    m = GATE_CHAT_TASK_KEY.fullmatch(key)
     return (m.group(1), m.group(2)) if m else None
 
 

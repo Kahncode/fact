@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { sessionQuery } from "@/api/queries";
 import type { components } from "@/api/schema";
 import { Icon } from "@/components/icons";
+import { NotifyDevice } from "@/components/shell/notify-device";
 import { Menu, MenuGroupTitle, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { Sheet } from "@/components/ui/sheet";
@@ -19,8 +20,8 @@ import { cn } from "@/lib/utils";
 
 // The header's user menu: the avatar at the top right opens who is signed in, API tokens (every signed-in person's,
 // not the demo's: `/account/api-tokens`), Admin (a factory admin's only, the local
-// `fact dev` session's too: `SessionOut.factory_admin`; inviting a beta-tester is one of its pages), the theme (Light, Dark or System), the keyboard shortcuts
-// and Sign out.
+// `fact dev` session's too: `SessionOut.factory_admin`; inviting a beta-tester is one of its pages), the theme (Light, Dark or System), Notify
+// this device, the keyboard shortcuts and Sign out.
 // Its entries are lists, so one more (a user's own settings, say) is one more line. On a narrow window
 // (docs/design/patterns.md, The narrow layout) it opens in a sheet, with fact's version at its foot and no keyboard
 // shortcuts.
@@ -199,6 +200,7 @@ function AccountMenu({
       {session && own.length > 0 && <EntryGroup entries={own} onClose={onClose} />}
       <MenuSeparator />
       <ThemeChoices />
+      {session && !currentDemo() && <NotifyDevice />}
       {groups(signedOut, narrow).map((group) => (
         <EntryGroup key={group[0]?.label} entries={group} onClose={onClose} />
       ))}

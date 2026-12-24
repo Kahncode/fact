@@ -113,7 +113,9 @@ project.
 | `GET /api/v1/projects/{project}/scorers` | read | List the project's scorers still defined, by name. |
 | `POST /api/v1/projects/{project}/scorers/{name}/score` | write | Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer. |
 | `POST /api/v1/projects/{project}/task-crawl` | admin | List the project's task repository whole at the next sync pass, reading every task the mirror lacks. |
-| `GET /api/v1/projects/{project}/tasks` | read | List the project's tasks from the task mirror, each with its place in the queue and its latest run; maybe a page. |
+| `GET /api/v1/projects/{project}/task-labels` | read | List every label the project's tasks carry, open and closed ones, sorted. |
+| `GET /api/v1/projects/{project}/task-queue` | read | Count the tasks of each group of the project's queue, and say what holds the whole project. |
+| `GET /api/v1/projects/{project}/tasks` | read | List a page of the project's tasks from the task mirror, each with its place in the queue and its latest run. |
 | `GET /api/v1/projects/{project}/tracker` | read | Link the project's task tracker: its list of tasks and its own search for the Tasks page's text and filters. |
 | `PUT /api/v1/projects/{project}/visibility` | admin | Make the project public (409 while any repository is not public on GitHub now, or it is internal) or private. |
 | `GET /api/v1/projects/{project}/workflows` | read | List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time). |

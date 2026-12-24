@@ -43,7 +43,7 @@ flowchart LR
 | Process | Started as | What it does |
 | --- | --- | --- |
 | API | `python -m fact.api` | Serves the UI and `/api/v1`, owns the database, mints GitHub and Temporal credentials, runs `start_next` ([scheduler](scheduler.md)) and takes webhooks. It migrates the database at start. |
-| Task sync | `python -m fact.api.sync` | A service: a time-boxed full pass over the trackers, the open runs and the pull requests on its interval, and each new project's first sync ([task mirror](task-mirror.md)). |
+| Task sync | `python -m fact.api.sync` | A service: a time-boxed full pass over the trackers, the open runs and the pull requests on its interval, and each new project's first sync ([task mirror](task-mirror.md)). Every 5 seconds it also looks whether a device is due a notification, which the API then sends ([On a device](gates-and-notifications.md#on-a-device)). |
 | Runner | `python -m fact.worker --role runner` | Hosts its pools' projects: their workflows, fact's built-in ones, the fires of their scheduled tasks, their control activities and every workspace activity ([runners](runners.md)). |
 | Temporal server | dev server locally, fact's own build hosted | Keeps workflow state and task queues ([runner credentials](runner-access.md)). |
 
@@ -194,6 +194,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Task sources](task-sources.md): reading tasks from GitHub Issues and writing back.
 - [Task mirror](task-mirror.md): the cached tasks, hydration, the sync pass, lost runs.
 - [Internal tasks](internal-tasks.md): scheduled tasks and the ones fact creates.
+- [Task lists](task-lists.md): the Tasks page's pages, groups and counts, in SQL.
 - [Scheduler](scheduler.md): `start_next`, its triggers, slots and the preview.
 - [Task holds](task-holds.md): why a ready task does not start, and what releases it.
 

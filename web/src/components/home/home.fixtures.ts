@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client";
-import { notification, runRow, task } from "@/test/fixtures";
+import { notification, runRow, task, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // Both homes from seeded API answers: `acme` has a question waiting, a run going and one closed task; `shop` has a
@@ -59,8 +59,8 @@ const CLOSED = task({
   },
 });
 
-const OPEN = [
-  task({ key: "gh:acme/app#2", id: "2", title: "Busy task", state: "running", queue: "running" }),
+/** Next up, as the API gives it. */
+const NEXT = [
   task({ key: "gh:acme/app#5", id: "5", title: "First up", queue: "next", position: 1 }),
   task({ key: "gh:acme/app#6", id: "6", title: "Second up", queue: "next", position: 2 }),
   task({
@@ -72,15 +72,8 @@ const OPEN = [
     position: null,
     task_hold: "dependency",
     blocked_by: ["gh:acme/app#5"],
-  }),
-  task({ key: "gh:acme/app#8", id: "8", queue: "held", position: null, task_hold: "needs_human" }),
-  task({
-    key: "gh:acme/app#9",
-    id: "9",
-    queue: "held",
-    position: null,
-    task_hold: "dependency",
-    blocked_by: ["gh:acme/app#99"],
+    optimistic_position: 3,
+    after: ["gh:acme/app#5"],
   }),
 ];
 
@@ -143,10 +136,22 @@ export function seed(): { finished: string[]; inbox: (string | null)[] } {
     http.get("/api/v1/projects/{project}/runs", ({ params, response }) =>
       response(200).json(RUNS.filter((run) => params.project !== "acme" || run.project_id === 1)),
     ),
+    http.get("/api/v1/projects/{project}/task-queue", ({ response }) =>
+      response(200).json({
+        groups: [
+          { group: "running", count: 1 },
+          { group: "next", count: 2 },
+          { group: "needs_you", count: 1 },
+          { group: "waiting", count: 1 },
+        ],
+        optimistic: 1,
+        open_tasks: 6,
+      }),
+    ),
     http.get("/api/v1/projects/{project}/tasks", ({ params, query, response }) => {
-      if (query.get("scope") !== "closed") return response(200).json(OPEN);
+      if (query.get("scope") !== "closed") return response(200).json(taskPage(NEXT));
       finished.push(`${params.project} limit=${query.get("limit") ?? ""}`);
-      return response(200).json(params.project === "acme" ? [CLOSED] : []);
+      return response(200).json(taskPage(params.project === "acme" ? [CLOSED] : []));
     }),
   );
   return { finished, inbox };

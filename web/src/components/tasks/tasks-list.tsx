@@ -1,130 +1,84 @@
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, type ReactNode } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
-import { tasksQuery, type Task } from "@/api/task-queries";
+import {
+  loadedTasks,
+  queueQuery,
+  taskPagesQuery,
+  type QueueGroup,
+  type TaskPages,
+} from "@/api/task-list-queries";
+import type { Task } from "@/api/task-queries";
 import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
+import { LoadMore } from "@/components/load-more";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { indexTasks, taskColumns, type Joined } from "@/components/tasks/task-columns";
-import type { TaskIndex } from "@/components/tasks/task-status";
-import { Heading, HeadingCount } from "@/components/ui/heading";
+import { isOptimistic, taskColumns } from "@/components/tasks/task-columns";
+import { Group } from "@/components/tasks/queue-group";
+import { TasksHeld } from "@/components/tasks/tasks-held";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { HOLD_LABELS } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
-import { optimisticQueue } from "@/lib/optimistic-queue";
 import { useReadingTasksContext } from "@/lib/reading-tasks";
-import { HELD_GROUPS, heldGroup } from "@/lib/task-status";
 
 // The Tasks tab's Queue view (docs/spec/ui-tasks.md, Queue: Tasks): the whole queue, what
-// comes next, without filters (All tasks searches and filters). It lists fact's copy of the project's open tasks (the
-// task mirror), each placed in the queue by the API from the scheduler's own preview: running, next up in start
-// order and held (one table, a heading row per what holds the task itself). An idea (`fact:idea`), a planned task not
+// comes next, without filters (All tasks searches and filters). The API counts its groups and gives each one's tasks a
+// page at a time as you scroll, from fact's copy of the project's open tasks (the task mirror) and the scheduler's own
+// preview: running, next up in start order (then the tasks that would join it, optimistically, then the ready tasks
+// past the ones the preview reads, unnumbered) and held (`tasks-held.tsx`). An idea (`fact:idea`), a planned task not
 // marked ready and a scheduled task between fires are in no group: All tasks lists them.
 // A whole row opens fact's page of the task. What holds the whole project (paused, an incompatible fact, a factory problem) is
 // said once, pointing at the project's banner (Project problems), not on each row.
 
-function Group({
-  title,
-  icon,
-  count,
-  extra,
-  children,
-}: {
-  title: string;
-  icon: IconName;
-  count: number;
-  /** Shown after the count. */
-  extra?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <Heading level="section" className="flex items-center gap-2">
-        <Icon name={icon} className="text-ink-muted" />
-        {title}
-        <HeadingCount value={count} />
-        {extra}
-      </Heading>
-      {children}
-    </section>
-  );
-}
-
-function Table({
+/** A group's tasks, a page at a time. */
+function GroupTasks({
   label,
   project,
-  tasks,
-  index,
+  pages,
   position = false,
-  joined,
-  grouped = false,
 }: {
   label: string;
   project: string;
-  tasks: readonly Task[];
-  index: TaskIndex;
+  pages: TaskPages;
   position?: boolean;
-  joined?: Joined | undefined;
-  /** Held tasks: a heading row per what holds them. */
-  grouped?: boolean;
 }) {
+  if (pages.isPending) return <Loading label="Loading the tasks…" />;
+  if (!pages.data) {
+    return <ErrorState message="Could not load the tasks." onRetry={() => void pages.refetch()} />;
+  }
   return (
-    <DataTable
-      label={label}
-      columns={taskColumns(project, { position, joined, index })}
-      {...(grouped && { group: heldGroup, groups: HELD_GROUPS })}
-      rows={tasks}
-      rowKey={(task) => task.key}
-      rowProps={(task) => {
-        const optimistic = joined?.has(task.key.toLowerCase());
-        return {
-          "data-task": task.key,
-          "data-optimistic": optimistic ? "true" : undefined,
-          className: optimistic ? "text-muted-foreground" : undefined,
-        };
-      }}
-      linked
-      minWidth="min-w-[56rem]"
-    />
+    <>
+      <DataTable
+        label={label}
+        columns={taskColumns(project, { position })}
+        rows={loadedTasks(pages.data)}
+        rowKey={(task) => task.key}
+        rowProps={(task) => rowOf(task, position)}
+        linked
+        minWidth="min-w-[56rem]"
+      />
+      <LoadMore pages={pages} />
+    </>
   );
 }
 
-function Held({
-  project,
-  tasks,
-  index,
-}: {
-  project: string;
-  tasks: readonly Task[];
-  index: TaskIndex;
-}) {
-  return (
-    <Group title="Held" icon="held" count={tasks.length}>
-      <Table label="Held" project={project} tasks={tasks} index={index} grouped />
-    </Group>
-  );
+function rowOf(task: Task, position: boolean) {
+  const optimistic = position && isOptimistic(task);
+  return {
+    "data-task": task.key,
+    "data-optimistic": optimistic ? "true" : undefined,
+    className: optimistic ? "text-muted-foreground" : undefined,
+  };
 }
 
 const OPTIMISTIC_NOTE =
   "Optimistic: assumes each task it waits on finishes and merges first. The scheduler decides when it gets there.";
 
-/** The holds of the whole project, not of a task: each is a Project problem, which the page's banner shows. */
-const PROJECT_HOLDS: readonly Schemas["Hold"][] = [
-  "incompatible",
-  "factory",
-  "pool_paused",
-  "budget",
-  "paused",
-];
-
 /**
  * Says once that what holds every task of the project is the banner's (docs/spec/project-problems.md, Project
  * problems): its most severe problem, with its fix, at the top of the page.
  */
-function ProjectHoldNote({ tasks }: { tasks: readonly Task[] }) {
-  const hold = PROJECT_HOLDS.find((found) => tasks.some((task) => task.hold === found));
-  if (!hold) return null;
+function ProjectHoldNote({ hold }: { hold: Schemas["Hold"] }) {
   return (
     <p role="status" className="text-sm text-muted-foreground">
       Its tasks are held: {HOLD_LABELS[hold].toLowerCase()}. The banner at the top of the page says
@@ -135,19 +89,21 @@ function ProjectHoldNote({ tasks }: { tasks: readonly Task[] }) {
 
 function NextUp({
   project,
-  next,
-  joined,
-  index,
+  count,
+  optimistic,
 }: {
   project: string;
-  next: readonly Task[];
-  joined: Joined;
-  index: TaskIndex;
+  count: number;
+  optimistic: number;
 }) {
-  const later = [...joined.values()].map((entry) => entry.task);
-  const extra = later.length > 0 && (
+  const any = count + optimistic > 0;
+  const pages = useInfiniteQuery({
+    ...taskPagesQuery(project, { queue_group: "next" }),
+    enabled: any,
+  });
+  const extra = optimistic > 0 && (
     <>
-      <span className="font-mono text-sm text-muted-foreground">+{later.length}</span>
+      <span className="font-mono text-sm text-muted-foreground">+{optimistic}</span>
       <Tooltip content={OPTIMISTIC_NOTE}>
         <TooltipTarget label={OPTIMISTIC_NOTE}>
           <Icon name="info" className="text-ink-muted" />
@@ -156,16 +112,9 @@ function NextUp({
     </>
   );
   return (
-    <Group title="Next up" icon="queue" count={next.length} extra={extra}>
-      {next.length + later.length > 0 ? (
-        <Table
-          label="Next up"
-          project={project}
-          tasks={[...next, ...later]}
-          index={index}
-          position
-          joined={joined}
-        />
+    <Group title="Next up" icon="queue" count={count} extra={extra}>
+      {any ? (
+        <GroupTasks label="Next up" project={project} pages={pages} position />
       ) : (
         <Empty title="No tasks ready" sketch="ticked" size="small" />
       )}
@@ -173,54 +122,63 @@ function NextUp({
   );
 }
 
-function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) {
-  const joined: Joined = useMemo(
-    () => new Map(optimisticQueue(tasks).map((entry) => [entry.task.key.toLowerCase(), entry])),
-    [tasks],
+/** What runs, or waits at a gate for a person; nothing when no task does. */
+function Going({
+  project,
+  title,
+  icon,
+  group,
+  count,
+}: {
+  project: string;
+  title: string;
+  icon: IconName;
+  group: QueueGroup;
+  count: number;
+}) {
+  const pages = useInfiniteQuery({
+    ...taskPagesQuery(project, { queue_group: group }),
+    enabled: count > 0,
+  });
+  if (count === 0) return null;
+  return (
+    <Group title={title} icon={icon} count={count}>
+      <GroupTasks label={title} project={project} pages={pages} />
+    </Group>
   );
-  const index = useMemo(() => indexTasks(tasks), [tasks]);
-  const of = (queue: NonNullable<Task["queue"]>) => tasks.filter((task) => task.queue === queue);
-  const [open, next] = [of("running"), of("next")];
-  // a run waiting at a gate asks something of a person: it is not running
-  const asking = open.filter((task) => task.last_run?.waiting_for === "gate");
-  const running = open.filter((task) => task.last_run?.waiting_for !== "gate");
-  // a task that joins the queue shows there, not again among the held
-  const held = of("held").filter((task) => !joined.has(task.key.toLowerCase()));
+}
+
+function Queue({ project, queue }: { project: string; queue: Schemas["QueueSummary"] }) {
+  const counts = new Map(queue.groups.map(({ group, count }) => [group, count]));
+  const of = (group: QueueGroup) => counts.get(group) ?? 0;
   return (
     <>
-      <ProjectHoldNote tasks={tasks} />
-      {asking.length > 0 && (
-        <Group title="Needs you" icon="gate" count={asking.length}>
-          <Table label="Needs you" project={project} tasks={asking} index={index} />
-        </Group>
-      )}
-      {running.length > 0 && (
-        <Group title="Running" icon="runs" count={running.length}>
-          <Table label="Running" project={project} tasks={running} index={index} />
-        </Group>
-      )}
-      <NextUp project={project} next={next} joined={joined} index={index} />
-      {held.length > 0 && <Held project={project} tasks={held} index={index} />}
+      {queue.hold && <ProjectHoldNote hold={queue.hold} />}
+      {/* a run waiting at a gate asks something of a person: it is not running */}
+      <Going project={project} title="Needs you" icon="gate" group="asking" count={of("asking")} />
+      <Going project={project} title="Running" icon="runs" group="running" count={of("running")} />
+      <NextUp project={project} count={of("next")} optimistic={queue.optimistic} />
+      <TasksHeld project={project} counts={counts} />
     </>
   );
 }
 
 /** The Queue view: every open task of the project, where it stands in the queue. */
 export function TasksQueue({ project }: { project: string }) {
-  const tasks = useQuery(tasksQuery(project));
+  const queue = useQuery(queueQuery(project));
   const reading = useReadingTasksContext();
   return (
     <div className="flex flex-col gap-6">
-      {tasks.isPending && <Loading label="Loading the tasks…" />}
-      {tasks.isError && (
-        <ErrorState message="Could not load the tasks." onRetry={() => void tasks.refetch()} />
+      {queue.isPending && <Loading label="Loading the tasks…" />}
+      {queue.isError && (
+        <ErrorState message="Could not load the tasks." onRetry={() => void queue.refetch()} />
       )}
-      {tasks.data?.length === 0 && !reading && (
+      {queue.data?.open_tasks === 0 && !reading && (
         <Empty title="No open tasks" sketch="ticked" size="page">
           What&apos;s next?
         </Empty>
       )}
-      {tasks.data && tasks.data.length > 0 && <Queue project={project} tasks={tasks.data} />}
+      {queue.data && queue.data.open_tasks > 0 && <Queue project={project} queue={queue.data} />}
     </div>
   );
 }

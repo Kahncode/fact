@@ -8,6 +8,7 @@ import { HELD, SCHEDULED } from "@/components/tasks/task-detail.fixtures";
 import { VIEWER_HINT } from "@/lib/access";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
+import { taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // An idea nobody asked for: the task Drop is for.
@@ -25,7 +26,9 @@ const IDEA: Schemas["TaskDetail"] = {
 test("Drop opens a form under the header, and Enter drops the task with the note, without a dialog", async () => {
   const sent: unknown[] = [];
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.post(
       "/api/v1/projects/{project}/tasks/{key}/drop",
       async ({ params, request, response }) => {
@@ -51,7 +54,9 @@ test("Drop opens a form under the header, and Enter drops the task with the note
 
 test("a drop the API refuses as not valid says which field and why", async () => {
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.post("/api/v1/projects/{project}/tasks/{key}/drop", ({ response }) =>
       response.untyped(
         HttpResponse.json(
@@ -93,7 +98,9 @@ test.each<[string, Schemas["TaskDetail"], boolean]>([
   ["a planning session task", { ...IDEA, key: "fact:acme/plan-1", url: null, labels: [] }, false],
 ])("Drop on %s: %s", async (_case, task, offered) => {
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
   );
   renderWithRouter(<TaskDetail project="acme" task={task} />);
 
@@ -103,7 +110,9 @@ test.each<[string, Schemas["TaskDetail"], boolean]>([
 
 test("a viewer sees Drop off with why", async () => {
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
   );
   renderWithRouter(asSignedIn("read", <TaskDetail project="acme" task={IDEA} />));
 

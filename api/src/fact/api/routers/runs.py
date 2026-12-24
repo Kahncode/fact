@@ -202,6 +202,7 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
     outputs = (await outputs_by_run(session, [run_id])).get(run_id, [])
     out = RunOut.model_validate(run).model_copy(update={"outputs": outputs})
     viewer = request.state.viewer  # the route's policy read it
+    await session.refresh(run, ["manifest"])
     extras = await run_extras(session, request.app.state.settings, store, run, outputs, viewer=viewer)
     return RunDetail(
         **out.model_dump(),

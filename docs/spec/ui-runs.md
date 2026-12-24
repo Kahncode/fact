@@ -74,7 +74,7 @@ Below 1024 px a **Steps | Graph** switch shows the steps, the default, or the gr
 
 - The steps are a list in order, one row per attempt with its state, time and cost. A row opens the step full screen, with Back to the run.
 - The step's tabs are one button with the current one (`Transcript ▾`), since seven do not fit a row.
-- Under the steps, the handoff note is open, and Usage, Previous runs and the run's details are folded cards.
+- Under the steps, the handoff note is open, and Usage, Scores, Previous runs and the run's details are folded cards.
 - The error stepper is docked at the bottom, under the thumb.
 
 Why steps first: a graph on a phone is panned to be read, and the list says the same in one scroll.

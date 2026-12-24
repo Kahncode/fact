@@ -13,6 +13,8 @@ the 30 days to now) and their steps:
   whole known cost over the tasks done.
 - Tokens and the per harness and model breakdown count finished steps, as the stages' cost does
   (`fact.api.insight_usage`).
+- Only the columns the numbers use are read (`RUN_COLUMNS`, `STEP_COLUMNS`): a row's others are most of its bytes, and
+  reading one raises.
 """
 
 from collections import defaultdict
@@ -26,15 +28,46 @@ from fact.api.insight_merges import merged_days
 from fact.api.insight_schemas import DayRuns, Insights, ProjectInsights
 from fact.api.insight_stages import per, stage_insights, utc
 from fact.api.insight_usage import model_usage, token_totals
-from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_predicates import Bucket, RunFacts, counts_for, run_facts
 from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus
-from fact.core.models import Run, Step
+from fact.core.models import Run, RunOutputRow, Step
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 DEFAULT_DAYS = 30
 MAX_DAYS = 366
+
+# what the numbers use of a run (its manifest too, where stages are ordered and labelled) and of a step
+RUN_COLUMNS = (
+    Run.id,
+    Run.task_key,
+    Run.status,
+    Run.outcome,
+    Run.created_at,
+    Run.started_at,
+    Run.ended_at,
+    Run.machine_seconds,
+    Run.human_wait_seconds,
+    Run.cost_usd,
+    Run.cost_unknown_steps,
+)
+STEP_COLUMNS = (
+    Step.run_id,
+    Step.stage_id,
+    Step.attempt,
+    Step.status,
+    Step.harness,
+    Step.model,
+    Step.started_at,
+    Step.ended_at,
+    Step.wait_seconds,
+    Step.tokens_in,
+    Step.tokens_out,
+    Step.cache_read_tokens,
+    Step.cache_write_tokens,
+    Step.cost_usd,
+)
 
 
 @dataclass(frozen=True)
@@ -79,22 +112,43 @@ class Seen:
     facts: dict[str, RunFacts]
 
 
+async def read_steps(session: AsyncSession, run_ids: Sequence[str]) -> Sequence[Step]:
+    """Read the runs' steps with `STEP_COLUMNS` alone."""
+    if not run_ids:
+        return []
+    query = select(Step).options(load_only(*STEP_COLUMNS, raiseload=True)).where(Step.run_id.in_(run_ids))
+    return (await session.scalars(query)).all()
+
+
+async def _change_set_states(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, str | None]:
+    """Read the state of each run's first change set, for the runs that have one."""
+    if not run_ids:
+        return {}
+    query = (
+        select(RunOutputRow.run_id, RunOutputRow.state)
+        .where(RunOutputRow.run_id.in_(run_ids), RunOutputRow.output_type == OutputType.CHANGE_SET)
+        .order_by(RunOutputRow.id)
+    )
+    states: dict[str, str | None] = {}
+    for run_id, state in (await session.execute(query)).all():
+        states.setdefault(run_id, state)
+    return states
+
+
 async def read_runs(session: AsyncSession, project_id: int | None, window: Window, workflow_type: str | None) -> Seen:
-    query = select(Run).where(Run.created_at >= window.start, Run.created_at < window.end)
+    query = (
+        select(Run)
+        .options(load_only(*RUN_COLUMNS, Run.manifest, raiseload=True))
+        .where(Run.created_at >= window.start, Run.created_at < window.end)
+    )
     if project_id is not None:  # a workflow's runs are its project's own; the overview counts its AI edits too
         query = query.where(Run.project_id == project_id if workflow_type is not None else counts_for(project_id))
     if workflow_type is not None:
         query = query.where(Run.workflow_type == workflow_type)
     runs = (await session.scalars(query.order_by(Run.created_at, Run.id))).all()
     ids = [r.id for r in runs]
-    steps = (await session.scalars(select(Step).where(Step.run_id.in_(ids)))).all() if ids else []
-    outputs = await outputs_by_run(session, ids)
-    change_sets = {
-        run_id: next(o.state for o in found if o.output_type == OutputType.CHANGE_SET)
-        for run_id, found in outputs.items()
-        if any(o.output_type == OutputType.CHANGE_SET for o in found)
-    }
-    return Seen(runs, steps, change_sets, await run_facts(session, ids))
+    steps = await read_steps(session, ids)
+    return Seen(runs, steps, await _change_set_states(session, ids), await run_facts(session, ids))
 
 
 def _done(run: Run, seen: Seen) -> bool:

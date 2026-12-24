@@ -62,8 +62,10 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
   };
 
   const webhook = OPEN.filter((r) => r[1].includes("webhook"));
+  const loadingMore = `<div class="row" style="justify-content:center">${loading("Loading more…")}</div>`;
   const ALL = {
     "Open tasks": () => toolbar() + tableOf(OPEN) + LEGEND,
+    "Loading more": () => toolbar() + tableOf(OPEN) + loadingMore + LEGEND,
     "Closed tasks": () => toolbar({ closed: true }) + tableOf(CLOSED) + LEGEND,
     "Searched and filtered": () => toolbar({ text: "webhook", priority: "high" }) + tableOf(webhook) + LEGEND,
     "Filter matches nothing": () => toolbar({ text: "invoice" }) + noMatchLine("No open task matches.") + LEGEND,
@@ -101,6 +103,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
     const head = phoneHead("All tasks", on + (closed ? 1 : 0)) + field(text) + (chips ? `<div class="row" style="gap:8px">${chips}</div>` : "");
     const body = {
       "Open tasks": () => list(OPEN.map(phoneRow)),
+      "Loading more": () => list(OPEN.map(phoneRow)) + loadingMore,
       "Closed tasks": () => list(CLOSED.map(phoneRow)),
       "Searched and filtered": () => list(webhook.map(phoneRow)),
       "Filter matches nothing": () => noMatchLine("No open task matches."),
@@ -117,7 +120,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
     name: "Tasks: All tasks",
     tab: "Tasks",
     note: "Every task fact knows, open or closed, searched and filtered on fact's own fields. The task tracker holds the rest: the notice opens the same search there.",
-    states: ["Open tasks", "Closed tasks", "Searched and filtered", "Filter matches nothing", "Filters sheet", "Loading", "Error"],
+    states: ["Open tasks", "Loading more", "Closed tasks", "Searched and filtered", "Filter matches nothing", "Filters sheet", "Loading", "Error"],
     desktop: (state) => layout("All tasks", ALL[state]()),
     phone: allPhone,
   });
@@ -131,11 +134,12 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
     ["#199", "Faster imports", "Duplicate", "medium", [1, "12m", "$0.74"], "5 days ago", "Dropped"],
     ["#197", "Sort projects by activity", "Merged", "high", [3, "1h 52m", "$9.40+?"], "6 days ago", "Done"],
   ];
-  const finishedTable = (rows) => table(["Task", "Outcome", "Priority", "Runs", "Closed"], rows.map((r) => ({ cells: [cell(r[0], r[1], r[6]), `<span style="white-space:nowrap">${r[2]}</span>`, r[3], runs(r[4]), muted(r[5])], to: ["task", r[6]] })));
+  const finishedCount = `<p class="cap">${mono("38")} finished</p>`;
+  const finishedTable = (rows) => finishedCount + table(["Task", "Outcome", "Priority", "Runs", "Closed"], rows.map((r) => ({ cells: [cell(r[0], r[1], r[6]), `<span style="white-space:nowrap">${r[2]}</span>`, r[3], runs(r[4]), muted(r[5])], to: ["task", r[6]] })));
   const more = `<div class="row" style="justify-content:center">${btn("Load more", { size: "sm" })}</div>`;
   const FINISHED_BODY = {
     Finished: () => toolbar({ finished: true }) + finishedTable(FINISHED) + more,
-    "Loading more": () => toolbar({ finished: true }) + finishedTable(FINISHED) + `<div class="row" style="justify-content:center">${loading("Loading more…")}</div>`,
+    "Loading more": () => toolbar({ finished: true }) + finishedTable(FINISHED) + loadingMore,
     "Filter matches nothing": () => toolbar({ finished: true, text: "invoice" }) + noMatchLine("No finished task matches."),
     "None finished": () => toolbar({ finished: true }) + noMatchLine("No finished task matches.", false),
     Loading: () => toolbar({ finished: true }) + loading("Loading the finished tasks…"),
@@ -144,8 +148,8 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
   function finishedPhone(state) {
     const head = phoneHead("Finished", 0) + field(state === "Filter matches nothing" ? "invoice" : "");
     const row = (r) => ({ title: r[1], facts: [dot(r[2] === "Merged" || r[2] === "Completed" ? "passed" : "queued"), r[2], mono(r[0]), r[3], r[5], ...(r[4] ? [`${r[4][0]} run${r[4][0] === 1 ? "" : "s"}, ${r[4][1]}, ${r[4][2]}`] : [])], end: "", to: ["task", r[6]] });
-    if (state === "Finished") return head + list(FINISHED.map(row)) + more;
-    if (state === "Loading more") return head + list(FINISHED.map(row)) + loading("Loading more…");
+    if (state === "Finished") return head + finishedCount + list(FINISHED.map(row)) + more;
+    if (state === "Loading more") return head + finishedCount + list(FINISHED.map(row)) + loading("Loading more…");
     return head + FINISHED_BODY[state]().replace(/^<form[\s\S]*?<\/p>/, "");
   }
 

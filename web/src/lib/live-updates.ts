@@ -13,14 +13,17 @@ import type { Schemas } from "@/api/client";
 // `{type, id, project, run}` for each changed run, step, notification or project; the client refetches what shows it.
 // A run writes its rows many times a second while an agent works, so the hints are coalesced (at most one refetch of a
 // query key per `COALESCE_MS`, after the window, so the last hint is never lost) and narrowed (a step hint refetches its
-// run's own reads, not every list of runs). There is no replay, so after the stream was lost every query refetches at
-// once when it is back. The stream sends only the hints of the topics it names (docs/spec/access.md, Auth): the
-// page's, so it moves when the page changes.
+// run's own reads, not every list of runs). Insights reads every run of its period, so its numbers wait longer: at most
+// one refetch per `INSIGHTS_COALESCE_MS` (docs/spec/ui-insights.md, Fresh enough). There is no replay, so after the
+// stream was lost every query refetches at once when it is back. The stream sends only the hints of the topics it names
+// (docs/spec/access.md, Auth): the page's, so it moves when the page changes.
 
 const STREAM_PATH = "/api/v1/stream";
 const RECONNECT_MS = 5_000; // after a refused connection; a dropped one the browser retries by itself
 /** The window a burst of hints for one query key refetches it once in, at its end. */
 export const COALESCE_MS = 1_000;
+/** The same window for the Insights numbers, whose every load reads all the runs of the period. */
+export const INSIGHTS_COALESCE_MS = 5 * 60_000;
 
 type ChangeType = Schemas["ChangeType"];
 type Change = Schemas["ChangeEvent"];
@@ -38,10 +41,14 @@ function parseChange(data: unknown): Change | undefined {
   }
 }
 
-/** A refetch the hint asks: `key` names it for coalescing, `filters` say which queries it invalidates. */
+/**
+ * A refetch the hint asks: `key` names it for coalescing, `filters` say which queries it invalidates, `windowMs` is its
+ * window when not `COALESCE_MS`.
+ */
 interface Target {
   key: string;
   filters: InvalidateQueryFilters;
+  windowMs?: number;
 }
 
 function byKey(queryKey: QueryKey): Target {
@@ -93,7 +100,7 @@ function targets(client: QueryClient, change: Change): Target[] {
           filters: { queryKey: ["tasks"], predicate: (query) => query.queryKey[2] !== "one" },
         },
         ...details,
-        byKey(["insights"]),
+        { ...byKey(["insights"]), windowMs: INSIGHTS_COALESCE_MS },
       ];
     }
     case "notification":
@@ -106,7 +113,7 @@ function targets(client: QueryClient, change: Change): Target[] {
 /**
  * The stream topics of the page at these route parameters: a run page's run (its steps included), a project page's
  * project, else `home` (every project's hints: Home, the global inbox, the Runs and Projects pages). Every page but
- * `home`, which has them already, adds `notifications`: the shell's badge and desktop notifications are about every
+ * `home`, which has them already, adds `notifications`: the shell's badge is about every
  * project, whatever page shows.
  */
 export function pageTopics(params: {
@@ -160,7 +167,7 @@ export function useLiveUpdates(topics: readonly string[]) {
           setTimeout(() => {
             pending.delete(target.key);
             void client.invalidateQueries(target.filters);
-          }, COALESCE_MS),
+          }, target.windowMs ?? COALESCE_MS),
         );
       }
     };

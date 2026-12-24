@@ -103,7 +103,7 @@ async def test_a_message_sent_to_a_draft_starts_a_new_run_from_it_whose_first_pr
     await add_output(app, run_id, "session", saved)
     await finish(client, run_id, "stopped")
     assert (await task_row(app, stopped["key"]))[:2] == ("open", None)  # it holds a draft
-    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()
+    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()["tasks"]
     assert stopped["key"] in [t["key"] for t in listed]
 
     resumed = await plan(client, stopped["key"], "Leave archived items out.")
@@ -160,8 +160,8 @@ async def test_a_closed_session_task_is_listed_only_by_the_closed_status(
     assert (await discard(client, ended["key"])).status_code == HTTPStatus.OK
     tasks = f"/api/v1/projects/{PROJECT}/tasks"
 
-    closed = (await client.get(tasks, params={"scope": "closed"})).json()
-    by_status = (await client.get(tasks, params={"scope": "closed", "state": "closed"})).json()
+    closed = (await client.get(tasks, params={"scope": "closed"})).json()["tasks"]
+    by_status = (await client.get(tasks, params={"scope": "closed", "state": "closed"})).json()["tasks"]
 
     assert ended["key"] not in [t["key"] for t in closed]
     assert ended["key"] in [t["key"] for t in by_status]

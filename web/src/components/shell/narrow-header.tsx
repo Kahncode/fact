@@ -13,8 +13,8 @@ import { backTarget, type BackTo, type NarrowFrame } from "@/lib/narrow";
 
 // The narrow layout's header (docs/design/patterns.md, The narrow layout): one row of 56 px. The logo (Home), the
 // project switcher with the page's name under it, the search and the avatar; on a detail page (`useNarrowFrame`'s
-// `back`) Back takes the logo's place and the list it goes back to the switcher's, or an open chat's own title, with its
-// state and cost under it. The search icon opens the command box across the whole row.
+// `back`) Back takes the logo's place and the list it goes back to the switcher's, or the page's own title (an open step,
+// an open chat, with its state and cost under it). The search icon opens the command box across the whole row.
 
 const ICON_BUTTON = "size-11 text-ink";
 const TITLE = "truncate font-heading text-lg leading-tight font-semibold";
@@ -23,10 +23,14 @@ const TITLE = "truncate font-heading text-lg leading-tight font-semibold";
 function BackButton({ back }: { back: BackTo }) {
   const router = useRouter();
   const goBack = () => {
-    const pathname = router.buildLocation({ to: back.to, params: back.params ?? {} }).pathname;
+    const { href, pathname } = router.buildLocation({
+      to: back.to,
+      params: back.params ?? {},
+      search: back.search ?? {},
+    });
     if (back.inPlace) {
       if (router.state.location.state.listBehind) router.history.back();
-      else void router.navigate({ href: pathname, replace: true });
+      else void router.navigate({ href, replace: true });
       return;
     }
     const target = backTarget(pathname);

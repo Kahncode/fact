@@ -22,7 +22,7 @@ function Item({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-0.5",
+        "flex min-w-0 flex-col gap-0.5",
         beside &&
           "min-[1860px]:border-b min-[1860px]:py-3 min-[1860px]:first:pt-0 min-[1860px]:last:border-b-0",
       )}
@@ -39,8 +39,8 @@ function Item({ term, children }: { term: string; children: ReactNode }) {
 function RunId({ id, temporalUrl }: { id: string; temporalUrl: string | null | undefined }) {
   return (
     <>
-      <span className="inline-flex items-center gap-1">
-        <code className="text-xs">{id}</code>
+      <span className="inline-flex max-w-full items-center gap-1">
+        <code className="min-w-0 text-xs wrap-anywhere">{id}</code>
         <CopyButton text={id} label="Copy run id" className="p-0.5" />
       </span>
       {temporalUrl && (
@@ -62,7 +62,7 @@ function Build({ run }: { run: Run }) {
   return (
     <>
       {run.workflow_type}
-      <span className="block font-mono text-xs text-muted-foreground">
+      <span className="block font-mono text-xs wrap-anywhere text-muted-foreground">
         {run.worker_version ?? "no build yet"}
         {run.fact_version && ` · fact ${run.fact_version}`}
       </span>
