@@ -8,7 +8,7 @@ A `Runner` (`worker/src/fact/worker/runners/base.py`) prepares a workspace, runs
 
 `prepare` makes one checkout per repository on its task branch and returns a handle: the workspace's folder, each clone's path and branch, and the queue of the machine that holds it. On `docker` the paths are the container's.
 
-`exec` runs an argument list, never a shell string, and streams its output lines, then one exit. The exit code is -1 when the command timed out. `cwd` is refused outside the workspace.
+`exec` runs an argument list, never a shell string, and streams its output lines, then one exit. The exit code is -1 when the command timed out. With a `grace`, a command at its timeout is asked to stop first and killed only once the grace is over; its output until then is kept. `cwd` is refused outside the workspace.
 
 `teardown` removes the workspace and may be called twice. It derives the folder from the run id, not from the handle, so a handle can never point it elsewhere.
 

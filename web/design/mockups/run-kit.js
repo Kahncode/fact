@@ -58,8 +58,8 @@ const RUNS_KIT = (() => {
   const graph = (run, opts = {}) => RUN_GRAPH.graph(run.nodes, { loops: run.loops ?? [], ...shapeOf(run), ...opts });
   /** The narrow layout's Graph: the nodes one under the other. */
   function vgraph(nodes, to) {
-    const one = ([label, executor, status, seconds, attempts = 1]) =>
-      `<button class="fx-node ${status === "not_started" ? "todo" : status}"${go(...to)}><span class="n">${ran(status) ? dot(DOT[status]) : ""}${icon(EXEC[executor])}<span class="l">${label}</span>${attempts > 1 ? `<span class="x">×${attempts}</span>` : ""}</span>${ran(status) ? `<span class="m"><span>${WORD[status]}</span><span>${dur(seconds)}</span></span>` : ""}</button>`;
+    const one = ([label, executor, status, seconds, attempts = 1, , limit]) =>
+      `<button class="fx-node ${status === "not_started" ? "todo" : status}"${go(...to)}><span class="n">${ran(status) ? dot(DOT[status]) : ""}${icon(EXEC[executor])}<span class="l">${label}</span>${attempts > 1 ? `<span class="x">×${attempts}</span>` : ""}</span>${ran(status) ? `<span class="m"><span>${WORD[status]}</span><span>${dur(seconds)}</span></span>` : ""}${RUN_GRAPH.limitLine(limit)}</button>`;
     return `<div class="fx-vgraph">${nodes.map((n, i) => (i ? `<i class="e ${ran(n[2]) ? "" : "u"}"></i>` : "") + one(n)).join("")}</div>`;
   }
 

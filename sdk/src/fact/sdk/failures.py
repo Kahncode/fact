@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 
 from fact.core.activity_inputs import CheckResult
 from fact.core.payload_text import limit_text, untrusted_block
+from fact.core.step_limits import limit_of
 from fact.core.types import PRRef, StepResult
 
 CONTEXT_MAX_BYTES = 32 * 1024  # failure context handed to a fix session
@@ -39,9 +40,9 @@ def failure_context(failures: Sequence[tuple[CheckResult, StepResult]]) -> str:
         command, code, output = (step.outputs.get(k) for k in ("command", "exit_code", "failure_output"))
         if isinstance(command, list) and isinstance(output, str):
             argv = " ".join(str(a) for a in command)
-            items.append(
-                (f"### {check.name}: `{argv}` exited with {code}", f"the output of check {check.name}", output, True)
-            )
+            limit = limit_of(step.outputs)
+            ended = f"exited with {code}" if limit is None else limit.note  # stopped: it has no exit code
+            items.append((f"### {check.name}: `{argv}` {ended}", f"the output of check {check.name}", output, True))
         else:
             items.append(
                 (f"### {check.name}: {check.outcome}", f"the result of check {check.name}", step.summary, False)

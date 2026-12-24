@@ -30,6 +30,7 @@ from fact.core.gates import SessionPhase
 from fact.core.harness_commands import AgentCommand, CommandsEvent
 from fact.core.harness_protocol import (
     HarnessEvent,
+    HarnessResult,
     MessageEvent,
     ProgressEvent,
     SessionEvent,
@@ -46,6 +47,7 @@ from fact.worker.harness_files import EventsFollower
 from fact.worker.heartbeats import beat_now, report
 from fact.worker.reporting import EVENTS_NAME, TRANSCRIPT_NAME, StepContext
 from fact.worker.runners import ExecExit, Runner, RunnerError
+from fact.worker.step_limits import STOP_GRACE_S
 from fact.worker.turn_timing import TurnTiming
 from pydantic import ValidationError
 
@@ -95,6 +97,11 @@ class Progress:
         """Return the usage the events reported, marked partial; `Usage()` when the session never reported any."""
         return Usage() if self.usage is None else self.usage.model_copy(update={"partial": True})
 
+    def interrupted(self, why: str) -> HarnessResult:
+        """Return the result of a harness killed before it wrote one: the session to resume, as the events said."""
+        usage = self.reported_usage()
+        return HarnessResult(end="interrupted", session_id=self.session_id, usage=usage, detail=why)
+
 
 def _phase_after(phase: SessionPhase, event: HarnessEvent) -> SessionPhase:
     """Return the agent step's phase once `event` came: answering stays, the agent's text or tool call starts it."""
@@ -129,12 +136,17 @@ class HarnessRun:
         self.transcript = step.log_path.with_name(TRANSCRIPT_NAME)
         self.events = step.log_path.with_name(EVENTS_NAME)
         self.stderr_tail = ""
+        self.timed_out = False  # `run` reached its timeout: the harness was asked to stop, then killed
         self._bad_lines = 0
         self._deltas = False  # a text delta was written: the stored file is compacted
         self._unwritten = ""  # the deltas' text held back: it could begin a secret the next deltas complete
 
-    async def run(self, argv: Sequence[str], env: Mapping[str, str]) -> int:
-        """Run the command to its end and return its exit code; `OSError` when it cannot start."""
+    async def run(self, argv: Sequence[str], env: Mapping[str, str], time_left: float | None = None) -> int:
+        """
+        Run the command to its end and return its exit code; `OSError` when it cannot start.
+
+        After `time_left` seconds the harness is asked to stop, and killed `STOP_GRACE_S` later (`timed_out`).
+        """
         code = -1
         with (
             self.transcript.open("w", encoding="utf-8", newline="\n") as transcript,
@@ -142,10 +154,12 @@ class HarnessRun:
         ):
             follow = asyncio.create_task(self._follow(events))
             try:
-                stream = self._runner.exec(self._handle, argv, env=env, merge_stderr=False)
+                stream = self._runner.exec(
+                    self._handle, argv, env=env, timeout=time_left, merge_stderr=False, grace=STOP_GRACE_S
+                )
                 async for item in stream:
                     if isinstance(item, ExecExit):
-                        code = item.exit_code
+                        code, self.timed_out = item.exit_code, item.timed_out
                     elif item.stderr:
                         text = self._step.scrub(item.text)
                         self._step.log(f"harness: {text}")

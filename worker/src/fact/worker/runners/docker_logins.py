@@ -20,8 +20,9 @@ from fact.core.harness_spec import HARNESS_LOGINS
 from fact.core.logging import get_logger
 from fact.core.runner_home import held_login
 from fact.core.sandbox_contract import SANDBOX_UID
-from fact.worker.runners import docker_cli
+from fact.worker.runners import docker_cli, docker_exec
 from fact.worker.runners.base import ExecExit
+from fact.worker.runners.docker_exec import ExecOptions
 
 log = get_logger(__name__)
 
@@ -66,8 +67,8 @@ async def reach(container: str, login: Path) -> str:
     """Return where `container` finds `login`, shared with its user first when it cannot use it."""
     path = str(in_container(login))
     code = -1
-    check = docker_cli.exec_stream(container, [docker_cli.SH, "-c", USABLE, path], docker_cli.WORKSPACE, {}, CHECK_S)
-    async for item in check:
+    argv = [docker_cli.SH, "-c", USABLE, path]
+    async for item in docker_exec.exec_stream(container, argv, docker_cli.WORKSPACE, {}, ExecOptions(CHECK_S)):
         if isinstance(item, ExecExit):
             code = item.exit_code
     if code != 0:

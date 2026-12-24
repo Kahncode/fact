@@ -3,7 +3,8 @@ Agent sessions, a component of the run: run a session and resume it when that ma
 
 When to resume is decided in `fact.sdk.sessions`. A session the account's usage limit refused is no failure: the run
 waits for the reset and resumes the same session (`fact.sdk.pool_holds`), as many times as it is refused, and a
-session the machine could not sign in for waits until a person fixed it (`fact.sdk.runner_configuration`). Before each
+session the machine could not sign in for waits until a person fixed it (`fact.sdk.runner_configuration`). One stopped
+at the step's time or turn limit goes on while it makes progress (`fact.sdk.session_limits`). Before each
 session, a paused pool holds the run (`PoolHoldSteps.before_step`), then its workspace is prepared, then its harness
 chosen when it has a chooser (`fact.sdk.run_machine`): the machine may be another than the last session's.
 
@@ -13,7 +14,6 @@ The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the libra
 """
 
 from dataclasses import replace
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from temporalio import workflow
@@ -31,7 +31,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.component import Component
     from fact.sdk.run_instructions import received, with_run_instructions
     from fact.sdk.run_machine import HarnessChooser
-    from fact.sdk.session_calls import Call, Options, Turn, waited
+    from fact.sdk.session_calls import Call, Options, Turn, past_limit, waited
     from fact.sdk.sessions import (
         INTERRUPTED,
         MAX_ERROR_RETRIES,
@@ -44,7 +44,7 @@ with workflow.unsafe.imports_passed_through():
         retry_reason,
     )
     from fact.sdk.steering import steering_context
-    from fact.sdk.step_defaults import resolve, timeout_s
+    from fact.sdk.step_defaults import activity_duration, resolve, timeout_s
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -77,9 +77,9 @@ class AgentSteps(Component):
         The session is resumed once (a new attempt of the stage) if the worker stopped during it, or if the agent
         answered `blocked` with `retryable: true`; a step ending `failed_error` is tried once more, its session resumed
         when it has one; see `fact.sdk.sessions`. A session the usage limit refused waits for the reset and is resumed,
-        counting toward neither (`fact.sdk.pool_holds`). With `ask`, a session
-        answering `blocked` with a `human_need` (an action to take, or a `question`; else its `blocker`) asks a person on
-        the task (`fact.sdk.asking`) and is resumed with the answer, as many times as it asks; one the person stops stays
+        counting toward neither (`fact.sdk.pool_holds`), as one its step's limit paused is (`fact.sdk.session_limits`).
+        With `ask`, a session answering `blocked` with a `human_need` (an action to take, or a `question`; else its
+        `blocker`) asks a person on the task (`fact.sdk.asking`) and is resumed with the answer, as many times as it asks; one the person stops stays
         `needs_human`. A passed session answering `nothing_to_do`, or one resumed after a person did what it asked,
         gives the run its `nothing_to_do` summary: a run that ends with no change ends `nothing_to_do` with it, and
         closes its task (`fact.sdk.lifecycle`). Nothing else is retried. With
@@ -200,7 +200,8 @@ class AgentSteps(Component):
                 workflow.logger.warning("%s: worker stopped during the session; resuming %s", stage_id, resume)
                 context, options = INTERRUPTED, replace(options, message=False)
                 continue
-            going = await waited(self.run, stage_id, harness, result, first_context, call)
+            paused = await past_limit(self.run, stage_id, result, options)
+            going = paused or await waited(self.run, stage_id, harness, result, first_context, call)
             if going is not None:  # no failure: it goes on, counting no retry
                 resume, context, options = going.resume, going.context, going.options
                 continue
@@ -251,6 +252,9 @@ class AgentSteps(Component):
             context=steering_context(own, steered),
             harness=harness,
             max_turns=limits.max_turns,
+            timeout_s=timeout_s(limits),
+            max_continuations=limits.max_continuations or 0,
+            limits_reached=list(options.limits_reached),
             permission_mode=limits.permission_mode,
             home_repo=run.home_repo,
             resume_session_id=resume,
@@ -265,7 +269,7 @@ class AgentSteps(Component):
             instructions=[*([] if resume else received(run.instructions)), *steered],
             instructions_context=rules,
         )
-        duration = timedelta(seconds=timeout_s(limits))
+        duration = activity_duration(limits)
         running = self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
         result = await (self.run.human.while_running(spec, running, duration) if steering else running)
         if result.session_id is not None:

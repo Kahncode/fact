@@ -3,6 +3,7 @@ What an agent session is started or resumed with, and the waits it goes on after
 
 `waited` waits out what stopped a session without being a failure of it: a usage limit until its reset
 (`fact.sdk.pool_holds`), a machine not set up for it until a person fixed it (`fact.sdk.runner_configuration`).
+`past_limit` gives the call of a session its step's limit paused, its work committed (`fact.sdk.session_limits`).
 """
 
 from dataclasses import dataclass, replace
@@ -13,10 +14,12 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import RESUME, Harness
+    from fact.core.step_limits import limit_of
     from fact.core.types import StepResult
     from fact.sdk.pool_holds import CONFIGURED_RESUMED, LIMIT_RESUMED, limit_refused
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.runner_configuration import configuration_error
+    from fact.sdk.session_limits import commit_at_limit
     from fact.sdk.sessions import HandBack
 
 if TYPE_CHECKING:
@@ -41,6 +44,7 @@ class Options:
     harness: Harness | HarnessChooser | None = None
     set_up: bool = True  # False: the checkout without the repositories' setup (`Run.checkout`)
     hand_back: HandBack | None = None  # takes a blocked result back before it is resumed or asked (`fact.sdk.sessions`)
+    limits_reached: tuple[str, ...] = ()  # the limits that stopped its earlier stretches (`fact.sdk.session_limits`)
     instructions: str | None = None  # an interactive turn's step context, as the harness's instructions on every turn
 
 
@@ -80,3 +84,13 @@ async def waited(  # noqa: PLR0913, PLR0917 - the session's parts
     if session is None:  # nothing ran: the same call again
         return call
     return Call(session, call.context if options.message else CONFIGURED_RESUMED, options)
+
+
+async def past_limit(run: Run, stage_id: str, result: StepResult, options: Options) -> Call | None:
+    """Commit the work of a session its step's limit paused and return the call it goes on with; None: none did."""
+    limit = limit_of(result.outputs)
+    if limit is None or not limit.resumes:
+        return None
+    note = await commit_at_limit(run, stage_id, result, limit, writes=options.writes)
+    reached = (*options.limits_reached, limit.value)
+    return Call(result.session_id, note, replace(options, message=False, limits_reached=reached))

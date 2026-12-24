@@ -57,7 +57,9 @@ class ClassifySteps(Component):
         context = classify_context(review, signals, run.assumptions, spec_ambiguous=run.spec_ambiguous)
         answer: ClassifyAnswer | str
         try:
-            step = await run.agents.session(stage_id, prompt, context, pr_text=False, ask=False, harness=harness)
+            step = await run.agents.session(
+                stage_id, prompt, context, pr_text=False, ask=False, writes=False, harness=harness
+            )
             answer = parse_classify(step)
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             answer = f"the classify session failed: {exc.cause or exc}"

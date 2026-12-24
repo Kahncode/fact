@@ -86,6 +86,7 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
 `run/graph-*`. Nodes and edges on `paper-raised` with soft `graph-dot` dots. It follows the theme and takes no hand-drawn touch.
 
 - A node's 2 px border is its status, dashed when not started.
+- A stage a limit stopped says so under its status, on two lines at most, whole in its title: that its session was resumed, or why it ended. The graph's nodes are then all bigger.
 - An edge the run took is solid `graph-taken`; one it did not take is dashed `graph-untaken`.
 - A loop back to an earlier row runs up the left margin, and overlapping loops stack.
 - Every graph canvas, the stage graph's included, uses the same dots.

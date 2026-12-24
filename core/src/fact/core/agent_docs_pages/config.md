@@ -40,6 +40,19 @@ A project being set up gets a starter `project.yaml` in its prompt. Keep the val
     "AgentStepDefaults": {
       "additionalProperties": false,
       "properties": {
+        "max_continuations": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Continuations"
+        },
         "max_turns": {
           "anyOf": [
             {
@@ -519,6 +532,7 @@ A project being set up gets a starter `project.yaml` in its prompt. Keep the val
       "$ref": "#/$defs/StepDefaultsConfig",
       "default": {
         "agent": {
+          "max_continuations": null,
           "max_turns": null,
           "permission_mode": null,
           "timeout_minutes": null

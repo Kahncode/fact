@@ -18,6 +18,7 @@ from docker_runner_fixtures import (  # noqa: F401 - fixtures
     run_id,
     runner,
 )
+from exec_stop import collect_stopping_after
 from fact.core.runner_settings import RunnerPool
 from fact.worker.runners import DockerRunner, ExecExit
 from fact.worker.runners.docker_cli import container_name, volume_name
@@ -79,6 +80,19 @@ async def test_timeout_kills_the_command_inside(runner: DockerRunner, run_id: st
     assert end == ExecExit(exit_code=-1, timed_out=True)
     top = _run("docker", "top", container_name(run_id))
     assert "sleep 30" not in top
+
+
+async def test_with_a_grace_the_command_inside_is_asked_to_stop(
+    runner: DockerRunner, run_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    handle = await runner.prepare(_spec(run_id))
+    # the loop starts no process: the signal goes to the whole group, and `sh` prints `Terminated` for a child it kills
+    script = "trap 'echo stopping; exit 0' TERM; echo started; while :; do :; done"
+
+    stream = runner.exec(handle, ["sh", "-c", script], timeout=0.001, grace=30)
+    lines, end = await collect_stopping_after(monkeypatch, "started", stream)
+
+    assert (lines, end.timed_out) == (["started", "stopping"], True)
 
 
 async def test_background_children_die_with_their_command(runner: DockerRunner, run_id: str) -> None:

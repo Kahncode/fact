@@ -17,8 +17,9 @@ from pathlib import Path, PurePath, PurePosixPath
 from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import LABEL_REPOS, repos_volume
 from fact.core.types import RepoCheckout, WorkspaceSpec
-from fact.worker.runners import docker_cli, docker_run_args
+from fact.worker.runners import docker_cli, docker_exec, docker_run_args
 from fact.worker.runners.base import ExecLine, RunnerError
+from fact.worker.runners.docker_exec import ExecOptions
 from fact.worker.runners.repo_cache import CachedCheckout, cache_name
 from fact.worker.runners.repo_cache import refresh as refresh_cache
 from fact.worker.runners.workspace_files import cache_lock, folder
@@ -41,7 +42,7 @@ async def run(container: str, argv: Sequence[str], cwd: PurePosixPath, env: Mapp
     """Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0."""
     lines: list[str] = []
     code = -1
-    async for item in docker_cli.exec_stream(container, argv, cwd, env, TIMEOUT):
+    async for item in docker_exec.exec_stream(container, argv, cwd, env, ExecOptions(TIMEOUT)):
         if isinstance(item, ExecLine):
             lines.append(item.text)
         else:

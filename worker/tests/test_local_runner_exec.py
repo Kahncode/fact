@@ -6,9 +6,11 @@ import os
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from fact.worker.runners import ExecExit, LocalRunner, RunnerError
+from exec_stop import collect_stopping_after
+from fact.worker.runners import ExecExit, ExecLine, LocalRunner, RunnerError, process
 from fact.worker.runners.process import UnsafeBatchArgumentError, resolve
 from local_runner_env import (
     _collect,
@@ -68,6 +70,48 @@ async def test_timeout_kills_whole_process_tree(runner: LocalRunner) -> None:
     before = _beat(beat)
     await asyncio.sleep(0.3)
     assert _beat(beat) == before, "child survived the timeout"
+    await runner.teardown(handle)
+
+
+# it waits for the signal rather than handling it: a handler that prints fails when the signal comes while the first
+# `print` is still returning (a reentrant write to stdout)
+_STOPS_CLEANLY = """
+import signal
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+print("started", flush=True)
+signal.sigwait({signal.SIGTERM})
+print("result written", flush=True)
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl-Break needs a console, which a test run may not have")
+async def test_with_a_grace_a_command_is_asked_to_stop_and_its_last_output_read(
+    runner: LocalRunner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    handle = await runner.prepare(_spec())
+
+    stream = runner.exec(handle, [sys.executable, "-c", _STOPS_CLEANLY], timeout=0.001, grace=TIMEOUT_SLACK)
+    lines, done = await collect_stopping_after(monkeypatch, "started", stream)
+
+    assert lines == ["started", "result written"]
+    assert done.timed_out
+    await runner.teardown(handle)
+
+
+async def test_what_a_command_killed_at_its_timeout_had_written_is_read(
+    runner: LocalRunner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 0.0
+    monkeypatch.setattr(process, "time", SimpleNamespace(monotonic=lambda: now))
+    handle = await runner.prepare(_spec())
+    code = "import time; print('halfway\\nlast words', flush=True); time.sleep(600)"
+
+    items = []
+    async for item in runner.exec(handle, [sys.executable, "-c", code], timeout=TIMEOUT_SLACK):
+        items.append(item)
+        now = max(now, TIMEOUT_SLACK)  # the time is up while the first line is handled, the second not read yet
+
+    assert items == [ExecLine("halfway"), ExecLine("last words"), ExecExit(exit_code=-1, timed_out=True)]
     await runner.teardown(handle)
 
 
