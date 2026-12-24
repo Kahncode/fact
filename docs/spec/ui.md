@@ -177,14 +177,31 @@ The UI is a React single-page app in strict TypeScript, built to static files. I
 
 Why not Next.js: there is one API, nothing to index for search engines, and no need for server rendering. Reconsider if fact gets public pages that search engines should find.
 
-**Live updates** arrive over a server-sent stream of change hints, not data: each names what changed (a run, a step, a notification, a project) and the page refetches it.
-
-- There are no event ids and no replay: a client that reconnects refetches everything it shows at once.
-- A query is refetched at most once a second, at the end of that second, so the last hint is never lost.
-- The Insights numbers, on the Insights tab and a project's Home, are refetched at most once every 5 minutes, on the same terms ([Insights](ui-insights.md#fresh-enough)).
-- A step's hint refetches only its run's reads, and a run's hint only the open task's page when the run is of that task.
+**Live updates** arrive over a server-sent stream of change hints, not data: each names what changed (a run, a step, a notification, a project) and the page refetches it. [How fresh a page is](#how-fresh-a-page-is) says what refetches, and when.
 
 `fact dev` serves the UI with a development server that reloads on change; a pinned factory serves a built bundle, which is never committed. [web-app](../as-built/web-app.md) describes both.
+
+## How fresh a page is
+
+fact is followed, not watched: a run takes minutes to hours, so a page a few seconds behind is as good as a live one. What a person has open refreshes fast, what surrounds it slowly, and what nobody sees not at all.
+
+| What the page shows | Shows a change within |
+| --- | --- |
+| The chat or planning session that is open | 2 seconds |
+| The run or the task that is open | 5 seconds |
+| The inbox, and every count (Inbox, Chats) | 10 seconds |
+| Lists: tasks, runs, chats, projects, Home's sections | 30 seconds |
+| The Insights numbers, on the Insights tab and a project's Home | [5 minutes](ui-insights.md#fresh-enough) |
+
+- **What the person does shows at once.** Sending, answering, rescheduling or editing refetches what it changed without waiting.
+- **A hidden tab fetches nothing**: no refetch on a hint, no poll. A tab is hidden when none of it can be seen (another tab in front, a minimized window, a locked phone); a window visible beside another one is not. It remembers which hints came, and when it is shown again refetches once what they made stale, or everything it shows if it lost the stream meanwhile. Coming back with nothing changed fetches nothing. Notifications on a device are sent by the API, so they do not depend on an open tab.
+- **A page fetches only what it shows.** A closed menu, panel or tab fetches nothing until it opens, and a list loads a page at a time. A count is read as a count, never by loading the list it counts.
+- **Hints first, polling last.** A hint refetches a query once per window above, at the window's end, so the last hint is never lost. Only what no hint tells is polled, as slowly as the table allows. The lists hints keep fresh are read again every 5 minutes at most as a safety net.
+- **A step's hint** refetches only its run's reads and what counts or lists chats, and a run's hint only the open task's page when the run is of that task.
+- There are no event ids and no replay: a client that reconnects refetches what it shows at once.
+- The times are constants in one place in the UI's code, not settings: no factory needs its own.
+
+Why: a hint carries no data, so each one costs a read of the database for every open page. With a refetch a second, and in hidden tabs too, a few forgotten tabs made most of the hosted database's egress, for changes nobody was looking at.
 
 ## Still open
 
