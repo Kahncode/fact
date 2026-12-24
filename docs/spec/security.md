@@ -51,11 +51,13 @@ An agent does what its text tells it, so security is four layers, each closing w
 
 3. **The default branch changes only through checks the agent cannot fake.** Every change is a PR. Whatever fact checks about it is read from GitHub, never from the sandbox, where the agent controls git itself.
 
-4. **Untrusted content is screened.** Text with no author to filter (CI logs, check output, web pages, dependency files, tool output) is marked as data wherever fact puts it into a prompt. A model that screens it comes later, for untrusted text only, and is part of 1.0.
+4. **Untrusted content is marked, and outsiders' text is screened.** Untrusted text that fact puts into a prompt (CI logs, check output) is marked as data. Only outsiders' text is screened by a model. CI logs and what an agent reads by itself (web pages, dependency files, tool output) are not: a [known gap](#known-gaps).
 
 Layers 1 and 3 close the easy attack: an outsider rewrites an issue after it was made ready, the agent follows it, and its PR merges itself.
 
-A content classifier alone is a guess, so it comes last and only for what has no author. Screening every input with a model is rejected for the same reason.
+fact will later read outsiders' text (issues, comments, PRs), which layer 1 keeps out today, screened by a classifier model. The screen is built with the first feature that reads that text, not for 1.0, since until then it would have nothing to screen. A classifier can be fooled, and reading that text means accepting the risk: nothing removes it.
+
+A content classifier alone is a guess, so it comes last and never decides what is trusted. Screening every input with a model is rejected for the same reason.
 
 Agents keep web access. An egress allowlist bounds it rather than turning it off.
 
@@ -71,7 +73,7 @@ The layers keep secrets from reaching an agent. What one prints anyway is scrubb
 | fact's hidden markers (`<!-- fact:... -->`), which keep a retried post from posting twice | Anyone can type one | Counted only in what fact's own bot wrote |
 | CI logs and check output given to fixes | The PR's own workflows, which the agent can edit | Wrapped in the prompt as untrusted data, not instructions |
 | Check results that decide "CI is green" | Any GitHub App or status | Only the checks the repository requires count, or GitHub Actions alone where it requires none |
-| Repository and dependency files, tool output, web pages | Anyone upstream | Read by the agent itself, so fact cannot wrap them: layer 4 |
+| Repository and dependency files, tool output, web pages | Anyone upstream | Read by the agent itself, so fact neither wraps nor screens them: a known gap |
 
 ### A trusted issue
 
@@ -112,6 +114,8 @@ The GitHub environment that holds the production secrets admits `main` only. The
 Until 1.0 a steered agent's change to fact can become code the factory runs, and every deployed change runs with production's secrets. The review after the merge is the only person in that loop.
 
 ## Known gaps
+
+**CI logs and what an agent reads by itself are not screened.** Web pages, dependency files and tool output never pass through fact, and screening them would take a hook inside every harness. A Fix CI agent reads the whole CI log from its workspace, so screening the excerpt fact puts in its prompt would protect little. Layers 2 and 3 bound what a steered agent does with all of them.
 
 **The host is reachable.** On Docker Desktop a container reaches the host through `host.docker.internal`, and a local Temporal server has no auth, so a compromised sandbox could signal or terminate a local factory's runs. The hosted API and Temporal authenticate. It stays open on a project's pool, on its owner's machine.
 

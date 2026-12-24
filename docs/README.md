@@ -75,4 +75,5 @@ Read the ones covering an area before changing it. An ADR is never rewritten: a 
 
 - [Software factory UX](research/2026-11-software-factory-ux.md), 26 Nov 2026
 - [Features fact may be missing](research/2026-12-software-factory-feature-gaps.md), 2 Dec 2026
+- [Decision models (Jev)](research/decision-models.md), 23 Dec 2026
 - [Steering a running agent](research/2026-12-steering-a-running-agent.md), 10 Dec 2026

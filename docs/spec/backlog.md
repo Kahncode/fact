@@ -38,8 +38,6 @@ How we work with fact rather than a feature, and in 1.0 all the same ([upgrades]
 
 ### Reasonable security
 
-**Model screening of untrusted content (#273) blocks 1.0.** Everything untrusted that reaches an agent (comments, review text, CI logs, fetched pages, dependency files) is screened by a model, Jev first and then Haiku, measured on fact's own inputs ([security](security.md)).
-
 **Project isolation blocks external users** ([project isolation](project-isolation.md)). Its last part is that fact computes for no project, so no runner reaches another project's namespace: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
 
 The rest of the bar for a hosted, publicly readable factory that runs maintainers' issues:
@@ -81,6 +79,8 @@ fact's own project is public on production. What an anonymous viewer reads is sc
 The goal is a public project that takes issues and PRs from strangers, and a public site and API that survive bots. The strategy is in [security](security.md).
 
 - A maintainer approves an outsider's issue text, instead of runs taking maintainers' issues only. The text is pinned when the task is marked ready, and held again when an outsider edits it. `no issue`
+- A workflow for outsiders' PRs. `no issue`
+- Outsiders' text is screened by a classifier model, the best one for its price when the work starts, measured on fact's own inputs. Built with the first feature that reads that text ([security](security.md)). #273
 
 ### Reliability
 
