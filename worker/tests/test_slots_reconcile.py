@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any
 
-from fact.worker.machine_slots import MachineSlots
+from fact.worker.machine_slots import RECONCILE_OPEN_S, RECONCILE_S, MachineSlots
 from fact.worker.slots import Slots
 from temporalio.client import WorkflowExecutionStatus
 from temporalio.service import RPCError, RPCStatusCode
@@ -60,3 +60,28 @@ async def test_a_held_run_is_looked_for_in_each_namespace_its_pools_runs_live_in
     await restarted.reconcile()
 
     assert restarted.held == {"edit": "wf-edit", "own": "wf-own"}  # only the one no namespace has is freed
+
+
+async def test_a_closed_run_s_slot_is_freed_within_the_hour_while_others_are_free_and_at_once_when_full(
+    tmp_path: Path,
+) -> None:
+    """A failed run named as held keeps its sandbox: the runner's cleanup reads the slots files."""
+    now = [0.0]
+    machine = MachineSlots(2, clock=lambda: now[0])
+    closed = _Temporal({"wf-1": WorkflowExecutionStatus.FAILED, "wf-2": WorkflowExecutionStatus.FAILED})
+    slots = Slots(POOL, machine, tmp_path / "slots.json", [closed])  # type: ignore[list-item]
+    await machine.reconcile_when_due()
+    slots.claim("r1", "wf-1")
+
+    now[0] = RECONCILE_S
+    await machine.reconcile_when_due()
+    assert set(slots.held) == {"r1"}  # a slot is free: no hurry
+    now[0] = RECONCILE_OPEN_S
+    await machine.reconcile_when_due()
+    assert slots.held == {}
+
+    slots.claim("r1", "wf-1")
+    slots.claim("r2", "wf-2")
+    now[0] += RECONCILE_S
+    await machine.reconcile_when_due()
+    assert slots.held == {}

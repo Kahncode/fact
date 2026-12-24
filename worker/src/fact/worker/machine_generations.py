@@ -26,8 +26,7 @@ from pathlib import Path
 from fact.core import generations
 from fact.core.capacity import HEARTBEAT_S
 from fact.core.logging import get_logger
-from fact.core.runner_home import HEARTBEATS_SUBDIR
-from fact.worker.runner_pools import SLOTS_SUBDIR
+from fact.core.runner_home import HEARTBEATS_SUBDIR, SLOTS_SUBDIR, SOURCE_OWNER
 
 log = get_logger(__name__)
 
@@ -38,7 +37,7 @@ FRESH = timedelta(seconds=2 * HEARTBEAT_S)
 
 def heartbeat_path(data_dir: Path, generation: str | None) -> Path:
     """Where a generation's runner writes its last heartbeat (`capacity.Advertiser`), which `fact runner status` reads."""
-    return data_dir / HEARTBEATS_SUBDIR / f"{generation or 'source'}.json"
+    return data_dir / HEARTBEATS_SUBDIR / f"{generation or SOURCE_OWNER}.json"
 
 
 class MachineGenerations:

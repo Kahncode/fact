@@ -124,7 +124,7 @@ It connects to the Temporal that `GET /api/v1/version` names (address, certifica
 
 ### What a runner removes by itself
 
-A runner removes what drained versions and ended runs leave, with nobody at the machine and no database (`drained_cleanup.py`, `leftovers.py`). This works the same in an installed runner and in one run from a checkout, for what each holds.
+A runner removes what drained versions and ended runs leave, with nobody at the machine and no database (`drained_cleanup.py`, `leftovers.py`). This works the same in an installed runner and in one run from a checkout, for what each holds, except the kept sandboxes below.
 
 Once a generation is drained and none of its workers is alive, the supervisor deletes its record. A pass then removes what no remaining generation names:
 
@@ -141,6 +141,18 @@ A version, pin or checkout that no record names yet is kept for an hour after it
 Why the hour: a version being installed, or prepared again for a rollback, is not recorded yet. Another factory on the same machine may also be loading an image this one no longer names.
 
 A runner also removes the workspace of each run that ended over 7 days ago: its folder, container and volume (`ended_workspaces.py`). It asks `POST /api/v1/runner/ended-runs` about the runs it holds a workspace of. The API names those of the runner's own pools that ended, and when, by its own clock. A run it does not name (open, unknown, another pool's) keeps its workspace, as does every run while the API cannot be asked.
+
+An installed runner also removes each kept sandbox by itself, with no call to the API (`kept_sandboxes.py`): what carries the label `fact.run` (a run's containers and volume) or `fact.light` (a shared light container and its volume), once no run going on the runner holds it and it has been idle for 3 days. A name without the label is never enough.
+
+- **Held** is read from the slots files (`run/slots/`) of the generations left. A shared light container is held by the runs whose session folders it has. When a slots file cannot be read, every sandbox stays. The worker frees the slot of a run that ended without a teardown within the hour ([runners](runners.md#slots-on-the-machine)), so a failed run does not hold its sandbox for ever.
+- **Idle** counts from the container's last state change: made, started or ended, whichever is latest. A shared light container's counts from its last session too, and a volume's without a container from when it was made.
+- A shared light container goes under the lock its start takes, so no session starts in it meanwhile. One whose lock is taken waits for the next pass.
+
+Only an installed runner does this. Why: a runner run from a checkout is on a developer's machine, where another factory's runs may share its Docker, and their slots are in another data folder.
+
+Last in the pass, on [rootless Docker](../spec/connecting-a-runner.md#docker-on-a-linux-server) alone, it prunes Docker's build cache (`build_cache.py`), as the worker does after it built images ([sandboxes](sandboxes.md#built-again-after-a-week)). It is two `docker builder prune --force` (`fact.core.docker_build_cache`): what went unused for a week, then the oldest beyond 20 GB, with the size flag the installed Docker names in its help (`--max-used-space`, else `--keep-storage`). Why two: Docker applies the limits of one prune together, so it would keep old records while the cache is under 20 GB. Docker Desktop's and a system daemon's cache is never pruned.
+
+Each removal, and each prune that freed something, is logged with the space it freed.
 
 The supervisor deletes records on its loop. The removals run in a thread of their own, one pass at a time, every 10 minutes and as soon as a generation was forgotten. A slow removal therefore holds neither the loop nor a new version's start. Heartbeats are the workers' own.
 
@@ -257,7 +269,7 @@ Images are listed before the pins are read. A worker builds an image only once i
 
 It also removes what an interrupted run of fact's own Docker tests left over an hour ago: the containers of a `fact-test/` image, their volumes and the image (`fact.cli.sandbox_test_leftovers`). The database does not know their run ids, and an unknown run's sandbox is otherwise kept.
 
-Docker's build cache is never pruned: its records carry no label, so a prune would also remove the cache of other projects.
+`fact cleanup` never prunes Docker's build cache: its records carry no label, so a prune would also remove the cache of other projects. A runner on rootless Docker prunes its own ([What a runner removes by itself](#what-a-runner-removes-by-itself)).
 
 It removes each repository cache volume (`fact-repos-*`, labeled `fact.repos=true`) that no container mounts, running or stopped, and no open run can use. An open run's sandbox, its cache container and a shared light container each mount theirs. Every cache of a pool of a project with an open run (its own project or the one it works for, `fact.cli.retention.open_projects`) stays too, mounted or not.
 

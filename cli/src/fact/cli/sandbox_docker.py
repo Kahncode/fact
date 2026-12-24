@@ -5,6 +5,7 @@ It lists everything; which of it is fact's goes by its names and labels (`fact.c
 """
 
 import subprocess
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -71,6 +72,7 @@ class Volume:
     run_label: str
     tools_label: str = ""  # its `fact.tools` label: the tool a tools volume holds
     repos_label: str = ""  # its `fact.repos` label: `true` on a repository cache volume
+    light_label: str = ""  # its `fact.light` label: the pool of the shared light container named as it
 
     @property
     def run_id(self) -> str | None:
@@ -94,6 +96,17 @@ class LightContainer:
     state: str  # `running`, `exited`, ...
 
 
+@dataclass(frozen=True)
+class LabeledContainer:
+    """A container with fact's label, `fact.run` or `fact.light`, and when its state last changed."""
+
+    name: str
+    run_label: str
+    light_label: str
+    running: bool
+    changed: datetime
+
+
 def _fields(line: str, count: int) -> list[str]:
     """Split a tab-separated listing line into exactly `count` fields (an empty label prints nothing)."""
     return [*line.split("\t"), *([""] * count)][:count]
@@ -105,6 +118,15 @@ def _created(text: str) -> datetime:
         return datetime.strptime(" ".join(text.split()[:3]), "%Y-%m-%d %H:%M:%S %z")
     except ValueError as exc:
         msg = f"unreadable creation time {text!r}"
+        raise DockerError(msg) from exc
+
+
+def _moment(text: str) -> datetime:
+    """Parse a time `docker inspect` gives (RFC 3339, up to nanoseconds)."""
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError as exc:
+        msg = f"unreadable time {text!r}"
         raise DockerError(msg) from exc
 
 
@@ -129,6 +151,10 @@ class DockerCli:
             )
             raise DockerError(msg)
         return [line for line in result.stdout.splitlines() if line.strip()]
+
+    def output(self, args: Sequence[str]) -> str:
+        """Return what `docker <args>` prints."""
+        return "\n".join(self._docker(*args))
 
     def check(self) -> None:
         self._docker("info", "--format", "{{.ServerVersion}}")
@@ -167,7 +193,40 @@ class DockerCli:
 
     def volumes(self) -> list[Volume]:
         fmt = f'{{{{.Name}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Label "{LABEL_TOOLS}"}}}}\t{{{{.Label "{LABEL_REPOS}"}}}}'
-        return [Volume(*_fields(line, 4)) for line in self._docker("volume", "ls", "--format", fmt)]
+        fmt += f'\t{{{{.Label "{LABEL_LIGHT}"}}}}'
+        return [Volume(*_fields(line, 5)) for line in self._docker("volume", "ls", "--format", fmt)]
+
+    def labeled_containers(self) -> list[LabeledContainer]:
+        """Return each run's and shared light container, by its label alone, with when it was last made, started or ended."""
+        labels = f'{{{{.Label "{LABEL_RUN}"}}}}{{{{.Label "{LABEL_LIGHT}"}}}}'
+        rows = [
+            _fields(line, 2) for line in self._docker("ps", "--all", "--no-trunc", "--format", f"{{{{.ID}}}}\t{labels}")
+        ]
+        ids = [container for container, label in rows if label]
+        if not ids:
+            return []
+        fmt = f'{{{{.Name}}}}\t{{{{index .Config.Labels "{LABEL_RUN}"}}}}\t{{{{index .Config.Labels "{LABEL_LIGHT}"}}}}'
+        fmt += "\t{{.State.Running}}\t{{.Created}}\t{{.State.StartedAt}}\t{{.State.FinishedAt}}"
+        found = []
+        for line in self._docker("container", "inspect", "--format", fmt, *ids):
+            name, run, light, running, *times = _fields(line, 7)
+            changed = max(_moment(text) for text in times)
+            found.append(LabeledContainer(name.removeprefix("/"), run, light, running == "true", changed))
+        return found
+
+    def volumes_created(self, names: Iterable[str]) -> dict[str, datetime]:
+        """Return when each of the volumes was made."""
+        if not (names := list(names)):
+            return {}
+        rows = self._docker("volume", "inspect", "--format", "{{.Name}}\t{{.CreatedAt}}", *names)
+        return {name: _moment(at) for name, at in (_fields(row, 2) for row in rows)}
+
+    def sizes(self) -> dict[str, str]:
+        """Return what each container (its own layer) and volume takes on the disk, by name: Docker measures them all."""
+        fmt = "{{range .Containers}}{{.Names}}\t{{.Size}}{{println}}{{end}}"
+        fmt += "{{range .Volumes}}{{.Name}}\t{{.Size}}{{println}}{{end}}"
+        rows = [_fields(line, 2) for line in self._docker("system", "df", "--verbose", "--format", fmt)]
+        return {name: size.partition(" (")[0] for name, size in rows}
 
     def mounted_volumes(self) -> set[str]:
         """Return the name of every volume a container mounts, running or stopped (Docker's `dangling=false`)."""

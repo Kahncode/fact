@@ -9,53 +9,41 @@ nothing used it for `interactive.idle_stop`, it is stopped (`stop_idle`); the ne
 end runs `END_SESSION` there (`end_session`): its agent processes end and its folder goes. A runner that starts removes
 the folders of runs that ended (`sweep`), starting a stopped container to reach them (after a reboot).
 
-The container's lock on the runner's disk (`workspace_files.cache_lock`, beside the marker's folder) makes the start and
-the idle stop take turns, so a session prepared meanwhile is never stopped under it.
+The container's lock on the runner's disk (`light_sandbox.lock_file`, beside the marker) makes the start, the idle stop
+and the removal of one unused for days (`fact.cli.kept_sandboxes`) take turns, so a session prepared meanwhile never loses
+its container.
 """
 
 from collections.abc import Awaitable, Callable, Collection
 from pathlib import Path, PurePosixPath
 
-from fact.core.light_sandbox import END_SESSION, LABEL_LIGHT, SESSIONS
+from fact.core.light_sandbox import END_SESSION, LABEL_LIGHT, SESSIONS, last_used, lock_file, used_file
 from fact.core.logging import get_logger
 from fact.worker.runners import docker_cli
 from fact.worker.runners.base import RunnerError
 from fact.worker.runners.docker_cache import run
 from fact.worker.runners.docker_cli import SH, WORKSPACE
-from fact.worker.runners.workspace_files import cache_lock, is_run_id, run_lock
+from fact.worker.runners.workspace_files import is_run_id, run_lock
 from filelock import AsyncFileLock
 
 log = get_logger(__name__)
 
-USED_DIR = ".light"  # under `workspaces_dir`: when each shared container was last used
 _LIST = 'ls -1A "$0"'
 
 SetUp = Callable[[str], Awaitable[None]]  # fact's own set-up of a new container (its git checked, the agent's helper)
 Ended = Callable[[str], Awaitable[bool]]  # whether a run (by id) has ended
 
 
-def _used(lock_dir: Path, container: str) -> Path:
-    return lock_dir / USED_DIR / container
-
-
 def mark_used(lock_dir: Path, container: str, now: float) -> None:
     """Record that a session used the container at `now` (epoch seconds)."""
-    path = _used(lock_dir, container)
+    path = used_file(lock_dir, container)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(repr(now), encoding="utf-8")
 
 
-def last_used(lock_dir: Path, container: str) -> float | None:
-    """Return when a session last used the container; None when the runner has no record of it."""
-    try:
-        return float(_used(lock_dir, container).read_text(encoding="utf-8"))
-    except OSError, ValueError:
-        return None
-
-
 def lock(lock_dir: Path, container: str) -> AsyncFileLock:
-    """Return the container's lock: its start and its idle stop take turns."""
-    return cache_lock(lock_dir / USED_DIR / container)
+    """Return the container's lock: its start, its idle stop and its removal take turns."""
+    return AsyncFileLock(lock_file(lock_dir, container))
 
 
 async def state(container: str) -> str | None:
