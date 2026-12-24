@@ -29,6 +29,7 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
     open_runs: 0,
     quiet: false,
     first_sync_requested: false,
+    starved: false,
   };
 }
 

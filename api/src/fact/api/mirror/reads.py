@@ -9,7 +9,7 @@ answer, so a rule applied to what is read answers as it would over every row:
 - `with_references`: some rows and their sub-issues, what the Tasks page shows of them.
 - `with_blockers`: some rows, their ancestors and the dependencies they wait on, what says whether a human task is due.
 - `previewed_rows`: a project's first tasks the scheduler offers, held or not, in start order, and `offered_counts` how
-  many there are: what the preview shows.
+  many there are: what the preview shows. `offering` says which projects have one at all.
 - `candidate_rows`: a page of a project's rows nothing obvious holds, in start order, what `start_next` picks from: it
   reads a few pages at most, however many tasks are ready.
 
@@ -92,6 +92,13 @@ async def offered_counts(session: AsyncSession, projects: Collection[str], *wher
         MirroredTask.project.in_(sorted(projects)), offered(), not_(running()), *where
     )
     return {str(name): int(count) for name, count in await session.execute(query.group_by(MirroredTask.project))}
+
+
+async def offering(session: AsyncSession, projects: Collection[str], *where: Condition) -> set[str]:
+    """Return those of `projects` with a task the scheduler offers (matching `where`), stopping at each one's first."""
+    first = exists().where(MirroredTask.project == Project.name, offered(), not_(running()), *where)
+    query = select(Project.name).where(Project.name.in_(sorted(projects)), first.correlate(Project))
+    return set(await session.scalars(query))
 
 
 async def candidate_rows(session: AsyncSession, project: str, *, offset: int, limit: int) -> list[MirroredTask]:

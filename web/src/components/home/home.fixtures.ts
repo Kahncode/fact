@@ -18,6 +18,7 @@ function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] 
     open_runs: 0,
     quiet: false,
     first_sync_requested: false,
+    starved: false,
     ...fields,
   };
 }

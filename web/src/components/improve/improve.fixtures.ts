@@ -167,6 +167,7 @@ export function serveImprove() {
         open_runs: 0,
         quiet: false,
         first_sync_requested: false,
+        starved: false,
       }),
     ),
     http.get("/api/v1/projects/{project}/benchmarks", ({ response }) => response(200).json(TASKS)),

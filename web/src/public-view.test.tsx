@@ -34,6 +34,7 @@ const DEMO: Schemas["ProjectDetail"] = {
   open_runs: 0,
   quiet: false,
   first_sync_requested: false,
+  starved: false,
 };
 
 type Role = "anonymous" | "viewer" | "member" | "admin";

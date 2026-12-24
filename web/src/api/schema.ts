@@ -5877,6 +5877,11 @@ export interface components {
             };
             spend?: components["schemas"]["DaySpend"] | null;
             /**
+             * Starved
+             * @default false
+             */
+            starved: boolean;
+            /**
              * Status
              * @default active
              * @enum {string}
@@ -5984,6 +5989,11 @@ export interface components {
             quiet: boolean;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
+            /**
+             * Starved
+             * @default false
+             */
+            starved: boolean;
             /**
              * Status
              * @default active

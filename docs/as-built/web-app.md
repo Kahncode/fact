@@ -109,11 +109,13 @@ The app holds one stream on `/api/v1/stream`, which sends hints that a run, step
 
 The stream names the page's topics and reopens when they change: the run on a run page, the project on a project's page, else `home`. Each also takes `notifications`, since the badge is about every project. A visitor not signed in gets the project's topic alone.
 
-Hints are coalesced and narrowed. A query refetches at most once a second, at the end of that second, so the last hint is never lost. A step hint refetches only its run's own reads and the chats list; a run hint also refetches the lists, Insights, and the open task if the run may be its.
+Hints are coalesced and narrowed. Unless said otherwise below, a query refetches at most once a second, at the end of that second, so the last hint is never lost. A step hint refetches only its run's own reads and the chats list; a run hint also refetches the lists, Insights, and the open task if the run may be its.
 
 Why: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active.
 
 Insights' numbers, on its tab and on a project's Home, wait longer: at most one refetch every 5 minutes (`INSIGHTS_COALESCE_MS`), at the end of that window, and none when the browser tab regains focus. Opening the page, or changing the period, the workflow or the version, loads them at once. Why: each load reads every run of the period, and trends over days do not move with one run ([Insights](insights.md#windows)).
+
+The list of projects refetches on a run's or a notification's hint, since either may change which projects are [starved](projects.md#a-starved-project), but at most once every 10 seconds (`PROJECTS_COALESCE_MS`), since every page shows it. One project's own reads refetch only on a project's hint.
 
 There is no replay. When the stream comes back after a loss, every query refetches at once.
 

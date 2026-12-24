@@ -14,6 +14,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import {
   COALESCE_MS,
   INSIGHTS_COALESCE_MS,
+  PROJECTS_COALESCE_MS,
   useLiveUpdates,
   usePageLiveUpdates,
 } from "@/lib/live-updates";
@@ -219,6 +220,23 @@ test("run hints refetch the insights once per 5 minutes, at the end, and the lis
   vi.advanceTimersByTime(INSIGHTS_COALESCE_MS);
   expect(live.count(insights)).toBe(1);
 });
+
+test.each(["run", "notification"])(
+  "a %s hint refetches the list of projects, whose starved ones it may change, and no project's own reads",
+  async (type) => {
+    const live = streamWithHints();
+    live.client.setQueryData(["projects"], []);
+    live.client.setQueryData(["projects", "demo"], {});
+    await live.ready();
+
+    live.send({ type, id: "1", project: "demo", run: "r1" });
+    await expect.poll(() => live.windows()).toBeGreaterThan(0);
+    vi.advanceTimersByTime(PROJECTS_COALESCE_MS);
+
+    expect(live.count(["projects"])).toBe(1);
+    expect(live.count(["projects", "demo"])).toBe(0);
+  },
+);
 
 test("after the stream was lost every query refetches at once", async () => {
   const live = streamWithHints();

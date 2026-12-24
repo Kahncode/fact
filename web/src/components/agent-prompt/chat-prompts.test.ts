@@ -25,6 +25,7 @@ const FACTS: PromptFacts = {
     open_runs: 0,
     quiet: false,
     first_sync_requested: false,
+    starved: false,
     repositories: [
       { full_name: "acme/widgets", default_branch: "trunk", merge_order: 0, role: null },
       { full_name: "acme/widgets-api", default_branch: "main", merge_order: 0, role: null },

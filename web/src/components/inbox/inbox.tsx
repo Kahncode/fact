@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { InboxSideNav, type NotificationTypeChoice } from "@/components/inbox/inbox-filters";
-import { IdleProjectRows } from "@/components/inbox/idle-projects";
 import { InboxList, Truncated } from "@/components/inbox/inbox-list";
 import { ItemPage, ItemPane } from "@/components/inbox/item-pane";
 import { NOTIFICATION_TYPE_FILTERS, type NotificationTypeFilter } from "@/components/inbox/model";
-import { useIdleProjects } from "@/components/inbox/use-idle-projects";
+import { StarvedProjectRows } from "@/components/inbox/starved-projects";
 import { useInbox, type InboxProps } from "@/components/inbox/use-inbox";
+import { useStarvedProjects } from "@/components/inbox/use-starved-projects";
 import { PageTitle, SidebarSlot, WithSidebar } from "@/components/page";
 import { Empty, Loading } from "@/components/states";
 import { ProjectAccess } from "@/lib/access";
@@ -41,7 +41,7 @@ export function Inbox(props: InboxProps) {
   const { project, selected } = props;
   const inbox = useInbox(props);
   const { item, detail, narrow, found } = inbox;
-  const idle = useIdleProjects(project);
+  const starved = useStarvedProjects(project);
   const title = <PageTitle title="Inbox" />;
   const pane = <Opened inbox={inbox} project={project} />;
 
@@ -53,7 +53,7 @@ export function Inbox(props: InboxProps) {
     );
   }
   // Nothing open at all: no controls, no list and no pane, only the sketch, across the whole width.
-  if (found.list.data?.length === 0 && !item.opened && idle.length === 0) {
+  if (found.list.data?.length === 0 && !item.opened && starved.length === 0) {
     return (
       <>
         {title}
@@ -66,7 +66,7 @@ export function Inbox(props: InboxProps) {
     );
   }
   const sidebar = <Controls inbox={inbox} />;
-  const items = <Items inbox={inbox} project={project} selected={selected} idle={idle} />;
+  const items = <Items inbox={inbox} project={project} selected={selected} starved={starved} />;
   if (narrow) {
     return (
       <WithSidebar title={title} sidebar={sidebar}>
@@ -97,29 +97,29 @@ function Controls({ inbox: { controls, found } }: { inbox: InboxState }) {
   );
 }
 
-/** The list: the projects running nothing, then every row; across projects each names its own. */
+/** The list: the starved projects, then every row; across projects each names its own. */
 function Items({
   inbox: { controls, found, stored, cursor, open, nameOf },
   project,
   selected,
-  idle,
+  starved,
 }: {
   inbox: InboxState;
   project: string | undefined;
   selected: number | undefined;
-  idle: ReturnType<typeof useIdleProjects>;
+  starved: ReturnType<typeof useStarvedProjects>;
 }) {
   const { notificationType, setNotificationType } = controls;
   const all = notificationType === "all";
   return (
     <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
-      <IdleProjectRows projects={idle} showProject={project === undefined} />
+      <StarvedProjectRows projects={starved} showProject={project === undefined} />
       <InboxList
         list={found.list}
         rows={found.rows}
         taskOf={found.taskOf}
         empty={emptyText(notificationType)}
-        hideEmpty={idle.length > 0 && all}
+        hideEmpty={starved.length > 0 && all}
         onClear={
           all
             ? undefined

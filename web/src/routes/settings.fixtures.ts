@@ -42,6 +42,7 @@ function project(
     open_runs: openRuns,
     quiet: false,
     first_sync_requested: false,
+    starved: false,
     held: [],
     settings: SETTINGS,
     settings_error: null,

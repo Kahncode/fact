@@ -5872,6 +5872,11 @@
               }
             ]
           },
+          "starved": {
+            "default": false,
+            "title": "Starved",
+            "type": "boolean"
+          },
           "status": {
             "default": "active",
             "enum": [
@@ -6134,6 +6139,11 @@
             },
             "title": "Repositories",
             "type": "array"
+          },
+          "starved": {
+            "default": false,
+            "title": "Starved",
+            "type": "boolean"
           },
           "status": {
             "default": "active",
