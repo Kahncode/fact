@@ -5,7 +5,8 @@
   const I = IMPROVE;
   const NAME = "verify_tool";
   const DESCRIPTION = "Give implement a verify tool with trimmed output instead of running checks by hand. Expect fewer turns and checks fixes at the same outcome; watch that review rounds do not rise.";
-  const STATES = ["Active, with a report", "Run on a task", "Run on a task refused", "Ship: several variants", "Analysis started", "Not analysed yet", "By work type", "Ended", "Member", "Public visitor", "Loading", "Error"];
+  const STATES = ["Active, with a report", "Run on a task", "Run on a task refused", "Ship: several variants", "Scoring before the analysis", "Analysis started", "Not analysed yet", "By work type", "Ended", "Member", "Public visitor", "Loading", "Error"];
+  const SCORING = "Scoring before the analysis";
   // measure, default, tool, change, interval
   const BUILT_IN = [
     ["Cost per run", "$2.54", "$2.18", "−14%", "−22% to −5%"],
@@ -23,7 +24,7 @@
     const w = who(state);
     const ended = state === "Ended";
     const ship = state === "Ship: several variants" ? { after: "picker" } : {};
-    return I.act("Run on a task", w, { icon: "start", disabled: ended }) + I.chatAct("Analyze", w, { pending: state === "Analysis started" }) + I.chatAct("Ship", w, { admin: true, disabled: ended, ...ship }) + I.chatAct("Stop", w, { admin: true, disabled: ended });
+    return I.act("Run on a task", w, { icon: "start", disabled: ended }) + I.chatAct("Analyze", w, { pending: state === "Analysis started", disabled: state === SCORING }) + I.chatAct("Ship", w, { admin: true, disabled: ended, ...ship }) + I.chatAct("Stop", w, { admin: true, disabled: ended });
   }
   const subtitle = (state) => `<span class="stack" style="gap:4px;align-items:flex-start">${state === "Ended" ? chip("queued", "Ended") : chip("running", "Active")}<span style="font-size:14px;line-height:20px;color:var(--ink)">${DESCRIPTION}</span></span>`;
 
@@ -79,7 +80,8 @@
     if (state === "Error") return errorBox(`Could not load experiment ${NAME}.`);
     const form = state.startsWith("Run on a task") ? runForm(state) : "";
     const started = state === "Analysis started" ? `<p role="status" class="cap" style="font-size:14px">Analysis started: its report shows here once recorded.</p>` : "";
-    return `${form}${started}${tiles(state, phone)}${report(state)}<section class="stack">${arms(state, phone)}</section>${forced(phone)}`;
+    const scoring = state === SCORING ? `<p role="status" class="cap" style="font-size:14px">12 runs left to score. The analysis starts by itself.</p>` : "";
+    return `${form}${scoring}${started}${tiles(state, phone)}${report(state)}<section class="stack">${arms(state, phone)}</section>${forced(phone)}`;
   }
 
   const shipMenu = `<div class="mk-float" style="top:282px;left:533px">${menu([{ group: "Keep the variant" }, { row: ["done", mono("tool")] }, { row: ["done", mono("tool_strict")] }], 256)}</div>`;

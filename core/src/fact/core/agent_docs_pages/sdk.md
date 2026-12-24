@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.31.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.31.1: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -141,7 +141,7 @@ it, whatever the step's `on_green`.
 ## `ExperimentData`
 
 ```python
-class ExperimentData(*, project: <class 'str'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: dict[str, float] = <factory>, scorers: list[str] = <factory>, arms: list[fact.core.experiment_stats.ArmSummary] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None
+class ExperimentData(*, project: <class 'str'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: dict[str, float] = <factory>, scorers: list[str] = <factory>, arms: list[fact.core.experiment_stats.ArmSummary] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>, unscored: dict[str, int] = <factory>) -> None
 ```
 
 Everything an analysis reads: the experiment's declaration, its arms, its exposed runs and sampled transcripts.

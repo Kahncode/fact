@@ -5,7 +5,7 @@ The full pass the sync service runs on its interval (`fact.api.sync.service`): o
 goes live (`fact.api.onboarding_activation`), then the end of every open run whose Temporal workflow already closed or
 is gone (`fact.api.sync.closed_runs`, a lost run's restart in `fact.api.sync.lost_runs`), then the termination of every
 open workflow no run row holds (`fact.api.sync.orphans`), then the analyses of the experiments whose `analyze` cron
-fired (`fact.api.analyses.start_due_analyses`), then `start_next` for every pool (`start_all`), so a slot that frees is
+fired, and those whose runs are all scored (`fact.api.analysis_requests`), then `start_next` for every pool (`start_all`), so a slot that frees is
 used in the same pass: the safety net for anything time-based (a usage window's reset) and for whatever the pass found
 ready.
 
@@ -16,7 +16,7 @@ hand runs too (`fact.api.sync.catch_up`) and which therefore imports none of wha
 
 from datetime import UTC, datetime
 
-from fact.api.analyses import start_due_analyses
+from fact.api.analysis_requests import start_due_analyses, start_scored
 from fact.api.benchmark_triggers import drift_due
 from fact.api.onboarding_activation import activate_waiting
 from fact.api.quiet import quiet_projects
@@ -46,6 +46,6 @@ async def sync_and_start(
     report.reconciled = await record_closed_runs(state)
     report.orphans = await terminate_orphans(state, datetime.now(UTC), quiet)
     report.drifted = await drift_due(state, datetime.now(UTC))
-    report.analyses = await start_due_analyses(state)
+    report.analyses = [*await start_due_analyses(state), *await start_scored(state)]
     report.started = [run.workflow_id for result in await start_all(state, quiet) for run in result.started]
     return report

@@ -44,7 +44,7 @@ class ExperimentConfig(_Model):
     variants: dict[str, VariantConfig] = Field(min_length=1)
     # prose for the analysis agent: what is tried, what would count as a win, what to watch
     description: str = ""
-    scorers: list[str] = []  # the scorers that score every run exposed to it, in both arms, once it ended
+    scorers: list[str] = []  # the scorers that score its exposed runs, in both arms, before each analysis
     analyze: str | None = None  # a 5-field cron (UTC): when its analysis runs on its own; None: only on demand
 
     @field_validator("scorers")

@@ -14,8 +14,8 @@ import { Button } from "@/components/ui/button";
 import { rememberChatPlace, type ChatPlace } from "@/lib/chat-place";
 import { shipMessage, stopMessage } from "@/lib/improve";
 
-// An experiment's actions (docs/spec/experiments.md, Experiments): Run on a task; Analyze, a run of fact's built-in
-// `analyze`; Ship and Stop, each an AI edit seeded with the latest report, an admin's. The last three run in fact or
+// An experiment's actions (docs/spec/experiments.md, Experiments): Run on a task; Analyze, which has the
+// experiment's scorers score the runs they never did, then starts a run of fact's built-in `analyze`; Ship and Stop, each an AI edit seeded with the latest report, an admin's. The last three run in fact or
 // with the person's agent (`AgentSplitButton`), whose prompt holds the same.
 
 type Detail = Schemas["ExperimentDetail"];
@@ -142,6 +142,18 @@ function Stop({ project, experiment, decide }: DecisionProps) {
   );
 }
 
+/** What Analyze waits for: how many runs are left to score before the analysis, which follows by itself. */
+function Scoring({ left }: { left: number }) {
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      {left === 0
+        ? "Every run is scored."
+        : `${String(left)} ${left === 1 ? "run" : "runs"} left to score.`}{" "}
+      The analysis starts by itself.
+    </p>
+  );
+}
+
 export function ExperimentActions({
   project,
   experiment,
@@ -153,6 +165,7 @@ export function ExperimentActions({
 }) {
   const analyze = useAnalyzeExperiment(project, experiment.name);
   const decide = useDecideExperiment(project, experiment.name);
+  const scoring = experiment.runs_left_to_score ?? null;
   const analysis = useAgentStart({
     label: "Analyze",
     project,
@@ -178,13 +191,15 @@ export function ExperimentActions({
           start={analysis}
           variant="secondary"
           pending={analyze.isPending}
+          disabled={scoring !== null}
         />
         <Ship project={project} experiment={experiment} decide={decide} />
         <Stop project={project} experiment={experiment} decide={decide} />
       </div>
       <ActionError error={analyze.error} what="start the analysis" />
       <ActionError error={decide.error} what="open AI edit" />
-      {analyze.data && (
+      {scoring !== null && <Scoring left={scoring} />}
+      {scoring === null && analyze.data?.run_id && (
         <p role="status" className="text-sm text-muted-foreground">
           Analysis started: its report shows here once recorded.
         </p>

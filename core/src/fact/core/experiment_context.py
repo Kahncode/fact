@@ -39,6 +39,12 @@ def _splits(arms: list[ArmSummary], read: str, title: str) -> list[str]:
     return [*lines, ""]
 
 
+def _unscored(data: ExperimentData) -> list[str]:
+    """Say how many of the runs each scorer left without a score; nothing when every run has one."""
+    left = ", ".join(f"`{name}` {count}" for name, count in data.unscored.items() if count)
+    return [f"Runs without a score, of the {len(data.runs)} below: {left}."] if left else []
+
+
 def analysis_context(data: ExperimentData) -> str:
     """Return what the analysis agent reads about the experiment, as markdown."""
     variants = ", ".join(f"`{name}` ({share:.0%})" for name, share in data.variants.items()) or "none declared now"
@@ -52,6 +58,7 @@ def analysis_context(data: ExperimentData) -> str:
             + ("" if data.declared else " It is no longer declared: its history is in its runs.")
         ),
         f"Scorers: {', '.join(data.scorers) or 'none'}.",
+        *_unscored(data),
         "",
         "## Arms",
         "",

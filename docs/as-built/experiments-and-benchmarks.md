@@ -78,22 +78,22 @@ fact ships two stock scorers, both with `sample` 0: `diff_shape`, a script measu
 
 The runner reports a version's scorers and config version when it reports the version's repositories. The API keeps each scorer in table `scorers` with an internal scorer task, `fact:<project>/scorer-<name>` ([internal tasks](internal-tasks.md)): never ready, never in the Tasks list, closed `deleted` when the scorer leaves `.fact/` and reopened when it comes back.
 
-A scorer's version is the config version of the build that ran it, so a new version starts a new series of scores. The version the runner last reported decides which runs count as scored.
+A scorer's version is the config version of the build that ran it, so a new version starts a new series of scores. It asks for none: a run already scored is not scored again because `.fact/` changed.
 
 ### Waiting runs
 
-An ended run waits for a scorer when something asks for it and the scorer's current version has not scored it. Four things ask:
+An ended run waits for a scorer when something asks for it, until that ask had it scored once, whatever the scorer's version was (`fact.api.scorer_waits`). Four things ask:
 
-- the scorer's `sample` rate, by a stable hash of scorer and run, for the runs that ended since the scorer first appeared;
-- a **Score past runs** range, for every run that ended in it (`POST /api/v1/projects/{project}/scorers/{name}/score`, a member's, audited). The last 50 ranges are kept per scorer;
-- an experiment of the project that lists the scorer, for every live run exposed to it, in both arms, whatever the `sample`;
-- the project's `benchmarks.scorers`, for every benchmark run whose fill recorded them.
+- the scorer's `sample` rate, by a stable hash of scorer and run, for the runs that ended since the scorer first appeared, until the scorer has scored them;
+- the project's `benchmarks.scorers`, for every benchmark run whose fill recorded them, as it ends, until the scorer has scored it;
+- a **Score past runs** range (`POST /api/v1/projects/{project}/scorers/{name}/score`, a member's, audited), for the runs that ended in it and that the scorer's version had not scored when the person asked, until they are scored after that. The range is stored with that moment and version. The last 50 are kept per scorer, and the same range asked again replaces the first;
+- an experiment's [analysis](#analysis) that waits for its scores, for the runs it covers that the scorer has never scored. An experiment that lists the scorer asks for nothing by itself.
 
 A scoring run is never scored, and a run that never started never waits.
 
-Waiting runs are read from state at each call, oldest ended first, at most 2,000 ended runs per call. Only the ranges are stored.
+Waiting runs are read from state at each call, oldest ended first, at most 2,000 ended runs per call. Only the ranges and the analyses asked for are stored.
 
-A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs of that version that ended `succeeded` or `nothing_to_do` were given it. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
+A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs that ended `succeeded` or `nothing_to_do` were given it (`scoring_run_targets`), whatever their version. A range or an analysis counts those started since it was asked, so asking again tries again. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
 
 ### Scoring runs
 
@@ -139,7 +139,15 @@ The agent also gets the last 12,000 bytes of a transcript from up to three runs 
 
 Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confidence of `directional`, `moderate` or `strong`, a summary and the report.
 
-**Analyze**, a member's, starts one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while its pools are full. A paused project's is not tried until it is resumed. One analysis of an experiment runs at a time.
+**Its scorers run first** (`fact.api.analysis_requests`). Asking for an analysis stores what it covers (`analysis_requests`): the experiment's runs that had ended, exposed in either arm or forced, that a scorer it lists has never scored. They wait for their scorers in the usual batches, and the analysis run starts by itself once every one is scored or out of tries. With no scorer listed, or nothing left to score, it starts at once and nothing is stored.
+
+That is checked whenever a run of the project ends and at each full sync pass, so a restart of the API loses nothing. A start that is refused is tried again at the next check.
+
+A scorer held by the failure cap or by `fact:needs-human`, or deleted, does not hold the analysis back. The analysis reads how many of its runs each scorer left without a score (`ExperimentData.unscored`), those that ended while others were scored included, and its prompt has the report say so. In a paused project no scoring run starts, so the analysis waits until the project is resumed.
+
+The experiment's page reads how many runs are left (`runs_left_to_score`, null when no analysis waits) and turns Analyze off meanwhile.
+
+**Analyze**, a member's, asks for one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while its pools are full. A paused project's is not tried until it is resumed. One analysis of an experiment is asked for at a time: Analyze answers 409 while its scoring or its run is going, and a partial unique index keeps one of two asked at the same moment.
 
 **Ship** and **Stop** are an admin's. Each starts the project's AI edit with an instruction and the latest report. Ship makes a variant the only path and removes the experiment; Stop removes the branch, the declaration, and a file that overrode the base's only for the experiment.
 
@@ -155,7 +163,7 @@ It takes any open task of the project, marked ready or not, and a person's start
 
 The run records the forced variant (`runs.forced_experiment`, `runs.forced_variant`), as Compare's runs do. Only fact's own restarts force it again (`RunStart.restart_of`, `fact.api.forced_starts`): a lost run, a breaking upgrade and the cloud upgrade's drain. A restart whose project no longer declares the variant is assigned as usual, never refused. Every other start of the task, the scheduler's after a failure included, is assigned afresh.
 
-Forced runs count in no arm and no analysis, but the experiment's scorers still score them. The experiment's page lists its newest 50 live forced runs apart from the arms, running ones included (`fact.api.forced_runs`): task, variant, status and outcome, cost, scores and whether the run reached the experiment's code (an exposure to it).
+Forced runs count in no arm and no analysis, but the experiment's scorers score them with the others, before an analysis. The experiment's page lists its newest 50 live forced runs apart from the arms, running ones included (`fact.api.forced_runs`): task, variant, status and outcome, cost, scores and whether the run reached the experiment's code (an exposure to it).
 
 ## Benchmarks
 
