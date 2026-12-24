@@ -178,4 +178,4 @@ Every worker signs in once as `fact dev` does, with a one-time code, and its sce
 
 The theme scenarios render every page the others visit, light and dark; `pnpm e2e:screens` keeps their screenshots in the git-ignored `web/e2e/.screens/`.
 
-The scenarios run at the desktop's 1280 px; a spec file of the narrow layout puts its scenarios in a 390 px window that takes taps with `test.use(PHONE)` (`e2e/phone.ts`, with `sheet` and `openMore`). `e2e/narrow.spec.ts` covers the shell's frame there.
+The scenarios run at the desktop's 1280 px; a spec file of the narrow layout puts its scenarios in a 390 px window that takes taps with `test.use(PHONE)` (`e2e/phone.ts`, with the helpers they share: `sheet`, `openMore`, `chatSwitch`, `expectFillsWindow`). `e2e/narrow.spec.ts` covers the shell's frame there.
