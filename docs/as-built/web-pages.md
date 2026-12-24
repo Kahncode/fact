@@ -136,6 +136,15 @@ Opening a chat marks it read for that person, and so does a message arriving whi
 
 New chat and New task open an empty chat, or give its prompt. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
 
+### Chats on a narrow window
+
+Below 1024 px `ChatsView` renders the list or the open chat, never both, and opens none by itself. The list scrolls with the page. An open chat takes the window's height (`FillMain`'s `fillsNarrow`), so the page does not scroll.
+
+- **The height** (`lib/use-fill-height.ts`) ends where the visual viewport does, above an open keyboard. Why not CSS alone: iOS opens its keyboard over the page and resizes no viewport unit.
+- **The header** is the shell's. `PlanHeader` gives it the title, state and cost through `useChatHead` (`lib/chat-head.ts`), and `ChatsView` declares the frame, with no bottom bar. Where the chat is, its turns and its run's link are the conversation's first line.
+- **Chat | Plan** (`plan/narrow-session.tsx`) keeps both panes mounted and laid out, the other one `invisible`, so the conversation's place and the typed message stay. The switch names the panel by the variant (Plan, Changes, Answer) with its count, none for Answer. Ask the planner about this, on a task's card, goes back to Chat with the field focused.
+- **The plan** has no tabs there: the tasks, then the spec files, each folded to its path and count of lines.
+
 ### In fact or with your agent
 
 Every button that starts a chat is an `AgentSplitButton` (`components/agent-prompt/`). Open chat, which returns to a chat already started, stays a plain button. The choice is kept in the browser (`lib/chat-place.ts`) and every split button on the page follows a change at once.

@@ -167,7 +167,7 @@ export function CreateCard({
         ) : (
           <CardBadge badge="new" />
         )}
-        <span className="min-w-0 flex-1 font-medium">{task.title}</span>
+        <span className="min-w-0 flex-1 font-medium max-lg:basis-40">{task.title}</span>
         {task.human ? (
           <StatusChip size="sm" status="waiting">
             for a person

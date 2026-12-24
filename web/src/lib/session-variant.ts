@@ -25,7 +25,9 @@ export interface SessionCopy {
   committed: string;
   /** The header's chip once the commit ended the run. */
   done: string;
-  /** The panel's name and its empty state. */
+  /** The panel's name beside Chat, on a narrow window. */
+  panel: string;
+  /** What the panel holds, and its empty state. */
   changes: string;
   noChange: string;
   noChangeWords: string;
@@ -41,6 +43,7 @@ const COMMIT_PLAN = {
   commitFailed: "The plan was not committed",
   committed: "Plan committed",
   done: "Committed",
+  panel: "Plan",
   changes: "Spec changes",
   noChange: "No spec change yet",
   noChangeWords: "Blank pages, for now.",
@@ -63,6 +66,7 @@ export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
     commitFailed: "The PR was not opened",
     committed: "PR opened",
     done: "In review",
+    panel: "Changes",
     changes: ".fact/ changes",
     noChange: "No change yet",
     noChangeWords: "Talk first, edit later.",
@@ -78,6 +82,7 @@ export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
     commitFailed: "The answer was not sent",
     committed: "Answered",
     done: "Answered",
+    panel: "Answer",
     changes: "The gate's answer",
     noChange: "No proposal yet",
     noChangeWords: "Talk first, answer later.",

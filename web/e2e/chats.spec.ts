@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { chatSwitch, expectFillsWindow, PHONE, sheet } from "./phone";
 
 // Chats against the seeded API (`scripts/seeded_chats.py`): `demo` has a planning chat in each state, Answering, Your
 // turn, Ready to commit and Draft, none opened yet, newest message first: Archive old runs (answering), Rename the
@@ -156,4 +157,117 @@ test("the old planning URLs open the chat", async ({ page }) => {
   await expect(page).toHaveURL(/\/projects\/demo\/chats\/gh%3Aexample%2Fdemo%231$/);
   await page.goto("/projects/demo/plan");
   await expect(page).toHaveURL(/\/projects\/demo\/chats\/new$/);
+});
+
+test.describe("on a phone", () => {
+  test.use(PHONE);
+
+  for (const { scope, path, list, bar } of [
+    { scope: "a project's", path: "/projects/demo/chats", list: /\/demo\/chats$/, bar: "Project" },
+    { scope: "Home's", path: "/chats", list: /\/chats$/, bar: "Home" },
+  ]) {
+    test(`${scope} Chats is the list alone; a chat opens in its place, filling the window`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      const rows = page.getByRole("list", { name: "Chats" });
+      const bottomBar = page.getByRole("navigation", { name: bar });
+      await expect(rows.getByRole("button")).toHaveText(TITLES.map((title) => new RegExp(title)));
+      await expect(page.getByRole("region", { name: "Chat", exact: true })).toHaveCount(0);
+      await expect(page).toHaveURL(list);
+      await expect(bottomBar).toBeVisible();
+
+      await rows.getByRole("button", { name: new RegExp(TITLES[1]) }).click();
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("heading", { level: 1 })).toHaveText(TITLES[1]);
+      await expect(header.getByRole("status")).toHaveText("Waiting for you");
+      await expect(header).toContainText(/demo · .* · \$/);
+      await expect(rows).toHaveCount(0);
+      await expect(bottomBar).toHaveCount(0);
+      await expect(chatSwitch(page, "Chat")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText("Should Blocked become Waiting?")).toBeInViewport();
+      const send = page.getByRole("button", { name: "Send", exact: true });
+      await expect(send).toBeInViewport({ ratio: 1 });
+      const field = page.getByRole("textbox", { name: "Message" });
+      expect(
+        await field.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
+      ).toBeGreaterThanOrEqual(16); // iOS zooms into a smaller one
+      await expectFillsWindow(page);
+
+      await header.getByRole("button", { name: "Back to Chats" }).click();
+      await expect(page).toHaveURL(list);
+      await expect(rows).toBeVisible();
+      await expect(bottomBar).toBeVisible();
+    });
+  }
+
+  test("the composer stays above the phone's keyboard", async ({ page }) => {
+    // the keyboard shrinks the visual viewport alone, as on iOS
+    await page.addInitScript(() => {
+      const visual = new EventTarget();
+      Object.assign(visual, { scale: 1, offsetTop: 0, height: window.innerHeight });
+      Object.defineProperty(window, "visualViewport", { value: visual });
+    });
+    await page.goto("/projects/demo/chats/new");
+    const send = page.getByRole("button", { name: "Send", exact: true });
+    const bottom = async () => {
+      const box = await send.boundingBox();
+      return (box?.y ?? 0) + (box?.height ?? 0);
+    };
+    await expect.poll(bottom).toBeGreaterThan(500);
+    await page.evaluate(() => {
+      Object.assign(window.visualViewport ?? {}, { height: 500 });
+      window.visualViewport?.dispatchEvent(new Event("resize"));
+    });
+    await expect.poll(bottom).toBeLessThanOrEqual(500);
+    await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+  });
+
+  test("the plan and back keeps the typed message and the conversation's place", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 420 }); // short, so the conversation scrolls
+    await page.goto("/projects/demo/chats");
+    await page.getByRole("button", { name: new RegExp(TITLES[2]) }).click();
+    const field = page.getByRole("textbox", { name: "Message" });
+    await field.fill("One more thing");
+    const pane = page.locator("[data-scroll=conversation]");
+    const place = () => pane.evaluate((element) => element.scrollTop);
+    await pane.evaluate((element) => {
+      element.scrollTop = 40;
+    });
+    expect(await place()).toBe(40);
+
+    await chatSwitch(page, /^Plan \d+$/).click();
+    await expect(page.getByRole("region", { name: "Plan" })).toBeVisible();
+    await expect(field).toBeHidden();
+    await expectFillsWindow(page);
+
+    await chatSwitch(page, "Chat").click();
+    await expect(field).toHaveValue("One more thing");
+    expect(await place()).toBe(40);
+  });
+
+  test("the `⋯` sheet holds Pause, the model and Discard; an action that is off says why", async ({
+    page,
+  }) => {
+    await page.goto("/projects/demo/chats/new");
+    const field = page.getByRole("textbox", { name: "Message" });
+    await field.fill("Not sent yet");
+    const more = page.getByRole("button", { name: "More actions" });
+    await more.click();
+    const actions = sheet(page, "More actions");
+    await expect(actions.getByRole("button", { name: "Pause" })).toBeDisabled();
+    await expect(actions.getByRole("button", { name: "Discard" })).toBeDisabled();
+    await expect(actions.getByText("Nothing exists before your first message")).toHaveCount(2);
+    await page.keyboard.press("Escape");
+
+    // the commit stays in view, off: a tap says why
+    const commit = page.getByRole("button", { name: "Commit plan" });
+    await expect(commit).toBeInViewport({ ratio: 1 });
+    await commit.locator("..").tap();
+    const why = page.locator("[data-side]").filter({ hasText: "has not finished its plan" });
+    await expect(why).toBeInViewport({ ratio: 1 });
+    await expect(field).toHaveValue("Not sent yet"); // nothing was sent
+  });
 });

@@ -4,15 +4,18 @@ import { use, type ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { StatusChip, Tag } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
+import { useChatHead } from "@/lib/chat-head";
 import { ShowProjectContext } from "@/lib/chats";
 import { formatUsd } from "@/lib/format";
+import { useNarrow } from "@/lib/narrow";
 import { isAnswered, isDiscarded } from "@/lib/planning-draft";
 import { useSessionCopy, type SessionCopy } from "@/lib/session-variant";
 import type { Status } from "@/lib/status";
 
 // The session page's header (docs/spec/ui-chats.md, Planning view; AI edit): where it is (a task's
 // planning, a project's AI edit), the title, the session's state, its cost and turns, and no action: every action is
-// docked beside Send.
+// docked beside Send. On a narrow window the shell's header says the title, state and cost (`useChatHead`), and the rest
+// is one line that scrolls with the conversation.
 
 type Run = Schemas["RunDetail"];
 type Session = Schemas["SessionStatus"];
@@ -95,10 +98,30 @@ export function PlanHeader({
   const copy = useSessionCopy();
   const showProject = use(ShowProjectContext);
   const state = ended ?? sessionState(run, session, copy);
-  const facts = [
-    session ? `${String(session.turns)} turn${session.turns === 1 ? "" : "s"}` : undefined,
-    run ? `${formatUsd(run.cost_usd)}${run.cost_unknown_steps > 0 ? " +?" : ""}` : undefined,
-  ].filter(Boolean);
+  const narrow = useNarrow();
+  const turns = session && `${String(session.turns)} turn${session.turns === 1 ? "" : "s"}`;
+  const cost = run && `${formatUsd(run.cost_usd)}${run.cost_unknown_steps > 0 ? " +?" : ""}`;
+  useChatHead({ title, state: state.words, cost });
+  const itsRun = run && (
+    <>
+      {" · "}
+      <Link
+        to="/projects/$project/runs/$runId"
+        params={{ project, runId: run.id }}
+        className="text-sage-ink hover:underline"
+      >
+        its run
+      </Link>
+    </>
+  );
+  if (narrow)
+    return (
+      <nav aria-label="Breadcrumb" className="text-xs wrap-anywhere text-muted-foreground">
+        {crumbs}
+        {turns && <span className="font-mono tabular-nums"> · {turns}</span>}
+        {itsRun}
+      </nav>
+    );
   return (
     <header className="flex flex-wrap items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -112,19 +135,10 @@ export function PlanHeader({
         </nav>
         <Heading level="page">{title}</Heading>
         <p aria-label="Session" className="text-xs text-muted-foreground">
-          <span className="font-mono tabular-nums">{facts.join(" · ")}</span>
-          {run && (
-            <>
-              {" · "}
-              <Link
-                to="/projects/$project/runs/$runId"
-                params={{ project, runId: run.id }}
-                className="text-sage-ink hover:underline"
-              >
-                its run
-              </Link>
-            </>
-          )}
+          <span className="font-mono tabular-nums">
+            {[turns, cost].filter(Boolean).join(" · ")}
+          </span>
+          {itsRun}
         </p>
       </div>
       <span role="status">

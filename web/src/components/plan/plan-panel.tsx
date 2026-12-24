@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 
+import { NarrowSession, type PanelTab } from "@/components/plan/narrow-session";
 import { PanelHandle } from "@/components/ui/panel-handle";
 import { Segmented } from "@/components/ui/segmented";
 import { StatusDot } from "@/components/ui/status-dot";
+import { useNarrow } from "@/lib/narrow";
 import { PAGE_CLASSES } from "@/lib/page";
 import { SPLIT_PX, usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 import { cn } from "@/lib/utils";
@@ -47,22 +49,27 @@ export function PlanPanel({
 }: {
   /** The panel's name: Plan, Changes. */
   label: string;
-  head: ReactNode;
+  head?: ReactNode;
   /** Thinking: the panel changes live; false: up to date; undefined: the session ended, no indicator. */
   live: boolean | undefined;
   children: ReactNode;
 }) {
   return (
-    <section aria-label={label} className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-6">
-      <div className="flex items-center gap-3">
-        {head}
-        {live !== undefined && (
-          <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-            <StatusDot status={live ? "running" : "passed"} size={8} pulse={live} />
-            {live ? "editing live" : "up to date"}
-          </span>
-        )}
-      </div>
+    <section
+      aria-label={label}
+      className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-6 max-lg:pt-4"
+    >
+      {(head !== undefined || live !== undefined) && (
+        <div className="flex items-center gap-3">
+          {head}
+          {live !== undefined && (
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+              <StatusDot status={live ? "running" : "passed"} size={8} pulse={live} />
+              {live ? "editing live" : "up to date"}
+            </span>
+          )}
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto pb-10">{children}</div>
     </section>
   );
@@ -79,22 +86,28 @@ const PLAN_PANEL: PanelType = {
 /**
  * The session page's layout (DESIGN.md, Layout): the header, the conversation and its docked composer centered in their
  * room, as wide as a page at most, and from 1280 px the side panel at the window's right edge, resizable with its drag
- * handle, each as tall as the page (`FillMain`) and scrolling on its own. Below 1280 px the panel sits under them,
- * and the composer stays clear of the version line in the window's corner.
+ * handle, each as tall as the page (`FillMain`) and scrolling on its own. From 1024 to 1280 px the panel sits
+ * under them, and the composer stays clear of the version line in the window's corner. Below, the conversation and the
+ * panel show one at a time (`NarrowSession`).
  */
 export function PlanLayout({
   header,
   conversation,
   composer,
   panel,
+  tab,
 }: {
   header: ReactNode;
   conversation: ReactNode;
   composer: ReactNode;
   panel: ReactNode;
+  /** The panel in the narrow layout's switch. */
+  tab: PanelTab;
 }) {
+  const narrow = useNarrow();
   const sized = usePanelWidth(PLAN_PANEL);
   const split = sized.windowWidth >= SPLIT_PX;
+  if (narrow) return <NarrowSession {...{ header, conversation, composer, panel, tab }} />;
   return (
     <div className="flex min-w-0 flex-col xl:flex-row">
       <div className="min-w-0 shrink-0 lg:h-(--fill) xl:flex-1">
