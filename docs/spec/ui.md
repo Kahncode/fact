@@ -107,7 +107,7 @@ Why two icons: a chat waits on you as an Inbox item does, and can hold a ready t
 
 On a narrow window the tabs are in a bottom bar ([patterns](../design/patterns.md#the-narrow-layout)).
 
-**The avatar** is the GitHub picture, else initials, or a generic icon in a local `fact dev` session. It opens the user menu: who is signed in and how; **API tokens** ([settings](ui-settings.md#api-tokens)); **Admin**, in a group of its own, for factory admins and a local `fact dev`; the theme; **Notify this device** ([notifications](notifications.md#channels)); Keyboard shortcuts; and, apart, Sign out. A user's own settings join it later.
+**The avatar** is the GitHub picture, else initials, or a generic icon in a local `fact dev` session. It opens the user menu: who is signed in and how; **API tokens** ([settings](ui-settings.md#api-tokens)); **Admin**, in a group of its own, for factory admins and a local `fact dev`; the theme; **Install fact**, where the browser can, and **Notify this device** ([notifications](notifications.md#channels)); Keyboard shortcuts; and, apart, Sign out. A user's own settings join it later.
 
 **The theme** is Light, Dark or System, kept in the browser. Light is the default whatever the system's setting. Every page works in both themes.
 
