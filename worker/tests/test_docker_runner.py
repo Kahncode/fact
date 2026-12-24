@@ -86,7 +86,8 @@ async def test_with_a_grace_the_command_inside_is_asked_to_stop(
     runner: DockerRunner, run_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     handle = await runner.prepare(_spec(run_id))
-    script = "trap 'echo stopping; exit 0' TERM; echo started; while :; do sleep 0.1; done"
+    # the loop starts no process: the signal goes to the whole group, and `sh` prints `Terminated` for a child it kills
+    script = "trap 'echo stopping; exit 0' TERM; echo started; while :; do :; done"
 
     stream = runner.exec(handle, ["sh", "-c", script], timeout=0.001, grace=30)
     lines, end = await collect_stopping_after(monkeypatch, "started", stream)
