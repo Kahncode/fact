@@ -23,7 +23,8 @@ KEPT: dict[str, frozenset[str]] = {
     "tasks": frozenset({
         "id", "key", "project", "repo", "node_id", "minimal", "title", "state", "close_reason", "closed_at",
         "created_at", "labels", "priority", "work_type", "parent", "sub_issues", "blockers", "depends_on",
-        "effective_priority", "depth", "waiting_on", "updated_at", "synced_at", "relations_synced_at", "held_for",
+        "effective_priority", "depth", "waiting_on", "gated_by", "waits_on_open", "waits_on_sub_issues",
+        "updated_at", "synced_at", "relations_synced_at", "held_for",
         "trust", "untrusted_by", "untrusted_how", "trust_held_for", "route_held_for", "route_held_build", "body",
         "prompt", "complexity", "cron", "workflow", "source_path", "due_since", "onboarding_choices",
     }),

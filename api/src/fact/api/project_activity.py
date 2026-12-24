@@ -4,7 +4,7 @@ Each project's activity, in one read rather than one per project.
 For its card on the user home and its row on the Projects page (`docs/spec/ui-home.md`, Home, and Projects and
 New project).
 
-- `running` and `next_up` are the scheduler's own answer (`fact.api.scheduler.preview`): its active runs, and the ready
+- `running` and `next_up` are the scheduler's own answer (`fact.api.scheduler_preview`): its active runs, and the ready
   tasks it would start in order (waiting only for a slot or a runner, or not at all).
 - `merged_days` counts the PRs merged on each of the last 7 UTC days (today included), by the day their change set
   merged, the change sets Insights' change sets merged per day finds (`fact.api.insight_merges`), counting each PR;
@@ -15,24 +15,26 @@ New project).
 What needs you is not here: the UI counts it from the open notifications it already reads for the inbox.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
+from fact.api.mirror.reads import offered_counts
 from fact.api.run_predicates import FAILED
-from fact.api.scheduler import preview
+from fact.api.scheduler_preview import WAITING_TURN, SchedulerPreview, preview
+from fact.api.task_facts import run_held
+from fact.api.task_groups import startable
 from fact.core.db import byte_order
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.scheduler import Hold
+from fact.core.settings import Settings
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
 DAYS = 7
-_WAITING_TURN = {None, Hold.CAP, Hold.RUNNERS}  # what only delays a task the scheduler would start
 
 
 class DayMerged(BaseModel):
@@ -99,14 +101,25 @@ async def _runs(session: AsyncSession, start: datetime) -> dict[int, tuple[int, 
     return found
 
 
-async def _scheduler(state: State) -> tuple[dict[str, int], dict[str, int]]:
+async def _past_the_preview(settings: Settings, session: AsyncSession, planned: SchedulerPreview) -> dict[str, int]:
+    """Count the tasks next up past the ones the preview reads, in each project that has more and would start one."""
+    longer = {load.project for load in planned.projects if load.more_ready}
+    # what holds a task and is not its own holds its whole project
+    held = {e.task.project for e in planned.tasks if e.hold not in WAITING_TURN and e.hold != e.task.task_hold}
+    if not (projects := longer - held):
+        return {}
+    capped, chats = await run_held(session, settings.concurrency.max_failed_runs, projects)
+    counts = await offered_counts(session, projects, startable(capped, chats))
+    read = Counter(e.task.project for e in planned.tasks if e.task.task_hold is None)
+    return {name: count - read[name] for name, count in counts.items()}
+
+
+async def _scheduler(settings: Settings, session: AsyncSession) -> tuple[dict[str, int], dict[str, int]]:
     """Per project name, its active runs and its ready tasks next up."""
-    planned = await preview(state)
+    planned = await preview(settings, session)
     running = {load.project: load.active for load in planned.projects}
-    next_up: dict[str, int] = defaultdict(int)
-    for entry in planned.tasks:
-        if entry.hold in _WAITING_TURN:
-            next_up[entry.task.project] += 1
+    next_up = Counter(await _past_the_preview(settings, session, planned))
+    next_up.update(entry.task.project for entry in planned.tasks if entry.hold in WAITING_TURN)
     return running, next_up
 
 
@@ -121,7 +134,7 @@ async def project_activity(
         query = query.where(Project.id.in_(project_ids))
     projects = (await session.execute(query)).all()
     merged, last, runs = await _merged(session, start), await _last_merged(session), await _runs(session, start)
-    running, next_up = await _scheduler(state)
+    running, next_up = await _scheduler(state.settings, session)
     found = []
     for project_id, name in projects:
         failed, cost, unknown = runs.get(project_id, (0, Decimal(0), 0))

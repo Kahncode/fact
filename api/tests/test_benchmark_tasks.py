@@ -104,7 +104,7 @@ async def test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again(
     assert [b["key"] for b in listed] == [key]
     assert acme_github.requests == seen  # read from the copy alone: nothing of the original
     tasks = await client.get(f"/api/v1/projects/{PROJECT}/tasks", params={"scope": "all"})
-    assert key not in [t["key"] for t in tasks.json()]  # never in the Tasks list
+    assert key not in [t["key"] for t in tasks.json()["tasks"]]  # never in the Tasks list
 
 
 async def test_a_benchmark_task_written_by_hand_names_every_base_and_deletes_keeping_its_history(

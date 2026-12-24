@@ -28,7 +28,7 @@ def github() -> MirrorGitHub:
 
 
 async def _tasks(client: AsyncClient) -> dict[str, dict[str, Any]]:
-    return {t["key"]: t for t in (await client.get(TASKS)).json()}
+    return {t["key"]: t for t in (await client.get(TASKS)).json()["tasks"]}
 
 
 async def _held(client: AsyncClient) -> dict[str, dict[str, Any]]:

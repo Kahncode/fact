@@ -22,11 +22,10 @@ import { CLOSED_STATUSES, FILTER_STATUSES, STATUS_LABELS } from "@/lib/task-stat
 import { useSettled } from "@/lib/use-settled";
 
 // All tasks' toolbar, as the Runs page's filters: a search, the Open / Closed toggle and filter fields over fact's own
-// fields and labels, applied in the page as the list is fact's copy; a notice under it sends the same search to the
+// fields and labels, applied by the API to fact's copy of the tasks; a notice under it sends the same search to the
 // task tracker for everything else. Status is a select like the others, one option per task state
 // (`@/lib/task-status`), All first; Done and Closed list the closed tasks. The Finished view has the same toolbar
-// without the toggle, the Status filter and the order (its tasks are closed, newest closed first), its filters applied
-// by the API. On a narrow window the filters and the order open in a sheet (`FiltersSheet`), over the same URL.
+// without the toggle, the Status filter and the order (its tasks are closed, newest closed first). On a narrow window the filters and the order open in a sheet (`FiltersSheet`), over the same URL.
 
 /** Open or closed tasks, each with its count. */
 function OpenClosed({
@@ -67,7 +66,7 @@ function OpenClosed({
 interface ToolbarProps {
   search: TasksSearch;
   counts: { open: number; closed: number } | undefined;
-  /** The Label filter's choices (`labelChoices`). */
+  /** The Label filter's choices (`taskLabelsQuery`). */
   labels: readonly string[];
   onChange: (search: TasksSearch) => void;
   /** The Finished view's: no Open / Closed toggle, state or order. */
@@ -116,7 +115,14 @@ function FilterFields({ search, counts, labels, onChange, finished = false }: To
           }}
         />
       )}
-      <FilterSelect label="Label" value={search.label} options={labels} onChange={set("label")} />
+      <FilterSelect
+        label="Label"
+        value={search.label}
+        options={
+          search.label && !labels.includes(search.label) ? [...labels, search.label] : labels
+        }
+        onChange={set("label")}
+      />
       <FilterSelect label="Type" value={search.type} options={TASK_TYPES} onChange={set("type")} />
       <FilterSelect
         label="Complexity"

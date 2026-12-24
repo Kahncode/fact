@@ -183,7 +183,8 @@ function closedStatus(task: Task): TaskStatus {
 }
 
 /** An open task the queue does not place: read from its API state alone. */
-function stateStatus(task: Task, blocks: readonly string[]): TaskStatus {
+function stateStatus(task: Task): TaskStatus {
+  const blocks = task.blocks ?? [];
   switch (task.state) {
     case "idea":
       return status("idea");
@@ -221,15 +222,8 @@ export function isScheduleOff(task: Pick<Task, "labels" | "schedule">): boolean 
   );
 }
 
-/**
- * The task's state. `after` places a held task in Next up optimistically, once the tasks it names finish; `blocks`
- * are the open tasks waiting on a planned one.
- */
-export function taskStatus(
-  task: Task,
-  after?: readonly string[],
-  blocks: readonly string[] = [],
-): TaskStatus {
+/** The task's state. `after` places a held task in Next up optimistically, once the tasks it names finish. */
+export function taskStatus(task: Task, after?: readonly string[]): TaskStatus {
   if (task.state === "closed") return closedStatus(task);
   const run = task.last_run;
   // a chat never releases a hold: a held task's open planning run leaves it Needs you, with its held card
@@ -244,56 +238,16 @@ export function taskStatus(
   }
   if (task.queue === "running") return status("running", text("starting"));
   if (task.state === "idea") return status("idea");
-  if (after) return status("ready", { lineType: "after", keys: after });
+  if (after?.length) return status("ready", { lineType: "after", keys: after });
   if (task.queue === "next") {
-    return status(
-      "ready",
-      task.position ? { lineType: "position", position: task.position } : undefined,
-    );
+    // past the first ones the scheduler's preview reads, its place is not computed
+    const place = task.position;
+    return status("ready", place ? { lineType: "position", position: place } : text("in queue"));
   }
   if (task.queue === "held") return heldStatus(task);
   // a scheduled task waiting for its next fire is on (Ready) unless a person switched it off (Planned)
   if (task.schedule && (task.queue === "not_ready" || task.state === "planned")) {
     return isScheduleOff(task) ? status("planned") : status("ready");
   }
-  return stateStatus(task, blocks);
-}
-
-/** The held groups of the Queue view, in the order a person can act on them first. */
-export const HELD_GROUPS = [
-  "Needs you",
-  "Waiting on other tasks",
-  "Parents with open sub-issues",
-  "Parent not ready",
-  "Chat open",
-  "Paused",
-  "Incompatible fact version",
-  "Held by a factory problem",
-  "Not started yet",
-] as const;
-
-/** The held group a held task is listed under. */
-export function heldGroup(task: Task): (typeof HELD_GROUPS)[number] {
-  switch (task.task_hold ?? task.hold) {
-    case "needs_human":
-    case "failure_cap":
-      return "Needs you";
-    case "dependency":
-      return isParentAtWork(task, task.waiting_on ?? [])
-        ? "Parents with open sub-issues"
-        : "Waiting on other tasks";
-    case "parent":
-      return "Parent not ready";
-    case "chat_open":
-      return "Chat open";
-    case "paused":
-    case "budget":
-      return "Paused";
-    case "incompatible":
-      return "Incompatible fact version";
-    case "factory":
-      return "Held by a factory problem";
-    default:
-      return "Not started yet";
-  }
+  return stateStatus(task);
 }

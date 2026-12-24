@@ -23,8 +23,8 @@ class MirroredTask(Base):
 
     A full row is an issue carrying a `fact:*` label in a project's task repository (or an internal task); a
     `minimal` row is an issue a full row references (parent, sub-issue, blocker, `Depends on`), kept for its state.
-    Keys are compared case-insensitively. `effective_priority` and `waiting_on` are stored, recomputed whenever a task
-    or one it depends on changes (`fact.api.mirror.compute`).
+    Keys are compared case-insensitively. `effective_priority`, `waiting_on`, `gated_by` and the `waits_on_*` are stored,
+    recomputed whenever a task or one it depends on changes (`fact.api.mirror.compute`).
     """
 
     __tablename__ = "tasks"
@@ -55,6 +55,11 @@ class MirroredTask(Base):
     effective_priority: Mapped[str] = mapped_column(String(10), default="medium")
     depth: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # unused, kept: dropping it would break
     waiting_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # dependencies not done, in order
+    gated_by: Mapped[str | None] = mapped_column(String(300))  # an issue's nearest ancestor not marked ready
+    # what a query cannot read of `waiting_on` (None: not computed yet): whether one of them is still open (the others
+    # closed without completing), and whether all of them are its own open sub-issues
+    waits_on_open: Mapped[bool | None] = mapped_column(Boolean)
+    waits_on_sub_issues: Mapped[bool | None] = mapped_column(Boolean)
     updated_at: Mapped[datetime | None] = _ts()  # the tracker's
     synced_at: Mapped[datetime | None] = _ts()  # last written from the tracker
     relations_synced_at: Mapped[datetime | None] = _ts()  # relations last read; None: read it first

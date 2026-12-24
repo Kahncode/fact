@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { TasksPage } from "@/routes/tasks";
-import { task } from "@/test/fixtures";
+import { task, taskPage } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -61,7 +61,7 @@ const ISSUE = task({ title: "An issue" });
 test("the Scheduled view, between Queue and All tasks, lists each scheduled task's cron, next fire, last run and status", async () => {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json([ISSUE, WEEKLY, NIGHTLY]),
+      response(200).json(taskPage([ISSUE, WEEKLY, NIGHTLY])),
     ),
   );
   renderWithRouter(
@@ -130,7 +130,7 @@ test("a running task comes first, then a due one, each saying so in its status a
   });
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json([WEEKLY, NIGHTLY, due, running]),
+      response(200).json(taskPage([WEEKLY, NIGHTLY, due, running])),
     ),
   );
   renderWithRouter(

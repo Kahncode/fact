@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { StepTasks } from "@/components/run/step-tasks";
-import { step, task } from "@/test/fixtures";
+import { step, task, taskPage } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -19,14 +19,16 @@ const FILED = step({
 test("lists the tasks a step created and edited, apart, each linking to its page and its tracker", async () => {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json([
-        task({
-          key: "gh:acme/widget#9",
-          title: "Drop the unused types module",
-          url: "https://github.com/acme/widget/issues/9",
-        }),
-        task({ key: "gh:acme/widget#3", title: "Document the widget route", url: null }),
-      ]),
+      response(200).json(
+        taskPage([
+          task({
+            key: "gh:acme/widget#9",
+            title: "Drop the unused types module",
+            url: "https://github.com/acme/widget/issues/9",
+          }),
+          task({ key: "gh:acme/widget#3", title: "Document the widget route", url: null }),
+        ]),
+      ),
     ),
   );
   renderWithRouter(<StepTasks step={FILED} project="widget" />);

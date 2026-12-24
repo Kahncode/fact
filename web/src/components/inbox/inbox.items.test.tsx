@@ -36,9 +36,7 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   );
   renderWithRouter(<OpenInbox />);
 
-  fireEvent.click(
-    await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
-  );
+  // the first item opens by itself on a wide window
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   expect(await within(pane).findByRole("link", { name: /^Run/ })).toHaveAttribute(
     "href",

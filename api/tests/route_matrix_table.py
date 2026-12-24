@@ -75,6 +75,8 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm"): Rule.PROJECT_ADMIN,
     ("POST", "/api/v1/projects/{project}/resume"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/runs"): Rule.ANON_READ,
+    ("GET", "/api/v1/projects/{project}/task-labels"): Rule.ANON_READ,
+    ("GET", "/api/v1/projects/{project}/task-queue"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/tasks"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/tasks/{key:path}"): Rule.ANON_READ,
     ("PATCH", "/api/v1/projects/{project}/tasks/{key:path}/labels"): Rule.WRITE,

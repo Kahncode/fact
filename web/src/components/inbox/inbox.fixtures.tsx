@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
-import { notification, runDetail, step, task } from "@/test/fixtures";
+import { notification, runDetail, step, task, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // The Inbox's tests share this: an API holding their items, and the Inbox open on one.
@@ -93,7 +93,9 @@ export function serve(items: Item[]) {
     http.get("/api/v1/runs/{run_id}", ({ params, response }) =>
       response(200).json(runDetail({ id: params.run_id })),
     ),
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([TASK])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([TASK])),
+    ),
     http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
       response(200).json({
         ...TASK,
@@ -135,7 +137,9 @@ export function serveFiled(fields: Partial<Schemas["TaskDetail"]>) {
   const dropped: unknown[] = [];
   const detail = { ...TASK, body: "", acceptance_criteria: [], runs: [], needs: null, ...fields };
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([detail])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([detail])),
+    ),
     http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
       response(200).json(detail),
     ),

@@ -78,7 +78,7 @@ A project's candidates are its first 10 tasks that nothing holds, read from the 
 
 The mirror is read narrowly (`api/src/fact/api/mirror/reads.py`). `start_next` reads its project's candidates a page of 20 at a time, in start order, with a `LIMIT` (`candidate_rows`). SQL leaves out what holds a task by itself: not ready, not trusted, `fact:needs-human`, a dependency not done, a run in progress. The rest is decided in Python on the page: an internal task's own rules, an ancestor not ready (its ancestors are read a generation at a time), the failure cap and a [chat open on it](task-holds.md#a-chat-open-on-a-ready-task) (the runs of the page's tasks alone). It stops once it has 10, or after 10 pages: a project whose first 200 such rows are all held that way offers nothing this time and logs `candidates_scan_capped`. The scheduler need not be perfect, but a pass must cost the same however many tasks are ready. A project its pause, budget or `fact` range holds is not read at all.
 
-The preview and the Tasks page still read every ready task of their projects (`ready_rows`), with their ancestors and runs; the Tasks page reads only the project's rows in the states it lists, with the rows they reference.
+The preview reads each project's first 50 ready tasks (`PREVIEWED`, `previewed_rows`), held ones included, with their ancestors and runs, decides their holds the same way, and counts the project's others (`offered_counts`). The [task lists](task-lists.md) read a page.
 
 Why: reading every row of the mirror and every run, on each `start_next`, each preview and each Tasks page view, grew with every closed task of every project. On the hosted factory it was most of the database's egress.
 
@@ -158,8 +158,10 @@ In a dev environment, `fact scheduler off` stops new tasks and `on` fills every 
 
 - For each pool: its priority, cap, active runs, slots held, pause, connected runners and why they take no new run.
 - The runs asking for a slot, oldest first, each with the pool it would get, or what holds it.
-- Every ready task in start order, with the pool it would get, or what holds it. One whose [`route` call](run-start.md#a-kept-call) has not been read yet says it waits for that answer.
+- The first 50 ready tasks of each project in start order, held ones included, with the pool it would get, or what holds it. One whose [`route` call](run-start.md#a-kept-call) has not been read yet says it waits for that answer.
+
+- How many more ready tasks each project has (`more_ready`).
 
 The pools are given out in turn (`core/src/fact/core/start_queue.py`): each planned run takes a slot of its pool before the next is planned, so the preview shows the spill to lower pools.
 
-The Tasks page, Home and the Projects page read the same preview, so no page computes the queue again. The preview does not show the factory's halt; the UI shows that in a banner.
+The code is `api/src/fact/api/scheduler_preview.py`. The Tasks page, Home and the Projects page read the same preview, so no page computes the queue again. Projects' next up count adds the startable tasks past the 50, counted in SQL. The preview does not show the factory's halt; the UI shows that in a banner.

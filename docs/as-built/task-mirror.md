@@ -8,7 +8,7 @@ The `tasks` table holds a full row for every issue carrying a `fact:*` label in 
 
 For an issue the mirror is a cache that GitHub always overrides. For an [internal task](internal-tasks.md) the row is the task's truth.
 
-A full row keeps the body, so a task's page never waits on the tracker. It also stores what fact computes: `waiting_on`, `effective_priority`, the issue's trust, and why it was last held.
+A full row keeps the body, so a task's page never waits on the tracker. It also stores what fact computes: `waiting_on`, `gated_by` (its nearest ancestor not marked ready), `waits_on_open` and `waits_on_sub_issues` (what a query cannot read of the `waiting_on` list), `effective_priority`, the issue's trust, and why it was last held.
 
 `task_cursors` holds one row per task repository: how far its changes are read, the ETag of that read, the crawl's next page and the rate budgets last seen.
 
@@ -29,7 +29,7 @@ A change to some tasks recomputes `waiting_on` and `effective_priority` of only 
 
 The mirror keeps every closed task of every project, so a full recompute after each webhook delivery, hydrate or internal task change read the whole table, bodies included, and was most of the hosted database's egress. The narrow refresh applies the same rules (`fact.api.mirror.compute`) to the rows `fact.api.mirror.affected` reads a generation at a time:
 
-- `waiting_on`: the changed rows and their descendants (a task inherits its ancestors' blockers and `Depends on`), the rows listing a changed or named row as a blocker or in `Depends on` with their descendants, and those listing it as a sub-issue; with their ancestors and what they reference, whose states the rules read.
+- `waiting_on`, with `gated_by` and the `waits_on_*`: the changed rows and their descendants (a task inherits its ancestors' blockers and `Depends on`), the rows listing a changed or named row as a blocker or in `Depends on` with their descendants, and those listing it as a sub-issue; with their ancestors and what they reference, whose states the rules read.
 - `effective_priority`: every row reachable along `waiting_on` from those, before and after the change, computed over them and every row of their project waiting on them, directly or not. It never crosses projects.
 
 A reverse lookup ("who lists X as a blocker") filters a list column's JSON text for the quoted key, a superset the rows read then confirm in Python; a descendant is a filter on `lower(parent)`. The scheduler and the Tasks page read only the rows they need too ([scheduler](scheduler.md#candidates)), and a lookup by key compares `lower(key)`, which the index `ix_tasks_key_lower` serves.
@@ -42,7 +42,7 @@ A task's effective priority is the highest of its own and that of every ready ta
 
 `POST /tasks/{key}/hydrate` re-reads one issue with its parent, sub-issues and blocked-by links in one GraphQL query and upserts it. An issue GitHub no longer has leaves the mirror.
 
-Hydrating is also what the [webhook](#github-webhooks), the scheduler's re-read of a candidate and a person's actions on a task do. When it changes what the scheduler reads (project, state, labels, `waiting_on`, effective priority, trust), it fills the project's pools: a merged run frees its dependents at once.
+Hydrating is also what the [webhook](#github-webhooks), the scheduler's re-read of a candidate and a person's actions on a task do. When it changes what the scheduler reads (project, state, labels, `waiting_on`, `gated_by`, effective priority, trust), it fills the project's pools: a merged run frees its dependents at once.
 
 A hydrate that meets another writer of the same rows reads the issue again and writes it over theirs, at most 3 times in all, then fails. That writer is the sync inserting the same new row (an `IntegrityError`) or, on Postgres, writing the same rows in another order (a deadlock, SQLSTATE `40P01`, which Postgres ends one of the two transactions on). Both are *write conflicts* (`fact.api.mirror.conflicts`); any other database error, a lost connection included, is raised at once.
 

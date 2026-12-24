@@ -1,8 +1,7 @@
 """
-The Tasks page over HTTP: a project's tasks, one task's detail, Mark ready and Release (`docs/spec/ui.md`).
+The Tasks page over HTTP: one task's detail, Mark ready and Release (`docs/spec/ui.md`).
 
-The list reads the task mirror (`fact.api.task_queue`), never the tracker: its open tasks, or with `scope` its closed
-ones too, each with its place in the queue (the scheduler's preview). A task's page reads the mirror too, its body
+The list is `fact.api.routers.task_lists`. A task's page reads the task mirror, its body
 included, so opening it never waits on the tracker, and hydrates the issue after the response (best effort) when its
 row was synced more than a minute ago, so the next look is current; a task the mirror lacks, or holds without its body
 yet, is read from the project's task source (`TaskSource.view`) and hydrated before the answer. Both only for one who may
@@ -11,7 +10,7 @@ person (`fact.api.task_needs`). A task is `running` while fact has a run of it q
 `fact:planned`) and Release removes `fact:needs-human` (the hold) through the task source, then each hydrates the issue
 into the mirror (best effort), as every write-back does. An internal task (`fact:<project>/<name>`, a scheduled task) is
 read and released on its mirror row, its source (`fact.api.mirror.internal`); Mark ready turns a scheduled task on
-(`fact.api.schedule_switch`), and its schedule makes it due; both its list row and its page carry its schedule
+(`fact.api.schedule_switch`), and its schedule makes it due; its page carries its schedule
 (`fact.api.task_schedules`). Keys go in the path with their `#` sent as `%23`.
 """
 
@@ -24,7 +23,7 @@ import httpx
 from fact.api.auth import USER
 from fact.api.auth.access import Action, can
 from fact.api.auth.policy import project
-from fact.api.auth.resolvers import by_project, by_task
+from fact.api.auth.resolvers import by_task
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import read_internal
@@ -36,15 +35,14 @@ from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_schemas import RunOut
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.scheduler import start_ready
-from fact.api.task_chat_runs import last_work_runs, open_chat_runs, task_run
-from fact.api.task_filter import TaskFilter
+from fact.api.task_chat_runs import open_chat_runs, task_run
+from fact.api.task_list import one_task
 from fact.api.task_needs import task_needs
 from fact.api.task_planned_by import planned_by
-from fact.api.task_queue import project_queue
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.task_run_waits import run_waits
 from fact.api.task_schedules import project_schedules, with_prompt_text
-from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
+from fact.api.task_schemas import TaskDetail, TaskOut
 from fact.api.task_totals import TaskTotals, task_totals
 from fact.core.config_files import ConfigError
 from fact.core.enums import RunTrigger
@@ -56,8 +54,8 @@ from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key
 from fact.core.tasks.github_fields import acceptance_criteria
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
@@ -71,7 +69,6 @@ VIEW_HYDRATE_AFTER = timedelta(seconds=60)
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-_ALL_STATES = frozenset({"open", "closed"})
 
 
 async def _known(session: AsyncSession, project: str) -> None:
@@ -107,34 +104,6 @@ async def _running(session: AsyncSession, project: str) -> set[str]:
     return set((await session.scalars(query)).all())
 
 
-async def _last_runs(session: AsyncSession, project: str) -> tuple[dict[str, TaskRun], dict[str, TaskRun]]:
-    """
-    Return the newest run of each of the project's tasks, and the newest not a chat's of each whose newest is one.
-
-    Both by lower-cased task key; the newest with its PRs, where it is and its chat open (`fact.api.task_chat_runs`).
-    """
-    newest = (
-        select(Run.task_key, func.max(Run.created_at).label("at"))
-        .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project)
-        .group_by(Run.task_key)
-        .subquery()
-    )
-    query = (
-        select(Run)
-        .join(Project, Project.id == Run.project_id)
-        .join(newest, (newest.c.task_key == Run.task_key) & (newest.c.at == Run.created_at))
-        .where(Project.name == project)
-        .order_by(Run.created_at, Run.id)
-    )
-    found = (await session.scalars(query)).all()
-    outputs = await outputs_by_run(session, [r.id for r in found])
-    waits = await run_waits(session, found)
-    chats = await open_chat_runs(session, found)
-    last = {r.task_key.lower(): task_run(r, outputs, waits, chats) for r in found}
-    return last, await last_work_runs(session, project, found)
-
-
 def _newest(runs: Sequence[Run]) -> tuple[Run | None, Run | None]:
     """Return the newest of a task's `runs` (newest first) and, when it is a chat's, the newest that is not."""
     newest = runs[0] if runs else None
@@ -164,31 +133,6 @@ async def _view(request: Request, session: AsyncSession, project: str, key: str)
         return await read_internal(session, project, key, running)
     async with _source(request.app.state.settings, session, project) as source:
         return await _read(source, project, key, running)
-
-
-@router.get("/projects/{project}/tasks", dependencies=[project("read", by_project(), anonymous=True)])
-async def list_tasks(
-    project: str, request: Request, session: Session, filters: Annotated[TaskFilter, Query()]
-) -> list[TaskOut]:
-    """List the project's tasks from the task mirror, each with its place in the queue and its latest run; maybe a page."""
-    await _known(session, project)
-    running = await _running(session, project)
-    views = await project_queue(request.app.state, session, project, running, filters.states)
-    last, work = await _last_runs(session, project)
-    totals = await task_totals(session, project)
-    schedules = await project_schedules(request.app.state.temporal, session, project)
-    tasks = (
-        TaskOut.mirrored(v).model_copy(
-            update={
-                "last_run": last.get(v.key.lower()),
-                "last_work_run": work.get(v.key.lower()),
-                "totals": totals.get(v.key.lower(), TaskTotals()),
-                "schedule": schedules.get(v.key.lower()),
-            }
-        )
-        for v in views
-    )
-    return filters.page(list(tasks))
 
 
 async def _hydrated(request: Request, session: AsyncSession, background: BackgroundTasks, key: str) -> None:
@@ -255,20 +199,21 @@ async def get_task(
     if row is not None:
         task_key, body = row.key, row.body or ""
         criteria = acceptance_criteria(body)
-        queue = await project_queue(state, session, project, await _running(session, project), _ALL_STATES)
-        out = TaskOut.mirrored(next(v for v in queue if v.key.lower() == task_key.lower()))
+        out = await one_task(state.settings, session, project, row)
         if is_issue(task_key) and _stale(row) and refreshes:
             background.add_task(_hydrate_later, state, task_key)
     else:
         view = await _view(request, session, project, key)
         task_key, body, criteria = view.task.key, view.task.body, view.task.acceptance_criteria
         await _hydrated(request, session, background, task_key)
-        queue = await project_queue(state, session, project, await _running(session, project))
-        out = TaskOut.of(view).placed(next((v for v in queue if v.key.lower() == task_key.lower()), None))
-        if view.state == TaskState.closed and is_internal(task_key):  # why it closed is on its row: done or dropped
-            closing = await mirror_store.find(session, task_key)
-            if closing is not None:
-                out = out.model_copy(update={"close_reason": closing.close_reason, "closed_at": closing.closed_at})
+        held = await mirror_store.find(session, task_key)
+        out = TaskOut.of(view)
+        if held is not None and not held.minimal and held.project == project:
+            out = out.placed(await one_task(state.settings, session, project, held))
+        if (
+            view.state == TaskState.closed and is_internal(task_key) and held is not None
+        ):  # its row says why: done or dropped
+            out = out.model_copy(update={"close_reason": held.close_reason, "closed_at": held.closed_at})
     query = (
         select(Run)
         .join(Project, Project.id == Run.project_id)
@@ -278,7 +223,7 @@ async def get_task(
     found = (await session.scalars(query)).all()
     outputs = await outputs_by_run(session, [r.id for r in found])
     runs = [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
-    totals = await task_totals(session, project, task_key)
+    totals = await task_totals(session, project, [task_key])
     schedules = await project_schedules(request.app.state.temporal, session, project, task_key)
     newest, work = _newest(found)
     chats = await open_chat_runs(session, found[:1])

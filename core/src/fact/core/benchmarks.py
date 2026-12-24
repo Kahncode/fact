@@ -25,7 +25,7 @@ from sqlalchemy import JSON, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 BENCH_TASK_PREFIX = "bench-"  # a benchmark task's name: `bench-<n>`, its key `fact:<project>/bench-<n>`
-_TASK = re.compile(r"^fact:[^/]+/bench-[0-9]+$")
+TASK_KEY = re.compile(r"^fact:[^/]+/bench-[0-9]+$")
 DEFAULT_REPETITIONS = 3
 MAX_REPETITIONS = 20
 DELETED = "deleted"  # a deleted benchmark task's close reason
@@ -33,7 +33,7 @@ DELETED = "deleted"  # a deleted benchmark task's close reason
 
 def is_benchmark_task(key: str) -> bool:
     """Whether `key` names a benchmark task: never ready for the scheduler, never in the Tasks list."""
-    return _TASK.fullmatch(key) is not None
+    return TASK_KEY.fullmatch(key) is not None
 
 
 def bench_task_name(n: int) -> str:

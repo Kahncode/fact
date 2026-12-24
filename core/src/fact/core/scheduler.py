@@ -78,6 +78,7 @@ class ReadyTask(_Model):
 class ProjectLoad(_Model):
     project: str
     active: int  # runs queued, running or waiting
+    more_ready: int = 0  # its ready tasks past the first ones the preview reads (`fact.api.candidates.PREVIEWED`)
 
 
 class PoolLoad(_Model):

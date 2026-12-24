@@ -1,11 +1,11 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { AllTasks } from "@/components/tasks/tasks-all";
 import { TasksQueue } from "@/components/tasks/tasks-list";
+import { manyTasks, serveQueue } from "@/components/tasks/tasks-list.fixtures";
 import { task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
-import { http, server } from "@/test/server";
+import { stubScrolling } from "@/test/scrolling";
 
 // As the API lists them: the queue in start order, then held, then not ready.
 const SECOND = task({ key: "gh:acme/app#4", id: "4", title: "Second in line", position: 2 });
@@ -22,6 +22,7 @@ const BLOCKED = task({
   task_hold: "dependency",
   hold_detail: "waits on gh:acme/app#3",
   waiting_on: ["gh:acme/app#3", "gh:acme/docs#12"],
+  related: [{ key: "gh:acme/app#3", shown_state: "planned" }],
 });
 const CHAINED = task({
   key: "gh:acme/app#5",
@@ -34,6 +35,8 @@ const CHAINED = task({
   hold: "dependency",
   hold_detail: "waits on gh:acme/app#4",
   waiting_on: ["gh:acme/app#4"],
+  optimistic_position: 3,
+  after: ["gh:acme/app#4"],
 });
 const HELD = task({
   key: "gh:acme/app#6",
@@ -46,47 +49,15 @@ const HELD = task({
   task_hold: "needs_human",
   hold_detail: "carries `fact:needs-human`: Reschedule it",
 });
-const PLANNED = task({
-  key: "gh:acme/app#3",
-  id: "3",
-  title: "Planned task",
-  state: "planned",
-  labels: ["fact:planned"],
-  queue: "not_ready",
-  position: null,
-});
-
-const IDLE_SCHEDULED = task({
-  key: "fact:acme/nightly",
-  id: "nightly",
-  title: "Nightly bump",
-  url: null,
-  labels: [],
-  state: "planned",
-  queue: "not_ready",
-  position: null,
-  schedule: {
-    cron: "0 3 * * *",
-    next_fire: "2030-01-01T03:00:00Z",
-    next_fire_from: "temporal",
-    file: ".fact/schedules/nightly.yaml",
-    file_url: "https://github.com/acme/app/blob/HEAD/.fact/schedules/nightly.yaml",
-  },
-});
-
 function serve() {
-  server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json([FIRST, SECOND, BLOCKED, CHAINED, HELD, PLANNED, IDLE_SCHEDULED]),
-    ),
-  );
+  return serveQueue({ next: [FIRST, SECOND, CHAINED], needs_you: [HELD], waiting: [BLOCKED] });
 }
 
 async function row(title: string) {
   return (await screen.findByText(title)).closest("tr") as HTMLElement;
 }
 
-test("the queue lists what starts next in order, then what would join it, then what is held, and no table of tasks not marked ready", async () => {
+test("the queue lists what starts next in order, then what would join it", async () => {
   serve();
   renderWithRouter(<TasksQueue project="acme" />);
 
@@ -98,10 +69,6 @@ test("the queue lists what starts next in order, then what would join it, then w
     expect.stringMatching(/^3gh:acme\/app#5.*Chained task.*Readyafter#4/), // once #4 is done
   ]);
   expect(rows[2]).toHaveAttribute("data-optimistic", "true");
-  // a task not marked ready, and a scheduled one between fires, are for All tasks and Scheduled
-  expect(screen.queryByRole("table", { name: "Planned" })).toBeNull();
-  expect(screen.queryByText("Planned task")).toBeNull();
-  expect(screen.queryByText("Nightly bump")).toBeNull();
 });
 
 test("held tasks share one table, a heading row per hold, each waited-on task a short link with its status", async () => {
@@ -114,7 +81,7 @@ test("held tasks share one table, a heading row per hold, each waited-on task a 
     "Needs you",
     "gh:acme/app#6",
     "Waiting on other tasks",
-    "gh:acme/app#2", // #5 joins Next up instead
+    "gh:acme/app#2",
   ]);
   expect(rows[1]).toHaveTextContent("Needs youa task for you");
   expect(held).not.toHaveTextContent("carries"); // no sentence from the API
@@ -131,26 +98,6 @@ test("held tasks share one table, a heading row per hold, each waited-on task a 
     .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#3")}`);
 });
 
-test("a planned task says which tasks wait on it, in All tasks", async () => {
-  serve();
-  server.use(
-    http.get("/api/v1/projects/{project}/tracker", ({ response }) =>
-      response(200).json({
-        task_source_type: "github",
-        tasks_url: "https://github.com/acme/app/issues",
-        search_url: "https://github.com/acme/app/issues",
-      }),
-    ),
-  );
-  renderWithRouter(
-    <AllTasks project="acme" search={{ view: "all" }} onSearchChange={() => undefined} />,
-  );
-
-  const planned = await row("Planned task");
-  expect(planned).toHaveTextContent("Plannedblocks#2");
-  expect(within(planned).getByRole("link", { name: "#2" })).toBeInTheDocument();
-});
-
 test("a click anywhere in a row opens fact's page of the task, and a row has no actions", async () => {
   serve();
   const { router } = renderWithRouter(<TasksQueue project="acme" />);
@@ -163,22 +110,40 @@ test("a click anywhere in a row opens fact's page of the task, and a row has no 
   expect(within(await row("Held for a person")).queryByRole("button")).toBeNull();
 });
 
-test("a project-wide hold points at the banner, a task waiting for a busy runner's slot does not", async () => {
-  const waiting = task({ hold: "runners", hold_detail: "no runner free" });
-  server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([waiting])),
-  );
-  const { unmount } = renderWithRouter(<TasksQueue project="acme" />);
-  await screen.findByRole("table", { name: "Next up" });
-  expect(screen.queryByText(/The banner at the top of the page says why/)).toBeNull(); // it is simply next
-  unmount();
-
-  const paused = task({ hold: "paused", hold_detail: "the project is paused" });
-  server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([paused])),
-  );
+test("a project-wide hold points at the banner", async () => {
+  serveQueue({ next: [task({ hold: "paused" })] }, { hold: "paused" });
   renderWithRouter(<TasksQueue project="acme" />);
   expect(await screen.findByText(/The banner at the top of the page says why/)).toHaveTextContent(
     "Its tasks are held",
   );
+});
+
+test("Next up loads its next page as its end scrolls into view; past the numbered tasks a ready one has no number", async () => {
+  const scroll = stubScrolling();
+  const past = manyTasks(5, 27);
+  const asked = serveQueue({
+    next: [...manyTasks(26).map((t, at) => ({ ...t, position: at + 1 })), ...past],
+  });
+  renderWithRouter(<TasksQueue project="acme" />);
+
+  const unnumbered = await row("Task 27");
+  expect(unnumbered).toHaveTextContent(/^gh:acme\/app#27.*Readyin queue/);
+  expect(asked).toEqual(["next 0"]);
+  scroll();
+  expect(await screen.findByText("Task 31")).toBeInTheDocument();
+  expect(asked).toEqual(["next 0", "next 30"]);
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+});
+
+test("a held group says how many tasks it has and loads its own next page", async () => {
+  const held = { queue: "held", task_hold: "dependency" } as const;
+  const asked = serveQueue({ needs_you: [HELD], waiting: manyTasks(32, 41, held) });
+  renderWithRouter(<TasksQueue project="acme" />);
+
+  const table = await screen.findByRole("table", { name: "Held" });
+  await within(table).findByText("Task 41");
+  expect(table).toHaveTextContent("Waiting on other tasks · 32");
+  fireEvent.click(within(table).getByRole("button", { name: "Load more" }));
+  expect(await within(table).findByText("Task 72")).toBeInTheDocument();
+  expect(asked.sort()).toEqual(["needs_you 0", "waiting 0", "waiting 30"]);
 });

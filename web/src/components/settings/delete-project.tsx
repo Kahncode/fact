@@ -22,7 +22,9 @@ function deletionSummaryQuery(project: string) {
         api.GET("/api/v1/projects/{project}/insights", {
           params: { path, query: { from: new Date(0).toISOString() } },
         }),
-        api.GET("/api/v1/projects/{project}/tasks", { params: { path, query: { scope: "all" } } }),
+        api.GET("/api/v1/projects/{project}/tasks", {
+          params: { path, query: { scope: "all", limit: 1 } },
+        }),
       ]);
       if (!insights.data || !tasks.data) {
         throw new Error(`could not count what ${project} holds`);
@@ -30,7 +32,7 @@ function deletionSummaryQuery(project: string) {
       return {
         runs: insights.data.runs,
         cost: formatCost(insights.data.cost_usd, insights.data.cost_unknown_steps),
-        tasks: tasks.data.length,
+        tasks: tasks.data.total,
       };
     },
   });

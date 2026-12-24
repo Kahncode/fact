@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 
 import type { Schemas } from "@/api/client";
-import { tasksQuery, type Task } from "@/api/task-queries";
+import { tasksByKeyQuery } from "@/api/task-list-queries";
+import type { Task } from "@/api/task-queries";
 import { TaskLink, TrackerIcon } from "@/components/links";
 import { Heading, HeadingCount } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
@@ -101,9 +102,9 @@ function Group({
 export function StepTasks({ step, project }: { step: Step; project: string | undefined }) {
   const { created, edited } = stepTasks(step);
   const any = created.length + edited.length > 0;
-  // every task of the mirror, closed ones too: a filed task may be done since
+  // from the mirror, closed ones too: a filed task may be done since
   const tasks = useQuery({
-    ...tasksQuery(project ?? "", "all"),
+    ...tasksByKeyQuery(project ?? "", [...created, ...edited]),
     enabled: any && project !== undefined,
   });
   const id = useId();

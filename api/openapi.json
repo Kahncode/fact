@@ -5996,6 +5996,11 @@
             "title": "Active",
             "type": "integer"
           },
+          "more_ready": {
+            "default": 0,
+            "title": "More Ready",
+            "type": "integer"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -6357,6 +6362,79 @@
           "ca_cert"
         ],
         "title": "PublicTemporalOut",
+        "type": "object"
+      },
+      "QueueGroup": {
+        "description": "A group of the Queue view (`ui-tasks.md`, Queue), in the page's order.",
+        "enum": [
+          "asking",
+          "running",
+          "next",
+          "needs_you",
+          "waiting",
+          "open_sub_issues",
+          "parent_not_ready",
+          "chat_open",
+          "budget",
+          "incompatible",
+          "factory",
+          "not_started"
+        ],
+        "title": "QueueGroup",
+        "type": "string"
+      },
+      "QueueGroupCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "group": {
+            "$ref": "#/components/schemas/QueueGroup"
+          }
+        },
+        "required": [
+          "group",
+          "count"
+        ],
+        "title": "QueueGroupCount",
+        "type": "object"
+      },
+      "QueueSummary": {
+        "description": "The Queue view's groups, each listed by `GET /projects/{project}/tasks?queue_group=`.",
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/QueueGroupCount"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_tasks": {
+            "default": 0,
+            "title": "Open Tasks",
+            "type": "integer"
+          },
+          "optimistic": {
+            "default": 0,
+            "title": "Optimistic",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "QueueSummary",
         "type": "object"
       },
       "QueuedMessage": {
@@ -6766,6 +6844,24 @@
           }
         },
         "title": "RefusalResolve",
+        "type": "object"
+      },
+      "RelatedTask": {
+        "description": "Another task of the project a row names: one it waits on, or one that waits on it.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "shown_state": {
+            "$ref": "#/components/schemas/ShownState"
+          }
+        },
+        "required": [
+          "key",
+          "shown_state"
+        ],
+        "title": "RelatedTask",
         "type": "object"
       },
       "ReleaseIn": {
@@ -10015,6 +10111,23 @@
         "title": "ShipIn",
         "type": "object"
       },
+      "ShownState": {
+        "description": "A task's one state as the UI shows it (`ui-tasks.md`, Task state), decided from its runs too.",
+        "enum": [
+          "idea",
+          "planning",
+          "planned",
+          "ready",
+          "running",
+          "needs_you",
+          "in_review",
+          "done",
+          "dropped",
+          "closed"
+        ],
+        "title": "ShownState",
+        "type": "string"
+      },
       "SignInCodeOut": {
         "properties": {
           "code": {
@@ -11539,11 +11652,25 @@
             "title": "Acceptance Criteria",
             "type": "array"
           },
+          "after": {
+            "items": {
+              "type": "string"
+            },
+            "title": "After",
+            "type": "array"
+          },
           "blocked_by": {
             "items": {
               "type": "string"
             },
             "title": "Blocked By",
+            "type": "array"
+          },
+          "blocks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
             "type": "array"
           },
           "body": {
@@ -11682,6 +11809,17 @@
               }
             ]
           },
+          "optimistic_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optimistic Position"
+          },
           "parent": {
             "anyOf": [
               {
@@ -11727,6 +11865,13 @@
                 "type": "null"
               }
             ]
+          },
+          "related": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedTask"
+            },
+            "title": "Related",
+            "type": "array"
           },
           "runs": {
             "items": {
@@ -12005,11 +12150,25 @@
       "TaskOut": {
         "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are\nthe structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`\nstay for API readers.",
         "properties": {
+          "after": {
+            "items": {
+              "type": "string"
+            },
+            "title": "After",
+            "type": "array"
+          },
           "blocked_by": {
             "items": {
               "type": "string"
             },
             "title": "Blocked By",
+            "type": "array"
+          },
+          "blocks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
             "type": "array"
           },
           "close_reason": {
@@ -12134,6 +12293,17 @@
             ],
             "title": "Max Failed Runs"
           },
+          "optimistic_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optimistic Position"
+          },
           "parent": {
             "anyOf": [
               {
@@ -12169,6 +12339,13 @@
                 "type": "null"
               }
             ]
+          },
+          "related": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedTask"
+            },
+            "title": "Related",
+            "type": "array"
           },
           "schedule": {
             "anyOf": [
@@ -12258,6 +12435,38 @@
           "url"
         ],
         "title": "TaskOut",
+        "type": "object"
+      },
+      "TaskPage": {
+        "description": "A page of the project's tasks matching a filter, and how many match it.",
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks",
+          "total",
+          "open",
+          "closed"
+        ],
+        "title": "TaskPage",
         "type": "object"
       },
       "TaskQueue": {
@@ -12400,6 +12609,19 @@
         ],
         "title": "TaskSchedule",
         "type": "object"
+      },
+      "TaskSort": {
+        "enum": [
+          "queue",
+          "priority",
+          "newest",
+          "oldest",
+          "title",
+          "cost",
+          "closed"
+        ],
+        "title": "TaskSort",
+        "type": "string"
       },
       "TaskState": {
         "enum": [
@@ -17978,9 +18200,93 @@
         "summary": "Start Task Crawl"
       }
     },
+    "/api/v1/projects/{project}/task-labels": {
+      "get": {
+        "description": "List every label the project's tasks carry, open and closed ones, sorted.",
+        "operationId": "task_labels_api_v1_projects__project__task_labels_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Task Labels Api V1 Projects  Project  Task Labels Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Task Labels"
+      }
+    },
+    "/api/v1/projects/{project}/task-queue": {
+      "get": {
+        "description": "Count the tasks of each group of the project's queue, and say what holds the whole project.",
+        "operationId": "task_queue_api_v1_projects__project__task_queue_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Task Queue"
+      }
+    },
     "/api/v1/projects/{project}/tasks": {
       "get": {
-        "description": "List the project's tasks from the task mirror, each with its place in the queue and its latest run; maybe a page.",
+        "description": "List a page of the project's tasks from the task mirror, each with its place in the queue and its latest run.",
         "operationId": "list_tasks_api_v1_projects__project__tasks_get",
         "parameters": [
           {
@@ -18023,6 +18329,75 @@
                 }
               ],
               "title": "State"
+            }
+          },
+          {
+            "description": "Its one state as the UI shows it",
+            "in": "query",
+            "name": "shown_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ShownState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Its one state as the UI shows it",
+              "title": "Shown State"
+            }
+          },
+          {
+            "description": "Its group in the Queue view",
+            "in": "query",
+            "name": "queue_group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/QueueGroup"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Its group in the Queue view",
+              "title": "Queue Group"
+            }
+          },
+          {
+            "description": "Only the scheduled tasks, or only the others",
+            "in": "query",
+            "name": "scheduled",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the scheduled tasks, or only the others",
+              "title": "Scheduled"
+            }
+          },
+          {
+            "description": "Only these keys, case-insensitive",
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "description": "Only these keys, case-insensitive",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 30,
+              "title": "Key",
+              "type": "array"
             }
           },
           {
@@ -18129,33 +18504,45 @@
             }
           },
           {
-            "description": "At most this many tasks, from `offset`",
+            "description": "`closed` for `scope` closed, else `queue`, when omitted",
             "in": "query",
-            "name": "limit",
+            "name": "sort",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "maximum": 200,
-                  "minimum": 1,
-                  "type": "integer"
+                  "$ref": "#/components/schemas/TaskSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "At most this many tasks, from `offset`",
-              "title": "Limit"
+              "description": "`closed` for `scope` closed, else `queue`, when omitted",
+              "title": "Sort"
             }
           },
           {
-            "description": "The tasks to skip, with `limit`",
+            "description": "At most this many tasks, from `offset`",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "At most this many tasks, from `offset`",
+              "maximum": 30,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The tasks to skip",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
               "default": 0,
-              "description": "The tasks to skip, with `limit`",
+              "description": "The tasks to skip",
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
@@ -18167,11 +18554,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TaskOut"
-                  },
-                  "title": "Response List Tasks Api V1 Projects  Project  Tasks Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/TaskPage"
                 }
               }
             },
@@ -22196,7 +22579,7 @@
     },
     "/api/v1/scheduler/preview": {
       "get": {
-        "description": "List the ready tasks in the order `start_next` would start them, and why each one waits, if it does.",
+        "description": "List each project's first ready tasks in start order, why each waits if it does, and how many more there are.",
         "operationId": "scheduler_preview_api_v1_scheduler_preview_get",
         "responses": {
           "200": {

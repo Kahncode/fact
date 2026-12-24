@@ -169,3 +169,11 @@ export const AGENTS: Schemas["AgentsOut"] = {
   docs_url: "https://app.sofact.dev/docs/agents/0.0.0/",
   check_command: "fact-check .fact",
 };
+
+/** A page of a task list holding `tasks`; every one of the filter's unless `total` says there are more. */
+export function taskPage(
+  tasks: Schemas["TaskOut"][],
+  total: number = tasks.length,
+): Schemas["TaskPage"] {
+  return { tasks, total, open: total, closed: 0 };
+}
