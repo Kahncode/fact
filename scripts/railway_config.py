@@ -12,7 +12,7 @@ Everything after the script's name goes to `railway config` unchanged. The CLI m
 `fact` project's `production` environment (`docs/guides/deploy-railway.md`, The Railway project).
 
 The file holds configuration only: a plan or an apply from here deploys nothing, as no source names a branch or a
-commit. Only CI's `deploy` job deploys (`scripts/railway_deploy.py`). `deployed_sha` reads the commit the API runs.
+commit. A deploy applies it before its code (`scripts/railway_apply.py`). `deployed_sha` reads the commit the API runs.
 """
 
 import json
@@ -23,6 +23,7 @@ import subprocess
 import sys
 import sysconfig
 import urllib.request
+from pathlib import Path
 
 # Where each Railway environment's API says what it runs: the environments that can be deployed to
 VERSION_URLS = {"production": "https://api.sofact.dev/api/v1/version"}
@@ -41,7 +42,8 @@ def deployed_sha(url: str = VERSION_URL) -> str | None:
     return sha if SHA.fullmatch(sha) else None
 
 
-def main(args: list[str]) -> int:
+def main(args: list[str], folder: Path | None = None) -> int:
+    """Run `railway config <args>` in `folder`, a checkout (none: the current folder); return its exit code."""
     railway = shutil.which("railway")
     if railway is None:
         print("railway: not on PATH (npm i -g @railway/cli)", file=sys.stderr)
@@ -51,7 +53,7 @@ def main(args: list[str]) -> int:
         **os.environ,
         "PYTHONPATH": os.pathsep.join(p for p in (packages, os.environ.get("PYTHONPATH")) if p),
     }
-    return subprocess.run([railway, "config", *args], env=env, check=False).returncode  # noqa: S603
+    return subprocess.run([railway, "config", *args], env=env, cwd=folder, check=False).returncode  # noqa: S603
 
 
 if __name__ == "__main__":

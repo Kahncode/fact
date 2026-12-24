@@ -1,13 +1,14 @@
 """
 Deploy a commit of `main` a person names, an older one included: the `Deploy` workflow (`.github/workflows/deploy.yaml`).
 
-    uv run --no-project python scripts/manual_deploy.py <sha> [--environment production]
+    uv run --group deploy python scripts/manual_deploy.py <sha> [--environment production]
         [--allow-api-compat-change] [--chosen]
 
 CI's deploy (`scripts/railway_deploy.py`) only ever moves forward; this is the way back, the way to deploy a commit
 that kept the version, and the hourly deploy's (`--chosen`). It deploys the same services the same way (`api` and `sync`, the others when their image
 changed), waits until the API runs the commit, and sets Supabase's sign-in emails to the commit's, also when the API
-already runs it, so running a failed deploy again finishes it. It never applies `.railway/`: the configuration stays `main`'s.
+already runs it, so running a failed deploy again finishes it. Like CI's, a deploy that
+moves forward applies the commit's `.railway/` first (`railway_deploy.put_in_place`); one that goes back never does.
 
 It refuses a commit that is not on `main`, one whose CI on `main` was not green (a push of only docs has none), one
 missing a migration the running version has (its code cannot read that database: there are no downgrades), and, without
@@ -26,7 +27,7 @@ When the upgrade is breaking, the deploy goes inside one (`scripts/breaking_depl
 first, and the upgrade is withdrawn when the deploy fails.
 
 Nothing holds the commit there: the next hourly deploy or version bump of `main` deploys over it. Needs `RAILWAY_TOKEN`, `SUPABASE_ACCESS_TOKEN`,
-`SUPABASE_PROJECT_REF`, `GITHUB_TOKEN` (`actions: read`) and `GITHUB_REPOSITORY`, in a clone with `main`'s history.
+`SUPABASE_PROJECT_REF`, `GITHUB_TOKEN` (`actions: read`, `pull-requests: read`) and `GITHUB_REPOSITORY`, in a clone with `main`'s history.
 """
 
 import argparse
@@ -37,11 +38,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import breaking_deploy
 import railway_config
 import railway_deploy
 import supabase_deploy
-from railway_deploy import git
+from deploy_repository import git
 
 MIGRATIONS = "core/migrations/versions"
 API_COMPAT_FILE = "core/src/fact/core/api_compat.py"
@@ -106,7 +106,8 @@ def main(args: list[str]) -> int:
     parser.add_argument("--allow-api-compat-change", action="store_true")
     parser.add_argument("--chosen", action="store_true", help="chosen by deploy_choice.py: never go back")
     options = parser.parse_args(args)
-    commit = on_main(options.sha.strip().lower(), git("rev-list", "--first-parent", "origin/main").split())
+    history = git("rev-list", "--first-parent", "origin/main").split()
+    commit = on_main(options.sha.strip().lower(), history)
     if commit is None:
         return refuse([f"{options.sha!r} names no single commit of main"])
     version_url = railway_config.VERSION_URLS[options.environment]
@@ -126,10 +127,7 @@ def main(args: list[str]) -> int:
     elif reasons := refusals(commit, deployed, allow_api_compat_change=options.allow_api_compat_change):
         return refuse(reasons)
     print(f"manual_deploy: {options.environment} runs {deployed or 'an unknown commit'}; deploying {commit}")
-    # a breaking upgrade (a rollback past a migration's head included) stops every open run first
-    return breaking_deploy.held(
-        commit, deployed, version_url, lambda: railway_deploy.deploy(commit, deployed, version_url)
-    )
+    return railway_deploy.put_in_place(commit, deployed, version_url, history)
 
 
 if __name__ == "__main__":

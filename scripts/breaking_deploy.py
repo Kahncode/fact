@@ -1,15 +1,9 @@
 """
 A breaking upgrade around a hosted deploy (`docs/spec/upgrades.md`, On the hosted factory; `deploy-railway.md`).
 
-    uv run --no-project python scripts/breaking_deploy.py prepare <commit> [--environment production]
-    uv run --no-project python scripts/breaking_deploy.py settle <commit> [--environment production]
-    uv run --no-project python scripts/breaking_deploy.py withdraw [--environment production]
-
-`held` is the one step every deploy takes around putting a commit in place: CI's `deploy` job (`railway_deploy.py`,
-around its apply and its deploy), the `Deploy` workflow (`manual_deploy.py`) and, through the commands above, CI's
-`railway-apply` job around its apply (`prepare` before it; `settle` after it, which withdraws unless the API then runs
-the commit; `withdraw` when it failed). It decides whether the upgrade from the commit the API runs to `commit` is
-breaking, with `fact.core.migration_rules.breaking_between`'s two rules (`API_COMPAT`, the migrations) read from git
+`held` is the one step every deploy takes around putting a commit in place (`railway_deploy.put_in_place`): CI's
+`deploy` job and the `Deploy` workflow, around the apply of `.railway/` and the deploy of the code. It decides
+whether the upgrade from the commit the API runs to `commit` is breaking, with `fact.core.migration_rules.breaking_between`'s two rules (`API_COMPAT`, the migrations) read from git
 (`breaking_reasons`); a commit git cannot read counts as breaking. When it is, it asks the API to prepare the upgrade
 (every open run stops, nothing new starts), waits until no run is open, deploys, and withdraws the upgrade when the
 deploy fails before the API runs the commit, so the tasks start again on the version still running (a step failing
@@ -19,11 +13,10 @@ deploy stops nothing. When the API does not answer, or predates the routes (404)
 goes on: it is how the factory comes back.
 
 The API takes the job's GitHub OIDC token alone (`AUDIENCE`, a fresh one per call: the job needs `id-token: write`),
-accepted only for fact's repository, `main` and the deploy's environment. Stdlib only, as the `Deploy` workflow runs it
-with `--no-project`.
+accepted only for fact's repository, `main` and the deploy's environment. Stdlib only, as the `Deploy` workflow's
+`choose` job imports it with `--no-project`.
 """
 
-import argparse
 import importlib.util
 import json
 import os
@@ -192,14 +185,6 @@ def prepare(commit: str, deployed: str | None, version_url: str) -> str | None:
     return url
 
 
-def carried_out(commit: str) -> str:
-    """Return the log line of an upgrade the API carried out as it started on `commit`: what is still to come."""
-    return (
-        f"breaking_deploy: the API runs {commit[:12]} and carried the upgrade out at its start:"
-        " each project's tasks start again once one of its runners serves it"
-    )
-
-
 def held(commit: str, deployed: str | None, version_url: str, step: Callable[[], int]) -> int:
     """Run `step`, the deploy of `commit` over `deployed`, inside a breaking upgrade when it is one; an exit code."""
     try:
@@ -210,48 +195,10 @@ def held(commit: str, deployed: str | None, version_url: str, step: Callable[[],
     code = step()
     if code and url is not None:
         if railway_config.deployed_sha(version_url) == commit:  # it failed after the commit was in place (emails)
-            print(carried_out(commit))
+            print(
+                f"breaking_deploy: the API runs {commit[:12]} and carried the upgrade out at its start:"
+                " each project's tasks start again once one of its runners serves it"
+            )
         else:
             withdraw(url)
     return code
-
-
-def main(args: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", choices=["prepare", "settle", "withdraw"])
-    parser.add_argument("commit", nargs="?", help="the commit the deploy may put in place (prepare, settle)")
-    parser.add_argument("--environment", choices=railway_config.VERSION_URLS, default="production")
-    options = parser.parse_args(args)
-    version_url = railway_config.VERSION_URLS[options.environment]
-    if options.action == "withdraw":
-        withdraw(api_url(version_url))
-        return 0
-    if options.commit is None:
-        parser.error(f"{options.action} needs the commit")
-    if options.action == "prepare":
-        return held(options.commit, railway_config.deployed_sha(version_url), version_url, lambda: 0)
-    return settle(options.commit, version_url)
-
-
-def settle(commit: str, version_url: str) -> int:
-    """After an apply: withdraw an open upgrade unless the API comes to run `commit`, which Railway may deploy."""
-    url = api_url(version_url)
-    try:
-        if not call("GET", url)["open"]:
-            return 0
-    except (UnreachableError, RefusedError) as error:
-        print(f"breaking_deploy: {error}", file=sys.stderr)
-        return 0
-    end = now() + WAIT_SECONDS
-    while railway_config.deployed_sha(version_url) != commit:
-        if now() >= end:
-            print(f"breaking_deploy: the API does not run {commit[:12]}: nothing was deployed")
-            withdraw(url)
-            return 0
-        pause(POLL_SECONDS)
-    print(carried_out(commit))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))

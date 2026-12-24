@@ -48,7 +48,6 @@ def run_jobs(deploy: str | None, ci: str = "success", windows: str = "success") 
         {"name": "site", "conclusion": "skipped"},  # the push did not touch the site
         {"name": "test-windows (1/5)", "conclusion": windows},
         {"name": "ci-ok", "conclusion": "success" if ci == windows == "success" else "failure"},
-        {"name": "railway-apply", "conclusion": "skipped"},
         {"name": "deploy", "conclusion": deploy},
     ]
 

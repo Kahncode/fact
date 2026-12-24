@@ -3,6 +3,8 @@
 import importlib.util
 import subprocess
 import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
 
@@ -41,6 +43,7 @@ class Repository:
         self.jobs = GREEN
         self.deployed: str | None = self.new
         self.went_out: list[str] = []
+        self.configured: list[str] = []  # the commits whose `.railway/` was applied
         self.emails: list[str] = []
 
     def git(self, *args: str) -> str:
@@ -78,16 +81,22 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repository:
         found.went_out.append(commit)
         return 0
 
+    @contextmanager
+    def planned(commit: str, _deployed: str | None, _history: list[str]) -> Iterator[Callable[[], int]]:
+        yield lambda: found.configured.append(commit) or 0
+
     monkeypatch.setattr(manual_deploy.railway_deploy, "deploy", deploy)
+    # what an apply does is `test_railway_apply`'s
+    monkeypatch.setattr(manual_deploy.railway_deploy.railway_apply, "planned", planned)
     # whether the deploy is breaking is `test_breaking_deploy`'s: here it never is
-    monkeypatch.setattr(manual_deploy.breaking_deploy, "breaking_reasons", lambda _deployed, _commit: [])
+    monkeypatch.setattr(manual_deploy.railway_deploy.breaking_deploy, "breaking_reasons", lambda _deployed, _commit: [])
     monkeypatch.setattr(manual_deploy.supabase_deploy, "send_emails", lambda commit: found.emails.append(commit) or 0)
     return found
 
 
 def test_deploys_an_older_commit_named_by_its_short_sha(repository: Repository) -> None:
     assert manual_deploy.main([repository.old[:10]]) == 0
-    assert repository.went_out == [repository.old]
+    assert (repository.went_out, repository.configured) == ([repository.old], [])  # going back applies no `.railway/`
 
 
 def test_refuses_a_commit_off_main_or_whose_ci_is_red(repository: Repository) -> None:
@@ -108,7 +117,7 @@ def test_goes_back_past_an_api_compat_change_only_when_told(repository: Reposito
     assert manual_deploy.main([repository.older, "--allow-api-compat-change"]) == 0
     repository.deployed = repository.older
     assert manual_deploy.main([repository.new]) == 0  # forward, as CI deploys it
-    assert repository.went_out == [repository.older, repository.new]
+    assert (repository.went_out, repository.configured) == ([repository.older, repository.new], [repository.new])
 
 
 def test_deploys_while_the_api_is_down(repository: Repository) -> None:

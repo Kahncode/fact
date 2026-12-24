@@ -48,13 +48,14 @@ A person deploys by hand with the same workflow the hour uses. It takes a commit
 
 - Only a commit whose CI ran on `main` and is green is deployed. A push of only docs has no CI, so it deploys nothing.
 - A deploy with no commit named never goes back: it does nothing when production runs that commit or a later one.
-- It goes no further than a `.railway/` change that is not applied yet, since the code may need the configuration.
+- A deploy that moves forward applies `.railway/` as of its commit, then deploys the code. Several changes waiting since the last deploy are applied together. A deploy that goes back applies none, so an old commit never reverts the configuration.
+- A deploy destroys only what a merged PR's plan showed. Any other destructive change fails it before anything is changed.
 - One deploy runs at a time, whoever started it. When another is running or waiting, the hour's does nothing and the next hour looks again.
 - The hour never tries again a commit whose deploy failed. A newer commit, or a person, does. Otherwise a commit that cannot start would disturb the factory every hour.
 
 Why every hour and not every merge: merges come in bursts, and each version costs every runner an install and a worker to keep while it drains.
 
-Railway deploys nothing by itself on a push. Applying a `.railway/` change may make it redeploy the services concerned at `main`'s newest commit, which is accepted.
+Railway deploys nothing by itself on a push, and merging a `.railway/` change applies nothing: it stops no run and changes nothing hosted until a deploy. Why: the configuration and the code of a commit belong together. Applied ahead, a change removes what the running version still needs.
 
 ### What a drained version leaves
 
@@ -162,7 +163,7 @@ The deploy prepares a breaking upgrade before the new version is in place, since
 
 1. The deploy finds that the upgrade is breaking, by the two rules above, comparing the commit production runs with the one it deploys. It asks the API to prepare.
 2. The API records the upgrade and nothing new starts, as under a [halt](operations.md#halt). Every open run is recorded, then stopped gracefully on its own version. One not stopped within `upgrade.stop_limit` is terminated, also when its runner does not answer.
-3. Once no run is open, the deploy goes on.
+3. Once no run is open, the deploy goes on: the `.railway/` change if there is one, then the code. The upgrade is prepared once for both.
 4. New work starts again. Each recorded task starts again once a runner of its project serves the new version, as after the drain limit.
 
 **A deploy that fails gives the factory back.** It withdraws the upgrade, and the recorded tasks start again on the version still running. An upgrade neither carried out nor withdrawn within an hour withdraws itself, so a deploy that died never leaves the factory held.
@@ -172,8 +173,6 @@ A person's halt is separate and stays: an upgrade never releases it.
 While an upgrade holds the factory, every page says that fact is upgrading and that work resumes by itself.
 
 When the API is down, nothing can be prepared and the deploy goes on: it is how the factory comes back.
-
-Applying a `.railway/` change prepares the same way when the upgrade to `main`'s newest commit is breaking, as Railway may then deploy it.
 
 The deploy proves who it is with the token GitHub gives its job, accepted only for fact's own repository, `main` and the deploy environment: [access](access.md). Why: there is no secret to store, renew or leak.
 
