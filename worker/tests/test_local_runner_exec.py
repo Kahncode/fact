@@ -73,14 +73,14 @@ async def test_timeout_kills_whole_process_tree(runner: LocalRunner) -> None:
     await runner.teardown(handle)
 
 
+# it waits for the signal rather than handling it: a handler that prints fails when the signal comes while the first
+# `print` is still returning (a reentrant write to stdout)
 _STOPS_CLEANLY = """
-import signal, sys, time
-def stop(*_):
-    print("result written", flush=True)
-    sys.exit(0)
-signal.signal(signal.SIGTERM, stop)
+import signal
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
 print("started", flush=True)
-time.sleep(600)
+signal.sigwait({signal.SIGTERM})
+print("result written", flush=True)
 """
 
 
