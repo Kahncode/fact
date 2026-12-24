@@ -12,8 +12,8 @@ and its API calls, `fact.worker.request_ids`), `HeartbeatInterceptor`, `RunScope
 acting run of its run-scoped credentials, `fact.worker.run_scope`) and `ErrorReportInterceptor` (an exception escaping
 it to Sentry, `fact.worker.error_reports`).
 
-How many runs go at once is the runner pool's `max_concurrent_runs`, which the scheduler and `POST /runs`
-enforce; how many workspaces one runner holds, its slots. Each run's workspace steps run one after another.
+How many runs go at once is up to the runner pool's free slots and its `max_concurrent_runs`, if it has one, which the
+scheduler and `POST /runs` enforce; how many workspaces one runner holds, its slots. Each run's workspace steps run one after another.
 """
 
 from collections.abc import Callable, Sequence

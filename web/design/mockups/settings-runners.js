@@ -1,5 +1,5 @@
 // Settings: the Runners section, a project admin's (web/src/components/runners/runners-section.tsx, pool-card.tsx,
-// runner-table.tsx, reconnect-runner.tsx): one card per pool, its priority, its status line, Pause or Resume, Connect a runner, and a
+// runner-table.tsx, reconnect-runner.tsx): one card per pool, its priority and cap, its status line, Pause or Resume, Connect a runner, and a
 // row per runner and per token waiting to connect.
 (() => {
   const P = SETTINGS_PARTS;
@@ -62,13 +62,13 @@
   const pauseForm = (error) =>
     `<div class="row" style="flex-wrap:wrap;align-items:flex-start">${field("Why pause it", { size: "sm", width: 280, value: "Upgrading Docker on build-01" })}${btn("Cancel", { size: "sm" })}${btn("Pause", { variant: "destructive", size: "sm", icon: "held" })}</div>${error ? errorBox("Could not pause it: the API did not answer.") : ""}`;
 
-  /** One pool's card. o: keys (its runners), token, priority (0 unless said), pause (person, reserve, fact, code), pausing, panel (html above the table). */
+  /** One pool's card. o: keys (its runners), token, priority (0 unless said), cap (none unless said), pause (person, reserve, fact, code), pausing, panel (html above the table). */
   function poolCard(name, o = {}, n = false) {
     const keys = o.keys ?? [];
     const isEmpty = keys.length === 0 && !o.token;
     const pauseBtn = o.pause ? btn("Resume", { size: "sm", icon: "start" }) : o.pausing ? "" : btn("Pause", { variant: "destructive", size: "sm", icon: "held" });
     const connect = isEmpty || o.panel ? "" : btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] });
-    const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3><span class="fx-set-line" style="display:inline">Priority ${o.priority ?? 0}</span>${statusLine(keys, o.pause, o.quiet)}<span style="flex:1"></span>${pauseBtn}${connect}</div>`;
+    const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3><span class="fx-set-line" style="display:inline">Priority ${o.priority ?? 0} · ${o.cap ? `${o.cap} runs at most` : "No limit on runs"}</span>${statusLine(keys, o.pause, o.quiet)}<span style="flex:1"></span>${pauseBtn}${connect}</div>`;
     const why = o.pause === "person" ? P.line("Paused: “Upgrading Docker on build-01” Runs already going carry on; no new run starts.") : o.pause === "reserve" ? P.line("Paused: “Usage reserve reached on build-01” Runs already going carry on; no new run starts.") : o.pause === "fact" ? P.line("runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets Fix it on that machine, then resume the pool.") : o.pause === "code" ? P.line(".fact/workflows/standard.py, line 41: TypeError: Workflow.gate() got an unexpected keyword argument 'level' Fix the workflow, then resume the pool.") : "";
     const idle = o.quiet ? P.line("The project is paused with nothing open, so its runners are not serving it. They pick it up again when you resume it or start something.") : "";
     const none = P.factoryEmpty("No runner yet", "Nothing runs until a machine joins.", btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] }));
@@ -84,7 +84,7 @@
     card(`<div class="stack" style="gap:12px"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><h2 style="font-size:18px;line-height:28px">Reconnect <span style="font-family:var(--font-mono);font-size:16px">old-laptop</span></h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close" })}</div><p style="font-size:14px">Last seen 3 days ago. Its token still works. Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:</p>${P.copyBox("fact runner start", "the start command")}<p style="font-size:14px">Still disconnected after a minute? <code>fact runner status</code> says what it misses.</p><div class="row" style="flex-wrap:wrap">${btn("Set it up again", { size: "sm", icon: "retry", to: ["settings-connect", "Replacing a token"] })}<span class="fx-help">For a machine that was reset or lost its token: makes a new token, and this one stops working.</span></div></div>`);
 
   const ALL = ["mbp", "build", "studio", "ci", "old"];
-  const gpu = (n) => poolCard("gpu", {}, n);
+  const gpu = (n) => poolCard("gpu", { cap: 3 }, n);
   const STATES = {
     Connected: (n) => poolCard("docker", { keys: ["mbp", "build"], priority: 10 }, n) + gpu(n),
     "Every runner state": (n) => poolCard("docker", { keys: ALL, token: true }, n),

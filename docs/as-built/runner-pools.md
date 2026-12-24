@@ -6,7 +6,7 @@ A runner pool as the factory sees it: its cap, the capacity its runners advertis
 
 A pool belongs to one project and is keyed `<project>/<pool>` everywhere, so no pool serves two projects. A project declares any number under `pools` in its `.fact/project.yaml`, and its runs use all of them, by priority ([choosing the pool](scheduler.md#choosing-the-pool)). A project that declares none has one, `local`.
 
-A project's pool gives its name, its `priority` (an integer, 0 by default, the highest first) and `max_concurrent_runs` (2 by default). To move a project's work to another pool, change priorities; the next grants follow them. A pool served by GitHub runners says `type: github` with its workflow. How a machine runs a pool, `docker` or `local`, is that runner's own setting, never the project's.
+A project's pool gives its name, its `priority` (an integer, 0 by default, the highest first) and, if it has one, its cap, `max_concurrent_runs`. Without it, its runners' free slots alone limit it, so a machine or a slot added is used with no change to the repository. To move a project's work to another pool, change priorities; the next grants follow them. A pool served by GitHub runners says `type: github` with its workflow, and must state its cap. How a machine runs a pool, `docker` or `local`, is that runner's own setting, never the project's.
 
 The API reads `.fact/project.yaml` from the project's checkout, else from its home on GitHub, at most every 30 seconds. While it cannot be read, the project keeps the pools it last declared, with its active runs counted there and its tasks held.
 
@@ -14,7 +14,7 @@ A project's admin reads its pools at `GET /pools/{project}`, a factory admin eve
 
 ## Capacity
 
-A pool takes a new task only while one of its connected runners has a free slot. The pool's cap applies as well ([slots](scheduler.md#slots)). A pool that has neither is passed over for the next one.
+A pool takes a new task only while one of its connected runners has a free slot. The pool's cap applies as well, if it has one ([slots](scheduler.md#slots)). A pool without a free slot, or at its cap, is passed over for the next one.
 
 Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves, it says how it runs it, its machine's slots and the free ones, whether other pools share them, the runs holding them, its fact version, and how each harness the machine runs signs in, never a value ([runners](runners.md)). It says nothing about usage.
 
@@ -32,7 +32,7 @@ The advertising generation counts the whole machine. The workspaces each other r
 
 A machine's first heartbeat on a pool, or its first after being gone, tells the open pages through `/stream`, so they show the runner connect.
 
-Each start takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. Two starts in a row therefore never go past what a runner offered.
+Each start and each grant, a person's included, takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. A session [prepared](interactive-sessions.md) while its person typed has its slot already. Two starts in a row therefore never go past what a runner offered.
 
 A heartbeat fills the project's pools only when its pool's capacity comes back from none. One that offers a slot a granted run has not claimed yet would otherwise start another run.
 

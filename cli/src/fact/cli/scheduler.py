@@ -58,9 +58,10 @@ def _show_runners(pool: dict[str, Any]) -> None:
 
 def _show_preview(preview: dict[str, Any]) -> None:
     for pool in preview.get("pools", []):
+        cap = pool["max_concurrent_runs"]
         typer.echo(
             f"Pool:      {pool['pool']} ({pool['pool_type']}): priority {pool['priority']}, {pool.get('slots', 0)} "
-            f"slots held of max {pool['max_concurrent_runs']}, {pool['active']} active"
+            f"slots held{f' of max {cap}' if cap is not None else ', no limit'}, {pool['active']} active"
         )
         _show_runners(pool)
     requests = preview.get("requests", [])

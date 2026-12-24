@@ -82,7 +82,7 @@ Why: Temporal sends a pinned workflow's activities to the pinned version only wh
 
 One queue can belong to several projects' deployments at once. The SDK refuses two workers of one process on the same queue and build id, which is why two projects never share one ([workflow versions](workflow-versions.md)).
 
-The queues route work and cap nothing. How many runs go at once is the pool's `max_concurrent_runs`, which the API enforces; how many workspaces a machine holds is its slots ([runners](runners.md)).
+The queues route work and cap nothing. How many runs go at once is up to the free slots the pool's runners advertise and its `max_concurrent_runs`, if it has one, which the API enforces; how many workspaces a machine holds is its slots ([runners](runners.md)).
 
 Workflow code calls activities by name, and neither `fact.sdk` nor a workflow imports the worker. Why: [The activity contract is by name](../adr/2026-11-25-activity-contract-by-name.md).
 

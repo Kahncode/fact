@@ -79,8 +79,8 @@ class ProjectConfig(_Model):
     fact: str  # the fact versions the project works with, a semver range such as ">=0.1" (`fact.core.version`)
     repositories: list[RepositoryConfig] = Field(min_length=1)
     task_source: TaskSourceConfig | None = None  # None: the project has internal tasks only (`.fact/schedules/`)
-    # the project's own runner pools, any number, each serving this project alone: a name, a `priority` and
-    # `max_concurrent_runs` (`fact.core.pools`). Its runs use them all, the highest priority that can take one first;
+    # the project's own runner pools, any number, each serving this project alone: a name, a `priority` and maybe a
+    # cap, `max_concurrent_runs` (`fact.core.pools`). Its runs use them all, the highest priority that can take one first;
     # none declared: one pool named `local`
     pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
     # the sandbox (`.fact/sandboxes/<name>/`) of a workflow naming none, where a runner runs the pool `docker`

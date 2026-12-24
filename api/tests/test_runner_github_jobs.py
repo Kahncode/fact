@@ -71,7 +71,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
     monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: FakeApp(fake))
 
     async def pools(*_args: object) -> list[RunnerPoolSettings]:
-        return [RunnerPoolSettings(name="actions", type="github")]
+        return [RunnerPoolSettings(name="actions", type="github", max_concurrent_runs=1)]
 
     monkeypatch.setattr(runner_github_jobs, "run_pools", pools)
     return fake

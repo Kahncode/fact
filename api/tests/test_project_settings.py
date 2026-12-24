@@ -136,7 +136,8 @@ async def test_the_access_check_names_what_a_github_pool_lacks_to_dispatch(
     problems: list[str],
 ) -> None:
     github.files[".fact/project.yaml"] = (
-        PROJECT_YAML.replace("pools: [{name: local}]\n", "") + "pools: [{name: actions, type: github}]\n"
+        PROJECT_YAML.replace("pools: [{name: local}]\n", "")
+        + "pools: [{name: actions, type: github, max_concurrent_runs: 1}]\n"
     )
     github.files |= dict.fromkeys(files, "on: workflow_dispatch\n")
     github.permissions = permissions

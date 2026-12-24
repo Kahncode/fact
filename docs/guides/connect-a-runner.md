@@ -65,7 +65,7 @@ Then `sudo -iu <user>` for the rest: the account has no password, so `su - <user
 
 A running runner serves a pool joined later within seconds, without a restart: `join` waits for it to connect, then shows its status.
 
-**Slots belong to the machine.** Every pool it serves shares them, the next free one going to the pool with the fewest runs there. Each pool's own cap, `max_concurrent_runs`, still applies.
+**Slots belong to the machine.** Every pool it serves shares them, the next free one going to the pool with the fewest runs there. A pool has no other limit, unless its project caps it with `max_concurrent_runs`.
 
 **To change anything later**, run `fact runner configure`: it asks the same questions. `fact runner configure --slots 6` changes that alone. The runner applies it at once, with no restart.
 

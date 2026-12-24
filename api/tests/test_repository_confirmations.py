@@ -29,7 +29,7 @@ from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
 HOME_ONLY = f"""name: acme
-fact: "~0.30"
+fact: "~0.31"
 pools: [{{name: local}}]
 repositories:
   - full_name: {HOME}

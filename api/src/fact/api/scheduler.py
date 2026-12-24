@@ -2,8 +2,8 @@
 `start_next(project)`: start the project's next task from the task mirror. Nothing ticks: it runs on events.
 
 A project's runs use all the pools it declares, by priority (`fact.core.pool_choice`); a pool is keyed
-`<project>/<pool>` and serves its project alone (`fact.api.pools`). A pool's `max_concurrent_runs` counts the runs
-holding one of its slots, on every machine of the pool. `start_next`:
+`<project>/<pool>` and serves its project alone (`fact.api.pools`). A pool's `max_concurrent_runs`, if it
+has one, counts the runs holding one of its slots, on every machine of the pool. `start_next`:
 
 1. takes the project's database lease (`fact.api.project_lock`: a lease row on SQLite, an advisory lock on Postgres); a
    call that finds it held returns at once and the holder runs once more for it; the holder renews the lease before
@@ -24,7 +24,7 @@ holding one of its slots, on every machine of the pool. `start_next`:
 6. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; an internal task
    is read again by the start itself) and starts the first still valid through `start_task` (`POST /runs` with
    `scheduled: true`), which picks its pool and refuses (409) one closed, held or taken since: it goes on with the
-   next. A start or a grant takes one of the free slots a runner advertised (`capacity.take`) until that runner's next
+   next. A start (`start_task`) or a grant takes one of the free slots a runner advertised (`capacity.take`) until that runner's next
    heartbeat.
 
 It grants or starts at most one; `start_ready` calls it until it does neither. Callers (`start_ready`): a run ending
@@ -37,10 +37,9 @@ What it would start next, without starting anything, is `fact.api.scheduler_prev
 """
 
 from collections.abc import Collection
-from datetime import UTC, datetime
 
 import httpx
-from fact.api import capacity, upgrade_hold
+from fact.api import upgrade_hold
 from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, still_ready
 from fact.api.failure_cap import hold_failure_capped
@@ -154,9 +153,6 @@ async def _fill(state: State, project: str, lease: Lease, *, ignore_switch: bool
         started = NextStart(project=project, started=[begun], skipped=skipped)
     else:
         started = await _first_valid(state, member, found, lease)
-    if started.started and (pool := started.started[0].pool) is not None:
-        async with state.sessions() as session:
-            await capacity.take(session, pool, datetime.now(UTC))
     return started.model_copy(update={"skipped": [*skipped, *started.skipped]})
 
 

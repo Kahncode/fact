@@ -94,7 +94,7 @@ class RunnerPoolOut(BaseModel):
     hold: str = ""  # why its runners take no new run: none connected, none free
     pause: PoolPause | None = None  # its pause, while it holds (`fact.core.pool_pause`)
     priority: int | None = None  # among its project's pools, the highest first; null for a pool no one declares
-    max_concurrent_runs: int | None = None  # its cap; null for a pool no one declares
+    max_concurrent_runs: int | None = None  # its cap; null: it has none, or no one declares the pool
     slots_held: int = 0  # the runs of its project holding one of its slots
     connections: list[RunnerOut] = Field(default_factory=list)  # one per runner: a token bound to its machine
     waiting: list[PoolTokenOut] = Field(default_factory=list)  # tokens no runner used yet: "Waiting to connect"

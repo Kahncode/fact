@@ -296,7 +296,7 @@ For a viewer who is not an admin of that repository on GitHub, Confirm is disabl
 
 A card holds:
 
-- its name, a mono subsection, then its priority among the project's pools (small, muted: `Priority 10`);
+- its name, a mono subsection, then its priority among the project's pools and its cap (small, muted: `Priority 10 · No limit on runs`, `Priority 0 · 3 runs at most`);
 - its status line in small `StatusChip`s: runners connected `passed`, or No runner connected `failed`; slots free; a pause `waiting`, with who set it;
 - **Pause** (destructive, `held`, opening an inline reason whose own Pause is destructive too) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
 - a `DataTable` of its runners, or the `factory` sketch's empty state with Connect a runner when there is none at all.

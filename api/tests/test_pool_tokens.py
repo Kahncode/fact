@@ -245,7 +245,7 @@ async def test_the_pools_read_shows_each_runner_from_its_heartbeat_and_a_token_n
     assert runner["harness_sign_ins"] == sign_ins
     assert runner["runs"] == [{"id": run_id, "task_key": "M1-03", "title": "Bind tokens to machines"}]
     assert pool["waiting"] == [waiting]  # made, never joined: "Waiting to connect"
-    assert (pool["pool_type"], pool["max_concurrent_runs"], pool["pause"]) == ("runners", 3, None)
+    assert (pool["pool_type"], pool["max_concurrent_runs"], pool["pause"]) == ("runners", None, None)
     assert value not in listed.text
     factory = next(p for p in (await client.get("/api/v1/pools")).json() if p["name"] == FACT_POOL)
     assert factory["connections"] == pool["connections"]

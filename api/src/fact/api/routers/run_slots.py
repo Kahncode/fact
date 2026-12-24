@@ -15,6 +15,7 @@ which `start_next` grants once the pause ends (`fact.sdk.pool_holds`).
 
 from typing import Annotated
 
+from fact.api import capacity
 from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
@@ -83,6 +84,7 @@ async def change_slot(
     assert run is not None  # noqa: S101 - locked just above
     await require_run_pool(request, session, run)
     settings = request.app.state.settings
+    held = run.holds_slot
     if run.status != RunStatus.FINISHED:
         if not body.ask:
             run.holds_slot, run.wants_slot_at = False, None
@@ -94,6 +96,8 @@ async def change_slot(
     out = RunSlot(run_id=run.id, holds_slot=run.holds_slot, granted=granted, wants_slot=run.wants_slot_at is not None)
     project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
     await session.commit()
+    if run.holds_slot and not held and run.pool is not None:  # past the cap: no new task is given that free slot too
+        await capacity.take(session, run.pool, utcnow())
     if project is not None and run.status != RunStatus.FINISHED:
         background.add_task(start_ready, request.app.state, project)
     return out

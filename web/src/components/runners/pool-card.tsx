@@ -13,9 +13,17 @@ import { Heading } from "@/components/ui/heading";
 import { Field, Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
 import { overLimit } from "@/lib/limits";
-import { IDLE, connectedLabel, pauseLabel, poolLoad, poolName, type Pool } from "@/lib/runners";
+import {
+  IDLE,
+  capLabel,
+  connectedLabel,
+  pauseLabel,
+  poolLoad,
+  poolName,
+  type Pool,
+} from "@/lib/runners";
 
-// One pool of Settings' Runners section (docs/spec/ui-settings.md, Runners): its name, its priority, its status line
+// One pool of Settings' Runners section (docs/spec/ui-settings.md, Runners): its name, its priority and cap, its status line
 // (runners connected, slots free of total, or Idle while the project is quiet; its pause with who set it), Pause or Resume (no timer: a person's pause
 // lasts until a person resumes), Connect a runner, then its runners, or the empty state with the `factory` sketch. The
 // row of a token waiting to connect opens Connect a runner with a new token in its place; a Disconnected runner's opens
@@ -188,7 +196,9 @@ export function PoolCard({
           {name}
         </Heading>
         {typeof pool.priority === "number" && (
-          <span className="text-sm text-muted-foreground">Priority {pool.priority}</span>
+          <span className="text-sm text-muted-foreground">
+            Priority {pool.priority} · {capLabel(pool)}
+          </span>
         )}
         <StatusLine pool={pool} idle={idle} />
         <span className="flex-1" />

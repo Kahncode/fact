@@ -8,12 +8,12 @@ SDK snapshot, that is the schema below.
 
 | Key | Sets |
 | --- | --- |
-| `name`, `fact` | The project's name, and the range of fact versions its config works with, such as `>=0.30` |
+| `name`, `fact` | The project's name, and the range of fact versions its config works with, such as `>=0.31` |
 | `extends` | The base its `.fact/` is laid over: `stock` for fact's own workflows |
 | `repositories` | Every repository of the project, with its role and default branch |
 | `task_source` | The tracker its tasks come from; without one it has only fact's internal tasks |
 | `workflows` | `plan`: the workflow that runs planning sessions. A task's own is picked by the `route` hook ([Workflows](workflows.md)) |
-| `pools` | Its runner pools, each with a name, a `priority` (0 by default: a run goes to the highest that can take it) and its cap |
+| `pools` | Its runner pools, each with a name, a `priority` (0 by default: a run goes to the highest that can take it) and, if it needs one, a cap, `max_concurrent_runs` (none: its runners' free slots alone limit it; a `github` pool must state it) |
 | `default_sandbox` | The sandbox of a workflow that names none ([Sandboxes](sandboxes.md)) |
 | `step_defaults`, `budget_usd_per_day` | Limits on a step, and on a day's cost |
 | `planning` | The paths a planning session may change ([Specs and tasks](planning.md)) |
@@ -288,7 +288,7 @@ A project being set up gets a starter `project.yaml` in its prompt. Keep the val
     },
     "RunnerPoolSettings": {
       "additionalProperties": false,
-      "description": "A runner pool as its project declares it: its name, its priority among the project's pools and its cap.\n\n`max_concurrent_runs` is how many of its runs go at once, the only concurrency cap.\n\nHow a machine runs the pool (`docker` or `local`), its slots and the sandbox limits are each runner's own\n(`fact.core.runner_settings.RunnerPool`; `docs/spec/runner-pools.md`, A runner decides how it runs a pool), so a\nproject's config never reaches another person's machine. A pool without `type` is served by the runners enrolled\nwith its tokens. `github` dispatches its project's runner workflow `workflow` per run, whose job runs the run's\ncontainer with fact's default limits; `workflow` and `job_deadline_margin` mean something only there.",
+      "description": "A runner pool as its project declares it: its name, its priority among the project's pools and its cap.\n\n`max_concurrent_runs` is how many of its runs go at once, the only concurrency cap. Left out, the pool has none and\nits runners' free slots alone limit it; a `github` pool, whose runners advertise no slots, must state it.\n\nHow a machine runs the pool (`docker` or `local`), its slots and the sandbox limits are each runner's own\n(`fact.core.runner_settings.RunnerPool`; `docs/spec/runner-pools.md`, A runner decides how it runs a pool), so a\nproject's config never reaches another person's machine. A pool without `type` is served by the runners enrolled\nwith its tokens. `github` dispatches its project's runner workflow `workflow` per run, whose job runs the run's\ncontainer with fact's default limits; `workflow` and `job_deadline_margin` mean something only there.",
       "properties": {
         "job_deadline_margin": {
           "default": "PT30M",
@@ -297,10 +297,17 @@ A project being set up gets a starter `project.yaml` in its prompt. Keep the val
           "type": "string"
         },
         "max_concurrent_runs": {
-          "default": 2,
-          "minimum": 1,
-          "title": "Max Concurrent Runs",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Concurrent Runs"
         },
         "name": {
           "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",

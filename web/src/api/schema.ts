@@ -5635,7 +5635,7 @@ export interface components {
              */
             hold: string;
             /** Max Concurrent Runs */
-            max_concurrent_runs: number;
+            max_concurrent_runs: number | null;
             pause?: components["schemas"]["PoolPause"] | null;
             /** Pool */
             pool: string;

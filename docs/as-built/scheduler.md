@@ -46,7 +46,7 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 7. Read the candidates from the mirror.
 8. Re-read each in turn and start the first still valid, on the pool its start picks.
 
-Runs already going come before new work, so step 3 comes before the switch and the project's pause. A slot asked back needs what a new task needs: a pool under its cap, not paused, with a free slot its runners advertise. While every connected pool is paused, only a run a person started during the pause gets one ([what a pause holds](runner-pools.md#what-a-pause-holds)). While the daily budget holds the project, only a run a person started once the budget was reached does. Once the hold ends, the runs it held are granted before any new task.
+Runs already going come before new work, so step 3 comes before the switch and the project's pause. A slot asked back needs what a new task needs: a pool under its cap if it has one, not paused, with a free slot its runners advertise. While every connected pool is paused, only a run a person started during the pause gets one ([what a pause holds](runner-pools.md#what-a-pause-holds)). While the daily budget holds the project, only a run a person started once the budget was reached does. Once the hold ends, the runs it held are granted before any new task.
 
 With no candidate and no run asking for a slot, a background run takes the slot: a scoring run, else a benchmark run ([experiments and benchmarks](experiments-and-benchmarks.md)). Background runs therefore never delay real work.
 
@@ -109,7 +109,7 @@ A candidate that changed, or that the start refuses, is skipped and the next one
 
 ## Slots
 
-A slot covers compute, not the whole run. A pool's `max_concurrent_runs` counts the runs that hold one in it (`runs.holds_slot`, `runs.pool`), on every machine of the pool. It is the only concurrency cap.
+A slot covers compute, not the whole run. A pool's `max_concurrent_runs` counts the runs that hold one in it (`runs.holds_slot`, `runs.pool`), on every machine of the pool. It is the only concurrency cap, and optional: without it, only the free slots the pool's runners advertise limit it. A `github` pool, whose runners advertise none, does not load without one.
 
 1. A run holds a slot from its start, but for a restart (below).
 2. Before a long wait (a gate, a question, a review) the run gives it back, and another task may start.
@@ -139,7 +139,7 @@ A person's start never waits for a cap, a pause or a free slot. It takes the hig
 
 A chat prepared while its person typed keeps the pool its workspace is on, while that pool is connected and not paused.
 
-Such a run still counts against its pool's cap, so new tasks skip that pool until it is back under it.
+Such a run still counts against its pool's cap, if it has one, so new tasks skip that pool until it is back under it. It also uses one of the free slots the runners advertise, when there is one, so a pool without a cap gives that slot to no new task.
 
 ## Pausing a project
 

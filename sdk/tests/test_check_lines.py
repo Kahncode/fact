@@ -49,7 +49,7 @@ def test_a_project_declares_pools_of_its_own_with_a_priority_and_the_check_refus
     fact_dir = write_project(tmp_path)
     project = fact_dir / "project.yaml"
     base = project.read_text(encoding="utf-8")
-    pools = "pools:\n  - {name: home}\n  - {name: office, priority: 1}\n  - {name: actions, type: github}\n"
+    pools = "pools:\n  - {name: home}\n  - {name: office, priority: 1}\n  - {name: actions, type: github, max_concurrent_runs: 1}\n"
 
     def problems(extra: str) -> list[str]:
         project.write_text(base + extra, encoding="utf-8")

@@ -80,7 +80,7 @@ PREVIEW = {
             "pool_type": "local",
             "priority": 0,
             "project": "fact",
-            "max_concurrent_runs": 2,
+            "max_concurrent_runs": None,
             "active": 0,
             "slots": 0,
             "runners": [],
@@ -144,6 +144,8 @@ def test_status_previews_what_start_next_would_do(settings: Settings, monkeypatc
     assert all(shown in pause_line for shown in ("2026-11-26 18:01 UTC", "runner desk", "five_hour 91%"))
     assert "no new run: no runner of pool local is connected" in out  # why a pool with none takes nothing
     assert all(shown in pool_line for shown in ("fact/docker", "priority 10", "2 slots held of max 3", "4 active"))
+    uncapped_line = next(line for line in out.splitlines() if line.startswith("Pool:") and "fact/local" in line)
+    assert "0 slots held, no limit, 0 active" in uncapped_line
     assert out.index("gh:Kahncode/fact#7") < out.index("gh:Kahncode/fact#12")  # a run asking for a slot goes first
     assert "gets the next slot, on fact/docker" in out
     assert "starts next, on fact/local" in out  # the pool a run would get
