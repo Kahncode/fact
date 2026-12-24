@@ -27,14 +27,14 @@ Before each task repository it reads, the pass asks `claim` (the service's: not 
 reads, `fact.api.sync.first_sync_run`), and once the GitHub phases are done it clears the first sync request of each
 project it read whole (`fact.api.sync.first_sync.clear_read`).
 
-The mirror is recomputed whole (`derived.refresh`) after each phase: the net for anything a narrow refresh missed. The time box is checked between pages and batches, so
+Each phase saves what differs with what it moves on other tasks, in one transaction (`fact.api.mirror.save`): the pass
+reads what is due and what changed, never the whole mirror. The time box is checked between pages and batches, so
 a pass may overrun it by one request; what it did not reach, the next pass reads first (the saved cursor, the oldest
 rows). Each step's failure is logged and the pass goes on with the next one.
 
 A write conflict with another writer of the mirror (the webhook, a hydrate: the same new row, or a Postgres deadlock,
-`fact.api.mirror.conflicts`) never ends the pass: a phase that meets one is rolled back and left for the next pass,
-and each `refresh` is tried again a bounded number of times, then left too (its actions then act on no rows). Any
-other database error is raised.
+`fact.api.mirror.conflicts`) never ends the pass: a phase or an action that meets one is rolled back and left for the
+next pass. Any other database error is raised.
 """
 
 from collections.abc import Collection
@@ -46,9 +46,7 @@ from fact.api.branch_checks import read_stale
 from fact.api.chat_open_notifications import notify_open_chats
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.human_tasks import notify_due
-from fact.api.mirror.compute import Rows
 from fact.api.mirror.conflicts import committed, is_conflict
-from fact.api.mirror.derived import refresh
 from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.project_access import Limits, Refreshed, refresh_pairs, stale_pairs
@@ -71,6 +69,7 @@ from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -110,19 +109,16 @@ async def _given_up(session: AsyncSession, exc: Exception) -> None:
         raise exc
 
 
-async def refresh_mirror(session: AsyncSession) -> Rows:
-    """Recompute the mirror and commit; one that keeps conflicting is logged, and the pass goes on with no rows."""
+async def _schedules(session: AsyncSession, settings: Settings, ref: ProjectRef, app: GitHubApp | None) -> None:
     try:
-        return await committed(session, lambda: refresh(session))
-    except DBAPIError as exc:
-        if not is_conflict(exc):
-            raise
-        log.warning("task_sync_refresh_conflict", error=str(exc))
-        return {}
+        await committed(session, lambda: read_schedules_into_mirror(session, settings, ref, app))
+    except DBAPIError as exc:  # a write conflict: the next pass reads them again
+        await _given_up(session, exc)
+        log.warning("task_sync_schedules_conflict", project=ref.name, error=str(exc))
 
 
 async def _changes(ctx: SyncContext, report: SyncReport) -> None:
-    for repo, project in ctx.synced.github.values():
+    for repo, _ in ctx.synced.github.values():
         if repo.lower() in ctx.synced.asleep:
             continue
         if ctx.deadline.passed():
@@ -131,7 +127,7 @@ async def _changes(ctx: SyncContext, report: SyncReport) -> None:
         if not await ctx.claim(repo):  # its first sync reads it
             continue
         try:
-            found = await read_changes(ctx, repo, project)
+            found = await read_changes(ctx, repo)
         except (GitHubError, httpx.HTTPError, DBAPIError) as exc:  # a write conflict: the next pass reads it again
             await _given_up(ctx.session, exc)
             log.warning("task_sync_changes_failed", repo=repo, error=str(exc))
@@ -142,13 +138,11 @@ async def _changes(ctx: SyncContext, report: SyncReport) -> None:
 
 async def _crawl(ctx: SyncContext, report: SyncReport, settings: Settings) -> None:
     interval = timedelta(seconds=settings.task_sync.crawl_interval_seconds)
-    for repo, project in ctx.synced.github.values():
+    for repo, _ in ctx.synced.github.values():
         if repo.lower() in ctx.synced.asleep or not await ctx.claim(repo):
             continue
         try:
-            report.crawled.append(
-                await crawl_repo(ctx, repo, project, interval, settings.task_sync.crawl_pages_per_pass)
-            )
+            report.crawled.append(await crawl_repo(ctx, repo, interval, settings.task_sync.crawl_pages_per_pass))
         except (GitHubError, httpx.HTTPError, DBAPIError) as exc:  # the next pass goes on from its page
             await _given_up(ctx.session, exc)
             log.warning("task_sync_crawl_failed", repo=repo, error=str(exc))
@@ -159,17 +153,15 @@ async def _github(ctx: SyncContext, report: SyncReport, settings: Settings, skip
     closed_max_age = timedelta(seconds=settings.task_sync.hydrate_closed_max_age_seconds)
     await _changes(ctx, report)
     await _crawl(ctx, report, settings)
-    await refresh_mirror(ctx.session)
     try:
         report.hydrated = await hydrate_due(ctx, max_age, closed_max_age)
         report.finished &= report.hydrated.finished
     except (GitHubError, httpx.HTTPError) as exc:
         await ctx.session.rollback()
         log.warning("task_sync_hydrate_failed", error=str(exc))
-    rows = await refresh_mirror(ctx.session)  # committed: the actions wait on GitHub, never with the write lock held
-    report.closed_parents = await close_finished_parents(ctx.session, ctx.app, rows, ctx.synced)
-    report.held = await hold_unreadable(ctx.session, ctx.app, rows, ctx.synced)
-    report.held += await hold_untrusted(ctx.session, ctx.app, rows, ctx.synced)
+    report.closed_parents = await close_finished_parents(ctx.session, ctx.app, ctx.synced)
+    report.held = await hold_unreadable(ctx.session, ctx.app, ctx.synced)
+    report.held += await hold_untrusted(ctx.session, ctx.app, ctx.synced)
     await ctx.claim("")  # no repository is read past here
     crawl_on = settings.task_sync.crawl_pages_per_pass > 0
     report.first_synced = await clear_read(
@@ -205,8 +197,7 @@ async def sync_pass(  # noqa: PLR0913 - the pass and what it may reach
             skip = frozenset(ref.name for ref in refs if ref.name != only)
         synced = await synced_repos(session, settings, refs, app, skip)
         for ref in [ref for ref in refs if ref.name not in skip]:
-            await read_schedules_into_mirror(session, settings, ref, app)
-        await session.commit()
+            await _schedules(session, settings, ref, app)
         if temporal is not None:
             report.schedules = await sync_schedules(session, temporal, skip=skip)
         if app is not None:  # None: the GitHub App is not configured, issues are not read
@@ -215,7 +206,6 @@ async def sync_pass(  # noqa: PLR0913 - the pass and what it may reach
             await _github(ctx, report, settings, skip)
             report.access = await _access(session, app, settings, ctx, skip)
             report.finished &= report.access.finished
-        await refresh_mirror(session)
         await _sweep(session, report, skip)
         if app is not None:
             report.branches = await read_stale(session, app, skip)

@@ -121,6 +121,12 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
         app.state.artifacts.put_bytes(f"{run_prefix(run_id)}/implement/1/output.log", b"x")
         (settings.data_dir / STEP_LOGS / run_id / "implement").mkdir(parents=True)
     before = await _counts(app, KEPT)
+    async with app.state.sessions() as session:  # an unlabelled issue, kept in the mirror for the run alone
+        unlabelled = MirroredTask(key="gh:acme/lib#9", repo="acme/lib", minimal=True, labels=[])
+        session.add(unlabelled)
+        await session.flush()
+        (await session.get_one(Run, gone)).task_id = unlabelled.id
+        await session.commit()
     project_id = (await client.get(f"/api/v1/projects/{GONE}")).json()["id"]
     hints = app.state.broker.subscribe([Topic.parse(f"project:{GONE}")])
 
@@ -129,6 +135,8 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
     assert answer.status_code == HTTPStatus.NO_CONTENT, answer.text
     assert await _counts(app, GONE) == dict.fromkeys(before, 0)
     assert await _counts(app, KEPT) == before
+    async with app.state.sessions() as session:
+        assert await session.scalar(select(MirroredTask.id).where(MirroredTask.minimal.is_(True))) is None
     assert (_files(settings, gone), _files(settings, kept)) == ([False, False], [True, True])
     published = set()
     while not hints.queue.empty():

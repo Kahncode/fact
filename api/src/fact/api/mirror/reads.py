@@ -7,6 +7,7 @@ answer, so a rule applied to what is read answers as it would over every row:
 - `with_ancestors`: some rows and every ancestor they reach, read a generation at a time, what
   `compute.not_ready_ancestor` walks.
 - `with_references`: some rows and their sub-issues, what the Tasks page shows of them.
+- `with_dependencies`: some rows, their ancestors and sub-issues, what says all they depend on, done or not.
 - `with_blockers`: some rows, their ancestors and the dependencies they wait on, what says whether a human task is due.
 - `previewed_rows`: a project's first tasks the scheduler offers, held or not, in start order, and `offered_counts` how
   many there are: what the preview shows. `offering` says which projects have one at all.
@@ -19,9 +20,10 @@ view grows without bound, and on the hosted factory crossed the database's egres
 
 from collections.abc import Collection, Iterable
 
-from fact.api.mirror.compute import MAX_ANCESTORS, Rows, labels_name
+from fact.api.mirror.compute import Rows, labels_name
 from fact.api.mirror.conditions import Condition, empty, offered, running, start_order_sql
 from fact.api.mirror.issue import TRUSTED
+from fact.api.mirror.links import MAX_ANCESTORS, load_links
 from fact.api.mirror.store import find_many
 from fact.core.enums import RunStatus
 from fact.core.holds import NEEDS_HUMAN
@@ -55,9 +57,20 @@ async def with_ancestors(session: AsyncSession, rows: Iterable[MirroredTask], as
 
 
 async def with_references(session: AsyncSession, rows: Iterable[MirroredTask]) -> Rows:
-    """`rows` with their sub-issues, what the Tasks page reads of other rows."""
+    """`rows`, their links read, with their sub-issues: what the Tasks page reads of other rows."""
     found: Rows = {r.key.lower(): r for r in rows}
-    await _add(session, found, [k for r in list(found.values()) for k in r.sub_issues or []], set())
+    await load_links(session, found.values())
+    await _add(session, found, [k for r in list(found.values()) for k in r.sub_issues], set())
+    return found
+
+
+async def with_dependencies(session: AsyncSession, rows: Iterable[MirroredTask]) -> Rows:
+    """`rows` with their ancestors, links read, and their sub-issues: what `compute.dependencies` reads of them."""
+    rows = list(rows)
+    asked: set[str] = set()
+    found = await with_ancestors(session, rows, asked)
+    await load_links(session, found.values())
+    await _add(session, found, [k for r in rows for k in r.sub_issues], asked)
     return found
 
 

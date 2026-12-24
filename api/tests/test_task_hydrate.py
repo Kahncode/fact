@@ -13,7 +13,6 @@ import httpx
 import pytest
 from db_conflicts import DEADLOCK, operational
 from fact.api.mirror import refresh
-from fact.api.mirror.compute import load
 from fact.api.mirror.store import find
 from fact.core.activity_inputs import ReportStatusInput
 from fact.core.github import app as github_app
@@ -25,6 +24,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from mirror_rows import load
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -174,6 +174,7 @@ async def test_a_task_its_running_run_holds_waits_for_the_runs_own_task_held(
 async def test_hydrate_writes_the_issues_current_body(app: FastAPI, client: AsyncClient, github: MirrorGitHub) -> None:
     await client.post(HYDRATE)
     github.issues[1].body = "Edited on GitHub."
+    github.issues[1].updated += 1
 
     await client.post(HYDRATE)
 

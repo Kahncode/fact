@@ -1,5 +1,7 @@
 """
-What a sync pass does on GitHub once the mirror is current; both are written through to the mirror.
+What a sync pass does on GitHub once the mirror is current; each is written through to the mirror.
+
+Each reads its candidates alone, by what the mirror stores of them (`fact.api.mirror.conditions`), never every task.
 
 - A ready parent without a work type with nothing left to wait on is commented and closed as completed: it never runs.
 - A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue
@@ -8,27 +10,37 @@ What a sync pass does on GitHub once the mirror is current; both are written thr
 - A `fact:ready` issue whose text is untrusted (`fact.core.tasks.issue_trust`) is held through the task hold
   (`fact.core.tasks.events.hold`, keeping `fact:ready`), with a comment naming who made it untrusted, how, and how a
   maintainer releases it; once per `<how>:<login>` (`trust_held_for`, cleared once it is trusted again), and never
-  while a run of it is in progress (`fact.api.run_counts.running_tasks`, from the runs in the database).
+  while a run of it is in progress (from the runs in the database).
 
 Each action is committed on its own once its GitHub calls are done, so the sync never holds the database's write lock
 while it waits on GitHub.
 """
 
+from collections.abc import Callable
+from functools import partial
+
 import httpx
-from fact.api.mirror.compute import Rows, ancestors, dependencies, has_label, is_ready, not_ready_ancestor
-from fact.api.mirror.issue import UNTRUSTED
+from fact.api.mirror.compute import Rows, ancestors, dependencies, has_label, labels_name
+from fact.api.mirror.conditions import blocked, marked_ready, running
+from fact.api.mirror.conditions import is_issue as is_issue_row
+from fact.api.mirror.conflicts import committed, is_conflict
+from fact.api.mirror.derived import refresh
+from fact.api.mirror.issue import TRUSTED, UNTRUSTED
+from fact.api.mirror.links import has_link
+from fact.api.mirror.reads import with_dependencies
 from fact.api.mirror.repos import SyncedRepos
+from fact.api.mirror.store import find_bare
 from fact.api.mirror.trust import distrust_of
-from fact.api.run_counts import running_tasks
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import GitHubIssuesSource, is_issue, parse_key
+from fact.core.task_mirror_models import MirroredTask, TaskLinkType
+from fact.core.tasks import GitHubIssuesSource, parse_key
 from fact.core.tasks.events import hold
-from fact.core.tasks.github_fields import READY_LABEL
-from fact.core.tasks.issue_trust import untrusted_text
+from fact.core.tasks.issue_trust import Distrust, untrusted_text
+from sqlalchemy import ColumnElement, func, not_, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -48,41 +60,63 @@ def unreadable_text(task_key: str, ref: str) -> str:
     )
 
 
-def _asleep(row: MirroredTask, synced: SyncedRepos) -> bool:
-    """Whether only quiet projects read the row's repository: nothing is done on it."""
-    return (row.repo or "").lower() in synced.asleep
+def _writer(app: GitHubApp, key: str) -> GitHubIssuesSource:
+    return GitHubIssuesSource(parse_key(key).repo or "", app)
 
 
-def _writer(app: GitHubApp, row: MirroredTask) -> GitHubIssuesSource:
-    return GitHubIssuesSource(row.repo or "", app)
+async def _ready(session: AsyncSession, synced: SyncedRepos, *where: ColumnElement[bool]) -> list[MirroredTask]:
+    """
+    Read the open issues marked ready that match `where`, but those of a repository only quiet projects read.
+
+    Nothing is done on those (`SyncedRepos.asleep`).
+    """
+    awake = func.lower(func.coalesce(MirroredTask.repo, "")).not_in(sorted(synced.asleep))
+    query = select(MirroredTask).where(is_issue_row(), marked_ready(), awake, *where).order_by(MirroredTask.id)
+    return list(await session.scalars(query))
 
 
-def _finished_parent(row: MirroredTask, rows: Rows) -> bool:
-    return (
-        is_issue(row.key)
-        and is_ready(row)
-        and bool(row.sub_issues)
-        and row.work_type is None
-        and not row.waiting_on
-        and not_ready_ancestor(row, rows) is None
-    )
+async def _written(session: AsyncSession, key: str, write: Callable[[MirroredTask], None]) -> None:
+    """
+    Write through to the row of `key` what GitHub took, with what it moves on other tasks, and commit.
+
+    A conflict it cannot get past is left: the issue changed at GitHub, so the next pass reads it.
+    """
+
+    async def written() -> None:
+        row = await find_bare(session, key)
+        if row is not None:
+            write(row)
+            await refresh(session, [key])
+
+    try:
+        await committed(session, written)
+    except DBAPIError as exc:
+        if not is_conflict(exc):
+            raise
+        log.warning("task_sync_action_conflict", task_key=key, error=str(exc))
 
 
-async def close_finished_parents(session: AsyncSession, app: GitHubApp, rows: Rows, synced: SyncedRepos) -> list[str]:
+async def close_finished_parents(session: AsyncSession, app: GitHubApp, synced: SyncedRepos) -> list[str]:
     """Close each ready parent without a work type with nothing to wait on; return their keys."""
+    finished = (has_link(TaskLinkType.SUB_ISSUE), MirroredTask.work_type.is_(None), not_(blocked()))
+    keys = [row.key for row in await _ready(session, synced, MirroredTask.trust == TRUSTED, *finished)]
+    await session.commit()  # no transaction is open while GitHub answers
     closed = []
-    for row in [r for r in rows.values() if _finished_parent(r, rows) and not _asleep(r, synced)]:
+    for key in keys:
         try:
-            await _writer(app, row).comment(row.key, PARENT_CLOSED)
-            await _writer(app, row).close(row.key)
+            await _writer(app, key).comment(key, PARENT_CLOSED)
+            await _writer(app, key).close(key)
         except (GitHubError, httpx.HTTPError) as exc:  # the next pass tries again
-            log.warning("parent_close_failed", task_key=row.key, error=str(exc))
+            log.warning("parent_close_failed", task_key=key, error=str(exc))
             continue
-        row.state, row.close_reason = "closed", "completed"
-        await session.commit()
-        log.info("parent_closed", task_key=row.key)
-        closed.append(row.key)
+        await _written(session, key, _close)
+        log.info("parent_closed", task_key=key)
+        closed.append(key)
     return closed
+
+
+def _close(row: MirroredTask) -> None:
+    row.state, row.close_reason = "closed", "completed"
 
 
 def unreadable_reference(row: MirroredTask, rows: Rows, synced: SyncedRepos) -> str | None:
@@ -97,7 +131,17 @@ def unreadable_reference(row: MirroredTask, rows: Rows, synced: SyncedRepos) -> 
     return None
 
 
-async def hold_unreadable(session: AsyncSession, app: GitHubApp, rows: Rows, synced: SyncedRepos) -> list[str]:
+async def _unreadable(session: AsyncSession, synced: SyncedRepos) -> dict[str, str]:
+    """Return the ready tasks to hold, by key, each with the reference no project syncs."""
+    names_any = has_link(*TaskLinkType)
+    ready = await _ready(session, synced, MirroredTask.trust == TRUSTED, not_(labels_name(NEEDS_HUMAN)), names_any)
+    rows = await with_dependencies(session, ready)
+    found = {row.key: unreadable_reference(row, rows, synced) for row in ready}
+    held_for = {row.key: (row.held_for or "").lower() for row in ready}
+    return {key: ref for key, ref in found.items() if ref is not None and held_for[key] != ref.lower()}
+
+
+async def hold_unreadable(session: AsyncSession, app: GitHubApp, synced: SyncedRepos) -> list[str]:
     """
     Hold each ready task waiting on an issue no project syncs, once per such issue; return their keys.
 
@@ -106,56 +150,56 @@ async def hold_unreadable(session: AsyncSession, app: GitHubApp, rows: Rows, syn
     held: list[str] = []
     if synced.unreadable:
         return held
-    for row in rows.values():
-        if not (is_issue(row.key) and is_ready(row)) or has_label(row, NEEDS_HUMAN) or _asleep(row, synced):
-            continue
-        ref = unreadable_reference(row, rows, synced)
-        if ref is None or (row.held_for or "").lower() == ref.lower():
-            continue
+    unreadable = await _unreadable(session, synced)
+    await session.commit()  # no transaction is open while GitHub answers
+    for key, ref in unreadable.items():
         try:
-            await _writer(app, row).set_labels(row.key, add=[NEEDS_HUMAN], remove=[])
-            await _writer(app, row).comment(row.key, unreadable_text(row.key, ref))
+            await _writer(app, key).set_labels(key, add=[NEEDS_HUMAN], remove=[])
+            await _writer(app, key).comment(key, unreadable_text(key, ref))
         except (GitHubError, httpx.HTTPError) as exc:
-            log.warning("task_hold_failed", task_key=row.key, error=str(exc))
+            log.warning("task_hold_failed", task_key=key, error=str(exc))
             continue
-        row.labels, row.held_for = [*row.labels, NEEDS_HUMAN], ref
-        await session.commit()
-        log.info("task_held_unreadable", task_key=row.key, reference=ref)
-        held.append(row.key)
+        await _written(session, key, partial(_hold, held_for=ref))
+        log.info("task_held_unreadable", task_key=key, reference=ref)
+        held.append(key)
     return held
 
 
-def _untrusted_hold(row: MirroredTask, running: set[str]) -> str | None:
-    """
-    Return the `<how>:<login>` to hold an untrusted ready issue for; None if it is not one, or is held for it.
-
-    `running` holds the lowercased keys of the tasks with a run in progress, which is never held.
-    """
-    if not (is_issue(row.key) and row.state == "open" and row.trust == UNTRUSTED and has_label(row, READY_LABEL)):
-        return None
-    if has_label(row, NEEDS_HUMAN) or row.key.lower() in running:
-        return None
-    marker = f"{row.untrusted_how}:{row.untrusted_by or ''}"
-    return None if (row.trust_held_for or "").lower() == marker.lower() else marker
+def _hold(row: MirroredTask, **why: str) -> None:
+    """Label the row held, and keep what it is held for, so it is held once for it."""
+    if not has_label(row, NEEDS_HUMAN):
+        row.labels = [*row.labels, NEEDS_HUMAN]
+    for name, value in why.items():
+        setattr(row, name, value)
 
 
-async def hold_untrusted(session: AsyncSession, app: GitHubApp, rows: Rows, synced: SyncedRepos) -> list[str]:
+async def _untrusted(session: AsyncSession, synced: SyncedRepos) -> dict[str, Distrust]:
+    """Return the untrusted ready issues to hold, by key: not held for the same `<how>:<login>`, no run in progress."""
+    untrusted = (MirroredTask.trust == UNTRUSTED, not_(labels_name(NEEDS_HUMAN)), not_(running()))
+    found = {}
+    for row in await _ready(session, synced, *untrusted):
+        distrust = distrust_of(row)
+        if distrust is not None and (row.trust_held_for or "").lower() != _marker(distrust).lower():
+            found[row.key] = distrust
+    return found
+
+
+def _marker(distrust: Distrust) -> str:
+    return f"{distrust.how}:{distrust.login or ''}"
+
+
+async def hold_untrusted(session: AsyncSession, app: GitHubApp, synced: SyncedRepos) -> list[str]:
     """Hold each untrusted ready issue once for who and how made it untrusted; return their keys."""
     held: list[str] = []
-    running = await running_tasks(session)
-    for row in rows.values():
-        if _asleep(row, synced) or (marker := _untrusted_hold(row, running)) is None:
-            continue
-        distrust = distrust_of(row)
-        if distrust is None:
-            continue
+    untrusted = await _untrusted(session, synced)
+    await session.commit()  # no transaction is open while GitHub answers
+    for key, distrust in untrusted.items():
         try:
-            await hold(_writer(app, row), row.key, untrusted_text(row.key, distrust))
+            await hold(_writer(app, key), key, untrusted_text(key, distrust))
         except (GitHubError, httpx.HTTPError) as exc:
-            log.warning("task_hold_failed", task_key=row.key, error=str(exc))
+            log.warning("task_hold_failed", task_key=key, error=str(exc))
             continue
-        row.labels, row.trust_held_for = [*row.labels, NEEDS_HUMAN], marker
-        await session.commit()
-        log.info("task_held_untrusted", task_key=row.key, by=row.untrusted_by, how=row.untrusted_how)
-        held.append(row.key)
+        await _written(session, key, partial(_hold, trust_held_for=_marker(distrust)))
+        log.info("task_held_untrusted", task_key=key, by=distrust.login, how=distrust.how)
+        held.append(key)
     return held

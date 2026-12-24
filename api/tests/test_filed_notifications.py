@@ -6,7 +6,8 @@ from http import HTTPStatus
 
 import pytest
 from fact.api.mirror.issue import Issue
-from fact.api.mirror.store import upsert
+from fact.api.mirror.repos import SyncedRepos
+from fact.api.mirror.save import save_issues
 from fact.api.notification_resolve import run_created
 from fact.api.notification_sweep import resolve_stale
 from fact.core.models import Run
@@ -16,6 +17,7 @@ from httpx import AsyncClient
 
 NOW = datetime(2026, 12, 2, tzinfo=UTC)
 FILED = "gh:o/r#7"
+SYNCED = SyncedRepos({"o/r": ("o/r", "fact")})
 
 
 async def _run(client: AsyncClient, task_key: str) -> str:
@@ -68,13 +70,13 @@ async def test_it_resolves_once_the_mirror_sees_its_task_triaged(
 ) -> None:
     await _file(client)
     async with app.state.sessions() as session:
-        await upsert(session, _issue("open", "fact:planned"), "fact", NOW)  # as filed: still waits
-        await upsert(session, _issue("open", "fact:idea", "type:fix"), "fact", NOW)
+        await save_issues(session, [_issue("open", "fact:planned")], SYNCED, NOW)  # as filed: still waits
+        await save_issues(session, [_issue("open", "fact:idea", "type:fix")], SYNCED, NOW)
         await session.commit()  # no label but `fact:ready` triages it
     assert await _open(client) == [FILED]
 
     async with app.state.sessions() as session:
-        await upsert(session, _issue(state, *labels), "fact", NOW)
+        await save_issues(session, [_issue(state, *labels)], SYNCED, NOW)
         await session.commit()
     assert await _open(client) == []
 

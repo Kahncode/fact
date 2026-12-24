@@ -159,7 +159,7 @@ async def _resume(  # noqa: PLR0913 - the chat's message and pick
 ) -> PlanningStarted:
     """Open an uncommitted session's task again and start its new run; a failed start closes it again as it was."""
     key, closed = row.key, row.close_reason
-    reopen_session_task(row)
+    await reopen_session_task(session, row)
     await session.commit()
     try:
         started = await _plan(request, session, project, key, message, choice=choice)

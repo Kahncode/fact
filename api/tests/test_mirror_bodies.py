@@ -15,7 +15,7 @@ async def test_a_refresh_leaves_bodies_in_the_database_and_one_task_is_read_with
         await session.commit()
 
     async with app.state.sessions() as session:
-        rows = await refresh(session)
+        rows = await refresh(session, [KEY])
         assert "body" in inspect(rows[KEY]).unloaded
 
         row = await find(session, KEY)

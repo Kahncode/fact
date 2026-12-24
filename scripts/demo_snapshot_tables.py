@@ -28,6 +28,7 @@ KEPT: dict[str, frozenset[str]] = {
         "trust", "untrusted_by", "untrusted_how", "trust_held_for", "route_held_for", "route_held_build", "body",
         "prompt", "complexity", "cron", "workflow", "source_path", "due_since", "onboarding_choices",
     }),
+    "task_links": frozenset({"task_id", "link_type", "named_key", "position"}),
     "runs": frozenset({
         "id", "workflow_id", "project_id", "task_key", "workflow_type", "status", "outcome",
         "complexity", "trigger", "started_by", "worker_version", "home_sha", "fact_version", "config_version",
@@ -73,6 +74,7 @@ _PROJECT_ROWS = {
     "projects": "id = :project_id",
     "repositories": "project_id = :project_id",
     "tasks": "project = :project",
+    "task_links": "task_id IN (SELECT id FROM tasks WHERE project = :project)",
     "runs": "project_id = :project_id",
     "steps": "run_id IN (SELECT id FROM runs WHERE project_id = :project_id)",
     "run_outputs": "run_id IN (SELECT id FROM runs WHERE project_id = :project_id)",

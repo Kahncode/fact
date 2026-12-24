@@ -4,7 +4,6 @@ from typing import Any
 
 import pytest
 from fact.api.candidates import PREVIEWED
-from fact.api.mirror.derived import refresh
 from fact.api.mirror.issue import TRUSTED
 from fact.api.pool_pauses import set_pause
 from fact.api.pools import all_pools
@@ -12,6 +11,7 @@ from fact.api.task_filter import PAGE_ROWS
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
+from mirror_rows import settle_all
 from test_mirror_reads import loaded_keys
 
 PROJECT = "fact"
@@ -38,7 +38,7 @@ async def many(app: FastAPI) -> None:
     planned = [_issue(n, "fact:planned", "area:ui", parent=_key(200)) for n in range(101, 101 + PLANNED)]
     async with app.state.sessions() as session:
         session.add_all([*ready, *planned, _issue(200, "fact:planned", work_type=None)])
-        await refresh(session)
+        await settle_all(session)
         await session.commit()
 
 
@@ -63,7 +63,7 @@ async def test_no_task_is_next_up_while_every_pool_is_paused_though_each_preview
     free = [_issue(n, "fact:ready") for n in range(PREVIEWED + 1, READY + 1)]
     async with app.state.sessions() as session:
         session.add_all([*held, *free])
-        await refresh(session)
+        await settle_all(session)
         await session.commit()
         for pool in await all_pools(app.state.settings, session) if paused else []:
             await set_pause(session, pool.name, None, "holiday", "person ada", only_later=False)

@@ -1,10 +1,10 @@
 """Mark ready and Release on a task (`fact.api.routers.project_task_ready`)."""
 
 # ruff: noqa: F811 - fixtures imported from project_tasks_env by name
-from fact.api.mirror.compute import load
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import MirrorGitHub
+from mirror_rows import load
 from project_tasks_env import NEEDS_HUMAN, PLANNED, READY, TASKS, _mirror, github, settings  # noqa: F401 - fixtures
 
 

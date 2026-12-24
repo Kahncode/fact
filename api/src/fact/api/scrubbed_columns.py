@@ -221,6 +221,8 @@ EXEMPT: dict[str, str] = {
     "tasks.sub_issues": "task keys",
     "tasks.blockers": "task keys",
     "tasks.depends_on": "task keys",
+    "task_links.link_type": _ENUM,
+    "task_links.named_key": "task keys",
     "tasks.effective_priority": _ENUM,
     "tasks.waiting_on": "task keys",
     "tasks.gated_by": _ID,

@@ -6,14 +6,13 @@ next pass, never the end of the pass.
 """
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from db_conflicts import CONNECTION_FAILURE, DEADLOCK, operational
-from fact.api.mirror.compute import load
 from fact.api.mirror.conflicts import ATTEMPTS
 from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registry
@@ -27,6 +26,7 @@ from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from issues_env import write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from mirror_rows import load
 from sqlalchemy import event, func, text, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -99,19 +99,20 @@ async def test_the_hydrate_phase_reads_github_before_it_writes(app: FastAPI, git
     assert not any(during_writes)  # never while a write of the mirror was not committed
 
 
-def _upsert_failing(monkeypatch: pytest.MonkeyPatch, failure: Any) -> list[int]:  # noqa: ANN401
-    """Make the hydrate phase's write of #1 call `failure(session)` after its writes are made; return its calls."""
-    real, calls = hydrate.upsert, []
+type Save = Callable[[], Awaitable[Any]]
 
-    async def upsert(session: AsyncSession, issue: Any, *args: Any) -> Any:  # noqa: ANN401
-        row = await real(session, issue, *args)
-        if issue.key == key(1):
-            calls.append(1)
-            await session.flush()
-            await failure(session, len(calls))
-        return row
 
-    monkeypatch.setattr(hydrate, "upsert", upsert)
+def _save_failing(monkeypatch: pytest.MonkeyPatch, failure: Callable[[AsyncSession, int, Save], Any]) -> list[int]:
+    """Have `failure(session, call, save)` make the hydrate phase's saves of #1; return its calls."""
+    real, calls = hydrate.save_issues, []
+
+    async def save_issues(session: AsyncSession, issues: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        if key(1) not in [issue.key for issue in issues]:
+            return await real(session, issues, *args, **kwargs)
+        calls.append(1)
+        return await failure(session, len(calls), lambda: real(session, issues, *args, **kwargs))
+
+    monkeypatch.setattr(hydrate, "save_issues", save_issues)
     return calls
 
 
@@ -121,10 +122,11 @@ async def test_a_row_that_keeps_deadlocking_is_left_for_the_next_pass_and_the_pa
     await _sync(app, github)
     before = await _read_at(app)
 
-    async def deadlock(_session: AsyncSession, _call: int) -> None:
+    async def deadlock(_session: AsyncSession, _call: int, save: Save) -> None:
+        await save()  # its writes are made
         raise operational(DEADLOCK)
 
-    calls = _upsert_failing(monkeypatch, deadlock)
+    calls = _save_failing(monkeypatch, deadlock)
 
     report = await _sync(app, github)
 
@@ -133,7 +135,7 @@ async def test_a_row_that_keeps_deadlocking_is_left_for_the_next_pass_and_the_pa
     assert after[key(2)] != before[key(2)]  # written
     assert report.hydrated is not None
     assert report.hydrated.conflicted == {key(1)}
-    assert len(calls) == ATTEMPTS  # given up, and not taken again this pass
+    assert len(calls) == 2 * ATTEMPTS  # with its batch, then alone; given up, and not taken again this pass
     assert report.access is not None  # the later phases ran
 
 
@@ -142,17 +144,17 @@ async def test_an_operational_error_that_is_not_a_deadlock_still_ends_the_pass(
 ) -> None:
     await _sync(app, github)
 
-    async def lost(_session: AsyncSession, _call: int) -> None:
+    async def lost(_session: AsyncSession, _call: int, _save: Save) -> None:
         raise operational(CONNECTION_FAILURE)
 
-    calls = _upsert_failing(monkeypatch, lost)
+    calls = _save_failing(monkeypatch, lost)
 
     with pytest.raises(OperationalError):
         await _sync(app, github)
     assert len(calls) == 1  # not tried again
 
 
-@pytest.mark.parametrize("step", ["read_changes", "crawl_repo", "refresh", "resolve_stale"])
+@pytest.mark.parametrize("step", ["read_changes", "crawl_repo", "read_schedules_into_mirror", "resolve_stale"])
 async def test_a_deadlock_in_another_phase_does_not_end_the_pass(
     app: FastAPI, github: MirrorGitHub, monkeypatch: pytest.MonkeyPatch, step: str
 ) -> None:
@@ -196,7 +198,7 @@ async def test_on_postgres_a_deadlock_with_a_writer_in_the_opposite_order_is_wri
     await _sync(app, github)
     before = await _read_at(app)
 
-    async def opposite_order(session: AsyncSession, call: int) -> None:
+    async def opposite_order(session: AsyncSession, call: int, save: Save) -> Any:  # noqa: ANN401
         """
         Hold #1 for the sync and #2 for the webhook, then have each want the other's: Postgres ends the sync's.
 
@@ -205,7 +207,8 @@ async def test_on_postgres_a_deadlock_with_a_writer_in_the_opposite_order_is_wri
         webhook does and checks at once, is the one that finds the cycle and is cancelled.
         """
         if call > 1:
-            return
+            return await save()
+        await session.execute(_touch(1))
         async with app.state.sessions() as webhook:
             await _deadlock_timeout(webhook, "1min")
             await webhook.execute(_touch(2))
@@ -213,7 +216,7 @@ async def test_on_postgres_a_deadlock_with_a_writer_in_the_opposite_order_is_wri
             webhook_waits = asyncio.ensure_future(webhook.execute(_touch(1)))
             await _until_waiting(session, pid)
             await _deadlock_timeout(session, "10ms")
-            failed = (await asyncio.gather(session.execute(_touch(2)), return_exceptions=True))[0]
+            failed = (await asyncio.gather(save(), return_exceptions=True))[0]  # it locks #1 and #2
             assert isinstance(failed, OperationalError)
             await session.rollback()  # the webhook gets #1 and commits
             async with asyncio.timeout(5):
@@ -221,7 +224,7 @@ async def test_on_postgres_a_deadlock_with_a_writer_in_the_opposite_order_is_wri
             await webhook.commit()
         raise failed
 
-    calls = _upsert_failing(monkeypatch, opposite_order)
+    calls = _save_failing(monkeypatch, opposite_order)
 
     report = await _sync(app, github)
 

@@ -10,7 +10,7 @@ The rules are the GitHub Issues source's (`fact.core.tasks.github_issues`), read
 - `waits_on_open` and `waits_on_sub_issues` say of `waiting_on` what a query cannot read of a JSON list: whether one of
   them is still open, and whether all are the task's own open sub-issues.
 
-`recompute` applies them to the rows given; `fact.api.mirror.derived.refresh` decides which rows those are. What a task
+`set_blocking` applies them to a row, given the rows they read; `fact.api.mirror.derived.settle` decides which those are. What a task
 is by the rows' columns (marked ready, blocked, its state) is written in SQL in `fact.api.mirror.conditions`.
 """
 
@@ -18,15 +18,13 @@ import json
 from collections.abc import Iterator
 
 from fact.api.mirror.issue import TRUSTED
+from fact.api.mirror.links import MAX_ANCESTORS
 from fact.core.benchmarks import is_benchmark_task
 from fact.core.scorers import is_scorer_task
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_analyze_task, is_gate_chat_task, is_internal, is_issue, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task, unique_keys
-from sqlalchemy import ColumnElement, String, cast, func, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
-MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
+from sqlalchemy import ColumnElement, String, cast, func, or_
 
 Rows = dict[str, MirroredTask]  # by lower-cased key
 
@@ -139,7 +137,7 @@ def computed_waiting_on(row: MirroredTask, rows: Rows) -> list[str]:
 
 def open_subs(row: MirroredTask, rows: Rows) -> list[str]:
     """Return the row's sub-issues not closed; one the mirror lacks counts as open."""
-    return [k for k in row.sub_issues or [] if (sub := rows.get(k.lower())) is None or sub.state != "closed"]
+    return [k for k in row.sub_issues if (sub := rows.get(k.lower())) is None or sub.state != "closed"]
 
 
 def set_blocking(row: MirroredTask, rows: Rows) -> None:
@@ -157,20 +155,9 @@ def set_blocking(row: MirroredTask, rows: Rows) -> None:
             setattr(row, name, value)
 
 
-def recompute(rows: Rows) -> None:
-    """Set what blocks every full row, assigning only values that changed."""
-    for row in rows.values():
-        if not row.minimal:
-            set_blocking(row, rows)
-
-
 def labels_name(label: str) -> ColumnElement[bool]:
     """Whether the row carries `label`, compared case-insensitively: the labels' JSON text holds it quoted."""
     text = cast(MirroredTask.labels, String)
     # the text escapes a letter outside ASCII, which no case folding reaches: the label as given is matched too
     lowered = func.lower(text).contains(json.dumps(label.lower()), autoescape=True)
     return lowered if label.isascii() else or_(lowered, text.contains(json.dumps(label), autoescape=True))
-
-
-async def load(session: AsyncSession) -> Rows:
-    return {r.key.lower(): r for r in await session.scalars(select(MirroredTask))}

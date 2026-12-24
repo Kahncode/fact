@@ -40,7 +40,7 @@ async def test_the_clean_up_drops_an_unreferenced_minimal_row_but_not_one_a_run_
         await _minimal_task_with_a_run(session, 1, run=True)
         await _minimal_task_with_a_run(session, 2, run=False)
 
-        rows = await refresh(session)
+        rows = await refresh(session, [], named=["gh:acme/app#1", "gh:acme/app#2"])
 
         assert set(rows) == {"gh:acme/app#1"}
 
