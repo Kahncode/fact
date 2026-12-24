@@ -105,6 +105,8 @@ A project whose config cannot be read keeps the task repository last read from i
 
 `projects.task_repo` keeps that repository, so a pass knows which other project reads an issue its tasks name without reading that project's config. Of the projects sharing a task repository, the first awake one by name reads it in its pass.
 
+Until a project's own pass or catch-up first reads its config, `task_repo` is NULL, and a paused project's may stay so. Other passes then take the repositories of its full rows in the mirror as its own, so its tasks stay full and stay its own. While an awake project's is NULL, no task is held for an issue no project syncs.
+
 ### The first sync
 
 Going live records `first_sync_requested_at` on a project whose tasks are GitHub issues, in the transaction that makes it active (`fact.api.onboarding_activation.activate`). A project with fact's own tasks gets none.

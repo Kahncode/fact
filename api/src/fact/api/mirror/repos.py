@@ -18,7 +18,7 @@ from fact.core.models import Project
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, not_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -106,28 +106,48 @@ async def project_repos(
     return synced, tuple(reads)
 
 
+async def _syncing(session: AsyncSession, repos: set[str]) -> list[tuple[str, str, bool]]:
+    """
+    Return each active project syncing one of `repos` (lower-cased), by name, with that repository and if it is quiet.
+
+    A project whose config no pass read yet (`task_repo` is NULL, as a quiet one's may stay) syncs the repositories of
+    its full rows in the mirror, as in `known_repos`.
+    """
+    named, held = func.lower(Project.task_repo), func.lower(MirroredTask.repo)
+    active = Project.status == ProjectStatus.ACTIVE
+    read = select(Project.name, Project.task_repo, is_quiet()).where(active, named.in_(sorted(repos)))
+    unread = (
+        select(Project.name, MirroredTask.repo, is_quiet())
+        .join(MirroredTask, MirroredTask.project == Project.name)
+        .where(active, Project.task_repo.is_(None), MirroredTask.minimal.is_(False), held.in_(sorted(repos)))
+        .distinct()
+    )
+    found = [*(await session.execute(read)).all(), *(await session.execute(unread)).all()]
+    return sorted((name, repo or "", bool(asleep)) for name, repo, asleep in found)
+
+
 async def _sharing(session: AsyncSession, repo: str, name: str) -> tuple[str, bool]:
     """Return the first project syncing `repo`, by name, and whether the pass of `name`, one of them, reads it."""
-    query = select(Project.name, is_quiet()).where(
-        Project.status == ProjectStatus.ACTIVE,
-        or_(func.lower(Project.task_repo) == repo.lower(), Project.name == name),
-    )
-    quiet = {name: False} | {each: bool(asleep) for each, asleep in (await session.execute(query)).all()}
+    quiet = {each: asleep for each, _, asleep in await _syncing(session, {repo.lower()})}
+    if name not in quiet:  # its config could not be read, and names another repository than its rows
+        asleep = await session.scalar(select(is_quiet()).select_from(Project).where(Project.name == name))
+        quiet[name] = bool(asleep)
     return min(quiet), name == min(quiet, key=lambda each: (quiet[each], each))
 
 
 async def learn(session: AsyncSession, synced: SyncedRepos, repos: Iterable[str]) -> None:
-    """Add to `synced` who syncs each of `repos` it does not know, from the projects' rows alone."""
+    """Add to `synced` who syncs each of `repos` it does not know, from the database alone."""
     if not (unknown := {repo.lower() for repo in repos} - synced.github.keys()):
         return
-    query = select(Project.name, Project.task_repo).where(
-        Project.status == ProjectStatus.ACTIVE, func.lower(Project.task_repo).in_(sorted(unknown))
-    )
-    for name, repo in sorted((await session.execute(query)).all()):
+    for name, repo, _ in await _syncing(session, unknown):
         synced.github.setdefault(repo.lower(), (repo, name))
 
 
 async def any_unread(session: AsyncSession) -> bool:
-    """Whether an active project's config was never read, so which repositories nobody syncs is not known."""
-    query = select(Project.id).where(Project.status == ProjectStatus.ACTIVE, Project.task_repo.is_(None))
-    return await session.scalar(query.limit(1)) is not None
+    """
+    Whether an awake project's config was never read, so which repositories nobody syncs is not known.
+
+    A quiet one's may stay unread for long: it syncs what `_syncing` knows of it, and holds back no other project.
+    """
+    unread = (Project.status == ProjectStatus.ACTIVE, Project.task_repo.is_(None), not_(is_quiet()))
+    return await session.scalar(select(Project.id).where(*unread).limit(1)) is not None

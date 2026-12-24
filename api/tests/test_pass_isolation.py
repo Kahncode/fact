@@ -35,11 +35,11 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
 
 
 async def _add_project(app: FastAPI, name: str, path: Path, repo: str, **values: Any) -> None:  # noqa: ANN401
-    """Register an active project whose task repository, read before, is `repo`."""
+    """Register an active project whose task repository, read before unless `task_repo` is None, is `repo`."""
     yaml = PROJECT_YAML.replace("name: issues", f"name: {name}").replace("acme/app", repo)
     write(path, {".fact/project.yaml": yaml})
     async with app.state.sessions() as session:
-        session.add(Project(name=name, home_repo=repo, path=str(path), task_repo=repo, **values))
+        session.add(Project(name=name, home_repo=repo, path=str(path), **({"task_repo": repo} | values)))
         await session.commit()
 
 
@@ -149,3 +149,33 @@ async def test_one_pass_alone_reads_a_repository_two_projects_use(
             found[project.name] = reads
 
     assert [name for name, reads in found.items() if reads] == [reader]
+
+
+@pytest.mark.parametrize("quiet", [True, False])
+@pytest.mark.parametrize("repo", ["acme/other", "acme/app"], ids=["its own repository", "a shared one"])
+async def test_a_task_stays_its_projects_while_that_projects_config_was_never_read(
+    app: FastAPI,
+    tmp_path: Path,
+    repo: str,
+    quiet: bool,  # noqa: FBT001 - parametrized
+) -> None:
+    """Regression: an upgraded database has no `task_repo`, and the pass of another project took the task away."""
+    await _add_project(app, "a-first", tmp_path / "first", repo, task_repo=None, paused=quiet)
+    app.state.temporal = FakeTemporal()
+    named = f"gh:{repo}#5"
+    github = MirrorGitHub()
+    github.add(1, "fact:ready", "type:bug", body=f"Depends on {repo}#5\nDepends on nobody/lib#3\n")
+    github.add(5, "fact:ready", "type:bug", repo=repo)
+    async with app.state.sessions() as session:
+        row = MirroredTask(key=named, project="a-first", repo=repo, state="open", labels=["fact:ready"])
+        row.relations_synced_at = row.synced_at = LONG_AGO
+        session.add(row)
+        await session.commit()
+
+    await pass_project(app.state, FakeApp(github), Deadline(60), PROJECT)  # type: ignore[arg-type]
+
+    async with app.state.sessions() as session:
+        rows = {row.key: row for row in await session.scalars(select(MirroredTask))}
+    assert (rows[named].project, rows[named].minimal) == ("a-first", False)
+    # what nobody syncs is known only once every awake project's config was read
+    assert ("fact:needs-human" in github.issues[1].labels) is quiet

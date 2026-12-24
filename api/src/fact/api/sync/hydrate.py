@@ -75,8 +75,12 @@ def _named(ctx: SyncContext) -> ColumnElement[bool]:
     Their state is what those tasks wait on, and no other pass reads it.
     """
     repo = func.lower(MirroredTask.repo)
+    # a project whose config no pass read yet still reads its own rows
+    own = and_(Project.task_repo.is_(None), MirroredTask.project == Project.name)
     synced = exists().where(
-        func.lower(Project.task_repo) == repo, Project.name != ctx.project, Project.status == ProjectStatus.ACTIVE
+        or_(func.lower(Project.task_repo) == repo, own),
+        Project.name != ctx.project,
+        Project.status == ProjectStatus.ACTIVE,
     )
     return and_(
         func.lower(MirroredTask.key).in_(named_by(ctx.project)),
