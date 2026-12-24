@@ -1,5 +1,5 @@
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import { useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 
 import { POPOVER_SURFACE } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,8 @@ export interface TooltipProps {
   children: ReactNode;
   side?: "top" | "right" | "bottom" | "left";
   align?: "start" | "center" | "end";
+  /** A tap opens it too, on a phone, where nothing hovers: for a trigger that does nothing itself (`TooltipTarget`). */
+  opensOnTap?: boolean;
   className?: string;
 }
 
@@ -30,14 +32,25 @@ export function Tooltip({
   children,
   side = "top",
   align = "center",
+  opensOnTap = false,
   className,
 }: TooltipProps) {
+  const [open, setOpen] = useState(false);
   if (content === undefined || content === null || content === "") return <>{children}</>;
   return (
     // A provider per tooltip: no app-wide wrapper to forget, in the app or in a component test.
     <TooltipPrimitive.Provider delayDuration={DELAY_MS} skipDelayDuration={300}>
-      <TooltipPrimitive.Root>
-        <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Root open={open} onOpenChange={setOpen}>
+        <TooltipPrimitive.Trigger
+          asChild
+          onClick={(event) => {
+            if (!opensOnTap) return;
+            event.preventDefault(); // Radix closes it on a click otherwise
+            setOpen(true);
+          }}
+        >
+          {children}
+        </TooltipPrimitive.Trigger>
         <TooltipPrimitive.Portal>
           <TooltipPrimitive.Content
             side={side}

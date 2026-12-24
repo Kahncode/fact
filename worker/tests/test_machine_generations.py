@@ -117,7 +117,7 @@ async def test_a_new_generation_takes_over_at_its_first_heartbeat_with_no_gap_an
     older = _generation(data_dir)
     async with _api() as (api, http):
         current = _advertiser(http, data_dir, older, serving=lambda _p: True, replaces=False)
-        newest = _generation(data_dir)  # recorded: its runner sends nothing until its control worker has started
+        newest = _generation(data_dir)  # recorded: its runner sends nothing until its workers have started
         await current.beat()
         before = api.beats
         assert before == 1  # the older one keeps the machine connected meanwhile

@@ -15,15 +15,19 @@ export function FoldedCard({
   open = false,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   value?: ReactNode;
   open?: boolean;
   children: ReactNode;
 }) {
   return (
-    <details open={open} aria-label={title} className={cn(CARD, "group min-w-0")}>
+    <details
+      open={open}
+      aria-label={typeof title === "string" ? title : undefined}
+      className={cn(CARD, "group min-w-0")}
+    >
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-4 text-sm outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-        <span className="font-medium">{title}</span>
+        <span className="min-w-0 font-medium">{title}</span>
         <span className="ml-auto text-xs text-muted-foreground">{value}</span>
         <Icon name="more" className="text-ink-muted transition-transform group-open:rotate-90" />
       </summary>

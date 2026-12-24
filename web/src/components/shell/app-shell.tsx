@@ -102,7 +102,7 @@ function SignedInShell() {
   return (
     <AccessContext value={viewing}>
       <NarrowFrameContext value={setFrame}>
-        <div className="flex min-h-screen flex-col">
+        <div className="flex min-h-screen flex-col max-lg:min-h-dvh">
           {narrow ? (
             <NarrowHeader frame={frame} />
           ) : (

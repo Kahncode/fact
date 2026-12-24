@@ -29,11 +29,12 @@ import { HomeInboxPage } from "@/routes/inbox";
 import { LoginPage } from "@/routes/login";
 import { NewProjectPage } from "@/routes/new-project";
 import { ProjectsPage } from "@/routes/projects";
+import { parseProjectsSearch } from "@/lib/projects-search";
 import { LOGIN_PATH } from "@/lib/session";
 
 // Pages and URLs (docs/spec/ui.md): `/` (what needs you and your projects),
 // `/inbox` (every project's inbox), `/chats` (every project's chats), `/projects`,
-// `/new/project`, `/github/installed` (where GitHub returns after the App's install), `/account/api-tokens` (a person's API tokens), `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
+// `/new/project`, `/github/installed` (where GitHub returns after the App's install), `/account/api-tokens` (a person's API tokens), `/admin` (the factory's admin pages, `/admin` opening `/admin/danger-zone`), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
 // A signed-out browser sees `/login` and `/admin/login` (outside the app shell) and the pages of a public project, read
 // only (Public view); a page under `/admin` goes to `/admin/login`, any other to `/login`, and back to the page it asked
@@ -55,7 +56,16 @@ const loginRoute = createRoute({
 const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/projects",
-  component: ProjectsPage,
+  validateSearch: parseProjectsSearch,
+  component: function ProjectsRoute() {
+    const navigate = projectsRoute.useNavigate();
+    return (
+      <ProjectsPage
+        search={projectsRoute.useSearch()}
+        onSearchChange={(search) => void navigate({ search })}
+      />
+    );
+  },
 });
 
 const newProjectRoute = createRoute({
@@ -91,7 +101,7 @@ const githubInstalledRoute = createRoute({
   },
 });
 
-// Admin: `/admin` opens its first page, Pools; each page is a fixed word under it.
+// Admin: `/admin` opens its Danger zone, the page every factory has; each page is a fixed word under it.
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
@@ -102,7 +112,7 @@ const adminIndexRoute = createRoute({
   path: "/",
   beforeLoad: () => {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing
-    throw redirect({ to: "/admin/pools", replace: true });
+    throw redirect({ to: "/admin/danger-zone", replace: true });
   },
 });
 
@@ -114,12 +124,6 @@ const adminLoginRoute = createRoute({
   component: function AdminLogin() {
     return <LoginPage admin redirect={adminLoginRoute.useSearch().redirect} onSignedIn={goTo} />;
   },
-});
-
-const adminPoolsRoute = createRoute({
-  getParentRoute: () => adminRoute,
-  path: "pools",
-  component: () => <AdminPage page="pools" />,
 });
 
 const adminInviteRoute = createRoute({
@@ -178,7 +182,6 @@ export const routeTree = rootRoute.addChildren([
   adminRoute.addChildren([
     adminIndexRoute,
     adminLoginRoute,
-    adminPoolsRoute,
     adminInviteRoute,
     adminDangerZoneRoute,
   ]),

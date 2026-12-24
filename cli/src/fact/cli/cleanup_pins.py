@@ -22,7 +22,7 @@ from fact.cli.drainage import CannotTell, InUseAnswer, Version
 from fact.cli.processes import SOURCE_BUILD, RunDir
 from fact.cli.removal import Report, delete, is_trash, remove_checkout
 from fact.core import generations, process_records
-from fact.core.generations import Generation, worker_names
+from fact.core.generations import Generation, worker_name
 from fact.core.pins import FACTORY_SUBDIR, PROJECTS_SUBDIR, SHA, current_sha
 from fact.core.process_records import ProcessRecord
 from fact.core.settings import Settings
@@ -59,7 +59,7 @@ def decide(state: State) -> Decision:
     *older, newest = state.generations
     decision.keep.append((newest, "the current generation"))
     for generation in older:
-        if any(name in state.live for name in worker_names(generation)):
+        if worker_name(generation) in state.live:
             decision.keep.append((generation, "its worker is running"))
         elif isinstance(state.in_use, CannotTell):
             decision.keep.append((generation, f"whether runs are pinned to it cannot be told ({state.in_use.reason})"))

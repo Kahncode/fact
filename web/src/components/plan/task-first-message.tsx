@@ -8,7 +8,6 @@ import { LIMITS } from "@/api/limits";
 import { usePlanTask } from "@/api/planning-queries";
 import { usePrepareOnOpen } from "@/api/prepare-queries";
 import { Icon } from "@/components/icons";
-import { ModelPicker } from "@/components/plan/model-picker";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import type { PlanTab } from "@/components/plan/plan-panel";
 import { Plan } from "@/components/plan/planning-panel";
@@ -61,7 +60,7 @@ export function TaskFirstMessage({ project, task }: { project: string; task: Tas
   const toPlan = TO_PLAN.has(taskStatus(task).state);
   return (
     <FirstMessage
-      picker={<ModelPicker choices={choices.data} picked={picked} onPick={setPicked} />}
+      picker={{ choices: choices.data, picked, onPick: setPicked }}
       project={project}
       title={task.title}
       crumbs={<TaskCrumbs project={project} taskKey={task.key} />}
@@ -110,6 +109,7 @@ export function TaskFirstMessage({ project, task }: { project: string; task: Tas
           onAsk={setComposing}
         />
       }
+      panelCount={0}
     />
   );
 }

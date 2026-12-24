@@ -1,15 +1,17 @@
 import { Empty } from "@/components/states";
 import { Tag } from "@/components/ui/chip";
+import { FoldedCard } from "@/components/ui/folded-card";
 import { Heading } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 import { diffRows, diffStat, statLabel, type DiffRow, type FileChange } from "@/lib/plan-changes";
+import { useNarrow } from "@/lib/narrow";
 import { useSessionCopy } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
 // The session page's changes (docs/spec/ui-chats.md, Planning view; AI edit), planning's Spec tab and AI
 // edit's panel: the commit's subject (planning's), then every file the session's work branch changes against the
 // default branch, each a card with its path, its count of lines added and removed, and its diff (DESIGN.md, Components:
-// `DiffBlock`).
+// `DiffBlock`), folded on a narrow window.
 
 const ROW_CLASSES: Record<DiffRow["kind"], string> = {
   add: "bg-status-passed/14",
@@ -49,6 +51,26 @@ export function DiffBlock(props: ({ diff: string } | { rows: DiffRow[] }) & { co
 }
 
 function FileCard({ change }: { change: FileChange }) {
+  const narrow = useNarrow();
+  const stat = statLabel(diffStat(change.diff));
+  if (narrow) {
+    const how = { A: "new · ", D: "deleted · " }[change.status] ?? "";
+    return (
+      <FoldedCard
+        title={<span className="font-mono text-xs wrap-anywhere">{change.path}</span>}
+        value={
+          <span className="whitespace-nowrap">
+            {how}
+            <span className="font-mono">{stat}</span>
+          </span>
+        }
+      >
+        <div className="-mx-4 -my-3">
+          <DiffBlock diff={change.diff} />
+        </div>
+      </FoldedCard>
+    );
+  }
   return (
     <Surface padding="none" aria-label={change.path} className="overflow-hidden">
       <div className="flex items-center gap-2 border-b bg-paper-sunken px-3 py-2">
@@ -56,7 +78,7 @@ function FileCard({ change }: { change: FileChange }) {
         {change.status === "A" && <span className="text-xs text-muted-foreground">new</span>}
         {change.status === "D" && <span className="text-xs text-muted-foreground">deleted</span>}
         <span className="ml-auto">
-          <Tag muted>{statLabel(diffStat(change.diff))}</Tag>
+          <Tag muted>{stat}</Tag>
         </span>
       </div>
       <DiffBlock diff={change.diff} />

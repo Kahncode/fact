@@ -1,10 +1,8 @@
 """
 The worker's Temporal clients, one per namespace, on one connection (`fact.core.temporal_namespaces`).
 
-Each project's runs live in its own namespace (`fact-<project>`), the factory project's and `fire_schedule` in the
-factory's (`temporal.namespace`). A process connects once and takes a client of each namespace it serves from that
-connection (`TemporalClients.of`): the control worker's workflow and control workers of a project version, a runner's
-activity workers of it. A runner's JWT is set on the connection, so its refresh reaches every namespace's client.
+Each project's workflows live in its own namespace (`fact-<project>`), `fire_schedule` included. A process connects once and takes a client of each namespace it serves from that
+connection (`TemporalClients.of`). A runner's JWT is set on the connection, so its refresh reaches every namespace's client.
 
 A process connected without a JWT registers a project's namespace before it serves the project (`register_namespace`, as
 the API does, idempotently), so a dev server and an emptied Temporal get them back. A runner with a JWT cannot (it is a
@@ -17,7 +15,6 @@ from dataclasses import replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.settings_sections import TemporalSettings
 from fact.core.temporal_namespaces import project_namespace
@@ -38,21 +35,15 @@ USABLE_WAIT_S = 1.0
 
 
 class TemporalClients:
-    """A client per namespace on the connection of `base`, a client of any namespace (the factory's, usually)."""
+    """A client per namespace on the connection of `base`, a client of any namespace."""
 
-    def __init__(self, base: Client, temporal: TemporalSettings) -> None:
-        self._temporal = temporal
+    def __init__(self, base: Client) -> None:
         self._clients: dict[str, Client] = {base.namespace: base}  # namespace -> its client (speed only)
         self._base = base
 
-    @property
-    def factory(self) -> Client:
-        """Return the client of the factory's own namespace: `fire_schedule`, the leftover Schedule, `_factory`'s runs."""
-        return self.namespace(self._temporal.namespace)
-
     def of(self, project: str) -> Client:
         """Return the client of `project`'s namespace."""
-        return self.namespace(project_namespace(self._temporal, project))
+        return self.namespace(project_namespace(project))
 
     def namespace(self, namespace: str) -> Client:
         if namespace not in self._clients:
@@ -73,10 +64,9 @@ async def namespace_exists(client: Client) -> bool:
 
 async def register_namespace(clients: TemporalClients, temporal: TemporalSettings, project: str) -> bool:
     """Register `project`'s namespace unless it exists, with `temporal.retention_days`; True when this call made it."""
-    if is_factory(project):  # the factory's namespace is the server's own
-        return False
-    client, namespace = clients.factory, project_namespace(temporal, project)
-    if await namespace_exists(clients.namespace(namespace)):
+    client = clients.of(project)
+    namespace = client.namespace
+    if await namespace_exists(client):
         return False
     retention = Duration()
     retention.FromTimedelta(timedelta(days=temporal.retention_days))
@@ -88,7 +78,7 @@ async def register_namespace(clients: TemporalClients, temporal: TemporalSetting
             return False
         raise
     log.info("temporal_namespace_registered", project=project, namespace=namespace)
-    await _usable(clients.namespace(namespace))
+    await _usable(client)
     return True
 
 

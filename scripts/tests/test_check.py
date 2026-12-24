@@ -36,7 +36,6 @@ LINT = [
 ]
 FACT_CHECK = [
     "uv run python -m fact.sdk.check .fact",
-    "uv run python -m fact.sdk.check factory/.fact",
     "uv run python -m fact.sdk.check builtin/.fact",
 ]
 AGENT_DOCS = ["uv run python scripts/agent_docs.py --check"]

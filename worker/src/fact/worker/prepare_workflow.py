@@ -1,7 +1,7 @@
 """
 The `fact.prepare_session` framework workflow: a chat's session prepared while the person types.
 
-Every project's workflow worker (`wf-<project>`, and `wf-_factory` for AI edit) serves one, made for its version
+Every project's workflow worker (`wf-<project>`, and `builtin-<project>`) serves one, made for its version
 (`prepare_workflow`), as it serves `fact.hook`: it knows the version's workflow classes, so it prepares what the chat's
 run would (`fact.core.prepared_sessions`). Given the input of the run the first message would start, under its reserved
 id, it prepares that run's workspace on a runner of its pool (`prepare_chat`, on the pool's past-cap queue: no slot),
@@ -21,7 +21,6 @@ from typing import Any, ClassVar
 
 from fact.core.activity_contract import DISCARD_PREPARED, PREPARE_AGENT, PREPARE_CHAT, RESTORE_SESSION
 from fact.core.artifacts import session_key
-from fact.core.factory_project import is_factory
 from fact.core.harness_spec import Harness
 from fact.core.prepared_sessions import DISCARD_MARGIN, PREPARE_WORKFLOW, PREPARED_STAGE, PREPARED_TTL, PrepareInput
 from fact.core.sandboxes import STOCK_SANDBOX
@@ -32,7 +31,7 @@ from fact.sdk.activities import call_activity
 from fact.sdk.base import FactWorkflow
 from fact.sdk.interactive_choices import opening_choice
 from fact.sdk.interactive_session import Interactive
-from fact.sdk.run_workspace import is_chat, shares_sandbox
+from fact.sdk.run_workspace import is_chat
 from fact.sdk.stages import declarations
 from fact.sdk.step_defaults import HARNESS, resolve
 from temporalio import workflow
@@ -48,7 +47,7 @@ def chat_step(cls: type[FactWorkflow]) -> Interactive[Any] | None:
 
 def workspace_spec(cls: type[FactWorkflow], run: RunInput) -> WorkspaceSpec | None:
     """Return the workspace the chat's run prepares (`fact.sdk.run_workspace`); None unless a shared sandbox's folder."""
-    if not shares_sandbox(run):
+    if run.dry:
         return None
     return WorkspaceSpec(
         run_id=run.run_id,
@@ -81,7 +80,7 @@ def agent_input(
         permission_mode=limits.permission_mode,
         home_repo=run.home_repo,
         resume_session_id=resume,
-        factory_prompts=run.built_in or is_factory(run.project),
+        factory_prompts=run.built_in,
         keep_alive_s=(PREPARED_TTL + DISCARD_MARGIN).total_seconds(),
     )
 

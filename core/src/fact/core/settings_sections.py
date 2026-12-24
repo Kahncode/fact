@@ -59,7 +59,7 @@ class UiSettings(_Section):
 class ApiSettings(_Section):
     host: str = "127.0.0.1"
     port: int = 8000
-    # The URL clients reach the API at when it is not `http://<host>:<port>` (hosted: the control worker's private
+    # The URL clients reach the API at when it is not `http://<host>:<port>` (hosted: the task sync's private
     # `http://api.railway.internal:8000`, a runner's `https://api.sofact.dev`); None: derived from host and port
     url: str | None = None
     # `/stream` connections of anonymous visitors (public projects) open at once in this process; one more is 429
@@ -128,13 +128,13 @@ class WorkerSettings(_Section):
 
 
 class UpgradeSettings(_Section):
-    """How `fact runner` and `fact control` follow the API's version (`docs/spec/upgrades.md`, Upgrades)."""
+    """How `fact runner` follows the API's version (`docs/spec/upgrades.md`, Upgrades)."""
 
-    # the factory repository versions are fetched from, where the follower has no git checkout (the control worker's
-    # image); a runner fetches from its own checkout's `origin`
+    # the factory repository versions are fetched from, where the follower has no git checkout (an installed
+    # runner); one with a checkout fetches from its `origin`
     repository: str = "https://github.com/Kahncode/fact.git"
     poll_seconds: float = Field(default=60.0, gt=0)  # how often the follower reads `GET /api/v1/version`
-    # the control worker's cloud upgrade (`fact.cli.cloud_upgrade`): a run still open on a version this long after it
+    # the restarts after an upgrade (`fact.api.upgrade_restarts`, asked for by the project's runner): a run still open on a version this long after it
     # stopped being current is stopped and its task started again on the current one
     drain_limit: timedelta = Field(default=timedelta(hours=24), gt=timedelta(0))
     # a run asked to stop by the upgrade and not `stopped` this long after is terminated, and its task started again

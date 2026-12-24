@@ -65,7 +65,9 @@ RUNNER_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
     ("/api/v1/runner/projects/{project}/repositories", "PUT"): [
-        "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys",
+        "test_repository_confirmations.test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_adding_none_changes_nothing",
+        "test_start_next_scoring.test_a_versions_scorers_reported_with_its_repositories_are_kept_with_their_tasks",
+        "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_anothers",
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
     ("/api/v1/runner/projects/{project}/base-token", "POST"): [
@@ -75,14 +77,20 @@ RUNNER_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runner/projects/{project}/route-holds/release", "POST"): [
         "test_start_next_routing.test_a_new_config_version_made_current_releases_the_routing_hold",
+        "test_benchmark_fills.test_a_config_version_made_current_fills_its_point_to_repetitions_and_never_runs_a_full_one_again",
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
     ("/api/v1/runner/refusals/resolve", "POST"): [
-        "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys",
+        "test_refusal_notifications.test_a_runner_resolves_its_projects_refusals_and_only_refusals",
+        "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_anothers",
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
     ("/api/v1/runner/notifications/resolve", "POST"): [
         "test_refusal_notifications.test_a_runner_refuses_and_resolves_with_no_project_only_its_own_machine",
+    ],
+    ("/api/v1/runner/upgrade/served", "POST"): [
+        "test_upgrade_runs.test_a_run_past_the_drain_limit_stops_and_its_task_starts_again_once_with_two_runners",
+        "test_breaking_upgrade.test_every_run_stops_nothing_starts_and_the_tasks_start_again_once_the_new_version_is_served",
     ],
     ("/api/v1/runner/temporal-token", "POST"): [
         "test_temporal_tokens.test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies",

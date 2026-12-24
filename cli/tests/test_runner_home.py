@@ -148,16 +148,6 @@ def test_join_with_a_token_the_api_refuses_writes_nothing(home: Path, api: Stand
     assert "not a token of acme/docker" in bad.output
 
 
-@pytest.mark.usefixtures("started")
-def test_join_a_factory_pool_takes_only_a_token_of_a_factory_pool(home: Path, api: StandInApi) -> None:  # noqa: ARG001
-    args = ["runner", "join", "--api", API, "--pool", "_factory/docker", "--token"]
-    bad = CliRunner().invoke(app, [*args, "tok-acme"])  # its projects list the factory's too
-    assert bad.exit_code == 1
-    assert "not a token of _factory/docker" in bad.output
-    good = CliRunner().invoke(app, [*args, "tok-factory"])
-    assert good.exit_code == 0, good.output
-
-
 @pytest.mark.usefixtures("api", "started")
 def test_status_shows_each_pool_connected_or_not_its_runs_and_how_its_harnesses_sign_in(home: Path) -> None:
     _join("--pool", "acme/docker", "--token", "tok-acme", "--slots", "2")

@@ -234,7 +234,9 @@ async def test_a_new_version_is_made_current_while_the_old_runner_polls_its_queu
                 await asyncio.sleep(0.2)
         await set_current_version(env.client, old)
 
-        await stack.enter_async_context(_workflow_worker(env.client, new))  # the new control worker, no runner yet
+        await stack.enter_async_context(
+            _workflow_worker(env.client, new)
+        )  # the new workflow worker, no workspace worker yet
         await set_current_version(env.client, new)
 
         described = await env.client.workflow_service.describe_worker_deployment_version(_describe(env.client, new))

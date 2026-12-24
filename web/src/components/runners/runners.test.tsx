@@ -110,7 +110,7 @@ test("a config fact cannot read leaves no pool: the section says so and leads to
           title: "fact cannot read `.fact/project.yaml` of acme",
           detail: "task_source.type: Field required",
           reason: "",
-          refusal: { class: "project", worker: "control", file: ".fact/project.yaml" },
+          refusal: { class: "project", file: ".fact/project.yaml" },
         },
       ]),
     ),

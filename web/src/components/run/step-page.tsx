@@ -7,7 +7,6 @@ import { GateStep } from "@/components/run/gate-answer";
 import { StepDetails, Warnings } from "@/components/run/step-details";
 import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
 import { StepTasks } from "@/components/run/step-tasks";
-import { Heading } from "@/components/ui/heading";
 import { Sheet, SheetItem } from "@/components/ui/sheet";
 import { StatusDot } from "@/components/ui/status-dot";
 import { stepState, stepStatus } from "@/lib/run-status";
@@ -158,9 +157,6 @@ export function StepPage({
   const above: ReactNode = <Above run={run} step={step} project={project} />;
   return (
     <main ref={ref} aria-label={`Step ${label}`} style={{ height }} className="flex flex-col">
-      <Heading level="page" className="sr-only">
-        {label}
-      </Heading>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 px-4 pt-1">
         <Summary
           step={step}

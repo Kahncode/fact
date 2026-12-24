@@ -10,9 +10,6 @@ const HOME_PARTS = (() => {
     { name: "widgets", repo: "acme/widgets", state: "Onboarding", needsYou: 0, running: 0, next: 0, merged: [0, 0, 0, 0, 0, 0, 0], failed: 0, cost: "$0.00" },
   ];
 
-  /** The factory project: in the switcher and on Projects, never a card on Home. */
-  const FACTORY = { name: "factory", about: "The factory's own work: its upkeep and its reports", state: "Built in", needsYou: 0, running: 1, next: 0, merged: [0, 1, 0, 0, 0, 1, 0], last: "3 days ago", failed: 0, cost: "$6.20" };
-
   /** What waits on a person, by priority (`needs-you.tsx`); `chat` rows are the chats whose turn it is, after them. */
   const NEEDS = [
     { tile: "waiting", icon: "needsHuman", title: "Add the deploy key to the repository's secrets", need: "Needs human action", ask: "Create the key, then add it as DEPLOY_KEY.", project: "atlas", key: "#240", priority: "high", age: "22 min ago", unread: true },
@@ -64,7 +61,8 @@ const HOME_PARTS = (() => {
   const BANNERS = {
     public: banner("neutral", "makePublic", "<b>Public view, read only.</b> Sign in to interact.", `<a href="#"${go("login")}>Sign in</a>`),
     viewer: banner("neutral", "user", "<b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here."),
-    paused: banner("neutral", "held", `Paused. No new tasks start in ${DATA.project}; runs in progress continue.`, btn("Resume", { size: "sm", icon: "start" })),
+    paused: banner("neutral", "held", `<b>${DATA.project} is paused</b>: fact starts nothing by itself. <a href="#"${go("runs")}>1 run</a> still open.`, btn("Resume", { size: "sm", icon: "start" })),
+    pausedQuiet: banner("neutral", "held", `<b>${DATA.project} is paused</b>: fact starts nothing by itself.`, btn("Resume", { size: "sm", icon: "start" })),
     noRunner: banner("error", "error", "No runner connected: nothing in this project runs until a machine joins its pool.", btn("Connect a runner", { size: "sm", icon: "settings", to: ["settings"] })),
     misconfigured: banner("error", "error", "Runner pool <code>docker</code> paused until its runner is set up: runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets", btn("Resume", { size: "sm", icon: "start" })),
     codeError: banner("error", "error", "Runner pool <code>docker</code> paused by an error in a workflow's code: .fact/workflows/standard.py, line 41: TypeError: Workflow.gate() got an unexpected keyword argument 'level'", split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"] }) + btn("Resume", { size: "sm", icon: "start" })),
@@ -79,7 +77,7 @@ const HOME_PARTS = (() => {
     const count = (n) => (n ? `<span class="fx-ncount">${n}</span>` : "");
     const all = PROJECTS.reduce((sum, p) => sum + p.needsYou, 0);
     const home = `<div class="item home${current ? "" : " active"}"${go("home")}><span class="what"><b>Home</b><span class="sub">Your inbox across projects</span></span>${count(all)}</div>`;
-    const rows = [...PROJECTS, FACTORY].map((p) => projRow(p, p.name === current)).join("");
+    const rows = PROJECTS.map((p) => projRow(p, p.name === current)).join("");
     const foot = `<div class="foot"><div class="item"${go("projects")}>All projects →</div></div>`;
     return `<div class="fx-popover fx-menu fx-switch-menu">${field("Find a project…", { size: "sm" })}${home}<div class="sep"></div>${rows}${foot}</div>`;
   }
@@ -90,5 +88,5 @@ const HOME_PARTS = (() => {
   /** A page that fills the window up to its width, as the app's `Page` does (a flex item with auto margins shrinks). */
   const fill = (html, width) => page(html, width).replace('class="fx-page"', 'class="fx-page fx-fill"');
 
-  return { FACTORY, fill, switcherMenu, switcherFloat, switcherSheet, PROJECTS, NEEDS, needsRow, needsList, hsec, mline, total, projCard, projRow, banner, BANNERS };
+  return { fill, switcherMenu, switcherFloat, switcherSheet, PROJECTS, NEEDS, needsRow, needsList, hsec, mline, total, projCard, projRow, banner, BANNERS };
 })();

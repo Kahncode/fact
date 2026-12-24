@@ -99,7 +99,7 @@ A sandbox is a folder `.fact/sandboxes/<name>/` with its `Dockerfile`. A workflo
 
 Images are built when a runner loads a version, from that version's own checkout, never by a run. They therefore always match the workflows loaded.
 
-Only runners build images. The control worker has no Docker and only checks that the folders exist. A version can thus be made current on one runner while its image does not build on another; that runner notifies it.
+Only runners build images. A version can thus be made current on one runner while its image does not build on another; that runner notifies it.
 
 An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` and a runner's own cleanup share: an image no remaining project version names goes once its version drained ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
@@ -172,8 +172,6 @@ git prunes an unreachable object only after two weeks, far longer than a light w
 ## Chats share a container
 
 A chat is a run of a light workflow that plans or has an `Interactive` step (`fact.sdk.run_workspace.is_chat`): planning, AI edit and a gate's chat. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
-
-A chat on the factory's pool would keep a container of its own (`fact.sdk.run_workspace.shares_sandbox`): that pool is no project's, and sessions sharing a container reach each other's files.
 
 On `local` the session folder is the run's workspace folder, holding the marker `.fact-session`.
 

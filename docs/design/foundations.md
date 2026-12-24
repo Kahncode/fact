@@ -173,6 +173,7 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header. |
 | `menu` | Menu | More in the narrow layout's bottom bar: the project's other tabs. |
 | `actions` | Ellipsis | `⋯`: a page's other actions, in a sheet (the narrow layout). |
+| `filters` | ListFilter | Opens a list's filters and order in a sheet (the narrow layout). |
 
 `needsHuman` and `question` are the two needs' icons, on the inbox row, its chip and the Needs you card; never on a button.
 

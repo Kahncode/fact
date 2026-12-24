@@ -1,7 +1,7 @@
 """
 A breaking upgrade (`fact.core.migration_rules`): stop the open runs, upgrade, then start their tasks again.
 
-Stopping a run and starting its task again is `fact.cli.restarts`, shared with the cloud upgrade.
+Stopping a run and starting its task again is `fact.cli.restarts`.
 
 The follower (`fact.cli.follow`) starts one when a migration between the running pin's head and the new pin's head
 says `breaking = True`, or when the two pins' `API_COMPAT` differs (the new API refuses the old workers), with the new pin prepared but not current. `BreakingUpgrade`, a restarter polled by the

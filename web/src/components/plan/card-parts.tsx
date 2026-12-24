@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
 import { Writes } from "@/components/read-only";
@@ -7,6 +7,7 @@ import { StatusChip, Tag } from "@/components/ui/chip";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
+import { ShowChatContext } from "@/lib/chat-head";
 import { useSessionCopy } from "@/lib/session-variant";
 import type { Status } from "@/lib/status";
 
@@ -81,6 +82,7 @@ export function CardActions({
   onRemove: () => void;
 }) {
   const agent = useSessionCopy().agent.toLowerCase();
+  const showChat = useContext(ShowChatContext);
   return (
     <div className="flex flex-wrap gap-2">
       <Button
@@ -93,7 +95,15 @@ export function CardActions({
         <Icon name="edit" />
         Edit
       </Button>
-      <Button writes size="sm" variant="secondary" onClick={onAsk}>
+      <Button
+        writes
+        size="sm"
+        variant="secondary"
+        onClick={() => {
+          showChat(); // the question goes in the composer, which the panel hides on a narrow window
+          onAsk();
+        }}
+      >
         <Icon name="ai" />
         Ask the {agent} about this
       </Button>

@@ -1,4 +1,4 @@
-"""Sandbox images: a runner builds them once per folder hash when a version loads; the control worker builds none."""
+"""Sandbox images: a runner builds them once per folder hash when a version loads."""
 
 import json
 import shutil
@@ -202,21 +202,6 @@ async def test_a_runner_refuses_a_version_missing_a_sandbox_folder_before_buildi
     assert served.projects == []
     assert "sandbox 'base' has no folder .fact/sandboxes/base/" in served.refused[0].error
     assert (served.refused[0].home_sha, served.refused[0].sandbox) == (sha, "base")  # the refusal's dedupe key
-
-
-async def test_the_control_worker_serves_a_docker_project_without_docker(
-    settings: Settings, home: Home, project: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A hosted control worker has no Docker: it serves the version and leaves the images to the runners."""
-    home.push(_sandbox_files())
-    monkeypatch.setattr(sandboxes, "DOCKER", "docker-not-installed-here")
-    runner = LocalRunner(settings, remote_url=lambda _: _url(home))
-    refs = [ProjectRef(name=project, home="acme/home")]
-
-    served = await serve(settings, runner, None, refs, build_sandboxes=False)
-
-    assert ([p.project for p in served.projects], served.refused) == ([project], [])
-    assert served.projects[0].sandbox_images == {}
 
 
 async def test_docker_unavailable_refuses_a_runners_version_as_its_machines_problem(

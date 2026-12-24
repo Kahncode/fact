@@ -170,7 +170,7 @@ async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
     active, found = await active_by_project(session), await members(settings, session)
     ready = await _ready(settings, session, found)
     tasks = [t for member in found for t in ready[member.project]]
-    pools = await pool_loads(session, catalog(settings, found))
+    pools = await pool_loads(session, catalog(found))
     projects = [ProjectLoad(project=m.project, active=active.get(m.project, 0)) for m in found]
     requests = await slot_requests(session, [m.project for m in found])
     return ReadyTasks(tasks=tasks, projects=projects, pools=pools, requests=requests)

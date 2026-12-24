@@ -63,7 +63,7 @@ test("a project is not at the root", () => {
   }
 });
 
-test("Admin's pages are fixed words under `/admin`, Pools first", () => {
-  expect(router.matchRoutes("/admin/pools", {}).at(-1)?.routeId).toBe("/admin/pools");
+test("Admin's pages are fixed words under `/admin`", () => {
+  expect(router.matchRoutes("/admin/danger-zone", {}).at(-1)?.routeId).toBe("/admin/danger-zone");
   expect(router.matchRoutes("/admin", {}).at(-1)?.routeId).toBe("/admin/");
 });

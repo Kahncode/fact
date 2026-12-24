@@ -5,7 +5,6 @@ import { YourProjects } from "@/components/home/your-projects";
 import { DeletedNotice } from "@/components/projects/deleted-notice";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Page } from "@/components/page";
-import { noProjectYet } from "@/lib/factory";
 
 // The user home, Home's Overview (docs/spec/ui-home.md, The user home): what needs you across projects, then your
 // projects, each card a link to it. Nothing else: what runs and what finished are on each project. Before there is a
@@ -17,7 +16,7 @@ export function UserHome({ onDismissDeleted }: { onDismissDeleted: () => void })
   const deletedProject = useLocation({ select: ({ state }) => state.deletedProject });
   const summaries = useProjectSummaries();
   const projects = summaries.projects.data;
-  if (projects && noProjectYet(projects)) {
+  if (projects?.length === 0) {
     return <Navigate to="/new/project" state={true} replace />;
   }
   return (

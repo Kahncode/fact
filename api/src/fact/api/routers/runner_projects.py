@@ -4,24 +4,22 @@ What a runner reads and reports about its pool's projects, as `runner` routes on
 The factory's own credential serves no pool: these routes refuse it (403).
 
 `GET /api/v1/runner/projects` lists the projects it loads (`fact.worker.registry`): with a pool token, those on its
-pools (`fact.api.auth.scope.pool_projects`, the factory's for a token of the factory's own pools), each with its `status`: an `onboarding` one is listed so
+pools (`fact.api.auth.scope.pool_projects`), each with its `status`: an `onboarding` one is listed so
 `fact runner join` takes its pool's token, and the runner loads it once it is active. `POST /api/v1/runner/notifications` records the `error` notification of a
 project version it refused (a sandbox that does not build, which only a runner sees; `fact.worker.refusals`), keyed
 `version_refused:<project>:...`, only for a project of its pool (403); a key it sent before changes nothing. With no
-project it records a factory-addressed `machine` refusal of its own machine, keyed
-`machine_refused:runner:<its machine id>:<cause>` (any other key or machine id is 403); a runner of a project's pool
-(its pool tokens') has it addressed to that project instead, a `runner_problem` in its Inbox keyed
-`machine_refused:<project>:<machine id>:<cause>` (to the project of the pool the refusal names when it names one of
-the runner's, else to each project of its pools; the factory's own pools keep the factory's), and
+project it records a `machine` refusal of its own machine, keyed `machine_refused:runner:<its machine id>:<cause>` (any
+other key or machine id is 403): addressed to the projects of its pools, a `runner_problem` in each one's Inbox keyed
+`machine_refused:<project>:<machine id>:<cause>` (to the project of the pool the refusal names alone when it names one
+of the runner's), and
 `POST /api/v1/runner/notifications/resolve` resolves one once the same cause passes on it, the projects' too.
 `PUT /api/v1/runner/projects/{project}/repositories` records the repositories a new config version of a project of its
-pools lists, and the repository base it names, before the runner serves it (as the service's `PUT /projects/{project}/repositories`; never the factory
-project's for a pool token), and `POST /api/v1/runner/refusals/resolve` resolves the `version_refused:<project>:`
+pools lists, and the repository base it names, before the runner serves it
+(`fact.api.version_repositories`), and `POST /api/v1/runner/refusals/resolve` resolves the `version_refused:<project>:`
 refusals of a project of its pools, by key or every one of the project, once a version of it loads (the runner serves
 its projects' versions, `fact.worker.process`). A `factory` refusal of a project of its pools (a `fact` range, a shared
 home: the factory's to fix) is recorded through `POST /api/v1/runner/notifications` with no project, keyed
-`factory_refused:<cause>:<subject>` and naming the project in `refusal.project`, as the control worker sent it when it
-loaded projects; the same resolve route resolves it, by key or with the project's others.
+`factory_refused:<cause>:<subject>` and naming the project in `refusal.project`; the same resolve route resolves it, by key or with the project's others.
 `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of its pool's projects, for its keep-awake
 (`fact.worker.keep_awake`). No route gives a runner a pool's settings: it serves exactly the pools its own settings
 name, each as they say (`fact.core.runner_settings`).
@@ -38,14 +36,13 @@ from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
 from fact.api.notification_resolve import key_prefix, resolve
 from fact.api.projects import registered, registered_ref
-from fact.api.routers.notifications import NotificationCreate, RefusalResolve, record_notification
-from fact.api.routers.project_repositories import VersionRepositories, record_version
+from fact.api.routers.notifications import NotificationCreate, record_notification
 from fact.api.routers.projects import find_project
 from fact.api.routers.scheduler import ActiveRuns
 from fact.api.run_counts import active_by_project
 from fact.api.schemas import ConfigPushes
+from fact.api.version_repositories import VersionRepositories, record_version
 from fact.core.enums import NotificationType
-from fact.core.factory_project import FACTORY_PROJECT, is_factory
 from fact.core.models import Notification, Project
 from fact.core.pools import pool_owner
 from fact.core.refusals import (
@@ -57,7 +54,7 @@ from fact.core.refusals import (
     runner_machine_prefix,
 )
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -83,6 +80,20 @@ class RunnerRefusal(BaseModel):
     body: str = ""
     dedupe_key: str = Field(min_length=1, max_length=300)
     refusal: Refusal | None = None
+
+
+class RefusalResolve(BaseModel):
+    """The refusals to resolve: the one keyed `dedupe_key`, or every one of `project` (`version_refused:<project>:`)."""
+
+    dedupe_key: str | None = Field(default=None, min_length=1, max_length=300)
+    project: str | None = Field(default=None, min_length=1, pattern=r"^[^:]+$")
+
+    @model_validator(mode="after")
+    def _one(self) -> RefusalResolve:
+        if (self.dedupe_key is None) == (self.project is None):
+            msg = "give exactly one of dedupe_key and project"
+            raise ValueError(msg)
+        return self
 
 
 class RunnerResolve(BaseModel):
@@ -129,18 +140,16 @@ async def runner_active_runs(request: Request, session: Session) -> ActiveRuns:
     return ActiveRuns(active=sum(n for project, n in active.items() if project in names))
 
 
-def _addressed_projects(request: Request, refusal: Refusal | None) -> tuple[list[str], bool]:
+def _addressed_projects(request: Request, refusal: Refusal | None) -> list[str]:
     """
-    Return the projects a runner's own `machine` refusal is addressed to, and whether the factory's too.
+    Return the projects a runner's own `machine` refusal is addressed to.
 
-    The project of the pool it names when that is one of the runner's pools, else every project of its pools; the
-    factory's own pools keep it the factory's.
+    The project of the pool it names when that is one of the runner's pools, else every project of its pools.
     """
     pools = caller_pools(request)
     named = refusal.pool if refusal is not None else None
     owners = {pool_owner(named)} if named in pools and named else {pool_owner(p) for p in pools}
-    projects = sorted(o for o in owners if o and o != FACTORY_PROJECT)
-    return projects, not projects or FACTORY_PROJECT in owners
+    return sorted(o for o in owners if o)
 
 
 def project_machine_key(project: str, factory_key: str) -> str:
@@ -150,8 +159,7 @@ def project_machine_key(project: str, factory_key: str) -> str:
 
 
 async def _record_machine(body: RunnerRefusal, request: Request, session: AsyncSession) -> None:
-    projects, factory = _addressed_projects(request, body.refusal)
-    for name in projects:
+    for name in _addressed_projects(request, body.refusal):
         notification = NotificationCreate(
             notification_type=NotificationType.RUNNER_PROBLEM,
             **body.model_dump(exclude={"refusal", "project", "dedupe_key"}),
@@ -160,19 +168,13 @@ async def _record_machine(body: RunnerRefusal, request: Request, session: AsyncS
             refusal=body.refusal,
         )
         await record_notification(notification, Response(), session)
-    if factory:
-        notification = NotificationCreate(
-            notification_type=NotificationType.ERROR, **body.model_dump(exclude={"refusal"}), refusal=body.refusal
-        )
-        await record_notification(notification, Response(), session)
 
 
 async def _record_factory(body: RunnerRefusal, request: Request, session: AsyncSession) -> None:
     """
     Record a `factory` refusal of a project of its pools (a `fact` range, a shared home): the factory's to fix.
 
-    Addressed to the factory with no project, as the control worker sent it when it loaded projects, naming the project
-    in `refusal.project` (`fact.api.project_problems`' `factory_held`); refused (403) for a project not of its pools.
+    Addressed to the factory with no project, naming the project in `refusal.project` (`fact.api.project_problems`' `factory_held`); refused (403) for a project not of its pools.
     """
     refusal = body.refusal
     if refusal is None or refusal.refusal_class != RefusalClass.FACTORY or not refusal.project:
@@ -210,7 +212,7 @@ def _like_escaped(text: str) -> str:
 
 @router.post("/runner/notifications/resolve", status_code=status.HTTP_204_NO_CONTENT)
 async def runner_resolve(body: RunnerResolve, request: Request, session: Session) -> Response:
-    """Resolve a `machine` refusal of the runner's own machine, the factory's and its projects': the cause passes now."""
+    """Resolve a `machine` refusal of the runner's own machine, its projects': the cause passes now."""
     _own_machine_key(request, body.dedupe_key)
     _, _, machine_id, cause = body.dedupe_key.split(":")
     machine, why = (_like_escaped(part) for part in (machine_id, cause))
@@ -219,15 +221,13 @@ async def runner_resolve(body: RunnerResolve, request: Request, session: Session
         Notification.notification_type == NotificationType.RUNNER_PROBLEM,
         Notification.dedupe_key.like(pattern, escape="\\"),
     )
-    await resolve(session, or_(Notification.dedupe_key == body.dedupe_key, of_projects))
+    await resolve(session, of_projects)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 async def own_project(request: Request, session: AsyncSession, project: str) -> None:
-    """Refuse (403) pool tokens on a project owning none of their pools, the factory project included."""
-    if is_factory(project) and caller_pools(request) is not None:
-        raise HTTPException(HTTPStatus.FORBIDDEN, "a pool token never acts for the factory project's versions")
+    """Refuse (403) pool tokens on a project owning none of their pools."""
     await require_project_pool(request, await registered_ref(session, project))
 
 
@@ -274,7 +274,7 @@ async def runner_resolve_refusals(body: RefusalResolve, request: Request, sessio
     elif key.startswith(FACTORY_REFUSED):
         found = await _open_factory_refusals(session, Notification.dedupe_key == key)
         for notification in found:
-            await own_project(request, session, _naming(notification) or FACTORY_PROJECT)
+            await own_project(request, session, _naming(notification) or "")
         match = Notification.id.in_([n.id for n in found])
     elif key.startswith(VERSION_REFUSED):
         await own_project(request, session, key.removeprefix(VERSION_REFUSED).partition(":")[0])

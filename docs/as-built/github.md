@@ -8,7 +8,7 @@ fact acts as a GitHub App, so its pull requests and comments are the App's bot's
 
 It is configured with `github_app_id` (the App ID or the Client ID: GitHub accepts both as the issuer, so the setting is a string) and its private key. `github_app_private_key` holds the PEM itself and wins; `github_app_private_key_path` names a file, relative to the folder of `fact.yaml`.
 
-Only the API, its task sync and the control worker hold the key. A runner gets its tokens, and the identity its commits carry, from the API ([runner credentials](runner-access.md)).
+Only the API and its task sync hold the key. A runner gets its tokens, and the identity its commits carry, from the API ([runner credentials](runner-access.md)).
 
 The commit author is the App's bot user, with its GitHub noreply address. That lookup is public, so it needs no token, and the address is github.com's: GitHub Enterprise Server is not supported.
 

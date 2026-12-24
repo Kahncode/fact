@@ -20,14 +20,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
-from fact.api import organizations
 from fact.api.app import create_app
 from fact.api.auth import api_tokens, pool_tokens
 from fact.api.auth.session import Identity
 from fact.core.access_models import ProjectAccess, User
 from fact.core.artifacts import step_key
 from fact.core.enums import StepStatus
-from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION, FACTORY_PROJECT
 from fact.core.gates import WorkflowStatus
 from fact.core.github import GitHubError
 from fact.core.models import Notification, Project, Run, Step
@@ -43,7 +41,7 @@ PUBLIC, PRIVATE, INTERNAL = "showcase", "hush-private", "hush-internal"
 PROJECTS = {PUBLIC: ("public", False), PRIVATE: ("private", False), INTERNAL: ("public", True)}
 HIDDEN = "hush"  # in every name, title, body and log line of the private and internal projects
 POOL = "local"  # each project's, keyed `<project>/<pool>`
-OTHER_POOL = pool_key(FACTORY_PROJECT, "local")  # no project's
+OTHER_POOL = pool_key("elsewhere", "local")  # none of these projects'
 GATE = "needs_human-1"
 WEBHOOK_SECRET = "matrix-webhook-secret"  # noqa: S105
 PARAM = re.compile(r"{([^}]+)}")
@@ -194,10 +192,7 @@ async def seeded_app(settings: Settings, homes: Path) -> AsyncIterator[Seeded]:
 async def _seed_project(app: FastAPI, name: str, visibility: str, *, internal: bool, home: Path) -> dict[str, str]:
     now, run_id = datetime.now(UTC), f"r-{name}"
     async with app.state.sessions() as session, session.begin():
-        organization = (await organizations.ensure(session))[FACTORY_ORGANIZATION if internal else DEFAULT_ORGANIZATION]
-        row = Project(
-            name=name, home_repo=f"o/{name}", visibility=visibility, organization=organization, path=str(home)
-        )
+        row = Project(name=name, home_repo=f"o/{name}", visibility=visibility, internal=internal, path=str(home))
         session.add(row)
         await session.flush()
         session.add(

@@ -27,7 +27,6 @@ from fact.api.routing_holds import hold_routing_failed
 from fact.api.run_start import FoundTask
 from fact.api.run_start_checks import refuse_start
 from fact.api.start_pools import Prepared, pick_start
-from fact.core.factory_project import is_factory
 from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
@@ -132,7 +131,7 @@ async def _refusal(  # noqa: PLR0913 - the start's facts
 async def _unserved(session: AsyncSession, found: FoundTask, pool: RunnerPoolSettings) -> str:
     """Say why nothing took the project's `route` call, from the runners connected to the run's pool."""
     key, project = found.check.task.key, found.ref.name
-    if pool.runner_workflow is not None or is_factory(project):  # not this pool's runners: another's, or fact's own
+    if pool.runner_workflow is not None:  # not this pool's runners: another's
         return f"{key} did not start: nothing is running the {project} project right now. Try again in a few minutes."
     runners = (await connected(session, datetime.now(UTC))).get(pool.name, [])
     if not runners:

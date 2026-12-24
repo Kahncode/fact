@@ -11,8 +11,8 @@ import { EDIT_CHAT } from "@/lib/chats";
 
 // Settings' AI edit (docs/spec/ui-chats.md, AI edit): an admin's button that starts the project's edit,
 // or continues it (a draft resumes, an open PR gets a new session on its branch), then opens its chat, where the agent
-// speaks first; a running edit is only opened. With the person's agent, its prompt asks for the same. Beside it, the project's one edit while there is one: Edit in review:
-// PR #n (the PR on GitHub) or Draft edit (its chat). The factory project's Settings have none of it.
+// speaks first; a running edit is only opened. With the person's agent, its prompt asks for the same. Beside it, the
+// project's one edit while there is one: Edit in review: PR #n (the PR on GitHub) or Draft edit (its chat).
 
 export function AiEdit({ project }: { project: string }) {
   const current = useQuery(editQuery(project)).data;

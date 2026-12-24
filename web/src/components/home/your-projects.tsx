@@ -5,18 +5,15 @@ import { useProjectSummaries } from "@/components/projects/summary";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
-import { isFactory } from "@/lib/factory";
 import { useNarrow } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 // The user home's Your projects (docs/spec/ui-home.md, Home): each card, a row of one list on a narrow
-// window, goes to its project. The
-// factory project has no card: it is the switcher's and All projects', never Home's.
+// window, goes to its project.
 
 export function YourProjects({ summaries }: { summaries: ReturnType<typeof useProjectSummaries> }) {
   const narrow = useNarrow();
-  const { projects } = summaries;
-  const yours = summaries.summaries.filter((summary) => !isFactory(summary.project.name));
+  const { projects, summaries: yours } = summaries;
   return (
     <Section
       id="your-projects"

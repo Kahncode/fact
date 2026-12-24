@@ -19,9 +19,9 @@ from fact.cli.supervisor import Changes
 from fact.cli.use import factory_checkout
 from fact.core import generations
 from fact.core.activity_contract import workflow_queue
-from fact.core.generations import Generation, worker_names
+from fact.core.generations import Generation, worker_name
 from fact.core.settings import Settings
-from follow_fakes import worker_specs
+from follow_fakes import worker_spec
 
 OLD, GONE, NEW = "a" * 40, "b" * 40, "c" * 40
 HOME = "d" * 40
@@ -52,10 +52,10 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Api:
 
 
 def _generation(settings: Settings, factory: str, project: str) -> Generation:
-    """Record a generation of `factory` serving `project` and the factory project, as a runner's worker does."""
+    """Record a generation of `factory` serving `project`, as a runner's worker does."""
     directory = generations.generations_dir(settings.data_dir)
     created = generations.create(directory, factory)
-    projects = {"_factory": HOME, project: HOME}
+    projects = {project: HOME}
     recorded = Generation(created.id, factory, projects, dict(projects))
     generations.write(directory, recorded)
     generations.mark_started(directory, recorded.id)
@@ -74,13 +74,13 @@ def test_a_runner_with_a_jwt_stops_each_older_generation_none_of_whose_versions_
 ) -> None:
     runner = settings.model_copy(update={"temporal": settings.temporal.model_copy(update={"jwt": True})})
     old = _generation(runner, OLD, "acme")
-    gone = _generation(runner, GONE, "gone")  # a project this runner no longer serves: the API never names it
+    gone = _generation(runner, GONE, "gone")  # another project's, whose last run ends first
     _generation(runner, NEW, "acme")
     (runner.pinned_dir / "current").write_text(f"{NEW}\n", encoding="utf-8")
     clock, logs = [0.0], []
     manager = Generations(
         runner,
-        worker_spec=lambda checkout, g: worker_specs(checkout.name, g.id),
+        worker_spec=lambda checkout, g: worker_spec(checkout.name, g.id),
         api_spec=None,
         in_use=partial(drainage.versions_in_use, runner, headers=HEADERS),
         ready=lambda checkout: checkout.is_dir(),
@@ -93,17 +93,17 @@ def test_a_runner_with_a_jwt_stops_each_older_generation_none_of_whose_versions_
         clock[0] += CHECK_INTERVAL_S
         return manager()
 
-    api.in_use = {_version(old, "acme"), _version(gone, "_factory")}  # a run on each after a reboot
+    api.in_use = {_version(old, "acme"), _version(gone, "gone")}  # a run on each after a reboot
     started = tick()
     assert started is not None
-    assert {s.name for s in started.start} == {*worker_names(old)[:2], *worker_names(gone)[:2]}
+    assert {s.name for s in started.start} == {worker_name(old), worker_name(gone)}
 
     api.in_use = None  # the API cannot ask Temporal: nothing stops, and why is logged once
     assert (tick(), tick()) == (None, None)
     assert len([line for line in logs if "503" in line]) == 1
 
-    api.in_use = {_version(old, "acme")}  # the factory version of `gone` drained; `gone` is not answered for
-    assert tick() == Changes(stop=worker_names(gone))
+    api.in_use = {_version(old, "acme")}
+    assert tick() == Changes(stop=(worker_name(gone),))
 
-    api.in_use = set()  # old's last run ended: its `_factory` version keeps nothing either
-    assert tick() == Changes(stop=worker_names(old))
+    api.in_use = set()
+    assert tick() == Changes(stop=(worker_name(old),))

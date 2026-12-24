@@ -14,7 +14,7 @@ run saved (`latest_draft`). Continue (Plan on a closed session task): a `dropped
 drafts) opens again (`reopen_session_task`); after a committed one a new session task starts whose body is the old
 conversation and the keys it created (`continuation_body`), and the old one is left as it was.
 
-An AI edit's session task (`fact:_factory/edit-<n>`, `fact.api.ai_edit`) is one too, with one difference: its session
+An AI edit's session task (`fact:<project>/edit-<n>`, `fact.api.ai_edit`) is one too, with one difference: its session
 ends by opening a PR, so its run's success leaves it open, and the task sync closes it once the PR merges
 (`completed`) or is closed unmerged (`dropped`, `edit_change_set_ended`).
 """

@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 from fact.core import generations
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.worker import builtin_versions as module
@@ -80,7 +79,7 @@ class World:
 def _ops(load: object) -> VersionOps:
     async def nothing(*_args: object) -> None: ...
 
-    return VersionOps(nothing, nothing, nothing, load, nothing, nothing, nothing, nothing, nothing)  # type: ignore[arg-type]
+    return VersionOps(nothing, nothing, nothing, load, nothing, nothing, nothing, nothing, nothing, str)  # type: ignore[arg-type]
 
 
 async def test_the_builtins_serve_a_project_on_its_pools_in_its_own_deployment() -> None:
@@ -137,14 +136,6 @@ async def test_a_pool_joined_while_running_is_served_and_a_dropped_project_is_no
 
     await world.builtins.watching(_ops(None)).drop("acme")  # type: ignore[misc]
     await world.builtins.sync()
-    assert (world.projects.running, world.on_pools.running) == ({}, {})
-
-
-async def test_the_factory_project_gets_no_builtins() -> None:
-    world = World(f"{FACTORY_PROJECT}/local")
-
-    await world.round(FACTORY_PROJECT, pool=f"{FACTORY_PROJECT}/local")
-
     assert (world.projects.running, world.on_pools.running) == ({}, {})
 
 

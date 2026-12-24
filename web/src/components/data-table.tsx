@@ -1,10 +1,21 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import { Fragment, useRef, useState, type HTMLAttributes, type MouseEvent } from "react";
+import { Fragment, useRef, useState } from "react";
 
+import { DataList } from "@/components/data-list";
 import { CARD } from "@/components/ui/surface";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useNarrow } from "@/lib/narrow";
 import { FOCUSED_ROW, useRowKeys } from "@/lib/row-keys";
-import { nextSort, sortRows, type Column, type Direction, type Sort } from "@/lib/table";
+import { followRowLink, openRowLinkInNewTab } from "@/lib/row-link";
+import {
+  nextSort,
+  sections,
+  sortRows,
+  type Column,
+  type Direction,
+  type RowProps,
+  type Sort,
+} from "@/lib/table";
 import { cn } from "@/lib/utils";
 
 // Every data table of the UI (docs/design/patterns.md, Shared patterns): rows light up on hover, a row
@@ -18,37 +29,9 @@ import { cn } from "@/lib/utils";
 //
 // With `group`, rows are listed under a heading row per group (in `groups`' order), sorted within each, so one table
 // keeps its columns lined up across groups.
-
-const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role=button]";
-
-/** A click on the row, outside its own links and buttons, follows the row's link (a list's rows use it too). */
-// eslint-disable-next-line react-refresh/only-export-components -- a helper the list rows share with the table
-export function followRowLink(event: MouseEvent<HTMLElement>) {
-  followLink(event, event.ctrlKey);
-}
-
-/** A middle click on the row opens its link in a new tab, as a Ctrl-click does. */
-// eslint-disable-next-line react-refresh/only-export-components -- a helper the list rows share with the table
-export function openRowLinkInNewTab(event: MouseEvent<HTMLElement>) {
-  if (event.button === 1) followLink(event, true);
-}
-
-function followLink(event: MouseEvent<HTMLElement>, ctrlKey: boolean) {
-  const target = event.target as HTMLElement;
-  if (event.defaultPrevented || target.closest(INTERACTIVE)) return;
-  if (window.getSelection()?.toString()) return; // the person is selecting text
-  const link = event.currentTarget.querySelector<HTMLElement>("[data-row-link]");
-  link?.dispatchEvent(
-    new window.MouseEvent("click", {
-      bubbles: true,
-      cancelable: true,
-      ctrlKey,
-      metaKey: event.metaKey,
-      shiftKey: event.shiftKey,
-      altKey: event.altKey,
-    }),
-  );
-}
+//
+// On a narrow window a table whose columns name an item's title (`Column.item`) is a list (`DataList`), in the order the
+// rows came in: it has no headers to sort by, so its page sorts it (the filters' sheet).
 
 function SortIcon({ direction }: { direction: Direction | undefined }) {
   const Glyph = direction === "asc" ? ArrowUp : direction === "desc" ? ArrowDown : ChevronsUpDown;
@@ -112,9 +95,6 @@ function Cells<T>({ columns, row }: { columns: readonly Column<T>[]; row: T }) {
   ));
 }
 
-type RowProps = Omit<HTMLAttributes<HTMLTableRowElement>, "children"> &
-  Partial<Record<`data-${string}`, string>>;
-
 function Row<T>({
   row,
   columns,
@@ -141,23 +121,6 @@ function Row<T>({
       <Cells columns={columns} row={row} />
     </tr>
   );
-}
-
-/** The rows under their groups, in `order` (then any other group as first met); one untitled group without `group`. */
-function sections<T>(
-  rows: readonly T[],
-  group: ((row: T) => string) | undefined,
-  order: readonly string[] = [],
-): { title: string | undefined; rows: T[] }[] {
-  if (!group) return [{ title: undefined, rows: [...rows] }];
-  const found = new Map<string, T[]>(order.map((title) => [title, []]));
-  for (const row of rows) {
-    const title = group(row);
-    found.set(title, [...(found.get(title) ?? []), row]);
-  }
-  return [...found]
-    .filter(([, each]) => each.length > 0)
-    .map(([title, each]) => ({ title, rows: each }));
 }
 
 export function DataTable<T>({
@@ -189,7 +152,7 @@ export function DataTable<T>({
   className?: string;
   /** The sort it opens with, shown on its column's header; none keeps the order the rows came in. */
   defaultSort?: Sort | null;
-  /** A last row that never sorts, such as a total, in the same columns. */
+  /** A last row that never sorts, such as a total, in the same columns; the list has none. */
   footer?: T | undefined;
   /** With `linked`: `j`/`k` and Enter move through and open the rows, registered under this scope (the page's name). */
   rowKeys?: string;
@@ -201,14 +164,30 @@ export function DataTable<T>({
   const [sort, setSort] = useState<Sort | null>(defaultSort);
   const container = useRef<HTMLDivElement>(null);
   useRowKeys(rowKeys ?? "", container, linked && rowKeys !== undefined);
+  const narrow = useNarrow();
+  if (narrow && columns.some((column) => column.item === "title")) {
+    return (
+      <DataList
+        container={container}
+        label={label}
+        columns={columns}
+        sections={sections(rows, group, groups)}
+        rowKey={rowKey}
+        linked={linked}
+        rowProps={rowProps}
+        className={className}
+      />
+    );
+  }
   const shown = sections(sortRows(rows, columns, sort), group, groups);
+  const tableColumns = columns.filter((column) => !column.itemOnly);
   return (
     // As wide as its area, so tables on one page line up; below its minimum width it scrolls sideways.
     <div ref={container} className={cn(CARD, "w-full overflow-x-auto", className)}>
       <table aria-label={label} className={cn("w-full text-left text-sm", minWidth)}>
         <thead className="text-xs text-muted-foreground">
           <tr>
-            {columns.map((column) => (
+            {tableColumns.map((column) => (
               <HeaderCell
                 key={column.id}
                 column={column}
@@ -227,7 +206,7 @@ export function DataTable<T>({
                 <tr data-group={section.title} className="border-t bg-paper-sunken/40">
                   <th
                     scope="colgroup"
-                    colSpan={columns.length}
+                    colSpan={tableColumns.length}
                     className="px-3 py-1.5 text-xs font-medium text-muted-foreground"
                   >
                     {section.title}
@@ -239,7 +218,7 @@ export function DataTable<T>({
                 <Row
                   key={rowKey(row)}
                   row={row}
-                  columns={columns}
+                  columns={tableColumns}
                   linked={linked}
                   rowProps={rowProps}
                 />
@@ -250,7 +229,7 @@ export function DataTable<T>({
         {footer !== undefined && (
           <tfoot className="border-t-2 font-semibold">
             <tr>
-              <Cells columns={columns} row={footer} />
+              <Cells columns={tableColumns} row={footer} />
             </tr>
           </tfoot>
         )}

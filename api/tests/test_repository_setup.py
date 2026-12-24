@@ -5,8 +5,6 @@ from http import HTTPStatus
 
 import httpx
 import pytest
-from fact.api import organizations
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.github import app as github_app
 from fact.core.github.app_models import GitHubAppConfigError
 from fact.core.models import Project, Repository
@@ -116,7 +114,7 @@ async def test_only_an_admin_reads_the_checklist_even_of_a_public_project(
 ) -> None:
     async with app.state.sessions() as session, session.begin():
         row = await session.scalar(select(Project).where(Project.name == "remote"))
-        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        row.internal = False
         row.visibility = "public"
     readers = {"admin": cookie_headers(await person(app, "admin", {"remote": "admin"}))}
     if role:

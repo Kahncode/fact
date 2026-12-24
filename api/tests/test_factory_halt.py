@@ -20,7 +20,8 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
-from scheduler_env import FakeTemporal, connect_runner, write_config
+from runner_github_env import runner_headers
+from scheduler_env import POOL, FakeTemporal, connect_runner, write_config
 from task_repo import PROJECT, write
 
 NIGHTLY = f"fact:{PROJECT}/nightly"
@@ -125,7 +126,7 @@ async def test_a_fire_while_halted_is_recorded_and_starts_after_release(
 ) -> None:
     await _halt(client)
 
-    fired = await client.post(f"/api/v1/tasks/{NIGHTLY}/fire")
+    fired = await client.post(f"/api/v1/tasks/{NIGHTLY}/fire", headers=await runner_headers(app, POOL))
 
     assert fired.status_code == HTTPStatus.OK, fired.text
     async with app.state.sessions() as session:

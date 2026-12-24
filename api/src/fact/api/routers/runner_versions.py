@@ -2,11 +2,10 @@
 Which of the worker deployment versions a runner asks about still need a worker, so it stops the others' workers.
 
 `docs/as-built/upgrades.md`, When a generation stops. A runner's Temporal JWT may not ask Temporal this (it may not
-describe the factory's versions nor count workflows, and reaches no namespace of a project it no longer serves), so
+describe a deployment nor count workflows, and reaches no namespace of a project it no longer serves), so
 `POST /api/v1/runner/versions-in-use` (`runner`, pool tokens only: the factory's own credential serves no pool) asks
 it for the runner, by the rules of `fact.core.version_drainage`: current, ramping, `DRAINING`, or an open workflow of
-any sort pinned to it. It answers for the registered projects of the caller's pools and for the factory project, whose
-versions every runner serves. A version of any other project, a deleted one included, is never asked about and never
+any sort pinned to it. It answers for the registered projects of the caller's pools. A version of any other project, a deleted one included, is never asked about and never
 named: the answer is the same whether it exists or not, and it keeps no generation, this runner no longer serving it.
 While Temporal cannot tell, 503: the runner then stops nothing.
 """
@@ -19,7 +18,6 @@ from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_pools
 from fact.api.deps import get_session
 from fact.api.temporal import TemporalConnection
-from fact.core.factory_project import is_factory
 from fact.core.models import Project
 from fact.core.pools import pool_owner
 from fact.core.temporal_namespaces import deployment_namespace, deployment_project
@@ -50,13 +48,13 @@ class VersionsInUseOut(BaseModel):
 
 
 async def _served(request: Request, session: AsyncSession, asked: list[Version]) -> list[Version]:
-    """Return the versions of the projects the caller's pools serve that are registered, and the factory project's."""
+    """Return the versions of the projects the caller's pools serve that are registered."""
     owners = {pool_owner(pool) for pool in caller_pools(request)}
-    named = {p for d, _ in asked if (p := deployment_project(d)) is not None and p in owners and not is_factory(p)}
+    named = {p for d, _ in asked if (p := deployment_project(d)) is not None and p in owners}
     registered = (
         set((await session.scalars(select(Project.name).where(Project.name.in_(named)))).all()) if named else set()
     )
-    return [v for v in asked if (p := deployment_project(v[0])) is not None and (is_factory(p) or p in registered)]
+    return [v for v in asked if deployment_project(v[0]) in registered]
 
 
 @router.post("/runner/versions-in-use")
@@ -65,10 +63,9 @@ async def versions_in_use(body: VersionsInUseIn, request: Request, session: Sess
     asked = list(dict.fromkeys((v.deployment, v.build_id) for v in body.versions))
     served = await _served(request, session, asked)
     connection: TemporalConnection = request.app.state.temporal
-    settings = request.app.state.settings
 
     async def client_of(version: Version) -> Client:
-        return await connection.client(deployment_namespace(settings.temporal, version[0]))
+        return await connection.client(deployment_namespace(version[0]))
 
     try:
         found = await versions_needing_worker(client_of, served)

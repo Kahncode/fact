@@ -1,14 +1,12 @@
 """
-A worker's Temporal clients: one per namespace on one connection; the factory's own work stays in its namespace.
+A worker's Temporal clients: one per namespace, each project its own, on one connection.
 
-`_factory`'s runs and `fire_schedule` (`clients.factory`) use the factory's namespace, each project its own. The control
-worker registers a project's namespace once, before serving it.
+A worker connected without a JWT registers a project's namespace once, before serving it.
 """
 
 from unittest.mock import MagicMock
 
 import pytest
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.settings_sections import TemporalSettings
 from fact.worker import namespaces
 from fact.worker.namespaces import TemporalClients, register_namespace
@@ -39,20 +37,18 @@ class FakeService:
 def _clients(service: FakeService | None = None) -> TemporalClients:
     connection = MagicMock()
     connection.workflow_service = service or FakeService()
-    return TemporalClients(Client(connection, namespace="default"), TEMPORAL)
+    return TemporalClients(Client(connection, namespace="default"))
 
 
-def test_the_factorys_work_stays_in_its_namespace_and_each_project_has_its_own_on_one_connection() -> None:
+def test_each_project_has_its_own_namespace_on_one_connection() -> None:
     clients = _clients()
 
-    assert clients.factory.namespace == "default"  # `fire_schedule` and the leftover Schedule
-    assert clients.of(FACTORY_PROJECT) is clients.factory  # onboarding, AI edit
     assert clients.of("acme").namespace == "fact-acme"
     assert clients.of("acme") is clients.of("acme")
-    assert clients.of("acme").service_client is clients.factory.service_client  # one connection, one JWT
+    assert clients.of("acme").service_client is clients.of("beta").service_client  # one connection, one JWT
 
 
-async def test_the_control_worker_registers_a_projects_namespace_once_and_never_the_factorys(
+async def test_a_projects_missing_namespace_is_registered_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     service = FakeService("default")
@@ -61,7 +57,6 @@ async def test_the_control_worker_registers_a_projects_namespace_once_and_never_
 
     assert await register_namespace(clients, TEMPORAL, "acme")
     assert not await register_namespace(clients, TEMPORAL, "acme")
-    assert not await register_namespace(clients, TEMPORAL, FACTORY_PROJECT)
 
     assert service.registered == [("fact-acme", 14)]  # the factory namespace's retention
 

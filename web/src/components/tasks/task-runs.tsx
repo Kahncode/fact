@@ -14,6 +14,20 @@ type Run = Schemas["RunOut"];
 
 // Every run of a task, whatever its workflow, newest first (a task's page), each with the PRs it opened.
 
+/** How the run stands and when it started, "Succeeded, 2 hours ago": the link its item follows. */
+function RunItemTitle({ project, run }: { project: string; run: Run }) {
+  return (
+    <Link
+      data-row-link
+      to="/projects/$project/runs/$runId"
+      params={{ project, runId: run.id }}
+      className="hover:underline focus-visible:outline-none"
+    >
+      <StatusBadge run={run} />, <RelativeTime value={run.started_at ?? run.created_at} />
+    </Link>
+  );
+}
+
 function columns(project: string, now: Date): Column<Run>[] {
   return [
     {
@@ -29,6 +43,8 @@ function columns(project: string, now: Date): Column<Run>[] {
           <StatusBadge run={run} />
         </Link>
       ),
+      item: "title",
+      itemCell: (run) => <RunItemTitle project={project} run={run} />,
       sort: runState,
     },
     {
@@ -36,6 +52,7 @@ function columns(project: string, now: Date): Column<Run>[] {
       header: "Workflow",
       cell: (run) => run.workflow_type,
       sort: (run) => run.workflow_type,
+      item: 1,
     },
     {
       id: "when",
@@ -52,6 +69,11 @@ function columns(project: string, now: Date): Column<Run>[] {
         return seconds === null ? "—" : formatDuration(seconds);
       },
       sort: (run) => elapsedSeconds(run.started_at, run.ended_at, now),
+      item: 2,
+      itemCell: (run) => {
+        const seconds = elapsedSeconds(run.started_at, run.ended_at, now);
+        return seconds === null ? null : formatDuration(seconds);
+      },
       align: "right",
       className: "font-mono whitespace-nowrap",
     },
@@ -60,10 +82,20 @@ function columns(project: string, now: Date): Column<Run>[] {
       header: "Cost",
       cell: (run) => formatUsd(run.cost_usd),
       sort: (run) => Number(run.cost_usd),
+      item: 3,
       align: "right",
       className: "font-mono whitespace-nowrap",
     },
-    { id: "pr", header: "PR", cell: (run) => <PullRequestLinks prs={runPullRequests(run)} /> },
+    {
+      id: "pr",
+      header: "PR",
+      cell: (run) => <PullRequestLinks prs={runPullRequests(run)} />,
+      item: 4,
+      itemCell: (run) => {
+        const prs = runPullRequests(run);
+        return prs.length > 0 ? <PullRequestLinks prs={prs} /> : null;
+      },
+    },
   ];
 }
 

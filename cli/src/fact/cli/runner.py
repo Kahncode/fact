@@ -1,15 +1,14 @@
 """
-`fact runner` and `fact control`: run a runner, or the control worker, in the foreground, following the API's version.
+`fact runner`: run a runner in the foreground, following the API's version.
 
-A runner runs everything that touches a workspace for its pool's runs (`python -m fact.worker --role runner`), the
-control worker the workflows and the control activities (`--role control`, what the `control-worker` image runs),
-with this checkout's settings (`settings.api_url` and `temporal.address`) until Ctrl-C
-(`docs/spec/project-isolation.md`, Control and runners). `fact dev` starts both itself, so in development you never type
-them.
+A runner runs its pools' projects: their workflows, their control activities and everything that touches a workspace
+(`python -m fact.worker --role runner`), with this checkout's settings (`settings.api_url` and `temporal.address`)
+until Ctrl-C (`docs/spec/project-isolation.md`, Control and runners). `fact dev` starts one itself.
 
-Both follow the API's version (`fact.cli.api_follow`): each version is its own worker generation, the API's version newest and each older one with open runs until Temporal reports it
-drained (`fact.cli.generations`); the control worker also stops the runs an older version still holds past the drain
-limit, and starts their tasks again on the current one (`fact.cli.cloud_upgrade`).
+It follows the API's version (`fact.cli.api_follow`): each version is its own worker generation, the API's version
+newest and each older one with open runs until Temporal reports it drained (`fact.cli.generations`). Once the newest
+serves the API's version it tells the API so, which stops its projects' runs past the drain limit and starts their
+tasks again (`fact.cli.upgrade_served`).
 
 An installed runner (`fact-cli` installed with uv, no checkout of fact) needs no checkout: each version it follows is a
 venv of its own holding `fact-cli`, `fact-worker`, `fact-sdk` and `fact-core` at that SHA (`fact.cli.version_venvs`),
@@ -17,10 +16,8 @@ removed once drained. Its `fact` is a thin launcher: it runs `fact runner --in-v
 launcher to start it again from each new version, adopting the workers (`fact.cli.relaunch`); before any version is
 installed (or for one older than this) the launcher supervises itself. Every process it starts reads the launcher's
 settings (`FACT_CONFIG`), and connects to the Temporal the API gives (`fact.cli.public_temporal`) unless those name one.
-It serves the factory project (`_factory`) too, its `factory/.fact` fetched at that SHA
-(`fact.worker.factory_loader`). A `fact runner` run from a checkout of fact runs each version from a pin of that
-checkout (`fact.cli.worker_pins`), as before, and never clones; the control worker too, from a clone of
-`upgrade.repository` where its image has no checkout.
+A `fact runner` run from a checkout of fact runs each version from a pin of that
+checkout (`fact.cli.worker_pins`), and never clones.
 `fact runner --no-follow` runs this checkout's runner instead, as one process. `fact runner --github-run <run id>` is a
 GitHub runners job (`templates/fact-runner.yaml` of `fact.worker`): this checkout's runner serving that run alone until
 it ends, with the credentials the job's OIDC token gets and nothing but the run id, step names and exit codes on its
@@ -186,9 +183,9 @@ def run_runner(  # noqa: PLR0913 - the command line's options
         argv = [sys.executable, "-m", "fact.worker", "--role", "runner", *options]
         raise typer.Exit(run_until_drained(argv, {**os.environ, **runner_env(settings)}))
     if in_version:  # run by the launcher from the current version's venv
-        code = follow_api(settings, "runner", options, machine_id=machine_id, launcher=launcher, in_version=True)
+        code = follow_api(settings, options, machine_id=machine_id, launcher=launcher, in_version=True)
     elif runs_from_checkout():  # each version a pin of this checkout, supervised here
-        code = follow_api(settings, "runner", options, machine_id=machine_id)
+        code = follow_api(settings, options, machine_id=machine_id)
     else:  # installed: a thin launcher
         code = launch_runner(settings, options, machine_id)
     raise typer.Exit(_exit_code(code))
@@ -233,7 +230,7 @@ def launch_runner(settings: Settings, options: list[str], machine_id: str | None
             return None
 
     def supervise() -> int:
-        return follow_api(settings, "runner", options, machine_id=machine_id)
+        return follow_api(settings, options, machine_id=machine_id)
 
     return launch(settings, child_argv, env, supervise, current=current, runs=version_venvs.runs_in_version)
 
@@ -248,13 +245,6 @@ def github_job(api: str | None, run_id: str, shas: tuple[str, str] | None) -> in
     argv += ["--factory-sha", shas[0], "--home-sha", shas[1], "--checkout", str(Path.cwd())]
     env = {**os.environ, **({API_URL_VAR: api} if api is not None else {})}
     return run_until_drained(argv, env)
-
-
-def control() -> None:
-    """Run the control worker in the foreground, following the API's version, until Ctrl-C (the control-worker image)."""
-    settings = get_settings()
-    typer.echo(f"fact control: API {settings.api_url}, Temporal {settings.temporal.address} (Ctrl-C to stop)")
-    raise typer.Exit(_exit_code(follow_api(settings, "control", [])))
 
 
 def _exit_code(code: int) -> int:

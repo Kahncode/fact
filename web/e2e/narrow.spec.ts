@@ -65,16 +65,16 @@ test("a sidebar is one button whose sheet switches the view, the content under i
   await expect(sheet(page, "Tasks")).toBeHidden();
   const picked = page.getByRole("button", { name: "Tasks: All tasks" });
   await expect(picked).toBeFocused();
-  const table = page.getByRole("table", { name: "Open tasks" });
-  const [button, content] = [await picked.boundingBox(), await table.boundingBox()];
+  const list = page.getByRole("list", { name: "Open tasks" });
+  const [button, content] = [await picked.boundingBox(), await list.boundingBox()];
   expect(content?.y).toBeGreaterThan((button?.y ?? 0) + (button?.height ?? 0));
 });
 
 test("a task's page: Back returns to the list as it was", async ({ page }) => {
   await page.goto("/projects/demo/tasks?view=all");
   await page
-    .getByRole("table", { name: "Open tasks" })
-    .getByRole("row")
+    .getByRole("list", { name: "Open tasks" })
+    .getByRole("listitem")
     .filter({ hasText: "Show the tasks page" })
     .getByText("Show the tasks page")
     .click();
@@ -84,12 +84,12 @@ test("a task's page: Back returns to the list as it was", async ({ page }) => {
 
   await header.getByRole("button", { name: "Back to Tasks" }).click();
   await expect(page).toHaveURL(/\/projects\/demo\/tasks\?view=all$/);
-  await expect(page.getByRole("table", { name: "Open tasks" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Open tasks" })).toBeVisible();
 });
 
 test("a task's title takes the width, its main action and `⋯` under it", async ({ page }) => {
   await page.goto("/projects/demo/tasks?view=all");
-  await page.getByRole("table", { name: "Open tasks" }).getByText("Show the tasks page").click();
+  await page.getByRole("list", { name: "Open tasks" }).getByText("Show the tasks page").click();
   const title = page.getByRole("heading", { level: 1 });
   await expect(title).toContainText("Show the tasks page");
   const runNow = page.getByRole("button", { name: "Run now" });

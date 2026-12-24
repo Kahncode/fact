@@ -12,10 +12,8 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import PREPARE_WORKSPACE, TEARDOWN_WORKSPACE
     from fact.core.enums import StepOutcome
-    from fact.core.factory_project import is_factory
-    from fact.core.pools import pool_owner
     from fact.core.sandboxes import STOCK_SANDBOX
-    from fact.core.types import RunInput, WorkspaceHandle, WorkspaceSpec
+    from fact.core.types import WorkspaceHandle, WorkspaceSpec
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
     from fact.sdk.checks import shell_step
     from fact.sdk.interactive_session import Interactive
@@ -25,24 +23,12 @@ with workflow.unsafe.imports_passed_through():
 SETUP_STAGE = "setup"
 
 
-def shares_sandbox(run: RunInput) -> bool:
-    """
-    Whether a chat's session folder goes in its pool's shared light sandbox, never a dry run's.
-
-    Only on a pool of the project it works on, as sessions sharing a sandbox reach each other's files: one on the
-    factory's pool, which is no project's, takes a sandbox of its own.
-    """
-    if run.dry:
-        return False
-    return not is_factory(pool_owner(run.runner_pool))
-
-
 def is_chat(cls: type[object]) -> bool:
     """
     Whether the workflow is a chat: a light workspace that plans or has an `Interactive` step.
 
-    Planning, AI edit and a gate's chat are. Its session folder goes in its pool's shared light sandbox (`shares_sandbox`), where a session prepared before its
-    first message waits for it (`fact.core.prepared_sessions`).
+    Planning, AI edit and a gate's chat are. Its session folder goes in its pool's shared light sandbox, where a session
+    prepared before its first message waits for it (`fact.core.prepared_sessions`); a dry run's never does.
     """
     if not getattr(cls, "light_workspace", False):
         return False
@@ -137,7 +123,7 @@ class RunWorkspace:
             sandbox_args=list(cls.sandbox_args),
             shallow=cls.shallow_clone,
             light=cls.light_workspace,
-            chat=is_chat(cls) and shares_sandbox(self.input),
+            chat=is_chat(cls) and not self.input.dry,
             dry=self.input.dry,  # each repository cut at its `base_sha`, no remote, no token (`fact.core.dry_run`)
         )
         if self.slots.unclaimed:  # a restart's first compute: a paused pool holds it here

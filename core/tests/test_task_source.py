@@ -90,7 +90,7 @@ def test_branch_name() -> None:
 def test_a_scheduled_task_gets_a_fresh_branch_per_run_and_a_created_one_shares_one() -> None:
     assert branch_name("fact:acme/Nightly", 3) == "fact/fact-acme-nightly-3"
     assert branch_name("fact:acme/Nightly", 2) != branch_name("fact:acme/Nightly", 3)
-    assert branch_name("fact:_factory/onboard-Widget") == "fact/fact-_factory-onboard-widget"
+    assert branch_name("fact:acme_co/onboard-Widget") == "fact/fact-acme_co-onboard-widget"
 
 
 def test_dependency_key() -> None:

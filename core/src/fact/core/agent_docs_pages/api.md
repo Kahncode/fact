@@ -72,7 +72,7 @@ project.
 | `PATCH /api/v1/pools/{project}/{pool}/tokens/{token_id}` | admin | Rename Pool Token |
 | `GET /api/v1/project-activity` | read | Each project's runs going and tasks next up, its PRs merged on each of the last 7 UTC days, failures and cost. |
 | `GET /api/v1/projects` | read | List Projects |
-| `DELETE /api/v1/projects/{project}` | admin | Delete the project and everything fact holds of it at once; its files and Schedules go after, best effort. |
+| `DELETE /api/v1/projects/{project}` | admin | Delete the project and everything fact holds of it at once; its files and namespace go after, best effort. |
 | `GET /api/v1/projects/{project}` | read | Get Project |
 | `GET /api/v1/projects/{project}/benchmarks` | read | Return the project's benchmark tasks, oldest first, each with its latest point with no variant forced. |
 | `POST /api/v1/projects/{project}/benchmarks` | write | Add a benchmark task: a copy of a task of the project, or written by hand. |

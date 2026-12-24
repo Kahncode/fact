@@ -50,4 +50,4 @@ async def test_a_machine_failure_is_notified_once_it_lasts_and_resolved_once_the
     await versions.check()
 
     assert world.current == version(NEW_SHA).version
-    assert world.resolved == ["machine_refused:control:git"]
+    assert world.resolved == ["machine_refused:runner:pc:git"]

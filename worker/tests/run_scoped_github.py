@@ -1,5 +1,5 @@
 """
-A project run's GitHub access as the control worker builds it (`fact.worker.run_scope`), against fakes.
+A project run's GitHub access as its runner builds it (`fact.worker.run_scope`), against fakes.
 
 `FakeApi` is the factory API: it issues the run's token, mints its GitHub tokens only for that run token (recording
 each access asked), refuses a run token to any other project or workflow, and names the App's bot user. `run_scoped` returns the `RunScopedGitHub` the control activities

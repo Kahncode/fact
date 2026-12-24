@@ -1,13 +1,12 @@
 """
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
-The main project, `demo`, is paused, of organization `default` and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
+The main project, `demo`, is paused, not internal and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
 local home whose `.fact/` holds its settings and one workflow file. The local sign-in's user is its `admin`, so it is listed.
 The private project `vault` has a viewer, a member and an admin, whose session cookies `--roles-file` writes out
-(`seeded_roles.py`, `web/e2e/roles.spec.ts`). The project `empty` is active, of organization `default`, its home
+(`seeded_roles.py`, `web/e2e/roles.spec.ts`). The project `empty` is active, not internal, its home
 `example/empty` on the fake GitHub, with no task, run or notification, so each of its tabs shows its empty state; the
-local sign-in's user is its `admin` (`seeded_empty.py`). `--bare` seeds no project at all: only the factory project `_factory`, which the
-API registers itself, for the factory with no projects (`scripts/seeded_factory.py` passes it through; Playwright never does).
+local sign-in's user is its `admin` (`seeded_empty.py`). `--bare` seeds no project at all, for the factory with no projects (`scripts/seeded_factory.py` passes it through; Playwright never does).
 The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
 `uv run python scripts/seeded_api.py --port 8765 --token-file <path>`. It seeds a template (`write_template`), then
@@ -238,7 +237,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765, help="0: a free port, printed once the API answers")
     parser.add_argument("--token-file", type=Path, help="write the local provider's token here, to sign in with")
     parser.add_argument("--roles-file", type=Path, help="write the session cookies of `vault`'s viewer, member, admin")
-    parser.add_argument("--bare", action="store_true", help="seed no project: only `_factory`, which the API registers")
+    parser.add_argument("--bare", action="store_true", help="seed no project")
     parser.add_argument("--template", type=Path, help="start from this template (`--write-template`), not a new seed")
     parser.add_argument("--write-template", type=Path, help="seed a template into this new folder, then exit")
     parser.add_argument("--stop-on-stdin-close", action="store_true", help="stop once stdin closes")

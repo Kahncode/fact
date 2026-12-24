@@ -14,7 +14,6 @@ from fact.api.onboarding_activation import activate_waiting
 from fact.api.pools import members
 from fact.api.projects import registry
 from fact.api.webhooks.dispatch import handle
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Project
 from fact.core.settings import Settings
 from fact.core.version import VERSION
@@ -106,25 +105,6 @@ async def test_a_home_fact_cannot_work_on_is_refused_before_anything_is_created(
     assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert says in refused.json()["detail"]
     assert NAME not in {p["name"] for p in (await client.get("/api/v1/projects")).json()}
-
-
-@pytest.mark.usefixtures("temporal")
-async def test_the_factory_s_own_repository_can_be_a_project_s_home(
-    app: FastAPI, client: AsyncClient, github: FakeHome
-) -> None:
-    github.project_yaml = PROJECT_YAML
-    async with app.state.sessions() as session:
-        factory = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
-        factory.home_repo = HOME
-        await session.commit()
-
-    async def taken_by() -> str | None:
-        listed = (await client.get("/api/v1/github/repositories")).json()["repositories"]
-        return next(r["project"] for r in listed if r["full_name"] == HOME)
-
-    assert await taken_by() is None
-    assert (await _create(client))["status"] == "active"
-    assert await taken_by() == NAME
 
 
 @pytest.mark.usefixtures("github", "temporal")

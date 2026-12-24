@@ -16,4 +16,6 @@ a breaking migration (`fact.cli.breaking`). Keep it a literal integer.
 # namespace, and the older generation's AI edits, runs of the factory on a project's pool, get no token of that pool
 # 10: a run's pool is chosen at each grant, and `slot_granted` names it: an older generation's run takes no argument
 # there and goes on preparing its workspaces on the pool it started on
-API_COMPAT = 10
+# 11: no factory project and no control worker: the older generation's control worker would register the factory project
+# again, and the fire and upgrade routes it calls take a runner's pool token now
+API_COMPAT = 11

@@ -18,7 +18,6 @@ flowchart LR
     subgraph RW["Railway project, one environment"]
         API["api: FastAPI + UI, start_next, webhooks"]
         SY["sync (always on)"]
-        CW["control-worker (replicas)"]
         T["temporal (TLS, JWT authorizer)"]
         TDB[("temporal-db")]
         TUI["temporal-ui"]
@@ -37,15 +36,12 @@ flowchart LR
     SY --> DB
     SY --> GH
     API --> T
-    CW --> T
     T --> TDB
-    CW --> API
     PC -->|"long-poll, JWT"| T
     PC -->|"pool token"| API
     PC -->|"presigned uploads"| ST
     GH -->|webhooks| API
     API --> GH
-    CW --> GH
     API --> AU
 ```
 

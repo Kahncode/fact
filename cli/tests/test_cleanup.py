@@ -57,7 +57,7 @@ def source(tmp_path: Path) -> Path:
     return repo
 
 
-def _factory(settings: Settings, source: Path) -> list[Generation]:
+def _running_factory(settings: Settings, source: Path) -> list[Generation]:
     """Pin each commit as a worktree, with generation n+1 of commit n (each with its project pin); the last current."""
     shas = _git("rev-list", "--reverse", "HEAD", cwd=source).split()
     directory = generations.generations_dir(settings.data_dir)
@@ -84,7 +84,7 @@ def _clean(settings: Settings, source: Path, *, dry_run: bool = False, older_tha
 
 
 def test_cleanup_removes_only_the_drained_generations(settings: Settings, source: Path, temporal: Temporal) -> None:
-    drained_1, drained_2, draining, current = _factory(settings, source)
+    drained_1, drained_2, draining, current = _running_factory(settings, source)
     temporal.in_use = set(draining.versions())
 
     report = _clean(settings, source)
@@ -113,7 +113,7 @@ def test_cleanup_removes_only_the_drained_generations(settings: Settings, source
 def test_cleanup_keeps_what_temporal_does_not_let_go(
     settings: Settings, source: Path, temporal: Temporal, in_use: set[Version] | None, *, refused: bool
 ) -> None:
-    first, *_ = _factory(settings, source)
+    first, *_ = _running_factory(settings, source)
     temporal.in_use = in_use
     if refused:
         temporal.refuse = set(first.versions())
@@ -129,7 +129,7 @@ def test_cleanup_keeps_what_temporal_does_not_let_go(
 def test_the_pin_fact_dev_runs_from_is_kept_while_it_runs(
     settings: Settings, source: Path, temporal: Temporal, *, running: bool
 ) -> None:
-    first, *_ = _factory(settings, source)
+    first, *_ = _running_factory(settings, source)
     temporal.in_use = set()
     lock = DevLock(settings.data_dir / LOCK_NAME)
     lock.acquire()  # held here as by `fact dev --in-pin`; `held()` asks through another handle
@@ -148,7 +148,7 @@ def test_the_pin_fact_dev_runs_from_is_kept_while_it_runs(
 def test_a_pin_that_cannot_be_deleted_stays_trash_until_the_next_cleanup(
     settings: Settings, source: Path, temporal: Temporal, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _factory(settings, source)
+    _running_factory(settings, source)
     temporal.in_use = set()
     held = settings.pinned_dir / "projects" / "fact" / f".trash-{HOMES[1]}"
     real_delete = removal.delete
@@ -168,7 +168,7 @@ def _snapshot(root: Path) -> dict[str, float]:
 
 
 def test_dry_run_changes_nothing(settings: Settings, source: Path, temporal: Temporal) -> None:
-    _factory(settings, source)
+    _running_factory(settings, source)
     (settings.pinned_dir / "factory" / ".trash-old").mkdir()
     stale = '{"role": "api", "build": "x", "pid": 1, "started": 0, "port": null, "command": []}'
     (settings.data_dir / "run" / "api.json").write_text(stale, encoding="utf-8")
@@ -184,7 +184,7 @@ def test_dry_run_changes_nothing(settings: Settings, source: Path, temporal: Tem
 def test_cleanup_removes_a_superseded_generation_but_not_the_version_it_shares(
     settings: Settings, source: Path, temporal: Temporal
 ) -> None:
-    *_, previous, current = _factory(settings, source)
+    *_, previous, current = _running_factory(settings, source)
     directory = generations.generations_dir(settings.data_dir)
     superseded = Generation(previous.id, current.factory, {"fact": HOMES[3]}, dict(current.configs))
     generations.write(directory, superseded)  # the same pin and `.fact/` tree as the current, at another home SHA
@@ -198,7 +198,7 @@ def test_cleanup_removes_a_superseded_generation_but_not_the_version_it_shares(
 
 
 def test_cleanup_says_why_temporal_refused_a_version(settings: Settings, source: Path, temporal: Temporal) -> None:
-    first, *_ = _factory(settings, source)
+    first, *_ = _running_factory(settings, source)
     temporal.refuse = set(first.versions())
     said: list[str] = []
     report = Report(dry_run=False, echo=said.append)

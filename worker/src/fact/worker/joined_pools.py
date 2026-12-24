@@ -17,8 +17,6 @@ log = get_logger(__name__)
 async def join_pools(workers: VersionWorkers) -> None:
     """Start the workers each version running here lacks on a pool of its project."""
     machine = workers.machine
-    if machine is None:
-        return
     for version, stacks in list(workers.on_pools.values()):
         for on_one in workers.pools_of(version):
             if stacks.running(on_one):

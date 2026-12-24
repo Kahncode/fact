@@ -122,7 +122,9 @@ async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_relea
         held = await session.scalar(select(Notification).where(Notification.dedupe_key == "held"))
         assert held is not None
         assert held.resolved_at is not None
-        assert await wanted_schedules(session) == {}  # a kept row has no Temporal Schedule: it never fires again
+        assert not any(
+            (await wanted_schedules(session)).values()
+        )  # a kept row has no Temporal Schedule: it never fires again
     assert gone.due_since is None
 
 

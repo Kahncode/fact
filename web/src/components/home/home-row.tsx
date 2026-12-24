@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { followRowLink, openRowLinkInNewTab } from "@/components/data-table";
+import { followRowLink, openRowLinkInNewTab } from "@/lib/row-link";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
 

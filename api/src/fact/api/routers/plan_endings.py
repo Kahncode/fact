@@ -173,7 +173,7 @@ async def _stop_gated(request: Request, session: AsyncSession, project: str, key
     )
     stopped: list[str] = []
     for run in await session.scalars(query):
-        client = await run_client(request.app.state.temporal, session, request.app.state.settings, run)
+        client = await run_client(request.app.state.temporal, session, run)
         try:
             await client.get_workflow_handle(run.workflow_id).cancel(reason=reason)
         except RPCError as exc:

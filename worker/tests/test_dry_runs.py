@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 
-from dry_workflows import DRY_URL, DryScripts
+from dry_workflows import DRY_URL, DryChat, DryScripts
 from fact.core.activity_contract import (
     PREPARE_WORKSPACE,
     RECORD_GATE_OPENED,
@@ -147,6 +147,17 @@ async def test_external_scripts_run_as_their_dry_says() -> None:
 
     assert result.summary == DRY_URL  # `deploy` skipped: its `dry` output returned
     assert [(s.stage_id, s.dry) for s in results.scripts] == [("announce", True), ("lint", False)]
+
+
+async def test_a_dry_chat_never_takes_its_pools_shared_sandbox() -> None:
+    fakes = FakeActivities()
+    results = _Results(fakes)
+    async with _started(fakes, "run-dry-chat", DryChat, [results.store_result]):
+        pass
+
+    (prepared,) = fakes.of(PREPARE_WORKSPACE)
+    # the shared sandbox mounts the repository cache, which can hold commits newer than the base
+    assert (prepared.dry, prepared.light, prepared.chat) == (True, True, False)
 
 
 async def test_a_gate_in_a_dry_run_ends_it_needing_a_human() -> None:

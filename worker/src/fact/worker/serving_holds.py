@@ -7,14 +7,12 @@ refused a version, or have lost its workers, on that pool alone too (one joined 
 the pool shows no free slot and says why, as without Docker (`docker_watch.py`), and the scheduler starts nothing that
 nobody would pick up. It is read from what is served at each heartbeat, never recorded.
 
-It never holds a pool of the factory project, whose workflows are the control worker's. While the process starts, it
-holds only when it `replaces` no older generation: on an upgrade, that one still runs the projects on this machine.
+While the process starts, it holds only when it `replaces` no older generation: on an upgrade, that one still runs the projects on this machine.
 """
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
 
 from fact.core import generations
-from fact.core.factory_project import is_factory
 from fact.core.pools import pool_owner
 from fact.core.settings import Settings
 from fact.worker.wake import Wake
@@ -41,7 +39,7 @@ class ServingHolds(Mapping[str, str]):
 
     def _why(self, pool: str) -> str | None:
         project = pool_owner(pool)
-        if not project or is_factory(project):
+        if not project:
             return None
         if self._serving is None:
             return None if self._replaces else f"still getting the {project} project ready"

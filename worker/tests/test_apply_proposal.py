@@ -1,4 +1,4 @@
-"""`apply_proposal`: the control worker writes a planning proposal through the task source, then hydrates what it wrote."""
+"""`apply_proposal`: the runner writes a planning proposal through the task source, then hydrates what it wrote."""
 
 import json
 import re

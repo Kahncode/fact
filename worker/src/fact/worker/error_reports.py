@@ -7,10 +7,10 @@ never one: fact's code raised it on purpose, a failure the workflow expects and 
 outcome), not a bug. `WorkflowErrors` reports a workflow task that failed (Temporal logs it at `warning`) and an error
 of a workflow's code, which ended its run (`fact.sdk.workflow_errors` logs it).
 
-The control worker reports from its settings' DSN (`start_control_reports`). A runner reports to the factory it serves:
-unless its `sentry.report_errors` is false, `RunnerReports` reads `GET /api/v1/version`'s `telemetry` every
-`upgrade.poll_seconds` (60), as the version follow does, and starts, moves or stops its reports as the DSN answered
-does, so a failed read is tried again and a DSN set on the API reaches running runners within a minute. It reports only
+A runner reports to the factory it serves: unless its `sentry.report_errors` is false, `RunnerReports` reads
+`GET /api/v1/version`'s `telemetry` every `upgrade.poll_seconds` (60), as the version follow does, and starts, moves or
+stops its reports as the DSN answered does, so a failed read is tried again and a DSN set on the API reaches running
+runners within a minute. It reports only
 fact's own bugs: an exception whose innermost in-app frame is a `fact.*` module or a file of `stock` or of the built-in
 workflows (`fact_bug`), never one of a project's code, its commands or its agents. The secrets it scrubs include those
 it was given while it runs (`given_held`: its runs' GitHub tokens, a step's harness secrets).
@@ -155,14 +155,6 @@ def fact_bug(event: Event, hint: Hint) -> bool:
         return False
     module = frame["module"]
     return module == "fact" or module.startswith("fact.") or facts_own_file(frame.get("abs_path") or "")
-
-
-def start_control_reports(settings: Settings) -> bool:
-    """Start the control worker's reports from its settings' DSN; return whether it reports."""
-    if not report_errors(settings):
-        return False
-    report_workflow_errors()
-    return True
 
 
 class RunnerReports:

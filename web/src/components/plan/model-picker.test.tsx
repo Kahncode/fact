@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import { NARROW_QUERY } from "@/lib/narrow";
 import { PlanningChat } from "@/routes/plan";
 import { KEY, SENT, serve } from "@/routes/plan.fixtures";
 import { renderWithRouter } from "@/test/render";
@@ -84,4 +85,34 @@ test("a chat whose step offers no choice shows no picker", async () => {
   });
   expect(screen.queryByRole("button", { name: "Opus" })).not.toBeInTheDocument();
   expect(document.querySelector('[aria-haspopup="menu"]')).toBeNull();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+test("on a narrow window the model is named in the bar and changed from the `⋯` sheet, reasons included", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === NARROW_QUERY,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  const { sent } = serveChoices(STARTED);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  const composer = await screen.findByRole("form", { name: "Message the planner" });
+  expect(await within(composer).findByText("Opus")).toBeInTheDocument();
+  fireEvent.click(within(composer).getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("button", { name: /Change model/ }));
+  const models = screen.getByRole("dialog", { name: "Model" });
+  expect(screen.queryByRole("dialog", { name: "More actions" })).not.toBeInTheDocument();
+  expect(within(models).getByRole("menuitemradio", { name: /GPT.*New chat only/ })).toBeDisabled();
+  fireEvent.click(within(models).getByRole("menuitemradio", { name: "Sonnet" }));
+  expect(within(composer).getByText("Sonnet")).toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Go" } });
+  fireEvent.click(within(composer).getByRole("button", { name: "Send" }));
+  await waitFor(() => {
+    expect(sent).toEqual([{ text: "Go", choice: "Sonnet" }]);
+  });
 });

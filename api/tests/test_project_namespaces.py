@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.api.auth import pool_tokens
 from fact.api.temporal_jwt import TemporalJwtSigner
-from fact.api.temporal_namespaces import register_namespace
+from fact.api.temporal_namespaces import register_active, register_namespace
 from fact.core.enums import ProjectStatus
 from fact.core.github import app as github_app
 from fact.core.models import Project
@@ -80,6 +80,23 @@ async def test_abandoning_a_project_removes_its_namespace(client: AsyncClient, t
 
     assert abandoned.status_code == HTTPStatus.NO_CONTENT, abandoned.text
     assert temporal.deleted == [f"fact-{NAME}"]
+
+
+async def test_the_apis_start_registers_every_active_projects_namespace_an_emptied_temporal_lost(
+    app: FastAPI, temporal: NamespacedTemporal
+) -> None:
+    async with app.state.sessions() as session:
+        session.add(Project(name="onboarding", home_repo="o/onboarding", status=ProjectStatus.ONBOARDING))
+        await session.commit()
+    temporal.registered.append("fact-remote")  # still there
+    app.state.temporal = Connection(None)  # Temporal does not answer yet
+
+    async def answers_after(_seconds: float) -> None:
+        app.state.temporal = Connection(temporal)  # type: ignore[arg-type]
+
+    await register_active(app.state, retries=(1.0,), sleep=answers_after)
+
+    assert temporal.registered == ["fact-remote", "fact-fact"]
 
 
 async def test_a_runners_jwt_registers_the_missing_namespaces_of_its_projects_but_never_a_deleted_ones(

@@ -5,12 +5,11 @@ Several generations' runners may be alive on one machine during an upgrade (`doc
 the same machine id, and the API keeps one row per pool and machine (`fact.api.capacity.record`). So only one of them
 advertises (`capacity.Advertiser`): the newest whose heartbeat is on disk. An older generation stands down once a newer
 one's heartbeat record (`<data_dir>/run/heartbeats/<generation>.json`) was written within `FRESH`, and advertises again
-should that record go stale. A new generation's runner heartbeats only once its control worker is through its start
-(`runner_role.wait_started`), so the older one keeps the machine connected until then, and the newer takes over at
-its first heartbeat: the machine is never gone in between.
+should that record go stale. The older one keeps the machine connected until the new generation's runner sends its
+first heartbeat, and the newer takes over then: the machine is never gone in between.
 
-Why on disk and not `generations.newest`: the newest record exists minutes before its runner sends anything (its
-control worker starts first), and the machine would show disconnected for that long.
+Why on disk and not `generations.newest`: the newest record exists before its runner sends anything (its
+environment may still be built), and the machine would show disconnected for that long.
 
 The advertising generation counts the whole machine: the workspaces each other generation still recorded holds
 (`<data_dir>/run/slots/<generation>-<project>.<pool>.json`, `slots.Slots`) take a slot and are listed under their

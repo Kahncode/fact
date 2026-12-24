@@ -12,15 +12,17 @@ import pytest
 import temporal_server
 from fact.cli import temporal_admin
 from fact.cli.dev_commands import temporal_endpoint
+from fact.cli.temporal_admin import fact_schedules  # the real one: `conftest.py` stands in for it in every test
 from fact.core import version_drainage
 from fact.core.activity_contract import workflow_queue
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
+from temporalio.client import Schedule, ScheduleActionStartWorkflow, ScheduleSpec
 from temporalio.testing import WorkflowEnvironment
 from versioned_workflow import FAST_DRAINAGE, make_current, until, worker
 
 PROJECT = "clean"
-NAMESPACE = project_namespace(Settings().temporal, PROJECT)  # where the project's versions are
+NAMESPACE = project_namespace(PROJECT)  # where the project's versions are
 # a stopped worker counts as a poller for minutes by default, and Temporal refuses to delete its version meanwhile
 FAST_POLLERS = ["--dynamic-config-value", 'matching.PollerHistoryTTL="1s"']
 
@@ -76,6 +78,25 @@ class _SilentOnce:
         self.calls += 1
         if self.calls == 1:
             await asyncio.Event().wait()
+
+
+async def test_a_scheduled_task_s_schedule_is_found_in_its_project_s_namespace_and_deleted(
+    env: WorkflowEnvironment,
+) -> None:
+    settings = _settings(env)  # connected in `default`, where no project's Schedules are
+    action = ScheduleActionStartWorkflow("fire_schedule", id="fire", task_queue="builtin-clean")
+    for schedule_id in ("fact-schedule-nightly", "someone-else"):
+        await env.client.create_schedule(schedule_id, Schedule(action=action, spec=ScheduleSpec()))
+    found = [(NAMESPACE, "fact-schedule-nightly")]
+    async with asyncio.timeout(20):  # the server lists a Schedule shortly after its creation
+        while await asyncio.to_thread(fact_schedules, settings) != found:  # noqa: ASYNC110 - server state
+            await asyncio.sleep(0.1)
+
+    assert await asyncio.to_thread(temporal_admin.delete_schedule, settings, *found[0]) is None
+
+    async with asyncio.timeout(20):
+        while await asyncio.to_thread(fact_schedules, settings):  # noqa: ASYNC110 - server state
+            await asyncio.sleep(0.1)
 
 
 async def test_a_delete_temporal_never_answers_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -12,7 +12,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from fact.api import audit, organizations
+from fact.api import audit
 from fact.api.app import create_app
 from fact.api.auth import USER, AuthClass, mount
 from fact.api.auth.guard import route_classes
@@ -20,7 +20,6 @@ from fact.api.auth.policy import signed_in
 from fact.api.auth.session import COOKIE, Identity
 from fact.core.access_models import ProjectAccess, User
 from fact.core.audit_models import AuditEntry
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Project
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
@@ -116,7 +115,7 @@ async def _person(app: FastAPI, name: str, *, admin: bool, role: bool) -> dict[s
         session.add(user)
         await session.flush()
         project = await session.scalar(select(Project).where(Project.name == "fact"))
-        project.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        project.internal = False
         if role:
             now = datetime.now(UTC)  # a `member` row counts only while fresh (`access.max_age`)
             session.add(ProjectAccess(user_id=user.id, project_id=project.id, role="member", checked_at=now))

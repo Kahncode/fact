@@ -75,7 +75,6 @@ const CASES: [string, ChatSubject, Partial<PromptFacts>, string[]][] = [
       fix: {
         refusal: {
           class: "project",
-          worker: "runner",
           home_sha: SHA,
           file: ".fact/workflows/quick.py",
           line: 12,

@@ -105,17 +105,17 @@ def test_reset_deletes_the_scheduled_tasks_temporal_schedules(
     *,
     dry_run: bool,
 ) -> None:
-    schedules = ["fact-schedule-acme-nightly", "fact-schedule-acme-weekly"]
-    deleted: list[str] = []
+    schedules = [("fact-acme", "fact-schedule-nightly"), ("fact-beta", "fact-schedule-nightly")]
+    deleted: list[tuple[str, str]] = []
     monkeypatch.setattr("fact.cli.temporal_admin.fact_schedules", lambda _settings: schedules)
-    monkeypatch.setattr("fact.cli.temporal_admin.delete_schedule", lambda _settings, s: deleted.append(s))
+    monkeypatch.setattr("fact.cli.temporal_admin.delete_schedule", lambda _settings, *s: deleted.append(s))
 
     result = CliRunner().invoke(app, ["reset", "--dry-run" if dry_run else "--yes"])
 
     assert result.exit_code == 0, result.output
     verb = "would remove" if dry_run else "removed"
-    for schedule_id in schedules:
-        assert f"{verb} Temporal Schedule {schedule_id}" in result.output
+    for namespace, schedule_id in schedules:
+        assert f"{verb} Temporal Schedule {schedule_id} of {namespace}" in result.output
     assert deleted == ([] if dry_run else schedules)
 
 

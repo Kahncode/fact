@@ -17,7 +17,7 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase", () => ({ supabase: { auth } }));
 
-const ADMIN_BACK = `${window.location.origin}/login?redirect=%2Fadmin%2Fpools`;
+const ADMIN_BACK = `${window.location.origin}/login?redirect=%2Fadmin%2Fdanger-zone`;
 
 beforeEach(() => {
   server.use(
@@ -46,7 +46,10 @@ test("/login offers GitHub alone", async () => {
 });
 
 test("/admin/login emails a link that creates no account and comes back to /login with the admin page", async () => {
-  await open("/admin/login?redirect=%2Fadmin%2Fpools", { admin: true, redirect: "/admin/pools" });
+  await open("/admin/login?redirect=%2Fadmin%2Fdanger-zone", {
+    admin: true,
+    redirect: "/admin/danger-zone",
+  });
   fireEvent.change(screen.getByLabelText("Email"), {
     target: { value: "admin@example.com" },
   });
@@ -70,7 +73,7 @@ test("/admin/login signs in with GitHub through /login, and goes to /admin by de
 });
 
 test.each([
-  ["/admin/pools", "This sign-in link was used already or is too old.", true],
+  ["/admin/danger-zone", "This sign-in link was used already or is too old.", true],
   ["/projects", "fact doesn't accept sign-in links sent by email.", false],
 ])("back to /login?redirect=%s with a used email link", async (redirect, message, emailField) => {
   await open(`/login?redirect=${encodeURIComponent(redirect)}#error_code=otp_expired`, {

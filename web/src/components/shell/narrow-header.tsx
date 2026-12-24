@@ -13,10 +13,11 @@ import { backTarget, type BackTo, type NarrowFrame } from "@/lib/narrow";
 
 // The narrow layout's header (docs/design/patterns.md, The narrow layout): one row of 56 px. The logo (Home), the
 // project switcher with the page's name under it, the search and the avatar; on a detail page (`useNarrowFrame`'s
-// `back`) Back takes the logo's place and the list it goes back to the switcher's. The search icon opens the command
-// box across the whole row.
+// `back`) Back takes the logo's place and the list it goes back to the switcher's, or the page's own title (an open step,
+// an open chat, with its state and cost under it). The search icon opens the command box across the whole row.
 
 const ICON_BUTTON = "size-11 text-ink";
+const TITLE = "truncate font-heading text-lg leading-tight font-semibold";
 
 /** Back to the list as it was: the history's entry when it is the one before, else the list with its last search. */
 function BackButton({ back }: { back: BackTo }) {
@@ -53,10 +54,21 @@ function Where({ frame }: { frame: NarrowFrame | null }) {
   if (frame?.back)
     return (
       <span className="flex min-w-0 flex-1 flex-col px-1.5">
-        <span className="truncate font-heading text-lg leading-tight font-semibold">
-          {frame.title ?? frame.back.label}
+        {frame.title === undefined ? (
+          <span className={TITLE}>{frame.back.label}</span>
+        ) : (
+          <h1 className={TITLE}>{frame.title}</h1>
+        )}
+        <span className="truncate text-xs text-ink-muted">
+          {frame.line ?? project}
+          {frame.state && (
+            <>
+              {" · "}
+              <span role="status">{frame.state}</span>
+            </>
+          )}
+          {frame.cost && <span className="font-mono"> · {frame.cost}</span>}
         </span>
-        <span className="truncate text-xs text-ink-muted">{frame.line ?? project}</span>
       </span>
     );
   if (!signedIn)

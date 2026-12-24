@@ -11,19 +11,17 @@ from fact.api.app import create_app
 from fact.api.onboarding import register
 from fact.api.projects import sync_projects
 from fact.core.enums import RunStatus
-from fact.core.factory_project import (
-    DEFAULT_ORGANIZATION,
-    FACTORY_ORGANIZATION,
-    FACTORY_PROJECT,
-    SYSTEM_NAME_RULE,
-)
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
 from fact.core.models import Project, Run
 from fact.core.onboarding import OnboardingChoices
 from fact.core.organization_models import Organization
-from fact.core.settings import CONFIG_VAR, REPO_ROOT, AppEnv, Settings, reset_settings
+from fact.core.project_names import (
+    DEFAULT_ORGANIZATION,
+    SYSTEM_NAME_RULE,
+)
+from fact.core.settings import CONFIG_VAR, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import AppInfo
@@ -123,7 +121,7 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
         "slots": 0,
         "priority": 0,
         "granted_at": None,
-        "project": PROJECT,  # never the factory project, whose pool is its own
+        "project": PROJECT,
         "runners": [],
         "hold": f"no runner of pool {PROJECT}/local is connected",
         "pause": None,
@@ -159,11 +157,11 @@ async def test_creating_a_project_whose_home_the_app_cannot_reach_registers_noth
 
     assert answer.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert "the GitHub App cannot reach acme/elsewhere" in answer.json()["detail"]
-    assert [p["name"] for p in (await client.get("/api/v1/projects")).json()] == [FACTORY_PROJECT]
+    assert [p["name"] for p in (await client.get("/api/v1/projects")).json()] == []
 
 
 @pytest.mark.usefixtures("github")
-@pytest.mark.parametrize("name", [FACTORY_PROJECT, "_tools"])
+@pytest.mark.parametrize("name", ["_fact", "_tools"])
 async def test_a_name_starting_with_an_underscore_is_refused(client: AsyncClient, name: str) -> None:
     answer = await client.post("/api/v1/projects", json={"name": name, "home": HOME})
 
@@ -198,12 +196,11 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
                 headers = auth_headers(settings)
                 async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as client:
                     names = [p["name"] for p in (await client.get("/api/v1/projects")).json()]
-        assert [(r.name, r.home_repo, r.path, r.organization.name) for r in rows] == [
-            (PROJECT, HOME, checkout.as_posix(), FACTORY_ORGANIZATION),  # a dev environment's: alongside the factory
-            (FACTORY_PROJECT, "Kahncode/fact", (REPO_ROOT / "factory").as_posix(), FACTORY_ORGANIZATION),
+        assert [(r.name, r.home_repo, r.path, r.organization.name, r.internal) for r in rows] == [
+            (PROJECT, HOME, checkout.as_posix(), DEFAULT_ORGANIZATION, True)  # a dev environment's: internal
         ]
-        assert orgs == [FACTORY_ORGANIZATION, DEFAULT_ORGANIZATION]  # ensured once: the second start adds nothing
-        assert names == [FACTORY_PROJECT, PROJECT]  # by name: `_` sorts first
+        assert orgs == [DEFAULT_ORGANIZATION]  # ensured once: the second start adds nothing
+        assert names == [PROJECT]
         assert any(e["event"] == "fact_yaml_projects_deprecated" for e in logs)
     reset_settings()
 
@@ -235,22 +232,21 @@ async def test_fact_yaml_projects_are_not_imported_outside_a_dev_environment(
     await sync_projects(production, app.state.sessions)
 
     async with app.state.sessions() as session:
-        assert [p.name for p in await session.scalars(select(Project))] == [FACTORY_PROJECT]  # registered all the same
+        assert [p.name for p in await session.scalars(select(Project))] == []
     reset_settings()
 
 
 @pytest.mark.usefixtures("github")
-async def test_a_project_registered_in_a_dev_environment_is_the_factory_s(app: FastAPI, client: AsyncClient) -> None:
+async def test_a_project_registered_in_a_dev_environment_is_internal(app: FastAPI, client: AsyncClient) -> None:
     await client.post("/api/v1/projects", json={"name": PROJECT, "home": HOME})
 
     async with app.state.sessions() as session:
         project = await session.scalar(select(Project).where(Project.name == PROJECT))
     assert project is not None
-    assert project.organization is not None
-    assert project.organization.name == FACTORY_ORGANIZATION
+    assert project.internal
 
 
-async def test_outside_a_dev_environment_a_project_is_default_s_and_the_factory_project_the_factory_s(
+async def test_outside_a_dev_environment_no_project_is_internal_and_each_is_the_default_organization_s(
     app: FastAPI, settings: Settings
 ) -> None:
     production = settings.model_copy(update={"env": AppEnv.PRODUCTION})
@@ -263,8 +259,7 @@ async def test_outside_a_dev_environment_a_project_is_default_s_and_the_factory_
 
     async with app.state.sessions() as session:
         rows = await session.scalars(select(Project).order_by(Project.name))
-        assert {p.name: p.organization.name for p in rows if p.organization} == {
-            FACTORY_PROJECT: FACTORY_ORGANIZATION,
-            PROJECT: DEFAULT_ORGANIZATION,
-            "older": DEFAULT_ORGANIZATION,
-        }
+        assert [(p.name, p.organization.name, p.internal) for p in rows if p.organization] == [
+            (PROJECT, DEFAULT_ORGANIZATION, False),
+            ("older", DEFAULT_ORGANIZATION, False),
+        ]

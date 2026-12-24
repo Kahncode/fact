@@ -9,7 +9,7 @@ import json
 from breaking_fakes import (
     FakeApi,
     MigratingRemote,
-    _factory,
+    _running_factory,
     project_settings,  # noqa: F401 - fixture
     remote,  # noqa: F401 - fixture
     workers,  # noqa: F401 - fixture
@@ -26,7 +26,7 @@ def test_a_new_fact_dev_finishes_the_breaking_upgrade_the_last_one_left(
     project_settings: Settings, workers: Generations, remote: MigratingRemote
 ) -> None:
     api = FakeApi(scheduler=False)
-    factory = _factory(project_settings, workers, remote, api)
+    factory = _running_factory(project_settings, workers, remote, api)
     factory.tick()
     api.finish()
 
@@ -46,7 +46,7 @@ def test_a_task_restarted_before_a_crash_is_not_started_twice(
     project_settings: Settings, workers: Generations, remote: MigratingRemote
 ) -> None:
     api = FakeApi()
-    factory = _factory(project_settings, workers, remote, api)
+    factory = _running_factory(project_settings, workers, remote, api)
     state = factory.breaking.path
     factory.tick()
     api.finish()
@@ -66,7 +66,7 @@ def test_a_pin_made_during_the_upgrade_replaces_its_own(
     project_settings: Settings, workers: Generations, remote: MigratingRemote
 ) -> None:
     api = FakeApi()
-    factory = _factory(project_settings, workers, remote, api)
+    factory = _running_factory(project_settings, workers, remote, api)
     factory.tick()
     api.finish()
     factory.tick()  # NEW current, its generation starting

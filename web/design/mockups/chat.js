@@ -32,7 +32,7 @@
     if (state === "Error") return errorBox(ERROR);
     const s = M.STATES[state]();
     const p = s.phone;
-    return M.phoneChat({ title: s.head.title, state: s.head.state, tabs: s.panel ? p.tabs : null, tab: p.tab, rows: s.rows, plan: p.plan, composer: p.composer, overlay: p.overlay ?? s.phoneOverlay ?? "" });
+    return M.phoneChat({ crumbs: s.head.crumbs, tabs: p.tabs, tab: p.tab, rows: s.rows, plan: p.plan, composer: p.composer, overlay: p.overlay ?? s.phoneOverlay ?? "" });
   }
 
   screen({
@@ -44,6 +44,6 @@
     states: ORDER,
     desktop,
     phone,
-    narrow: () => M.narrow(),
+    narrow: (state) => M.narrow(M.STATES[state]?.().head),
   });
 })();

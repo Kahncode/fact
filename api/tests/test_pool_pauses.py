@@ -14,12 +14,10 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api import organizations
 from fact.api.auth import pool_tokens
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Project
 from fact.core.scheduler import Hold
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -181,7 +179,7 @@ async def test_a_project_admin_pauses_its_pool_with_no_end_and_resumes_it_a_memb
     async with app.state.sessions() as session, session.begin():  # out of the dev organization: roles count
         acme = await session.scalar(select(Project).where(Project.name == "acme"))
         assert acme is not None
-        acme.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        acme.internal = False
     admin = await _as(app, await add_person(app, "ada", {"acme": "admin"}, login="ada"))
     member = await _as(app, await add_person(app, "bob", {"acme": "member"}, login="bob"))
     stranger = await _as(app, await add_person(app, "cy", login="cy"))

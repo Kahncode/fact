@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from runner_github_env import runner_headers
 from sqlalchemy import select
 
 NEEDS_HUMAN = "fact:needs-human"
@@ -144,11 +145,12 @@ async def _due(app: FastAPI) -> datetime | None:
 async def test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    assert (await client.post(f"/api/v1/tasks/{KEY}/fire")).json()["ignored"] is False
+    runner = await runner_headers(app, f"{PROJECT}/local")
+    assert (await client.post(f"/api/v1/tasks/{KEY}/fire", headers=runner)).json()["ignored"] is False
     assert await _due(app) is not None
 
     off = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{KEY}/planned")
-    fired = await client.post(f"/api/v1/tasks/{KEY}/fire")
+    fired = await client.post(f"/api/v1/tasks/{KEY}/fire", headers=runner)
 
     assert off.status_code == 200, off.text  # noqa: PLR2004
     assert (off.json()["state"], await _labels(app)) == ("planned", ["fact:planned"])
@@ -160,7 +162,7 @@ async def test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_re
     assert on.status_code == 200, on.text  # noqa: PLR2004
     assert await _labels(app) == []
     assert await _due(app) is None  # turned on, it waits for its next fire
-    assert (await client.post(f"/api/v1/tasks/{KEY}/fire")).json()["ignored"] is False
+    assert (await client.post(f"/api/v1/tasks/{KEY}/fire", headers=runner)).json()["ignored"] is False
     assert await _due(app) is not None
 
 

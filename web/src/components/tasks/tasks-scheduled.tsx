@@ -6,12 +6,16 @@ import { DataTable } from "@/components/data-table";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { TaskCell } from "@/components/tasks/task-bits";
-import { TaskStatusCell } from "@/components/tasks/task-status";
+import { fieldItems, keyItem } from "@/components/tasks/task-item-columns";
+import { TaskItemTitle } from "@/components/tasks/task-item-title";
+import { TaskStatusCell, TaskStatusItem } from "@/components/tasks/task-status";
 import { Cron, NextFire, type Schedule } from "@/components/tasks/task-schedule";
+import { describeCron } from "@/lib/cron";
 import { apiDate } from "@/lib/format";
 import { useReadingTasksContext } from "@/lib/reading-tasks";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import type { Column } from "@/lib/table";
+import { isScheduleOff } from "@/lib/task-status";
 
 // The Tasks tab's Scheduled view (docs/spec/ui-tasks.md, Tasks; docs/spec/scheduled-tasks.md, Scheduled tasks):
 // the project's scheduled tasks (`TaskOut.schedule`), soonest fire first, in the table style of the other views:
@@ -61,6 +65,36 @@ function Next({ task }: { task: Scheduled }) {
   return <NextFire schedule={task.schedule} />;
 }
 
+/** The last run on an item's line: "last run failed"; nothing while one goes, as the status says it. */
+function LastRunItem({ project, task }: { project: string; task: Task }) {
+  const run = task.last_run;
+  if (!run) return "never ran";
+  if (run.status !== "finished") return null;
+  const words = run.outcome ? (OUTCOME_LABELS[run.outcome] ?? run.outcome) : "Ended";
+  return (
+    <Link
+      to="/projects/$project/runs/$runId"
+      params={{ project, runId: run.id }}
+      className="hover:underline"
+    >
+      last run {words.toLowerCase()}
+    </Link>
+  );
+}
+
+/** Its next fire on an item's line; nothing while a run goes, as the status says it. */
+function NextItem({ task }: { task: Scheduled }) {
+  if (task.queue === "running") return null;
+  if (task.queue === "next") return "due now";
+  if (isScheduleOff(task)) return "off";
+  if (!task.schedule.next_fire) return null;
+  return (
+    <span className="inline-flex gap-1">
+      next <NextFire schedule={task.schedule} />
+    </span>
+  );
+}
+
 /** Running first, then due, then the rest by their next fire. */
 function rank(task: Scheduled): number {
   if (task.queue === "running") return 0;
@@ -74,30 +108,42 @@ function columns(project: string): Column<Scheduled>[] {
       header: "Task",
       cell: (task) => <TaskCell project={project} task={task} />,
       sort: (task) => task.title.toLowerCase(),
+      item: "title",
+      itemCell: (task) => <TaskItemTitle project={project} task={task} />,
     },
+    keyItem((task) => task),
+    ...fieldItems<Scheduled>((task) => task),
     {
       id: "cron",
       header: "Cron",
       cell: (task) => <Cron cron={task.schedule.cron} />,
       sort: (task) => task.schedule.cron,
+      item: 5,
+      itemCell: ({ schedule: { cron } }) => `${describeCron(cron) ?? cron} (UTC)`,
     },
     {
       id: "next",
       header: "Next fire",
       cell: (task) => <Next task={task} />,
       sort: fireTime,
+      item: 4,
+      itemCell: (task) => <NextItem task={task} />,
     },
     {
       id: "last",
       header: "Last run",
       cell: (task) => <LastRun project={project} task={task} />,
       sort: (task) => (task.last_run ? apiDate(task.last_run.created_at).getTime() : null),
+      item: 6,
+      itemCell: (task) => <LastRunItem project={project} task={task} />,
     },
     {
       id: "status",
       header: "Status",
       cell: (task) => <TaskStatusCell project={project} task={task} />,
       sort: rank,
+      item: 1,
+      itemCell: (task) => <TaskStatusItem project={project} task={task} />,
     },
   ];
 }

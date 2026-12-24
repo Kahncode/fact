@@ -10,10 +10,8 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api import organizations
 from fact.api.planning_sessions import edit_change_set_ended
 from fact.core.enums import ChangeSetState, OutputType
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.runner_models import RunnerHeartbeat
@@ -223,7 +221,7 @@ async def test_an_edit_sessions_routes_are_its_projects_admins(
     async with app.state.sessions() as session:  # a project's roles count outside the factory's own organization
         acme = await session.scalar(select(Project).where(Project.name == PROJECT))
         assert acme is not None
-        acme.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        acme.internal = False
         await session.commit()
     cookie = await person(app, "ada", {PROJECT: role} if role else {})
     transport = ASGITransport(app=app, raise_app_exceptions=False)

@@ -11,6 +11,7 @@ from fact.worker.bases import BaseVersion
 from fact.worker.config_versions import ConfigVersions, VersionOps
 from fact.worker.generation import Refused
 from fact.worker.loader import IncompatibleProjectError, ProjectWorkflows, version_id
+from fact.worker.refusals import Who, refusal_key
 
 FACTORY = "f" * 40
 OLD_SHA, NEW_SHA, BROKEN_SHA = "1" * 40, "2" * 40, "3" * 40
@@ -99,6 +100,7 @@ class World:
             refused=refused,
             replaced=lambda old, new: self.records.append(("replaced", old and old.home_sha, new.home_sha)),
             forgot=lambda v: self.records.append(("drained", v.home_sha)),
+            key=lambda item: refusal_key(item, Who("pc")),
             homes=self.homes,
             drop=self.drop,
             kept=self.kept,

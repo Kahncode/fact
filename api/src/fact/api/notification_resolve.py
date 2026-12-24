@@ -27,12 +27,10 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   (`INFORMATIONAL_NOTIFICATION_TYPES`): read
   (`POST /notifications/{id}/read`), as they ask nothing; the rules above clear one never read.
 - `error` (a version the worker refused, keyed `version_refused:<project>:...`): the worker resolves the project's
-  once a version of it loads (`fact.worker.refusals` through `POST /refusals/resolve`, those without a project
-  included), and a newer refusal of the
+  once a version of it loads (`fact.worker.refusals` through `POST /runner/refusals/resolve`), and a newer refusal of the
   project resolves its older ones as it is created (`notification_created`). A factory problem
   (`machine_refused:...`, `factory_refused:...`, no project; `fact.core.refusals`) is resolved by the worker that sent
-  it once the same cause passes (the control worker through `POST /refusals/resolve`, a runner through
-  `POST /runner/notifications/resolve`), and sent again later it is back in the inbox
+  it once the same cause passes (`POST /runner/refusals/resolve`, `POST /runner/notifications/resolve`), and sent again later it is back in the inbox
   (`fact.api.routers.notifications`). A runner's `machine` refusal addressed to a project of its pool is a
   `runner_problem` keyed `machine_refused:<project>:<machine id>:<cause>`, resolved with the runner's own key.
 - `no_runner`, `pool_paused`, `project_paused` and `default_branch_red` (Project problems), and the `error` keyed
@@ -45,8 +43,8 @@ The task sync's sweep (`fact.api.notification_sweep`) catches, from state alone,
 Each only stamps `resolved_at` on notifications not resolved yet, so a repeat keeps the first time, and each fires on
 the change (a run or gate step becoming finished), not on a state recorded again. Nothing resolves one by hand, the
 UI or any other client: what asks for a person leaves the inbox only once it is done. The only resolutions a caller
-asks for are a worker's of the refusals it sent (`POST /refusals/resolve` for the control worker, `error` refusals
-only; `POST /runner/notifications/resolve` for a runner, its own machine's only).
+asks for are a runner's of the refusals it sent (`POST /runner/refusals/resolve`, its projects' versions;
+`POST /runner/notifications/resolve`, its own machine's).
 """
 
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved

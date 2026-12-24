@@ -26,7 +26,6 @@ from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.core.builtin_workflows import ANALYZE_WORKFLOW
 from fact.core.experiments import NAME_PATTERN, REPORT_KEY, ExperimentReport
 from fact.core.exposures import RunExposure
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.task_mirror_models import MirroredTask
@@ -154,7 +153,7 @@ async def start_due_analyses(state: State, now: datetime | None = None) -> list[
     now = now or datetime.now(UTC)
     started: list[str] = []
     async with state.sessions() as session:
-        projects = list(await session.scalars(select(Project).where(Project.name != FACTORY_PROJECT)))
+        projects = list(await session.scalars(select(Project)))
     for project in projects:
         experiments = await declared(state.settings, ref_of(project)) or {}
         for name, config in experiments.items():

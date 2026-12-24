@@ -35,7 +35,7 @@ class PoolWorkers:
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> PoolWorkers:
     made = PoolWorkers()
-    monkeypatch.setattr(VersionWorkers, "_workers", lambda _self, _version: [])
+    monkeypatch.setattr(VersionWorkers, "_project_workers", lambda _self, _version: [])
     monkeypatch.setattr(VersionWorkers, "_pool_workers", lambda _self, version: [made.on(version.pool.name)])
     return made
 
@@ -44,11 +44,10 @@ def _runner(*pools: str) -> VersionWorkers:
     entries = {pool: RunnerPool(pool=pool, type="local") for pool in pools}
     machine = Machine("m1", dict.fromkeys(pools), pools=entries)  # type: ignore[arg-type] - no slot is taken here
     settings = Settings(temporal={"jwt": True})  # it registers no namespace
-    return VersionWorkers(None, settings, None, None, None, machine)  # type: ignore[arg-type] - never reached
+    return VersionWorkers(None, settings, None, None, machine, None)  # type: ignore[arg-type] - never reached
 
 
 def _join(workers: VersionWorkers, pool: str, pool_type: Literal["local", "docker"] = "local") -> None:
-    assert workers.machine is not None
     workers.machine.slots[pool] = None  # type: ignore[index] - the runner's own dict, as `RunnerPools` fills it
     workers.machine.pools[pool] = RunnerPool(pool=pool, type=pool_type)  # type: ignore[index]
 

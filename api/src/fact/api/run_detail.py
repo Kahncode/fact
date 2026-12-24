@@ -50,7 +50,7 @@ async def run_extras(  # noqa: PLR0913 - the run and who reads it
     note = handoff_key(run.id)
     temporal = ""
     if is_factory_admin(viewer) and settings.temporal.ui_url:
-        temporal = temporal_link(settings, await run_namespace(session, settings, run), run.workflow_id)
+        temporal = temporal_link(settings, await run_namespace(session, run), run.workflow_id)
     return RunExtras(
         task_title=title,
         task_url=task_url(run.task_key),

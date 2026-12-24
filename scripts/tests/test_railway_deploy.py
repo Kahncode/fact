@@ -80,9 +80,8 @@ def test_deploys_the_newest_bump_on_main() -> None:
 @pytest.mark.parametrize(
     ("diff", "expected"),
     [
-        ({}, ["api", "sync"]),  # a version bump that changes neither supervisor nor Temporal restarts neither
+        ({}, ["api", "sync"]),  # a version bump that does not change Temporal does not restart it
         ({"deploy/temporal": "deploy/temporal/start.py"}, ["api", "sync", "temporal"]),
-        ({"cli": "cli/src/fact/cli/relaunch.py"}, ["api", "sync", "control-worker"]),
         ({"docker/temporal-ui.Dockerfile": "docker/temporal-ui.Dockerfile"}, ["api", "sync", "temporal-ui"]),
         ({"docker/cloudflared.Dockerfile": "docker/cloudflared.Dockerfile"}, ["api", "sync", "cloudflared"]),
     ],
@@ -101,7 +100,6 @@ def test_deploys_every_image_when_the_api_cannot_say_what_it_runs() -> None:
     assert railway_deploy.services_to_deploy(railway_deploy.changed_since(None, COMMIT)) == [
         "api",
         "sync",
-        "control-worker",
         "temporal",
         "temporal-ui",
         "cloudflared",

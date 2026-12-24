@@ -22,7 +22,7 @@ from fact.core.hooks import HOOK_WORKFLOW, ROUTE, HookInput, HookOutput
 from fact.core.settings import Settings
 from fact.core.types import RunInput
 from fastapi import FastAPI, HTTPException
-from seeded_demo import PROJECT, _client, _send
+from seeded_demo import PROJECT, _client, _send, keep_not_internal
 
 
 class _SeededHandle:
@@ -135,7 +135,7 @@ class SeededTemporal:
 
 
 def serving_app(settings: Settings) -> FastAPI:
-    """Return the API with `SeededTemporal` in place of Temporal once its lifespan has started."""
+    """Return the API with `SeededTemporal` in place of Temporal, its projects as seeded, once its lifespan has started."""
     app = create_app(settings)
     lifespan = app.router.lifespan_context
 
@@ -143,6 +143,7 @@ def serving_app(settings: Settings) -> FastAPI:
     async def seeded_lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with lifespan(app):
             app.state.temporal = SeededTemporal(app)
+            await keep_not_internal(app.state.sessions)  # the start made every project internal
             yield
 
     app.router.lifespan_context = seeded_lifespan

@@ -1,11 +1,12 @@
 """
 What the CLI changes in Temporal itself: deleting drained worker deployment versions, and the namespace retention.
 
-`fact reset` deletes the scheduled tasks' Schedules (`fact-schedule-*`, `fact_schedules`, `delete_schedule`).
+`fact reset` deletes the scheduled tasks' Schedules (`fact-schedule-*`, `fact_schedules`, `delete_schedule`), each in its
+project's namespace.
 
-`fact dev` sets the factory namespace's retention (`temporal.retention_days`) once Temporal accepts connections, so
+`fact dev` sets the `default` namespace's retention (`temporal.retention_days`) once Temporal accepts connections, so
 Temporal deletes closed workflow histories itself; each project's namespace is registered with the same retention by
-the API and the control worker `fact dev` runs (`fact.core.temporal_namespaces`). `fact cleanup` deletes the versions
+the API (`fact.core.temporal_namespaces`). `fact cleanup` deletes the versions
 of the generations it removes, each in its project's namespace.
 """
 
@@ -18,6 +19,7 @@ from fact.cli.drainage import in_namespace
 from fact.cli.supervisor import Changes, port_open
 from fact.core.schedule_config import TEMPORAL_SCHEDULE_PREFIX
 from fact.core.settings import Settings
+from fact.core.temporal_namespaces import PROJECT_PREFIX
 from fact.core.version_drainage import TIMEOUT_S, Version, asked
 from google.protobuf.duration_pb2 import Duration
 from temporalio.api.deployment.v1 import WorkerDeploymentVersion
@@ -25,6 +27,7 @@ from temporalio.api.namespace.v1 import NamespaceConfig
 from temporalio.api.workflowservice.v1 import (
     DeleteWorkerDeploymentVersionRequest,
     DescribeNamespaceRequest,
+    ListNamespacesRequest,
     UpdateNamespaceRequest,
 )
 from temporalio.client import Client
@@ -35,8 +38,8 @@ RETRY_S = 5.0  # between two tries at setting the retention
 DELETE_TRY_S = 5.0  # one try at deleting a version: a server that just started may never answer it
 
 
-async def _connect(settings: Settings) -> Client:
-    return await Client.connect(settings.temporal.address, namespace=settings.temporal.namespace)
+async def _connect(settings: Settings, namespace: str | None = None) -> Client:
+    return await Client.connect(settings.temporal.address, namespace=namespace or settings.temporal.namespace)
 
 
 async def _delete(client: Client, version: Version) -> str | None:
@@ -64,7 +67,7 @@ def delete_versions(settings: Settings, versions: Sequence[Version]) -> dict[Ver
     async def run() -> dict[Version, str]:
         async with asyncio.timeout(TIMEOUT_S * 3):
             base = await _connect(settings)
-            return {v: e for v in versions if (e := await _delete(in_namespace(base, settings, v), v)) is not None}
+            return {v: e for v in versions if (e := await _delete(in_namespace(base, v), v)) is not None}
 
     try:
         return asyncio.run(run())
@@ -100,19 +103,36 @@ def answers(settings: Settings) -> bool:
     return True
 
 
-def fact_schedules(settings: Settings) -> list[str]:
-    """Return the id of every scheduled task's Schedule (`fact-schedule-*`); raise `TemporalUnreachableError`."""
+async def _project_namespaces(client: Client) -> list[str]:
+    """Return every project's namespace on the server (`fact-<project>`), a page at a time."""
+    found: list[str] = []
+    request = ListNamespacesRequest()
+    while True:
+        page = await client.workflow_service.list_namespaces(request)
+        found += [n.namespace_info.name for n in page.namespaces if n.namespace_info.name.startswith(PROJECT_PREFIX)]
+        if not page.next_page_token:
+            return sorted(found)
+        request = ListNamespacesRequest(next_page_token=page.next_page_token)
 
-    async def ids(client: Client) -> list[str]:
-        return sorted([s.id async for s in await client.list_schedules() if s.id.startswith(TEMPORAL_SCHEDULE_PREFIX)])
+
+def fact_schedules(settings: Settings) -> list[tuple[str, str]]:
+    """Return each scheduled task's Schedule, (its project's namespace, its id); raise `TemporalUnreachableError`."""
+
+    async def ids(client: Client) -> list[tuple[str, str]]:
+        found: list[tuple[str, str]] = []
+        for namespace in await _project_namespaces(client):
+            schedules = await (await _connect(settings, namespace)).list_schedules()
+            found += [(namespace, s.id) async for s in schedules if s.id.startswith(TEMPORAL_SCHEDULE_PREFIX)]
+        return sorted(found)
 
     return _run(ids, settings)
 
 
-def delete_schedule(settings: Settings, schedule_id: str) -> str | None:
-    """Delete one Schedule; return why it could not be, or None once it is gone."""
+def delete_schedule(settings: Settings, namespace: str, schedule_id: str) -> str | None:
+    """Delete one Schedule of a project's namespace; return why it could not be, or None once it is gone."""
 
-    async def delete(client: Client) -> None:
+    async def delete(_base: Client) -> None:
+        client = await _connect(settings, namespace)
         try:
             await client.get_schedule_handle(schedule_id).delete()
         except RPCError as exc:

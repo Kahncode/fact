@@ -9,6 +9,7 @@ from fact.api.sync import lease, service
 from fact.api.sync.lease import FULL_PASS, TTL, Lease, LostLeaseError
 from fact.api.sync.run import SyncReport
 from fact.api.sync.service import Service, full_pass, serve
+from fact.api.sync.temporal_monitor import check_temporal
 from fastapi import FastAPI
 from sentry_stub import reporting
 from starlette.datastructures import State
@@ -160,3 +161,32 @@ async def test_the_service_ends_once_stopped(app: FastAPI, passes: Passes) -> No
     await asyncio.wait_for(serve(svc, grace=1), timeout=5)
 
     assert passes.count == 0
+
+
+class Temporal:
+    """`state.temporal` whose health check answers `health`: a bool, or the exception it raises."""
+
+    def __init__(self, health: bool | Exception) -> None:  # noqa: FBT001 - its one answer
+        self.health = health
+        self.service_client = self
+
+    async def client(self) -> Temporal:
+        return self
+
+    async def check_health(self) -> bool:
+        if isinstance(self.health, Exception):
+            raise self.health
+        return self.health
+
+
+@pytest.mark.parametrize(
+    ("health", "checked_in"), [(True, ["ok"]), (False, []), (RuntimeError("Temporal is unavailable"), [])]
+)
+async def test_the_service_checks_in_to_the_temporal_monitor_only_once_temporal_answered(
+    health: bool | Exception,  # noqa: FBT001 - parametrized
+    checked_in: list[str],
+) -> None:
+    with reporting() as sent:
+        await check_temporal(Temporal(health))  # type: ignore[arg-type]
+
+    assert [(c["monitor_slug"], c["status"]) for c in sent.check_ins] == [("temporal", status) for status in checked_in]

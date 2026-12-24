@@ -1,7 +1,8 @@
 """
 fact's built-in workflows (`docs/spec/project-config.md`, Built-in workflows): `edit`, `analyze` and `chat`.
 
-They ship with fact in `builtin/.fact/` (`BUILTIN_DIR`) and run on any project, as runs of that project: on its runner,
+A fourth, `fire_schedule`, tells the API a scheduled task is due and has no run (`fact.worker.fire_schedule`). The three
+ship with fact in `builtin/.fact/` (`BUILTIN_DIR`) and run on any project, as runs of that project: on its runner,
 in its namespace, on its pool, at its cost. A runner loads them, at the factory SHA it runs, for every project it serves
 whose `project.yaml` reads, as a worker deployment of their own, `builtin-<project>` (`builtin_queue`), so a `.fact/`
 change or refusal never moves or stops them (`fact.worker.builtin_loader`). A run of one records it (`runs.built_in`):

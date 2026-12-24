@@ -90,6 +90,7 @@ def _ops(
         refused=nothing,
         replaced=lambda _old, _new: None,
         forgot=lambda _v: None,
+        key=lambda item: item.cause,
     )
 
 

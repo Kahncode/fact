@@ -91,6 +91,7 @@ export function AnswerButton({
     <WhyOff why={off}>
       <Button
         writes
+        type="button"
         variant={answer.action === "drop" ? "destructive" : "default"}
         disabled={off !== undefined || request.isSuccess}
         pending={request.isPending}

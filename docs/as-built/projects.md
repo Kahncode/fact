@@ -1,6 +1,6 @@
 # Projects
 
-Which projects exist and what can be done to one: the registry, the factory project, the settings read from its home, confirming its repositories, pausing, visibility, the setup checklist and deletion. How a project gets in is [onboarding](onboarding.md); what can hold one is [project problems](project-problems.md).
+Which projects exist and what can be done to one: the registry, the settings read from its home, confirming its repositories, pausing, visibility, the setup checklist and deletion. How a project gets in is [onboarding](onboarding.md); what can hold one is [project problems](project-problems.md).
 
 ## The project registry
 
@@ -27,12 +27,6 @@ At start, in a development environment only, the API imports each project `fact.
 An existing project is never changed by the import, so one edited through the API keeps its values. A deleted project that `fact.yaml` still lists comes back at the next start.
 
 Each start also refreshes the repositories of the active projects that have a local checkout. One whose config cannot be read keeps its rows, with a warning.
-
-## The factory project
-
-`_factory` is the project for the factory's own work, which has no workflow today. The API registers it at each start, and it is internal, never public and never deleted. Everything else about it is in [the factory project](factory-project.md).
-
-Its config needs no repositories and no default workflow.
 
 ## Settings and workflows
 
@@ -106,7 +100,7 @@ The merge check asks only that the workflows' merge methods are allowed: fact me
 
 ## Deleting a project
 
-`DELETE /api/v1/projects/{project}` deletes a project and everything fact holds of it. The body repeats the name as a guard (422 when it differs). It is refused (409) for the factory project and while a run of it is open, an AI edit of it included.
+`DELETE /api/v1/projects/{project}` deletes a project and everything fact holds of it. The body repeats the name as a guard (422 when it differs). It is refused (409) while a run of it is open, an AI edit of it included.
 
 It refuses an open run instead of stopping it, so the deletion stays one transaction. The project's row is locked first, so no run can start between the check and the delete.
 

@@ -2,7 +2,7 @@
 The API's Temporal client: connected on first use, so the API starts even while Temporal is down.
 
 One connection serves every namespace (`fact.core.temporal_namespaces`): `client(namespace)` returns a client of that
-namespace on it, the factory's own namespace (`temporal.namespace`) without one. A run's calls go to its project's
+namespace on it, one of the namespace it connects with (`temporal.namespace`) without one. A run's calls go to its project's
 namespace (`run_client`).
 """
 
@@ -30,16 +30,16 @@ class TemporalConnection:
         return self._settings.temporal.address
 
     async def client(self, namespace: str | None = None) -> Client:
-        """Return the client of `namespace` (None: the factory's own), connecting on first use."""
-        factory = self._settings.temporal.namespace
+        """Return the client of `namespace` (None: the one it connects with), connecting on first use."""
+        first = self._settings.temporal.namespace
         async with self._lock:
-            if factory not in self._clients:
-                self._clients[factory] = await Client.connect(
-                    self._settings.temporal.address, namespace=factory, data_converter=pydantic_data_converter
+            if first not in self._clients:
+                self._clients[first] = await Client.connect(
+                    self._settings.temporal.address, namespace=first, data_converter=pydantic_data_converter
                 )
-            wanted = namespace or factory
+            wanted = namespace or first
             if wanted not in self._clients:
-                self._clients[wanted] = Client(**{**self._clients[factory].config(), "namespace": wanted})
+                self._clients[wanted] = Client(**{**self._clients[first].config(), "namespace": wanted})
             return self._clients[wanted]
 
 
@@ -49,7 +49,7 @@ async def temporal_client(request: Request, namespace: str | None = None) -> Cli
 
 
 async def connect_temporal(connection: TemporalConnection, namespace: str | None = None) -> Client:
-    """Return the connection's client of `namespace` (None: the factory's); 503 while Temporal cannot be reached."""
+    """Return the connection's client of `namespace` (None: the one it connects with); 503 while Temporal cannot be reached."""
     try:
         return await connection.client(namespace)
     except (RuntimeError, OSError) as exc:
@@ -57,25 +57,25 @@ async def connect_temporal(connection: TemporalConnection, namespace: str | None
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"Cannot reach Temporal at {address}: {exc}") from exc
 
 
-async def run_namespace(session: AsyncSession, settings: Settings, run: Run) -> str:
-    """Return the namespace `run`'s workflow lives in: its project's (`runs.project_id`; `_factory`'s for its runs)."""
+async def run_namespace(session: AsyncSession, run: Run) -> str:
+    """Return the namespace `run`'s workflow lives in: its project's (`runs.project_id`)."""
     project = await session.get(Project, run.project_id)
     if project is None:  # a run's project is never deleted while it is referenced
         msg = f"run {run.id} names no project"
         raise LookupError(msg)
-    return project_namespace(settings.temporal, project.name)
+    return project_namespace(project.name)
 
 
-async def run_client(connection: TemporalConnection, session: AsyncSession, settings: Settings, run: Run) -> Client:
+async def run_client(connection: TemporalConnection, session: AsyncSession, run: Run) -> Client:
     """Return the client of `run`'s namespace; 503 while Temporal cannot be reached."""
-    return await connect_temporal(connection, await run_namespace(session, settings, run))
+    return await connect_temporal(connection, await run_namespace(session, run))
 
 
-async def workflow_namespaces(session: AsyncSession, settings: Settings, workflow_ids: Iterable[str]) -> dict[str, str]:
+async def workflow_namespaces(session: AsyncSession, workflow_ids: Iterable[str]) -> dict[str, str]:
     """Return the namespace of each run's workflow among `workflow_ids` (its project's); one no run holds is left out."""
     wanted = list(workflow_ids)
     if not wanted:
         return {}
     query = select(Run.workflow_id, Project.name).join(Project, Project.id == Run.project_id)
     rows = await session.execute(query.where(Run.workflow_id.in_(wanted)))
-    return {workflow_id: project_namespace(settings.temporal, name) for workflow_id, name in rows}
+    return {workflow_id: project_namespace(name) for workflow_id, name in rows}

@@ -57,6 +57,8 @@ Without `ui.url` no run link is written, and the PR footer says so. Without `tem
 
 Webhooks wake things up; GitHub stays the state.
 
+A delivery for a [quiet project](scheduling.md#pausing-a-project) is answered once its signature is checked, and nothing about it is read from or written to the database. GitHub sends an App's webhooks for every installed repository, so they cannot be switched off at the source.
+
 A delivery is verified by its HMAC and stored by its delivery id, so a duplicate does nothing. A delivery whose handling failed is forgotten, so its redelivery is handled. The sync job prunes ids older than 30 days.
 
 - Issue events hydrate the [task mirror](task-mirror.md) and call `start_next`.

@@ -9,7 +9,7 @@ from fact.worker.serving_holds import ServingHolds
 from fact.worker.version_stacks import WorkerStacks
 from fact.worker.wake import Wake
 
-POOLS = ["acme/pc", "_factory/pc"]
+POOLS = ["acme/pc"]
 
 
 async def test_a_pool_is_held_until_its_projects_workers_run_and_again_once_they_stop() -> None:
@@ -19,7 +19,7 @@ async def test_a_pool_is_held_until_its_projects_workers_run_and_again_once_they
 
     stacks, holds, acme = WorkerStacks(workers), ServingHolds(POOLS, replaces=False), version(OLD_SHA, project="acme")
 
-    assert dict(holds) == {"acme/pc": "still getting the acme project ready"}  # never the factory's own pool
+    assert dict(holds) == {"acme/pc": "still getting the acme project ready"}
     heartbeat = Wake()
     holds.started(lambda pool: stacks.serves(pool_owner(pool)), heartbeat)
     async with asyncio.timeout(1):

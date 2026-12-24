@@ -2,9 +2,8 @@
 The runner pools as the scheduler sees them: each registered project, and the pools it declares.
 
 A pool belongs to one project: declared in its `.fact/project.yaml` (read from its checkout or its home on GitHub),
-whose runs use all of them, by priority (`fact.core.pool_choice`); the factory's own pools are a factory setting
-(`Settings.pools`) and serve only the factory project (`fact.core.pools`). Every pool is keyed `<project>/<pool>`, so
-no pool serves two projects. What each pool holds, against its cap, is `fact.api.pool_loads`.
+whose runs use all of them, by priority (`fact.core.pool_choice`, `fact.core.pools`). Every pool is keyed
+`<project>/<pool>`, so no pool serves two projects. What each pool holds, against its cap, is `fact.api.pool_loads`.
 
 A project without a checkout is read from GitHub, so its config is kept for `HOME_TTL` seconds: the scheduler reads
 the members on every pass, and each event (hydrate, run end, sync) runs several. A project whose config cannot be read
@@ -21,11 +20,10 @@ from fact.api.budgets import held_spends
 from fact.api.project_home import HomeConfigError, HomeError, project_settings
 from fact.api.projects import paused_projects, ref_of, registered, registered_ref
 from fact.core.budget import DaySpend
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.generations import refused_incompatible
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
-from fact.core.pools import RunnerPoolSettings, keyed
+from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import ProjectConfig, incompatible, project_pools
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
@@ -127,30 +125,19 @@ async def project_member(settings: Settings, session: AsyncSession, project: str
     return (await with_spend(session, [await read_member(settings, ref, paused=paused)]))[0]
 
 
-def factory_pools(settings: Settings) -> list[RunnerPoolSettings]:
-    """Return the factory's own pools (`Settings.pools`), keyed `_factory/<pool>`: they serve the factory project alone."""
-    return [keyed(FACTORY_PROJECT, p) for p in sorted(settings.pools, key=lambda p: -p.priority)]
-
-
-def catalog(settings: Settings, found: list[Member]) -> list[RunnerPoolSettings]:
-    """Return every pool, keyed: the factory's own, then each project's, in the order of `found`."""
-    pools = {p.name: p for p in factory_pools(settings)}
-    for member in found:
-        if member.project != FACTORY_PROJECT:  # its pools are the factory's, above
-            pools.update({p.name: p for p in member.pools})
-    return list(pools.values())
+def catalog(found: list[Member]) -> list[RunnerPoolSettings]:
+    """Return every pool, keyed: each project's, in the order of `found`."""
+    return [pool for member in found for pool in member.pools]
 
 
 async def all_pools(settings: Settings, session: AsyncSession) -> list[RunnerPoolSettings]:
-    """Return every pool of the factory and of its registered projects, keyed (`catalog`)."""
-    return catalog(settings, await members(settings, session))
+    """Return every pool of the registered projects, keyed (`catalog`)."""
+    return catalog(await members(settings, session))
 
 
 async def run_pools(settings: Settings, session: AsyncSession, run: Run) -> list[RunnerPoolSettings]:
-    """Return the pools `run`'s project declares (the factory's own for `_factory`), keyed; none for an unknown one."""
+    """Return the pools `run`'s project declares, keyed; none for an unknown one."""
     project = await session.get(Project, run.project_id)
     if project is None:
         return []
-    if project.name == FACTORY_PROJECT:
-        return factory_pools(settings)
     return list((await read_member(settings, ref_of(project))).pools)

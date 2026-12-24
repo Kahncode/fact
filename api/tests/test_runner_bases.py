@@ -72,7 +72,7 @@ async def test_a_base_of_another_account_or_out_of_the_apps_reach_is_refused(
 
 
 async def test_a_runner_of_another_projects_pool_gets_nothing(app: FastAPI, client: AsyncClient, fake: FakeApp) -> None:
-    response = await client.post(URL, json={"repository": "Kahncode/stock"}, headers=await _runner(app, "_factory/x"))
+    response = await client.post(URL, json={"repository": "Kahncode/stock"}, headers=await _runner(app, "remote/x"))
 
     assert response.status_code == HTTPStatus.FORBIDDEN
     assert fake.minted == []

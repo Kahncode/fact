@@ -2,16 +2,12 @@
 
 import asyncio
 import contextlib
-from dataclasses import replace
-from pathlib import Path
 
-from config_world import BROKEN_SHA, FACTORY, NEW_SHA, OLD_SHA, World, _started, version
-from fact.core.factory_project import FACTORY_PROJECT
+from config_world import BROKEN_SHA, NEW_SHA, OLD_SHA, World, _started, version
 from fact.core.refusals import RefusalClass
-from fact.sdk.base import FactWorkflow
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.generation import Refused
-from fact.worker.loader import ProjectWorkflows, WorkflowLoadError, version_id
+from fact.worker.loader import WorkflowLoadError
 from fact.worker.refusal_book import TRANSIENT_ROUNDS
 from fact.worker.sandboxes import DockerUnavailableError
 
@@ -157,28 +153,6 @@ async def test_a_worker_that_only_drains_never_loads_a_new_version() -> None:
     await versions.check()
 
     assert world.current == version(OLD_SHA).version
-
-
-async def test_the_factory_project_is_never_polled() -> None:
-    world = World(head=NEW_SHA)
-    heads: list[str] = []
-    ops = world.ops()
-
-    async def head(home: str) -> str:
-        heads.append(home)
-        return NEW_SHA
-
-    factory = ProjectWorkflows(
-        FACTORY_PROJECT, "o/fact", FACTORY, Path(), version_id(FACTORY, "t" * 40), (FactWorkflow,)
-    )
-    versions = ConfigVersions(replace(ops, head=head), watch=lambda: True)
-    await versions.start([factory], [], {FACTORY_PROJECT: "o/fact"})
-    world.registry = {FACTORY_PROJECT: "o/fact"}
-
-    await versions.check()
-
-    assert heads == []  # its new version comes only with a new generation
-    assert world.loads == []
 
 
 async def test_a_deleted_project_is_dropped_in_one_round_and_a_failed_removal_tried_again() -> None:

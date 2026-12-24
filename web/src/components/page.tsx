@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { HeaderActions } from "@/components/header-actions";
 import { Heading } from "@/components/ui/heading";
 import { PAGE_CLASSES, type PageWidth } from "@/lib/page";
-import { SideNavInSheetContext, useNarrow } from "@/lib/narrow";
+import { NarrowToolbarContext, SideNavInSheetContext, useNarrow } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 // The page body (docs/design/patterns.md, UI rules: "Use the screen, keep text readable"). The UI follows
@@ -14,26 +14,39 @@ import { cn } from "@/lib/utils";
 
 /**
  * A page's title, a line under it if any, and its actions at the right: `actions` the main one, `more` the others
- * (`HeaderActions`). Below `lg` the title takes the whole width and the actions go under it.
+ * (`HeaderActions`). Below `lg` the title takes the whole width and the actions go under it; `toolbar` sits beside it.
  */
 export function PageTitle({
   title,
   subtitle,
   actions,
   more,
+  toolbar,
 }: {
   title: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
   more?: ReactNode;
+  /** The narrow layout's place for the list's Filters button, at the title's right. */
+  toolbar?: ReactNode;
 }) {
+  const heading = (
+    <div className="flex flex-col">
+      <Heading level="page">{title}</Heading>
+      {subtitle !== undefined && <p className="text-sm text-ink-muted">{subtitle}</p>}
+    </div>
+  );
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 max-lg:flex-col max-lg:items-start">
       {/* one structure with and without a subtitle: one that arrives later must not mount the title again */}
-      <div className="flex flex-col">
-        <Heading level="page">{title}</Heading>
-        {subtitle !== undefined && <p className="text-sm text-ink-muted">{subtitle}</p>}
-      </div>
+      {toolbar === undefined ? (
+        heading
+      ) : (
+        <div className="flex w-full items-center justify-between gap-3">
+          {heading}
+          {toolbar}
+        </div>
+      )}
       <HeaderActions actions={actions} more={more} />
     </div>
   );
@@ -65,15 +78,18 @@ export function SidebarSlot({
 
 /**
  * The page's `title`, then its content, beside its left sidebar if it has one. Below `lg` the sidebar is one button
- * between the title and the content.
+ * between the title and the content, with `toolbar` at its right.
  */
 export function WithSidebar({
   sidebar,
   title,
+  toolbar,
   children,
 }: {
   sidebar?: ReactNode;
   title?: ReactNode;
+  /** The narrow layout's place for the list's Filters button. */
+  toolbar?: ReactNode;
   children: ReactNode;
 }) {
   const narrow = useNarrow();
@@ -88,7 +104,10 @@ export function WithSidebar({
     return (
       <div className="flex flex-col gap-6">
         {title}
-        <SideNavInSheetContext value>{sidebar}</SideNavInSheetContext>
+        <div className="flex items-center justify-between gap-2">
+          <SideNavInSheetContext value>{sidebar}</SideNavInSheetContext>
+          {toolbar}
+        </div>
         {children}
       </div>
     );
@@ -122,14 +141,28 @@ export function Page({
   width?: PageWidth;
   children?: ReactNode;
 }) {
+  const narrow = useNarrow();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const toolbar = narrow ? <div ref={setSlot} className="shrink-0 empty:hidden" /> : undefined;
   return (
     <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES[width])}>
-      <WithSidebar
-        sidebar={sidebar}
-        title={<PageTitle title={title} subtitle={subtitle} actions={actions} more={more} />}
-      >
-        {children}
-      </WithSidebar>
+      <NarrowToolbarContext value={narrow ? slot : undefined}>
+        <WithSidebar
+          sidebar={sidebar}
+          toolbar={toolbar}
+          title={
+            <PageTitle
+              title={title}
+              subtitle={subtitle}
+              actions={actions}
+              more={more}
+              toolbar={sidebar === undefined ? toolbar : undefined}
+            />
+          }
+        >
+          {children}
+        </WithSidebar>
+      </NarrowToolbarContext>
     </main>
   );
 }

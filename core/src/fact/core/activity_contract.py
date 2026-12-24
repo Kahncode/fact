@@ -26,7 +26,6 @@ __all__ = [
     "DESCRIBE_CHANGE_SET",
     "DISCARD_PREPARED",
     "DISPATCH_GITHUB_RUNNER",
-    "FACTORY_QUEUE",
     "FACT_DIR_CHANGED",
     "FILE_FOLLOW_UPS",
     "FIRE_SCHEDULE",
@@ -95,9 +94,8 @@ CONTROL_QUEUE = "control"  # holds the GitHub App and the API; PR, tracker and b
 RUNNER_QUEUE_PREFIX = "runner-"
 PAST_CAP_QUEUE_PREFIX = "past-cap-"  # `past-cap-<project>.<pool>`: a light workspace prepared past the pool's cap
 WORKFLOW_QUEUE_PREFIX = "wf-"  # each project's workflows run on `wf-<project>`, one worker deployment per project
-# the factory's own workflow (`fire_schedule`) and its activity: served unversioned by the current control worker
-FACTORY_QUEUE = "factory"
-FIRE_SCHEDULE = "fire_schedule"  # the factory workflow a scheduled task's Temporal Schedule starts at each fire
+# the built-in workflow a scheduled task's Temporal Schedule starts at each fire, on its project's `builtin-<project>`
+FIRE_SCHEDULE = "fire_schedule"
 
 PREPARE_WORKSPACE = "prepare_workspace"
 # a chat's session prepared while the person types (`fact.core.prepared_sessions`): its workspace, with no slot and no
