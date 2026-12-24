@@ -34,7 +34,6 @@ import httpx
 from fact.core.activity_contract import machine_queue, past_cap_queue, runner_queue
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp
-from fact.core.harness_spec import Harness
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings, keyed, pool_owner
 from fact.core.runner_home import held_login
@@ -110,8 +109,6 @@ class Machine:
 
     `pools`: the entry of each pool it serves, by key: how it runs it (`fact.core.runner_settings.RunnerPool`).
     `on_usage`: what an agent step calls with the windows it saw (`fact.worker.capacity.Advertiser.after_step`).
-    `harnesses`: by pool, those its project declares, from the last load of its version
-    (`fact.worker.secrets.declared_harnesses`): its heartbeat names the secrets it lacks for them.
     `images`: by project and build id, the sandbox images built since for a version loaded while its pool ran `local`.
     """
 
@@ -119,7 +116,6 @@ class Machine:
     slots: Mapping[str, Slots]
     on_usage: OnUsage | None = None
     pools: Mapping[str, RunnerPool] = field(default_factory=dict)
-    harnesses: dict[str, list[Harness]] = field(default_factory=dict)
     images: dict[tuple[str, str], Mapping[str, str]] = field(default_factory=dict)
 
 

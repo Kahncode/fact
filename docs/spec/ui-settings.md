@@ -50,7 +50,8 @@ The Runners section has one card per pool the project declares. Only the project
 - its machine id, over its name, its fact version and when it was last seen;
 - how it runs the pool, Docker or Local, from its heartbeat;
 - its slots and those free;
-- its hold, such as "Docker is not running", or "Missing `CODEX_API_KEY`" for each secret its harnesses need and it lacks; a runner unseen for 2 minutes shows Disconnected;
+- how each harness the machine runs [signs in](connecting-a-runner.md#the-heartbeat), such as "Codex: missing";
+- its hold, such as "Docker is not running"; a runner unseen for 2 minutes shows Disconnected;
 - the runs it holds, each a link;
 - **Remove**, a bin icon, which revokes its token; the runner drops the pool at its next call.
 
@@ -85,7 +86,7 @@ Why: on a server, the install and join lines alone fail, because an account, its
 3. **The command**: install fact at the factory's version, then `fact runner join` with a new pool token in it. On a server it comes after the switch to the runner's account, and installs uv first. A machine that already runs a runner gets the join line alone.
 4. **Waiting for your runner**: "Waiting for your runner to connect. It takes about a minute once the commands are done.", with **Troubleshooting** folded under it for when nothing comes. It turns into "Connected: `<machine id>`" live, once the first heartbeat arrives. Its words speak of what the person sees (the runner connecting), never of the mechanism (heartbeats).
 
-The terminal asks the rest: Docker or not, slots, harnesses and their secrets ([what `join` asks](connecting-a-runner.md#what-join-asks)). The panel says so beside the command, and asks none of it itself.
+The terminal asks the rest: Docker or not, slots, harnesses and how each signs in ([what `join` asks](connecting-a-runner.md#what-join-asks)). The panel says so beside the command, and asks none of it itself.
 
 The last step of onboarding shows the same panel. Only a runner set up again, already known to run without a sandbox, has `--type local` in its command.
 

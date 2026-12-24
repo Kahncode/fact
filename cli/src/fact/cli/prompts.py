@@ -29,8 +29,8 @@ class Prompts(Protocol):
 
     def select[T](self, question: str, options: Sequence[Option[T]], default: T) -> T: ...
 
-    def pick[T](self, question: str, options: Sequence[Option[T]], picked: Sequence[T], locked: Sequence[T]) -> list[T]:
-        """Return the options ticked, in order: `picked` are at first, `locked` always."""
+    def pick[T](self, question: str, options: Sequence[Option[T]], picked: Sequence[T]) -> list[T]:
+        """Return the options ticked, in order: `picked` are at first."""
         ...
 
     def number(self, question: str, default: int) -> int: ...
@@ -58,21 +58,11 @@ class TerminalPrompts:
         chosen: Any = questionary.select(question, choices, default=first).unsafe_ask()
         return chosen.value
 
-    def pick[T](self, question: str, options: Sequence[Option[T]], picked: Sequence[T], locked: Sequence[T]) -> list[T]:
-        choices = [
-            questionary.Choice(
-                o.name,
-                value=o,
-                checked=o.value in picked or o.value in locked,
-                disabled=o.hint or "needed" if o.value in locked else None,
-            )
-            for o in options
-        ]
-        if all(o.value in locked for o in options):  # nothing left to choose, which the prompt refuses to show
-            return [o.value for o in options]
+    def pick[T](self, question: str, options: Sequence[Option[T]], picked: Sequence[T]) -> list[T]:
+        choices = [questionary.Choice(o.title, value=o, checked=o.value in picked) for o in options]
         chosen: Any = questionary.checkbox(question, choices).unsafe_ask()
         ticked = [o.value for o in chosen]
-        return [o.value for o in options if o.value in locked or o.value in ticked]
+        return [o.value for o in options if o.value in ticked]
 
     def number(self, question: str, default: int) -> int:
         return int(questionary.text(question, default=str(default), validate=_whole).unsafe_ask())

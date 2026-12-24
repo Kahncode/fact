@@ -47,7 +47,7 @@
     const replaced = o.replaces ? "<p>This command has a new token. The one made before no longer works.</p>" : "";
     const name = `<div style="max-width:240px">${field("", { label: "Name this runner", value: o.replaces ? "Runner 6" : "Runner 3", disabled: o.token === "making" })}</div>`;
     const box = o.token === "making" ? loading("Making the token…") : o.token === "error" ? errorBox("Could not make the token: the API did not answer.") : P.copyBox(text, "the command");
-    return `${before}${replaced}${name}${box}<p class="fx-help">The token is shown once, joins this pool only and works on one machine. Remove the runner here any time.</p><p>It then asks the rest in the terminal: Docker or not, how many tasks at once, the harnesses and their secrets. Secrets stay on the machine; fact never sees them.</p>`;
+    return `${before}${replaced}${name}${box}<p class="fx-help">The token is shown once, joins this pool only and works on one machine. Remove the runner here any time.</p><p>It then asks the rest in the terminal: Docker or not, how many tasks at once, the harnesses and how each signs in. Secrets stay on the machine; fact never sees them.</p>`;
   }
 
   function waiting(where, o) {

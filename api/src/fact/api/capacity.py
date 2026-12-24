@@ -2,7 +2,7 @@
 Each runner pool's live capacity: the free slots its connected runners advertise (`fact.core.capacity`).
 
 A runner's heartbeat (`PUT /api/v1/runner/heartbeat`) records, for each pool it serves, how it runs it (`type`), its
-slots and how many are free, the runs holding its slots, its fact version and the secret names it lacks (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
+slots and how many are free, the runs holding its slots, its fact version and how its harnesses sign in (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
 run that left its machine, a runner connecting, coming back after `GONE_AFTER`, or Docker answering again), so
 the route fills their projects (`start_ready`) without waiting for a sync pass. `start_next` starts a new task, and gives a run its slot back, only while
 `connected` runners have a free slot, and `take`s one for each: a runner's capacity is what it advertised less
@@ -18,7 +18,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fact.core.capacity import GONE_AFTER, RunnerSeen
+from fact.core.capacity import GONE_AFTER, RunnerSeen, SignIn
 from fact.core.runner_models import RunnerHeartbeat
 from fact.core.runner_settings import RunType
 from pydantic import BaseModel, Field, StringConstraints
@@ -27,9 +27,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_SLOTS = 1000
 MAX_SECRETS = 100
+MAX_HARNESSES = 20
 RunId = Annotated[str, StringConstraints(min_length=1, max_length=32)]
 # a name as a harness references it (an environment variable's), never a value
 SecretName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", max_length=200)]
+HarnessName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]*$", max_length=50)]  # such as `claude-code`
 
 
 class PoolSlots(BaseModel):
@@ -40,7 +42,8 @@ class PoolSlots(BaseModel):
     type: RunType | None = None  # how the runner runs the pool, `docker` or `local`, as its heartbeat says
     version: str | None = Field(default=None, max_length=64)  # the runner's fact version
     runs: list[RunId] = Field(default_factory=list, max_length=MAX_SLOTS)  # the runs holding one of its slots
-    missing_secrets: list[SecretName] = Field(default_factory=list, max_length=MAX_SECRETS)  # names only
+    # how each harness the machine runs signs in, never a value
+    harness_sign_ins: dict[HarnessName, SignIn] = Field(default_factory=dict, max_length=MAX_HARNESSES)
     shared: bool = False  # other pools use the runner's slots too
 
 
@@ -62,7 +65,7 @@ def _seen(row: RunnerHeartbeat) -> RunnerSeen:
         type=row.type,
         version=row.version,
         runs=[str(r) for r in row.runs or []],
-        missing_secrets=[str(n) for n in row.missing_secrets or []],
+        harness_sign_ins=row.harness_sign_ins or {},
         shared=bool(row.shared),
         stopped=row.stopped,
     )
@@ -112,7 +115,7 @@ async def record(session: AsyncSession, machine_id: str, pools: list[PoolSlots],
             rows.append(row)
         row.slots, row.free, row.taken = slots.slots, 0 if slots.hold else min(slots.free, slots.slots), 0
         row.last_seen, row.hold, row.type = now, slots.hold, slots.type
-        row.version, row.runs, row.missing_secrets = slots.version, slots.runs, sorted(set(slots.missing_secrets))
+        row.version, row.runs, row.harness_sign_ins = slots.version, slots.runs, dict(slots.harness_sign_ins)
         row.shared, row.stopped = slots.shared, False
     await session.commit()
     return [name for name in names if before[name] == 0 and _advertised(rows, name, now) > 0]

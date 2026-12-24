@@ -9,7 +9,6 @@ import pytest
 from fact.cli import harness_setup
 from fact.cli.harness_setup import CODEX
 from runner_home_fakes import (
-    StandInApi,
     api,  # noqa: F401 - fixture
     home,  # noqa: F401 - fixture
     service,  # noqa: F401 - fixture
@@ -86,13 +85,12 @@ def test_a_login_given_up_keeps_the_one_before(home: Path, person: Person, codex
     assert (home / "codex" / "auth.json").read_text(encoding="utf-8") == "login 1"
 
 
-@pytest.mark.usefixtures("service")
+@pytest.mark.usefixtures("api", "service")
 def test_an_api_key_takes_the_place_of_the_login_that_would_win_over_it(
-    home: Path, api: StandInApi, person: Person, codex: CodexLogin
+    home: Path, person: Person, codex: CodexLogin
 ) -> None:
     _run(*JOIN)
-    api.secrets["acme"] = ["CODEX_API_KEY"]
-    person.answers |= {"How does Codex sign in?": "key", "CODEX_API_KEY (": "sk-key"}
+    person.answers |= {"Keep it?": False, "How does Codex sign in?": "api key", "CODEX_API_KEY (": "sk-key"}
     _run("runner", "configure")
     assert not (home / "codex" / "auth.json").exists()
     assert "CODEX_API_KEY=sk-key" in (home / ".env").read_text(encoding="utf-8")

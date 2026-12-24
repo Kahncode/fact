@@ -46,8 +46,6 @@ The merge settings come from the code's syntax tree, because the API never impor
 
 A workflow that its code declares without a `.yaml` is listed too, with no stages.
 
-The same answer gives `secrets`: the secret names the workflows' harnesses reference, also read from the syntax tree, for the `.env` lines a person is shown when connecting a runner. A name built by code is missed there; the runner reports it as missing in its heartbeat.
-
 ## A repository is confirmed once
 
 A project's config may name repositories other than its home, and the GitHub App may be installed on repositories that belong to someone else. So a run gets a token only for a repository that someone who administers it has confirmed for the project.

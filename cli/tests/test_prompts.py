@@ -23,9 +23,9 @@ def test_enter_takes_the_default() -> None:
     assert _pressing(ENTER, lambda p: p.number("?", 3)) == 3  # noqa: PLR2004
 
 
-def test_a_locked_option_stays_ticked_beside_those_the_person_ticks() -> None:
-    assert _pressing(" " + ENTER, lambda p: p.pick("?", OPTIONS, [], ["a"])) == ["a", "b"]
-    assert _pressing(ENTER, lambda p: p.pick("?", OPTIONS, ["c"], ["a"])) == ["a", "c"]
+def test_pick_gives_the_options_ticked_in_their_order() -> None:
+    assert _pressing(ENTER, lambda p: p.pick("?", OPTIONS, [])) == []
+    assert _pressing(" " + ENTER, lambda p: p.pick("?", OPTIONS, ["c"])) == ["a", "c"]
 
 
 def test_a_secret_with_a_problem_is_not_taken() -> None:

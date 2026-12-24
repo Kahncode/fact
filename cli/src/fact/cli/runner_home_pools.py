@@ -2,6 +2,7 @@
 
 import shutil
 from collections.abc import Callable
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -121,14 +122,12 @@ def check_join(home: Home, *, api: str, pool: str, token: str) -> None:
         check_temporal(api, token)
 
 
-def needed_secrets(api: str, pool: str, token: str) -> list[str]:
-    """Return the names of the secrets the pool's project needs on its runner; none when the API does not say."""
-    try:
-        with _client(api, token) as http:
-            response = http.get(f"{API_PREFIX}/runner/projects/{pool_owner(pool)}/secrets")
-            return list(response.raise_for_status().json()["secrets"])
-    except httpx.HTTPError, ValueError, KeyError, TypeError:
-        return []
+@dataclass(frozen=True)
+class Machine:
+    """What the machine sets for every pool it serves: its slots and the harnesses it runs, by name (None: as it is)."""
+
+    slots: int | None = None
+    harnesses: list[str] | None = None
 
 
 def add_pool(  # noqa: PLR0913 - what `join` takes
@@ -138,7 +137,7 @@ def add_pool(  # noqa: PLR0913 - what `join` takes
     pool: str,
     token: str,
     run_type: RunType | None = None,
-    slots: int | None = None,
+    machine: Machine | None = None,
     env_file: Path | None = None,
 ) -> None:
     """Add a pool `check_join` took to the home, or replace its entry and token: token in `.env`, entry in `fact.yaml`."""
@@ -150,7 +149,7 @@ def add_pool(  # noqa: PLR0913 - what `join` takes
     home.set_env(name, token)  # before the entry: a runner reading the entry finds its token
     data.setdefault("api", {})["url"] = api.rstrip("/")
     _put_entry(home, data, {"pool": pool, "token_env": name}, run_type, old)
-    _put_slots(data, slots)
+    _put_machine(data, machine or Machine())
     home.write(data)
 
 
@@ -179,13 +178,13 @@ def _put_entry(
     entries[entries.index(old)] = entry
 
 
-def _put_slots(data: dict[str, Any], slots: int | None) -> None:
-    if slots is not None:
-        data["runner"] = {"slots": slots, **{k: v for k, v in data["runner"].items() if k != "slots"}}
+def _put_machine(data: dict[str, Any], machine: Machine) -> None:
+    given = {k: v for k, v in asdict(machine).items() if v is not None}
+    data["runner"] = {**given, **{k: v for k, v in data["runner"].items() if k not in given}}
 
 
-def change_pool(home: Home, pool: str | None, *, run_type: RunType | None, slots: int | None) -> None:
-    """Change how this machine runs a joined `pool`, and the runs it takes at once (None: as it is)."""
+def change_pool(home: Home, pool: str | None, *, run_type: RunType | None, machine: Machine) -> None:
+    """Change how this machine runs a joined `pool` (None: as it is), and what it sets for every pool."""
     data = home.read()
     entries = home.entries(data)
     if pool is not None and run_type is not None:
@@ -194,7 +193,7 @@ def change_pool(home: Home, pool: str | None, *, run_type: RunType | None, slots
             msg = f"this runner does not serve {pool} (`fact runner status`)"
             raise HomeError(msg)
         _put_entry(home, data, {k: v for k, v in old.items() if k in {"pool", "token_env"}}, run_type, old)
-    _put_slots(data, slots)
+    _put_machine(data, machine)
     home.write(data)
 
 

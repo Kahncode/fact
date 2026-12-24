@@ -1,32 +1,67 @@
-"""A runner's heartbeat says, per pool, the runs holding its slots, its fact version and the secret names it lacks."""
+"""A runner's heartbeat says, per pool, the runs holding its slots, its fact version and how its harnesses sign in."""
 
 from pathlib import Path
 
 import httpx
 import pytest
+from fact.core.runner_home import DATA_DIR_VAR, pool_env_file
+from fact.core.settings import CONFIG_VAR, reset_settings
 from fact.core.version import VERSION
-from fact.sdk import claude_code, harness, secret
 from fact.worker.capacity import Advertiser
 from fact.worker.machine_slots import MachineSlots
+from fact.worker.secrets import sign_ins_held
 from fact.worker.slots import Slots
 
+POOL = "acme/docker"
 
-async def test_each_pool_carries_its_held_runs_the_version_and_the_secret_names_it_lacks(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Return a runner home with no sign-in, on a machine whose environment has none."""
+    folder = tmp_path / "home é"
+    folder.mkdir()
+    (folder / "fact.yaml").write_text("runner: {}\n", encoding="utf-8")
+    monkeypatch.setenv(DATA_DIR_VAR, str(folder))
+    monkeypatch.setenv(CONFIG_VAR, str(folder / "fact.yaml"))
+    for name in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "CODEX_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    reset_settings()
+    return folder
+
+
+async def test_each_pool_carries_its_held_runs_the_version_and_how_its_harnesses_sign_in(
+    tmp_path: Path, home: Path
 ) -> None:
-    monkeypatch.delenv("LACKED_KEY_FOR_THIS_TEST", raising=False)
-    monkeypatch.setenv("HELD_KEY_FOR_THIS_TEST", "held")
-    slots = Slots("acme/docker", MachineSlots(2), tmp_path / "slots.json")
+    slots = Slots(POOL, MachineSlots(2), tmp_path / "slots.json")
     slots.claim("run-b", "wf-b")
     slots.claim("run-a", "wf-a")
-    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "held")  # Claude Code signs in with it: its token is not missing
-    env = {"HELD": secret("HELD_KEY_FOR_THIS_TEST"), "LACKED": secret("LACKED_KEY_FOR_THIS_TEST")}
-    declared = {"acme/docker": [harness(command=["my-agent"], env=env), claude_code()]}
+    (home / ".env").write_text("ANTHROPIC_API_KEY=sk-held\n", encoding="utf-8")
     async with httpx.AsyncClient() as http:
-        advertiser = Advertiser(http, "http://api.test", "pc-1", {"acme/docker": slots}, harnesses=declared)
+        advertiser = Advertiser(
+            http, "http://api.test", "pc-1", {POOL: slots}, harnesses=lambda: ["claude-code", "codex"]
+        )
 
         (pool,) = advertiser.heartbeat()["pools"]
 
     assert (pool["free"], pool["runs"], pool["version"]) == (0, ["run-a", "run-b"], VERSION)
-    assert pool["missing_secrets"] == ["LACKED_KEY_FOR_THIS_TEST"]  # names only: the runner never sends a value
+    assert pool["harness_sign_ins"] == {"claude-code": "api key", "codex": "missing"}
+    assert "sk-held" not in str(pool)
+
+
+def test_a_subscription_wins_over_an_api_key_unless_the_pools_own_file_empties_it(home: Path) -> None:
+    (home / ".env").write_text("CLAUDE_CODE_OAUTH_TOKEN=token\nANTHROPIC_API_KEY=key\n", encoding="utf-8")
+    (home / "codex").mkdir()
+    (home / "codex" / "auth.json").write_text("{}", encoding="utf-8")
+    ran = ["claude-code", "codex"]
+    assert sign_ins_held(ran, POOL) == {"claude-code": "subscription", "codex": "subscription"}
+
+    own = pool_env_file(home, POOL)
+    own.parent.mkdir()
+    own.write_text("CLAUDE_CODE_OAUTH_TOKEN=\n", encoding="utf-8")
+
+    assert sign_ins_held(ran, POOL)["claude-code"] == "api key"
+
+
+def test_a_machine_never_asked_which_harnesses_it_runs_says_those_it_can_sign_in(home: Path) -> None:
+    (home / ".env").write_text("OPENROUTER_API_KEY=key\n", encoding="utf-8")
+    assert sign_ins_held(None, POOL) == {"pi": "api key"}

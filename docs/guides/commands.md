@@ -133,7 +133,7 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | Do | Command |
 | --- | --- |
 | Join a pool from this machine | `fact runner join --api <url> --pool <project>/<pool> --token <token>` (`--type docker\|local`, `--slots <n>`, `--env-file <path>`, `--no-service`, `--yes` to ask nothing) |
-| Change how this machine runs a pool, its slots, harnesses and secrets | `fact runner configure [<project>/<pool>]` (`--slots <n>`, `--type docker\|local`, `--env-file <path>`) |
+| Change how this machine runs a pool, its slots, its harnesses and how each signs in | `fact runner configure [<project>/<pool>]` (`--slots <n>`, `--type docker\|local`, `--env-file <path>`) |
 | Leave a pool, revoking its token | `fact runner leave <project>/<pool>` (`--force`) |
 | See the service and each pool | `fact runner status` |
 | Start or stop the service | `fact runner start`, `fact runner stop` |

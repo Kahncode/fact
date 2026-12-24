@@ -82,7 +82,7 @@ The workflow sets the phases it runs itself. It cannot see `requesting` and `ans
 
 ### Choices
 
-`Interactive(choices={"Opus": opus, "Sonnet": sonnet, "GPT": codex()})` offers the person several harnesses by name (`fact.sdk.interactive_choices`). The first is the default, and is the step's `harness`, so the project check and the secrets a runner's heartbeat says it lacks see only it; the check also refuses another choice that cannot resume. `choices` with the step's own `harness` is a `TypeError`. A harness value carries its `label` and `icon`, which `claude_code()` ("Claude Code", `claude`), `codex()` ("Codex", `openai`) and `pi()` ("Pi") set.
+`Interactive(choices={"Opus": opus, "Sonnet": sonnet, "GPT": codex()})` offers the person several harnesses by name (`fact.sdk.interactive_choices`). The first is the default, and is the step's `harness`, so the project check sees only it; the check also refuses another choice that cannot resume. `choices` with the step's own `harness` is a `TypeError`. A harness value carries its `label` and `icon`, which `claude_code()` ("Claude Code", `claude`), `codex()` ("Codex", `openai`) and `pi()` ("Pi") set.
 
 - **The pick** goes with a message (`SessionAction.choice`) and applies from that message's turn: a queued message keeps its own, and the running turn keeps its model. The session's status says the current one (`SessionStatus.choice`).
 - **A new chat** starts on its run's pick (`RunInput.choice`, sent with the first message), else on the resumed draft's (`SavedSession.choice`, saved when the run stops), else on the default.

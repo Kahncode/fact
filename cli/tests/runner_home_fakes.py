@@ -38,10 +38,9 @@ class StandInApi:
         self.revoked: list[str] = []
         self.temporal: dict[str, str | None] | None = None  # the public frontend it gives runners
         self.version: dict[str, str] = {}  # its commit and fact version
-        self.secrets: dict[str, list[str]] = {}  # the secret names each project needs
         self.stopped: list[str] = []  # the tokens of the runners that said they stopped
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911 - one answer per route
+    def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/v1/version":  # public
             return httpx.Response(200, json={"temporal": self.temporal, **self.version})
         token = request.headers["Authorization"].removeprefix("Bearer ")
@@ -50,9 +49,6 @@ class StandInApi:
         if request.method == "GET" and request.url.path == "/api/v1/runner/projects":
             owner = TOKENS[token].split("/")[0]  # the factory project is listed for every pool token
             return httpx.Response(200, json=[{"name": n} for n in dict.fromkeys([owner, "_factory"])])
-        if request.url.path.endswith("/secrets"):
-            project = request.url.path.split("/")[-2]
-            return httpx.Response(200, json={"secrets": self.secrets.get(project, [])})
         if request.method == "DELETE" and request.url.path == "/api/v1/runner/heartbeat":
             self.stopped += [token, *filter(None, request.headers.get("X-Fact-Pool-Tokens", "").split(","))]
             return httpx.Response(204)

@@ -2049,26 +2049,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runner/projects/{project}/secrets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Runner Secrets
-         * @description Name the secrets a project of the caller's pools needs on its runner.
-         */
-        get: operations["runner_secrets_api_v1_runner_projects__project__secrets_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/runner/refusals/resolve": {
         parameters: {
             query?: never;
@@ -5685,10 +5665,12 @@ export interface components {
         PoolSlots: {
             /** Free */
             free: number;
+            /** Harness Sign Ins */
+            harness_sign_ins?: {
+                [key: string]: "subscription" | "api key" | "missing";
+            };
             /** Hold */
             hold?: string | null;
-            /** Missing Secrets */
-            missing_secrets?: string[];
             /** Pool */
             pool: string;
             /** Runs */
@@ -6046,11 +6028,6 @@ export interface components {
         ProjectWorkflows: {
             /** Error */
             error?: string | null;
-            /**
-             * Secrets
-             * @default []
-             */
-            secrets: string[];
             /**
              * Workflows
              * @default []
@@ -6846,14 +6823,16 @@ export interface components {
              * @default 0
              */
             free: number;
+            /** Harness Sign Ins */
+            harness_sign_ins?: {
+                [key: string]: "subscription" | "api key" | "missing";
+            };
             /** Hold */
             hold?: string | null;
             /** Last Seen */
             last_seen?: string | null;
             /** Machine Id */
             machine_id: string;
-            /** Missing Secrets */
-            missing_secrets?: string[];
             /** Name */
             name: string | null;
             /** Runs */
@@ -6947,11 +6926,6 @@ export interface components {
             run_id: string;
             status: components["schemas"]["RunStatus"];
         };
-        /** RunnerSecrets */
-        RunnerSecrets: {
-            /** Secrets */
-            secrets: string[];
-        };
         /**
          * RunnerSeen
          * @description A connected runner of a pool, as its last heartbeat advertised it.
@@ -6959,6 +6933,10 @@ export interface components {
         RunnerSeen: {
             /** Free */
             free: number;
+            /** Harness Sign Ins */
+            harness_sign_ins?: {
+                [key: string]: "subscription" | "api key" | "missing";
+            };
             /** Hold */
             hold?: string | null;
             /**
@@ -6968,8 +6946,6 @@ export interface components {
             last_seen: string;
             /** Machine Id */
             machine_id: string;
-            /** Missing Secrets */
-            missing_secrets?: string[];
             /** Runs */
             runs?: string[];
             /**
@@ -12340,37 +12316,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteHoldsReleased"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    runner_secrets_api_v1_runner_projects__project__secrets_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunnerSecrets"];
                 };
             };
             /** @description Validation Error */

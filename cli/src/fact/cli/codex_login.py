@@ -1,5 +1,5 @@
 """
-Codex's sign-in in `fact runner join` and `configure`: a ChatGPT plan's login, or an API key.
+Codex's login with a ChatGPT plan, as `fact runner join` and `configure` make it (`fact.cli.runner_sign_in` asks).
 
 The login is a file Codex refreshes, so the runner home keeps one that every session shares: `codex/auth.json`, or
 `pools/<project>.<pool>/codex/auth.json` for one pool alone (`fact.core.runner_home.login_files`). `codex login
@@ -11,7 +11,6 @@ containers can write.
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
 
 from fact.cli import harness_setup
 from fact.cli.harness_setup import CODEX
@@ -23,12 +22,6 @@ from fact.core.runner_home import POOLS_DIR
 LOGIN = HARNESS_LOGINS[CODEX.id]
 AUTH_FILE = Path(LOGIN).name
 HOME_ENV = "CODEX_HOME"
-
-type SignIn = Literal["subscription", "key"]
-SIGN_INS: list[Option[SignIn]] = [
-    Option("subscription", "A ChatGPT plan", "a flat price; fact leaves you a share of its usage"),
-    Option("key", "An API key", "billed per call; for a machine nobody watches"),
-]
 
 
 def make_login(folder: Path, login: Path) -> bool:
@@ -48,7 +41,7 @@ def make_login(folder: Path, login: Path) -> bool:
 
 @dataclass(frozen=True)
 class CodexSignIn:
-    """Ask how Codex signs in for `pool` (`<project>/<pool>`) on the runner home `folder`, and make its login."""
+    """Make or remove Codex's login for `pool` (`<project>/<pool>`) on the runner home `folder`."""
 
     folder: Path
     pool: str
@@ -62,15 +55,6 @@ class CodexSignIn:
     def own(self) -> Path:
         return self.folder / POOLS_DIR / pool_slug(self.pool) / LOGIN
 
-    def held(self) -> Path | None:
-        """Return the login that signs the pool's sessions in: its own, else the machine's."""
-        return next((path for path in (self.own, self.shared) if path.is_file()), None)
-
-    def way(self, *, key_held: bool) -> SignIn:
-        """Ask for a subscription or an API key: what the machine has, else a subscription, is the default."""
-        default: SignIn = "key" if key_held and self.held() is None else "subscription"
-        return self.prompts.select("How does Codex sign in?", SIGN_INS, default)
-
     def drop_for_key(self) -> None:
         """Offer to remove the login, which would sign sessions in before the API key."""
         for login in (self.own, self.shared):
@@ -78,11 +62,6 @@ class CodexSignIn:
                 f"The ChatGPT login {login} is used before an API key. Remove it?"
             ):
                 login.unlink()
-
-    def keep(self) -> bool:
-        """Whether there is a login and the person keeps it."""
-        held = self.held()
-        return held is not None and self.prompts.confirm(f"Codex is signed in already, in {held}. Keep it?")
 
     def sign_in(self) -> None:
         """Make the login with `codex login --device-auth`, for the machine or the pool alone."""

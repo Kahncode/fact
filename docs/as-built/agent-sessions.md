@@ -25,7 +25,7 @@ Both are activities on the workspace's machine (`worker/src/fact/worker/activiti
 
 A session resumes only on the harness that ran it. When the chooser returns another one, as after a wait that moved the run to another machine, the step starts over with its first context (and the person's answer, when it waited for one).
 
-The project check and the runner's heartbeat know nothing of what a chooser may return: no secret of it is named missing, and a project's own sandbox image is not checked for its CLI.
+The project check knows nothing of what a chooser may return: a project's own sandbox image is not checked for its CLI.
 
 ### What a session may do
 
