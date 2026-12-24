@@ -71,7 +71,7 @@ const TASK_PAGE_PARTS = (() => {
     if (t.placeholder) return `<section class="fx-tgroup">${head}${loading("Loading its runs…")}</section>`;
     if (!t.runs.length) return `<section class="fx-tgroup">${head}<p class="cap" style="font-size:14px">fact has not run this task yet.</p></section>`;
     const html = narrow
-      ? list(t.runs.map((r) => ({ title: `${r[1]}, ${r[3]}`, facts: [dot(r[0]), r[2], r[4], r[5], ...(r[6] ? [r[6]] : [])], to: ["run"] })))
+      ? list(t.runs.map((r) => ({ title: `${r[1]}, ${r[3]}`, facts: [dot(r[0]), r[2], r[4], r[5], ...(r[6] ? [r[6]] : [])], end: "", to: ["run"] })))
       : table(["Status", "Workflow", "When", ["Duration", "num"], ["Cost", "num"], "PR"], t.runs.map((r) => ({ cells: runCells(r), to: ["run"] })));
     return `<section class="fx-tgroup">${head}${html}</section>`;
   }
@@ -114,12 +114,12 @@ const TASK_PAGE_PARTS = (() => {
     return `<dl class="fx-tside" aria-label="About the task">${section("State and queue place", stateLine)}${schedule}${section("All runs", totals(t))}${planned}${fields(t)}${relations(t)}</dl>`;
   }
 
-  /** The page: its header, then the main column beside the sidebar (under it on a phone). */
+  /** The page: its header, then the main column beside the sidebar (on a phone one Details card, last). */
   function detail(t, narrow) {
     const needs = t.needs && !t.placeholder ? NEEDS[t.needs]() : "";
     const main = `<div class="stack">${needs}${description(t)}${runsSection(t, narrow)}</div>`;
     const sheetHtml = narrow && t.sheetOpen ? sheet([{ title: "More actions" }, ...t.sheet.map(([name, label, danger]) => ({ row: [name, label], danger }))], "More actions") : "";
-    if (narrow) return `${header(t, true)}${main}<div style="border-top:1px solid var(--border);padding-top:16px">${sidebar(t)}</div>${sheetHtml}`;
+    if (narrow) return `${header(t, true)}${main}<h4 class="fx-grouph">Details</h4><div class="fx-surface">${sidebar(t).replace("fx-tside", "fx-tside narrow")}</div>${sheetHtml}`;
     return `${header(t, false)}<div class="fx-tpage">${main}<aside>${sidebar(t)}</aside></div>`;
   }
 

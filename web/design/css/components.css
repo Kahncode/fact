@@ -242,9 +242,9 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-list > .it { display: flex; align-items: flex-start; gap: 12px; min-height: 56px; padding: 12px; }
 .fx-list > .it + .it { border-top: 1px solid var(--border); }
 .fx-list .x { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
-.fx-list .x b { font-weight: 600; line-height: 1.3; }
-.fx-list .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 13px; color: var(--ink-muted); }
-.fx-list .sub .fx-dot { width: 8px; height: 8px; }
+.fx-list .x b { font-size: 14px; font-weight: 500; line-height: 20px; }
+.fx-list .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-list .sub * { font-size: 12px; line-height: 16px; } .fx-list .sub .fx-dot { width: 10px; height: 10px; }
 
 /* ---- Shared by several screens of the master mockup (mockups.html); the app's own components ---- */
 /* a page's banner (paused project, public view, read only): a callout across the page, under the header */

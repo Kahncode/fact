@@ -27,6 +27,7 @@ import {
   Info,
   Lightbulb,
   Keyboard,
+  ListFilter,
   ListOrdered,
   ListChecks,
   LogOut,
@@ -113,6 +114,7 @@ export const Icons = {
   menu: Menu, // the narrow layout's More: the project's other tabs, in a sheet
   actions: Ellipsis, // `⋯`: a page's other actions, in a sheet (the narrow layout)
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
+  filters: ListFilter, // opens a list's filters and order in a sheet
   picker: ChevronDown, // a button opening a list to pick from (the composer's model picker)
   edit: Pencil,
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Chat, Open chat, Continue)

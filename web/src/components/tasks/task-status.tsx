@@ -109,20 +109,39 @@ function Words({ status, project }: { status: TaskStatus; project: string }) {
   );
 }
 
-/** A task's status: its words, and the detail line when there is one. */
-export function TaskStatusCell({
-  project,
-  task,
-  after,
-  index,
-}: {
+interface StatusProps {
   project: string;
   task: Task;
   after?: readonly string[] | undefined;
   index?: TaskIndex | undefined;
-}) {
+}
+
+function statusOf({ task, after, index }: StatusProps): TaskStatus {
   const blocks = index && !after ? blockedByTask(task, index.values()) : [];
-  const status = taskStatus(task, after, blocks);
+  return taskStatus(task, after, blocks);
+}
+
+/** The same on one line, in a task's item of a narrow window's list: "Ready · #1 in queue". */
+export function TaskStatusItem(props: StatusProps) {
+  const { project, task, index } = props;
+  const status = statusOf(props);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5">
+      <Words status={status} project={project} />
+      {status.detail && (
+        <>
+          <span aria-hidden="true">·</span>
+          <Detail detail={status.detail} project={project} own={task.key} index={index} />
+        </>
+      )}
+    </span>
+  );
+}
+
+/** A task's status: its words, and the detail line when there is one. */
+export function TaskStatusCell(props: StatusProps) {
+  const { project, task, index } = props;
+  const status = statusOf(props);
   return (
     <div className="flex flex-col items-start gap-0.5 text-sm">
       <Words status={status} project={project} />

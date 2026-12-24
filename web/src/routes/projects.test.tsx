@@ -1,7 +1,9 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import type { ProjectsSearch } from "@/lib/projects-search";
 import { ProjectsPage } from "@/routes/projects";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -24,6 +26,12 @@ function project(
     open_runs: 0,
     first_sync_requested: false,
   };
+}
+
+/** The page as its route shows it: the search (the URL) held by the caller. */
+function Projects() {
+  const [search, setSearch] = useState<ProjectsSearch>({});
+  return <ProjectsPage search={search} onSearchChange={setSearch} />;
 }
 
 const IDLE = { running: 0, next_up: 0, failed_runs: 0, cost_usd: "0", cost_unknown_steps: 0 };
@@ -71,7 +79,7 @@ function rowNames() {
 test("every project with its 7 days, found by search and filtered by state", async () => {
   seed();
 
-  renderWithRouter(<ProjectsPage />);
+  renderWithRouter(<Projects />);
 
   expect(await screen.findByRole("link", { name: "New project" })).toHaveAttribute(
     "href",
@@ -99,7 +107,7 @@ test("every project with its 7 days, found by search and filtered by state", asy
 test("an onboarding project is marked so, and its row opens its onboarding view", async () => {
   seed();
 
-  renderWithRouter(<ProjectsPage />);
+  renderWithRouter(<Projects />);
 
   fireEvent.click(await screen.findByRole("button", { name: /^Onboarding/ }));
   expect(rowNames()).toEqual(["widgets"]);
