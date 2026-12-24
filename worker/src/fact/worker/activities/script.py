@@ -121,7 +121,7 @@ class ScriptActivities:
         elif code != 0:
             step.finish(StepOutcome.FAILED_ERROR, _summary(f"exited with {code}", tail), outputs)
         elif events.errors:
-            step.finish(StepOutcome.FAILED_ERROR, limit_text(NL.join(events.errors), SUMMARY_MAX_BYTES), outputs)
+            step.finish(StepOutcome.FAILED_ERROR, NL.join(events.errors), outputs)
         else:
             await self._passed(spec, folder, step, events, outputs)
 
@@ -139,7 +139,7 @@ class ScriptActivities:
         if result is None and spec.wants_result:
             step.finish(StepOutcome.FAILED_ERROR, f"exited 0 without writing its result to {RESULT_ENV}", outputs)
             return
-        summary = limit_text(events.progress[-1], SUMMARY_MAX_BYTES) if events.progress else ""
+        summary = events.progress[-1] if events.progress else ""  # `finish` cuts it, once scrubbed
         step.finish(StepOutcome.PASSED, summary, {**outputs, "result": result})
 
     def _cwd(self, spec: ScriptStepInput) -> str | None:
@@ -168,12 +168,12 @@ class ScriptActivities:
             async for item in stream:
                 if isinstance(item, ExecLine):
                     step.log(item.text)
-                    tail.append(item.text)
+                    tail.append(step.scrub(item.text))  # before the summary cuts it: part of a secret matches none
                 elif isinstance(item, ExecExit):
                     code, timed_out = item.exit_code, item.timed_out
         except OSError as exc:  # the program does not exist or cannot start: the step failed
             step.log(str(exc))
-            tail.append(str(exc))
+            tail.append(step.scrub(str(exc)))
             return NOT_STARTED, False
         return code, timed_out
 
@@ -183,7 +183,7 @@ class ScriptActivities:
         except (RunnerError, UnicodeDecodeError) as exc:
             events = Events(errors=[f"cannot read the events: {exc}"])
         else:
-            events = parse_events(text or "")
+            events = parse_events(step.scrub(text or ""))  # before an error quotes part of a value
         for line in events.progress:
             step.log(f"progress: {line}")
         for error in events.errors:
@@ -192,7 +192,7 @@ class ScriptActivities:
 
 
 def _summary(reason: str, tail: deque[str]) -> str:
-    """Say why the script did not pass, with the end of its output."""
+    """Say why the script did not pass, with the end of its output, already scrubbed: a cut one matches no secret."""
     header = limit_text(f"{reason}{NL}", SUMMARY_MAX_BYTES // 4)
     room = SUMMARY_MAX_BYTES - len(header.encode("utf-8"))
     text = NL.join(tail).encode("utf-8")[-room:].decode("utf-8", errors="ignore")
