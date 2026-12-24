@@ -269,11 +269,11 @@ For a viewer who is not an admin of that repository on GitHub, Confirm is disabl
 
 ### PoolCard
 
-`runners/pool-card`, `runners/runners-section`. Settings' **Runners** is a `Section` with the pencil to `.fact/project.yaml`, then one card per pool. 
+`runners/pool-card`, `runners/runners-section`. Settings' **Runners** is a `Section` with the pencil to `.fact/project.yaml`, then one card per pool, the highest priority first. With several pools, a line says which one a run goes to.
 
 A card holds:
 
-- its name, a mono subsection;
+- its name, a mono subsection, then its priority among the project's pools (small, muted: `Priority 10`);
 - its status line in small `StatusChip`s: runners connected `passed`, or No runner connected `failed`; slots free; a pause `waiting`, with who set it;
 - **Pause** (destructive, `held`, opening an inline reason whose own Pause is destructive too) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
 - a `DataTable` of its runners, or the `factory` sketch's empty state with Connect a runner when there is none at all.

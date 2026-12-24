@@ -86,7 +86,7 @@ It is due once everything it depends on is closed and every ancestor is ready (`
 
 Why only once due: asking earlier asks for something the person cannot do yet.
 
-Done (`POST .../release`) on a human task closes the issue as completed through the task source (`project_task_ready._done_human`), then writes it through to the mirror. The write-through resolves its `task_held` and fills the pool, so a ready task it blocked becomes a candidate. Instructions are refused (422): no run follows. Drop closes it as not planned, held or not.
+Done (`POST .../release`) on a human task closes the issue as completed through the task source (`project_task_ready._done_human`), then writes it through to the mirror. The write-through resolves its `task_held` and fills the project's pools, so a ready task it blocked becomes a candidate. Instructions are refused (422): no run follows. Drop closes it as not planned, held or not.
 
 The Needs you card of a human task is `HumanTaskCard` (`web/src/components/needs-you/human-task.tsx`), with Done, Drop and Chat, and no Reschedule or instructions field. The held card reads the task from the query cache, which the inbox's item and the task page fill, and never fetches it itself. The task page shows no Run now for it.
 

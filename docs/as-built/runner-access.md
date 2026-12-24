@@ -61,7 +61,7 @@ It is valid while its run is active and for 30 minutes after the run ends, and a
 `POST /api/v1/runner/runs/{run_id}/run-token` issues one for a run's control activities. The caller names the project and the workflow id it acts for:
 
 - 404 for an unknown run;
-- 403 for another pool's run, another project or another workflow id;
+- 403 for another project's run, or another workflow id than the run's;
 - 409 once the run ended more than 30 minutes ago.
 
 Within its own run, the token records steps, outputs, messages and artifacts, asks for a slot, updates the run and asks for GitHub tokens.
@@ -95,7 +95,7 @@ When a project's `.fact/project.yaml` is missing or invalid, its [built-in](buil
 
 The runner names the repositories so that a token is never wider than the command needs.
 
-The answer is 403 for another pool's run, or for a permission the App's installation lacks (GitHub refuses the token with a 422, such as `actions: write` for `rerun`), 409 once the run has ended, and 503 while the API has no App. `control` and `merge` are still minted within 30 minutes of the run's end; a push token never is.
+The answer is 403 for another project's run, or for a permission the App's installation lacks (GitHub refuses the token with a 422, such as `actions: write` for `rerun`), 409 once the run has ended, and 503 while the API has no App. `control` and `merge` are still minted within 30 minutes of the run's end; a push token never is.
 
 A dry run gets no token, except `read` for its runner's pool token, which refreshes the repository cache. So nothing of a dry run can push, comment or merge even if a step ignores dry mode.
 

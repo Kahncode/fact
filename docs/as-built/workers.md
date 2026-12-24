@@ -46,7 +46,7 @@ Every call a runner makes to the API goes to a `runner` route with its pools' to
 
 At start a runner asks the API for the App's identity. A 503 means the API has no GitHub App: the runner then runs its commands and pushes without tokens, which is what a local factory on bare remotes needs. Any other failure keeps asking for tokens later.
 
-A token the API refuses with 403 or 409 (another pool's run, a repository outside the project, an ended run) fails the activity for good: it is the API's final answer for that run, and a retry would only delay the failure.
+A token the API refuses with 403 or 409 (another project's run, a repository outside the project, an ended run) fails the activity for good: it is the API's final answer for that run, and a retry would only delay the failure.
 
 ### Pools and settings read again
 
