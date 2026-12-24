@@ -27,6 +27,9 @@ function misfits(): string[] {
     `${element.tagName.toLowerCase()} "${(element.getAttribute("aria-label") ?? element.textContent).trim().slice(0, 60)}"`;
   if (root.scrollWidth > root.clientWidth)
     found.push(`the page is ${String(root.scrollWidth)} px wide`);
+  // an open dialog is drawn outside `main`, over the page, and holds as the page does
+  for (const dialog of document.querySelectorAll("[role='dialog']"))
+    if (dialog.scrollWidth > dialog.clientWidth) found.push(`${name(dialog)} scrolls sideways`);
 
   /** Whether a box around the control scrolls it sideways, as a table's does, or pans it, as the run graph's. */
   const scrolledSideways = (control: Element) => {
@@ -38,10 +41,14 @@ function misfits(): string[] {
     return false;
   };
   // at the end of every scroll, what the bottom bar still covers stays under it
-  for (const element of [root, ...document.querySelectorAll("main, main *")])
+  for (const element of [
+    root,
+    ...document.querySelectorAll(":is(main, [role='dialog']), :is(main, [role='dialog']) *"),
+  ])
     if (element.scrollHeight > element.clientHeight) element.scrollTop = element.scrollHeight;
   const bar = document.querySelector("nav.sticky.bottom-0");
-  const controls = "main :is(a[href], button, input, select, textarea, summary, [tabindex='0'])";
+  const controls =
+    ":is(main, [role='dialog']) :is(a[href], button, input, select, textarea, summary, [tabindex='0'])";
   for (const control of document.querySelectorAll(controls)) {
     const box = control.getBoundingClientRect();
     if (!control.checkVisibility({ visibilityProperty: true }) || box.width <= 1) continue;
