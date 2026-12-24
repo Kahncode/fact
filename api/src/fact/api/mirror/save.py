@@ -78,6 +78,7 @@ async def save_issues(
     await load_links(session, [row for k in [*batch, *lowered(gone)] if (row := reader.found.get(k)) is not None])
     for key, reason in gone.items():
         await _remove(reader, effects, key.lower(), reason)
+    await session.flush()  # deleted before a minimal row is added for one the batch still names: the key is unique
     for issue in batch.values():
         await _save(reader, effects, issue, synced.project_of(issue.repo), now)
     _save_named(reader, effects, full, skip=batch.keys())

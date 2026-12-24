@@ -143,6 +143,19 @@ async def test_a_minimal_row_goes_with_its_last_reference_and_stays_while_a_run_
     assert set(await _waiting(app)) == {1, 2, 8, 9}  # #9 is still named by #2
 
 
+async def test_a_gone_issue_another_of_its_batch_still_names_is_kept_as_a_minimal_row(app: FastAPI) -> None:
+    await _save(app, issue(5), issue(7, depends_on=[key(5)]))
+
+    async with app.state.sessions() as session:
+        await save_issues(session, [issue(7, depends_on=[key(5)])], SYNCED, LATER, gone={key(5): "deleted"})
+        await session.commit()
+
+    async with app.state.sessions() as session:
+        rows = await load(session)
+    assert {k: row.minimal for k, row in rows.items()} == {key(5): True, key(7): False}
+    assert rows[key(7)].waiting_on == [key(5)]
+
+
 async def test_links_missing_from_the_table_are_written_at_the_next_read(app: FastAPI) -> None:
     issues = [issue(1), issue(2, blockers=[ref(1)], sub_issues=[ref(3)]), issue(3, parent=ref(2))]
     await _save(app, *issues)
