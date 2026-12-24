@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import type { Schemas } from "@/api/client";
 import { sayInView } from "@/api/device-queries";
 
 // What this tab has in view, told to the API (docs/spec/notifications.md, On a device): a chat's reply notifies no one
@@ -10,6 +11,8 @@ export const SAY_EVERY_MS = 30_000;
 export const IN_USE_MS = 120_000; // how long after a key, a click or a scroll the person still uses fact
 const USES = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
 
+type View = Schemas["ViewIn"] | null; // null: nothing
+
 const tab = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
   byte.toString(16).padStart(2, "0"),
 ).join("");
@@ -18,6 +21,25 @@ let chatRunId: string | undefined;
 let usedAt = 0;
 let said = false; // whether the API holds something in view for this tab
 let say: (() => void) | undefined; // while `useSayInView` is on
+let next: { view: View } | undefined; // the latest word, not sent yet
+let sending = false;
+
+/**
+ * Send the tab's latest word, one request at a time: two at once could be stored in either order. It leaves once the
+ * code running now is done, so going from one chat to another says the second alone.
+ */
+async function send(view: View) {
+  next = { view };
+  if (sending) return;
+  sending = true;
+  await Promise.resolve();
+  while (next) {
+    const word: { view: View } = next;
+    next = undefined;
+    await sayInView(tab, word.view);
+  }
+  sending = false;
+}
 
 /** The chat this page shows, by its run, for as long as the calling component is mounted. */
 export function useChatInView(runId: string | undefined) {
@@ -36,10 +58,10 @@ function tell() {
   const visible = document.visibilityState === "visible";
   if (visible && (inUse || chatRunId !== undefined)) {
     said = true;
-    void sayInView(tab, { chat_run_id: chatRunId ?? null, in_use: inUse });
+    void send({ chat_run_id: chatRunId ?? null, in_use: inUse });
   } else if (said) {
     said = false;
-    void sayInView(tab, null);
+    void send(null);
   }
 }
 
@@ -54,8 +76,9 @@ export function useSayInView(enabled: boolean) {
       if (idle) tell();
     };
     const onLeave = () => {
-      if (!said) return;
+      if (!said && !next) return;
       said = false;
+      next = undefined; // the page ends: its last word waits for no other
       void sayInView(tab, null);
     };
     say = tell;
@@ -70,7 +93,8 @@ export function useSayInView(enabled: boolean) {
       for (const each of USES) document.removeEventListener(each, onUse);
       document.removeEventListener("visibilitychange", tell);
       window.removeEventListener("pagehide", onLeave);
-      onLeave();
+      if (said) void send(null);
+      said = false;
     };
   }, [enabled]);
 }

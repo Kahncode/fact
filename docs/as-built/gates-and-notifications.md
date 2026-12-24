@@ -156,6 +156,8 @@ Why the task sync: the API has no timers, and a row outlives a restart of either
 - Something new the person has before them (the chat in view, or fact in use for any other item) becomes `known` without a send. So it does not alert later either, and the next notification counts it.
 - When something shown is dealt with, the notification is updated without an alert, or closed at zero.
 
+**What is in view** is what each tab last said (`open_views`, `web/src/lib/in-view.ts`). A tab sends one word at a time, only its latest, because two requests at once could be stored in either order and an opened chat be taken as not in view.
+
 **Sent once.** The new state is written before the send, and only over the state it was decided from (`version`), so of two deliveries at once one sends. The other asks for a check again. A send that fails puts the state back and asks for a check later, 1 minute after the first failure and up to an hour apart. A subscription the push service says is gone (404, 410) is deleted. No failure reaches the request that caused it.
 
 **Web Push** (`web_push.py`) is the standard one: the message encrypted for the browser (RFC 8291), the request signed with the factory's key pair (VAPID). The pair is derived from the secret that signs sessions, with a label of its own, and is never stored or logged. Only the push services of the known browsers are accepted as an endpoint (Google, Mozilla, Apple, Microsoft). Why: the API posts to that address, so a free choice would let a person make it call anything.

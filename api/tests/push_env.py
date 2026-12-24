@@ -1,14 +1,16 @@
 """A fake push service that reads what each browser is sent, and the helpers that sign people in on browsers of theirs."""
 
 import json
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import timedelta
 from http import HTTPStatus
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
 import jwt
+import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -17,13 +19,16 @@ from fact.api.push.delivery import deliver
 from fact.api.push.web_push import b64url, unb64url
 from fact.core.models import Notification, Project
 from fact.core.push_models import PushCheck
+from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
+from planning_env import FakeTemporal, planner_settings, planning_app
 from sqlalchemy import select, update
 from task_repo import PROJECT
 
 DEVICES = "/api/v1/account/devices"
+VIEW = "/api/v1/account/views/tab-00000001"
 AUTH = b"0123456789abcdef"
 
 
@@ -127,3 +132,33 @@ async def after_a_minute(app: FastAPI) -> None:
         for check in await session.scalars(select(PushCheck)):
             check.due_at -= timedelta(minutes=1)
     await deliver(app.state)
+
+
+async def resolve(app: FastAPI, *ids: int) -> None:
+    async with app.state.sessions() as session, session.begin():
+        for item in await session.scalars(select(Notification).where(Notification.id.in_(ids))):
+            item.resolved_at = item.created_at
+    await deliver(app.state)
+
+
+@pytest.fixture
+def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    yield planner_settings(tmp_path, checkout, monkeypatch)
+    reset_settings()
+
+
+@pytest.fixture
+async def app(settings: Settings) -> AsyncIterator[FastAPI]:
+    async with planning_app(settings, FakeTemporal()) as application:
+        yield application
+
+
+@pytest.fixture
+def service(app: FastAPI) -> PushService:
+    return fake_service(app)
+
+
+@pytest.fixture
+async def ada(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    async with await signed_in(app, "ada", {PROJECT: "member"}) as person:
+        yield person

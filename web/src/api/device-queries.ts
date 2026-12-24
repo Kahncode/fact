@@ -48,14 +48,17 @@ export async function removeDevice(id: number): Promise<void> {
   if (!response.ok && response.status !== 404) throw refusal(error, response);
 }
 
+const VIEW_TIMEOUT_MS = 10_000; // a tab's next word waits for this one
+
 /** Say what this tab has in view; null: nothing, it is hidden. Best effort: the next word follows within seconds. */
 export async function sayInView(tab: string, view: Schemas["ViewIn"] | null): Promise<void> {
   const params = { path: { view_id: tab } };
+  const signal = AbortSignal.timeout(VIEW_TIMEOUT_MS);
   try {
     // `keepalive`: the last word goes out while the page closes
     await (view
-      ? api.PUT("/api/v1/account/views/{view_id}", { params, body: view })
-      : api.DELETE("/api/v1/account/views/{view_id}", { params, keepalive: true }));
+      ? api.PUT("/api/v1/account/views/{view_id}", { params, body: view, signal })
+      : api.DELETE("/api/v1/account/views/{view_id}", { params, keepalive: true, signal }));
   } catch {
     // the API is out of reach
   }

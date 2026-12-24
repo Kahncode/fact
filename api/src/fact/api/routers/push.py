@@ -31,7 +31,7 @@ from fact.core.model_columns import utcnow
 from fact.core.push_models import OpenView, PushDevice
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -140,13 +140,16 @@ async def set_view(view_id: ViewId, body: ViewIn, request: Request, session: Ses
     user_id, now = _user_id(request), utcnow()
     if not await session.scalar(select(exists().where(PushDevice.user_id == user_id))):
         return
-    view = await session.get(OpenView, (user_id, view_id))
-    if view is None:
+    word = {"chat_run_id": body.chat_run_id, "in_use": body.in_use, "seen_at": now}
+    said_again = update(OpenView).where(OpenView.user_id == user_id, OpenView.id == view_id).values(word)
+    if not (await session.execute(said_again)).rowcount:  # type: ignore[attr-defined]
         old = delete(OpenView).where(OpenView.user_id == user_id, OpenView.seen_at <= now - SEEN_FOR)
         await session.execute(old)  # tabs that ended without a word
-        view = OpenView(user_id=user_id, id=view_id)
-        session.add(view)
-    view.chat_run_id, view.in_use, view.seen_at = body.chat_run_id, body.in_use, now
+        try:
+            async with session.begin_nested():
+                session.add(OpenView(user_id=user_id, id=view_id, **word))
+        except IntegrityError:  # the tab's word before this one was stored at the same moment
+            await session.execute(said_again)
     await session.commit()
 
 
